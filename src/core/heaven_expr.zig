@@ -806,25 +806,33 @@ pub const Heaven = struct {
         const args = all[1..];
 
         if (args.len == 1) {
+            // derive : Id → Id, zéro round-trip
+            if (std.mem.eql(u8, head, "derive")) {
+                return self.math.deriveToId(args[0], "x") catch id;
+            }
+            // simplify : pipeline direct
+            if (std.mem.eql(u8, head, "simplify")) {
+                const lowered = self.store.lowerRec(args[0]) catch args[0];
+                const basic = self.math.simplifyBasic(lowered) catch lowered;
+                return self.simplify_eng.simplifyWithEGraph(basic, null, null) catch basic;
+            }
+            // expand/integrate : ces derniers produisent des arbres nouveaux,
+            //    garder le chemin string MAIS re-parser via parseExpression
+            //    (déjà le cas) — à surveiller
             const arg_str = try expr.toStringInfix(self.store, args[0], self.allocator);
             defer self.allocator.free(arg_str);
-
             var result_str: ?[]u8 = null;
             defer if (result_str) |r| self.allocator.free(r);
-
-            if (std.mem.eql(u8, head, "derive")) {
-                result_str = try self.derive(arg_str, "x");
-            } else if (std.mem.eql(u8, head, "simplify")) {
-                result_str = try self.simplify(arg_str);
-            } else if (std.mem.eql(u8, head, "expand")) {
+            if (std.mem.eql(u8, head, "expand")) {
                 result_str = try self.expand(arg_str);
             } else if (std.mem.eql(u8, head, "integrate")) {
                 result_str = try self.integrate(arg_str, "x");
             }
             if (result_str) |rs| {
-                return self.parseExpression(rs);
+                return self.parseExpression(rs) catch id;
             }
         }
+
         // 1. D'ABORD l'évaluation engine normale
         if (self.evaluateExpr(id)) |v| {
             return v;

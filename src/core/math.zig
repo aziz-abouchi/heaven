@@ -228,6 +228,18 @@ pub const Math = struct {
                     const sin_u = try self.store.apply(sin_sym, &.{args[0]});
                     const neg_sin = try self.store.apply(minus_sym, &.{ zero, sin_u });
                     break :blk try self.store.apply(mul_sym, &.{ neg_sin, du });
+                } else if (std.mem.eql(u8, op, "exp")) {
+                    // d/dx (exp u) = (exp u) * u'
+                    const du = try self.deriveExpr(args[0], variable);
+                    const exp_sym = try self.store.sym("exp");
+                    const mul_sym = try self.store.sym("*");
+                    const exp_u = try self.store.apply(exp_sym, &.{args[0]});
+                    break :blk try self.store.apply(mul_sym, &.{ exp_u, du });
+                } else if (std.mem.eql(u8, op, "log")) {
+                    // d/dx (log u) = u' / u
+                    const du = try self.deriveExpr(args[0], variable);
+                    const div_sym = try self.store.sym("/");
+                    break :blk try self.store.apply(div_sym, &.{ du, args[0] });
                 }
                 // exp, log : même pattern
                 else {
@@ -257,6 +269,11 @@ pub const Math = struct {
     }
 
     fn simplifyStep(self: *Math, expr_id: Id, changed: *bool) !Id {
+        // Id invalide = arbre corrompu en amont — ne pas crasher
+        if (expr_id >= self.store.len()) {
+            platform.dbg("[simplifyStep] SKIP invalid id {d}\n", .{expr_id});
+            return expr_id;
+        }
         const node = self.store.get(expr_id);
 
         switch (node.tag) {
@@ -1291,5 +1308,13 @@ pub const Math = struct {
             },
             else => return expr_id,
         }
+    }
+
+    /// Dérivation directe Id → Id (aucun round-trip string).
+    pub fn deriveToId(self: *Math, expr_id: Id, var_name: []const u8) !Id {
+        const var_id = try self.store.sym(var_name);
+        const var_node = self.store.get(var_id);
+        const result = try self.deriveExpr(expr_id, var_node.payload);
+        return self.simplifyBasic(result);
     }
 };

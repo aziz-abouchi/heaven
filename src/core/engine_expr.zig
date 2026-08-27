@@ -698,13 +698,51 @@ test "engine rejects non-lowered frontend expressions" {
     var engine = Engine.initTest(allocator, &store, &env);
     defer engine.deinit();
 
-    const x = try engine.store.sym("x");
-    const zero = try engine.store.int(0);
-    const frontend = try engine.store.binop("quote", x, zero);
+    // Contrat mis à jour :
+    // Un SYMBOLE NU (quote, perform, unquote, Nil, Cons, Type_i) reste du
+    // sucre syntaxique non-lowered — l'évaluateur le rejette.
+    // C'est le contrat README : 'e / perform(...) / h::t DOIVENT être lowered
+    // en apply avant d'atteindre l'évaluateur.
 
+    const quote_nu = try engine.store.sym("quote");
     try std.testing.expectError(
         error.ExtensionNotLowered,
-        engine.eval(frontend),
+        engine.eval(quote_nu),
+    );
+
+    const perform_nu = try engine.store.sym("perform");
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        engine.eval(perform_nu),
+    );
+
+    const handle_nu = try engine.store.sym("handle");
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        engine.eval(handle_nu),
+    );
+
+    const unquote_nu = try engine.store.sym("unquote");
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        engine.eval(unquote_nu),
+    );
+
+    const nil_nu = try engine.store.sym("Nil");
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        engine.eval(nil_nu),
+    );
+
+    // NOUVEAU COMPORTEMENT : en tête d'apply, perform/handle/quote sont
+    // de vrais primitifs ÉVALUABLES (evalMagic : branches effets + macros).
+    // Vérifions le rejet uniquement sur ce qui reste une extension en apply :
+    const x = try engine.store.sym("x");
+    const zero = try engine.store.int(0);
+    const unquote_apply = try engine.store.binop("unquote", x, zero);
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        engine.eval(unquote_apply),
     );
 }
 
