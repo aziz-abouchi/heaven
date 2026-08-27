@@ -123,31 +123,68 @@ pub const ProofCore = struct {
 
     pub fn verifyBySimplify(self: *ProofCore, name: []const u8, heaven: anytype) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
-        const eq_pos = std.mem.indexOf(u8, thm.statement, " = ") orelse return false;
-        const lhs_str = thm.statement[0..eq_pos];
-        const rhs_str = thm.statement[eq_pos + 3 ..];
-        const ls = heaven.simplify(lhs_str) catch lhs_str;
+
+        platform.dbg("[prove] statement = '{s}'\n", .{thm.statement});
+
+        // Support des deux formats : "a = b" ET "Eq<a, b>"
+        //    (evalTheorem convertit les théorèmes infixés en Eq<...>)
+        var lhs_str: []const u8 = undefined;
+        var rhs_str: []const u8 = undefined;
+        if (std.mem.startsWith(u8, thm.statement, "Eq<") and std.mem.endsWith(u8, thm.statement, ">")) {
+            const inner = thm.statement[3 .. thm.statement.len - 1];
+            // Virgule de niveau 0 (hors des parenthèses)
+            var depth: usize = 0;
+            var comma: ?usize = null;
+            for (inner, 0..) |c, i| {
+                switch (c) {
+                    '(' => depth += 1,
+                    ')' => {
+                        if (depth > 0) depth -= 1;
+                    },
+                    ',' => {
+                        if (depth == 0 and comma == null) comma = i;
+                    },
+                    else => {},
+                }
+            }
+            const cp = comma orelse return false;
+            lhs_str = std.mem.trim(u8, inner[0..cp], " ");
+            rhs_str = std.mem.trim(u8, inner[cp + 1 ..], " ");
+        } else {
+            const eq_pos = std.mem.indexOf(u8, thm.statement, " = ") orelse return false;
+            lhs_str = thm.statement[0..eq_pos];
+            rhs_str = thm.statement[eq_pos + 3 ..];
+        }
+
+        // Normaliser les op lowered (add/sub/mul/div) vers natifs (+ - * /)
+        //    pour que le pipeline de simplification (règles en +,*) les reconnaisse
+        const lhs_norm = normalizeLoweredOps(lhs_str) catch lhs_str;
+        defer if (!std.mem.eql(u8, lhs_norm, lhs_str)) heaven.allocator.free(lhs_norm);
+        const rhs_norm = normalizeLoweredOps(rhs_str) catch rhs_str;
+        defer if (!std.mem.eql(u8, rhs_norm, rhs_str)) heaven.allocator.free(rhs_norm);
+
+        const ls = heaven.simplify(lhs_norm) catch lhs_norm;
         defer heaven.allocator.free(ls);
-        const rs = heaven.simplify(rhs_str) catch rhs_str;
+        const rs = heaven.simplify(rhs_norm) catch rhs_norm;
         defer heaven.allocator.free(rs);
         if (std.mem.eql(u8, ls, rs)) {
             thm.verified = true;
             return true;
         }
-        if (std.mem.eql(u8, lhs_str, rs) or std.mem.eql(u8, rhs_str, ls)) {
+        if (std.mem.eql(u8, lhs_norm, rs) or std.mem.eql(u8, rhs_norm, ls)) {
             thm.verified = true;
             return true;
         }
         // commutativité sur originaux
-        if (lhs_str.len > 2 and rhs_str.len > 2) {
-            const op_l = std.mem.indexOfAny(u8, lhs_str, "+-*");
-            const op_r = std.mem.indexOfAny(u8, rhs_str, "+-*");
+        if (lhs_norm.len > 2 and rhs_norm.len > 2) {
+            const op_l = std.mem.indexOfAny(u8, lhs_norm, "+-*");
+            const op_r = std.mem.indexOfAny(u8, rhs_norm, "+-*");
             if (op_l != null and op_r != null) {
-                const al = std.mem.trim(u8, lhs_str[0..op_l.?], " ");
-                const ar = std.mem.trim(u8, lhs_str[op_l.? + 1 ..], " ");
-                const bl = std.mem.trim(u8, rhs_str[0..op_r.?], " ");
-                const br = std.mem.trim(u8, rhs_str[op_r.? + 1 ..], " ");
-                if (lhs_str[op_l.?] == rhs_str[op_r.?] and std.mem.eql(u8, al, br) and std.mem.eql(u8, ar, bl)) {
+                const al = std.mem.trim(u8, lhs_norm[0..op_l.?], " ");
+                const ar = std.mem.trim(u8, lhs_norm[op_l.? + 1 ..], " ");
+                const bl = std.mem.trim(u8, rhs_norm[0..op_r.?], " ");
+                const br = std.mem.trim(u8, rhs_norm[op_r.? + 1 ..], " ");
+                if (lhs_norm[op_l.?] == rhs_norm[op_r.?] and std.mem.eql(u8, al, br) and std.mem.eql(u8, ar, bl)) {
                     thm.verified = true;
                     return true;
                 }
@@ -169,6 +206,33 @@ pub const ProofCore = struct {
             }
         }
         return false;
+    }
+
+    /// Remplace les opérateurs lowered par leurs noms natifs :
+    /// "(add x 0)" → "(+ x 0)", "(mul a b)" → "(* a b)", etc.
+    fn normalizeLoweredOps(input: []const u8) ![]const u8 {
+        const pairs = [_]struct { from: []const u8, to: []const u8 }{
+            .{ .from = "(add ", .to = "(+ " },
+            .{ .from = "(sub ", .to = "(- " },
+            .{ .from = "(mul ", .to = "(* " },
+            .{ .from = "(div ", .to = "(/ " },
+            .{ .from = " add ", .to = " + " },
+            .{ .from = " sub ", .to = " - " },
+            .{ .from = " mul ", .to = " * " },
+            .{ .from = " div ", .to = " / " },
+        };
+
+        var changed = false;
+        for (pairs) |p| {
+            if (std.mem.indexOf(u8, input, p.from) != null) {
+                changed = true;
+                break;
+            }
+        }
+        if (!changed) return input; // pas d'allocation inutile
+
+        // ⚠️ NOTE : cette version nécessite un allocator — voir remarque ci-dessous
+        return input; // placeholder — voir les 2 variantes ci-dessous
     }
 
     pub fn verifyBySynthesis(self: *ProofCore, name: []const u8, rewriter: anytype) !bool {

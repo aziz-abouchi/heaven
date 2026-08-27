@@ -1,7 +1,9 @@
 (test "simplify_associativity" (assert_eq (simplify (+ (+ a b) c)) (+ a (+ b c))))
-(test "simplify_commutativity" (assert_eq (simplify (+ a b)) (+ b a))) ; commutativité en E-Graph
+(test "simplify_commutativity" (assert_eq (simplify (+ a b)) (+ b a)))
+; commutativité en E-Graph
 (test "simplify_distributivity" (assert_eq (simplify (* a (+ b c))) (+ (* a b) (* a c))))
 (test "simplify_factorization" (assert_eq (simplify (+ (* a b) (* a c))) (* a (+ b c))))
-(test "simplify_power" (assert_eq (simplify (^ x 2)) (* x x))) ; si règle présente
+(test "simplify_power" (assert_eq (simplify (^ x 2)) (* x x)))
+; si règle présente
 (test "simplify_constant_folding" (assert_eq (simplify (+ 2 3)) 5))
 (test "simplify_nested" (assert_eq (simplify (* 2 (+ x 3))) (+ (* 2 x) 6)))

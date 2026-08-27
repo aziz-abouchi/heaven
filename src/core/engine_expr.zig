@@ -260,7 +260,8 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
             }
 
             const op_name = store.interner.resolve(op_node.payload);
-            if (isFrontendExtension(op_name)) return error.ExtensionNotLowered;
+            // Apply : perform/handle/quote sont évaluables (evalMagic)
+            if (isFrontendExtensionApply(op_name)) return error.ExtensionNotLowered;
 
             const args = if (all_args.len > 1 and all_args[0] == op_id) all_args[1..] else all_args;
             return try evalMagic(store, env, engine, op_name, args, depth);
@@ -304,10 +305,28 @@ fn isMagicSymbol(name: []const u8) bool {
     return false;
 }
 
+/// Extensions frontend pour un SYMBOLE NU (chemin .sym, ligne ~239).
+/// quote/perform nus = sucre non-lowered → rejet. C'est le contrat README :
+/// `'e` (quote) et `perform(...)` sont du sucre qui DOIT devenir apply avant
+/// d'atteindre l'évaluateur.
 fn isFrontendExtension(name: []const u8) bool {
     if (std.mem.eql(u8, name, "quote")) return true;
     if (std.mem.eql(u8, name, "unquote")) return true;
     if (std.mem.eql(u8, name, "perform")) return true;
+    if (std.mem.eql(u8, name, "handle")) return true;
+    if (std.mem.eql(u8, name, "Nil")) return true;
+    if (std.mem.eql(u8, name, "Cons")) return true;
+    if (std.mem.startsWith(u8, name, "Type_")) return true;
+    return false;
+}
+
+/// Extensions frontend pour un OP EN TÊTE D'APPLY (chemin .apply, ligne ~263).
+/// quote/perform/handle sont ici de vrais apply ÉVALUABLES :
+///   - expandMacro (evalMagic) résout quote/unquote pendant l'expansion
+///   - branches perform/handle (evalMagic) implémentent les effets
+/// Seuls unquote nu (hors macro), Nil, Cons, Type_ restent des extensions.
+fn isFrontendExtensionApply(name: []const u8) bool {
+    if (std.mem.eql(u8, name, "unquote")) return true;
     if (std.mem.eql(u8, name, "Nil")) return true;
     if (std.mem.eql(u8, name, "Cons")) return true;
     if (std.mem.startsWith(u8, name, "Type_")) return true;
