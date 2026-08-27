@@ -1457,6 +1457,7 @@ pub const Commands = struct {
         };
 
         const res_str = try expr.toStringInfix(self.store, result, self.allocator);
+        defer self.allocator.free(res_str);
         return try std.fmt.allocPrint(self.allocator, "{s} (green calls: {d})", .{ res_str, self.engine.green_call_count });
     }
 

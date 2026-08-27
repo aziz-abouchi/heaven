@@ -1,0 +1,11 @@
+(fn echo(msg) (+ msg 100))
+(let x (handle (perform "Log" 42) echo))
+(test "effect_echo" (assert_eq x 142))
+
+(fn double(msg) (* msg 2))
+(let y (handle (perform "Multiply" 10) double))
+(test "effect_double" (assert_eq y 20))
+
+;; Handler peut être une lambda directe
+(let z (handle (perform "Log" 5) (lambda msg (+ msg 100))))
+(test "effect_lambda" (assert_eq z 105))

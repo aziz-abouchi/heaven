@@ -1,0 +1,10 @@
+(fn increment(state) (+ state 1))
+(let actor Counter = 0 with increment)
+(send Counter 0) ; incrémente à 1
+(test "actor_inc" (assert_eq (state Counter) 1))
+
+(fn add(state msg) (+ state msg))
+(let actor Adder = 0 with add)
+(send Adder 5)
+(send Adder 3)
+(test "actor_add" (assert_eq (state Adder) 8))

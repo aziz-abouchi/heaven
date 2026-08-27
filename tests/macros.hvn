@@ -1,0 +1,5 @@
+(let macro square(x) (quote (* (unquote x) (unquote x))))
+(test "macro_square" (assert_eq (square 5) 25))
+
+(let macro compose(f g) (quote (lambda x ((unquote f) ((unquote g) x)))))
+(test "macro_compose" (assert_eq ((compose (lambda x (+ x 1)) (lambda x (* x 2))) 3) 7))

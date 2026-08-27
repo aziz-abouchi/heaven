@@ -1,0 +1,5 @@
+(test "cmd_simplify" (assert_eq (simplify (+ x (+ 0 x))) (* 2 x)))
+(test "cmd_derive" (assert_eq (derive x^3) (* 3 (^ x 2))))
+(test "cmd_integrate" (assert_eq (integrate x) (/ (^ x 2) 2)))
+(test "cmd_solve" (assert_eq (solve (+ x 3) = 5) x = 2))
+(test "cmd_expand" (assert_eq (expand (^ (+ x 1) 2)) (+ (^ x 2) (* 2 x) 1)))

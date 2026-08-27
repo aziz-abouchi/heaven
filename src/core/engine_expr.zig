@@ -138,6 +138,7 @@ pub const Engine = struct {
     next_actor_id: u32 = 0,
     green_call_count: u32 = 0,
     green_mode: bool = false,
+    last_performed: ?expr.Id = null,
     fuel: u64 = 1_000_000,
     max_recursion_depth: usize = 1000,
     recursion_depth: usize = 0,
@@ -314,6 +315,15 @@ fn isFrontendExtension(name: []const u8) bool {
 }
 
 fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []const Id, depth: u32) EvalError!Id {
+    // ═══ MACROS : expansion quote/unquote ═══
+    if (store.interner.lookup(op)) |op_sym| {
+        if (engine.macros.get(op_sym)) |m| {
+            const params = m.params_span.slice(store.pool.items);
+            if (args.len != params.len) return error.ArityMismatch;
+            const expansion = try expandMacro(store, engine.allocator, m.body, params, args);
+            return evaluate(store, env, engine, expansion, depth + 1);
+        }
+    }
     // ═══ 1. FONCTIONS UTILISATEUR EN PREMIER ═══
     if (engine.fns.get(op)) |fn_def| {
         if (fn_def.num_clauses > 0) {
@@ -461,26 +471,44 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
     // ═══ 3. EFFETS ALGÉBRIQUES : perform et handle ═══
     if (std.mem.eql(u8, op, "perform")) {
-        // Si on est en mode "green" (profiling), on compte l'effet
         if (engine.green_mode) {
             engine.green_call_count += 1;
         }
-        // Un perform retourne simplement son argument (le calcul évalué)
-        if (args.len > 1) return evaluate(store, env, engine, args[1], depth + 1);
+        // (perform "Nom" valeur) → valeur, mémorisée pour le handle englobant
+        if (args.len > 1) {
+            const val = try evaluate(store, env, engine, args[1], depth + 1);
+            engine.last_performed = val;
+            return val;
+        }
         return args[0];
     }
 
     if (std.mem.eql(u8, op, "handle")) {
-        // handle(body, handler)
-        // Pour le profiling, on active le mode green pendant l'évaluation du corps
+        // handle(body, handler) : si body performe un effet, le handler
+        // est appliqué à la valeur performée (sémantique one-shot simplifiée)
         const old_mode = engine.green_mode;
         engine.green_mode = true;
         engine.green_call_count = 0;
+        const old_performed = engine.last_performed;
+        engine.last_performed = null;
 
-        const result = try evaluate(store, env, engine, args[0], depth + 1);
+        const result = evaluate(store, env, engine, args[0], depth + 1) catch |err| {
+            engine.green_mode = old_mode;
+            engine.last_performed = old_performed;
+            return err;
+        };
 
+        const performed = engine.last_performed;
         engine.green_mode = old_mode;
-        // On retourne le résultat (le compteur est stocké dans engine.green_call_count)
+        engine.last_performed = old_performed;
+
+        if (performed) |val| {
+            if (args.len > 1) {
+                // (handler val) — logHandler 42 → 142
+                const call_id = try store.apply(args[1], &.{val});
+                return evaluate(store, env, engine, call_id, depth + 1);
+            }
+        }
         return result;
     }
 
@@ -599,6 +627,46 @@ fn evalCmp(store: *Store, a: Id, b: Id, op: CmpOp) EvalError!Id {
         .span_a = Span.EMPTY,
         .span_b = Span.EMPTY,
     });
+}
+
+/// Expansion de macro quote/unquote :
+/// body = (quote (* (unquote x) 2)) avec args=[21] → retourne (* 21 2)
+pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, params: []const expr.Id, args: []const expr.Id) !expr.Id {
+    const node = store.get(body);
+    switch (node.tag) {
+        .sym => {
+            // Paramètre ? → substituer par l'argument (non évalué)
+            for (params, 0..) |p, i| {
+                if (i >= args.len) break;
+                const pn = store.get(p);
+                if (pn.tag == .sym and pn.payload == node.payload) return args[i];
+            }
+            return body;
+        },
+        .lit => return body,
+        .apply => {
+            const fnode = store.get(node.payload);
+            var head: []const u8 = "";
+            if (fnode.tag == .sym) head = store.interner.resolve(fnode.payload);
+            const children = store.spanSliceConst(node.span_a);
+
+            // (quote E) → développer E (retirer la protection)
+            if (std.mem.eql(u8, head, "quote") and children.len == 2)
+                return expandMacro(store, allocator, children[1], params, args);
+            // (unquote P) → substituer P
+            if (std.mem.eql(u8, head, "unquote") and children.len == 2)
+                return expandMacro(store, allocator, children[1], params, args);
+
+            if (children.len < 2) return body;
+            var new_args: std.ArrayListUnmanaged(expr.Id) = .{};
+            defer new_args.deinit(allocator);
+            for (children[1..]) |c| {
+                try new_args.append(allocator, try expandMacro(store, allocator, c, params, args));
+            }
+            return store.apply(node.payload, new_args.items);
+        },
+        else => return body,
+    }
 }
 
 test "engine rejects non-lowered frontend expressions" {

@@ -1,0 +1,5 @@
+(test "type_literal" (assert_eq (type 42) "Int"))
+(test "type_variable" (assert_eq (type x) "?a")) ; polymorphisme
+(test "type_addition" (assert_eq (type (+ 1 2)) "Int"))
+(test "type_function" (assert_eq (type (lambda x (+ x 1))) (-> Int Int)))
+(test "type_application" (assert_eq (type ((lambda x (+ x 1)) 3)) "Int"))

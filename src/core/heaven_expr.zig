@@ -203,6 +203,7 @@ pub const Heaven = struct {
             a.deinit();
             self.allocator.destroy(a);
         }
+        if (self.active_theorem) |t| self.allocator.free(t);
     }
 
     pub fn ensureInit(self: *Heaven) void {
@@ -277,7 +278,26 @@ pub const Heaven = struct {
             const rest = std.mem.trim(u8, trimmed["plot ".len..], " ");
             return self.plot(rest, "x");
         }
+
         if (std.mem.eql(u8, trimmed, "rules")) return self.listRules();
+
+        // FALLBACK : fonctions/macros user via la pile Commands
+        // tryFnCall gère "f x" et "f(x)" si f est dans engine.fns
+        if (self.commands) |cmds| {
+            if (cmds.eval(src)) |r| {
+                // cmds.eval ECHO l'input si non reconnu → détecter et ignorer
+                const is_echo = std.mem.eql(u8, r, trimmed);
+                const is_err = std.mem.startsWith(u8, r, "eval error") or
+                    std.mem.startsWith(u8, r, "actor error") or
+                    std.mem.startsWith(u8, r, "parse error") or
+                    std.mem.startsWith(u8, r, "syntax error");
+                if (!is_echo and !is_err) {
+                    return r; // alloué par cmds (même allocator) → ownership OK ✓
+                }
+                self.allocator.free(r);
+            } else |_| {}
+        }
+
         return self.allocator.dupe(u8, trimmed);
     }
 

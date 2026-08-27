@@ -1,0 +1,5 @@
+(test "parse_infix" (assert_eq (+ 1 2) 3))
+(test "parse_infix_multi" (assert_eq (* 2 (+ 3 4)) 14))
+(test "parse_power" (assert_eq (^ 2 3) 8))
+(test "parse_function_call" (assert_eq (sin 0) 0))
+(test "parse_nested_call" (assert_eq (sin (+ 1 2)) (sin 3)))

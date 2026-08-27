@@ -1,0 +1,7 @@
+;; Pas de syntaxe directe pour le pattern matching dans le langage utilisateur,
+;; mais on peut tester via les règles de réécriture.
+(let rule (== (+ ?x 0) ?x)) ; vérifier que la règle est bien enregistrée
+(test "pattern_zero" (assert_eq (simplify (+ a 0)) a))
+
+(let rule (== (* ?x 1) ?x))
+(test "pattern_one" (assert_eq (simplify (* b 1)) b))
