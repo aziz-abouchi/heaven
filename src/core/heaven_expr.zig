@@ -1034,9 +1034,19 @@ pub const Heaven = struct {
     /// Égalité sémantique : même e-class après saturation, OU intersection
     /// des formes pliées (foldConstants) des deux classes.
     fn egraphSemanticEq(self: *Heaven, a: Id, b: Id) bool {
+        // ✅ Guard : les deux côtés doivent être des arbres valides
+        if (a >= self.store.len() or b >= self.store.len()) {
+            platform.dbg("[egraphSemanticEq] SKIP: id invalide a={d} b={d} (len={d})\n", .{ a, b, self.store.len() });
+            return false;
+        }
         var egraph = egraph_mod.EGraph.init(self.store, self.allocator);
         defer egraph.deinit();
         const ca = egraph.addExpr(a) catch return false;
+        // ✅ addExpr peut crasher DANS l'arbre — wrap avec validation préalable
+        if (!self.validExprTree(b)) {
+            platform.dbg("[egraphSemanticEq] SKIP: arbre b invalide\n", .{});
+            return false;
+        }
         const cb = egraph.addExpr(b) catch return false;
         var rewriter = egraph_rewriter_mod.Rewriter.init(&egraph, self.store, self.allocator);
         defer rewriter.deinit();
@@ -1065,6 +1075,34 @@ pub const Heaven = struct {
             }
         }
         return false;
+    }
+
+    fn validExprTree(self: *Heaven, id: Id) bool {
+        if (id >= self.store.len()) return false;
+        const node = self.store.get(id);
+        switch (node.tag) {
+            .apply => {
+                if (!self.validExprTree(node.payload)) return false;
+                for (self.store.spanSliceConst(node.span_a)) |child| {
+                    if (!self.validExprTree(child)) return false;
+                }
+            },
+            .relation => {
+                for (self.store.spanSliceConst(node.span_a)) |child| {
+                    if (!self.validExprTree(child)) return false;
+                }
+                for (self.store.spanSliceConst(node.span_b)) |child| {
+                    if (!self.validExprTree(child)) return false;
+                }
+            },
+            .lambda => {
+                for (self.store.spanSliceConst(node.span_a)) |child| {
+                    if (!self.validExprTree(child)) return false;
+                }
+            },
+            else => {},
+        }
+        return true;
     }
 
     fn ensureCommands(self: *Heaven) ?*commands_mod.Commands {

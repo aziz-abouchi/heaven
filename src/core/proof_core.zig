@@ -167,6 +167,9 @@ pub const ProofCore = struct {
         defer heaven.allocator.free(ls);
         const rs = heaven.simplify(rhs_norm) catch rhs_norm;
         defer heaven.allocator.free(rs);
+
+        platform.dbg("[prove] ls = '{s}' rs = '{s}'\n", .{ ls, rs });
+
         if (std.mem.eql(u8, ls, rs)) {
             thm.verified = true;
             return true;
