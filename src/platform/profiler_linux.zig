@@ -22,22 +22,46 @@ pub fn getResourceUsage() ResourceUsage {
         .utime = .{ .sec = usage.utime.sec, .usec = usage.utime.usec },
         .stime = .{ .sec = usage.stime.sec, .usec = usage.stime.usec },
         // Sur Linux, maxrss est en kilo-octets → convertir en octets
-        .maxrss = rss_kb,                 // Linux : en Ko
-        .max_rss_bytes = rss_kb * 1024,   // conversion en octets
+        .maxrss = rss_kb, // Linux : en Ko
+        .max_rss_bytes = rss_kb * 1024, // conversion en octets
     };
 }
 
-pub fn measureEnergy() !f64 {
-    // Lecture via RAPL (Intel) ou AMD Energy
-    const file = try std.fs.openFileAbsolute(
-        "/sys/class/powercap/intel-rapl/intel-rapl:0/energy_uj", 
-        .{}
-    );
+pub fn readEnergyUJ() !u64 {
+    const path = "/sys/class/powercap/intel-rapl/intel-rapl:0/energy_uj";
+    var file = try std.fs.openFileAbsolute(path, .{});
     defer file.close();
+
     var buf: [32]u8 = undefined;
     const len = try file.read(&buf);
-    const energy_uj = try std.fmt.parseInt(u64, std.mem.trim(u8, buf[0..len], "\n"), 10);
-    return @as(f64, @floatFromInt(energy_uj)) / 1_000_000.0; // Convertir en Joules
+
+    return std.fmt.parseInt(
+        u64,
+        std.mem.trim(u8, buf[0..len], "\n"),
+        10,
+    );
+}
+
+pub fn measureEnergy() !f64 {
+    const energy_uj = try readEnergyUJ();
+    return @as(f64, @floatFromInt(energy_uj)) / 1_000_000.0;
+}
+
+pub fn readTemperatureC() !f64 {
+    const path = "/sys/class/thermal/thermal_zone0/temp";
+    var file = try std.fs.openFileAbsolute(path, .{});
+    defer file.close();
+
+    var buf: [32]u8 = undefined;
+    const len = try file.read(&buf);
+
+    const millidegrees = try std.fmt.parseInt(
+        i64,
+        std.mem.trim(u8, buf[0..len], "\n"),
+        10,
+    );
+
+    return @as(f64, @floatFromInt(millidegrees)) / 1000.0;
 }
 
 pub fn measureMemory() !u64 {

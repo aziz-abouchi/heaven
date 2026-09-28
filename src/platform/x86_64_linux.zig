@@ -73,7 +73,7 @@ pub fn writeStdout(buf: []const u8) !usize {
 }
 
 pub fn readStdin(buf: []u8) !usize {
-        return std.posix.read(std.posix.STDIN_FILENO, buf);
+    return std.posix.read(std.posix.STDIN_FILENO, buf);
 }
 
 // --- NETWORK & SOCKETS ---
@@ -171,7 +171,7 @@ pub const io = struct {
 
 pub fn readLine(alloc: std.mem.Allocator) ![]u8 {
     var buf: [4096]u8 = undefined;
-     const n = try std.posix.read(0, &buf);
+    const n = try std.posix.read(0, &buf);
 
     if (n == 0) return error.EndOfStream;
     const line = buf[0..n];
@@ -371,13 +371,11 @@ pub fn streamRead(stream: std.net.Stream, buffer: []u8) std.net.Stream.ReadError
     return stream.read(buffer);
 }
 
-// Exposer la lecture d'énergie
+// Télémétrie physique : le backend OS est l'unique fournisseur.
 pub fn readEnergyUJ() !u64 {
-    // Chemin typique pour l'énergie du CPU (Intel RAPL)
-    const path = "/sys/class/powercap/intel-rapl/intel-rapl:0/energy_uj";
-    var file = try std.fs.openFileAbsolute(path, .{});
-    defer file.close();
-    var buf: [32]u8 = undefined;
-    const len = try file.read(&buf);
-    return std.fmt.parseInt(u64, std.mem.trim(u8, buf[0..len], "\n"), 10);
+    return profiler.readEnergyUJ();
+}
+
+pub fn readTemperatureC() !f64 {
+    return profiler.readTemperatureC();
 }
