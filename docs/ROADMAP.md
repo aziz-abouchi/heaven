@@ -163,6 +163,52 @@ performance annonces par le projet (non verifies ici).
 - Decision : attendre les mesures de B1/B2 (parseur et evaluateur auto-heberges)
   avant de choisir ; ecrire alors une note de conception MIR.
 
+## Exigences long terme (Aziz, 2026-11-28) — a cadrer, non engagees
+
+### E1. Un seul chemin d'execution : l'interpreteur passe par MIR
+Motivation mesuree : chaque ecart interp / QBE / WAT trouve en novembre est un
+defaut de la double implementation (nested ctor litteral, garde sur variable de
+champ, `=` sur chaines, comparaisons 32 bits QBE, `str_eq` inconnu de
+l'interpreteur : voir `_claims_vs_reality.md` T14-T18). Un seul chemin supprime
+cette classe de bugs ; la suite `tests/diff` devient un test de non-regression
+du backend, plus un oracle entre deux semantiques.
+Reserves a traiter avant de promettre « tout » :
+- la preuve, le CAS et les trous (`@hole`) reduisent sous les lieurs et
+  travaillent sur `Expr`/E-graph : « un seul chemin » vaut pour l'EXECUTION des
+  programmes ; la normalisation du noyau de preuve reste un autre mode, a
+  definir explicitement ;
+- MIR n'a ni types ni valeurs auto-decrites (T16 : `=` sur deux variables
+  chaines) : il faut des types statiques (champs `Str` des `data`) ou des
+  valeurs etiquetees avant de pouvoir retirer l'interpreteur ;
+- fonctions non compilables aujourd'hui (stdlib : `io_*`, `smap_*`, `stream_*`…,
+  cf. `[MIR precompile] failed`) : sans repli, l'interpreteur sur MIR les
+  perdrait.
+Etapes proposees : (1) interpreteur de MIR (etape « interpreter-first » de la
+constitution de juin) avec `tests/diff` comme oracle ; (2) `evaluate` delegue a
+MIR quand la fonction est compilable, echec bruyant sinon ; (3) combler les
+`UnsupportedExpr`/`UnsupportedOp` de la stdlib ; (4) retirer l'ancien chemin.
+
+### E2. Heaven concretise les theories de Leibniz
+Cadre a preciser avec Aziz (« toutes les theories, dans tous les domaines » est
+non borne). Correspondances candidates, chacune a transformer en propriete
+verifiable par un test ou un theoreme du noyau :
+- caracteristique universelle / calcul de raisonnement : 6 primitives +
+  homoiconicite + noyau de preuve ;
+- loi de Leibniz (substitution des egaux) : congruence de l'E-graph ; theoreme
+  de substitutivite dans le noyau ;
+- identite des indiscernables : formes canoniques, hash-consing (`nodeHash`,
+  `structuralEql`) ; test : deux termes indiscernables ont le meme `canonKey` ;
+- principe de raison suffisante : totalite/terminaison + preuves portees ;
+- arithmetique binaire (1679) : operations bit a bit, representation des
+  entiers ;
+- calcul infinitesimal : derivation symbolique / automatique dans le CAS ;
+- monades (sans fenetres) + harmonie preetablie : acteurs a etat isole,
+  ordonnancement deterministe ;
+- meilleur des mondes possibles : optimisation par saturation d'E-graph sous
+  fonction de cout.
+Livrable propose : un chapitre de spec « Leibniz » avec, par ligne, le
+mecanisme Heaven, le test, et l'etat (✅ / ⚠️ / non fait) dans le registre.
+
 ## Specs plus anciennes (v0/v1 fermes, v2+ ouvertes)
 
 
