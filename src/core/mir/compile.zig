@@ -538,6 +538,24 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return dest;
             }
 
+            // `=` / `!=` : une chaine n'est pour MIR qu'une adresse ; comparer les
+            // adresses rendrait faux `(= (string_concat "a" "b") "ab")` (interp :
+            // egalite de contenu). Si un operande est statiquement une chaine
+            // (litteral, string_concat, int_to_string, string_of_bytes), on
+            // compare le contenu. Deux operandes de type inconnu (variables)
+            // restent compares comme des entiers : voir _claims_vs_reality T16.
+            if (args.len == 2 and (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "eq") or std.mem.eql(u8, op_name, "neq"))) {
+                if (isStaticString(store, args[0]) or isStaticString(store, args[1])) {
+                    const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
+                    const zero = try store.int(0);
+                    const test_expr = if (std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "neq"))
+                        try store.binop("!=", cmp, zero)
+                    else
+                        try store.binop("=", cmp, zero);
+                    return try self.compileExpr(store, test_expr, target_block, locals);
+                }
+            }
+
             if (args.len == 2 and (std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "eq") or
                 std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "neq") or
                 std.mem.eql(u8, op_name, "lt") or std.mem.eql(u8, op_name, "<") or
@@ -1020,3 +1038,17 @@ pub fn compilePow(
     return cur_acc;
 }
 
+
+/// Vrai si l'expression est statiquement une chaine : litteral, ou appel d'une
+/// primitive qui rend une chaine.
+fn isStaticString(store: *Store, id: Id) bool {
+    const n = store.get(id);
+    if (n.tag == .lit) return store.lits.items[n.aux] == .str;
+    var buf: [8]Id = undefined;
+    const u = MirFunction.unwindCurriedApply(store, id, &buf) orelse return false;
+    const h = store.interner.resolve(u.head_sym);
+    inline for (.{ "string_concat", "int_to_string", "string_of_bytes" }) |name| {
+        if (std.mem.eql(u8, h, name)) return true;
+    }
+    return false;
+}

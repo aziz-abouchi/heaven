@@ -1,0 +1,1 @@
+(+ (+ (+ (string_length (int_to_string 12345)) (* 10 (peek_byte (string_ptr (int_to_string (- 0 42))) 0))) (+ (* 1000 (peek_byte (string_ptr (int_to_string 907)) 2)) (* 100000 (string_length (int_to_string (- 0 9)))))) (+ (* 10000000 (peek_byte (string_ptr (int_to_string 0)) 0)) (* 1000000000 (string_length (string_concat (int_to_string 12) (int_to_string 345))))))

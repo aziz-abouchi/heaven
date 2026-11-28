@@ -2394,6 +2394,7 @@ pub const Heaven = struct {
                 "raw_syscall",     "raw_syscall6",
                 "string_ptr",      "string_length",
                 "string_concat",   "int_to_string",
+                "str_eq",
                 "peek_byte",       "poke_byte",
                 "peek_int64",      "poke_int64",
                 "memset",          "raw_alloc",

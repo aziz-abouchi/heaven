@@ -131,6 +131,37 @@ pub fn emitWatLoop(
         \\(func $__peek_byte (param $p i64) (param $i i64) (result i64)
         \\  (i64.extend_i32_u (i32.load8_u (i32.wrap_i64 (i64.add (local.get $p) (local.get $i))))))
         \\
+        \\(func $__int_to_string (param $n i64) (result i64)
+        \\  (local $buf i32) (local $idx i32) (local $m i64) (local $neg i32)
+        \\  (local.set $buf (call $__bump (i32.const 24)))
+        \\  (i32.store8 (i32.add (local.get $buf) (i32.const 23)) (i32.const 0))
+        \\  (local.set $idx (i32.const 22))
+        \\  (local.set $neg (i64.lt_s (local.get $n) (i64.const 0)))
+        \\  (local.set $m (if (result i64) (local.get $neg) (then (i64.sub (i64.const 0) (local.get $n))) (else (local.get $n))))
+        \\  (loop $l
+        \\    (i32.store8 (i32.add (local.get $buf) (local.get $idx)) (i32.add (i32.const 48) (i32.wrap_i64 (i64.rem_u (local.get $m) (i64.const 10)))))
+        \\    (local.set $m (i64.div_u (local.get $m) (i64.const 10)))
+        \\    (local.set $idx (i32.sub (local.get $idx) (i32.const 1)))
+        \\    (br_if $l (i64.ne (local.get $m) (i64.const 0))))
+        \\  (if (local.get $neg) (then
+        \\    (i32.store8 (i32.add (local.get $buf) (local.get $idx)) (i32.const 45))
+        \\    (local.set $idx (i32.sub (local.get $idx) (i32.const 1)))))
+        \\  (i64.extend_i32_u (i32.add (i32.add (local.get $buf) (local.get $idx)) (i32.const 1))))
+        \\
+        \\(func $__streq (param $a i64) (param $b i64) (result i64)
+        \\  (local $pa i32) (local $pb i32) (local $ca i32)
+        \\  (local.set $pa (i32.wrap_i64 (local.get $a)))
+        \\  (local.set $pb (i32.wrap_i64 (local.get $b)))
+        \\  (block $no
+        \\    (loop $l
+        \\      (local.set $ca (i32.load8_u (local.get $pa)))
+        \\      (br_if $no (i32.ne (local.get $ca) (i32.load8_u (local.get $pb))))
+        \\      (if (i32.eqz (local.get $ca)) (then (return (i64.const 1))))
+        \\      (local.set $pa (i32.add (local.get $pa) (i32.const 1)))
+        \\      (local.set $pb (i32.add (local.get $pb) (i32.const 1)))
+        \\      (br $l)))
+        \\  (i64.const 0))
+        \\
         \\(func $__strcat (param $a i64) (param $b i64) (result i64)
         \\  (local $pa i32) (local $pb i32) (local $la i32) (local $lb i32)
         \\  (local $dst i32) (local $i i32) (local $need i32)
@@ -374,6 +405,14 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
             }
             if (std.mem.eql(u8, bare, "__peek_byte") and c.args.len == 2) {
                 try w.print("(local.set $r{d} (call $__peek_byte (local.get $r{d}) (local.get $r{d})))\n", .{ c.dest, c.args[0], c.args[1] });
+                return;
+            }
+            if (std.mem.eql(u8, bare, "__int_to_string") and c.args.len == 1) {
+                try w.print("(local.set $r{d} (call $__int_to_string (local.get $r{d})))\n", .{ c.dest, c.args[0] });
+                return;
+            }
+            if (std.mem.eql(u8, bare, "__streq") and c.args.len == 2) {
+                try w.print("(local.set $r{d} (call $__streq (local.get $r{d}) (local.get $r{d})))\n", .{ c.dest, c.args[0], c.args[1] });
                 return;
             }
             if (std.mem.eql(u8, bare, "__strcat") and c.args.len == 2) {

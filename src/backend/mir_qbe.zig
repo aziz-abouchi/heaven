@@ -633,11 +633,22 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
             const st = store orelse return error.NoStoreForExternCall;
             const name_z = st.interner.resolve(c.name);
             const name = if (name_z.len > 0 and name_z[0] == '@') name_z[1..] else name_z;
-            try w.print("    %r{d} =l call ${s}(", .{ c.dest, name });
+            // strcmp rend un `int` (eax) : les 32 bits hauts de rax sont
+            // indefinis selon l'ABI, et les comparaisons MIR sont sur 64 bits.
+            const rets_int = std.mem.eql(u8, name, "strcmp");
+            if (rets_int) {
+                try w.print("    %t{d} =w call ${s}(", .{ tmp.*, name });
+            } else {
+                try w.print("    %r{d} =l call ${s}(", .{ c.dest, name });
+            }
             for (c.args, 0..) |arg, i| {
                 try w.print("{s}l %r{d}", .{ if (i > 0) ", " else "", arg });
             }
             try w.writeAll(")\n");
+            if (rets_int) {
+                try w.print("    %r{d} =l extsw %t{d}\n", .{ c.dest, tmp.* });
+                tmp.* += 1;
+            }
         },
         .phi, .jump, .branch, .ret => unreachable,
     }

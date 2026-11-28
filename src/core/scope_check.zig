@@ -176,7 +176,7 @@ pub fn checkUnboundV2(
         "and", "or", "not", "eq", "neq", "lt", "gt", "le", "ge",
         "seq", "block", "tuple", "bind",
         // Primitives runtime
-        "int_to_string", "string_length", "string_ptr", "peek_byte",
+        "int_to_string", "str_eq", "string_length", "string_ptr", "peek_byte",
         "string_concat", "string_substring", "string_matches_at",
         "char_string",
         // Types standards

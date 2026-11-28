@@ -1,0 +1,3 @@
+eqab s = (if (= s "ab") 1 0)
+neab s = (if (!= s "ab") 1 0)
+(+ (+ (* 1 (eqab (string_concat "a" "b"))) (* 10 (eqab (string_concat "a" "c")))) (+ (* 100 (neab (string_concat "a" "c"))) (* 1000 (neab (string_concat "a" "b")))))
