@@ -610,3 +610,60 @@ la roadmap self-hosting.
 
 **Verdict** : l'infixe canonique fonctionne pour les formes simples.
 Les closures restent un chantier ouvert (A2).
+
+## Session 2026-12-01 — A2b (constructeurs) et A2c (string) mesurés terminés
+
+**Faits mesurés** (tests diff) :
+
+### A2b — Constructeurs ADT (pair, enum, data)
+Tous les 9 tests constructeurs passent en interp, QBE ET WASM :
+
+| Test | Interp | QBE | WASM | Statut |
+|------|--------|-----|------|--------|
+| 08-pair | 3 | 3 | 3 | ✓ |
+| 11-color | 20 | 20 | 20 | ✓ |
+| 19-eq-adt0 | 60 | 60 | 60 | ✓ |
+| 20-eq-adt-nary | 63 | 63 | 63 | ✓ |
+| 21-builtin-heap | 432 | 432 | 432 | ✓ |
+| 25-many-adt-clauses | 57 | 57 | 57 | ✓ |
+| 31-exhaustive-adt | 20093 | 20093 | 20093 | ✓ |
+| 32-nested-ctor | 1130 | 1130 | 1130 | ✓ |
+| 33-guard-ctor | 175 | 175 | 175 | ✓ |
+
+**Verdict** : A2b est **TERMINÉ**. La note ROADMAP Session 48 disant
+« pair cassé des deux côtés » est **périmée**.
+
+### A2c — Opérations sur chaînes (string_concat, substring, etc.)
+Tous les 5 tests string passent en interp ET QBE :
+
+| Test | Interp | QBE | Statut |
+|------|--------|-----|--------|
+| 26-str-len | 5 | 5 | ✓ |
+| 27-str-concat | 10 | 10 | ✓ |
+| 28-peek-byte | 294065 | 294065 | ✓ |
+| 29-substring | 1195 | 1195 | ✓ |
+| 34-int-to-string | 5480255455 | 5480255455 | ✓ |
+
+**Verdict** : A2c est **TERMINÉ**. La note ROADMAP Session 48 disant
+« string_concat à implémenter » est **périmée**.
+
+### A2a — Closures (lambdas avec capture)
+Lambdas inline en infix canonique fonctionnels :
+
+| Forme | Interp | QBE | Statut |
+|-------|--------|-----|--------|
+| `let y = 1 in y + 41` | 42 | 42 | ✓ |
+| `let f = (lambda x (+ x 1)) in (f 41)` | 42 | 42 | ✓ |
+| `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | 42 | ✓ |
+
+**Verdict** : A2a est **PARTIELLEMENT FONCTIONNEL** — lambdas inline OK,
+closures multi-niveaux et fonctions nommées avec `define` restent à faire.
+
+### Bilan Phase A2 (session 2026-12-01)
+- **A2a** : partiellement fonctionnel (lambdas inline)
+- **A2b** : TERMINÉ (9/9 tests verts)
+- **A2c** : TERMINÉ (5/5 tests verts)
+
+**Prochaine étape** : définir le périmètre exact de A2a restant
+(closures multi-niveaux, fonctions nommées) et identifier les tests
+à écrire ou débloquer (`10-closure.hvn.skip`).
