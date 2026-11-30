@@ -515,3 +515,21 @@ first-class primitive. Not introduced by this session.
 - **A2c string QBE : FAIT** — diff 27-str-concat / 29-substring verts.
 - Roadmap Session 48 périmé sur A2b/A2c. Le « bug let-chain » concerne la forme préfixe legacy `(let f (lambda …) …)` ; **on privilégie l'infix**, ce n'est pas le chemin canonique.
 - Cible A2a restante : `tests/diff/10-closure.hvn.skip` (closures), à traiter en infix.
+
+## Session 2026-12-01 — Infixe canonique + lambdas inline
+
+**Faits mesurés** :
+- `let y = 1 in y + 41` (infixe nu top-level) : **42 en interp ET en QBE**
+  - Cause : le parseur `parseLetChain` n'encapsulait pas le corps en S-expr, donc `y + 41` restait en infix et ne se liait pas à `y`
+  - Fix : ajout de `nativeToSExpr` sur le corps avant l'emballage `(let y 1 …)`
+  - Commit : [à venir]
+  
+- `let f = (lambda x (+ x 1)) in (f 41)` (lambda inline) : **42**
+- `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` (capture) : **42**
+  - Cause : la branche `.lambda` dans `compileExpr` ne faisait pas la bêta-réduction
+  - Fix : ajout de la logique de substitution (clone `locals`, bind le paramètre, compile le corps)
+  - Commit : [à venir]
+
+**ROADMAP A2a** :
+- Statut : **partiellement fonctionnel** pour les lambdas inline en infix canonique
+- Reste à faire : fonctions nommées avec `define f x = …`, closures sur plusieurs niveaux

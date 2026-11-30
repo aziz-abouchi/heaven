@@ -159,6 +159,18 @@ fn processAccumulatedStmt(
             return;
         };
         alloc.free(msg);
+        if (std.mem.startsWith(u8, trimmed, "val ")) {
+            if (std.mem.indexOfScalar(u8, trimmed[4..], '=')) |rel_eq| {
+                const rhs = std.mem.trim(u8, trimmed[4 + rel_eq + 1 ..], " \t\r");
+                if (rhs.len > 0) {
+                    const rhs_subst = try substituteStrings(alloc, rhs, str_consts);
+                    defer alloc.free(rhs_subst);
+                    if (parser.parseSExpr(rhs_subst)) |parsed_val| {
+                        last.* = heaven.store.lowerRec(parsed_val) catch last.*;
+                    } else |_| {}
+                }
+            }
+        }
         return;
     }
 
