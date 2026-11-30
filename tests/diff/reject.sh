@@ -10,6 +10,8 @@ check() {  # nom source
   rm -f "$tmp/$1.bin"
   "$H" compile-qbe "$tmp/$1.hvn" -o "$tmp/$1.bin" >/dev/null 2>&1
   if [ -x "$tmp/$1.bin" ]; then echo "FAIL $1 : binaire produit (valeur inventee ?)"; fail=$((fail+1)); else echo "OK   $1 rejete"; fi
+  out=$("$H" run-mir "$tmp/$1.hvn" 2>/dev/null); rc=$?
+  if [ "$rc" -ne 0 ] && [ -z "$out" ]; then echo "OK   $1 mir rejete"; else echo "FAIL $1 : mir valeur='$out' exit=$rc"; fail=$((fail+1)); fi
 }
 # Aucun motif ne correspond : pas de clause generale. Le programme peut etre
 # rejete OU compile (repli @abort), mais alors il doit MOURIR bruyamment (signal
@@ -21,6 +23,8 @@ check_dies() {  # nom source
     out=$("$tmp/$1.bin" 2>/dev/null); rc=$?
     if [ "$rc" -ge 128 ] && [ -z "$out" ]; then echo "OK   $1 qbe meurt (exit $rc, rien imprime)"; else echo "FAIL $1 : qbe valeur='$out' exit=$rc (attendu: mort bruyante sans sortie)"; fail=$((fail+1)); fi
   else echo "OK   $1 qbe rejete"; fi
+  out=$("$H" run-mir "$tmp/$1.hvn" 2>/dev/null); rc=$?
+  if [ "$rc" -ne 0 ] && [ -z "$out" ]; then echo "OK   $1 mir echoue (exit $rc, rien imprime)"; else echo "FAIL $1 : mir valeur='$out' exit=$rc (attendu : echec sans sortie)"; fail=$((fail+1)); fi
   if "$H" compile-wasm "$tmp/$1.hvn" -o "$tmp/$1.wat" >/dev/null 2>&1 && [ -f "$tmp/$1.wat" ] && command -v wasmtime >/dev/null; then
     out=$(wasmtime --invoke main "$tmp/$1.wat" 2>/dev/null); rc=$?
     if [ "$rc" -ne 0 ] && [ -z "$out" ]; then echo "OK   $1 wasm trappe (exit $rc, rien imprime)"; else echo "FAIL $1 : wasm valeur='$out' exit=$rc (attendu: trap sans sortie)"; fail=$((fail+1)); fi

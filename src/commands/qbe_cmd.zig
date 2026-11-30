@@ -365,6 +365,26 @@ pub fn runCompileQbe(
     platform.debug.print("[COMPILE-QBE] {s} -> {s}\n", .{ src_path, out_path });
 }
 
+/// `run-mir <src.hvn>` : meme pipeline que compile-qbe (parse, derniere
+/// expression, MIR) mais EXECUTE le MIR avec l'interpreteur de MIR (E1) au
+/// lieu d'emettre QBE. Affiche la valeur comme le binaire genere (`%ld\n`).
+pub fn runRunMir(alloc: std.mem.Allocator, src_path: []const u8) !void {
+    const source = try std.fs.cwd().readFileAlloc(alloc, src_path, 16 * 1024 * 1024);
+    defer alloc.free(source);
+    var heaven = heaven_expr.Heaven.init(alloc) catch return error.HeavenInit;
+    defer heaven.deinit();
+    const body = try parseLastExpr(alloc, heaven, source);
+    var mf = try compileRoot(alloc, heaven.store, &heaven.engine, body);
+    defer mf.deinit();
+    const v = mf.run(.{ .argv = &.{src_path} }) catch |e| {
+        platform.debug.print("[RUN-MIR] erreur: {s}\n", .{@errorName(e)});
+        return e;
+    };
+    var buf: [32]u8 = undefined;
+    const out = try std.fmt.bufPrint(&buf, "{d}\n", .{v});
+    try std.fs.File.stdout().writeAll(out);
+}
+
 fn runChild(alloc: std.mem.Allocator, argv: []const []const u8, cwd: std.fs.Dir) !void {
     var child = std.process.Child.init(argv, alloc);
     child.cwd_dir = cwd;

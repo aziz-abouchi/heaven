@@ -5,6 +5,7 @@ const engine_mod = @import("engine_expr");
 
 const mir_types = @import("mir/types.zig");
 const mir_compile = @import("mir/compile.zig");
+pub const mir_interp = @import("mir/interp.zig");
 
 const Sym = expr_mod.Sym;
 const Store = expr_mod.Store;
@@ -897,6 +898,12 @@ pub const MirFunction = struct {
     pub const compileWhile = mir_compile.compileWhile;
     pub const compileBreak = mir_compile.compileBreak;
     pub const compilePow = mir_compile.compilePow;
+
+    /// E1 : interpreteur de MIR (memoire native, externes, pile de trames sur
+    /// le tas). Voir mir/interp.zig. Execute la fonction racine et ses fn_defs.
+    pub fn run(self: *MirFunction, opts: mir_interp.Options) mir_interp.RunError!i64 {
+        return mir_interp.runRoot(self.allocator, self, opts);
+    }
 
     pub fn execute(self: *MirFunction, global_vars: *std.AutoHashMap(u32, i64)) MirError!i64 {
         return self.executeLegacy(global_vars);

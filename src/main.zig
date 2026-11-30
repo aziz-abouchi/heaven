@@ -281,6 +281,7 @@ pub fn main() !void {
             \\  compile <file.hvn>                        Generate C code (output.c)
             \\  compile-qbe  <src.hvn> -o <bin>  [--target <name>]  Native via QBE
             \\  compile-wasm <src.hvn> -o <out.wat>                 WebAssembly
+            \\  run-mir <src.hvn>                         Run the MIR in the MIR interpreter (no QBE)
             \\
             \\Benchmarks:
             \\  bench-interp <file.hvn>                   Interpreter timings
@@ -335,6 +336,12 @@ pub fn main() !void {
     if (std.mem.eql(u8, args[1], "compile") and args.len >= 3) {
         const compile_cmd = @import("commands/compile.zig");
         try compile_cmd.runCompile(allocator, args[2]);
+        return;
+    }
+
+    if (std.mem.eql(u8, args[1], "run-mir") and args.len >= 3) {
+        const qbe_cmd = @import("commands/qbe_cmd.zig");
+        try qbe_cmd.runRunMir(allocator, args[2]);
         return;
     }
 
