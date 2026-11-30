@@ -1,12 +1,12 @@
-# Spec formelle du langage Heaven
+# Spécifications et audits du langage Heaven
 
-Chantier en cours (STATUS item 8).
+Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
 ## Spec cœur
 
 - `_audit.md` — inventaire descriptif du dispatch `eval` (Phase 1).
-- `heaven.md` — la spec proprement dite (Phase 2, à venir).
-- `grammar.ebnf` — EBNF pure (Phase 2, à venir).
+- `heaven.md` — spécification descriptive v1.1 du comportement de `Heaven.eval` (snapshot du 2026-09-25), pas une spécification normative complète de l'architecture actuelle.
+- `grammar.ebnf` — snapshot EBNF manuel du 2026-09-25, explicitement non synchronisé avec le parser ; référence historique, pas grammaire normative.
 - `errors.md` — catalogue des erreurs (Phase 2, à venir).
 - `_magics.md` — magics d'algebre symbolique (expand/integrate/solve). Livre `b615f69`.
 
@@ -20,9 +20,6 @@ Chantier en cours (STATUS item 8).
   Heaven (ce que Heaven ajoute / perd).
 
 ## Bugs actifs (documentés, non corrigés)
-
-- `_if_qualified_bug.md` — noms qualifiés dans les branches d'un `if`
-  (corrigé 2026-11-09, commit `55430bf` ; conservé pour référence).
 - `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
   faux positifs sur fichiers valides. Contournement : `--run-test`.
 - `_module_value_ref_bug.md` — référence qualifiée à une valeur de
@@ -31,29 +28,32 @@ Chantier en cours (STATUS item 8).
 - `_heaven_prove_kernel_bug.md` — `Heaven.evalProve` retourne
   `Ok("Usage: …")` sur input invalide, panic sur tactics block.
   Contournement : `heaven_prove` limité à `a == b`.
-- ~~`_integrate_bug.md`~~ — ~~`Heaven.integrate("x^2")` retourne
-  `(* x^2 x) + C` au lieu de `x^3/3 + C`. Marqué EXPERIMENTAL.~~
-  **Résolu** (commit `b615f69`, 2026-11-26). Voir `_integrate_bug.md`.
 - `_mir_let_gap.md` — `let x = v in body` non normalisé par compile-qbe, run OK (2026-11-30).
 - `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables,
   3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`.
   `egraph_query` et `heaven_expand` désactivés (`3f878fc`).
+
+## Problèmes résolus conservés comme historique
+
+- `_if_qualified_bug.md` — noms qualifiés dans les branches d'un `if`, corrigé le 2026-11-09 (commit `55430bf`).
+- `_integrate_bug.md` — ancien défaut de `Heaven.integrate`, résolu le 2026-11-26 (commit `b615f69`).
+- `_sexpr_escape_bug.md` — ancien défaut de `parseSExpr`, corrigé (commit `66b8b25`).
 
 ## Plans et chantiers
 
 - `_check_v2_plan.md` — détection des variables non définies.
   Fondation `Bridge.roots` en place (`7430b15`), walker à implémenter.
 
-- `_sexpr_escape_bug.md` — `parseSExpr` fragmente les strings avec
-  `\"` échappés (corrigé `66b8b25`).
-
 Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 
-## Session 48 — nouveaux documents (2026-11-10)
+## Session 48 — documents (2026-11-10)
 
 - `_qtt_fn_design.md` — décision QTT fn : `linear` nu (4ccf1bf).
 - `_qtt_bindings_bugs.md` — 3 bugs pipeline `let linear`.
 - `_selfhosting_roadmap.md` — roadmap auto-hébergement (Phase A+B, Session 49).
-- `_leibniz_mir_plan.md` — décision MIR chemin unique + carte Leibniz (2026-11-30).
 - `_registry_autoritaire_plan.md` — plan B1-B5 MCP (B5 a38bfc6).
 - `_unbound_walker_gaps.md` — limites walker unbound (269→266 sur lib/).
+
+## Documents récents (2026-11-30)
+
+- `_leibniz_mir_plan.md` — décision d'architecture MIR (chemin d'exécution unique, phases P1→P6) et carte stratégique Leibniz.

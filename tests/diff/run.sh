@@ -20,7 +20,7 @@ for f in tests/diff/*.hvn; do
     a_norm=$(echo "$a" | sed 's/^true$/1/; s/^false$/0/')
     if [ "$a_norm" = "$b" ]; then echo "OK  $n"; P=$((P+1)); else echo "FAIL $n: i='$a' q='$b'"; F=$((F+1)); fi
     # 4e jambe : l'interpreteur de MIR (E1), meme MIR que QBE/WASM, sans backend.
-    m=$(timeout 30 "$H" run-mir "$f" 2>/dev/null | grep -vE 'Memory clean|^\(\)$|^$' || echo "MIR_NO_RUN")
+    m=$(timeout 30 "$H" run-mir "$f" 2>/dev/null | grep -vE '✓ clause enregistrée|Memory clean|^\(\)$|^$' || echo "MIR_NO_RUN")
     if [ "$a_norm" = "$m" ]; then echo "  OK mir"; else echo "  FAIL mir: i='$a' m='$m'"; F=$((F+1)); fi
     if ! command -v wasmtime >/dev/null 2>&1 && [ "${REQUIRE_WASM:-0}" = "1" ]; then
         # CI : l'absence de wasmtime ne doit pas desactiver la jambe WASM en silence.
@@ -32,7 +32,7 @@ for f in tests/diff/*.hvn; do
         elif case " $WASM_UNSUPPORTED " in *" $n "*) true;; *) false;; esac; then
             echo "  SKIP wasm: tas non implemente dans mir_wat.zig (alloc/load_at -> unreachable)"
         else
-            c=$(timeout 5 wasmtime --invoke main "/tmp/$n.wat" 2>/dev/null | grep -vE 'Memory clean|^\(\)$|^$' || echo "WASM_NO_BIN")
+            c=$(timeout 5 wasmtime --invoke main "/tmp/$n.wat" 2>/dev/null | grep -vE '✓ clause enregistrée|Memory clean|^\(\)$|^$' || echo "WASM_NO_BIN")
             c_norm=$(echo "$c" | sed 's/^true$/1/; s/^false$/0/')
             if [ "$a_norm" = "$c_norm" ]; then echo "  OK wasm"; else echo "  FAIL wasm: i='$a' w='$c'"; F=$((F+1)); fi
         fi

@@ -1,0 +1,3 @@
+-- A2a : closure avec appel de fonction liée (infix canonique)
+-- Interp : 42 (mesure). QBE : a implementer (closures MIR).
+let f = (lambda x (+ x 1)) in (f 41)

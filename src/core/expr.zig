@@ -2398,15 +2398,19 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
             return total;
         },
         .bind => {
-            // Si le nom du binding est celui qu'on cherche, tout ce qui suit
-            // est masqué : aucune occurrence de `name` dans le corps n'est
-            // une occurrence de la variable externe.
-            const bound = store.interner.resolve(node.payload);
-            if (std.mem.eql(u8, bound, name)) return 0;
+            // La valeur est évaluée dans la portée extérieure : elle doit
+            // donc toujours être parcourue, même si le binding masque name.
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len == 0) return 0;
 
-            var total: usize = 0;
-            for (store.spanSliceConst(node.span_a)) |child| {
-                total += countSymUses(store, child, name);
+            var total = countSymUses(store, children[0], name);
+
+            // Seul le corps est dans la portée du nouveau binding.
+            const bound = store.interner.resolve(node.payload);
+            if (!std.mem.eql(u8, bound, name)) {
+                for (children[1..]) |child| {
+                    total += countSymUses(store, child, name);
+                }
             }
             return total;
         },
@@ -2803,6 +2807,31 @@ test "bindSymWithBody stores both val and body" {
     try std.testing.expectEqual(@as(usize, 2), args.len);
     try std.testing.expectEqual(val, args[0]);
     try std.testing.expectEqual(body, args[1]);
+}
+
+test "countSymUses — compte la valeur avant shadowing" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x = try store.interner.intern("x");
+
+    // bind x = 1 in (bind x = x + 1 in x)
+    const outer_value = try store.int(1);
+    const outer_x = try store.symId(x);
+    const one = try store.int(1);
+    const inner_value = try store.binop("+", outer_x, one);
+    const inner_body = try store.symId(x);
+
+    const inner = try store.bindSymWithBody(x, inner_value, inner_body);
+
+    // La valeur intérieure référence le x extérieur une fois.
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, inner, "x"));
+
+    const outer = try store.bindSymWithBody(x, outer_value, inner);
+
+    // Le binding extérieur masque les occurrences dans son corps.
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, outer, "x"));
 }
 
 test "countSymUses — bind masque le nom du binding" {

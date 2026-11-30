@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -e
 
+export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
+mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
+
 # Desactive le leak check DebugAllocator pendant les tests : depuis
 # 2026-10-02, un bug intermittent y fait paniquer le DebugAllocator
 # (assert 'double-mapped pages'). page_allocator passe 20/20.

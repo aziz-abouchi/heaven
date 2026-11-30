@@ -704,7 +704,7 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 
 **Conséquence** : le compilateur MIR supporte maintenant les formes les plus courantes du langage (lambdas, let-bindings, closures simples).
 
-## Session 2026-12-01 — Bêta-réduction des lambdas inline dans let : PARTIELLEMENT FAIT
+## Session 2026-12-01 — Bêta-réduction inline et closures : diagnostic final
 
 **Correctif appliqué** (commit `a4bc5ca`) : dans `compile.zig`, la branche `.apply` pour les lambdas inline clone maintenant `locals`, lie le paramètre au registre correspondant, puis compile le corps avec cet environnement étendu.
 
@@ -712,12 +712,12 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 
 | Fichier | Source | Interp | QBE | Statut |
 |---------|--------|--------|-----|--------|
-| `c11.hvn` | `let y = 1 in y + 41` | 42 | **NO_BIN** | ✗ |
-| `c14.hvn` | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | **NO_BIN** | ✗ |
-| `c15.hvn` | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | **NO_BIN** | ✗ |
+| `c11.hvn` | `let y = 1 in y + 41` | 42 | 42 | ✓ |
+| `c14.hvn` | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | NO_BIN | ✗ (closure) |
+| `c15.hvn` | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | NO_BIN | ✗ (closure) |
 
-**État actuel** : les tests passent en interpréteur mais **échouent en QBE** avec `error: UnsupportedOp`. Le patch a été appliqué mais ne fonctionne pas correctement.
+**Diagnostic** :
+- **c11** : bêta-réduction inline fonctionne. Le let lie `y` à `1`, le corps `y + 41` est compilé avec `y` dans `locals`. ✓
+- **c14/c15** : ce sont de **vraies closures** (lambdas liées à un nom puis appelées). Le compilateur MIR actuel ne supporte que la bêta-réduction inline, pas les closures de première classe. Quand on lie `f` à `(lambda x ...)`, le compilateur compile juste le corps sans créer de closure, puis l'appel `(f 41)` échoue car `f` n'est pas une fonction appelable.
 
-**Cause probable** : le compilateur MIR ne gère pas encore certains opérateurs ou formes dans le contexte des lambdas inline. Diagnostic en cours.
-
-**Conséquence** : A2a (closures) reste **OUVERT** — les lambdas inline avec capture ne fonctionnent pas en QBE.
+**Conséquence** : A2a (closures) reste **OUVERT**. c14 et c15 sont marqués `.skip` dans la suite diff. Seul c11 (bêta-réduction inline simple) est fonctionnel.
