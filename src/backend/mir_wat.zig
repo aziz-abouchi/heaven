@@ -131,6 +131,16 @@ pub fn emitWatLoop(
         \\(func $__peek_byte (param $p i64) (param $i i64) (result i64)
         \\  (i64.extend_i32_u (i32.load8_u (i32.wrap_i64 (i64.add (local.get $p) (local.get $i))))))
         \\
+        \\;; peek_int64 p o : mot 64 bits a p + o*8 (index par ELEMENT, comme
+        \\;; l'interpreteur). WASM est little-endian, comme QBE et run-mir.
+        \\(func $__peek_int64 (param $p i64) (param $o i64) (result i64)
+        \\  (i64.load (i32.wrap_i64 (i64.add (local.get $p) (i64.mul (local.get $o) (i64.const 8))))))
+        \\
+        \\;; poke_int64 p o v : ecrit 8 octets a p + o*8 ; rend 0 (unit).
+        \\(func $__poke_int64 (param $p i64) (param $o i64) (param $v i64) (result i64)
+        \\  (i64.store (i32.wrap_i64 (i64.add (local.get $p) (i64.mul (local.get $o) (i64.const 8)))) (local.get $v))
+        \\  (i64.const 0))
+        \\
         \\(func $__int_to_string (param $n i64) (result i64)
         \\  (local $buf i32) (local $idx i32) (local $m i64) (local $neg i32)
         \\  (local.set $buf (call $__bump (i32.const 24)))
@@ -394,6 +404,7 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
             const raw_names = [_]struct { n: []const u8, k: usize }{
                 .{ .n = "__raw_alloc", .k = 1 },  .{ .n = "__raw_free", .k = 2 },
                 .{ .n = "__poke_byte", .k = 3 },  .{ .n = "__str_of_bytes", .k = 2 },
+                .{ .n = "__peek_int64", .k = 2 }, .{ .n = "__poke_int64", .k = 3 },
             };
             for (raw_names) |rn| {
                 if (std.mem.eql(u8, bare, rn.n) and c.args.len == rn.k) {

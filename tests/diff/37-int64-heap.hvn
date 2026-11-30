@@ -1,0 +1,8 @@
+-- 64-bit heap roundtrip: peek_int64/poke_int64 (unblocks smap_e_val/hashmap).
+-- poke at ELEMENT offset 2 (byte 16), positive value >= 2^32 then negative:
+-- (+ 4294967296 -1) = 4294967295 across interp = QBE = run-mir = wasmtime.
+set64 v =
+  let p = (raw_alloc 32) in
+  let _ = (poke_int64 p 2 v) in
+  (peek_int64 p 2)
+(+ (set64 4294967296) (set64 (- 0 1)))

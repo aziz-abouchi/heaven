@@ -35,7 +35,11 @@ pub const Intrinsics = struct {
 // les guards des magics @net_* (NotSupported) et rawSyscall6.
 pub fn rawSyscall(nr: u64, nargs: u4, args: [6]usize) i64 {
     if (comptime builtin.os.tag != .linux) return -1;
-    const n: std.os.linux.SYS = @enumFromInt(@as(u32, @intCast(nr)));
+    // 2026-11-30 : @enumFromInt paniquait ("invalid enum value") sur un
+    // numéro absent des headers — crash du processus entier, au lieu du
+    // contrat noyau. Pour un numéro inconnu le noyau rend -ENOSYS (-38) ;
+    // on reproduit ce contrat plutôt que de planter (run et run-mir).
+    const n: std.os.linux.SYS = sysFromInt(@truncate(nr)) orelse return -38;
     const r: usize = switch (nargs) {
         0 => std.os.linux.syscall0(n),
         1 => std.os.linux.syscall1(n, args[0]),
@@ -47,4 +51,14 @@ pub fn rawSyscall(nr: u64, nargs: u4, args: [6]usize) i64 {
         else => return -1,
     };
     return @bitCast(r);
+}
+
+/// sysFromInt : SYS est une enum exhaustive (pas de `_`), @enumFromInt
+/// y est un safety-checked panique pour toute valeur inconnue. Cette
+/// conversion sûre remplace le @enumFromInt direct de rawSyscall.
+fn sysFromInt(nr: u32) ?std.os.linux.SYS {
+    inline for (@typeInfo(std.os.linux.SYS).@"enum".fields) |f| {
+        if (nr == f.value) return @enumFromInt(nr);
+    }
+    return null;
 }

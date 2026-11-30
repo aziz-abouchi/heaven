@@ -22,6 +22,7 @@
 const std = @import("std");
 const mir_types = @import("types.zig");
 const mir_mod = @import("../mir.zig");
+const platform = @import("platform");
 
 const MirFunction = mir_mod.MirFunction;
 const Instr = mir_types.Instr;
@@ -323,6 +324,31 @@ pub const Machine = struct {
             const n: usize = @intCast(a[1]);
             const src = try ptrOf(a[0]);
             return self.newCString(&.{src[0..n]});
+        }
+        // peek_int64 p o : mot 64 bits a p + o*8 (index par element, comme
+        // l'interpreteur principal). Lecture little-endian, comme load_at.
+        if (eql(u8, name, "__peek_int64")) {
+            if (a.len != 2) return error.BadArity;
+            const p = try ptrOf(a[0] +% (a[1] << 3));
+            return std.mem.readInt(i64, p[0..8], .little);
+        }
+        // poke_int64 p o v : ecrit 8 octets a p + o*8 ; rend 0 (unit).
+        if (eql(u8, name, "__poke_int64")) {
+            if (a.len != 3) return error.BadArity;
+            const p = try ptrOf(a[0] +% (a[1] << 3));
+            std.mem.writeInt(i64, p[0..8], a[2], .little);
+            return 0;
+        }
+        // raw_syscall6 n a1..a6 : syscall Linux brut. Meme regle plateforme
+        // que l'interpreteur principal : delegation a platform.intrinsics,
+        // qui rend -1 hors Linux (pas de valeur inventee).
+        if (eql(u8, name, "__raw_syscall6")) {
+            if (a.len != 7) return error.BadArity;
+            return platform.intrinsics.rawSyscall(
+                @bitCast(a[0]),
+                6,
+                .{ @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]), @bitCast(a[5]), @bitCast(a[6]) },
+            );
         }
         if (eql(u8, name, "abort")) return error.Aborted;
         return error.UnsupportedExtern;

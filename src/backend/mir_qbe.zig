@@ -164,6 +164,29 @@ pub fn emitQbeLoop(
         \\}
         \\
     );
+    // peek_int64 p o : mot 64 bits signe a p + o*8 — index par ELEMENT,
+    // meme semantique que l'interpreteur (engine_expr) et que run-mir.
+    try w.writeAll(
+        \\function l $__peek_int64(l %p, l %o) {
+        \\@start
+        \\    %s =l mul %o, 8
+        \\    %a =l add %p, %s
+        \\    %r =l loadl %a
+        \\    ret %r
+        \\}
+        \\
+    );
+    // poke_int64 p o v : ecrit 8 octets a p + o*8 ; rend 0 (unit).
+    try w.writeAll(
+        \\function l $__poke_int64(l %p, l %o, l %v) {
+        \\@start
+        \\    %s =l mul %o, 8
+        \\    %a =l add %p, %s
+        \\    storel %v, %a
+        \\    ret 0
+        \\}
+        \\
+    );
     // __streq : compare deux chaines NUL-terminees octet par octet ; rend 1 si egales, 0 sinon.
     try w.writeAll(
         \\function l $__streq(l %a, l %b) {
@@ -222,6 +245,28 @@ pub fn emitQbeLoop(
             \\    %e =l add %buf, %n
             \\    storeb 0, %e
             \\    ret %buf
+            \\}
+            \\
+        );
+        // raw_syscall6 n a1..a6 : syscall Linux brut via la libc (syscall(2)).
+        // La libc rend -1 + errno en echec, le noyau brut rend -errno : on
+        // traduit (__errno_location) pour matcher l'interpreteur, qui passe
+        // par platform.intrinsics et rend le resultat brut du noyau.
+        // La jambe WASM n'a pas d'equivalent (pas de syscall freestanding) :
+        // mir_wat reste sur un trap honnete pour ce nom.
+        try w.writeAll(
+            \\function l $__raw_syscall6(l %n, l %a, l %b, l %c, l %d, l %e, l %f) {
+            \\@start
+            \\    %r =l call $syscall(l %n, l %a, l %b, l %c, l %d, l %e, l %f)
+            \\    %bad =w ceql %r, -1
+            \\    jnz %bad, @errno, @done
+            \\@errno
+            \\    %pe =l call $__errno_location()
+            \\    %ev =l loadl %pe
+            \\    %neg =l sub 0, %ev
+            \\    ret %neg
+            \\@done
+            \\    ret %r
             \\}
             \\
         );

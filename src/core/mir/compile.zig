@@ -770,6 +770,33 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 const i_reg = try self.compileExpr(store, args[1], target_block, locals);
                 return emitExternCall(self, store_ref, "__peek_byte", &.{ p_reg, i_reg }, target_block.*);
             }
+            // peek_int64 p o : mot 64 bits signe a p + o*8 — index par ELEMENT
+            // (comme l'interpreteur engine_expr, pas par octet comme peek_byte).
+            // Debloque smap_e_val (core/std/hashmap.hvn).
+            if (std.mem.eql(u8, op_name, "peek_int64") and args.len == 2) {
+                const store_ref = self.store orelse return error.UnsupportedExpr;
+                const p_reg = try self.compileExpr(store, args[0], target_block, locals);
+                const o_reg = try self.compileExpr(store, args[1], target_block, locals);
+                return emitExternCall(self, store_ref, "__peek_int64", &.{ p_reg, o_reg }, target_block.*);
+            }
+            // poke_int64 p o v : ecrit 8 octets a p + o*8 ; rend 0 (unit),
+            // comme poke_byte / raw_free en natif.
+            if (std.mem.eql(u8, op_name, "poke_int64") and args.len == 3) {
+                const store_ref = self.store orelse return error.UnsupportedExpr;
+                const p_reg = try self.compileExpr(store, args[0], target_block, locals);
+                const o_reg = try self.compileExpr(store, args[1], target_block, locals);
+                const v_reg = try self.compileExpr(store, args[2], target_block, locals);
+                return emitExternCall(self, store_ref, "__poke_int64", &.{ p_reg, o_reg, v_reg }, target_block.*);
+            }
+            // raw_syscall6 n a1..a6 : syscall Linux brut (Path A, engine_expr).
+            // Les arguments passent par un helper ; hors Linux le prelude reste
+            // un rejet honnete (trap WASM, -1 via platform.intrinsics sinon).
+            if (std.mem.eql(u8, op_name, "raw_syscall6") and args.len == 7) {
+                const store_ref = self.store orelse return error.UnsupportedExpr;
+                var sc_regs: [7]Id = undefined;
+                for (args, 0..) |a, k| sc_regs[k] = try self.compileExpr(store, a, target_block, locals);
+                return emitExternCall(self, store_ref, "__raw_syscall6", sc_regs[0..7], target_block.*);
+            }
             if (std.mem.eql(u8, op_name, "string_concat") and args.len == 2) {
                 const store_ref = self.store orelse return error.UnsupportedExpr;
                 const a_reg = try self.compileExpr(store, args[0], target_block, locals);

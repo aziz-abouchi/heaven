@@ -499,6 +499,15 @@ first-class primitive. Not introduced by this session.
 - TODO perf mémoire Goose : enregistré dans `_memory.md` + renvoi ROADMAP:147-158 (Goose exclut closures → non transposable tel quel).
 - **Gaps MIR ouverts** (précompile ; non bloquants pour les diff, bloquants self-hosting) : `raw_syscall6`, `poke_int64`, `force` (UnsupportedExpr), `smap_e_val` (UnsupportedOp).
 
+## Session 2026-11-30 — gaps MIR mémoire/syscall fermés
+
+- `peek_int64` (la vraie primitive derrière `smap_e_val` = wrapper hashmap.hvn:236), `poke_int64` et `raw_syscall6` sont implémentés sur les jambes MIR : abaissement en `extern_call` (compile.zig), helpers QBE (`loadl`/`storel` ; `__raw_syscall6` via la libc `syscall(2)`, bloc `!no_libc`), helpers WAT (`i64.load`/`i64.store`), interpréteur MIR (`__peek_int64`/`__poke_int64`/`__raw_syscall6` délégué à `platform.intrinsics.rawSyscall`, -1 hors Linux).
+- Mesures : `tests/diff/37-int64-heap.hvn` (roundtrip 2^32 puis -1, 4 jambes) + `tests/test_int64_syscall.sh` (ENOSYS -38 sur 7 args, write(1,buf,0)=0, roundtrip wasm inclus) verts.
+- **Fix crash découvert par le test** : `platform.intrinsics.rawSyscall` paniquait (`@enumFromInt` invalide, « invalid enum value ») sur un numéro de syscall absent des headers — crash du processus entier `run` ET `run-mir`. Corrigé : conversion sûre (`sysFromInt`, boucle sur les champs de l'enum) + contrat noyau `-ENOSYS` (-38), mesuré identique (-38) sur interp, run-mir et QBE (traduction errno côté libc).
+- Convention syscall alignée : la libc `syscall(2)` rend -1 + errno ; le helper QBE traduit via `__errno_location` pour rendre le `-errno` brut du noyau, comme l'interpréteur (platform.intrinsics) et run-mir.
+- **Gap MIR restant** : `force`/`delay` (thunks paresseux avec mémoïsation) — rejet honnête (`UnsupportedExpr`) en MIR/QBE/WASM ; l'interpréteur principal reste vert. Le self-host parseur/évaluateur (`lib/heaven_parse.hvn`, `lib/heaven_eval.hvn`) ne les utilise pas ; seuls `core/stream.hvn` et `core/std/loadtest.hvn` en dépendent.
+- WASM : `raw_syscall6` reste un trap honnête (pas de syscall freestanding), conforme à la politique « aucune valeur inventée ».
+
 
 ## Session 2026-11-26 — A2 réconcilié (infix d'abord)
 
