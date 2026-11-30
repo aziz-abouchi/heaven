@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
 
 # Desactive le leak check DebugAllocator pendant les tests : depuis
