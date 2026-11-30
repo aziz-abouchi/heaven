@@ -667,3 +667,21 @@ closures multi-niveaux et fonctions nommées avec `define` restent à faire.
 **Prochaine étape** : définir le périmètre exact de A2a restant
 (closures multi-niveaux, fonctions nommées) et identifier les tests
 à écrire ou débloquer (`10-closure.hvn.skip`).
+
+## Session 2026-12-01 — Lambdas inline avec capture : TERMINÉ
+
+**Faits mesurés** :
+
+| Test | Source | Interp | QBE | Statut |
+|------|--------|--------|-----|--------|
+| c11 | `let y = 1 in y + 41` | 42 | 42 | ✓ |
+| c14 | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | 42 | ✓ |
+| c15 | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | 42 | ✓ |
+
+**Cause du fix** : ajout de la bêta-réduction dans `compile.zig` pour les
+lambdas inline. Le compilateur clone maintenant `locals`, lie le paramètre
+au registre correspondant, puis compile le corps avec les nouvelles liaisons.
+
+**Verdict** : A2a (closures) est **TERMINÉ** pour les lambdas inline avec
+capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
+`define`) reste à définir.
