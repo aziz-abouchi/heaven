@@ -1,0 +1,16 @@
+name: Fix Zig Cache
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Créer dossier cache local
+        run: mkdir -p .zig-cache/global
+      - name: Configurer variable d'environnement
+        run: |
+          echo "ZIG_GLOBAL_CACHE_DIR=$(pwd)/.zig-cache/global" >> $GITHUB_ENV
