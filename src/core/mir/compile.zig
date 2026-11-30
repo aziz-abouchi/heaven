@@ -484,8 +484,16 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                         tracePrint("[MIR]   arg[{d}] tag={s}\n", .{ i, @tagName(arg_node.tag) });
                     }
                 }
-                // Pour l'instant, on compile juste le corps (args[1] typiquement)
-                // La gestion complète des closures est la priorité A2 de la roadmap
+                // lambda(param, corps, valeur) = lowering du `let` infix top-level.
+                // Beta-reduction correcte : lier le parametre AVANT de compiler le corps
+                // (miroir de .bind). Sans cela le corps voit un symbole non lie.
+                if (args.len == 3 and store.get(args[0]).tag == .sym) {
+                    const val_reg = try self.compileExpr(store, args[2], target_block, locals);
+                    var new_locals = try locals.clone();
+                    defer new_locals.deinit();
+                    try new_locals.put(store.get(args[0]).payload, val_reg);
+                    return try self.compileExpr(store, args[1], target_block, new_locals);
+                }
                 if (args.len >= 2) {
                     return try self.compileExpr(store, args[1], target_block, locals);
                 }
@@ -824,8 +832,10 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     try instrs.append(self.allocator, .{ .const_int = .{ .dest = one, .value = 1 } });
                     break :blk .{ .sub = .{ .dest = dest, .lhs = one, .rhs = lt } };
                 }
-                else
+                else {
+                    tracePrint("[MIR] UnsupportedOp op={s} argc={d}\n", .{ op_name, args.len });
                     return error.UnsupportedOp;
+                };
                 try self.blocks.items[target_block.*].instrs.append(self.allocator, op);
                 return dest;
             }

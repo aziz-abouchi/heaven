@@ -920,6 +920,18 @@ pub fn build(b: *std.Build) void {
     });
     platform_mod.addImport("shell_parser_types", shell_parser_types_mod);
 
+    const parser_ts_mod = b.createModule(.{
+        .root_source_file = b.path("src/platform/parser_ts.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell_parser_types", .module = shell_parser_types_mod },
+        },
+    });
+    if (target.query.cpu_arch != .wasm32) {
+        parser_ts_mod.addIncludePath(b.path("vendor/tree-sitter/lib/include"));
+    }
+
     const shell_parser_mod = b.createModule(.{
         .root_source_file = b.path("src/parsing/shell_parser.zig"),
         .target = target,
@@ -1924,6 +1936,23 @@ pub fn build(b: *std.Build) void {
         }
         const run_test_syntax_lower = b.addRunArtifact(test_syntax_lower);
         test_step.dependOn(&run_test_syntax_lower.step);
+    }
+
+    if (target.query.cpu_arch != .wasm32 and tree_sitter_lib != null) {
+        const test_parser_ts = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/platform/parser_ts_test.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "parser_ts", .module = parser_ts_mod },
+                },
+            }),
+        });
+        if (tree_sitter_lib) |ts_lib| {
+            test_parser_ts.linkLibrary(ts_lib);
+        }
+        test_step.dependOn(&b.addRunArtifact(test_parser_ts).step);
     }
 
     test_step.dependOn(&run_test_knowledge.step);

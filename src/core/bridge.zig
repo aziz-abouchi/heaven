@@ -90,17 +90,29 @@ pub const Bridge = struct {
     }
 
     fn trFn(self: *Bridge, node: *const Matrix) Error!Id {
-        const name_node = node.child(0) orelse return self.store.hole(0);
+        const name_node = node.childByField("name") orelse return self.store.hole(0);
         const name = name_node.text orelse "?";
+
         var params: std.ArrayListUnmanaged([]const u8) = .{};
         defer params.deinit(self.allocator);
-        if (node.find(.param_list)) |plist| {
-            for (plist.children) |*p| {
-                if (p.text) |t| try params.append(self.allocator, t);
+
+        if (node.childByField("params")) |plist| {
+            for (plist.children) |*param| {
+                for (param.children) |*part| {
+                    if (part.syntax_kind) |kind| {
+                        if (std.mem.eql(u8, kind, "identifier")) {
+                            if (part.text) |param_name|
+                                try params.append(self.allocator, param_name);
+                            break;
+                        }
+                    }
+                }
             }
         }
-        const body_idx: usize = if (node.childCount() > 2) 2 else 1;
-        const body_node = node.child(body_idx) orelse return self.store.hole(0);
+
+        if (node.childCount() == 0) return self.store.hole(0);
+        const body_node = node.child(node.childCount() - 1) orelse
+            return self.store.hole(0);
         const body = try self.translateOne(body_node);
         const lam = try self.store.lambda(params.items, body);
         return self.store.bind(name, lam);
@@ -237,10 +249,14 @@ pub const Bridge = struct {
     }
 
     fn trBinary(self: *Bridge, node: *const Matrix) Error!Id {
-        if (node.childCount() < 3) return self.store.hole(0);
-        const lhs = try self.translateOne(node.child(0).?);
-        const op = node.child(1).?.text orelse "?";
-        const rhs = try self.translateOne(node.child(2).?);
+        if (node.allChildCount() < 3) return self.store.hole(0);
+        const lhs_node = node.allChild(0) orelse return self.store.hole(0);
+        const op_node = node.allChild(1) orelse return self.store.hole(0);
+        const rhs_node = node.allChild(2) orelse return self.store.hole(0);
+
+        const lhs = try self.translateOne(lhs_node);
+        const op = op_node.text orelse "?";
+        const rhs = try self.translateOne(rhs_node);
         return self.store.binop(op, lhs, rhs);
     }
 
@@ -303,4 +319,81 @@ test "bridge — bind" {
     const s = try expr.toString(&store, id, allocator);
     defer allocator.free(s);
     try std.testing.expectEqualStrings("x := 42", s);
+}
+
+
+test "bridge — function declaration with typed parameters" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x = Matrix{
+        .kind = .identifier, .text = "x", .children = &.{},
+        .syntax_kind = "identifier",
+    };
+    const y = Matrix{
+        .kind = .identifier, .text = "y", .children = &.{},
+        .syntax_kind = "identifier",
+    };
+
+    const param_x = Matrix{
+        .kind = .unknown, .text = null, .children = &.{x},
+        .syntax_kind = "param",
+    };
+    const param_y = Matrix{
+        .kind = .unknown, .text = null, .children = &.{y},
+        .syntax_kind = "param",
+    };
+    const params = Matrix{
+        .kind = .param_list, .text = null,
+        .children = &.{ param_x, param_y },
+        .syntax_kind = "params", .field_name = "params",
+    };
+    const name = Matrix{
+        .kind = .identifier, .text = "add", .children = &.{},
+        .syntax_kind = "identifier", .field_name = "name",
+    };
+
+    const lhs = Matrix{
+        .kind = .identifier, .text = "x", .children = &.{},
+        .syntax_kind = "identifier",
+    };
+    const op = Matrix{
+        .kind = .operator, .text = "+", .children = &.{},
+        .syntax_kind = "+", .is_named = false,
+    };
+    const rhs = Matrix{
+        .kind = .identifier, .text = "y", .children = &.{},
+        .syntax_kind = "identifier",
+    };
+    const body = Matrix{
+        .kind = .binary_expr, .text = null,
+        .children = &.{ lhs, rhs },
+        .all_children = &.{ lhs, op, rhs },
+        .syntax_kind = "binary",
+    };
+    const fn_node = Matrix{
+        .kind = .fn_decl, .text = null,
+        .children = &.{ name, params, body },
+    };
+
+    var bridge = Bridge.init(&store, allocator);
+    const result = try bridge.translateOne(&fn_node);
+
+    const binding = store.get(result);
+    try std.testing.expectEqual(expr.Tag.bind, binding.tag);
+
+    const outer_id = store.applyArgs(binding)[0];
+    const outer = store.get(outer_id);
+    try std.testing.expectEqual(expr.Tag.lambda, outer.tag);
+    try std.testing.expectEqualStrings("x", store.interner.resolve(outer.payload));
+
+    const inner_id = store.applyArgs(outer)[0];
+    const inner = store.get(inner_id);
+    try std.testing.expectEqual(expr.Tag.lambda, inner.tag);
+    try std.testing.expectEqualStrings("y", store.interner.resolve(inner.payload));
+
+    const binary_id = store.applyArgs(inner)[0];
+    const binary = store.get(binary_id);
+    try std.testing.expectEqual(expr.Tag.add, binary.tag);
 }
