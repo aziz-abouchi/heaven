@@ -1,0 +1,8 @@
+data Tree = Leaf Int | Node Tree Tree
+
+depth : Tree -> Int
+depth (Leaf _) = 1
+depth (Node l r) = if (> (depth l) (depth r)) (+ (depth l) 1) (+ (depth r) 1)
+
+check : Int
+check = 3

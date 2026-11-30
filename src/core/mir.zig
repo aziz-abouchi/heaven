@@ -667,7 +667,7 @@ pub const MirFunction = struct {
             const sub = args_buf[i];
             if (self.isVarPattern(store, sub)) continue;
             if ((self.scalarPatternLit(store, sub) catch null) != null) continue;
-            if (allow_nested and self.naryCtorPatternAt(store, sub, false) != null) continue;
+            if (allow_nested and self.naryCtorPatternAt(store, sub, true) != null) continue;
             return null;
         }
         return .{ .tag = tag, .args = args_buf, .len = unwound.len };
