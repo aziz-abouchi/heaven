@@ -395,5 +395,20 @@ test "bridge — function declaration with typed parameters" {
 
     const binary_id = store.applyArgs(inner)[0];
     const binary = store.get(binary_id);
-    try std.testing.expectEqual(expr.Tag.add, binary.tag);
+    try std.testing.expectEqual(expr.Tag.apply, binary.tag);
+
+    const op_node = store.get(binary.payload);
+    try std.testing.expectEqual(expr.Tag.sym, op_node.tag);
+    try std.testing.expectEqualStrings("+", store.interner.resolve(op_node.payload));
+
+    const binary_args = store.applyArgs(binary);
+    try std.testing.expectEqual(@as(usize, 2), binary_args.len);
+
+    const arg_x = store.get(binary_args[0]);
+    try std.testing.expectEqual(expr.Tag.sym, arg_x.tag);
+    try std.testing.expectEqualStrings("x", store.interner.resolve(arg_x.payload));
+
+    const arg_y = store.get(binary_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, arg_y.tag);
+    try std.testing.expectEqualStrings("y", store.interner.resolve(arg_y.payload));
 }

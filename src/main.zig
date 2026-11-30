@@ -415,7 +415,17 @@ pub fn main() !void {
     }
     if (std.mem.eql(u8, args[1], "run") and args.len >= 3) {
         const run_cmd = @import("commands/run.zig");
-        try run_cmd.runRun(allocator, &.{args[2]});
+        var mir_interp = false;
+        var target_file: ?[]const u8 = null;
+        for (args[2..]) |arg| {
+            if (std.mem.eql(u8, arg, "--mir-interp")) {
+                mir_interp = true;
+            } else if (target_file == null) {
+                target_file = arg;
+            }
+        }
+        const file_path = target_file orelse return error.ExecutionFailed;
+        try run_cmd.runRunMirOpt(allocator, file_path, mir_interp);
         return;
     }
     // Évaluateur de script pour les tests de non-régression

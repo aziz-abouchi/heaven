@@ -876,7 +876,16 @@ pub const Heaven = struct {
         const val = std.mem.trim(u8, binding[eq + 1 ..], " \t");
         const body_norm = try self.normalizeLetChain(body);
         defer self.allocator.free(body_norm);
-        return std.fmt.allocPrint(self.allocator, "(let {s} {s} {s})", .{ name, val, body_norm });
+        // Infixe canonique (_style_infix.md) : un corps nu comme `y + 41`
+        // doit passer en S-expr AVANT l'emballage (let ...), sinon il se
+        // relit comme application `y(+, 41)`. Garde : seulement si non parenthesé.
+        const body_conv = if (body_norm.len > 0 and body_norm[0] != '(')
+            (expr.nativeToSExpr(body_norm, self.allocator) catch null)
+        else
+            null;
+        defer if (body_conv) |b| self.allocator.free(b);
+        const body_final = body_conv orelse body_norm;
+        return std.fmt.allocPrint(self.allocator, "(let {s} {s} {s})", .{ name, val, body_final });
     }
 
     pub fn eval(self: *Heaven, src: []const u8) HeavenError![]u8 {
@@ -1224,7 +1233,16 @@ pub const Heaven = struct {
                     defer self.allocator.free(head);
                     const body_norm = try self.normalizeLetChain(body);
                     defer self.allocator.free(body_norm);
-                    try buf.writer(self.allocator).print("({s} {s} {s} {s})", .{ head, name, val, body_norm });
+                    // Infixe canonique (_style_infix.md) : un corps nu comme `y + 41`
+                    // doit passer en S-expr AVANT l'emballage (let ...), sinon il se
+                    // relit comme application `y(+, 41)`. Garde : seulement si non parenthesé.
+                    const body_conv = if (body_norm.len > 0 and body_norm[0] != '(')
+                        (expr.nativeToSExpr(body_norm, self.allocator) catch null)
+                    else
+                        null;
+                    defer if (body_conv) |b| self.allocator.free(b);
+                    const body_final = body_conv orelse body_norm;
+                    try buf.writer(self.allocator).print("({s} {s} {s} {s})", .{ head, name, val, body_final });
 
                     if (self.parseExpression(buf.items)) |id| {
                         // (à faire pour chaque parse réussi)

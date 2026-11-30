@@ -15,3 +15,12 @@ pub fn runRun(alloc: std.mem.Allocator, args: []const []const u8) !void {
         return error.ExecutionFailed;
     }
 }
+
+pub fn runRunMirOpt(alloc: std.mem.Allocator, src_path: []const u8, mir_interp: bool) !void {
+    if (mir_interp) {
+        const qbe_cmd = @import("qbe_cmd.zig");
+        try qbe_cmd.runRunMir(alloc, src_path);
+        return;
+    }
+    try runRun(alloc, &.{src_path});
+}
