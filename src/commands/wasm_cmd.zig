@@ -12,54 +12,14 @@ const heaven_expr = @import("heaven_expr");
 const engine_expr = @import("engine_expr");
 const mir = @import("mir");
 const mir_wat = @import("mir_wat");
+const mir_lower = @import("mir_lower.zig");
+const compileRoot = mir_lower.compileRoot;
+const isSkippable = mir_lower.isSkippable;
 const platform = @import("platform");
 
 const Store = expr.Store;
 const MirFunction = mir.MirFunction;
 const Reg = mir.Reg;
-
-fn compileRoot(
-    alloc: std.mem.Allocator,
-    store: *Store,
-    engine: *engine_expr.Engine,
-    body: expr.Id,
-) !MirFunction {
-    var mf = MirFunction.initWithStore(alloc, store);
-    errdefer mf.deinit();
-    mf.engine = engine;
-    try mf.precompileUserFns();
-    // HEAVEN_SCC_FUSION: opt-in gate, default off. See qbe_cmd.zig comment.
-    const scc_infos = if (mir.sccFusionEnabledFromEnv(
-        platform.getenv("HEAVEN_SCC_FUSION"),
-    ))
-        try mf.fuseTailSCCs(mf.allocator)
-    else
-        &.{};
-    defer {
-        for (scc_infos) |info| mf.allocator.free(info.members);
-        mf.allocator.free(scc_infos);
-    }
-    const entry = try mf.newBlock();
-    var locals = std.AutoHashMap(u32, Reg).init(alloc);
-    defer locals.deinit();
-    var cur_entry = entry;
-    const result = try mf.compileExpr(store, body, &cur_entry, locals);
-    // bloc ACTIF (cur_entry) : apres un `if` racine, la valeur sort du bloc de fusion.
-    if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
-        mf.blocks.items[cur_entry].terminator = .{ .ret = result };
-    }
-    return mf;
-}
-
-fn isSkippable(line: []const u8) bool {
-    const t = std.mem.trim(u8, line, " \t\r");
-    if (t.len == 0) return true;
-    if (t[0] == '#') return true;
-    if (std.mem.startsWith(u8, t, ";;")) return true;
-    if (std.mem.startsWith(u8, t, "--")) return true;
-    if (std.mem.startsWith(u8, t, "//")) return true;
-    return false;
-}
 
 fn processWasmStmt(
     alloc: std.mem.Allocator,
