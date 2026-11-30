@@ -1,0 +1,7 @@
+-- profondeur 3 dans un motif (b1ae874) : 9 attendu
+data T = E | L x | N l r
+f (N (N (L 0) b) r) = 9
+f (N l r) = 1
+f (L n) = n
+f E = 0
+(f (N (N (L 0) E) E))
