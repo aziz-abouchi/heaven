@@ -132,7 +132,11 @@ pub const NodeKind = enum {
 pub const Matrix = struct {
     kind: NodeKind,
     text: ?[]const u8,
-    children: []const Matrix, // ← Changement ici : []const au lieu de []
+    children: []const Matrix,
+    all_children: []const Matrix = &.{},
+    syntax_kind: ?[]const u8 = null,
+    field_name: ?[]const u8 = null,
+    is_named: bool = true,
     row: u32 = 0,
     col: u32 = 0,
 
@@ -140,6 +144,31 @@ pub const Matrix = struct {
     pub fn child(self: *const Matrix, i: usize) ?*const Matrix {
         if (i >= self.children.len) return null;
         return &self.children[i];
+    }
+
+    /// Vue complète des enfants, tokens anonymes inclus et dans l'ordre source.
+    pub fn allChild(self: *const Matrix, i: usize) ?*const Matrix {
+        const items = if (self.all_children.len != 0) self.all_children else self.children;
+        if (i >= items.len) return null;
+        return &items[i];
+    }
+
+    pub fn allChildCount(self: *const Matrix) usize {
+        return if (self.all_children.len != 0)
+            self.all_children.len
+        else
+            self.children.len;
+    }
+
+    /// Recherche un enfant par le nom de champ défini dans la grammaire.
+    pub fn childByField(self: *const Matrix, name: []const u8) ?*const Matrix {
+        const items = if (self.all_children.len != 0) self.all_children else self.children;
+        for (items) |*c| {
+            if (c.field_name) |field| {
+                if (std.mem.eql(u8, field, name)) return c;
+            }
+        }
+        return null;
     }
 
     /// Retourne le nombre d'enfants
@@ -218,18 +247,46 @@ pub fn TreeSitterParser(comptime Ts: type, comptime getLanguage: anytype) type {
 
         fn traverse(self: *Self, node: Ts.TSNode, source: []const u8) !Matrix {
             const alloc = self.arena.allocator();
-            const kind = mapNodeKind(Ts.ts_node_type(node));
+
+            const raw_type = Ts.ts_node_type(node);
+            const kind = mapNodeKind(raw_type);
+            const syntax_kind: ?[]const u8 = if (raw_type) |ptr|
+                try alloc.dupe(u8, std.mem.span(ptr))
+            else
+                null;
 
             const sb: usize = @intCast(Ts.ts_node_start_byte(node));
             const eb: usize = @intCast(Ts.ts_node_end_byte(node));
-            const text: ?[]const u8 = if (sb <= eb and eb <= source.len) source[sb..eb] else null;
+            const text: ?[]const u8 =
+                if (sb <= eb and eb <= source.len) source[sb..eb] else null;
 
-            const cc: usize = @intCast(Ts.ts_node_named_child_count(node));
-            const children = try alloc.alloc(Matrix, cc);
+            const total_count: usize = @intCast(Ts.ts_node_child_count(node));
+            const named_count: usize = @intCast(Ts.ts_node_named_child_count(node));
+
+            const all_children = try alloc.alloc(Matrix, total_count);
+            const children = try alloc.alloc(Matrix, named_count);
+
+            var named_index: usize = 0;
             var i: usize = 0;
-            while (i < cc) : (i += 1) {
-                const child = Ts.ts_node_named_child(node, @intCast(i));
-                children[i] = try self.traverse(child, source);
+            while (i < total_count) : (i += 1) {
+                const child_node = Ts.ts_node_child(node, @intCast(i));
+                var child_matrix = try self.traverse(child_node, source);
+
+                const is_named = Ts.ts_node_is_named(child_node);
+                child_matrix.is_named = is_named;
+
+                const field_ptr = Ts.ts_node_field_name_for_child(node, @intCast(i));
+                child_matrix.field_name = if (field_ptr) |ptr|
+                    try alloc.dupe(u8, std.mem.span(ptr))
+                else
+                    null;
+
+                all_children[i] = child_matrix;
+
+                if (is_named) {
+                    children[named_index] = child_matrix;
+                    named_index += 1;
+                }
             }
 
             const sp = Ts.ts_node_start_point(node);
@@ -237,6 +294,8 @@ pub fn TreeSitterParser(comptime Ts: type, comptime getLanguage: anytype) type {
                 .kind = kind,
                 .text = text,
                 .children = children,
+                .all_children = all_children,
+                .syntax_kind = syntax_kind,
                 .row = @intCast(sp.row),
                 .col = @intCast(sp.column),
             };
