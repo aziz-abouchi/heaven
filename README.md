@@ -312,6 +312,19 @@ Ce qui est planifié :
 - Horizon recherche (non engagé) — **π-calcul (canaux mobiles)** : à partir de MPST. Support actuel : runtime acteurs (`mpst.zig`, 31 tests déclarés) ; la vérification de conformité dans `elab.zig` n'est pas raccordée. <!-- HORIZON-README-2026-11-16 -->
 - Horizon recherche (non engagé) — **Cubical HoTT** : voir chapitres 22 et 41 du livre. Conditions cumulatives : certification sound (aucun `verified` sans noyau), noyau CIC consolidé, type `Path` natif avec sémantique effective.
 
+## MIR interpreter
+
+Depuis `2682109` (2026-11-30), une 3e voie d'execution existe en plus
+de l'interpreteur AST et des backends QBE/WASM :
+
+    ./zig-out/bin/heaven run-mir <file.hvn>
+
+`run-mir` execute la `MirFunction` racine via `src/core/mir/interp.zig`,
+sans passer par QBE ni WASM. C'est la 4e jambe de `tests/diff` :
+interpreteur AST = `run-mir` = QBE = WASM.
+
+Reference : `docs/MIR_CONTRACT.md` §9, `docs/spec/_leibniz_mir_plan.md`.
+
 ## Licence
 
 Apache 2.0

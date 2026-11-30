@@ -79,3 +79,22 @@ avant toute émission d'octet (`src/backend/mir_qbe.zig`,
 émis au lieu de rejeter (tag `mir-stub-contract`), pour débloquer les
 programmes selfhost avec fn std non compilées. Révoqué par `31b5ba1`
 (contrat §6 restauré, vérifié par 4 tests QBE/WAT base + transitif).
+
+## 9. Interpréteur MIR (`src/core/mir/interp.zig`)
+
+Depuis `2682109` (2026-11-30, plan Leibniz-MIR P1), un interpréteur MIR
+standalone existe dans `src/core/mir/interp.zig` (~425 lignes). Il prend
+une `MirFunction` racine et l'exécute **sans** passer par QBE ni WASM.
+
+Point d'entrée CLI : `heaven run-mir <file.hvn>`.
+
+Garanties (alignées sur ce contrat) :
+- Modèle de valeurs comme §1 (registres i64, arithmétique mod 2^64).
+- Blocs et terminators comme §2 (jump/branch/ret/fallthrough).
+- Divergences §7 non applicables : `interp.zig` est l'oracle, pas WASM.
+
+Rôle dans le plan Leibniz-MIR : `run-mir` est la 4e jambe de `tests/diff`
+(`run` = `run-mir` = QBE = WASM). Tout programme accepté par `run-mir`
+et refusé par `compile-qbe` (ou l'inverse) révèle un gap d'abaissement
+MIR — cf. `_mir_let_gap.md` pour un exemple (let non normalisé côté
+`compile-qbe`).
