@@ -533,3 +533,47 @@ first-class primitive. Not introduced by this session.
 **ROADMAP A2a** :
 - Statut : **partiellement fonctionnel** pour les lambdas inline en infix canonique
 - Reste à faire : fonctions nommées avec `define f x = …`, closures sur plusieurs niveaux
+
+## Session 2026-12-01 — A2b (constructeurs) et A2c (string) mesurés verts
+
+**Faits mesurés** :
+
+### A2b — Constructeurs ADT (pair, enum, data)
+Tous les tests constructeurs passent en interp, QBE ET WASM :
+
+| Test | Interp | QBE | WASM | Statut |
+|------|--------|-----|------|--------|
+| 08-pair | 3 | 3 | 3 | ✓ |
+| 11-color | 20 | 20 | 20 | ✓ |
+| 19-eq-adt0 | 60 | 60 | 60 | ✓ |
+| 20-eq-adt-nary | 63 | 63 | 63 | ✓ |
+| 21-builtin-heap | 432 | 432 | 432 | ✓ |
+| 25-many-adt-clauses | 57 | 57 | 57 | ✓ |
+| 31-exhaustive-adt | 20093 | 20093 | 20093 | ✓ |
+| 32-nested-ctor | 1130 | 1130 | 1130 | ✓ |
+| 33-guard-ctor | 175 | 175 | 175 | ✓ |
+
+**Verdict** : A2b est **TERMINÉ**. La note ROADMAP Session 48 disant
+« pair cassé des deux côtés » est **périmée**.
+
+### A2c — Opérations sur chaînes (string_concat, substring, etc.)
+Tous les tests string passent en interp ET QBE :
+
+| Test | Interp | QBE | Statut |
+|------|--------|-----|--------|
+| 26-str-len | 5 | 5 | ✓ |
+| 27-str-concat | 10 | 10 | ✓ |
+| 28-peek-byte | 294065 | 294065 | ✓ |
+| 29-substring | 1195 | 1195 | ✓ |
+| 34-int-to-string | 5480255455 | 5480255455 | ✓ |
+
+**Verdict** : A2c est **TERMINÉ**. La note ROADMAP Session 48 disant
+« string_concat à implémenter » est **périmée**.
+
+### Reste A2 : A2a closures
+- **Lambdas inline en infix canonique** : mesurés fonctionnels (w1/w2/w3/x1/x2 = 42)
+- **Closures sur plusieurs niveaux** : non testé systématiquement
+- **Fonctions nommées avec `define f x = …`** : non testé
+
+**Prochaine étape** : définir le périmètre exact de A2a (closures multi-niveaux,
+fonctions nommées) et identifier les tests existants ou à écrire.

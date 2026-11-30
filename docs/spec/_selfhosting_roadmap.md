@@ -260,15 +260,15 @@ bloque. N2 debloque quand on teste sur VPS.
 - `ci-preflight.sh` vérifie QBE avant build.
 - Test clone frais confirmé : `build.sh` construit QBE (~5 min).
 
-### A2 — matrice réelle des 4 `.skip` (Session 48, corrigé)
+### A2 — matrice réelle des 4 `.skip` (Session 48, corrigé — **OBSOLÈTE 2026-12-01**)
 
-**Correction** : la note précédente (warn `0xDEADBEEF` masqué)
-était erronée. `test_mir_qbe.zig:171` (`.name = 0xDEADBEEF`)
-est un **test intentionnel** (`"qbe — rejet : call_user hors
-fn_defs"`). Le warning est exigé par le test. À durcir sous
-`HEAVEN_STRICT_QBE=1` en B3, **pas en A2**.
+**Correction historique** (Session 48, 2026-11-10) : la note précédente
+(warn `0xDEADBEEF` masqué) était erronée. `test_mir_qbe.zig:171`
+(`.name = 0xDEADBEEF`) est un **test intentionnel** (`"qbe — rejet :
+call_user hors fn_defs"`). Le warning est exigé par le test. À durcir
+sous `HEAVEN_STRICT_QBE=1` en B3, **pas en A2**.
 
-Matrice réelle mesurée (Session 48) :
+**Matrice Session 48 (PÉRIMÉE)** :
 
 | Cas | Interp | QBE | Verdict |
 |---|---|---|---|
@@ -277,9 +277,7 @@ Matrice réelle mesurée (Session 48) :
 | `(let f (lambda x (+ x 1)) (f 41))` | `(f := (lambda ...))` (bind non évalué) | `error.UnsupportedOp` | Interp cassé (let-chain) + QBE unsupported |
 | `data Color = Red \| Green ; Green` | `Green` ✓ | `1` (+ warn sym=336 cosmétique) | ✓ enum OK des deux côtés |
 
-**Enum Color fonctionne**, interp et QBE. Le warn `sym=336` est cosmétique (résultat correct). **A2b ne concerne que `pair`.**
-
-**Révision d'estimation A2** (plan disait 1-2 sessions) :
+**Estimation Session 48 (PÉRIMÉE)** :
 
 | Sous-bloc | Effort réel |
 |---|---|
@@ -288,19 +286,30 @@ Matrice réelle mesurée (Session 48) :
 | A2c String QBE | **0,5-1 session** — `string_concat` à implémenter |
 | **Total A2** | **3-6 sessions** |
 
-**Bug préalable à A2a** : `(let f (lambda …) (f 41))` retourne
-`(f := …)` — le `let-chain` en S-expr n'est pas évalué. C'est le
-bug documenté dans `status.json` (2026-10-19) : `normalizeLetChain`
-fixe le top-level direct, pas la forme parenthésée.
-
-**Ordre suggéré** (à valider par test enum) :
-1. A2b (ctors, si enum OK en QBE) : 1 session
-2. A2a-préalable (let-chain bug) : 0,5 session
-3. A2a (closures) : 1-2 sessions
-4. A2c (string QBE) : 0,5 session
-
-
 ---
+
+## Session 2026-12-01 — A2 mesuré : A2b et A2c terminés
+
+**Faits mesurés** (voir `_claims_vs_reality.md`) :
+
+- **A2b (constructeurs)** : **TERMINÉ** — tous les tests ADT (pair, enum,
+  data) passent en interp, QBE ET WASM.
+- **A2c (string)** : **TERMINÉ** — tous les tests string passent en interp
+  ET QBE.
+- **A2a (closures)** : **PARTIELLEMENT FAIT** — lambdas inline en infix
+  canonique fonctionnels (mesuré 2026-12-01), reste à définir le périmètre
+  exact (closures multi-niveaux, fonctions nommées).
+
+**Reste A2** :
+
+| Sous-bloc | Statut | Prochaine étape |
+|---|---|---|
+| A2a Closures | **PARTIEL** — lambdas inline OK | Définir périmètre (multi-niveaux, fonctions nommées) |
+| A2b Ctors | **TERMINÉ** | — |
+| A2c String | **TERMINÉ** | — |
+
+**Estimation révisée** : A2a restant = 1-2 sessions (closures multi-niveaux,
+fonctions nommées), pas 2-3 sessions.
 
 ## B1b — correction du diagnostic (2026-11-10, session 48 bis)
 
