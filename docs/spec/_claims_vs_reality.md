@@ -704,7 +704,7 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 
 **Conséquence** : le compilateur MIR supporte maintenant les formes les plus courantes du langage (lambdas, let-bindings, closures simples).
 
-## Session 2026-12-01 — Bêta-réduction des lambdas inline dans let : FAIT
+## Session 2026-12-01 — Bêta-réduction des lambdas inline dans let : PARTIELLEMENT FAIT
 
 **Correctif appliqué** (commit `a4bc5ca`) : dans `compile.zig`, la branche `.apply` pour les lambdas inline clone maintenant `locals`, lie le paramètre au registre correspondant, puis compile le corps avec cet environnement étendu.
 
@@ -712,10 +712,12 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 
 | Fichier | Source | Interp | QBE | Statut |
 |---------|--------|--------|-----|--------|
-| `c11.hvn` | `let y = 1 in y + 41` | 42 | 42 | ✓ |
-| `c14.hvn` | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | 42 | ✓ |
-| `c15.hvn` | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | 42 | ✓ |
+| `c11.hvn` | `let y = 1 in y + 41` | 42 | **NO_BIN** | ✗ |
+| `c14.hvn` | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | **NO_BIN** | ✗ |
+| `c15.hvn` | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | **NO_BIN** | ✗ |
 
-**Cause du fix** : avant, le compilateur compilait `args[1]` (le corps) sans lier `args[0]` (le paramètre), donc le corps voyait un symbole non lié. Maintenant, il fait une vraie bêta-réduction : clone + bind + compile.
+**État actuel** : les tests passent en interpréteur mais **échouent en QBE** avec `error: UnsupportedOp`. Le patch a été appliqué mais ne fonctionne pas correctement.
 
-**Conséquence** : A2a (closures) est **PARTIELLEMENT FAIT** — les lambdas inline avec capture fonctionnent. Reste à tester les closures multi-niveaux et les fonctions nommées avec `define`.
+**Cause probable** : le compilateur MIR ne gère pas encore certains opérateurs ou formes dans le contexte des lambdas inline. Diagnostic en cours.
+
+**Conséquence** : A2a (closures) reste **OUVERT** — les lambdas inline avec capture ne fonctionnent pas en QBE.
