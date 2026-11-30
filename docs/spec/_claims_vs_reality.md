@@ -703,3 +703,19 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 2. **Infixe canonique** : le parseur convertit automatiquement `y + 41` en `(+ y 41)` avant l'emballage dans `(let ...)`
 
 **Conséquence** : le compilateur MIR supporte maintenant les formes les plus courantes du langage (lambdas, let-bindings, closures simples).
+
+## Session 2026-12-01 — Bêta-réduction des lambdas inline dans let : FAIT
+
+**Correctif appliqué** (commit `a4bc5ca`) : dans `compile.zig`, la branche `.apply` pour les lambdas inline clone maintenant `locals`, lie le paramètre au registre correspondant, puis compile le corps avec cet environnement étendu.
+
+**Tests mesurés** :
+
+| Fichier | Source | Interp | QBE | Statut |
+|---------|--------|--------|-----|--------|
+| `c11.hvn` | `let y = 1 in y + 41` | 42 | 42 | ✓ |
+| `c14.hvn` | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | 42 | ✓ |
+| `c15.hvn` | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | 42 | ✓ |
+
+**Cause du fix** : avant, le compilateur compilait `args[1]` (le corps) sans lier `args[0]` (le paramètre), donc le corps voyait un symbole non lié. Maintenant, il fait une vraie bêta-réduction : clone + bind + compile.
+
+**Conséquence** : A2a (closures) est **PARTIELLEMENT FAIT** — les lambdas inline avec capture fonctionnent. Reste à tester les closures multi-niveaux et les fonctions nommées avec `define`.
