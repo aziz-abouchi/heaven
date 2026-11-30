@@ -288,28 +288,27 @@ sous `HEAVEN_STRICT_QBE=1` en B3, **pas en A2**.
 
 ---
 
-## Session 2026-12-01 — A2 mesuré : A2b et A2c terminés
+## Session 2026-12-01 — Infixe canonique fonctionnel, closures A2 ouvert
 
 **Faits mesurés** (voir `_claims_vs_reality.md`) :
 
-- **A2b (constructeurs)** : **TERMINÉ** — tous les tests ADT (pair, enum,
-  data) passent en interp, QBE ET WASM.
-- **A2c (string)** : **TERMINÉ** — tous les tests string passent en interp
-  ET QBE.
-- **A2a (closures)** : **PARTIELLEMENT FAIT** — lambdas inline en infix
-  canonique fonctionnels (mesuré 2026-12-01), reste à définir le périmètre
-  exact (closures multi-niveaux, fonctions nommées).
+- **Infixe canonique** : `let y = 1 in y + 41` fonctionne en interp ET
+  en QBE. Le parseur encapsule maintenant correctement le corps en S-expr.
+- **A2b (constructeurs)** : **TERMINÉ** — tous les tests ADT passent.
+- **A2c (string)** : **TERMINÉ** — tous les tests string passent.
+- **A2a (closures)** : **OUVERT** — lambdas avec capture fonctionnent en
+  interp mais pas en QBE. Priorité à traiter.
 
 **Reste A2** :
 
 | Sous-bloc | Statut | Prochaine étape |
 |---|---|---|
-| A2a Closures | **PARTIEL** — lambdas inline OK | Définir périmètre (multi-niveaux, fonctions nommées) |
+| A2a Closures | **OUVERT** — lambdas inline OK, capture NON | Implémenter capture dans MIR |
 | A2b Ctors | **TERMINÉ** | — |
 | A2c String | **TERMINÉ** | — |
 
-**Estimation révisée** : A2a restant = 1-2 sessions (closures multi-niveaux,
-fonctions nommées), pas 2-3 sessions.
+**Estimation révisée** : A2a = 2-3 sessions (capture de variables libres,
+fermetures multi-niveaux, fonctions nommées avec `define`).
 
 ## B1b — correction du diagnostic (2026-11-10, session 48 bis)
 

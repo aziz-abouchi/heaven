@@ -577,3 +577,36 @@ Tous les tests string passent en interp ET QBE :
 
 **Prochaine étape** : définir le périmètre exact de A2a (closures multi-niveaux,
 fonctions nommées) et identifier les tests existants ou à écrire.
+
+## Session 2026-12-01 — Infixe canonique fonctionnel, closures A2 non implémentées
+
+**Faits mesurés** :
+
+### Infixe canonique (let top-level)
+Le parseur `normalizeLetChain` encapsule maintenant correctement le corps
+en S-expr avant l'emballage `(let name val body)`.
+
+| Forme | Interp | QBE | Statut |
+|-------|--------|-----|--------|
+| `let y = 1 in y + 41` (infixe nu) | 42 | 42 | ✓ |
+| `let y = 1 in (+ y 41)` (S-expr) | 42 | 42 | ✓ |
+| `(let y 1 (+ y 41))` (parenthésée) | 42 | 42 | ✓ |
+
+**Cause du fix** : ajout de `expr.nativeToSExpr(body_norm)` avant
+l'emballage `(let ...)`. Sans cela, `y + 41` restait en infix et ne
+se liait pas correctement à `y`.
+
+### Closures (A2 non implémenté)
+Les lambdas avec capture fonctionnent en interpréteur mais **pas en QBE**.
+
+| Forme | Interp | QBE | Statut |
+|-------|--------|-----|--------|
+| `let f = (lambda x (+ x 1)) in (f 41)` | 42 | NO_BIN | A2 ouvert |
+| `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | NO_BIN | A2 ouvert |
+
+**Cause** : le compilateur MIR ne supporte pas encore les closures
+(capture de variables libres dans lambdas). C'est la priorité A2 de
+la roadmap self-hosting.
+
+**Verdict** : l'infixe canonique fonctionne pour les formes simples.
+Les closures restent un chantier ouvert (A2).
