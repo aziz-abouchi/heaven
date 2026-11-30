@@ -34,6 +34,7 @@ Chantier en cours (STATUS item 8).
 - ~~`_integrate_bug.md`~~ — ~~`Heaven.integrate("x^2")` retourne
   `(* x^2 x) + C` au lieu de `x^3/3 + C`. Marqué EXPERIMENTAL.~~
   **Résolu** (commit `b615f69`, 2026-11-26). Voir `_integrate_bug.md`.
+- `_mir_let_gap.md` — `let x = v in body` non normalisé par compile-qbe, run OK (2026-11-30).
 - `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables,
   3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`.
   `egraph_query` et `heaven_expand` désactivés (`3f878fc`).

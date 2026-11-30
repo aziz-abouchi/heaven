@@ -73,7 +73,8 @@ métaphysique (théodicée, monadologie cosmologique).
 `execute()`, soit `mir_qbe.zig` / `mir_wat.zig`.
 
 **Séquence** :
-1. Unifier les deux `compileRoot` en un seul `src/core/mir_lower.zig`
+1. ~~Unifier les deux `compileRoot` en un seul `src/core/mir_lower.zig`~~
+   **Fait** `3eef653` : fichier final `src/commands/mir_lower.zig` (2026-11-30).
    (nouveau).
 2. Câbler `execute()` sur `heaven run` en mode `--mir-interp`
    (opt-in d'abord).
@@ -206,7 +207,7 @@ spéculatif / recherche longue.
 | Phase | Contenu | Critère de sortie |
 |---|---|---|
 | **P0** | Ce document + annotation ROADMAP + `spec/README` | mergé |
-| **P1** | Unifier les 2 `compileRoot` → `mir_lower.zig` | 1 seul point d'entrée lowering, tests `mir_qbe` + `mir_wat` verts |
+| ~~**P1**~~ ✅ | Unifier les 2 `compileRoot` → `mir_lower.zig` | **Fait** `3eef653` (2026-11-30) |
 | **P2** | Câbler `execute()` sur `heaven run --mir-interp` | fixtures `tests/` passent par MIR interp |
 | **P3** | Absorber magics purement calculatoires en instructions MIR | magics `+`/`-`/`*`/`/`/`^`/`integrate`/`solve`/`expand` en MIR natif |
 | **P4** | `host_call` générique pour effets (`@net_*`, `@spawn`) | zéro `error.UnsupportedCall` sur fixtures |

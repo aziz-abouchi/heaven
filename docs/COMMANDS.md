@@ -290,3 +290,7 @@ Chaque étape = un commit. Les tests `core/test_suite.hvn` doivent rester verts.
 
 ### Note (2026-10-08)
 Le pipeline de compilation interne utilise désormais 'lowerExprToStore' comme point d'entrée canonique pour l'abaissement syntaxique.
+
+## MIR interpreter
+
+  run-mir <file.hvn>  Execute via MIR interpreter (no QBE/WAT)
