@@ -139,6 +139,10 @@ auto-hebergement avant interface et produit.
 11. **Audit `Store.getInt`** (30 min).
 12. **Panic DebugAllocator** (session a froid).
 
+**Infrastructure selfhost** : décision MIR chemin unique
+(MIR `execute()` câblé sur `heaven run`, 130 magics absorbés,
+2 `compileRoot` unifiés). Voir `_leibniz_mir_plan.md` (2026-11-30).
+
 Les items 1-4 sont les bloqueurs du self-hosting. Les items 5-12
 sont valables mais non bloquants.
 
