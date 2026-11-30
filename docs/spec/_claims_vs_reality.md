@@ -685,3 +685,21 @@ au registre correspondant, puis compile le corps avec les nouvelles liaisons.
 **Verdict** : A2a (closures) est **TERMINÉ** pour les lambdas inline avec
 capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 `define`) reste à définir.
+
+## Session 2026-12-01 — Closures et infix canonique : fonctionnel
+
+**Correctif appliqué** : bêta-réduction dans `src/core/mir/compile.zig` pour les lambdas inline, et conversion infix → S-expr dans `src/core/heaven_expr.zig` pour les corps de `let`.
+
+**Tests mesurés** :
+
+| Fichier | Contenu | Interp | QBE | Statut |
+|---------|---------|--------|-----|--------|
+| `v11.hvn` | `let y = 1 in y + 41` | 42 | 42 | ✓ |
+| `v14.hvn` | `let f = (lambda x (+ x 1)) in (f 41)` | 42 | 42 | ✓ |
+| `v15.hvn` | `let n = 1 in let f = (lambda x (+ x n)) in (f 41)` | 42 | 42 | ✓ |
+
+**Détails techniques** :
+1. **Bêta-réduction** : le compilateur clone maintenant `locals`, lie le paramètre de la lambda au registre correspondant, puis compile le corps avec cet environnement étendu
+2. **Infixe canonique** : le parseur convertit automatiquement `y + 41` en `(+ y 41)` avant l'emballage dans `(let ...)`
+
+**Conséquence** : le compilateur MIR supporte maintenant les formes les plus courantes du langage (lambdas, let-bindings, closures simples).
