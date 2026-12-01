@@ -22,18 +22,10 @@ const heaven_expr = @import("heaven_expr");
 const engine_expr = @import("engine_expr");
 const mir = @import("mir");
 const mir_qbe = @import("mir_qbe");
-const mir_lower = @import("mir_lower.zig");
+const mir_lower = @import("mir_lower");
+const build_options = @import("build_options");
 const compileRoot = mir_lower.compileRoot;
 const isSkippable = mir_lower.isSkippable;
-const build_options = @import("build_options");
-
-const Store = expr.Store;
-const MirFunction = mir.MirFunction;
-const Reg = mir.Reg;
-
-/// Parse le fichier, renvoie la DERNIERE expression non-vide.
-/// On garde une seule expression : le wrapper $main printf le
-/// resultat i64, c'est notre "programme" pour ce soir.
 /// Detecte une ligne de definition (fn, let, data, theorem) qui doit
 /// etre evaluee pour peupler engine.fns / engine.macros / etc., plutot
 /// que compilee directement en MIR.

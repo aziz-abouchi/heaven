@@ -55,6 +55,7 @@ pub const Instr = union(enum) {
     load_at: struct { dest: Reg, base: Reg, offset: u32 },
     store_at: struct { base: Reg, offset: u32, src: Reg },
     call_user: struct { dest: Reg, name: u32, args: []const Reg },
+    call_indirect: struct { dest: Reg, callee: Reg, args: []const Reg },
     extern_call: struct { dest: Reg, name: u32, args: []const Reg },
 };
 
@@ -123,6 +124,11 @@ pub fn shiftInstr(allocator: std.mem.Allocator, inst: Instr, reg_off: u32, block
             const args = try allocator.alloc(Reg, c.args.len);
             for (c.args, 0..) |arg, i| args[i] = arg + reg_off;
             break :blk .{ .call_user = .{ .dest = c.dest + reg_off, .name = c.name, .args = args } };
+        },
+        .call_indirect => |c| blk: {
+            const args = try allocator.alloc(Reg, c.args.len);
+            for (c.args, 0..) |arg, i| args[i] = arg + reg_off;
+            break :blk .{ .call_indirect = .{ .dest = c.dest + reg_off, .callee = c.callee + reg_off, .args = args } };
         },
         .extern_call => |c| blk: {
             const args = try allocator.alloc(Reg, c.args.len);

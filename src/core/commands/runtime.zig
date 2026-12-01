@@ -106,7 +106,7 @@ pub fn evalMir(cmds: anytype, input: []const u8) anyerror![]u8 {
     var instructions = std.mem.splitScalar(u8, input, ';');
     var last_expr: []const u8 = "";
     while (instructions.next()) |instr| {
-        const trimmed = std.mem.trim(u8, instr, " \\t");
+        const trimmed = std.mem.trim(u8, instr, " \t");
         if (trimmed.len == 0) continue;
         last_expr = trimmed;
     }

@@ -688,6 +688,13 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
             }
             try w.writeAll(")\n");
         },
+        .call_indirect => |c| {
+            try w.print("    %r{d} =l call %r{d}(", .{ c.dest, c.callee });
+            for (c.args, 0..) |arg, i| {
+                try w.print("{s}l %r{d}", .{ if (i > 0) ", " else "", arg });
+            }
+            try w.writeAll(")\n");
+        },
         .extern_call => |c| {
             const st = store orelse return error.NoStoreForExternCall;
             const name_z = st.interner.resolve(c.name);

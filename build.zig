@@ -1113,6 +1113,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "dispatch_ops", .module = dispatch_ops },
         },
     });
+    commands_mod.addImport("mir_lower", mir_lower_mod);
     commands_mod.addOptions("build_options", options);
 
     const heaven_expr_mod = b.createModule(.{
@@ -1328,6 +1329,7 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "mir", .module = mir_mod },
                     .{ .name = "mir_qbe", .module = mir_qbe_mod },
                     .{ .name = "mir_wat", .module = mir_wat_mod },
+                    .{ .name = "mir_lower", .module = mir_lower_mod },
                 },
             },
         ),

@@ -733,3 +733,9 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 ### B0.1a (Dump S-expr canonique) — Reporté
 **Statut** : **REPORTÉ**. La commande `--dump-infix` existante dans `main.zig` contient des incohérences structurelles (double free, dépendances de module `mir_lower` manquantes introduites par d'autres sessions). 
 **Action** : Le dump S-expr sera implémenté proprement dans une session dédiée de nettoyage de la dette technique, en s'appuyant sur `sexpr_dump.zig` déjà fonctionnel.
+
+### A3 (Récursion et gardes) — Statut mitigé
+**Statut** : **PARTIEL**. 
+- **Interpréteur** : Les gardes (`|`) et la récursion profonde fonctionnent correctement (test `22-guards.hvn` vert, TCO validé).
+- **Compilateur MIR** : La précompilation des fonctions multi-clauses avec paramètres nommés et gardes échoue actuellement (`ArityMismatch` / `UnsupportedCall`). 
+- **Action** : La compilation MIR des gardes complexes est reportée. Le contournement actuel est d'utiliser l'interpréteur pour ces cas, ou de désucrer les gardes en amont. Aucune mutation du store AST n'est effectuée dans `precompileUserFns` pour préserver l'intégrité de l'interpréteur.
