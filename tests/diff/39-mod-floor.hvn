@@ -1,0 +1,5 @@
+-- % / mod : reste plancher (signe du diviseur), identique sur les 4 moteurs.
+-- Combine 8 cas (signes +/-, multiple exact) en un entier unique.
+fn m(a, b) = (% a b)
+fn n(x) = (- 0 x)
+(+ (* 1 (m 7 3)) (+ (* 10 (+ (m (n 7) 3) 5)) (+ (* 100 (+ (m 7 (n 3)) 5)) (+ (* 1000 (+ (m (n 7) (n 3)) 5)) (* 10000 (+ (m (n 6) 3) (m 6 (n 3))))))))

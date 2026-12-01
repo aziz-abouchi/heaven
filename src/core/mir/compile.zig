@@ -574,7 +574,8 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 std.mem.eql(u8, op_name, "sub") or std.mem.eql(u8, op_name, "-") or
                 std.mem.eql(u8, op_name, "mul") or std.mem.eql(u8, op_name, "*") or
                 std.mem.eql(u8, op_name, "div") or std.mem.eql(u8, op_name, "/") or
-                std.mem.eql(u8, op_name, "rem") or std.mem.eql(u8, op_name, "%")))
+                std.mem.eql(u8, op_name, "rem") or std.mem.eql(u8, op_name, "%") or
+                std.mem.eql(u8, op_name, "mod")))
             {
                 const lhs = try self.compileExpr(store, args[0], target_block, locals);
                 const rhs = try self.compileExpr(store, args[1], target_block, locals);
@@ -612,8 +613,35 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     try instrs.append(self.allocator, .{ .mul = .{ .dest = dest, .lhs = lhs, .rhs = rhs } });
                 } else if (std.mem.eql(u8, op_name, "div") or std.mem.eql(u8, op_name, "/")) {
                     try instrs.append(self.allocator, .{ .div = .{ .dest = dest, .lhs = lhs, .rhs = rhs } });
-                } else if (std.mem.eql(u8, op_name, "rem") or std.mem.eql(u8, op_name, "%")) {
+                } else if (std.mem.eql(u8, op_name, "rem")) {
+                    // reste tronque (signe du dividende), comme @rem
                     try instrs.append(self.allocator, .{ .rem = .{ .dest = dest, .lhs = lhs, .rhs = rhs } });
+                } else {
+                    // `%` / `mod` : reste PLANCHER (signe du diviseur), comme @mod de l'interp.
+                    //   r = lhs rem rhs ; ajuste = (r != 0) && (r<0) != (rhs<0) ; dest = r + ajuste*rhs
+                    const r = self.newReg();
+                    try instrs.append(self.allocator, .{ .rem = .{ .dest = r, .lhs = lhs, .rhs = rhs } });
+                    const zero = self.newReg();
+                    try instrs.append(self.allocator, .{ .const_int = .{ .dest = zero, .value = 0 } });
+                    const one = self.newReg();
+                    try instrs.append(self.allocator, .{ .const_int = .{ .dest = one, .value = 1 } });
+                    const r_neg = self.newReg();
+                    try instrs.append(self.allocator, .{ .cmp_lt = .{ .dest = r_neg, .lhs = r, .rhs = zero } });
+                    const b_neg = self.newReg();
+                    try instrs.append(self.allocator, .{ .cmp_lt = .{ .dest = b_neg, .lhs = rhs, .rhs = zero } });
+                    const diff = self.newReg();
+                    try instrs.append(self.allocator, .{ .sub = .{ .dest = diff, .lhs = r_neg, .rhs = b_neg } });
+                    const diff2 = self.newReg();
+                    try instrs.append(self.allocator, .{ .mul = .{ .dest = diff2, .lhs = diff, .rhs = diff } });
+                    const r_zero = self.newReg();
+                    try instrs.append(self.allocator, .{ .cmp_eq = .{ .dest = r_zero, .lhs = r, .rhs = zero } });
+                    const nz = self.newReg();
+                    try instrs.append(self.allocator, .{ .sub = .{ .dest = nz, .lhs = one, .rhs = r_zero } });
+                    const adj = self.newReg();
+                    try instrs.append(self.allocator, .{ .mul = .{ .dest = adj, .lhs = nz, .rhs = diff2 } });
+                    const adj_b = self.newReg();
+                    try instrs.append(self.allocator, .{ .mul = .{ .dest = adj_b, .lhs = adj, .rhs = rhs } });
+                    try instrs.append(self.allocator, .{ .add = .{ .dest = dest, .lhs = r, .rhs = adj_b } });
                 }
                 return dest;
             }
