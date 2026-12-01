@@ -1,0 +1,12 @@
+-- A2a (statique) : 2 captures, 2 appels, fermeture dans une fonction utilisateur,
+-- fermeture imbriquee (capture transitive), parametre qui masque une variable externe.
+mk n m =
+  let g = (lambda x (+ (* x n) m)) in
+  (+ (g 2) (g 3))
+nested a =
+  let f = (lambda x (let h = (lambda y (+ y a)) in (+ (h x) x))) in
+  (f 10)
+shadow x =
+  let f = (lambda x (+ x 1)) in
+  (f (* x 100))
+(+ (+ (mk 10 5) (nested 7)) (shadow 3))

@@ -35,4 +35,10 @@ check_dies nocatch2      $'g 0 a = 1\ng 1 a = 2\n(g 5 0)'
 check_dies guard_nocatch $'h n | n > 0 = 1\nh n | n < 0 = 2\n(h 0)'
 # Motifs imbriques : profondeur 2 (32-nested-ctor) et 3 (37-nested-ctor3) sont
 # compilees et testees dans tests/diff ; plus de fixture de rejet ici.
+# A2a (closures statiques) : tout ce qui sort du perimetre doit etre REJETE, jamais une
+# valeur inventee. Closure comme valeur, passee en argument, capturee, mauvaise arite.
+check closure_escape_value  $'let f = (lambda x (+ x 1)) in f'
+check closure_escape_arg    $'ap g v = (g v)\nlet f = (lambda x (+ x 1)) in (ap f 1)'
+check closure_captured      $'let f = (lambda x (+ x 1)) in let g = (lambda y (f y)) in (g 1)'
+check closure_arity         $'let f = (lambda x (+ x 1)) in (f 1 2)'
 echo "reject: $fail echec(s)"; exit $fail

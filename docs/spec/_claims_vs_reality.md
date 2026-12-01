@@ -751,3 +751,39 @@ Trois régressions mesurées, corrigées en restaurant l'état vert `25121db` / 
 | 3 | `092b16a` : `prim_ops` tronqué dans `lib/heaven_eval.hvn` à `+ -` | 32 échecs `test-files` | liste complète restaurée (`3eef653`) |
 
 Vérifié : tests/diff 44/0 (4 moteurs), reject 0, selfhost lexer/parser, depth/leak guards, `zig build test`, `test-regression`, suite core, `test-files` (976 ✓, 0 ✗), doctest, proofs, status_gen.
+
+**Tests en échec/skip** : 
+- `21-nested_deep` : WIP d'une autre session (mot-clé `val`).
+- `22-guards` : Syntaxe de gardes (`|`) non stabilisée dans le parser/évaluateur (reporté Phase B).
+
+## A2a — closures statiques (2026-12-01) — **PARTIEL**
+
+**Périmètre décidé** : callee connu à la compilation ; lambda-lifting ; captures = copies i64
+passées en arguments supplémentaires ; pas de closure échappante, pas d'appel indirect.
+
+**Mesuré** (interp = MIR = QBE, + wasmtime via `tests/diff/run.sh`, 45/0) :
+
+| Cas | Test | Statut |
+|-----|------|--------|
+| lambda sans capture liée à un nom | `14-lambda-capture` | ✅ |
+| 1 capture, 1 appel | `10-closure` | ✅ |
+| 2 captures, 2 appels, dans une fonction utilisateur, imbriquée (capture transitive), paramètre masquant | `42-closure-multi` (388) | ✅ |
+| nom de closure masqué par un autre `let` | `43-closure-shadow` | ✅ |
+
+**Rejeté explicitement** (`reject.sh`, MIR code ≠ 0 sans sortie, pas de binaire QBE) : closure comme
+valeur (`let f = (lambda …) in f`), passée en argument, capturée par une autre lambda, mauvaise arité.
+
+**Implémentation** : `bindClosure`/`captureSym`/`asLambda` (`mir/compile.zig`), `ClosInfo`/`CaptureCtx` (`mir.zig`).
+Un nom de closure est un registre-marqueur (const 0) dans `locals`, jamais lisible comme valeur. Les
+lambdas lifted (`__lamN`) sont mises en attente (`pending`) puis versées dans `fn_defs` (`flushLifted`) :
+une écriture directe invaliderait les `getPtr` de `precompileUserFns`. Hors racine/fonctions
+précompilées, `bindClosure` rejette (`UnsupportedExpr`).
+
+**Reste ouvert (donc PARTIEL, ne pas annoncer « closures supportées »)** : closures échappantes
+(valeur, argument, retour), appel indirect (`call_indirect` WAT, `call %ptr` QBE), représentation
+dynamique, `delay`/`force` (thunks, chantier suivant). Les 19 fonctions stdlib refusées par MIR
+n'ont pas bougé : toutes passent par des closures échappantes, des thunks ou des acteurs.
+
+**Écart distinct, non traité** : `(1 + 2)` parenthésé à la racine donne 3 dans l'interp mais MIR le
+rejette (`UnsupportedOp op=1`) ; `f x = (x + 1)` (corps de fonction) compile. Le `10-closure.hvn.skip`
+d'origine utilisait cette forme ; la fixture est passée en préfixe `(+ x n)`.
