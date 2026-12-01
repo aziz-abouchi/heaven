@@ -36,6 +36,12 @@ pub const Instr = union(enum) {
     mul: struct { dest: Reg, lhs: Reg, rhs: Reg },
     div: struct { dest: Reg, lhs: Reg, rhs: Reg },
     rem: struct { dest: Reg, lhs: Reg, rhs: Reg },
+    // Bits (2026-12-01). shr = decalage ARITHMETIQUE ; le compte est suppose dans [0,63]
+    // (la lowering garde les comptes hors plage, cf. compile.zig).
+    band: struct { dest: Reg, lhs: Reg, rhs: Reg },
+    bor: struct { dest: Reg, lhs: Reg, rhs: Reg },
+    shl: struct { dest: Reg, lhs: Reg, rhs: Reg },
+    shr: struct { dest: Reg, lhs: Reg, rhs: Reg },
     cmp_lt: struct { dest: Reg, lhs: Reg, rhs: Reg },
     cmp_eq: struct { dest: Reg, lhs: Reg, rhs: Reg },
     jump: struct { target: BlockId },
@@ -102,6 +108,10 @@ pub fn shiftInstr(allocator: std.mem.Allocator, inst: Instr, reg_off: u32, block
         .mul => |a| .{ .mul = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
         .div => |a| .{ .div = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
         .rem => |a| .{ .rem = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
+        .band => |a| .{ .band = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
+        .bor => |a| .{ .bor = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
+        .shl => |a| .{ .shl = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
+        .shr => |a| .{ .shr = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
         .cmp_lt => |a| .{ .cmp_lt = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
         .cmp_eq => |a| .{ .cmp_eq = .{ .dest = a.dest + reg_off, .lhs = a.lhs + reg_off, .rhs = a.rhs + reg_off } },
         .load => |l| .{ .load = .{ .dest = l.dest + reg_off, .sym = l.sym } },

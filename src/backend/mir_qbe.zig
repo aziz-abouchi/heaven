@@ -164,6 +164,16 @@ pub fn emitQbeLoop(
         \\}
         \\
     );
+    // memset p v n : remplit n octets a p avec l'octet bas de v ; rend 0 (unit).
+    try w.writeAll(
+        \\function l $__memset(l %p, l %v, l %n) {
+        \\@start
+        \\    %b =w copy %v
+        \\    %r =l call $memset(l %p, w %b, l %n)
+        \\    ret 0
+        \\}
+        \\
+    );
     // peek_int64 p o : mot 64 bits signe a p + o*8 — index par ELEMENT,
     // meme semantique que l'interpreteur (engine_expr) et que run-mir.
     try w.writeAll(
@@ -642,6 +652,10 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
         .mul => |a| try w.print("    %r{d} =l mul %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .div => |a| try w.print("    %r{d} =l div %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .rem => |a| try w.print("    %r{d} =l rem %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
+        .band => |a| try w.print("    %r{d} =l and %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
+        .bor => |a| try w.print("    %r{d} =l or %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
+        .shl => |a| try w.print("    %r{d} =l shl %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
+        .shr => |a| try w.print("    %r{d} =l sar %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .cmp_lt => |a| {
             try w.print("    %t{d} =w csltl %r{d}, %r{d}\n", .{ tmp.*, a.lhs, a.rhs });
             try w.print("    %r{d} =l extsw %t{d}\n", .{ a.dest, tmp.* });

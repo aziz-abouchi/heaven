@@ -1,0 +1,5 @@
+-- band/bor/shl/shr : memes resultats sur les 4 moteurs (comptes hors plage -> 0, shr arithmetique)
+fn n(x) = (- 0 x)
+fn pack(a, b, c, d, e, f, g, h) = (+ a (+ (* 3 b) (+ (* 9 c) (+ (* 27 d) (+ (* 81 e) (+ (* 243 f) (+ (* 729 g) (* 2187 h))))))))
+(+ (pack (band 12 10) (bor 12 10) (shl 3 4) (shr 100 3) (shr (n 16) 2) (shl 1 64) (shl 5 (n 1)) (shr 7 70))
+   (* 100000 (band (n 1) 255)))

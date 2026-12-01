@@ -646,6 +646,50 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return dest;
             }
 
+            // band / bor / shl / shr (sur i64). Semantique de l'interp : shl/shr avec un compte
+            // hors [0,63] valent 0 ; shr est arithmetique. Les backends masquent le compte
+            // a 6 bits : on le garde ici (ok = 0<=b<64, compte masque, resultat * ok).
+            if (args.len == 2 and (std.mem.eql(u8, op_name, "band") or std.mem.eql(u8, op_name, "bor") or
+                std.mem.eql(u8, op_name, "shl") or std.mem.eql(u8, op_name, "shr")))
+            {
+                const lhs = try self.compileExpr(store, args[0], target_block, locals);
+                const rhs = try self.compileExpr(store, args[1], target_block, locals);
+                const instrs = &self.blocks.items[target_block.*].instrs;
+                const dest = self.newReg();
+                if (std.mem.eql(u8, op_name, "band")) {
+                    try instrs.append(self.allocator, .{ .band = .{ .dest = dest, .lhs = lhs, .rhs = rhs } });
+                } else if (std.mem.eql(u8, op_name, "bor")) {
+                    try instrs.append(self.allocator, .{ .bor = .{ .dest = dest, .lhs = lhs, .rhs = rhs } });
+                } else {
+                    const zero = self.newReg();
+                    try instrs.append(self.allocator, .{ .const_int = .{ .dest = zero, .value = 0 } });
+                    const one = self.newReg();
+                    try instrs.append(self.allocator, .{ .const_int = .{ .dest = one, .value = 1 } });
+                    const c64 = self.newReg();
+                    try instrs.append(self.allocator, .{ .const_int = .{ .dest = c64, .value = 64 } });
+                    const c63 = self.newReg();
+                    try instrs.append(self.allocator, .{ .const_int = .{ .dest = c63, .value = 63 } });
+                    const lt64 = self.newReg();
+                    try instrs.append(self.allocator, .{ .cmp_lt = .{ .dest = lt64, .lhs = rhs, .rhs = c64 } });
+                    const neg = self.newReg();
+                    try instrs.append(self.allocator, .{ .cmp_lt = .{ .dest = neg, .lhs = rhs, .rhs = zero } });
+                    const nonneg = self.newReg();
+                    try instrs.append(self.allocator, .{ .sub = .{ .dest = nonneg, .lhs = one, .rhs = neg } });
+                    const ok = self.newReg();
+                    try instrs.append(self.allocator, .{ .mul = .{ .dest = ok, .lhs = lt64, .rhs = nonneg } });
+                    const cnt = self.newReg();
+                    try instrs.append(self.allocator, .{ .band = .{ .dest = cnt, .lhs = rhs, .rhs = c63 } });
+                    const sh = self.newReg();
+                    if (std.mem.eql(u8, op_name, "shl")) {
+                        try instrs.append(self.allocator, .{ .shl = .{ .dest = sh, .lhs = lhs, .rhs = cnt } });
+                    } else {
+                        try instrs.append(self.allocator, .{ .shr = .{ .dest = sh, .lhs = lhs, .rhs = cnt } });
+                    }
+                    try instrs.append(self.allocator, .{ .mul = .{ .dest = dest, .lhs = sh, .rhs = ok } });
+                }
+                return dest;
+            }
+
             if (std.mem.eql(u8, op_name, "__mir_load_at") and args.len == 2) {
                 const p_in = try self.compileExpr(store, args[0], target_block, locals);
                 const off_node = store.get(args[1]);
@@ -776,6 +820,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 .{ .name = "raw_alloc", .arity = 1, .ext = "__raw_alloc" },
                 .{ .name = "raw_free", .arity = 2, .ext = "__raw_free" },
                 .{ .name = "poke_byte", .arity = 3, .ext = "__poke_byte" },
+                .{ .name = "memset", .arity = 3, .ext = "__memset" },
                 .{ .name = "string_of_bytes", .arity = 2, .ext = "__str_of_bytes" },
             };
             for (raw_prims) |rp| {

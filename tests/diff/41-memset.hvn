@@ -1,0 +1,7 @@
+-- memset : remplit n octets ; relu par mots (0x0101010101010101 = 72340172838076673)
+prog u =
+  let b = (raw_alloc 32) in
+  let _ = (memset b 1 24) in
+  let _ = (poke_int64 b 3 7) in
+  (+ (peek_int64 b 0) (+ (peek_int64 b 2) (peek_int64 b 3)))
+(prog 0)

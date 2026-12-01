@@ -951,7 +951,31 @@ pub const MirFunction = struct {
                     .rem => |a| {
                         if (a.dest >= self.values.items.len) try self.values.resize(self.allocator, a.dest + 1);
                         if (self.values.items[a.rhs] == 0) return error.DivisionByzero;
-                        self.values.items[a.dest] = @divTrunc(self.values.items[a.lhs], self.values.items[a.rhs]);
+                        self.values.items[a.dest] = @rem(self.values.items[a.lhs], self.values.items[a.rhs]);
+                    },
+                    .band => |a| {
+                        if (a.dest >= self.values.items.len) try self.values.resize(self.allocator, a.dest + 1);
+                        const x = self.values.items[a.lhs];
+                        const y = self.values.items[a.rhs];
+                        self.values.items[a.dest] = x & y;
+                    },
+                    .bor => |a| {
+                        if (a.dest >= self.values.items.len) try self.values.resize(self.allocator, a.dest + 1);
+                        const x = self.values.items[a.lhs];
+                        const y = self.values.items[a.rhs];
+                        self.values.items[a.dest] = x | y;
+                    },
+                    .shl => |a| {
+                        if (a.dest >= self.values.items.len) try self.values.resize(self.allocator, a.dest + 1);
+                        const x = self.values.items[a.lhs];
+                        const y = self.values.items[a.rhs];
+                        self.values.items[a.dest] = x << @as(u6, @truncate(@as(u64, @bitCast(y))));
+                    },
+                    .shr => |a| {
+                        if (a.dest >= self.values.items.len) try self.values.resize(self.allocator, a.dest + 1);
+                        const x = self.values.items[a.lhs];
+                        const y = self.values.items[a.rhs];
+                        self.values.items[a.dest] = x >> @as(u6, @truncate(@as(u64, @bitCast(y))));
                     },
                     // 2026-10-30 : alloc/str non-foldable en constant. On rejette.
                     .alloc, .load_at, .store_at, .const_str => return error.UnsupportedOp,
@@ -1132,6 +1156,10 @@ pub const MirFunction = struct {
                     .sub => |a| try writer.print("  v{d} = v{d} - v{d}\n", .{ a.dest, a.lhs, a.rhs }),
                     .mul => |a| try writer.print("  v{d} = v{d} * v{d}\n", .{ a.dest, a.lhs, a.rhs }),
                     .div => |a| try writer.print("  v{d} = v{d} / v{d}\n", .{ a.dest, a.lhs, a.rhs }),
+                    .band => |a| try writer.print("  v{d} = v{d} & v{d}\n", .{ a.dest, a.lhs, a.rhs }),
+                    .bor => |a| try writer.print("  v{d} = v{d} | v{d}\n", .{ a.dest, a.lhs, a.rhs }),
+                    .shl => |a| try writer.print("  v{d} = v{d} << v{d}\n", .{ a.dest, a.lhs, a.rhs }),
+                    .shr => |a| try writer.print("  v{d} = v{d} >> v{d}\n", .{ a.dest, a.lhs, a.rhs }),
                     .cmp_lt => |a| try writer.print("  v{d} = v{d} < v{d}\n", .{ a.dest, a.lhs, a.rhs }),
                     .cmp_eq => |a| try writer.print("  v{d} = v{d} == v{d}\n", .{ a.dest, a.lhs, a.rhs }),
                     .load => |ld| try writer.print("  v{d} = load[sym {d}]\n", .{ ld.dest, ld.sym }),

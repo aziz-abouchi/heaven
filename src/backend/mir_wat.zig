@@ -116,6 +116,16 @@ pub fn emitWatLoop(
         \\  (i32.store8 (i32.wrap_i64 (i64.add (local.get $p) (local.get $i))) (i32.wrap_i64 (local.get $v)))
         \\  (i64.const 0))
         \\
+        \\(func $__memset (param $p i64) (param $v i64) (param $n i64) (result i64)
+        \\  (local $i i32) (local $len i32)
+        \\  (local.set $len (i32.wrap_i64 (local.get $n)))
+        \\  (block $done (loop $l
+        \\    (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+        \\    (i32.store8 (i32.add (i32.wrap_i64 (local.get $p)) (local.get $i)) (i32.wrap_i64 (local.get $v)))
+        \\    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        \\    (br $l)))
+        \\  (i64.const 0))
+        \\
         \\(func $__str_of_bytes (param $p i64) (param $n i64) (result i64)
         \\  (local $dst i32) (local $len i32) (local $i i32)
         \\  (local.set $len (i32.wrap_i64 (local.get $n)))
@@ -373,6 +383,10 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
         .mul => |a| try w.print("(local.set $r{d} (i64.mul (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
         .div => |a| try w.print("(local.set $r{d} (i64.div_s (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
         .rem => |a| try w.print("(local.set $r{d} (i64.rem_s (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
+        .band => |a| try w.print("(local.set $r{d} (i64.and (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
+        .bor => |a| try w.print("(local.set $r{d} (i64.or (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
+        .shl => |a| try w.print("(local.set $r{d} (i64.shl (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
+        .shr => |a| try w.print("(local.set $r{d} (i64.shr_s (local.get $r{d}) (local.get $r{d})))\n", .{ a.dest, a.lhs, a.rhs }),
         .cmp_lt => |a| try w.print("(local.set $r{d} (i64.extend_i32_s (i64.lt_s (local.get $r{d}) (local.get $r{d}))))\n", .{ a.dest, a.lhs, a.rhs }),
         .cmp_eq => |a| try w.print("(local.set $r{d} (i64.extend_i32_s (i64.eq (local.get $r{d}) (local.get $r{d}))))\n", .{ a.dest, a.lhs, a.rhs }),
         .load => |l| try w.print("(local.set $r{d} (global.get $g{d}))\n", .{ l.dest, l.sym }),
@@ -404,6 +418,7 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
             const raw_names = [_]struct { n: []const u8, k: usize }{
                 .{ .n = "__raw_alloc", .k = 1 },  .{ .n = "__raw_free", .k = 2 },
                 .{ .n = "__poke_byte", .k = 3 },  .{ .n = "__str_of_bytes", .k = 2 },
+                .{ .n = "__memset", .k = 3 },
                 .{ .n = "__peek_int64", .k = 2 }, .{ .n = "__poke_int64", .k = 3 },
             };
             for (raw_names) |rn| {

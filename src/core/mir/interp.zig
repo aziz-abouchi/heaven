@@ -127,7 +127,7 @@ pub const Machine = struct {
                 switch (inst) {
                     .const_int => |c| mx = @max(mx, c.dest),
                     .const_str => |c| mx = @max(mx, c.dest),
-                    inline .add, .sub, .mul, .div, .rem, .cmp_lt, .cmp_eq => |a| mx = @max(mx, @max(a.dest, @max(a.lhs, a.rhs))),
+                    inline .add, .sub, .mul, .div, .rem, .band, .bor, .shl, .shr, .cmp_lt, .cmp_eq => |a| mx = @max(mx, @max(a.dest, @max(a.lhs, a.rhs))),
                     .load => |l| mx = @max(mx, l.dest),
                     .store => |s| mx = @max(mx, s.src),
                     .alloc => |a| mx = @max(mx, a.dest),
@@ -306,6 +306,16 @@ pub const Machine = struct {
             p[0] = @truncate(@as(u64, @bitCast(a[2])));
             return 0;
         }
+        if (eql(u8, name, "__memset")) {
+            if (a.len != 3) return error.BadArity;
+            if (a[2] < 0) return error.BadPointer;
+            const n: usize = @intCast(a[2]);
+            if (n > 0) {
+                const p = try ptrOf(a[0]);
+                @memset(p[0..n], @truncate(@as(u64, @bitCast(a[1]))));
+            }
+            return 0;
+        }
         if (eql(u8, name, "__raw_alloc")) {
             if (a.len != 1) return error.BadArity;
             if (a[0] < 0) return error.BadPointer;
@@ -382,6 +392,11 @@ pub const Machine = struct {
                         if (r[x.lhs] == std.math.minInt(i64) and r[x.rhs] == -1) return error.Overflow;
                         r[x.dest] = @rem(r[x.lhs], r[x.rhs]);
                     },
+                    .band => |x| r[x.dest] = r[x.lhs] & r[x.rhs],
+                    .bor => |x| r[x.dest] = r[x.lhs] | r[x.rhs],
+                    // compte masque a 6 bits, comme x86/QBE/WASM (la lowering garde les hors-plage)
+                    .shl => |x| r[x.dest] = r[x.lhs] << @as(u6, @truncate(@as(u64, @bitCast(r[x.rhs])))),
+                    .shr => |x| r[x.dest] = r[x.lhs] >> @as(u6, @truncate(@as(u64, @bitCast(r[x.rhs])))),
                     .cmp_lt => |x| r[x.dest] = @intFromBool(r[x.lhs] < r[x.rhs]),
                     .cmp_eq => |x| r[x.dest] = @intFromBool(r[x.lhs] == r[x.rhs]),
                     .load => |l| r[l.dest] = self.globals.get(l.sym) orelse return error.UndefinedVariable,
