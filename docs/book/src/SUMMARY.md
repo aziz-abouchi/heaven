@@ -74,8 +74,6 @@
 - [D — Contribuer](D-contribuer.md)
 - [F — Références](F-references.md)
 - [G — Pièges runtime et parser](G-pieges.md)
-- [H — Limitations connues](limitations/guards-and-recursion.md)
-- [I — Spécifications MIR](spec/mir-nested-patterns.md)
 
 ---
 

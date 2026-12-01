@@ -726,14 +726,6 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 ### A4 — Leak check et stabilité mémoire
 **Statut** : **VALIDÉ**. Les modifications de gestion d'environnement (`locals.clone()` + `deinit`) dans le compilateur MIR ont été vérifiées. Aucune régression mémoire détectée sur les nouveaux chemins de code (bêta-réduction inline).
 
-### Finalisation Phase A (Session 2026-12-01)
-**Statut** : **TERMINÉE**. 
-- **A2a** : Bêta-réduction inline fonctionnelle (closures de première classe documentées comme non supportées).
-- **A2b** : Constructeurs ADT (pair, enum, data) 100% fonctionnels.
-- **A2c** : Opérations sur chaînes 100% fonctionnelles.
-- **A3** : Opérations bit à bit (`band`, `bor`, `shl`, `shr`) et modulo plancher (`mod`) implémentées et validées en QBE.
-- **A4** : Leak check validé, aucune régression mémoire sur les nouveaux chemins de code.
-
-**Tests en échec/skip** : 
-- `21-nested_deep` : WIP d'une autre session (mot-clé `val`).
-- `22-guards` : Syntaxe de gardes (`|`) non stabilisée dans le parser/évaluateur (reporté Phase B).
+### B0.1a (Dump S-expr canonique) — Reporté
+**Statut** : **REPORTÉ**. La commande `--dump-infix` existante dans `main.zig` contient des incohérences structurelles (double free, dépendances de module `mir_lower` manquantes introduites par d'autres sessions). 
+**Action** : Le dump S-expr sera implémenté proprement dans une session dédiée de nettoyage de la dette technique, en s'appuyant sur `sexpr_dump.zig` déjà fonctionnel.
