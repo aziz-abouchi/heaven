@@ -61,3 +61,12 @@ c'est la seconde.
 - `src/core/mir/compile.zig:490-828` : dispatch `op_name`
 - `src/commands/mir_lower.zig:60` : point d'insertion `normalizeLetChain`
 - Plan : `_leibniz_mir_plan.md` (P3 : absorber les magics)
+
+## Précision : `bare top-level` OK, `main =` KO (2026-12-01)
+
+`_claims_vs_reality.md` L698-700 : `v11.hvn` (bare `let y = 1 in y + 41`
+**sans** `main =`) marche en interp **et** QBE (`42 / 42 / ✓`). Le gap
+ne touche **que** la forme `main = let …`.
+
+Hypothèse : `parseLastExpr` normalise le bare top-level mais pas la
+définition `main = …`. À vérifier en P3.
