@@ -954,6 +954,18 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const mir_lower_mod = b.createModule(.{
+        .root_source_file = b.path("src/commands/mir_lower.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "engine_expr", .module = engine_expr_mod },
+            .{ .name = "mir", .module = mir_mod },
+            .{ .name = "platform", .module = platform_mod },
+        },
+    });
+
     const runtime_ops = b.createModule(.{
         .root_source_file = b.path("src/core/commands/runtime.zig"),
         .target = target,
@@ -963,6 +975,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "engine_expr", .module = engine_expr_mod },
             .{ .name = "egraph", .module = egraph_mod },
             .{ .name = "mir", .module = mir_mod },
+            .{ .name = "mir_lower", .module = mir_lower_mod },
             .{ .name = "x86_64", .module = x86_64_mod },
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "codegen_expr_js", .module = codegen_expr_js_mod },
