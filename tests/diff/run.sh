@@ -12,7 +12,7 @@ for f in tests/diff/*.hvn; do
     # Le harnais compare des VALEURS : on desactive le leak-check de l'interpreteur
     # (ses traces de pile polluent la sortie). Les fuites sont couvertes par
     # `zig build check` ("Memory clean").
-    a=$(HEAVEN_NO_LEAK_CHECK=1 timeout 10 "$H" run "$f" 2>&1 | grep -vE 'error\(gpa\)|Unable to print|MEMORY LEAK|Memory clean|^\(\)$|^$')
+    a=$(HEAVEN_NO_LEAK_CHECK=1 timeout 10 "$H" run "$f" 2>&1 | grep -vE '✓ clause enregistrée|error(gpa)|Unable to print|MEMORY LEAK|Memory clean|^()$|^$')
     rm -f "/tmp/$n.q" "/tmp/$n.wat"   # jamais de sortie perimee d'un run precedent
     "$H" compile-qbe "$f" -o "/tmp/$n.q" >/dev/null 2>&1
     b=$([ -x "/tmp/$n.q" ] && timeout 5 "/tmp/$n.q" 2>/dev/null | grep -vE 'Memory clean|^\(\)$|^$' || echo "QBE_NO_BIN")
