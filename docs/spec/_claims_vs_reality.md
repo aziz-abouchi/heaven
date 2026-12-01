@@ -722,3 +722,6 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 - **c14/c15** : ce sont de **vraies closures** (lambdas liées à un nom puis appelées). Le compilateur MIR actuel ne supporte que la bêta-réduction inline, pas les closures de première classe. Quand on lie `f` à `(lambda x ...)`, le compilateur compile juste le corps sans créer de closure, puis l'appel `(f 41)` échoue car `f` n'est pas une fonction appelable.
 
 **Conséquence** : A2a (closures) reste **OUVERT**. c14 et c15 sont marqués `.skip` dans la suite diff. Seul c11 (bêta-réduction inline simple) est fonctionnel.
+
+### A4 — Leak check et stabilité mémoire
+**Statut** : **VALIDÉ**. Les modifications de gestion d'environnement (`locals.clone()` + `deinit`) dans le compilateur MIR ont été vérifiées. Aucune régression mémoire détectée sur les nouveaux chemins de code (bêta-réduction inline).
