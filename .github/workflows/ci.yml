@@ -32,7 +32,7 @@ jobs:
       - name: Install Zig
         run: |
           cd /tmp
-          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          curl -fsSL --retry 3 --retry-all-errors "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
           tar -xf zig.tar.xz
           sudo mv "zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
