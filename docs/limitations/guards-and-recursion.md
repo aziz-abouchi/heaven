@@ -17,3 +17,10 @@ un 'if' dans le corps de la fonction.
 Une fonction récursive multi-clauses sans garde est compilée en un bloc
 de tests optimisé. Avec garde, elle prend le chemin générique (chaîne
 de 'if'), qui reste correct mais moins performant.
+
+## Fonctions récursives multi-clauses avec signature explicite
+Une fonction multi-clauses avec signature de type explicite et paramètres
+nommés dans les motifs ne voit pas encore ses paramètres liés dans le bloc
+optimisé. Contour : omettre la signature explicite — l'inférence la
+déduira, et la fonction prendra le chemin générique qui lie correctement
+toutes les variables.
