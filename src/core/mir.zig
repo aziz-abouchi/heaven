@@ -813,7 +813,6 @@ pub const MirFunction = struct {
             }
 
             var test_cond: ?Id = null;
-            if (c.guard) |g| test_cond = try self.wrapFieldBinds(store, c, try store.lowerRec(g));
             var si: usize = stages.items.len;
             while (si > 0) {
                 si -= 1;
@@ -840,6 +839,7 @@ pub const MirFunction = struct {
                 inner_body = b;
             }
 
+            if (c.guard) |g| test_cond = try self.wrapFieldBinds(store, c, try store.lowerRec(g));
             result = inner_body;
             have_result = true;
         }

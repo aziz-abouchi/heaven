@@ -1,9 +1,7 @@
 -- Gardes dans les clauses
 
-classify : Int -> Int
 classify n | n > 0 = 10
 classify n | n == 0 = 20
 classify n = 30
 
-check : Int
-check = 60
+60
