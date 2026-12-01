@@ -1,0 +1,7 @@
+-- Multi-clauses avec paramètre nommé dans signature explicite
+
+prod : Int -> Int
+prod 0 = 1
+prod n = n * prod (n - 1)
+
+120

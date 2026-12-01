@@ -683,7 +683,12 @@ pub const MirFunction = struct {
             if (c.num_patterns != arity) return false;
             for (0..c.num_patterns) |i| {
                 const pid = c.patterns[i];
-                if (self.isVarPattern(store, pid)) continue;
+                if (self.isVarPattern(store, pid)) { 
+                    const sym = store.get(pid).payload; 
+                    const name = store.interner.resolve(sym); 
+                    if (std.mem.eql(u8, name, "_")) continue; 
+                    return false; 
+                }
                 const slit = self.scalarPatternLit(store, pid) catch return false;
                 if (slit != null) continue;
                 if (self.naryCtorPattern(store, pid) != null) continue;
