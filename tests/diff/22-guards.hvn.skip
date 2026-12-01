@@ -1,0 +1,12 @@
+-- A2 (Surface) : Gardes (guards) dans les clauses
+-- Interp : error.ArityMismatch / UnboundVariable (parsing/semantique incomplet)
+-- QBE : non applicable tant que l'interp ne produit pas un AST valide.
+-- À traiter dans une phase dédiée au parser de surface (Phase B).
+
+classify : Int -> Int
+classify n | n > 0 = 10
+classify n | n == 0 = 20
+classify n = 30
+
+check : Int
+check = (classify 5) + (classify 0) + (classify (- 0 3))

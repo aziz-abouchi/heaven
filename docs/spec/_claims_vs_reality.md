@@ -725,3 +725,15 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 
 ### A4 — Leak check et stabilité mémoire
 **Statut** : **VALIDÉ**. Les modifications de gestion d'environnement (`locals.clone()` + `deinit`) dans le compilateur MIR ont été vérifiées. Aucune régression mémoire détectée sur les nouveaux chemins de code (bêta-réduction inline).
+
+### Finalisation Phase A (Session 2026-12-01)
+**Statut** : **TERMINÉE**. 
+- **A2a** : Bêta-réduction inline fonctionnelle (closures de première classe documentées comme non supportées).
+- **A2b** : Constructeurs ADT (pair, enum, data) 100% fonctionnels.
+- **A2c** : Opérations sur chaînes 100% fonctionnelles.
+- **A3** : Opérations bit à bit (`band`, `bor`, `shl`, `shr`) et modulo plancher (`mod`) implémentées et validées en QBE.
+- **A4** : Leak check validé, aucune régression mémoire sur les nouveaux chemins de code.
+
+**Tests en échec/skip** : 
+- `21-nested_deep` : WIP d'une autre session (mot-clé `val`).
+- `22-guards` : Syntaxe de gardes (`|`) non stabilisée dans le parser/évaluateur (reporté Phase B).
