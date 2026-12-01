@@ -107,3 +107,10 @@ comme magics dans un second temps.
 `src/core/heaven_expr.zig` (backend), `src/runtime/shell/commands.zig`
 (shell). Spec formelle : `docs/spec/_magics.md`. Bug historique resolu :
 `docs/spec/_integrate_bug.md`.
+
+## Voir aussi
+
+- `docs/spec/_magics.md` — spec formelle.
+- `docs/spec/_leibniz_mir_plan.md` — plan MIR chemin unique, P1→P6.
+- `docs/spec/_mir_let_gap.md` — gap MIR `let` (compile-qbe vs run-mir),
+  exemple concret de ce que `run-mir` révèle.

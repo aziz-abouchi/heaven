@@ -7,6 +7,30 @@
 > Ce chapitre montre ce que 96 lignes peuvent faire, et ce qu'elles ne peuvent
 > pas.
 
+## Trois voies d'exécution, un seul MIR
+
+`heaven_eval` évalue directement l'AST. Depuis `2682109` (2026-11-30),
+une autre voie existe : `run-mir` exécute une `MirFunction` via
+`src/core/mir/interp.zig`, sans passer par QBE ni WASM.
+
+![Trois voies vers le même résultat](images/28c-mir-pipeline.svg)
+
+| Commande | Chemin | Usage |
+|---|---|---|
+| `heaven run <f>` | AST → `engine_expr.eval` | interpréteur de référence |
+| `heaven run-mir <f>` | AST → `mir_lower.zig` → `interp.zig` | oracle MIR |
+| `heaven compile-qbe <f>` | AST → `mir_lower.zig` → `mir_qbe.zig` → ELF | compilation native |
+| `heaven compile-wasm <f>` | AST → `mir_lower.zig` → `mir_wat.zig` → WAT | compilation WASM |
+
+Les quatre passent par le **même** MIR (`src/commands/mir_lower.zig`,
+`3eef653`). `tests/diff` vérifie que `run = run-mir = QBE = WASM` sur
+chaque fixture — c'est la « 4e jambe ».
+
+**Pourquoi c'est important** : si `run` accepte un programme et
+`compile-qbe` le refuse, c'est un gap d'abaissement MIR (cf.
+`_mir_let_gap.md`). `run-mir` rend ces gaps mesurables sans avoir à
+comparer deux interpréteurs.
+
 ## 1. L'architecture : trois types, une fonction
 
 `heaven_eval.hvn` repose sur deux `data` et une fonction :
