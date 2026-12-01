@@ -1,3 +1,0 @@
--- A2a : closure avec capture de variable libre (infix canonique)
--- Interp : 42 (mesure). QBE : a implementer (closures MIR).
-let n = 1 in let f = (lambda x (x + n)) in (f 41)

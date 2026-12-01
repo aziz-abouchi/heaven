@@ -25,6 +25,7 @@ pub fn compileRoot(
     var mf = MirFunction.initWithStore(alloc, store);
     errdefer mf.deinit();
     mf.engine = engine;
+    mf.is_root = true;
     // Precompiler les fonctions utilisateur (fn name(args) = body)
     // en fn_defs MIR. Necessaire pour resoudre les call_user (et
     // passer checkCallUsers a l'emission).
@@ -62,6 +63,7 @@ pub fn compileRoot(
     if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
         mf.blocks.items[cur_entry].terminator = .{ .ret = result };
     }
+    try mf.flushLifted();
     return mf;
 }
 

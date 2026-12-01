@@ -25,6 +25,7 @@ const Reg = mir_mod.Reg;
 const BlockId = mir_mod.BlockId;
 const MirError = mir_mod.MirError;
 const PhiEntry = mir_mod.PhiEntry;
+const CaptureCtx = mir_mod.CaptureCtx;
 const Instr = mir_mod.Instr;
 const BasicBlock = mir_mod.BasicBlock;
 const FnDef = mir_mod.FnDef;
@@ -88,6 +89,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
         var fn_mir = MirFunction.init(self.allocator);
         fn_mir.store = store;
         fn_mir.engine = engine;
+        fn_mir.lift_root = self.lift_root orelse self;
         errdefer fn_mir.deinit();
 
         _ = try fn_mir.newBlock();
@@ -191,6 +193,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
     // multi-clauses a constructeurs) fait echouer TOUT programme.
     // Le root, lui, reste verifie plus tard : un appel reel vers une
     // fonction retiree donne toujours UnsupportedCall (rejet explicite).
+    try self.flushLifted();
     try self.pruneOrphanCallers();
 
     // G.34 fix : migrer str_pool des fn_defs vers root.
@@ -254,6 +257,130 @@ pub fn newBlock(self: *MirFunction) !BlockId {
     return id;
 }
 
+const LamParts = struct { params: [8]Sym = undefined, n: usize = 0, body: Id = 0 };
+
+/// Reconnait une valeur-lambda : `.lambda` imbriques ou `(lambda x corps)` (2 args).
+/// La forme a 3 arguments `(lambda x corps valeur)` est un `let`, pas une fonction.
+fn asLambda(store: *Store, id: Id) ?LamParts {
+    var out = LamParts{};
+    var cur = id;
+    while (true) {
+        const nd = store.get(cur);
+        if (nd.tag == .lambda) {
+            if (out.n == out.params.len) return null;
+            out.params[out.n] = nd.payload;
+            out.n += 1;
+            const bs = nd.span_a.slice(store.pool.items);
+            if (bs.len == 0) return null;
+            cur = bs[0];
+            continue;
+        }
+        if (nd.tag == .apply) {
+            const fnode = store.get(nd.payload);
+            if (fnode.tag == .sym) {
+                const nm = store.interner.resolve(fnode.payload);
+                if (std.mem.eql(u8, nm, "lambda") or std.mem.eql(u8, nm, "\u{3bb}")) {
+                    const raw = nd.span_a.slice(store.pool.items);
+                    const a = if (raw.len > 0 and raw[0] == nd.payload) raw[1..] else raw;
+                    if (a.len == 2 and store.get(a[0]).tag == .sym and out.n < out.params.len) {
+                        out.params[out.n] = store.get(a[0]).payload;
+                        out.n += 1;
+                        cur = a[1];
+                        continue;
+                    }
+                }
+            }
+        }
+        break;
+    }
+    if (out.n == 0) return null;
+    out.body = cur;
+    return out;
+}
+
+/// Variable libre d'une lambda : cherchee dans l'environnement englobant. Une capture
+/// est une COPIE i64 faite a l'appel (les registres sont immuables). Un nom qui designe
+/// une closure ne peut pas etre capture (hors perimetre v0).
+pub fn captureSym(self: *MirFunction, sym: Sym) MirError!?Reg {
+    const cc = self.capture orelse return null;
+    for (cc.syms.items, 0..) |s, i| if (s == sym) return cc.inner_regs.items[i];
+    const outer_reg: Reg = cc.outer_locals.get(sym) orelse (try cc.outer.captureSym(sym)) orelse return null;
+    if (cc.outer.findClos(outer_reg) != null) return error.UnsupportedExpr;
+    const inner = self.newReg();
+    try cc.syms.append(self.allocator, sym);
+    try cc.outer_regs.append(self.allocator, outer_reg);
+    try cc.inner_regs.append(self.allocator, inner);
+    return inner;
+}
+
+/// Lambda-lifting d'une lambda liee a un nom : fonction MIR `__lamN(params..., captures...)`
+/// et registre-marqueur dans `locals`. Les appels `(f args)` deviennent des call_user.
+fn bindClosure(
+    self: *MirFunction,
+    store: *Store,
+    lam: LamParts,
+    target_block: BlockId,
+    locals: std.AutoHashMap(u32, Reg),
+) MirError!Reg {
+    const root: *MirFunction = self.lift_root orelse if (self.is_root) self else return error.UnsupportedExpr;
+    var fn_mir = MirFunction.init(self.allocator);
+    fn_mir.store = store;
+    fn_mir.engine = self.engine;
+    fn_mir.lift_root = root;
+    errdefer fn_mir.deinit();
+    var outer_locals = locals;
+    var cc = CaptureCtx{ .outer = self, .outer_locals = &outer_locals };
+    defer cc.deinit(self.allocator);
+    fn_mir.capture = &cc;
+
+    var inner_locals = std.AutoHashMap(u32, Reg).init(self.allocator);
+    defer inner_locals.deinit();
+    var pregs: [8]Reg = undefined;
+    for (lam.params[0..lam.n], 0..) |p, i| {
+        pregs[i] = fn_mir.newReg();
+        try inner_locals.put(p, pregs[i]);
+    }
+    var cur = try fn_mir.newBlock();
+    // Le corps d'une lambda est encore en forme frontend (`x + n` = apply(x,[+,n])) :
+    // meme abaissement que les corps de fonctions utilisateur (precompileUserFns).
+    const lowered = store.lowerRec(lam.body) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.UnsupportedExpr,
+    };
+    const res = try fn_mir.compileExpr(store, lowered, &cur, inner_locals);
+    if (fn_mir.blocks.items[cur].terminator == .fallthrough) {
+        fn_mir.blocks.items[cur].terminator = .{ .ret = res };
+    }
+    fn_mir.capture = null;
+
+    const ncap = cc.syms.items.len;
+    const names = try self.allocator.alloc(Sym, lam.n + ncap);
+    errdefer self.allocator.free(names);
+    const regs = try self.allocator.alloc(Reg, lam.n + ncap);
+    errdefer self.allocator.free(regs);
+    for (0..lam.n) |i| {
+        names[i] = lam.params[i];
+        regs[i] = pregs[i];
+    }
+    for (0..ncap) |i| {
+        names[lam.n + i] = cc.syms.items[i];
+        regs[lam.n + i] = cc.inner_regs.items[i];
+    }
+    const caps = try self.allocator.dupe(Reg, cc.outer_regs.items);
+    errdefer self.allocator.free(caps);
+
+    var buf: [24]u8 = undefined;
+    const nm = std.fmt.bufPrint(&buf, "__lam{d}", .{root.lam_count}) catch unreachable;
+    root.lam_count += 1;
+    const fn_sym = try store.interner.intern(nm);
+
+    const marker = self.newReg();
+    try self.blocks.items[target_block].instrs.append(self.allocator, .{ .const_int = .{ .dest = marker, .value = 0 } });
+    try self.clos.append(self.allocator, .{ .marker = marker, .fn_sym = fn_sym, .caps = caps, .nparams = lam.n });
+    try root.pending.append(root.allocator, .{ .sym = fn_sym, .def = .{ .fn_mir = fn_mir, .param_names = names, .param_regs = regs } });
+    return marker;
+}
+
 pub fn compileLambda(self: *MirFunction, store: *Store, lambda_id: Reg) !FnDef {
     // Déplier les lambdas pour récupérer la liste des paramètres et le corps final
     var params = std.ArrayListUnmanaged(u32){};
@@ -306,6 +433,15 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // Donc span_a[0] = valeur, span_a[1] = corps.
             const val_id = node.span_a.slice(store.pool.items)[0];
             const body_id = if (node.span_a.len > 1) node.span_a.slice(store.pool.items)[1] else 0;
+            // Valeur-lambda : lambda-lifting (closure statique), pas de registre-valeur.
+            if (asLambda(store, val_id)) |lam| {
+                const marker = try bindClosure(self, store, lam, target_block.*, locals);
+                var cl_locals = try locals.clone();
+                defer cl_locals.deinit();
+                try cl_locals.put(sym, marker);
+                if (body_id != 0) return try self.compileExpr(store, body_id, target_block, cl_locals);
+                return marker;
+            }
             // Compiler la valeur
             const val_reg = try self.compileExpr(store, val_id, target_block, locals);
             // Si la valeur est un lambda, enregistrer la fonction
@@ -358,8 +494,11 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 }
             }
             if (locals.get(sym)) |reg| {
+                // Un nom de closure n'est pas une valeur (v0 : pas de closure echappante).
+                if (self.findClos(reg) != null) return error.UnsupportedExpr;
                 return reg;
             }
+            if (try self.captureSym(sym)) |reg| return reg;
             const dest = self.newReg();
             try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .load = .{ .dest = dest, .sym = sym } });
             return dest;
@@ -461,6 +600,25 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return error.UnsupportedExpr;
             }
 
+            // Appel d'une closure statique liee localement : call_user vers la fonction lifted,
+            // captures passees en arguments supplementaires (copie i64).
+            if (locals.get(op_sym)) |creg| {
+                if (self.findClos(creg)) |ci| {
+                    if (args.len != ci.nparams) return error.UnsupportedExpr;
+                    var cargs = std.ArrayListUnmanaged(Id){};
+                    defer cargs.deinit(self.allocator);
+                    for (args) |a| try cargs.append(self.allocator, try self.compileExpr(store, a, target_block, locals));
+                    try cargs.appendSlice(self.allocator, ci.caps);
+                    const dest = self.newReg();
+                    const slice = try self.allocator.dupe(Id, cargs.items);
+                    errdefer self.allocator.free(slice);
+                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
+                        .call_user = .{ .dest = dest, .name = ci.fn_sym, .args = slice },
+                    });
+                    return dest;
+                }
+            }
+
             if (std.mem.eql(u8, op_name, "while") and args.len == 2) {
                 return try self.compileWhile(store, args[0], args[1], target_block.*, locals);
             }
@@ -488,6 +646,13 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 // Beta-reduction correcte : lier le parametre AVANT de compiler le corps
                 // (miroir de .bind). Sans cela le corps voit un symbole non lie.
                 if (args.len == 3 and store.get(args[0]).tag == .sym) {
+                    if (asLambda(store, args[2])) |lam| {
+                        const marker = try bindClosure(self, store, lam, target_block.*, locals);
+                        var cl_locals = try locals.clone();
+                        defer cl_locals.deinit();
+                        try cl_locals.put(store.get(args[0]).payload, marker);
+                        return try self.compileExpr(store, args[1], target_block, cl_locals);
+                    }
                     const val_reg = try self.compileExpr(store, args[2], target_block, locals);
                     var new_locals = try locals.clone();
                     defer new_locals.deinit();
@@ -804,6 +969,13 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             if (std.mem.eql(u8, op_name, "let") and args.len == 3) {
                 const name_node = store.get(args[0]);
                 if (name_node.tag == .sym or name_node.tag == .hole) {
+                    if (name_node.tag == .sym) if (asLambda(store, args[1])) |lam| {
+                        const marker = try bindClosure(self, store, lam, target_block.*, locals);
+                        var cl_locals = try locals.clone();
+                        defer cl_locals.deinit();
+                        try cl_locals.put(name_node.payload, marker);
+                        return try self.compileExpr(store, args[2], target_block, cl_locals);
+                    };
                     const val_reg = try self.compileExpr(store, args[1], target_block, locals);
                     if (name_node.tag == .hole) {
                         return try self.compileExpr(store, args[2], target_block, locals);

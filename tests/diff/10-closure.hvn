@@ -1,0 +1,3 @@
+-- A2a (statique) : closure avec capture d'une variable libre, appelee ou son callee est connu.
+-- Forme prefixe (+ x n) : le `(x + n)` parenthese n'est pas abaisse par MIR a la racine (a part).
+let n = 1 in let f = (lambda x (+ x n)) in (f 41)
