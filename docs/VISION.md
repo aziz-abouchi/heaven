@@ -75,6 +75,27 @@ agent qui fait des preuves formelles privilegie la verite, un agent
 qui fait du calcul numerique privilegie la performance, un agent qui
 ecrit du code privilegie l'esthetique.
 
+### Plan Leibniz-MIR (2026-11-30)
+
+Le MIR (`src/core/mir.zig`) est le point de passage unique entre l'AST
+et les quatre voies d'exécution : `run` (interpréteur AST),
+`run-mir` (interpréteur MIR, `src/core/mir/interp.zig`), `compile-qbe`
+et `compile-wasm`. Le plan `_leibniz_mir_plan.md` acte cette
+unification en six phases (P1→P6).
+
+Ce plan pose aussi une carte Leibniz ↔ domaines Heaven :
+
+- *Calculus ratiocinator* (calcul du raisonnement) — MIR unique, preuve,
+  `integrate` / `solve` / `derive` comme primitives.
+- *Characteristica universalis* (langue universelle) — S-expr canonique,
+  types, magics. Partiel : les 130 magics sont encore des dialectes.
+- *Monadologie* (substances isolées) — acteurs, MPST. Partiel : MPST
+  non raccordé à `elab.zig`.
+
+Les théories de Leibniz sont concrétisées **là où elles sont
+calculables**, pas là où elles sont métaphysiques (théodicée, meilleur
+des mondes). Le MIR unique d'abord, la characteristica ensuite.
+
 ## Le noyau CIC
 
 Le noyau de chaque nœud est **CIC** (Calcul des Constructions

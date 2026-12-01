@@ -29,6 +29,8 @@
 | 13 | Erreurs pédagogiques (expected/found/suggestion) | `heaven check` : arity (`arity mismatch: 'add' attend 2, reçu 1`) + syntax (tree-sitter ERROR) + literal + lambda. Messages clairs sur 4 cas, cryptiques ailleurs | ⚠️ Partiel |
 | 14 | `heaven check` = typechecker | ✅ syntax (exit 1, ERROR tree-sitter) + arity (`fn_arity`, `msg_pool`). Pas d'unification complète (Typer minimal). | ⚠️ Partiel |
 | 15 | `heaven test` tous les tests | Oui, si on utilise `heaven test tests/`. `heaven run` = 1 test | ⚠️ Piège |
+| 16 | Magics d'algebre symbolique (expand, integrate, solve) | OK `b615f69` : vtable + backend + shell, runtime verifie (x^3/3, 2, -2) | OK |
+| 17 | Interpreteur MIR (run-mir, 4e jambe tests/diff) | OK `2682109` : src/core/mir/interp.zig (425 l.), run = run-mir = QBE = WASM | OK |
 
 ## Ce qui **est** vrai (livré et testé)
 
@@ -470,6 +472,8 @@ Session 2026-11-18/19: double-free ferme (82c95e9, bbfbf56). MIR multi-clauses p
 **Méthode** : seuls les chiffres exécutés sont notés « mesuré » ; les builds sont Debug (temps pessimistes). Hypothèses rejetées : « l'environnement n'est pas capturé » (la cause était `.lambda => return id`) ; « grep `unreachable` ⇒ WASM non supporté » (le prélude en contient toujours).
 
 <!-- SESSION-2026-11-25-MATH -->
+**RÉSOLU 2026-11-30** (commit `b615f69`) : integrate(x^2) = x^3/3, solve(x^2-4) = {2, -2}, expand((x+1)^2) = x^2+2x+1. Le gap `let` residuel est trace dans `_mir_let_gap.md`.
+
 Session 2026-11-25: :integrate/:solve first-class (magic (integrate expr), etc.)
 
 Fixed:
