@@ -6,6 +6,7 @@ const expr = @import("expr");
 const engine_expr = @import("engine_expr");
 const egraph_mod = @import("egraph");
 const mir = @import("mir");
+const mir_lower = @import("mir_lower");
 const x86_64 = @import("x86_64");
 const platform = @import("platform");
 
@@ -105,30 +106,37 @@ pub fn evalMir(cmds: anytype, input: []const u8) anyerror![]u8 {
     var instructions = std.mem.splitScalar(u8, input, ';');
     var last_expr: []const u8 = "";
     while (instructions.next()) |instr| {
-        const trimmed = std.mem.trim(u8, instr, " \t");
+        const trimmed = std.mem.trim(u8, instr, " \\t");
         if (trimmed.len == 0) continue;
         last_expr = trimmed;
     }
+
     const id = cmds.bridge.importExpr(last_expr) catch |err| {
-        return std.fmt.allocPrint(cmds.allocator, "parse error: {s}", .{@errorName(err)});
+        return std.fmt.allocPrint(
+            cmds.allocator,
+            "parse error: {s}",
+            .{@errorName(err)},
+        );
     };
-    var mir_func = mir.MirFunction.init(cmds.allocator);
+
+    // Même lowering que les backends QBE et WASM.
+    var mir_func = try mir_lower.compileRoot(
+        cmds.allocator,
+        cmds.store,
+        cmds.engine,
+        id,
+    );
     defer mir_func.deinit();
-    mir_func.engine = cmds.engine;
-    mir_func.store_ref = cmds.store;
-    const entry_block = try mir_func.newBlock();
-    var locals = std.AutoHashMap(u32, mir.Id).init(cmds.allocator);
-    defer locals.deinit();
-    var blk_120: @import("mir").BlockId = entry_block;
-    const result_val = try mir_func.compileExpr(cmds.store, id, &blk_120, locals);
-    if (mir_func.blocks.items[entry_block].terminator == .fallthrough) {
-        mir_func.blocks.items[entry_block].terminator = .{ .ret = result_val };
-    }
-    var global_vars = std.AutoHashMap(u32, i64).init(cmds.allocator);
-    defer global_vars.deinit();
-    const result = mir_func.execute(&global_vars) catch |err| {
-        return std.fmt.allocPrint(cmds.allocator, "mir exec error: {s}", .{@errorName(err)});
+
+    // L'interpréteur MIR est la sémantique d'exécution.
+    const result = mir_func.run(.{}) catch |err| {
+        return std.fmt.allocPrint(
+            cmds.allocator,
+            "mir exec error: {s}",
+            .{@errorName(err)},
+        );
     };
+
     return std.fmt.allocPrint(cmds.allocator, "{d}", .{result});
 }
 
