@@ -1,4 +1,4 @@
-# `origin/main` rouge : `runtime.zig` importe `mir_lower` sans dep module
+# `origin/main` rouge (build.zig `mir_lower_mod`) : RÉSOLU (2026-12-03)
 
 **Date** : 2026-12-01
 **Statut** : RÉSOLU (build.zig patché localement, commit séparé)
