@@ -2,7 +2,7 @@
 
 **Date** : 2026-12-01
 **Statut** : RÉSOLU (build.zig patché localement, commit séparé)
-**Impact** : build cassé → build OK, reste `test-mir-soundness-red.md`
+**Impact** : build cassé → build OK, `test-mir-soundness-resolved.md` aussi résolu (voir ce fichier)
 
 ## Symptôme
 

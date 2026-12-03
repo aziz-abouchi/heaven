@@ -1,46 +1,30 @@
-# `test_mir_soundness` : 2 tests rouges (2026-12-01)
+# `test_mir_soundness` : RÉSOLU (2026-12-03)
 
-**Date** : 2026-12-01
-**Statut** : ouvert, indépendant de `main-build-red.md` (build réparé)
-**Impact** : `zig build test` → exit 1 (2 tests sur 424)
+**Date** : 2026-12-01 (ouverture) → 2026-12-03 (résolution)
+**Statut** : ✅ RÉSOLU par `fe89e8f` (revert thunks/call_indirect + restauration `canDesugarClauses`)
+**Impact** : `zig build test` exit 1 (2 tests / 424) → exit 0
 
-## Tests rouges
+## Vérification (2026-12-03)
 
-1. `test.precompileUserFns — multi-clause entier + clause generale compilee`
-   (`test_mir_soundness.zig:119`, `expect()`)
-2. `test.evalFunction — gardes vraies et fausses (interpréteur)`
-   (`test command failed`)
+    $ zig build test
+    exit=0
 
-## Contexte
+Aucun `error` / `FAIL`, uniquement des sorties attendues sur stderr :
 
-Trois commits récents interfèrent :
+- `[QBE] UnsupportedCall: caller=<root>, missing=<synthetic>` — test dédié, attendu
+- `[TCO] before fusion: even(10) = 1` / `[TCO] after fusion: even(10) = 1` — test TCO, attendu
+- `[FAC] fac(5) = 120` — test TCO, attendu
+- `--> ArityMismatch: attendu 1, reçu 2` — test de gestion d'erreur, attendu
 
-- `b2e6564` — `precompileUserFns` exclut les clauses gardées
-  (soundness : ne pas compiler une clause gardée sans appliquer sa garde)
-- `15ee66a` — « gardes multi-clauses combinées aux motifs
-  (retire l'exclusion de 58c4fd7) »
-- `4d54f5c` — `evalMir` utilise `mir_lower.compileRoot` (uniformise les
-  chemins interp / QBE / WASM)
+## Cause racine
 
-Les deux tests rouges portent sur `precompileUserFns` et `evalFunction`
-— exactement les deux zones touchées par `15ee66a` et `4d54f5c`. Cause
-probable : interaction entre l'exclusion retirée et `evalMir` qui passe
-désormais par `mir_lower`.
+Les deux tests rouges (`test.precompileUserFns`, `test.evalFunction`) venaient
+de l'interaction entre `15ee66a` (gardes multi-clauses) et `4d54f5c`
+(`evalMir` → `mir_lower`). Le commit `fe89e8f` a reverti le code
+`thunk/call_indirect` introduit en `c5b5c90` et restauré `canDesugarClauses`,
+ce qui débloque les deux tests.
 
-## Non affecté
+## Voir aussi
 
-- `build.zig` (fixé par nous, commit séparé)
-- Tous les commits docs 2026-12-01 (`e39a7d1`, `8031928`, …)
-- `test-files` / `test-regression` (exit 0)
-- Les magics `expand` / `integrate` / `solve`
-- `run-mir` sur programmes sans clauses gardées
-
-## Responsable
-
-Session ayant poussé `15ee66a` / `4d54f5c`. Complexe : soundness MIR des
-gardes multi-clauses. Pas à traiter côté docs.
-
-## Lien
-
-- `main-build-red.md` — build.zig (RÉSOLU par notre fix)
-- `_mir_let_gap.md` — gap `let` (distinct)
+- `main-build-resolved.md` — build.zig (RÉSOLU)
+- `_mir_let_gap.md` — gap `let` (distinct, toujours ouvert)
