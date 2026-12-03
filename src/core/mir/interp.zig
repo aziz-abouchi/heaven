@@ -352,12 +352,20 @@ pub const Machine = struct {
         // raw_syscall6 n a1..a6 : syscall Linux brut. Meme regle plateforme
         // que l'interpreteur principal : delegation a platform.intrinsics,
         // qui rend -1 hors Linux (pas de valeur inventee).
+        // 2026-12-04: i64 -> usize portable (wasm32: usize = 32 bits).
+        // 64 bits: bitCast natif inchange (branche comptime) ;
+        // 32 bits: moitie basse (rawSyscall rend -1 hors Linux).
+        const Narrow = struct {
+            fn us(v: i64) usize {
+                return if (@bitSizeOf(usize) < 64) @truncate(@as(u64, @bitCast(v))) else @bitCast(v);
+            }
+        };
         if (eql(u8, name, "__raw_syscall6")) {
             if (a.len != 7) return error.BadArity;
             return platform.intrinsics.rawSyscall(
-                @bitCast(a[0]),
+                Narrow.us(a[0]),
                 6,
-                .{ @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]), @bitCast(a[5]), @bitCast(a[6]) },
+                .{ Narrow.us(a[1]), Narrow.us(a[2]), Narrow.us(a[3]), Narrow.us(a[4]), Narrow.us(a[5]), Narrow.us(a[6]) },
             );
         }
         if (eql(u8, name, "abort")) return error.Aborted;
