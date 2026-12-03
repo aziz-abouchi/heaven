@@ -1287,3 +1287,19 @@ sont déjà intégrées dans les chapitres :
   `06-effects.md`, `09-real-world.md`.
 - QTT (`let linear/erased/many x = ... in ...`) — mention dans le
   book, à enrichir.
+
+## [Non publié] — 2026-12-03
+
+### Ajouté
+- Annexes H — Limitations connues (Gardes et Récursivité)
+- Annexes I — Spécifications MIR (Motifs imbriqués)
+- Test 43 — Fonction multi-clauses avec signature explicite et paramètre nommé
+- Liaison des paramètres nommés dans le bloc optimisé MIR (`desugarClauses`)
+
+### Résolu
+- ✅ Gardes dans les clauses — paramètres nommés visibles dans le bloc optimisé
+- ✅ Fonctions multi-clauses avec signature explicite : paramètres maintenant liés dans tout le bloc
+- Test 22-guards réactivé (plus de fichier .skip)
+
+### Documentation
+- SUMMARY.md : ajout des annexes H et I
