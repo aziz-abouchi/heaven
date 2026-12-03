@@ -1,0 +1,2 @@
+-- une closure liee puis masquee par un autre let : le nom designe la nouvelle valeur
+let f = (lambda x (+ x 1)) in let f = 5 in (+ f 1)

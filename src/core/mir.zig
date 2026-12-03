@@ -27,6 +27,34 @@ const copyBlocksForFusion = mir_types.copyBlocksForFusion;
 const copyBlocksForFusionN = mir_types.copyBlocksForFusionN;
 pub const isBuiltinHeapCtor = mir_types.isBuiltinHeapCtor;
 
+/// Closure statique (A2a, v0) : une lambda liee a un nom, appelee uniquement ou son
+/// callee est connu a la compilation. `marker` est un registre factice (const 0) qui
+/// represente le nom dans `locals` ; il ne doit JAMAIS etre lu comme une valeur
+/// (usage hors appel -> UnsupportedExpr). `caps` = registres de la fonction
+/// DEFINISSANTE passes en arguments supplementaires a chaque appel (copie i64).
+pub const ClosInfo = struct {
+    marker: Reg,
+    fn_sym: Sym,
+    caps: []Reg,
+    nparams: usize,
+};
+
+/// Contexte de capture pendant la compilation du corps d'une lambda lifted : une
+/// variable libre trouvee dans l'environnement englobant devient un parametre.
+pub const CaptureCtx = struct {
+    outer: *MirFunction,
+    outer_locals: *const std.AutoHashMap(u32, Reg),
+    syms: std.ArrayListUnmanaged(Sym) = .{},
+    outer_regs: std.ArrayListUnmanaged(Reg) = .{},
+    inner_regs: std.ArrayListUnmanaged(Reg) = .{},
+
+    pub fn deinit(self: *CaptureCtx, a: std.mem.Allocator) void {
+        self.syms.deinit(a);
+        self.outer_regs.deinit(a);
+        self.inner_regs.deinit(a);
+    }
+};
+
 pub const MirFunction = struct {
     allocator: std.mem.Allocator,
     blocks: std.ArrayListUnmanaged(BasicBlock),
@@ -44,6 +72,15 @@ pub const MirFunction = struct {
     str_pool: std.ArrayListUnmanaged([]const u8) = .{},
     // 2026-10-30 : sym interné de "heaven_argv" si @argv utilisé
     argv_sym: ?u32 = null,
+    /// A2a : racine de lifting (ou null pour la racine elle-meme, cf. is_root).
+    lift_root: ?*MirFunction = null,
+    is_root: bool = false,
+    lam_count: u32 = 0,
+    capture: ?*CaptureCtx = null,
+    clos: std.ArrayListUnmanaged(ClosInfo) = .{},
+    /// Lambdas lifted en attente : versees dans fn_defs a des points sur (flushLifted),
+    /// car une ecriture dans fn_defs invaliderait les getPtr tenus par precompileUserFns.
+    pending: std.ArrayListUnmanaged(struct { sym: Sym, def: FnDef }) = .{},
 
     /// Cherche un tail-call dans `f` vers `target`. Meme pattern que
     /// mir_qbe.zig::hasTailCall : derniere instr = call_user, terminator
@@ -495,7 +532,25 @@ pub const MirFunction = struct {
             self.fn_defs.deinit();
         }
 
+        for (self.clos.items) |c| self.allocator.free(c.caps);
+        self.clos.deinit(self.allocator);
+        for (self.pending.items) |*p| {
+            p.def.fn_mir.deinit();
+            self.allocator.free(p.def.param_names);
+            self.allocator.free(p.def.param_regs);
+        }
+        self.pending.deinit(self.allocator);
         self.values.deinit(self.allocator);
+    }
+
+    /// Verse les lambdas lifted en attente dans fn_defs.
+    pub fn flushLifted(self: *MirFunction) !void {
+        while (self.pending.pop()) |p| try self.fn_defs.put(p.sym, p.def);
+    }
+
+    pub fn findClos(self: *const MirFunction, reg: Reg) ?ClosInfo {
+        for (self.clos.items) |c| if (c.marker == reg) return c;
+        return null;
     }
 
     pub fn newReg(self: *MirFunction) Reg {
@@ -893,6 +948,7 @@ pub const MirFunction = struct {
     ///   OK, elle passe par call_user).
     pub const precompileUserFns = mir_compile.precompileUserFns;
     pub const compileExpr = mir_compile.compileExpr;
+    pub const captureSym = mir_compile.captureSym;
     pub const compileLambda = mir_compile.compileLambda;
     pub const compileIf = mir_compile.compileIf;
     pub const compileWhile = mir_compile.compileWhile;
