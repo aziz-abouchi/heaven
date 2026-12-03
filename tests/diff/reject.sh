@@ -41,4 +41,6 @@ check closure_escape_value  $'let f = (lambda x (+ x 1)) in f'
 check closure_escape_arg    $'ap g v = (g v)\nlet f = (lambda x (+ x 1)) in (ap f 1)'
 check closure_captured      $'let f = (lambda x (+ x 1)) in let g = (lambda y (f y)) in (g 1)'
 check closure_arity         $'let f = (lambda x (+ x 1)) in (f 1 2)'
+# is_str : rejet explicite (test de pointeur unsound, cf. compile.zig).
+check is_str_rejected       $'is_str 4096'
 echo "reject: $fail echec(s)"; exit $fail

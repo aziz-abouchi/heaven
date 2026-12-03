@@ -600,6 +600,10 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return error.UnsupportedExpr;
             }
 
+            // `is_str` : REJET explicite (decision validee). Distinguer une chaine d'un entier
+            // exige un test de pointeur (valeur >= 4096) : unsound, car un entier >= 4096 serait
+            // pris pour une chaine. La representation des valeurs ne change pas pour autant.
+            if (std.mem.eql(u8, op_name, "is_str")) return error.UnsupportedExpr;
             // Appel d'une closure statique liee localement : call_user vers la fonction lifted,
             // captures passees en arguments supplementaires (copie i64).
             if (locals.get(op_sym)) |creg| {
