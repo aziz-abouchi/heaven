@@ -812,6 +812,21 @@ pub const MirFunction = struct {
         // Une clause finale qui attrape tout (sans test) remplace ce reste ; une
         // clause finale avec tests (liste exhaustive sans `_`) compile donc aussi.
         var result: Id = try store.apply(try store.sym("@abort"), &.{});
+
+        // Lier les paramètres nommés pour visibilité dans gardes et corps
+        const arity = def.clauses[0].num_patterns;
+        var param_idx: usize = arity;
+        while (param_idx > 0) {
+            param_idx -= 1;
+            const pid = def.clauses[0].patterns[param_idx];
+            if (!self.isVarPattern(store, pid)) continue;
+            const sym = store.get(pid).payload;
+            const name = store.interner.resolve(sym);
+            if (std.mem.eql(u8, name, "_")) continue;
+            const psym = try multiParamSym(store, param_idx);
+            const arg = try store.sym(store.interner.resolve(psym));
+            result = try store.apply(try store.sym("let"), &.{ sym, arg, result });
+        }
         var have_result = true;
         var ci: usize = n;
         while (ci > 0) {
