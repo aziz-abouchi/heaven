@@ -860,7 +860,7 @@ pub const Heaven = struct {
         return false;
     }
 
-    fn normalizeLetChain(self: *Heaven, src: []const u8) HeavenError![]u8 {
+    pub fn normalizeLetChain(self: *Heaven, src: []const u8) HeavenError![]u8 {
         const trimmed = std.mem.trim(u8, src, " \t\r\n");
         if (!std.mem.startsWith(u8, trimmed, "let ")) {
             return self.allocator.dupe(u8, trimmed);

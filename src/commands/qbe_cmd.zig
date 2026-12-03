@@ -121,7 +121,9 @@ fn processAccumulatedStmt(
             if (rhs.len == 0) return;
             const rhs_subst = try substituteStrings(alloc, rhs, str_consts);
             defer alloc.free(rhs_subst);
-            const parsed = try parser.parseSExpr(rhs_subst);
+            const rhs_norm = try heaven.normalizeLetChain(rhs_subst);
+            defer heaven.allocator.free(rhs_norm);
+            const parsed = try parser.parseSExpr(rhs_norm);
             last.* = try heaven.store.lowerRec(parsed);
             return;
         }
@@ -166,7 +168,9 @@ fn processAccumulatedStmt(
         return;
     }
 
-    const parsed = try parser.parseSExpr(trimmed);
+    const norm = try heaven.normalizeLetChain(trimmed);
+    defer heaven.allocator.free(norm);
+    const parsed = try parser.parseSExpr(norm);
     last.* = try heaven.store.lowerRec(parsed);
 }
 

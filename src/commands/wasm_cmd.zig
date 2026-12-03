@@ -53,7 +53,9 @@ fn processWasmStmt(
         alloc.free(msg);
         return;
     }
-    const parsed = try parser.parseSExpr(trimmed);
+    const norm = try heaven.normalizeLetChain(trimmed);
+    defer heaven.allocator.free(norm);
+    const parsed = try parser.parseSExpr(norm);
     last.* = try heaven.store.lowerRec(parsed);
 }
 
