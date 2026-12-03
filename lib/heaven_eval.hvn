@@ -16,7 +16,7 @@ eval (HP.EApply f a) env = (eval_apply f a env)
 eval (HP.ELambda p b) env = (VClosure p b env)
 eval (HP.EBind n b) env = (eval_bind n b env)
 
-prim_ops _ = (VListCons "+" (VListCons "-" VListNil))
+prim_ops _ = (VListCons "+" (VListCons "-" (VListCons "*" (VListCons "/" (VListCons "%" (VListCons "=" (VListCons "<" (VListCons "==" (VListCons "!=" (VListCons ">" (VListCons "<=" (VListCons ">=" (VListCons "cons" (VListCons "head" (VListCons "tail" (VListCons "pair" (VListCons "fst" (VListCons "snd" (VListCons "string_concat" VListNil)))))))))))))))))))
 in_list s (VListCons x rest) = (if (str_eq s x) 1 (in_list s rest))
 in_list s VListNil = 0
 
