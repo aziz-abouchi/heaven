@@ -787,3 +787,9 @@ n'ont pas bougé : toutes passent par des closures échappantes, des thunks ou d
 **Écart distinct, non traité** : `(1 + 2)` parenthésé à la racine donne 3 dans l'interp mais MIR le
 rejette (`UnsupportedOp op=1`) ; `f x = (x + 1)` (corps de fonction) compile. Le `10-closure.hvn.skip`
 d'origine utilisait cette forme ; la fixture est passée en préfixe `(+ x n)`.
+
+## T21 — `is_str` rejeté explicitement en MIR ; design closures/thunks (2026-12-03)
+
+- `is_str` : `UnsupportedExpr` explicite dans `mir/compile.zig` (test de pointeur unsound : un entier ≥ 4096 serait pris pour une chaîne). Fixture `reject.sh` `is_str_rejected` (QBE + run-mir). L'interpréteur AST garde `is_str`.
+- Design des closures échappantes et thunks : `docs/DESIGN_CLOSURES_THUNKS.md` (proposition, aucun code ; décisions à valider listées en §7).
+- T12 (repli `@abort`) : politique conservée telle que testée (mort bruyante, jamais de valeur inventée) ; en attente de validation explicite.
