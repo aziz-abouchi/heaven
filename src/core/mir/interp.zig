@@ -141,10 +141,6 @@ pub const Machine = struct {
                         mx = @max(mx, c.dest);
                         for (c.args) |r| mx = @max(mx, r);
                     },
-                    .call_indirect => |c| {
-                        mx = @max(mx, @max(c.dest, c.callee));
-                        for (c.args) |r| mx = @max(mx, r);
-                    },
                     .extern_call => |c| {
                         mx = @max(mx, c.dest);
                         for (c.args) |r| mx = @max(mx, r);
@@ -434,22 +430,6 @@ pub const Machine = struct {
                         if (c.args.len > buf.len) return error.BadArity;
                         for (c.args, 0..) |reg, i| buf[i] = r[reg];
                         // Appel terminal : la trame courante est remplacee.
-                        const is_tail = fr.pc == blk.instrs.items.len and blk.terminator == .ret and blk.terminator.ret == c.dest;
-                        var ret_dest = c.dest;
-                        if (is_tail and self.frames.items.len > 1) {
-                            ret_dest = fr.ret_dest;
-                            self.popFrame();
-                        }
-                        const nf = try self.pushFrame(&def.fn_mir, ret_dest);
-                        for (def.param_regs, 0..) |pr, i| nf.regs[pr] = buf[i];
-                    },
-                    .call_indirect => |c| {
-                        const raw_sym: u32 = @intCast(@max(r[c.callee], 0));
-                        const def = self.root.fn_defs.getPtr(raw_sym) orelse return error.UndefinedFunction;
-                        if (def.param_regs.len != c.args.len) return error.BadArity;
-                        var buf: [16]i64 = undefined;
-                        if (c.args.len > buf.len) return error.BadArity;
-                        for (c.args, 0..) |reg, i| buf[i] = r[reg];
                         const is_tail = fr.pc == blk.instrs.items.len and blk.terminator == .ret and blk.terminator.ret == c.dest;
                         var ret_dest = c.dest;
                         if (is_tail and self.frames.items.len > 1) {

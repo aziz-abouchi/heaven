@@ -401,7 +401,6 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
                 try w.writeAll("))\n");
             }
         },
-        .call_indirect => return error.UnsupportedCall,
         .extern_call => |c| {
             // strcmp est fourni en WAT ($__strcmp). Les autres externs
             // (libc, I/O) doivent passer par WASI : trap explicite en attendant.

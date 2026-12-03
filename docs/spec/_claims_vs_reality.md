@@ -739,3 +739,15 @@ capture. Le périmètre exact (closures multi-niveaux, fonctions nommées avec
 - **Interpréteur** : Les gardes (`|`) et la récursion profonde fonctionnent correctement (test `22-guards.hvn` vert, TCO validé).
 - **Compilateur MIR** : La précompilation des fonctions multi-clauses avec paramètres nommés et gardes échoue actuellement (`ArityMismatch` / `UnsupportedCall`). 
 - **Action** : La compilation MIR des gardes complexes est reportée. Le contournement actuel est d'utiliser l'interpréteur pour ces cas, ou de désucrer les gardes en amont. Aucune mutation du store AST n'est effectuée dans `precompileUserFns` pour préserver l'intégrité de l'interpréteur.
+
+## T20 — `main` rouge depuis `c5b5c90` : réparation (2026-12-03)
+
+Trois régressions mesurées, corrigées en restaurant l'état vert `25121db` / `3eef653` :
+
+| # | Cause | Symptôme mesuré | Réparation |
+|---|-------|-----------------|------------|
+| 1 | Code thunk / `call_indirect` (`c5b5c90`) non sain : env aliasé, id de symbole utilisé comme pointeur de fonction, fuite dans `emitThunkForce`, WAT `UnsupportedCall` | QBE : segfault rc=139 sur `force (delay …)` ; `compile-wasm` cassé pour tout programme | MIR/backends restaurés (`25121db`). Les thunks seront refaits proprement après le design des closures échappantes. |
+| 2 | `19f337d` : `canDesugarClauses` refuse les paramètres nommés | 17 tests en échec | `if (self.isVarPattern(store, pid)) continue;` restauré |
+| 3 | `092b16a` : `prim_ops` tronqué dans `lib/heaven_eval.hvn` à `+ -` | 32 échecs `test-files` | liste complète restaurée (`3eef653`) |
+
+Vérifié : tests/diff 44/0 (4 moteurs), reject 0, selfhost lexer/parser, depth/leak guards, `zig build test`, `test-regression`, suite core, `test-files` (976 ✓, 0 ✗), doctest, proofs, status_gen.

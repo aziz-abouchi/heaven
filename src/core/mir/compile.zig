@@ -294,60 +294,6 @@ pub fn compileLambda(self: *MirFunction, store: *Store, lambda_id: Reg) !FnDef {
     };
 }
 
-
-fn emitThunkForce(
-    self: *MirFunction,
-    thunk_reg: Reg,
-    target_block: *BlockId,
-) MirError!Reg {
-    const instrs0 = &self.blocks.items[target_block.*].instrs;
-    const tag_reg = self.newReg();
-    try instrs0.append(self.allocator, .{ .load_at = .{ .dest = tag_reg, .base = thunk_reg, .offset = 0 } });
-    const zero_reg = self.newReg();
-    try instrs0.append(self.allocator, .{ .const_int = .{ .dest = zero_reg, .value = 0 } });
-    const is_uneval = self.newReg();
-    try instrs0.append(self.allocator, .{ .cmp_eq = .{ .dest = is_uneval, .lhs = tag_reg, .rhs = zero_reg } });
-
-    const eval_block = try self.newBlock();
-    const done_block = try self.newBlock();
-    self.blocks.items[target_block.*].terminator = .{
-        .branch = .{ .cond = is_uneval, .then_block = eval_block, .else_block = done_block },
-    };
-
-    const fn_reg = self.newReg();
-    try self.blocks.items[eval_block].instrs.append(self.allocator, .{
-        .load_at = .{ .dest = fn_reg, .base = thunk_reg, .offset = 8 },
-    });
-    const env_reg = self.newReg();
-    try self.blocks.items[eval_block].instrs.append(self.allocator, .{
-        .load_at = .{ .dest = env_reg, .base = thunk_reg, .offset = 16 },
-    });
-    const env_args = try self.allocator.alloc(Reg, 1);
-    env_args[0] = env_reg;
-    const forced_val = self.newReg();
-    try self.blocks.items[eval_block].instrs.append(self.allocator, .{
-        .call_indirect = .{ .dest = forced_val, .callee = fn_reg, .args = env_args },
-    });
-    const one_reg = self.newReg();
-    try self.blocks.items[eval_block].instrs.append(self.allocator, .{
-        .const_int = .{ .dest = one_reg, .value = 1 },
-    });
-    try self.blocks.items[eval_block].instrs.append(self.allocator, .{
-        .store_at = .{ .base = thunk_reg, .offset = 0, .src = one_reg },
-    });
-    try self.blocks.items[eval_block].instrs.append(self.allocator, .{
-        .store_at = .{ .base = thunk_reg, .offset = 8, .src = forced_val },
-    });
-    self.blocks.items[eval_block].terminator = .{ .jump = done_block };
-
-    target_block.* = done_block;
-    const out_reg = self.newReg();
-    try self.blocks.items[done_block].instrs.append(self.allocator, .{
-        .load_at = .{ .dest = out_reg, .base = thunk_reg, .offset = 8 },
-    });
-    return out_reg;
-}
-
 pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *BlockId, locals: std.AutoHashMap(u32, Reg)) MirError!Reg {
     const node = store.get(id);
     // std.debug.print("[mir-tag] compileExpr tag={any}\n", .{node.tag});
@@ -888,74 +834,6 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // string_ptr : une chaine est deja son adresse en natif -> identite.
             if (std.mem.eql(u8, op_name, "string_ptr") and args.len == 1) {
                 return try self.compileExpr(store, args[0], target_block, locals);
-            }
-            if (std.mem.eql(u8, op_name, "force") and args.len == 1) {
-                const th_reg = try self.compileExpr(store, args[0], target_block, locals);
-                return try emitThunkForce(self, th_reg, target_block);
-            }
-            if (std.mem.eql(u8, op_name, "delay") and args.len == 1) {
-                const env_reg = if (locals.count() > 0) blk: {
-                    var it_loc = locals.valueIterator();
-                    break :blk it_loc.next().?.*;
-                } else blk: {
-                    const z = self.newReg();
-                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_int = .{ .dest = z, .value = 0 } });
-                    break :blk z;
-                };
-                var name_buf: [64]u8 = undefined;
-                const tname = std.fmt.bufPrint(&name_buf, "__thunk_{d}", .{args[0]}) catch "__thunk";
-                const tsym = try store.interner.intern(tname);
-                if (!self.fn_defs.contains(tsym)) {
-                    var tfn = MirFunction.init(self.allocator);
-                    tfn.store = store;
-                    tfn.engine = self.engine;
-                    _ = try tfn.newBlock();
-                    const p_regs = try self.allocator.alloc(Reg, 1);
-                    const p_names = try self.allocator.alloc(Sym, 1);
-                    const env_sym = try store.interner.intern("__env");
-                    p_regs[0] = tfn.newReg();
-                    p_names[0] = env_sym;
-                    var tlocals = std.AutoHashMap(u32, Reg).init(self.allocator);
-                    defer tlocals.deinit();
-                    try tlocals.put(env_sym, p_regs[0]);
-                    var it_outer = locals.iterator();
-                    while (it_outer.next()) |kv| {
-                        try tlocals.put(kv.key_ptr.*, p_regs[0]);
-                    }
-                    var tb: BlockId = 0;
-                    const body_reg = try tfn.compileExpr(store, args[0], &tb, tlocals);
-                    tfn.blocks.items[tb].terminator = .{ .ret = body_reg };
-                    try self.fn_defs.put(tsym, .{
-                        .fn_mir = tfn,
-                        .param_names = p_names,
-                        .param_regs = p_regs,
-                    });
-                }
-                const dest = self.newReg();
-                const instrs = &self.blocks.items[target_block.*].instrs;
-                try instrs.append(self.allocator, .{ .alloc = .{ .dest = dest, .size = 24 } });
-                const zero_tag = self.newReg();
-                try instrs.append(self.allocator, .{ .const_int = .{ .dest = zero_tag, .value = 0 } });
-                try instrs.append(self.allocator, .{ .store_at = .{ .base = dest, .offset = 0, .src = zero_tag } });
-                const fn_sym_reg = self.newReg();
-                try instrs.append(self.allocator, .{ .const_int = .{ .dest = fn_sym_reg, .value = @intCast(tsym) } });
-                try instrs.append(self.allocator, .{ .store_at = .{ .base = dest, .offset = 8, .src = fn_sym_reg } });
-                try instrs.append(self.allocator, .{ .store_at = .{ .base = dest, .offset = 16, .src = env_reg } });
-                return dest;
-            }
-            if (locals.get(op_sym)) |fn_reg| {
-                var arg_regs = std.ArrayListUnmanaged(Id){};
-                defer arg_regs.deinit(self.allocator);
-                for (args) |arg| {
-                    try arg_regs.append(self.allocator, try self.compileExpr(store, arg, target_block, locals));
-                }
-                const dest = self.newReg();
-                const arg_slice = try self.allocator.dupe(Id, arg_regs.items);
-                errdefer self.allocator.free(arg_slice);
-                try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
-                    .call_indirect = .{ .dest = dest, .callee = fn_reg, .args = arg_slice },
-                });
-                return dest;
             }
             // peek_byte p i : octet non signe a p+i, sans test de borne
             // (meme semantique que l'interpreteur).
