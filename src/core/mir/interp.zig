@@ -303,7 +303,7 @@ pub const Machine = struct {
         if (eql(u8, name, "__poke_byte")) {
             if (a.len != 3) return error.BadArity;
             const p = try ptrOf(a[0] +% a[1]);
-            p[0] = @truncate(@as(u64, @bitCast(a[2])));
+            p[0] = @truncate(@as(u64,  @as(usize, @intCast(a[2]))));
             return 0;
         }
         if (eql(u8, name, "__memset")) {
@@ -312,7 +312,7 @@ pub const Machine = struct {
             const n: usize = @intCast(a[2]);
             if (n > 0) {
                 const p = try ptrOf(a[0]);
-                @memset(p[0..n], @truncate(@as(u64, @bitCast(a[1]))));
+                @memset(p[0..n], @truncate(@as(u64,  @as(usize, @intCast(a[1])))));
             }
             return 0;
         }
@@ -355,9 +355,9 @@ pub const Machine = struct {
         if (eql(u8, name, "__raw_syscall6")) {
             if (a.len != 7) return error.BadArity;
             return platform.intrinsics.rawSyscall(
-                @bitCast(a[0]),
+                 @as(usize, @intCast(a[0])),
                 6,
-                .{ @bitCast(a[1]), @bitCast(a[2]), @bitCast(a[3]), @bitCast(a[4]), @bitCast(a[5]), @bitCast(a[6]) },
+                .{  @as(usize, @intCast(a[1])),  @as(usize, @intCast(a[2])),  @as(usize, @intCast(a[3])),  @as(usize, @intCast(a[4])),  @as(usize, @intCast(a[5])),  @as(usize, @intCast(a[6])) },
             );
         }
         if (eql(u8, name, "abort")) return error.Aborted;
