@@ -1,5 +1,14 @@
 ## 2026-11-06 (vendredi, suite) — 5 modules std (41 tests)
 
+## 2026-12-04
+
+- ✅ Liaison des paramètres nommés accessible dans les gardes et corps de fonctions multi-clauses
+- ✅ Refacto : liaison des paramètres déplacée dans chaque clause individuellement
+- ✅ Amélioration : sortie de test plus propre — masquer `UnsupportedCall` en mode test
+- ✅ Vérification précoce : détecter une arité différente entre les clauses d'une fonction
+- ✅ Nouveau test : paramètres nommés dans gardes (`even`/`odd` avec garde `n < 0`)
+
+
 ### Modules std
 - lib/std/result.hvn : Result a = Ok a | Err Str (4 tests)
 - lib/std/io.hvn : count_lines, first_line (7 tests)
