@@ -468,10 +468,12 @@ fn checkBlocks(
                 .call_user => |c| {
                     if (!defs.contains(c.name)) {
                         const missing_name = resolveSymSafe(store_opt, c.name);
+            if (!@import("builtin").is_test) {
                         std.debug.print(
                             "[QBE] UnsupportedCall: caller={s}, missing={s}, symbol={d}\n",
                             .{ caller_name, missing_name, c.name },
                         );
+            }
                         return error.UnsupportedCall;
                     }
                 },
