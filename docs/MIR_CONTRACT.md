@@ -1,8 +1,9 @@
 # Contrat MIR — invariants pour les consommateurs (backends)
 
-> M1 (docs/BACKENDS.md). Dérivé d'une lecture complète de
-> src/core/mir.zig le 2026-09-29. mir.zig est gelé : ce document
-> décrit, il ne modifie pas.
+> Contrat descriptif des consommateurs MIR. État documentaire à
+> revérifier avec `src/core/mir.zig`, `src/core/mir/interp.zig` et
+> les backends à chaque évolution. Les détails historiques datés
+> sont conservés lorsqu'ils décrivent une décision ou une correction.
 
 ## 1. Modèle de valeurs
 - Type unique : **i64** (const, arithmétique, cmp → 1/0).
@@ -93,8 +94,9 @@ Garanties (alignées sur ce contrat) :
 - Blocs et terminators comme §2 (jump/branch/ret/fallthrough).
 - Divergences §7 non applicables : `interp.zig` est l'oracle, pas WASM.
 
-Rôle dans le plan Leibniz-MIR : `run-mir` est la 4e jambe de `tests/diff`
-(`run` = `run-mir` = QBE = WASM). Tout programme accepté par `run-mir`
-et refusé par `compile-qbe` (ou l'inverse) révèle un gap d'abaissement
-MIR — cf. `_mir_let_gap.md` pour un exemple (let non normalisé côté
-`compile-qbe`).
+Rôle dans le plan Leibniz-MIR : `run-mir` est comparé à `run`, QBE et
+WASM dans `tests/diff`. Cette comparaison vérifie l'équivalence des
+résultats sur le corpus testé ; elle ne signifie pas que les quatre
+commandes utilisent le même moteur. `run` utilise encore l'interpréteur
+AST. Les écarts entre `run-mir` et les backends révèlent notamment des
+gaps d'abaissement ou de couverture MIR — voir `_mir_let_gap.md`.

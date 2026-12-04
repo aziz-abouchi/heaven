@@ -49,7 +49,7 @@
 |---|---|---|---|
 | `08-pair` | `(pair 1 2)` | pointeur brut | limitation QBE (ASLR) |
 | `09-string` | `"helloworld"` | `QBE_NO_BIN` | strings non supportées MIR |
-| `10-closure` | lambda | `QBE_NO_BIN` | closures non supportées MIR |
+| `10-closure` | lambda avec capture et appel statique connu | QBE/MIR/WASM validés dans le corpus différentiel du 2026-12-03 | Sous-ensemble supporté ; closures échappantes rejetées |
 | `tests/diff/11-color.hvn` | `Green` | `0` | **Bug MIR général ctor 0-arity** (session 38) |
 
 ## Leak identifié

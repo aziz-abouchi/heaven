@@ -1,4 +1,4 @@
-# Chapitre 29 — Mémoire : QTT, multiplicités enforced
+# Chapitre 29 — Mémoire : contrôle syntaxique QTT
 
 > **Piège d'entrée.** Vous avez lu le ch. 3 (« QTT spec/runtime »), et vous vous
 > attendez à ce que le ch. 29 vous montre comment Heaven libère la mémoire.
@@ -41,7 +41,8 @@ let linear x = 42 in x + 1                     -- x utilisé une fois
 let many x = 42 in x + x                       -- x utilisé deux fois
 ```
 
-Les trois formes s'analysent et s'évaluent, **sans contrainte** :
+Les trois formes sont reconnues ; `linear` et `erased` sont soumis
+aux contrôles syntaxiques décrits ci-dessus. `many` reste libre :
 
 ```
 heaven> let linear x = 42 in x + 1
@@ -113,37 +114,27 @@ runtime peut libérer les cellules de `xs` au fur et à mesure — sans copie.
 fonctionne (les tests passent), mais le coût mémoire est linéaire en la taille
 de `xs`, pas constant.
 
-## 6. Ce qui marche aujourd'hui (2026-11-05)
+## 6. État réel (2026-12-03)
 
-Voici l'état réel, sans complaisance :
+| Fonctionnalité | État |
+|---|---|
+| `let linear` | Comptage syntaxique : exactement un usage |
+| `let erased` | Comptage syntaxique : aucun usage |
+| `let many` | Aucune contrainte de multiplicité |
+| Multiplicités sur les paramètres de fonctions | Décision de conception, non implémentée |
+| QTT complète intégrée au système de types | Non implémentée |
+| Érasure runtime | Partielle, dépend du chemin d'évaluation |
+| Drop-reuse mémoire | Non implémenté |
 
-| Fonctionnalité QTT | Parser | Type | Runtime | Test |
-|---|---|---|---|---|
-| `let erased x = ...` | ✅ | ✅ `.erased` | ⚠️ évalué normalement | partiel |
-| `let linear x = ...` | ✅ | ✅ `.linear` | ❌ aucune contrainte | partiel |
-| `let many x = ...` | ✅ | ✅ `.many` | ✅ comportement habituel | partiel |
-| **Vérification de linéarité** | ❌ | ❌ | — | ❌ |
-| **Érasure (passe runtime)** | ❌ | — | ❌ | ❌ |
-| **Drop-reuse** | ❌ | — | ❌ | ❌ |
-| **`LinearChecker` dans le pipeline** | — | ❌ | — | ❌ |
+`countSymUses` réalise le contrôle local des bindings dans les chemins
+de parsing concernés. `LinearChecker` existe dans `types.zig`, mais
+cela ne signifie pas qu'une élaboration QTT complète est branchée.
+L'érasure de `let erased` dépend également du chemin emprunté :
+elle n'est pas garantie dans le REPL.
 
-**Ce qui existe vraiment** :
-
-- Les mots-clés `linear` / `erased` / `many` sont reconnus par le parser
-- Les multiplicités sont propagées dans les types (`types.zig`)
-- Un `LinearChecker` existe (`types.zig`), mais **branché uniquement** sur
-  `cmdQTT` shell — pas dans le pipeline `elab`
-
-**Ce qui n'existe pas** :
-
-- Aucune erreur levée sur une violation de linéarité
-- Aucune érasure à l'exécution
-- Aucune réutilisation de cellules (drop-reuse)
-- Aucun test automatisé de violation (parce que le check n'existe pas)
-
-**Conséquence** : QTT est **une syntaxe et un type-checker partiel**, pas un
-mémoire manager. Le jour où `LinearChecker` sera branché sur `elab`, on aura
-un début de QTT réel — pas avant.
+**Conclusion :** Heaven possède un contrôle syntaxique partiel des
+multiplicités, pas encore un système QTT complet ni un gestionnaire
+mémoire fondé sur ces multiplicités.
 
 ## 7. Piège : QTT ≠ langage linéaire
 
@@ -156,7 +147,7 @@ libérer. Ce sont deux modèles différents :
 |---|---|---|---|
 | **Rust** | borrow checker (compilateur) | `Drop` (runtime) | à la fin de portée |
 | **QTT** | multiplicités (compilateur, si branché) | `free` inséré (codegen) | au dernier usage |
-| **Heaven** | rien | GC (partiel) | jamais / aléatoire |
+| **Heaven actuel** | comptage syntaxique local | aucune libération QTT | non déterminé par les multiplicités |
 
 **Analogie** : Rust est un comptable qui vérifie chaque ligne. QTT est un
 notaire qui signe un contrat de propriété. Heaven aujourd'hui est un notaire
@@ -164,90 +155,29 @@ qui **signe sans lire** — la forme est correcte, la garantie non.
 
 ## 8. Capot : ce qu'il faudrait pour du vrai QTT
 
-Le chemin vers QTT réel, en 4 étapes :
+Les étapes restantes sont notamment :
 
-| Étape | Effort | État |
-|---|---|---|
-| **Check multiplicités au parse** | 0 session | ✅ **fait** (7/7) |
-| **Passe d'érasure au codegen** | 2–3 sessions | absent |
-| **Drop-reuse** (optimisation) | 3–5 sessions | absent |
-| **Total restant** | **~5 sessions** | **~30 %** |
+| Étape | État |
+|---|---|
+| Contrôle syntaxique des bindings | Partiel : `linear` et `erased` |
+| Multiplicités dans le système de types | À intégrer |
+| Multiplicités sur les paramètres | Conception documentée, non implémentée |
+| Érasure cohérente dans tous les chemins | Incomplète |
+| Drop-reuse et exploitation mémoire | Non implémentés |
 
-**Rappel** : la vérification des multiplicités est **faite** (au parse). Ce qui
-reste : l'érasure runtime (le terme `erased` est encore évalué) et le drop-reuse.
+Il n'est donc pas pertinent d'annoncer un pourcentage d'avancement
+ou un nombre de sessions restant sans mesure technique vérifiable.
 
-> **Capot final.** Ce qui **marche** : `linear`/`erased`/`many` sont vérifiés.
-> Ce qui **manque** : l'érasure (0 coût) et le drop-reuse. La sémantique des
-> multiplicités est tenue ; leur optimisation runtime, non.
+> **Bilan :** les contrôles syntaxiques locaux existent. La QTT
+> complète, l'érasure uniforme et l'exploitation mémoire restent
+> des objectifs.
 
 ## Exercices
 
-### Ex. 1 — `linear` est enforced au parse (guidé)
-
-Écrivez un fichier `.hvn` :
-<!-- doctest: expect-fail -->
-```heaven
-test "linear_violation": (let linear x = 42 in x + x) == 84
-```
-
-Lancez `heaven --run-test`. Le test passe (car aucune contrainte n'est imposée).
-**Question** : que faudrait-il pour que ça **échoue** ? Décrivez le check en
-3 lignes de pseudo-code.
-
-### Ex. 2 — `LinearChecker` existe, mais où ? (libre)
-
-Trouvez `LinearChecker` dans `src/core/types.zig`. Regardez ce qu'il vérifie
-**réellement**. Regardez qui l'appelle (`grep -rn "LinearChecker" src/`).
-
-**Question** : combien de sites d'appel ? Sont-ils dans le pipeline
-`elab` / `compile` ou seulement dans `cmdQTT` shell ?
-
-### Ex. 3 — Écrire un test de violation (libre)
-
-Ajoutez un test à `tests/test_qtt.hvn` (s'il existe) ou créez-le :
-<!-- doctest: expect-fail -->
-```heaven
--- Ce test DOIT échouer (linear 2 usages) — enforcement fait 2026-11-06
-test "linear_violation_expected_fail":
-  (let linear x = 42 in x + x) == 84
-```
-
-Le test **passe** aujourd'hui. Documentez dans un commentaire : « doit échouer
-après branchement de LinearChecker ». C'est un test de dette.
-
-**Question** : à quel endroit du pipeline faudrait-il brancher le check pour
-que ce test échoue ?
-
-### Ex. 4 — Le piège de la syntaxe (casse)
-
-`let erased proof = (big_computation 0) in 42` est accepté et rend `42`. Mais
-`big_computation` est **exécuté** — l'`erased` n'est pas érasé.
-
-Écrivez `big_computation` qui affiche un message (`@print "computing"`), et
-testez :
-```heaven
-test "erased_not_erased": (let erased proof = (big_computation 0) in 42) == 42
-```
-
-**Question** : voyez-vous `"computing"` ? Si oui, l'érasure n'est pas faite —
-c'est exactement le point du chapitre.
-
----
-
-## Ce qu'il faut retenir
-
-1. **QTT = spécification, pas implémentation**. La syntaxe existe, le check
-   n'existe pas.
-2. **`linear` / `erased` / `many`** sont des mots-clés reconnus. Ils n'imposent
-   **rien** au runtime aujourd'hui.
-3. **`LinearChecker` existe** (`types.zig`) mais n'est **pas branché** sur
-   `elab`. Il est appelé uniquement par `cmdQTT` shell.
-4. **Ce qui reste** : érasure runtime + drop-reuse (~5 sessions). Le check de multiplicité est fait (parse).
-5. **Syntaxe ≠ sémantique** : un `let linear x = 42 in x + x` compile. Ce n'est
-   pas un bug, c'est l'état du projet.
-
-Le chapitre suivant conclut le livre v2 : où en est Heaven, ce qui marche, ce
-qui est cible, et pourquoi le langage **tend** vers quelque chose de précis.
+1. Vérifier `countSymUses` dans `expr_parser.zig`.
+2. Comparer le comportement de `let erased` dans `heaven run` et dans le REPL.
+3. Examiner `LinearChecker` dans `src/core/types.zig` et identifier ses appelants.
+4. Distinguer contrôle syntaxique, vérification de types et érasure runtime.
 
 ## QTT sur les paramètres de fonction — décision (2026-11-10)
 

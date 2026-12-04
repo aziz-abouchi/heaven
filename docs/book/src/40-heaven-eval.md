@@ -46,18 +46,20 @@ env`). Les closures capturent l'env, donc pas de mutation.
 
 ## Limitations (parser HP)
 
-Trois pièges limitent l'usage via `.hvn` source :
+## État du parseur hôte
 
-| Piège | Symptôme | Contournement |
-|---|---|---|
-| **G.37** | token unique (`nil` bare) → `ENil` | contexte multi-token |
-| **G.38** | `HP.parse_file` sur `let`/`lambda` → `ArityMismatch` | AST hardcodé |
-| **G.39** | `λ`/`fn` dans string `.hvn` → `ArityMismatch` (tree-sitter) | AST hardcodé |
+Les pièges G.37–G.39 sont des constats historiques de novembre 2026.
+L'archive du 2 novembre documente des corrections, mais les trois cas
+ne disposent pas actuellement de tests de régression actifs identifiés.
 
-`HP.lex` et `HP.parse_file` **marchent** sur ces mots (testé via
-`HP.lex "(λ x x)"` → tokens corrects) ; c'est le parser **hôte** (le
-`.hvn` qui contient la string de test) qui intercepte `λ`/`fn`.
+| Cas historique | État documentaire |
+|---|---|
+| G.37 — `parse_file` sur le seul token `nil` | Correction à revalider |
+| G.38 — `let`/`lambda` via `HP.parse_file` | Correction à revalider |
+| G.39 — `λ`/`fn` dans une chaîne `.hvn` | Correction hôte documentée, non revalidée ici |
 
+Le script `tests/selfhost_parser.sh` vérifie plusieurs formes du parseur
+interprété, compilé QBE et WASM ; il ne remplace pas ces trois tests ciblés.
 
 ## Exemple
 
@@ -75,12 +77,12 @@ HE.eval_file (HP.parse_file (HP.lex "(+ 1 2)")) HE.EnvNil
 | listes, pairs, booléens | OK (v0.2) |
 | `string_concat` | OK (v0.3) |
 | `λ`/`fn` via AST | OK (v0.4) |
-| `let` désucré | TODO |
-| parser fix (G.37/G.38/G.39) | TODO (1 session) |
+| `let` désucré | À vérifier sur le parcours complet |
+| Régressions G.37/G.38/G.39 | Tests ciblés à ajouter |
 | TCO, `@magic`, imports | TODO |
 
 ## Voir aussi
 
 - [Self-hosting](39-selfhosting.md) — backend QBE/WASM
 - [Annexe G](G-pieges.md) — G.37, G.38, G.39
-- [Spec métacircularité](../spec/_metacircularite_chantier.md)
+- [Spec métacircularité](../../spec/_metacircularite_chantier.md)

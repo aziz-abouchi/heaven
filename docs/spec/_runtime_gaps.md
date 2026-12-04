@@ -639,20 +639,19 @@ Effort : 45 min, 1 rebuild.
 `wasm_cmd.zig` n'avait pas le fix `main =` de `qbe_cmd.zig`
 (eda3c24). Port du fix.
 
-### G.37 — `parse_file` 1 token → ENil
-`HP.parse_file (HP.lex "nil")` → `ENil` (programme vide).
-Contournement : contexte multi-token.
+### G.37–G.39 — défauts historiques du parseur hôte
 
-### G.38 — `HP.parse_file` `let`/`lambda` → ArityMismatch
-`HP.parse_file (HP.lex "(let x 5 x)")` → `ArityMismatch`.
-Contournement : AST hardcodé (`HP.ELambda`, `HP.EApply`).
+Les symptômes ci-dessous proviennent du diagnostic de novembre 2026 :
 
-### G.39 — `λ`/`fn` dans string `.hvn` → ArityMismatch
-Parser tree-sitter hôte intercepte `λ`/`fn` **dans une string**.
-Contournement : AST hardcodé ou pas de keyword dans le test.
+- **G.37** — `HP.parse_file (HP.lex "nil")` renvoyait `ENil`.
+- **G.38** — `let`/`lambda` via `HP.parse_file` provoquait `ArityMismatch`.
+- **G.39** — le parseur hôte tree-sitter interceptait `λ`/`fn` dans une chaîne `.hvn`.
 
-Fix G.37-G.39 : session parser dédiée (~1h). Débloque `heaven_eval`
-sur vrais `.hvn`.
+L'archive du 2026-11-02 documente des corrections pour ces trois cas.
+Toutefois, aucun test de régression actif ciblant explicitement ces cas
+n'a été identifié lors de l'audit du 2026-12-03. Leur état actuel reste
+donc **à revalider** ; les symptômes historiques ne doivent pas être
+présentés comme des défauts reproduits aujourd'hui.
 
 ## test_web_ontology.hvn — panic net:close (2026-11-02)
 
@@ -686,8 +685,7 @@ deux fichiers disabled restent KO :
   `socrate_starts_s`). Bug runtime `net:close` distinct, non lié
   aux clauses. Reste disabled.
 
-Voir aussi : G.37 (token unique → ENil, KO après [32]),
-G.38 (`let` KO après [32], `λ`/`fn` OK).
+G.37–G.39 : constats historiques à revalider ; voir la section dédiée.
 
 ## `zig build test` FAIL + 7 leaks (2026-11-02)
 

@@ -311,9 +311,9 @@
       "features": [
         {
           "name": "`let linear/erased/many x = … in …`",
-          "tier": "stable",
-          "proof": "`countSymUses` + tests",
-          "limit": "—"
+          "tier": "partiel",
+          "proof": "`countSymUses` dans `expr_parser.zig` et `defs.zig`",
+          "limit": "Comptage syntaxique ; `many` sans contrainte ; pas de QTT complète"
         },
         {
           "name": "Shadowing correct",

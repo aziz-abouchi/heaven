@@ -240,13 +240,13 @@ dans `handle_request`. Règle empirique :
 Ça reste à isoler précisément (micro-test 5 vs 6 if purs), mais en
 pratique la limite 5 est un bon garde-fou.
 
-### G.25 — multi-clauses exclues [RESOLU 2026-10-30 soir]
+### G.25 — multi-clauses : QBE résolu historiquement, MIR partiel
 
-`precompileUserFns` (mir.zig:694) filtre `num_clauses != 1 → continue`.
-`dispatch 0 = 0 | dispatch 1 = 1 | ...` n'est jamais dans `fn_defs`
-→ appels unresolved → stub `ret 0`. Tous les dispatches retournent 0.
+Diagnostic historique : l'ancien `precompileUserFns` excluait les fonctions
+multi-clauses. Ce comportement a depuis été remplacé par un abaissement MIR
+conditionnel ; les restrictions actuelles sont précisées ci-dessous.
 
-**RESOLU** : merge au parse dans `qbe_cmd.zig` (commit `f4e910b`, tag
+**Résolution historique QBE (V0.7)** : merge au parse dans `qbe_cmd.zig` (commit `f4e910b`, tag
 `selfhost-multiclause-v0`). `parseClause` + `flushPendingClauses`
 collectent les clauses et fusionnent en cascade `if` + `@strcmp` :
 
@@ -261,8 +261,13 @@ collectent les clauses et fusionnent en cascade `if` + `@strcmp` :
 **Validation** : `dispatch 1` → 99, `dispatch 0` → 42. Voir
 `bin/heaven.hvn` V0.7.
 
-Voir aussi : G.3-bis (`==` préfixe), G.24 (cascade `if` ≤ 5),
-G.33/G.34 (fn user), ch. 39 selfhosting.
+État MIR actuel : clauses de même arité non nulle ; motifs variables,
+littéraux scalaires et constructeurs imbriqués jusqu'à une profondeur limitée
+à 2 ; gardes prises en charge par le désucrage. Les motifs hors de ce sous-ensemble
+restent exclus de `fn_defs` et le repli sans correspondance est `@abort`.
+La couverture différentielle reste plus étroite que cette éligibilité.
+
+Voir aussi : G.3-bis, G.24, G.33/G.34 et ch. 39.
 
 ### G.26 — `$main` QBE void → exit code ignoré
 
@@ -399,14 +404,10 @@ user `getarg.fn_mir.argv_sym`), pas sur `root.argv_sym`. Le wrapper
 3. `add 0, idx*8` → `idx*8`
 4. `load_at idx*8` → segfault (adresse invalide)
 
-**Fix prévu** : dans `emitQbeLoop`, scanner tous les
-`fn_defs.fn_mir.argv_sym` ; si un seul est non-null, utiliser le
-wrapper `l $main(l argc, l argv)` et émettre `data $gN` pour ce sym.
-Ou alternativement, propager `argv_sym` au root lors du
-`precompileUserFns`.
-
-**Contournement actuel** : ne pas utiliser `@argv` dans une fn user ;
-garder l'appel `(@argv N)` directement dans `main`.
+**Correctif présent dans QBE** : `emitQbeLoop` recherche désormais
+`argv_sym` dans les `fn_defs` et active le wrapper avec `argc` et `argv`.
+Le contournement consistant à garder `@argv` dans `main` n'est plus requis
+pour ce cas. Cela ne démontre pas une prise en charge équivalente en WASM.
 
 ### G.34 — `@strcmp "str"` dans une fn user [RESOLU 2026-10-30 soir]
 
@@ -424,24 +425,22 @@ Cause : `@strcmp __x "version"` dans `cmp.fn_mir` remplit
 avec `str_pool` non vide. Donc `cmp` n'est pas émise, et `main`
 appelle `$f<N>` → undef.
 
-**Fix prévu** : pool global partagé (root.str_pool utilisé par tous
-les fn_defs). Alors `emitInstr.const_str` utilise le pool du root, et
-G.31 devient inutile.
-
-**Contournement actuel** : ne pas mettre de string littérale dans une
-fn user destinée à QBE. Garder `@strcmp` inline dans `main`.
+**Correctif présent dans QBE** : `precompileUserFns` migre les chaînes
+des `fn_defs` vers le pool de chaînes du root et remappe leurs indices.
+L'ancien contournement consistant à éviter les chaînes littérales dans les
+fonctions utilisateur n'est plus requis pour ce cas.
 
 Voir aussi : G.25 (mise à jour merge), G.31 (skip fn_defs str_pool).
 
-### G.35 — `call_user` unresolved en WASM (fail-fast) [RESOLU]
+### G.35 — `call_user` unresolved en WASM [ÉCHEC EXPLICITE]
 
-`mir_wat.zig` levait `error.UnsupportedCall` pour tout `call_user`
-dont le sym n'était pas dans `fn_defs`. Une fn std non compilée
-bloquait la compilation, même `main = 42`.
+Le backend `mir_wat.zig` renvoie `error.UnsupportedCall` lorsqu'un
+`call_user` référence une fonction absente de `fn_defs`.
+Il n'émet pas de stub silencieux à zéro.
 
-**RESOLU** (commit selfhost-wasm-v0) : stub silencieux
-`(local.set $rN (i64.const 0)) ;; stub fN` au lieu de fail. Même
-pattern que G.31 pour QBE.
+C'est un comportement fail-fast volontaire : une fonction non compilée
+ne doit pas produire un résultat artificiel. Le cas `main = 42` doit
+être évalué séparément selon les fonctions réellement précompilées.
 
 ### G.36 — `main = EXPR` ignoré en WASM [RESOLU]
 

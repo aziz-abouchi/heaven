@@ -29,20 +29,25 @@
     -- snd(p)     = load_at(p, 8)
     -- cons/head/tail = alias pair/fst/snd
 
-## Ce qui marche (2026-10-30)
+## État vérifié (2026-12-03)
 
-    (fst (pair 1 2))     → 1
-    (choose 1)           → 42  (if simple)
-    (check (pair 1 99))  → 42  (if + fst)
-    (sign -5)            → -1  (if imbrique, < et >)
+Le corpus `tests/diff` passe intégralement avec QBE :
+**48/48 cas**, comparés à l'interpréteur. Le même corpus passe
+également avec l'interpréteur MIR et le backend WASM.
 
-4/5 cas fonctionnels. phi3 lève `UnsupportedOp` (parser/lowering).
+Il couvre notamment arithmétique, closures, motifs, gardes,
+multi-clauses, chaînes et opérations mémoire.
 
-## Limites
+## Limites actuelles
 
-- Fns std strings/bytes/http skippées (99 sur 142)
-- `range` n'existe pas → benchmarks invalides
-- Build 2m05s par patch (mir.zig importé par 10 modules)
+- Le support des fonctions multi-clauses et des motifs reste limité
+  au sous-ensemble accepté par `precompileUserFns` et `desugarClauses`.
+- Les fonctions externes dépendent des symboles disponibles au
+  linkage natif.
+- Les 48 tests différentiels ne prouvent pas la couverture complète
+  du langage ni celle de toutes les bibliothèques standard.
+- `range` et les benchmarks qui en dépendent doivent être vérifiés
+  séparément.
 
 ## Référence
 
