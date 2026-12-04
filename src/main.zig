@@ -236,6 +236,14 @@ pub fn main() !void {
     // HEAVEN_DEBUG_ARGS_DUMP
 
     defer std.process.argsFree(allocator, args);
+
+    // ─── Routage précoce des commandes CLI simples (B0.1a) ───
+    if (args.len >= 3 and std.mem.eql(u8, args[1], "dump-sexpr")) {
+        const dump_sexpr_cmd = @import("commands/dump_sexpr.zig");
+        try dump_sexpr_cmd.runDumpSexpr(allocator, args[2]);
+        return;
+    }
+
     if (args.len > 1 and std.mem.eql(u8, args[1], "--completions")) {
         const keywords = [_][]const u8{ "theorem", "prove", "transform", "let", "fun", "simplify", "type", "latex", "derive", "integrate", "solve", "help", "stats", "theorems", "load" };
         var buf: [1024]u8 = undefined;
