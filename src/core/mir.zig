@@ -813,25 +813,26 @@ pub const MirFunction = struct {
         // clause finale avec tests (liste exhaustive sans `_`) compile donc aussi.
         var result: Id = try store.apply(try store.sym("@abort"), &.{});
 
-        // Lier les paramètres nommés pour visibilité dans gardes et corps
-        const num_params = def.clauses[0].num_patterns;
-        var binding_idx: usize = num_params;
-        while (binding_idx > 0) {
-            binding_idx -= 1;
-            const pid = def.clauses[0].patterns[binding_idx];
-            if (!self.isVarPattern(store, pid)) continue;
-            const sym = store.get(pid).payload;
-            const name = store.interner.resolve(sym);
-            if (std.mem.eql(u8, name, "_")) continue;
-            const psym = try multiParamSym(store, binding_idx);
-            const arg = try store.sym(store.interner.resolve(psym));
-            _ = try store.bind(name, arg);
-        }
         var have_result = true;
         var ci: usize = n;
         while (ci > 0) {
             ci -= 1;
             const c = def.clauses[ci];
+
+            // Lier les paramètres nommés pour visibilité dans gardes et corps
+            var param_idx: usize = c.num_patterns;
+            while (param_idx > 0) {
+                param_idx -= 1;
+                const pid = c.patterns[param_idx];
+                if (!self.isVarPattern(store, pid)) continue;
+                const sym = store.get(pid).payload;
+                const name = store.interner.resolve(sym);
+                if (std.mem.eql(u8, name, "_")) continue;
+                const psym = try multiParamSym(store, param_idx);
+                const arg = try store.sym(store.interner.resolve(psym));
+                _ = try store.bind(name, arg);
+            }
+
             var inner_body = try self.wrapFieldBinds(store, c, try store.lowerRec(c.body));
 
             // Une seule condition 0/1 par clause (tests imbriques qui rendent 0
