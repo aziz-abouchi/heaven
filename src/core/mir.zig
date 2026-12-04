@@ -813,6 +813,19 @@ pub const MirFunction = struct {
         // clause finale avec tests (liste exhaustive sans `_`) compile donc aussi.
         var result: Id = try store.apply(try store.sym("@abort"), &.{});
 
+        // Vérifier que toutes les clauses ont la même arité
+        var expected_arity: usize = 0;
+        var ci_check: usize = def.num_clauses;
+        while (ci_check > 0) {
+            ci_check -= 1;
+            const c = def.clauses[ci_check];
+            if (ci_check == def.num_clauses - 1) {
+                expected_arity = c.num_patterns;
+            } else if (c.num_patterns != expected_arity) {
+                return error.ArityMismatch;
+            }
+        }
+
         var have_result = true;
         var ci: usize = n;
         while (ci > 0) {
