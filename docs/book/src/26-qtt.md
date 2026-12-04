@@ -14,13 +14,12 @@ troisième voie : **la signature dit qui possède quoi**. La cible
 est que le compilateur sache, à la compilation, quand libérer, quoi
 effacer, et ce qui peut être réutilisé.
 
-> **État réel (2026-10-26).** La syntaxe `let linear`/`let erased`/
-> `let many` est reconnue par le parser, mais aucun vérificateur ne
-> contrôle le nombre d'usages. `LinearChecker` (`types.zig:145`)
-> est branché sur `cmdQTT` shell uniquement, pas sur le pipeline
-> d'élaboration. Les exemples ci-dessous **passent** parce que le
-> parser les accepte ; ils ne **prouvent** rien sur la multiplicité.
-> Voir `docs/spec/_claims_vs_reality.md`.
+> **État réel (2026-12-03).** `linear` et `erased` sont contrôlés
+> par comptage syntaxique (`countSymUses`) : exactement un usage pour
+> `linear`, aucun pour `erased`. `many` n'impose aucune contrainte.
+> Ce contrôle local au `let` n'est pas une QTT complète intégrée au
+> système de types : les multiplicités de fonctions et de paramètres,
+> ainsi que le drop-reuse mémoire, restent hors de portée.
 
 Trois régimes suffisent :
 
@@ -32,21 +31,19 @@ Trois régimes suffisent :
 
 ## 2. Les trois multiplicités en Heaven
 
-Syntaxe actuelle (testée, `heaven run`) :
+Syntaxe actuelle (contrôle syntaxique au parse) :
 
-    -- (syntaxe proposée, pas encore acceptée par le parser)
--- let linear x = 42 in x + 1
+    let linear x = 42 in x + 1
     -- x utilisé une fois, propriétaire unique
 
     let erased proof = (big_computation 0) in 42
     -- proof jamais lu, effacé au runtime
 
-    -- (syntaxe proposée, pas encore acceptée par le parser)
--- let many x = 42 in x + x
+    let many x = 42 in x + x
     -- x utilisé deux fois, comportement standard
 
-Les trois formes s'analysent et s'évaluent, **sans contrainte de
-multiplicité** :
+Les trois formes sont reconnues. `linear` et `erased` sont vérifiés
+par comptage syntaxique ; `many` reste sans contrainte :
 
     heaven> let linear x = 42 in x + 1
     "43"

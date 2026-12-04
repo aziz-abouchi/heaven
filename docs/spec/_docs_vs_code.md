@@ -4,6 +4,8 @@
 > d'exécution identifié / S3 test automatisé / S4 test exécuté et réussi.
 > Sessions 33-37 : claims testés sur binaire `./zig-out/bin/heaven`.
 
+> **Note de datation :** cette annexe conserve l'audit du 2026-11-09. Seules les lignes explicitement datées 2026-12-03 ont été réévaluées depuis ; les autres constats restent historiques et ne décrivent pas nécessairement l'état actuel.
+
 ## Faits figés (2026-11-09)
 
 - **176 fichiers `.hvn`** scannés par `test_all_hvn.py` (147 assertions).
@@ -49,7 +51,7 @@
 |---|---|---|---|
 | `08-pair` | `(pair 1 2)` | pointeur brut | limitation QBE (ASLR) |
 | `09-string` | `"helloworld"` | `QBE_NO_BIN` | strings non supportées MIR |
-| `10-closure` | lambda | `QBE_NO_BIN` | closures non supportées MIR |
+| `10-closure` | lambda avec capture et appel statique connu | QBE/MIR/WASM validés dans le corpus différentiel du 2026-12-03 | Sous-ensemble supporté ; ne valide pas `@argv` ni `@strcmp` |
 | `tests/diff/11-color.hvn` | `Green` | `0` | **Bug MIR général ctor 0-arity** (session 38) |
 
 ## Leak identifié

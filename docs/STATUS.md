@@ -120,7 +120,7 @@ depuis une string utilisateur, jamais d'evar dedans).
 
 | Élément | Statut | Preuve | Limitation |
 |---|---|---|---|
-| `let linear/erased/many x = … in …` | ✅ | `countSymUses` + tests | — |
+| `let linear/erased/many x = … in …` | ⚠️ | `countSymUses` dans `expr_parser.zig` et `defs.zig` | Comptage syntaxique ; `many` sans contrainte ; pas de QTT complète |
 | Shadowing correct | ✅ | test `let_bind_shadowing_*` | — |
 | `LinearViolation` | ✅ | 4 tests | — |
 | **Documentation QTT** | ❌ | — | **présent (ch. 29, ch. 31-SICP §1)** |

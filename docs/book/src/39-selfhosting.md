@@ -1,6 +1,6 @@
 # Self-hosting — de Zig à Heaven
 
-> **État au 2026-10-30.** `bin/heaven.hvn` → ELF x86_64 produit par
+> **État documentaire révisé au 2026-12-03.** `bin/heaven.hvn` → ELF x86_64 produit par
 > QBE, exécuté nativement, **zéro Zig au runtime**. Voir annexe G
 > (G.25 → G.34) pour les 11 pièges rencontrés.
 
@@ -32,11 +32,11 @@ ELF 18 Ko, dynamiquement linké à glibc.
 | `@argv N` (ABI SysV) | OK | `selfhost-argv-v0` |
 | Dispatch CLI via `@strcmp` | OK | `selfhost-dispatch-v0` |
 | WASI build débloqué | OK | `wasm-wasi-v1` |
-| Multi-clauses | G.25 | — |
-| `@argv` fn user | G.33 | — |
-| `@strcmp "str"` fn user | G.34 | — |
-| WASM selfhost (`mir_wat`) | TODO | — |
-| `heaven_eval.hvn` complet | TODO | — |
+| Multi-clauses MIR (sous-ensemble de motifs) | Partiel | G.25 |
+| `@argv` dans une fn user (QBE) | Correctif présent | G.33 |
+| `@strcmp` avec chaîne littérale dans une fn user (QBE) | Correctif présent | G.34 |
+| Self-hosting WASM complet | Non validé ; build WASI distinct | — |
+| `heaven_eval.hvn` complet | Non démontré | — |
 
 ## ABI SysV : wrapper `$main`
 
@@ -79,23 +79,18 @@ main = (if ((@strcmp (@argv 1) "version") == 0) 1
 `@strcmp` = `extern_call strcmp(a, b)` → glibc link direct.
 Multi-clauses (G.25) contournées par cascade `if`.
 
-## Pièges à connaître
+## Pièges historiques et état actuel
 
-| Piège | Résumé | Fix |
-|---|---|---|
-| **G.25** | `precompileUserFns` exclut multi-clauses | skip (V0.1) |
-| **G.26** | `$main` void → exit code ignoré | `l $main()` + `ret %r` |
-| **G.27** | eval string pollue warnings | cosmétique |
-| **G.28** | string binding non inliné | `substituteStrings` |
-| **G.29** | `@nom` rejeté par `heaven parse` | compile-qbe OK |
-| **G.30** | strings splittées sur espaces | `in_string` tracking |
-| **G.31** | `str_pool` fn_defs non émis | skip fn_defs (workaround) |
-| **G.32** | `@argv` ABI SysV | wrapper `l $main(l, l)` |
-| **G.32-bis** | `@strcmp` déjà fonctionnel | (aucun fix) |
-| **G.33** | `@argv` fn user → segfault | propag. argv_sym |
-| **G.34** | `@strcmp "str"` fn user → undef | pool global partagé |
+| Piège | État actuel |
+|---|---|
+| **G.25** | Multi-clauses MIR partiel : sous-ensemble de motifs seulement |
+| **G.31** | Ancien contournement du pool de chaînes ; migration vers la racine présente |
+| **G.32** | ABI SysV : wrapper `$main` avec arguments selon l'usage de `@argv` |
+| **G.32-bis** | `@strcmp` disponible |
+| **G.33** | Correctif QBE présent ; validation runtime à compléter |
+| **G.34** | Correctif QBE présent ; validation runtime à compléter |
 
-Détails : [Annexe G — Pièges runtime](G-pieges.md).
+Les détails et les limites sont documentés dans [l'annexe G](G-pieges.md).
 
 ## Roadmap selfhost
 
@@ -103,11 +98,11 @@ Détails : [Annexe G — Pièges runtime](G-pieges.md).
 |---|---|---|
 | 1. ELF natif + strings + puts | OK | fait |
 | 2. `@argv` + dispatch `@strcmp` | OK | fait |
-| 3. G.33 `@argv` fn user | TODO | 30 min |
-| 4. G.34 `@strcmp` fn user | TODO | 45 min |
-| 5. Multi-clauses merge | TODO | 30 min (après 3-4) |
-| 6. WASM selfhost (`mir_wat`) | TODO | 1h |
-| 7. `heaven_eval.hvn` 71→500 | TODO | 2-3 sessions |
+| 3. G.33 `@argv` fn user (QBE) | Correctif présent | validation runtime |
+| 4. G.34 `@strcmp` fn user (QBE) | Correctif présent | validation runtime |
+| 5. Multi-clauses MIR : élargir motifs et couverture | Partiel | à préciser |
+| 6. WASM selfhost (`mir_wat`) | Non validé | effort non estimé |
+| 7. `heaven_eval.hvn` : définir et valider sa couverture fonctionnelle | Non démontré | non estimé |
 | 8. `bin/heaven.hvn` V1.0 (vrai dispatch) | TODO | après 5 |
 
 **Après #8** : parallélisme, OTP, HKT, HoTT sécrivent
@@ -116,7 +111,7 @@ Détails : [Annexe G — Pièges runtime](G-pieges.md).
 - [Backend QBE](34-backend-qbe.md) — `const_str`, `@argv`, wrapper
 - [Backend WASM](35-backend-wasm.md) — WASI build débloqué
 - [Annexe G](G-pieges.md) — G.25 → G.34
-- [Spec selfhosting](../spec/_selfhosting_roadmap.md) — roadmap détaillée
+- [Spec selfhosting](../../spec/_selfhosting_roadmap.md) — roadmap détaillée
 
 ## Fermetures 2026-11-02
 

@@ -11,56 +11,40 @@
       → wat2wasm → .wasm
       → wasmtime → exécution
 
-## Ce qui marche (v0.1-partial, 2026-10-30)
+## État vérifié (2026-12-03)
 
-- `mir_wat.zig` émet le WAT pour arith / if / fns user
-- Heap → `unreachable` trap (au lieu d'erreur bloquante)
+Le corpus `tests/diff` passe intégralement avec Wasmtime :
+**48/48 cas**, comparés à l'interpréteur et à l'interpréteur MIR.
+Cela couvre notamment arithmétique, closures, motifs, gardes,
+multi-clauses, chaînes et opérations mémoire.
 
-## Ce qui échoue (par conception, 2026-11-12)
+Le backend `mir_wat.zig` prend actuellement en charge :
+- arithmétique, comparaisons, conditions et appels utilisateur précompilés ;
+- `alloc`, `load_at`, `store_at` et croissance de mémoire (`memory.grow`) ;
+- plusieurs primitives chaînes/mémoire : `strcmp`, `strlen`,
+  `__streq`, `__strcat`, `__int_to_string`, `__peek_byte`,
+  `__poke_byte`, `__peek_int64`, `__poke_int64`, `__memset`.
 
-**Rejet à la compilation** (`error.UnsupportedCall`, cf.
-`MIR_CONTRACT.md` §6 et §8, restauré par `31b5ba1`) :
+## Limites actuelles
 
-- Appel à une `fn` utilisateur non précompilée : multi-clause,
-  garde, ou pattern non-symbole (cf. `precompileUserFns`, `b2e6564`).
-- Appel à un symbole inconnu (ni builtin natif, ni `fn` utilisateur,
-  ni `@xxx` externe) à 2 arguments → `error.UnsupportedOp`
-  (cf. `compileExpr.apply`, `mir.zig`).
+- Un `call_user` absent de `fn_defs` est rejeté avec
+  `error.UnsupportedCall` : aucun stub silencieux.
+- Les externes non implémentés dans le backend émettent `unreachable`
+  et provoquent un trap à l'exécution. Les E/S WASI ne sont pas
+  branchées par ce chemin.
+- Les multi-clauses et motifs ne sont pris en charge que dans le
+  sous-ensemble accepté par `precompileUserFns` et `desugarClauses`.
+- Les 48 tests différentiels ne constituent pas une preuve de
+  couverture complète du langage.
 
-**Ne se rejettent pas, mais échouent en aval** :
+## Travaux restants
 
-- `@xxx` (externe) → `extern_call` émis. QBE tente le link
-  (libc) ; WAT émet `unreachable` → trap à l'exécution, pas
-  rejet à la compilation.
-- `(choose 1)` → `UnsupportedExpr` (pipeline WAT incomplet, à
-  vérifier sur le commit courant).
-- Entry `_start` WASI absente (freestanding).
-
-## Travaux restants (v0.2)
-
-1. `fn` utilisateur multi-clause / patterns / gardes : exclues de
-   `fn_defs` par `precompileUserFns` (`b2e6564`). Support complet =
-   arbre de décision sur constructeurs / littéraux / gardes
-   (cf. A2, estimation 3-6 sessions).
-2. `@xxx` en WASM : brancher WASI (`fd_write` pour `@printf`/`@puts`,
-   table d'imports pour le reste). Aujourd'hui `unreachable`
-   (trap runtime).
-3. Primitives présentes dans `Engine.eval` mais absentes de
-   `compileExpr.apply` : `%`, `and`/`or`, `band`/`bor`/`shl`/`shr`/
-   `>>>`, `!`/`neq`, `seq`/`block`/`let`/`tuple`, `string_*`. Aucun
-   arm natif à ajouter sans vérifier la précédence avec les
-   `FunctionDef` du même nom dans `core/bootstrap.hvn`
-   (cf. `add`, `mul`).
-4. Entry `_start` WASI + heap WASM (memory.grow, load/store) +
-   strings/bytes.
-
-Prérequis commun à (1)–(4) : split `mir.zig` (45 min) — le fichier
-mélange IR, précompilation, fusion SCC, migration str_pool.
-
-## Fichiers WASI existants
-
-`src/vessel/wasi_main.zig` (2.9 KB) et `src/vessel/wasm_entry.zig`
-(41 KB), à brancher en session future.
+1. Étendre et documenter précisément le sous-ensemble de fonctions,
+   motifs et gardes compilables en MIR.
+2. Brancher les appels d'E/S sur une interface WASI explicite.
+3. Étendre les tests différentiels aux constructions non couvertes.
+4. Distinguer le chemin `compile-wasm` (module WASM exécuté par
+   Wasmtime) du binaire autonome WASI et de son point d'entrée `_start`.
 
 ## Mise à jour 2026-10-30 — WASI build débloqué
 
@@ -72,5 +56,6 @@ Tag `wasm-wasi-v1`. Stub `armPreemptTimer` ajouté dans
 Résultat : `zig build -Dtarget=wasm32-wasi` passe (binaire produit).
 Reste à valider côté runtime (wasmtime, WASI preview1).
 
-Voir aussi [ch. 39 selfhosting](39-selfhosting.md) — WASM selfhost
-(`mir_wat`) reste à faire (TODO, 1h).
+Cette validation du build WASI ne valide pas le runtime WASI. Elle est distincte des 48 tests de `compile-wasm` exécutés avec Wasmtime.
+
+Voir aussi [ch. 39 selfhosting](39-selfhosting.md) pour l'état du self-hosting.

@@ -296,14 +296,12 @@ La vision n'est pas un plan. C'est un cap. Les decisions concretes
 sont dans DECISIONS, la progression dans STATUS, le travail imminent
 dans ROADMAP. VISION dit *pourquoi* on fait tout ca.
 
-### Invariant : Unicité de la Représentation (Mis à jour 2026-10-08)
-- `Id = Expr = Value`. Il n'existe qu'une seule représentation intermédiaire : `core.Expr.Store`.
-- Tout langage source (C, Rust, Python, JS, Zig, Heaven) doit être abaissé vers ce Store via `src/syntax/lower.zig`.
-- Tout backend (QBE, WASM, ASM) consomme ce Store via le MIR.
-- Les IRs intermédiaires historiques (`Matrix`, `BobId`) sont des reliques en cours de dépréciation active.
+### Invariant cible : unicité de la représentation
 
-### Invariant : Unicité de la Représentation (Mis à jour 2026-10-08)
-- Id = Expr = Value. Il n'existe qu'une seule représentation intermédiaire : core.Expr.Store.
-- Tout langage source (C, Rust, Python, JS, Zig, Heaven) doit être abaissé vers ce Store via src/syntax/lower.zig.
-- Tout backend (QBE, WASM, ASM) consomme ce Store via le MIR.
-- Les IRs intermédiaires historiques (Matrix, BobId) sont des reliques en cours de dépréciation active.
+`core.Expr.Store` est le noyau de représentation partagé et le MIR
+devient le contrat commun des moteurs d'exécution et des backends.
+Le lowering racine partagé est en place pour `compile-qbe`,
+`compile-wasm` et `run-mir`. La convergence n'est pas encore totale :
+`heaven run` utilise encore l'interpréteur AST ; les générateurs
+C/JS/LaTeX restent des chemins distincts. La dépréciation de `Matrix`
+et `BobId` doit être évaluée composant par composant.

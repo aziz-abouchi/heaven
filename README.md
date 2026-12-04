@@ -66,12 +66,13 @@ interprété (environ 26 000x). isEven 100000000 (100M récursions mutuelles)
 tourne sans stack overflow — TCO self-tail et mutuelle (fusion SCC) sur les
 deux backends.
 
-4. [TARGET] Vers zéro GC. QTT (Quantitative Type Theory) est implémenté :
-chaque variable porte une multiplicité (0 effacée, 1 linéaire, ω libre),
-les violations sont détectées à l'élaboration. La stratégie de gestion
-mémoire déterministe qui en découle (libération à la consommation, arène
-d'acteur, pas de scanning) est l'architecture cible — en cours
-d'implémentation.
+4. [TARGET] Vers zéro GC. Le langage propose un contrôle QTT de surface :
+`linear` vérifie une occurrence, `erased` aucune, `many` reste sans
+contrainte. Ce contrôle repose actuellement sur le comptage syntaxique
+des usages ; il ne constitue pas encore une QTT complète intégrée à
+l'ensemble du système de types. La gestion mémoire déterministe
+(libération à la consommation, arène d'acteur, pas de scanning) reste
+une cible architecturale.
 
 5. Multi-syntaxes métier. La notation par défaut ressemble à un mélange
 d'Idris (types dépendants, sig head : (n : Nat) -> Vec (succ n) -> a) et
@@ -112,8 +113,9 @@ Modules : module M, import "path.hvn" as Name, transitif, cycles détectés,
 HEAVEN_PATH, export, idempotence, mode strict on/off. Les définitions
 sont aliasées sous M.x ; le mode strict (opt-in) bloque le nom nu.
 
-QTT : let linear / erased / many x = … in …, violations détectées à
-l'élaboration.
+QTT de surface : `let linear / erased / many x = … in …`.
+`linear` et `erased` sont contrôlés par comptage syntaxique ; `many`
+n'impose pas de contrainte. Voir les limites dans `docs/STATUS.md`.
 
 Stdlib : Bool, List, Option, Pair, Result, Stream — chargés au boot
 (signatures + quelques clauses ; voir docs/STATUS.md pour l'état exact).
@@ -255,7 +257,7 @@ lit le MIR et émet son langage cible sans connaître Heaven.
 
 ## Documentation
 
-- docs/book/ — livre complet (18 chapitres + annexes) : démarrage, types,
+- docs/book/ — livre v1 : chapitres et annexes (voir `docs/book/src/SUMMARY.md`) : démarrage, types,
 pattern matching, récursion, ordre supérieur, effets, streams, preuves,
 monde réel, sous le capot, modules, knowledge.
 - docs/VISION.md — vision long terme (pourquoi, direction, invariants).
@@ -320,8 +322,9 @@ de l'interpreteur AST et des backends QBE/WASM :
     ./zig-out/bin/heaven run-mir <file.hvn>
 
 `run-mir` execute la `MirFunction` racine via `src/core/mir/interp.zig`,
-sans passer par QBE ni WASM. C'est la 4e jambe de `tests/diff` :
-interpreteur AST = `run-mir` = QBE = WASM.
+sans passer par QBE ni WASM. C'est une voie comparée aux trois autres dans `tests/diff`.
+L'objectif est l'équivalence des résultats ; les moteurs restent
+distincts (`run` utilise encore l'interpréteur AST).
 
 Reference : `docs/MIR_CONTRACT.md` §9, `docs/spec/_leibniz_mir_plan.md`.
 

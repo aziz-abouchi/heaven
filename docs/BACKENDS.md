@@ -1,8 +1,8 @@
 # Backends — architecture cible et état réel
 
-> Statut : **spec** (QBE/LLVM non implémentés). Mis à jour 2026-09-29
-> après audit du code. Toute affirmation pointe vers un fichier
-> vérifiable. Divergence constatée : corriger ce document.
+> État au 2026-12-03 : QBE et WASM/MIR sont implémentés ; LLVM reste
+> prospectif. Ce document distingue les composants opérationnels,
+> les limitations connues et les objectifs architecturaux.
 
 ## 1. Vision
 
@@ -58,7 +58,7 @@ Sélection **explicite** : flag compile-time + profil runtime.
    et jette la preuve). Ébauche (157 l.), fichier gelé.
 3. **MIR → WAT / WASM** (`src/backend/mir_wat.zig`, `src/platform/wasm32_wasi.zig`, `src/vessel/wasi_main.zig`, mis à jour 2026-11-20) : émission WAT avec tas linéaire 8 octets (`memory.grow`, `i64.load`/`i64.store`) et compilation croisée `-Dtarget=wasm32-wasi` vérifiée.
 
-## 5. État réel (audité 2026-09-29)
+## 5. État réel (mis à jour 2026-12-03)
 
 | Composant | Fichier | État |
 |---|---|---|
@@ -71,10 +71,13 @@ Sélection **explicite** : flag compile-time + profil runtime.
 | emitC minimal | `src/backend/codegen.zig` (70 l.) | doublon potentiel d'expr_c, vestige ? |
 | LLVM | `src/legacy/vessel/llvm_gen.zig` (60 l.) | simulation, pas un backend |
 
-**Le point clé** : le MIR est presque orphelin. Interpréteur sérieux,
-consommateur x86 en stub, pendant que les backends vivants partent
-d'Expr (C/JS/LaTeX) ou du kernel-AST (wasm.zig). Le chantier n'est
-pas de construire un pipeline mais de rebrancher l'existant sur MIR.
+**État du chantier MIR** : le lowering racine partagé est livré dans
+`src/commands/mir_lower.zig` et sert à `compile-qbe`, `compile-wasm`
+et `run-mir`. L'interpréteur MIR autonome est dans
+`src/core/mir/interp.zig`. En revanche, `heaven run` conserve encore
+l'interpréteur AST : l'unification de toutes les voies d'exécution
+reste un objectif, pas un état achevé. Les générateurs C/JS/LaTeX
+restent des chemins distincts depuis Expr.
 
 ## 6. Matrice de couverture MIR
 
@@ -113,15 +116,19 @@ matrice est la mesure réelle.
   flag CLI `-Ogreen`/`-Ofast`.
 - **M5** LLVM (décision dédiée requise, cf. vestige legacy/).
 
-## 8. Coordination
+## 8. Coordination et limites
 
-`mir.zig`, `wasm.zig`, `kernel.zig` gelés par la session kernel (voir
-PROMPT_CONTINUITE.md). Toute implémentation M2+ après coordination
-explicite. Ce document est docs-only.
+Les jalons historiques ci-dessus documentent les étapes déjà réalisées.
+Le plan Leibniz-MIR du 2026-11-30 fixe la convergence progressive vers
+un chemin d'exécution commun. P1 (lowering racine partagé) et
+l'interpréteur `run-mir` sont livrés ; les étapes suivantes restent
+à vérifier dans `docs/spec/_leibniz_mir_plan.md`.
 
 ## 9. Dettes documentaires
 
-Aucune connue au 2026-11-12.
+Les matrices de couverture et les limitations doivent être revérifiées
+à chaque évolution de `src/core/mir.zig`, `src/core/mir/interp.zig`,
+`src/backend/mir_qbe.zig` et `src/backend/mir_wat.zig`.
 
 L'audit du 2026-09-29 listait quatre points, tous résolus ou erronés :
 - README « 39 tests unitaires » → régénéré par `scripts/docgen.py`

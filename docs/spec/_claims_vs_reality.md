@@ -72,10 +72,10 @@ Ce document est la **vérité terrain** pour planifier — pas le livre.
 | S3 | `@argv N` (ABI SysV) | wrapper `l $main(l, l)` | OK |
 | S4 | Dispatch CLI | `@strcmp` + cascade `if` (V0.6) | OK |
 | S5 | Multi-clauses `dispatch 0=0 \| ...` | **Compilées** par MIR (variables, entiers, jokers, gardes, bool, ADT n-aires) en QBE et WASM ; vérifié par `tests/diff` 12–20 (interpréteur = QBE = wasmtime). Rejet explicite (`UnsupportedCall`) seulement hors de ces formes (chaînes, flottants) | ✅ MIR + QBE + WASM |
-| S6 | `@argv` dans fn user | segfault (`argv_sym` local) | G.33 |
-| S7 | `@strcmp "str"` dans fn user | `undef fN` (`str_pool` local) | G.34 |
-| S8 | WASM selfhost (`mir_wat`) | primitives non émises | TODO |
-| S9 | `heaven_eval.hvn` complet | 71 lignes (toy) | TODO |
+| S6 | `@argv` dans fn user | Correctif présent : récupération de `argv_sym` depuis les fonctions ; test ciblé actif non identifié | ⚠️ À revalider |
+| S7 | `@strcmp "str"` dans fn user | Correctif présent : migration des `str_pool` vers le pool racine ; test ciblé actif non identifié | ⚠️ À revalider |
+| S8 | Self-hosting WASM complet | Non démontré ; le build WASI ne valide pas l'exécution de Heaven par Heaven | ⚠️ Non validé |
+| S9 | `heaven_eval.hvn` complet | 96 lignes ; complétude fonctionnelle non démontrée | ⚠️ Partiel / à évaluer |
 
 Voir `docs/book/src/39-selfhosting.md` et annexe G (G.25 → G.34).
 
@@ -87,8 +87,8 @@ Voir `docs/book/src/39-selfhosting.md` et annexe G (G.25 → G.34).
 | E2 | Listes/pairs | cons/head/tail/pair/fst/snd | OK |
 | E3 | `string_concat` | VStr "ab" (AST hardcodé) | OK |
 | E4 | `λ`/`fn` closures | VLam1 (AST hardcodé) | OK (AST) |
-| E5 | `λ`/`fn` via `.hvn` source | `ArityMismatch` (G.39) | ❌ Parser |
-| E6 | `let` | non géré (G.38) | ❌ Parser |
+| E5 | `λ`/`fn` via `.hvn` source | Défaut historique G.39 ; correction hôte documentée le 2026-11-02, non revalidée par un test ciblé actif | ⚠️ À revalider |
+| E6 | `let` via `HP.parse_file` | Défaut historique G.38 ; correction documentée, non revalidée par un test ciblé actif | ⚠️ À revalider |
 | W1 | `compile-wasm main=42` | wat2wasm --enable-tail-call + node → 42 | OK |
 | W2 | `compile-wasm (+ 1 2)` | → 3 exécutable | OK |
 | W3 | `@puts` en WASM | `extern_call` émis → `unreachable` dans le WAT (trap runtime, pas rejet à la compilation). WASI `fd_write` absent | ❌ TODO |
@@ -519,7 +519,7 @@ first-class primitive. Not introduced by this session.
 - **A2b pair : FAIT** — `(+ (fst (pair 1 2)) (snd (pair 3 4)))` = 5 en interp ET QBE (mesuré).
 - **A2c string QBE : FAIT** — diff 27-str-concat / 29-substring verts.
 - Roadmap Session 48 périmé sur A2b/A2c. Le « bug let-chain » concerne la forme préfixe legacy `(let f (lambda …) …)` ; **on privilégie l'infix**, ce n'est pas le chemin canonique.
-- Cible A2a restante : `tests/diff/10-closure.hvn.skip` (closures), à traiter en infix.
+- A2a : le sous-ensemble des closures statiques est désormais testé dans `10-closure.hvn`, `44-closure-multi.hvn` et `45-closure-shadow.hvn`. Les closures échappantes restent rejetées.
 
 ## Session 2026-12-01 — Infixe canonique + lambdas inline
 
@@ -670,8 +670,7 @@ closures multi-niveaux et fonctions nommées avec `define` restent à faire.
 - **A2c** : TERMINÉ (5/5 tests verts)
 
 **Prochaine étape** : définir le périmètre exact de A2a restant
-(closures multi-niveaux, fonctions nommées) et identifier les tests
-à écrire ou débloquer (`10-closure.hvn.skip`).
+(closures échappantes, appel indirect et représentation dynamique). Les cas statiques sont couverts par `10-closure.hvn`, `44-closure-multi.hvn` et `45-closure-shadow.hvn`.
 
 ## Session 2026-12-01 — Lambdas inline avec capture : TERMINÉ
 

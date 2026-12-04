@@ -860,44 +860,6 @@ pub const Heaven = struct {
         return false;
     }
 
-    /// `(a op b …)` : groupe parenthese dont un jeton de profondeur 0, autre que le
-    /// premier, est un operateur infixe binaire. Faux pour `(+ y 41)` (prefixe).
-    fn isParenInfix(body: []const u8) bool {
-        if (body.len < 3 or body[0] != '(' or body[body.len - 1] != ')') return false;
-        // Les parentheses externes doivent former un seul groupe.
-        var depth: usize = 0;
-        for (body, 0..) |c, i| {
-            if (c == '(') depth += 1;
-            if (c == ')') {
-                depth -= 1;
-                if (depth == 0 and i != body.len - 1) return false;
-            }
-        }
-        const inner = body[1 .. body.len - 1];
-        const ops = [_][]const u8{ "+", "-", "*", "/", "^", "%", "==", "!=", "<", ">", "<=", ">=" };
-        var d: usize = 0;
-        var idx: usize = 0;
-        var start: usize = 0;
-        var i: usize = 0;
-        while (i <= inner.len) : (i += 1) {
-            const at_end = i == inner.len;
-            const c: u8 = if (at_end) ' ' else inner[i];
-            if (c == '(') d += 1;
-            if (c == ')' and d > 0) d -= 1;
-            if (c == ' ' and d == 0) {
-                if (i > start) {
-                    if (idx > 0) {
-                        const tok = inner[start..i];
-                        for (ops) |o| if (std.mem.eql(u8, tok, o)) return true;
-                    }
-                    idx += 1;
-                }
-                start = i + 1;
-            }
-        }
-        return false;
-    }
-
     pub fn normalizeLetChain(self: *Heaven, src: []const u8) HeavenError![]u8 {
         const trimmed = std.mem.trim(u8, src, " \t\r\n");
         if (!std.mem.startsWith(u8, trimmed, "let ")) {
@@ -916,10 +878,8 @@ pub const Heaven = struct {
         defer self.allocator.free(body_norm);
         // Infixe canonique (_style_infix.md) : un corps nu comme `y + 41`
         // doit passer en S-expr AVANT l'emballage (let ...), sinon il se
-        // relit comme application `y(+, 41)`. Idem pour un corps parenthesé
-        // dont un operateur infixe suit le premier jeton `(y + 41)` (meme regle que
-        // expr_parser, detection infixe) ; un corps S-expr prefixe `(+ y 41)` reste intact.
-        const body_conv = if (body_norm.len > 0 and (body_norm[0] != '(' or isParenInfix(body_norm)))
+        // relit comme application `y(+, 41)`. Garde : seulement si non parenthesé.
+        const body_conv = if (body_norm.len > 0)
             (expr.nativeToSExpr(body_norm, self.allocator) catch null)
         else
             null;
@@ -1276,7 +1236,7 @@ pub const Heaven = struct {
                     // Infixe canonique (_style_infix.md) : un corps nu comme `y + 41`
                     // doit passer en S-expr AVANT l'emballage (let ...), sinon il se
                     // relit comme application `y(+, 41)`. Garde : seulement si non parenthesé.
-                    const body_conv = if (body_norm.len > 0 and body_norm[0] != '(')
+                    const body_conv = if (body_norm.len > 0)
                         (expr.nativeToSExpr(body_norm, self.allocator) catch null)
                     else
                         null;

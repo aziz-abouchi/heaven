@@ -601,33 +601,30 @@ Un patch de `compile.zig` ne recompile que `mir.zig` (facade) + 2-3 modules.
 **WAT actuel** : freestanding (pas de `_start`). `wasmtime` refuserait
 même si compilé. `wasi_main.zig` + `wasm_entry.zig` existent, à brancher.
 
-## G.33 — `@argv` dans fn user (segfault) — 2026-10-30
+## G.33 — `@argv` dans fn user — diagnostic historique (2026-10-30)
 
-    getarg __i = (@argv __i)
-    main = (getarg 1)
+Le cas historique `getarg __i = (@argv __i)` appelé depuis `main`
+provoquait un accès mémoire invalide : `argv_sym` était porté par le
+`MirFunction` de la fonction appelée, et non par le root.
 
-Segfault (139). Cause : `argv_sym` stocké sur `fn_mir` courant, pas
-propagé au root → wrapper `$main()` n'émet pas `storel %argv`. À
-l'exécution : `load $heaven_argv = 0`, `load_at NULL`.
+**État réévalué au 2026-12-03 :** le correctif QBE est présent.
+`emitQbeLoop` recherche `argv_sym` dans `fn_defs` et configure le
+wrapper avec `argc` et `argv`. `collectGlobals` collecte les symboles
+des instructions `.load` et `.store` des fonctions retenues.
+La validation runtime ciblée n'a pas été identifiée ; ne pas considérer
+le cas comme validé. La collecte des globals ignore encore les fonctions
+dont le `str_pool` est non vide : la migration G.34 est donc pertinente.
 
-Fix : scanner `fn_defs` dans `emitQbeLoop`, si un seul `argv_sym`
-non-null → wrapper `l $main(l, l)` + émettre `data $gN`.
+## G.34 — `@strcmp` avec chaîne littérale dans fn user — diagnostic historique (2026-10-30)
 
-Effort : 30 min, 1 rebuild.
+Le cas historique plaçait les chaînes littérales dans le `str_pool`
+local de la fonction. Celle-ci était alors exclue de l'émission QBE,
+ce qui laissait un appel vers un symbole de fonction non défini.
 
-## G.34 — `@strcmp "str"` dans fn user (undef fN) — 2026-10-30
-
-    cmp __x = (@strcmp __x "version")
-    main = (cmp "version")
-
-`undef fN` au link. Cause : `str_pool` local à `fn_mir`, G.31 skip
-les fn_defs avec `str_pool` non vide → `cmp` pas émise → `main`
-appelle `$fN` → undef.
-
-Fix : pool global partagé (root.str_pool utilisé par tous les
-fn_defs). Rend G.31 inutile.
-
-Effort : 45 min, 1 rebuild.
+**État réévalué au 2026-12-03 :** `precompileUserFns` migre les chaînes
+des `fn_defs` vers le pool racine et remappe leurs indices. Le correctif
+est présent dans le code QBE ; aucun test runtime ciblé actif n'a été
+identifié pendant cet audit. Validation à compléter.
 
 ## WASM selfhost + heaven_eval (2026-10-30 nuit)
 
@@ -639,20 +636,19 @@ Effort : 45 min, 1 rebuild.
 `wasm_cmd.zig` n'avait pas le fix `main =` de `qbe_cmd.zig`
 (eda3c24). Port du fix.
 
-### G.37 — `parse_file` 1 token → ENil
-`HP.parse_file (HP.lex "nil")` → `ENil` (programme vide).
-Contournement : contexte multi-token.
+### G.37–G.39 — défauts historiques du parseur hôte
 
-### G.38 — `HP.parse_file` `let`/`lambda` → ArityMismatch
-`HP.parse_file (HP.lex "(let x 5 x)")` → `ArityMismatch`.
-Contournement : AST hardcodé (`HP.ELambda`, `HP.EApply`).
+Les symptômes ci-dessous proviennent du diagnostic de novembre 2026 :
 
-### G.39 — `λ`/`fn` dans string `.hvn` → ArityMismatch
-Parser tree-sitter hôte intercepte `λ`/`fn` **dans une string**.
-Contournement : AST hardcodé ou pas de keyword dans le test.
+- **G.37** — `HP.parse_file (HP.lex "nil")` renvoyait `ENil`.
+- **G.38** — `let`/`lambda` via `HP.parse_file` provoquait `ArityMismatch`.
+- **G.39** — le parseur hôte tree-sitter interceptait `λ`/`fn` dans une chaîne `.hvn`.
 
-Fix G.37-G.39 : session parser dédiée (~1h). Débloque `heaven_eval`
-sur vrais `.hvn`.
+L'archive du 2026-11-02 documente des corrections pour ces trois cas.
+Toutefois, aucun test de régression actif ciblant explicitement ces cas
+n'a été identifié lors de l'audit du 2026-12-03. Leur état actuel reste
+donc **à revalider** ; les symptômes historiques ne doivent pas être
+présentés comme des défauts reproduits aujourd'hui.
 
 ## test_web_ontology.hvn — panic net:close (2026-11-02)
 
@@ -686,8 +682,7 @@ deux fichiers disabled restent KO :
   `socrate_starts_s`). Bug runtime `net:close` distinct, non lié
   aux clauses. Reste disabled.
 
-Voir aussi : G.37 (token unique → ENil, KO après [32]),
-G.38 (`let` KO après [32], `λ`/`fn` OK).
+G.37–G.39 : constats historiques à revalider ; voir la section dédiée.
 
 ## `zig build test` FAIL + 7 leaks (2026-11-02)
 
