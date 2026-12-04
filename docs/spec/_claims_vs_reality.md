@@ -72,8 +72,8 @@ Ce document est la **vérité terrain** pour planifier — pas le livre.
 | S3 | `@argv N` (ABI SysV) | wrapper `l $main(l, l)` | OK |
 | S4 | Dispatch CLI | `@strcmp` + cascade `if` (V0.6) | OK |
 | S5 | Multi-clauses `dispatch 0=0 \| ...` | **Compilées** par MIR (variables, entiers, jokers, gardes, bool, ADT n-aires) en QBE et WASM ; vérifié par `tests/diff` 12–20 (interpréteur = QBE = wasmtime). Rejet explicite (`UnsupportedCall`) seulement hors de ces formes (chaînes, flottants) | ✅ MIR + QBE + WASM |
-| S6 | `@argv` dans fn user | segfault (`argv_sym` local) | G.33 |
-| S7 | `@strcmp "str"` dans fn user | `undef fN` (`str_pool` local) | G.34 |
+| S6 | `@argv` dans fn user | Correctif présent : récupération de `argv_sym` depuis les fonctions ; test ciblé actif non identifié | ⚠️ À revalider |
+| S7 | `@strcmp "str"` dans fn user | Correctif présent : migration des `str_pool` vers le pool racine ; test ciblé actif non identifié | ⚠️ À revalider |
 | S8 | Self-hosting WASM complet | Non démontré ; le build WASI ne valide pas l'exécution de Heaven par Heaven | ⚠️ Non validé |
 | S9 | `heaven_eval.hvn` complet | 96 lignes ; complétude fonctionnelle non démontrée | ⚠️ Partiel / à évaluer |
 
