@@ -1,0 +1,2 @@
+-- let y = 1 in (y + 41) : corps infixe parenthese (regression 46, cf. T22)
+let y = 1 in (y + 41)
