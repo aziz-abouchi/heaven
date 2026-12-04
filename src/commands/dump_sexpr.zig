@@ -17,21 +17,20 @@ pub fn runDumpSexpr(allocator: std.mem.Allocator, file_path: []const u8) !void {
     var h = try heaven_expr.Heaven.init(allocator);
     defer h.deinit();
 
-    const stdout = std.io.getStdOut().writer();
     for (statements.items) |stmt| {
         const t = std.mem.trim(u8, stmt, " \t\r\n");
         if (t.len == 0) continue;
         
         const id = h.parseExpression(t) catch |err| {
-            try stdout.print("# ERROR parse: {s} ({s})\n", .{ t, @errorName(err) });
+            std.debug.print("# ERROR parse: {s} ({s})\n", .{ t, @errorName(err) });
             continue;
         };
         
         const sexpr = sexpr_dump.formatId(h.store, id, allocator) catch |err| {
-            try stdout.print("# ERROR format: {s} ({s})\n", .{ t, @errorName(err) });
+            std.debug.print("# ERROR format: {s} ({s})\n", .{ t, @errorName(err) });
             continue;
         };
         defer allocator.free(sexpr);
-        try stdout.print("{s}\n", .{sexpr});
+        std.debug.print("{s}\n", .{sexpr});
     }
 }
