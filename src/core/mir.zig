@@ -825,7 +825,7 @@ pub const MirFunction = struct {
             if (std.mem.eql(u8, name, "_")) continue;
             const psym = try multiParamSym(store, param_idx);
             const arg = try store.sym(store.interner.resolve(psym));
-            result = try store.apply(try store.sym("let"), &.{ sym, arg, result });
+            result = try store.apply(try store.sym("let"), &.{ pid, arg, result });
         }
         var have_result = true;
         var ci: usize = n;

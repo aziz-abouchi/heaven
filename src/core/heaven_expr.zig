@@ -879,7 +879,7 @@ pub const Heaven = struct {
         // Infixe canonique (_style_infix.md) : un corps nu comme `y + 41`
         // doit passer en S-expr AVANT l'emballage (let ...), sinon il se
         // relit comme application `y(+, 41)`. Garde : seulement si non parenthesé.
-        const body_conv = if (body_norm.len > 0 and body_norm[0] != '(')
+        const body_conv = if (body_norm.len > 0)
             (expr.nativeToSExpr(body_norm, self.allocator) catch null)
         else
             null;
@@ -1236,7 +1236,7 @@ pub const Heaven = struct {
                     // Infixe canonique (_style_infix.md) : un corps nu comme `y + 41`
                     // doit passer en S-expr AVANT l'emballage (let ...), sinon il se
                     // relit comme application `y(+, 41)`. Garde : seulement si non parenthesé.
-                    const body_conv = if (body_norm.len > 0 and body_norm[0] != '(')
+                    const body_conv = if (body_norm.len > 0)
                         (expr.nativeToSExpr(body_norm, self.allocator) catch null)
                     else
                         null;
