@@ -814,18 +814,18 @@ pub const MirFunction = struct {
         var result: Id = try store.apply(try store.sym("@abort"), &.{});
 
         // Lier les paramètres nommés pour visibilité dans gardes et corps
-        const arity = def.clauses[0].num_patterns;
-        var param_idx: usize = arity;
-        while (param_idx > 0) {
-            param_idx -= 1;
-            const pid = def.clauses[0].patterns[param_idx];
+        const num_params = def.clauses[0].num_patterns;
+        var binding_idx: usize = num_params;
+        while (binding_idx > 0) {
+            binding_idx -= 1;
+            const pid = def.clauses[0].patterns[binding_idx];
             if (!self.isVarPattern(store, pid)) continue;
             const sym = store.get(pid).payload;
             const name = store.interner.resolve(sym);
             if (std.mem.eql(u8, name, "_")) continue;
-            const psym = try multiParamSym(store, param_idx);
+            const psym = try multiParamSym(store, binding_idx);
             const arg = try store.sym(store.interner.resolve(psym));
-            result = try store.apply(try store.sym("let"), &.{ pid, arg, result });
+            _ = try store.bind(name, arg);
         }
         var have_result = true;
         var ci: usize = n;
