@@ -383,9 +383,9 @@ Permet le dispatch CLI sans multi-clauses (G.25) :
 
 Note : `@getenv` (externe aussi) est vérifié fonctionnel (session G.28).
 
-### G.33 — `@argv` dans une fn user [RESOLU 2026-10-30 soir]
+### G.33 — `@argv` dans une fn user [CORRECTIF QBE PRÉSENT — RUNTIME À VALIDER]
 
-> **RESOLU** : `effective_argv_sym` scanne fn_defs dans emitQbeLoop
+> **Correctif présent** : `effective_argv_sym` scanne fn_defs dans emitQbeLoop
 > (commit a0218de, tag `selfhost-argv-fnuser-v0`).
 
 Diagnostic 2026-10-30 (test C) :
@@ -409,9 +409,9 @@ user `getarg.fn_mir.argv_sym`), pas sur `root.argv_sym`. Le wrapper
 Le contournement consistant à garder `@argv` dans `main` n'est plus requis
 pour ce cas. Cela ne démontre pas une prise en charge équivalente en WASM.
 
-### G.34 — `@strcmp "str"` dans une fn user [RESOLU 2026-10-30 soir]
+### G.34 — `@strcmp "str"` dans une fn user [CORRECTIF QBE PRÉSENT — RUNTIME À VALIDER]
 
-> **RESOLU** : migration str_pool fn_defs → root dans precompileUserFns
+> **Correctif présent** : migration str_pool fn_defs → root dans precompileUserFns
 > (commit 3ac0044, tag `selfhost-strcmp-fnuser-v0`). → `undef fN`
 
 Diagnostic 2026-10-30 (test B) :

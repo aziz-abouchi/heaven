@@ -102,7 +102,7 @@ Les détails et les limites sont documentés dans [l'annexe G](G-pieges.md).
 | 4. G.34 `@strcmp` fn user (QBE) | Correctif présent | validation runtime |
 | 5. Multi-clauses MIR : élargir motifs et couverture | Partiel | à préciser |
 | 6. WASM selfhost (`mir_wat`) | Non validé | effort non estimé |
-| 7. `heaven_eval.hvn` 71→500 | TODO | 2-3 sessions |
+| 7. `heaven_eval.hvn` : définir et valider sa couverture fonctionnelle | Non démontré | non estimé |
 | 8. `bin/heaven.hvn` V1.0 (vrai dispatch) | TODO | après 5 |
 
 **Après #8** : parallélisme, OTP, HKT, HoTT sécrivent

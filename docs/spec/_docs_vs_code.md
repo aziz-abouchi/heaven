@@ -4,6 +4,8 @@
 > d'exécution identifié / S3 test automatisé / S4 test exécuté et réussi.
 > Sessions 33-37 : claims testés sur binaire `./zig-out/bin/heaven`.
 
+> **Note de datation :** cette annexe conserve l'audit du 2026-11-09. Seules les lignes explicitement datées 2026-12-03 ont été réévaluées depuis ; les autres constats restent historiques et ne décrivent pas nécessairement l'état actuel.
+
 ## Faits figés (2026-11-09)
 
 - **176 fichiers `.hvn`** scannés par `test_all_hvn.py` (147 assertions).
