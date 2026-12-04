@@ -793,3 +793,14 @@ d'origine utilisait cette forme ; la fixture est passée en préfixe `(+ x n)`.
 - `is_str` : `UnsupportedExpr` explicite dans `mir/compile.zig` (test de pointeur unsound : un entier ≥ 4096 serait pris pour une chaîne). Fixture `reject.sh` `is_str_rejected` (QBE + run-mir). L'interpréteur AST garde `is_str`.
 - Design des closures échappantes et thunks : `docs/DESIGN_CLOSURES_THUNKS.md` (proposition, aucun code ; décisions à valider listées en §7).
 - T12 (repli `@abort`) : politique conservée telle que testée (mort bruyante, jamais de valeur inventée) ; en attente de validation explicite.
+
+## T22 — `main` rouge à `4fe2d7d` (tests/diff 47 OK / 6 échecs) : réparation (2026-12-04)
+
+Mesuré sur `4fe2d7d` : `31-exhaustive-adt` et `46-let-infix` échouent sur les 3 legs (QBE, run-mir, WASM). Deux causes distinctes :
+
+| # | Cause | Réparation |
+|---|-------|------------|
+| 1 | `005c13d` (liaison des paramètres nommés dans `desugarClauses`) casse `31-exhaustive-adt` (`zrev ZN acc = …`) : la révocation du commit rétablit 48/48 hors 46 | `005c13d` révoqué. Son intention (visibilité des paramètres nommés dans gardes et signature) reste à refaire **avec un test dédié** et sans toucher aux clauses exhaustives. |
+| 2 | `46-let-infix` (`let y = 1 in (y + 41)`) : `normalizeLetChain` ne convertissait en S-expr que les corps non parenthésés ; `(y + 41)` se relisait comme l'application `y(+, 41)` → `UnsupportedOp op=y` | `isParenInfix` : un corps parenthésé dont un jeton de profondeur 0 (hors premier) est un opérateur infixe est converti. Un corps préfixe `(+ y 41)` reste intact. Même règle que la détection infixe de `expr_parser`. |
+
+Vérifié après réparation : tests/diff 49/0 (4 moteurs), `reject.sh` 0, selfhost lexer/parser, depth/leak guards, `zig build test`, suite core, `test-regression`, `test-files`, doctest, proofs, `status_gen`, name collisions. Limite connue : `(map + xs)` (opérateur passé comme valeur) est ambigu avec l'infixe, comme déjà dans `expr_parser`.
