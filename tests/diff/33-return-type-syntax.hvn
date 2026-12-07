@@ -1,0 +1,17 @@
+# ✅ Syntaxe : type de retour après ->
+
+-- Cas simple : sans garde
+zero 0 -> Nat = 0
+zero n -> Nat = 0
+
+-- Avec garde
+isEven 0 -> Bool = true
+isEven n | n < 0 -> Bool = true
+isEven n -> Bool = isEven (n - 1)
+
+-- Vérifications
+check zero 0 = 0
+check zero 42 = 0
+check isEven 0 = true
+check isEven 4 = true
+check isEven 3 = false

@@ -1,5 +1,12 @@
 ## 2026-11-06 (vendredi, suite) — 5 modules std (41 tests)
 
+## 2026-12-07
+
+- ✅ Syntaxe `nom pattern -> Type = corps` : annotation de type de retour par clause
+- ✅ Syntaxe `nom pattern | garde -> Type = corps` : type retour + garde
+- ✅ Parsing et stockage du type de retour dans chaque clause MIR
+- ✅ Test : 33-return-type-syntax.hvn — validation des deux formes de syntaxe
+
 ## 2026-12-04
 
 - ✅ Liaison des paramètres nommés accessible dans les gardes et corps de fonctions multi-clauses
