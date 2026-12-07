@@ -2339,6 +2339,27 @@ pub const Heaven = struct {
         // '|' à profondeur 0 du LHS sépare patterns / garde. (Un '|'
         // n'a pas d'autre lecture légale dans un LHS d'équation.)
         var lhs_eff = lhs;
+        var ret_type_str: ?[]const u8 = null;
+        {
+            var depth: usize = 0;
+            var i: usize = 0;
+            while (i < lhs_eff.len - 1) : (i += 1) {
+                if (lhs_eff[i] == '(') depth += 1 else if (lhs_eff[i] == ')') {
+                    if (depth > 0) depth -= 1;
+                } else if (depth == 0 and lhs_eff[i] == '-' and lhs_eff[i+1] == '>') {
+                    ret_type_str = std.mem.trim(u8, lhs_eff[i + 2 ..], " ");
+                    var pipe_pos: usize = i;
+                    while (pipe_pos > 0 and lhs_eff[pipe_pos-1] == ' ') pipe_pos -= 1;
+                    while (pipe_pos > 0 and lhs_eff[pipe_pos-1] != '|') pipe_pos -= 1;
+                    if (pipe_pos > 0) {
+                        lhs_eff = std.mem.trim(u8, lhs_eff[0..pipe_pos], " ");
+                    } else {
+                        lhs_eff = std.mem.trim(u8, lhs_eff[0..i], " ");
+                    }
+                    break;
+                }
+            }
+        }
         var guard_str: ?[]const u8 = null;
         {
             var depth: usize = 0;
