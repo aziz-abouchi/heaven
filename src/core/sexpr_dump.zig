@@ -56,9 +56,9 @@ fn formatInto(
     const w = buf.writer(allocator);
     switch (node.tag) {
         .hole => {
-            try writer.print("_", .{});
+            try w.print("_", .{});
             return;
-        }
+        },
         .lit => {
             const v = store.getLit(node.aux);
             switch (v) {
@@ -149,7 +149,7 @@ fn formatInto(
             try w.writeAll("))");
         },
         // Exhaustif : tout ajout à expr.Tag casse la compilation ici.
-        .hole, .evar, .true, .false, .int, .float, .string, .var_tag, .let, .letrec,
+        .evar, .true, .false, .int, .float, .string, .var_tag, .let, .letrec,
         .fun, .eq, .add, .sub, .mul, .div, .mod, .and_tag, .or_tag, .not, .cons,
         .head, .tail, .tuple, .block, .seq, .unit_lit, .vector, .vector_lit, .sum,
         .aggregate, .source_file, .block_legacy, .call, .binary, .unary, .identifier,
