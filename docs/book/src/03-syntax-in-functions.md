@@ -171,6 +171,29 @@ proprement, c'est partitionner correctement*. Si les cas se
 recouvrent, la définition est ambiguë. S'ils ne couvrent pas tout,
 elle est incomplète.
 
+
+## 4bis. Type de retour explicite
+
+Chaque clause d'une fonction peut déclarer explicitement son type de retour, après une flèche `->` :
+
+```hvn
+zero 0 -> Nat = 0
+zero n -> Nat = 0
+
+isEven 0 -> Bool = true
+isEven n | n < 0 -> Bool = false
+isEven n -> Bool = isEven (n - 1)
+```
+
+Deux formes sont disponibles :
+
+| Syntaxe | Exemple |
+|---------|---------|
+| Sans garde | `f x -> Nat = ...` |
+| Avec garde | `f x | x > 0 -> Bool = ...` |
+
+Le type de retour est une **annotation** : il est stocké dans la représentation interne et sera utilisé par le vérificateur de types dans les prochaines versions.
+
 ## 5. Récursivité structurelle
 
 Le pattern matching et la récursion vont ensemble. Voyons pourquoi.
