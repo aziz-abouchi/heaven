@@ -13,3 +13,6 @@ check even 1 = false
 check even 4 = true
 check odd 1 = true
 check odd 3 = true
+
+# Expression finale requise par les pipelines de compilation (MIR/QBE/WASM)
+0
