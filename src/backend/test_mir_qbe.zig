@@ -253,7 +253,7 @@ test "qbe — transitif : éligible appelle exclu → UnsupportedCall" {
         const key_sym = try store.interner.intern("f");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        try fd.addClause(&.{n_id}, f_body);
+        try fd.addClause(&.{n_id}, f_body, null);
         try engine.fns.put(alloc, key, fd);
     }
     // g : 1 clause avec pattern string → exclue
@@ -264,7 +264,7 @@ test "qbe — transitif : éligible appelle exclu → UnsupportedCall" {
         const key_sym = try store.interner.intern("g");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        try fd.addClause(&.{pat_id}, g_body);
+        try fd.addClause(&.{pat_id}, g_body, null);
         try engine.fns.put(alloc, key, fd);
     }
 

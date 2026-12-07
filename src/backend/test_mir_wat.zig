@@ -248,7 +248,7 @@ test "wat — transitif : éligible appelle exclu → UnsupportedCall" {
         const key_sym = try store.interner.intern("f");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        try fd.addClause(&.{n_id}, f_body);
+        try fd.addClause(&.{n_id}, f_body, null);
         try engine.fns.put(alloc, key, fd);
     }
     {
@@ -257,7 +257,7 @@ test "wat — transitif : éligible appelle exclu → UnsupportedCall" {
         const key_sym = try store.interner.intern("g");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        try fd.addClause(&.{n_id}, g_body);
+        try fd.addClause(&.{n_id}, g_body, null);
         fd.clauses[0].patterns[0] = try store.lit(.{ .str = try store.interner.intern("excluded") });
         try engine.fns.put(alloc, key, fd);
     }

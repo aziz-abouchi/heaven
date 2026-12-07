@@ -676,7 +676,7 @@ pub const Heaven = struct {
         } else {
             result.value_ptr.* = .{ .clauses = undefined, .num_clauses = 0 };
         }
-        try result.value_ptr.addClause(patterns, body);
+        try result.value_ptr.addClause(patterns, body, null);
     }
 
     /// v2e : remplace les `Tag.hole` par des `Tag.evar` frais,

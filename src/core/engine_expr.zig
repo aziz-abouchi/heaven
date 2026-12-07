@@ -149,14 +149,14 @@ pub const FunctionDef = struct {
         ArityTooHigh,
     };
 
-    pub fn addClause(self: *FunctionDef, patterns: []const Id, body: Id) AddClauseError!void {
+    pub fn addClause(self: *FunctionDef, patterns: []const Id, body: Id, ret_type: ?Id) AddClauseError!void {
         if (self.num_clauses >= 64) return error.TooManyClauses;
         if (patterns.len > 8) return error.ArityTooHigh;
         var clause = FunctionClause{
             .patterns = undefined,
             .num_patterns = @intCast(patterns.len),
             .body = body,
-            .return_type = null,
+            .return_type = ret_type,
         };
         @memcpy(clause.patterns[0..clause.num_patterns], patterns);
         self.clauses[self.num_clauses] = clause;
@@ -187,11 +187,11 @@ pub const FunctionRegistry = struct {
     }
     pub fn register(self: *FunctionRegistry, name: []const u8, patterns: []const Id, body: Id) !void {
         if (self.functions.getEntry(name)) |entry| {
-            try entry.value_ptr.addClause(patterns, body);
+            try entry.value_ptr.addClause(patterns, body, null);
         } else {
             const owned = try self.allocator.dupe(u8, name);
             var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-            try def.addClause(patterns, body);
+            try def.addClause(patterns, body, null);
             try self.functions.put(self.allocator, owned, def);
         }
     }
@@ -4146,7 +4146,7 @@ const PatternFixture = struct {
         } else {
             gop.value_ptr.* = .{ .clauses = undefined, .num_clauses = 0 };
         }
-        try gop.value_ptr.addClause(patterns, body);
+        try gop.value_ptr.addClause(patterns, body, null);
     }
 };
 
@@ -4377,19 +4377,19 @@ test "addClause - 64 clauses ok, 65th returns TooManyClauses" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
     var i: u8 = 0;
     while (i < 64) : (i += 1) {
-        try def.addClause(&.{}, 0);
+        try def.addClause(&.{}, 0, null);
     }
     try std.testing.expectEqual(@as(u8, 64), def.num_clauses);
-    try std.testing.expectError(error.TooManyClauses, def.addClause(&.{}, 0));
+    try std.testing.expectError(error.TooManyClauses, def.addClause(&.{}, 0, null));
 }
 
 test "addClause - 8 patterns ok, 9 returns ArityTooHigh" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
     const p8 = [_]Id{ 0, 0, 0, 0, 0, 0, 0, 0 };
-    try def.addClause(&p8, 0);
+    try def.addClause(&p8, 0, null);
     try std.testing.expectEqual(@as(usize, 8), def.clauses[0].num_patterns);
     const p9 = [_]Id{ 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    try std.testing.expectError(error.ArityTooHigh, def.addClause(&p9, 0));
+    try std.testing.expectError(error.ArityTooHigh, def.addClause(&p9, 0, null));
 }
 
 test "register - TooManyClauses propagates from addClause" {

@@ -29,7 +29,7 @@ test "precompileUserFns — clause gardée exclue de fn_defs (soundness)" {
         const key_sym = try store.interner.intern("f_unguarded");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        try fd.addClause(&.{pat}, body);
+        try fd.addClause(&.{pat}, body, null);
         try engine.fns.put(alloc, key, fd);
 
         var mf = mir.MirFunction.initWithStore(alloc, &store);
@@ -50,7 +50,7 @@ test "precompileUserFns — clause gardée exclue de fn_defs (soundness)" {
         const key_sym = try store.interner.intern("f_guarded");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        try fd.addClause(&.{pat}, body);
+        try fd.addClause(&.{pat}, body, null);
         fd.setLastGuard(guard);
         try engine.fns.put(alloc, key, fd);
 
@@ -82,8 +82,8 @@ test "precompileUserFns — multi-clause sans clause generale compilee avec repl
     const key_sym = try store.interner.intern("f_multi");
     const key = store.interner.resolve(key_sym);
     var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try fd.addClause(&.{try store.int(0)}, try store.int(0));
-    try fd.addClause(&.{try store.int(1)}, try store.int(1));
+    try fd.addClause(&.{try store.int(0)}, try store.int(0), null);
+    try fd.addClause(&.{try store.int(1)}, try store.int(1), null);
     try engine.fns.put(alloc, key, fd);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
@@ -107,8 +107,8 @@ test "precompileUserFns — multi-clause entier + clause generale compilee" {
     const key_sym = try store.interner.intern("f_eq");
     const key = store.interner.resolve(key_sym);
     var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try fd.addClause(&.{try store.int(0)}, try store.int(1));
-    try fd.addClause(&.{try store.sym("n")}, try store.int(2));
+    try fd.addClause(&.{try store.int(0)}, try store.int(1), null);
+    try fd.addClause(&.{try store.sym("n")}, try store.int(2), null);
     try engine.fns.put(alloc, key, fd);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
@@ -132,7 +132,7 @@ test "precompileUserFns — motif constructeur exclu de fn_defs" {
     const key_sym = try store.interner.intern("f_pattern");
     const key = store.interner.resolve(key_sym);
     var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try fd.addClause(&.{lit_pat}, try store.int(1));
+    try fd.addClause(&.{lit_pat}, try store.int(1), null);
     try engine.fns.put(alloc, key, fd);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
@@ -156,9 +156,9 @@ test "precompileUserFns — multi-clause avec garde compilee (gardes + motifs co
     const key = store.interner.resolve(key_sym);
 
     var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try fd.addClause(&.{try store.int(0)}, try store.int(10));
+    try fd.addClause(&.{try store.int(0)}, try store.int(10), null);
     fd.setLastGuard(try store.boolean(true));
-    try fd.addClause(&.{try store.int(1)}, try store.int(20));
+    try fd.addClause(&.{try store.int(1)}, try store.int(20), null);
     try engine.fns.put(alloc, key, fd);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
@@ -187,18 +187,18 @@ test "evalFunction — gardes vraies et fausses (interpréteur)" {
     const true_sym = try store.interner.intern("f_guard_true");
     const true_name = store.interner.resolve(true_sym);
     var true_fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try true_fd.addClause(&.{try store.sym("n")}, try store.int(10));
+    try true_fd.addClause(&.{try store.sym("n")}, try store.int(10), null);
     true_fd.setLastGuard(try store.boolean(true));
-    try true_fd.addClause(&.{try store.sym("n")}, try store.int(20));
+    try true_fd.addClause(&.{try store.sym("n")}, try store.int(20), null);
     try engine.fns.put(alloc, true_name, true_fd);
 
     // Garde fausse : la deuxième clause doit être sélectionnée.
     const false_sym = try store.interner.intern("f_guard_false");
     const false_name = store.interner.resolve(false_sym);
     var false_fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try false_fd.addClause(&.{try store.sym("n")}, try store.int(10));
+    try false_fd.addClause(&.{try store.sym("n")}, try store.int(10), null);
     false_fd.setLastGuard(try store.boolean(false));
-    try false_fd.addClause(&.{try store.sym("n")}, try store.int(20));
+    try false_fd.addClause(&.{try store.sym("n")}, try store.int(20), null);
     try engine.fns.put(alloc, false_name, false_fd);
 
     // Les fonctions gardées sont précompilées (garde combinée aux motifs).
