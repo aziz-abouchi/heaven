@@ -55,6 +55,10 @@ fn formatInto(
     const node = store.get(id);
     const w = buf.writer(allocator);
     switch (node.tag) {
+        .hole => {
+            try writer.print("_", .{});
+            return;
+        }
         .lit => {
             const v = store.getLit(node.aux);
             switch (v) {
