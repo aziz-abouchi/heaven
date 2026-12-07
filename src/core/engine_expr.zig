@@ -120,6 +120,7 @@ pub const FunctionClause = struct {
     num_patterns: u8,
     guard: ?Id = null,
     body: expr.Id,
+    return_type: ?Id = null,
 };
 
 const PatternBinding = struct {
@@ -151,7 +152,12 @@ pub const FunctionDef = struct {
     pub fn addClause(self: *FunctionDef, patterns: []const Id, body: Id) AddClauseError!void {
         if (self.num_clauses >= 64) return error.TooManyClauses;
         if (patterns.len > 8) return error.ArityTooHigh;
-        var clause = FunctionClause{ .patterns = undefined, .num_patterns = @intCast(patterns.len), .body = body };
+        var clause = FunctionClause{
+            .patterns = undefined,
+            .num_patterns = @intCast(patterns.len),
+            .body = body,
+            .return_type = null,
+        };
         @memcpy(clause.patterns[0..clause.num_patterns], patterns);
         self.clauses[self.num_clauses] = clause;
         self.num_clauses += 1;
