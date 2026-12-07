@@ -1,11 +1,11 @@
 # Vérifie qu'un paramètre nommé est accessible dans une garde
 
 even 0 = true
-even n = false, if n < 0
+even n | n < 0 = false
 even n = odd (n - 1)
 
 odd 0 = false
-odd n = true, if n < 0
+odd n | n < 0 = true
 odd n = even (n - 1)
 
 check even 0 = true
