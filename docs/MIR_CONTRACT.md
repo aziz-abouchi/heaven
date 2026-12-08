@@ -59,6 +59,13 @@ Deux résolutions, dans cet ordre :
    équations, interprète only. **Un backend doit rejeter
    (error explicite — jamais de repli silencieux).**
 
+## 6bis. Closures échappantes : `fn_ref` / `call_indirect` (C1, 2026-12-08)
+
+- `fn_ref dest, name` : `dest` = INDICE de `name` dans `ftab` (fonctions référencées, triées par symbole, sans doublon ; `MirFunction.collectFtab`). Même valeur dans run-mir, QBE (`data $__ftab`) et WASM (`table`/`elem`). `name` absent de `fn_defs` ⇒ rejet explicite (`UnsupportedCall`), comme `call_user`.
+- `call_indirect dest, callee, args` : appelle `ftab[callee](args…)` ; `args[0]` = bloc de closure. `ftab` ne contient que des trampolines `__clo_<F>(env, p…)` qui lisent les captures puis appellent `F(p…, caps…)`.
+- Closure = bloc tas `[fidx, arité, ncaps, caps…]` (mots de 8 octets). La lowering émet une garde d'arité avant chaque appel indirect : arité différente ⇒ `@abort` (QBE abort, run-mir `Aborted`, WASM trap).
+- Limites : appliquer une valeur non-fonction est un comportement non défini (échec bruyant en pratique) ; une closure comme résultat FINAL du programme est rejetée (`UnsupportedExpr`) ; une closure ne peut pas en capturer une autre (rejet, v0).
+
 ## 7. Divergences interprète → WASM (acceptées, documentées)
 | Comportement | Interprète | WASM |
 |---|---|---|

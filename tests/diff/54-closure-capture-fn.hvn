@@ -1,0 +1,5 @@
+-- C1 : 54-closure-capture-fn
+apply_twice f x = (f (f x))
+twice_with f n = (apply_twice (lambda x (f x n)) 1)
+add a b = (+ a b)
+(twice_with add 10)

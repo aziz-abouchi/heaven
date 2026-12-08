@@ -59,6 +59,9 @@ pub fn compileRoot(
     defer locals.deinit();
     var cur_entry = entry;
     const result = try mf.compileExpr(store, body, &cur_entry, locals);
+    // Une closure comme resultat FINAL n'est pas une valeur imprimable (on afficherait une
+    // adresse) : rejet explicite, jamais de valeur inventee.
+    for (mf.clos_vals.items) |cv| if (cv == result) return error.UnsupportedExpr;
     // bloc ACTIF (cur_entry) : apres un `if` racine, la valeur sort du bloc de fusion.
     if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
         mf.blocks.items[cur_entry].terminator = .{ .ret = result };

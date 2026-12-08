@@ -1,0 +1,4 @@
+-- C1 : 53-closure-compose
+compose f g x = (f (g x))
+inc x = (+ x 1)
+let k = 5 in (compose inc (lambda y (* y k)) 3)

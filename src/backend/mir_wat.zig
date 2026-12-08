@@ -33,7 +33,7 @@ fn layoutStrings(allocator: std.mem.Allocator, root: *const MirFunction) !StrLay
 }
 
 /// Contexte d'emission partage par emitBody/emitInstr.
-const Ctx = struct { str_addrs: []const u32, store: @FieldType(MirFunction, "store") };
+const Ctx = struct { str_addrs: []const u32, store: @FieldType(MirFunction, "store"), ftab: []const u32 = &.{} };
 
 /// Émet le module WAT complet : globals (union des load/store),
 /// une fonction WASM par fn_def, et $main exporté → i64.
@@ -59,9 +59,22 @@ pub fn emitWatLoop(
     // pas a 8 : sinon un noeud ICons serait pris pour un constructeur nul.
     const lay = try layoutStrings(allocator, root);
     defer allocator.free(lay.addrs);
-    const ctx = Ctx{ .str_addrs = lay.addrs, .store = root.store };
+    const ftab = try @constCast(root).collectFtab(allocator);
+    defer allocator.free(ftab);
+    const ctx = Ctx{ .str_addrs = lay.addrs, .store = root.store, .ftab = ftab };
     const pages: u32 = @max(1, (lay.heap_start + 65535) / 65536);
     try w.print("(module\n(memory (export \"memory\") {d})\n(global $heap_ptr (mut i32) (i32.const {d}))\n", .{ pages, lay.heap_start });
+    // C1 : types de signature (n params i64 -> i64) pour call_indirect, n = 1..8 (env + params).
+    const indirect = ftab.len > 0 or root.usesIndirect();
+    if (indirect) {
+        var k: usize = 1;
+        while (k <= 8) : (k += 1) {
+            try w.print("(type $sig{d} (func", .{k});
+            var j: usize = 0;
+            while (j < k) : (j += 1) try w.writeAll(" (param i64)");
+            try w.writeAll(" (result i64)))\n");
+        }
+    }
     // Chaines litterales : segments de donnees (NUL final implicite : memoire a 0).
     for (root.str_pool.items, 0..) |bytes, i| {
         try w.print("(data (i32.const {d}) \"", .{lay.addrs[i]});
@@ -251,6 +264,16 @@ pub fn emitWatLoop(
         try w.writeAll(")\n");
     }
 
+    // C1 : table de fonctions (indice = position dans ftab, tri par symbole).
+    if (indirect) {
+        try w.print("(table $ftab {d} funcref)\n", .{@max(ftab.len, 1)});
+        if (ftab.len > 0) {
+            try w.writeAll("(elem (i32.const 0)");
+            for (ftab) |sym| try w.print(" $f{d}", .{sym});
+            try w.writeAll(")\n");
+        }
+    }
+
     if (loop_count <= 1) {
         // Wrapper simple : $main est le corps du root, inchange.
         try w.writeAll("(func $main (export \"main\") (result i64)\n");
@@ -400,6 +423,19 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
                 }
                 try w.writeAll("))\n");
             }
+        },
+        .fn_ref => |c| {
+            if (!fdefs.contains(c.name)) return error.UnsupportedCall;
+            const idx = std.mem.indexOfScalar(u32, ctx.ftab, c.name) orelse return error.UnsupportedCall;
+            try w.print("(local.set $r{d} (i64.const {d}))\n", .{ c.dest, idx });
+        },
+        .call_indirect => |c| {
+            // Appel via la table. Un indice hors table ou une signature differente TRAPPE (WASM) :
+            // echec bruyant, jamais un saut arbitraire.
+            if (c.args.len < 1 or c.args.len > 8) return error.UnsupportedCall;
+            try w.print("(local.set $r{d} (call_indirect (type $sig{d})", .{ c.dest, c.args.len });
+            for (c.args) |arg| try w.print(" (local.get $r{d})", .{arg});
+            try w.print(" (i32.wrap_i64 (local.get $r{d}))))\n", .{c.callee});
         },
         .extern_call => |c| {
             // strcmp est fourni en WAT ($__strcmp). Les autres externs

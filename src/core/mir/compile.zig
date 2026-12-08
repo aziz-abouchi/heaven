@@ -381,6 +381,109 @@ fn bindClosure(
     return marker;
 }
 
+/// Trampoline `__clo_<F>(env, p1..pn)` : lit les ncaps captures dans le bloc de closure `env`
+/// (offset 24 + 8*i) puis appelle `F(p1..pn, caps...)`. Convention uniforme des closures
+/// echappantes : la table `ftab` ne contient que des trampolines (premier argument = env).
+fn ensureTrampoline(root: *MirFunction, store: *Store, target: Sym, nparams: usize, ncaps: usize) MirError!Sym {
+    var nbuf: [160]u8 = undefined;
+    const tname = std.fmt.bufPrint(&nbuf, "__clo_{s}", .{store.interner.resolve(target)}) catch return error.UnsupportedExpr;
+    const tsym = try store.interner.intern(tname);
+    if (root.fn_defs.contains(tsym)) return tsym;
+    for (root.pending.items) |pd| if (pd.sym == tsym) return tsym;
+    if (nparams + 1 > 8) return error.UnsupportedExpr;
+
+    var fn_mir = MirFunction.init(root.allocator);
+    fn_mir.store = store;
+    fn_mir.engine = root.engine;
+    fn_mir.lift_root = root;
+    errdefer fn_mir.deinit();
+    const names = try root.allocator.alloc(Sym, nparams + 1);
+    errdefer root.allocator.free(names);
+    const regs = try root.allocator.alloc(Reg, nparams + 1);
+    errdefer root.allocator.free(regs);
+    for (0..nparams + 1) |i| {
+        regs[i] = fn_mir.newReg();
+        var pb: [16]u8 = undefined;
+        names[i] = try store.interner.intern(std.fmt.bufPrint(&pb, "__t{d}", .{i}) catch unreachable);
+    }
+    const blk = try fn_mir.newBlock();
+    const cargs = try root.allocator.alloc(Reg, nparams + ncaps);
+    errdefer root.allocator.free(cargs);
+    for (0..nparams) |i| cargs[i] = regs[i + 1];
+    for (0..ncaps) |i| {
+        const d = fn_mir.newReg();
+        try fn_mir.blocks.items[blk].instrs.append(root.allocator, .{ .load_at = .{ .dest = d, .base = regs[0], .offset = @intCast(24 + 8 * i) } });
+        cargs[nparams + i] = d;
+    }
+    const res = fn_mir.newReg();
+    try fn_mir.blocks.items[blk].instrs.append(root.allocator, .{ .call_user = .{ .dest = res, .name = target, .args = cargs } });
+    fn_mir.blocks.items[blk].terminator = .{ .ret = res };
+    try root.pending.append(root.allocator, .{ .sym = tsym, .def = .{ .fn_mir = fn_mir, .param_names = names, .param_regs = regs } });
+    return tsym;
+}
+
+/// Closure echappante : bloc tas `[fidx, arite, ncaps, cap0, ...]` (mots de 8 octets).
+/// `fidx` = indice du trampoline de `fn_sym` dans `ftab` (meme valeur dans les 4 moteurs).
+fn materializeClosure(self: *MirFunction, store: *Store, fn_sym: Sym, caps: []const Reg, nparams: usize, target_block: *BlockId) MirError!Reg {
+    const root: *MirFunction = self.lift_root orelse if (self.is_root) self else return error.UnsupportedExpr;
+    const tramp = try ensureTrampoline(root, store, fn_sym, nparams, caps.len);
+    const clo = self.newReg();
+    const idx = self.newReg();
+    const ar = self.newReg();
+    const nc = self.newReg();
+    const b = target_block.*;
+    const ins = &self.blocks.items[b].instrs;
+    try ins.append(self.allocator, .{ .alloc = .{ .dest = clo, .size = @intCast(24 + 8 * caps.len) } });
+    try ins.append(self.allocator, .{ .fn_ref = .{ .dest = idx, .name = tramp } });
+    try ins.append(self.allocator, .{ .const_int = .{ .dest = ar, .value = @intCast(nparams) } });
+    try ins.append(self.allocator, .{ .const_int = .{ .dest = nc, .value = @intCast(caps.len) } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = 0, .src = idx } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = 8, .src = ar } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = 16, .src = nc } });
+    for (caps, 0..) |c, i| {
+        try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = @intCast(24 + 8 * i), .src = c } });
+    }
+    try self.clos_vals.append(self.allocator, clo);
+    return clo;
+}
+
+/// Garde d'arite avant un appel indirect : si arite(closure) != n => `@abort` (echec bruyant,
+/// jamais d'appel mal forme). Continue dans un nouveau bloc.
+fn emitArityGuard(self: *MirFunction, store: *Store, clo: Reg, n: usize, target_block: *BlockId) MirError!void {
+    const ar = self.newReg();
+    const nr = self.newReg();
+    const eq = self.newReg();
+    const cur = target_block.*;
+    try self.blocks.items[cur].instrs.append(self.allocator, .{ .load_at = .{ .dest = ar, .base = clo, .offset = 8 } });
+    try self.blocks.items[cur].instrs.append(self.allocator, .{ .const_int = .{ .dest = nr, .value = @intCast(n) } });
+    try self.blocks.items[cur].instrs.append(self.allocator, .{ .cmp_eq = .{ .dest = eq, .lhs = ar, .rhs = nr } });
+    const ok = try self.newBlock();
+    const bad = try self.newBlock();
+    const ab = try emitExternCall(self, store, "@abort", &.{}, bad);
+    self.blocks.items[bad].terminator = .{ .ret = ab };
+    self.blocks.items[cur].terminator = .{ .branch = .{ .cond = eq, .then_block = ok, .else_block = bad } };
+    target_block.* = ok;
+}
+
+/// Appel d'une valeur-fonction (parametre, capture, resultat) : garde d'arite puis
+/// `call_indirect ftab[closure.fidx](closure, args...)`.
+fn compileIndirectCall(self: *MirFunction, store: *Store, clo: Reg, args: []const Id, target_block: *BlockId, locals: std.AutoHashMap(u32, Reg)) MirError!Reg {
+    if (args.len + 1 > 8) return error.UnsupportedExpr;
+    var regs = std.ArrayListUnmanaged(Reg){};
+    defer regs.deinit(self.allocator);
+    try regs.append(self.allocator, clo);
+    for (args) |a| try regs.append(self.allocator, try self.compileExpr(store, a, target_block, locals));
+    try emitArityGuard(self, store, clo, args.len, target_block);
+    const fidx = self.newReg();
+    const dest = self.newReg();
+    const slice = try self.allocator.dupe(Reg, regs.items);
+    errdefer self.allocator.free(slice);
+    const ins = &self.blocks.items[target_block.*].instrs;
+    try ins.append(self.allocator, .{ .load_at = .{ .dest = fidx, .base = clo, .offset = 0 } });
+    try ins.append(self.allocator, .{ .call_indirect = .{ .dest = dest, .callee = fidx, .args = slice } });
+    return dest;
+}
+
 pub fn compileLambda(self: *MirFunction, store: *Store, lambda_id: Reg) !FnDef {
     // Déplier les lambdas pour récupérer la liste des paramètres et le corps final
     var params = std.ArrayListUnmanaged(u32){};
@@ -494,11 +597,19 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 }
             }
             if (locals.get(sym)) |reg| {
-                // Un nom de closure n'est pas une valeur (v0 : pas de closure echappante).
-                if (self.findClos(reg) != null) return error.UnsupportedExpr;
+                // C1 : une closure utilisee comme VALEUR (argument, retour) est materialisee en bloc tas.
+                if (self.findClos(reg)) |ci| return try materializeClosure(self, store, ci.fn_sym, ci.caps, ci.nparams, target_block);
                 return reg;
             }
             if (try self.captureSym(sym)) |reg| return reg;
+            // C1 : fonction top-level utilisee comme valeur => closure a 0 capture.
+            if (self.engine) |eng| {
+                if (eng.fns.get(name)) |fd| {
+                    if (fd.ctor_arity == null and fd.num_clauses > 0) {
+                        return try materializeClosure(self, store, sym, &.{}, fd.clauses[0].num_patterns, target_block);
+                    }
+                }
+            }
             const dest = self.newReg();
             try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .load = .{ .dest = dest, .sym = sym } });
             return dest;
@@ -606,7 +717,8 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             if (std.mem.eql(u8, op_name, "is_str")) return error.UnsupportedExpr;
             // Appel d'une closure statique liee localement : call_user vers la fonction lifted,
             // captures passees en arguments supplementaires (copie i64).
-            if (locals.get(op_sym)) |creg| {
+            if (locals.get(op_sym) orelse try self.captureSym(op_sym)) |creg| {
+                if (self.findClos(creg) == null) return try compileIndirectCall(self, store, creg, args, target_block, locals);
                 if (self.findClos(creg)) |ci| {
                     if (args.len != ci.nparams) return error.UnsupportedExpr;
                     var cargs = std.ArrayListUnmanaged(Id){};
@@ -645,6 +757,12 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                         const arg_node = store.get(arg_id);
                         tracePrint("[MIR]   arg[{d}] tag={s}\n", .{ i, @tagName(arg_node.tag) });
                     }
+                }
+                // C1 : `(lambda x corps)` en position valeur (argument, resultat) => closure echappante.
+                if (asLambda(store, id)) |lam| {
+                    const m = try bindClosure(self, store, lam, target_block.*, locals);
+                    const ci = self.findClos(m).?;
+                    return try materializeClosure(self, store, ci.fn_sym, ci.caps, ci.nparams, target_block);
                 }
                 // lambda(param, corps, valeur) = lowering du `let` infix top-level.
                 // Beta-reduction correcte : lier le parametre AVANT de compiler le corps
@@ -1116,6 +1234,15 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return dest;
             }
             if (platform.getenv("HEAVEN_DEBUG") != null) tracePrint("[MIR] UnsupportedExpr call op={s} argc={d}\n", .{ op_name, args.len });
+            return error.UnsupportedExpr;
+        },
+        .lambda => {
+            // C1 : lambda en position valeur (corps de fonction, argument) => closure echappante.
+            if (asLambda(store, id)) |lam| {
+                const m = try bindClosure(self, store, lam, target_block.*, locals);
+                const ci = self.findClos(m).?;
+                return try materializeClosure(self, store, ci.fn_sym, ci.caps, ci.nparams, target_block);
+            }
             return error.UnsupportedExpr;
         },
         else => {

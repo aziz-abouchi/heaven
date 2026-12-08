@@ -38,6 +38,10 @@ fn collectUnresolvedFrom(
                         try out.put(c.name, {});
                     }
                 },
+                // C1 : une reference de fonction vers une fonction absente est rejetee comme un appel.
+                .fn_ref => |c| {
+                    if (!defs.contains(c.name)) try out.put(c.name, {});
+                },
                 else => {},
             }
         }
@@ -52,6 +56,9 @@ fn collectUnresolvedCalls(root: *const MirFunction, out: *std.AutoHashMap(u32, v
         try collectUnresolvedFrom(&def.fn_mir, defs, out);
     }
 }
+
+/// C1 : table des fonctions referencees (indices de `fn_ref`), posee par emitQbeLoop pour emitInstr.
+threadlocal var qbe_ftab: []const u32 = &.{};
 
 pub fn emitQbe(allocator: std.mem.Allocator, root: *const MirFunction) ![]u8 {
     return emitQbeLoop(allocator, root, 1);
@@ -72,6 +79,11 @@ pub fn emitQbeLoop(
     // jamais silencieusement transforme en .ssa que QBE refusera
     // avec un message obscur.
     try checkCallUsers(root);
+
+    const ftab = try @constCast(root).collectFtab(allocator);
+    defer allocator.free(ftab);
+    qbe_ftab = ftab;
+    defer qbe_ftab = &.{};
 
     var buf: std.ArrayList(u8) = .empty;
     errdefer buf.deinit(allocator);
@@ -133,6 +145,14 @@ pub fn emitQbeLoop(
 
         try emitBody(w, &def.fn_mir, def.param_regs, sym);
         try w.writeAll("}\n");
+    }
+
+    // C1 : table de fonctions (appel indirect). Indice = position dans ftab (tri par symbole).
+    if (ftab.len > 0 or root.usesIndirect()) {
+        try w.writeAll("data $__ftab = { ");
+        if (ftab.len == 0) try w.writeAll("l 0");
+        for (ftab, 0..) |sym, i| try w.print("{s}l $f{d}", .{ if (i > 0) ", " else "", sym });
+        try w.writeAll(" }\n");
     }
 
     const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
@@ -689,6 +709,23 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
                 try w.print("{s}l %r{d}", .{ if (i > 0) ", " else "", arg });
             }
             try w.writeAll(")\n");
+        },
+        .fn_ref => |c| {
+            const idx = std.mem.indexOfScalar(u32, qbe_ftab, c.name) orelse return error.UnsupportedCall;
+            try w.print("    %r{d} =l copy {d}\n", .{ c.dest, idx });
+        },
+        .call_indirect => |c| {
+            // ftab[callee] : l'indice vient toujours d'un fn_ref (closure construite par la lowering,
+            // arite verifiee avant l'appel) ; il n'est donc jamais hors table.
+            try w.print("    %t{d} =l shl %r{d}, 3\n", .{ tmp.*, c.callee });
+            try w.print("    %t{d} =l add $__ftab, %t{d}\n", .{ tmp.* + 1, tmp.* });
+            try w.print("    %t{d} =l loadl %t{d}\n", .{ tmp.* + 2, tmp.* + 1 });
+            try w.print("    %r{d} =l call %t{d}(", .{ c.dest, tmp.* + 2 });
+            for (c.args, 0..) |arg, i| {
+                try w.print("{s}l %r{d}", .{ if (i > 0) ", " else "", arg });
+            }
+            try w.writeAll(")\n");
+            tmp.* += 3;
         },
         .extern_call => |c| {
             const st = store orelse return error.NoStoreForExternCall;

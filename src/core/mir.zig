@@ -78,6 +78,9 @@ pub const MirFunction = struct {
     lam_count: u32 = 0,
     capture: ?*CaptureCtx = null,
     clos: std.ArrayListUnmanaged(ClosInfo) = .{},
+    /// C1 : registres contenant un bloc de closure materialise (pour rejeter une closure comme
+    /// resultat final du programme : on imprimerait une adresse, pas une valeur).
+    clos_vals: std.ArrayListUnmanaged(Reg) = .{},
     /// Lambdas lifted en attente : versees dans fn_defs a des points sur (flushLifted),
     /// car une ecriture dans fn_defs invaliderait les getPtr tenus par precompileUserFns.
     pending: std.ArrayListUnmanaged(struct { sym: Sym, def: FnDef }) = .{},
@@ -511,6 +514,7 @@ pub const MirFunction = struct {
                     .phi => |ph| self.allocator.free(ph.incoming),
                     .call_user => |c| self.allocator.free(c.args),
                     .extern_call => |c| self.allocator.free(c.args),
+                    .call_indirect => |c| self.allocator.free(c.args),
                     else => {},
                 }
             }
@@ -534,6 +538,7 @@ pub const MirFunction = struct {
 
         for (self.clos.items) |c| self.allocator.free(c.caps);
         self.clos.deinit(self.allocator);
+        self.clos_vals.deinit(self.allocator);
         for (self.pending.items) |*p| {
             p.def.fn_mir.deinit();
             self.allocator.free(p.def.param_names);
@@ -932,6 +937,54 @@ pub const MirFunction = struct {
 
     /// Retire de fn_defs, jusqu'au point fixe, toute fonction qui appelle
     /// une fonction absente de fn_defs.
+    /// C1 : table globale des fonctions referencees comme valeurs (`fn_ref`), triee par
+    /// symbole et sans doublon. L'INDICE dans cette table est la valeur d'une reference de
+    /// fonction : identique dans run-mir, QBE et WASM (meme Store, meme ordre). L'appelant libere.
+    pub fn collectFtab(self: *MirFunction, allocator: std.mem.Allocator) ![]u32 {
+        var list = std.ArrayListUnmanaged(u32){};
+        errdefer list.deinit(allocator);
+        try self.collectFnRefs(&list, allocator);
+        std.mem.sort(u32, list.items, {}, std.sort.asc(u32));
+        var w: usize = 0;
+        for (list.items, 0..) |v, i| {
+            if (i == 0 or v != list.items[w - 1]) {
+                list.items[w] = v;
+                w += 1;
+            }
+        }
+        list.shrinkRetainingCapacity(w);
+        return list.toOwnedSlice(allocator);
+    }
+
+    /// C1 : vrai si une fonction (racine ou fn_defs) contient fn_ref ou call_indirect. Les
+    /// backends emettent alors la table `ftab` meme vide (symbole `$__ftab` / `(table ...)`).
+    pub fn usesIndirect(self: *const MirFunction) bool {
+        for (self.blocks.items) |blk| {
+            for (blk.instrs.items) |inst| {
+                switch (inst) {
+                    .fn_ref, .call_indirect => return true,
+                    else => {},
+                }
+            }
+        }
+        var it = self.fn_defs.valueIterator();
+        while (it.next()) |d| if (d.fn_mir.usesIndirect()) return true;
+        return false;
+    }
+
+    fn collectFnRefs(self: *MirFunction, list: *std.ArrayListUnmanaged(u32), allocator: std.mem.Allocator) !void {
+        for (self.blocks.items) |blk| {
+            for (blk.instrs.items) |inst| {
+                switch (inst) {
+                    .fn_ref => |c| try list.append(allocator, c.name),
+                    else => {},
+                }
+            }
+        }
+        var it = self.fn_defs.iterator();
+        while (it.next()) |e| try e.value_ptr.fn_mir.collectFnRefs(list, allocator);
+    }
+
     pub fn pruneOrphanCallers(self: *MirFunction) !void {
         var doomed: std.ArrayListUnmanaged(Sym) = .{};
         defer doomed.deinit(self.allocator);
@@ -944,6 +997,11 @@ pub const MirFunction = struct {
                     for (blk.instrs.items) |inst| {
                         switch (inst) {
                             .call_user => |c| {
+                                if (!self.fn_defs.contains(c.name)) orphan = true;
+                            },
+                            // C1 : une fonction referencee comme valeur doit exister (sinon l'indice
+                            // de table pointerait dans le vide) : meme regle que call_user.
+                            .fn_ref => |c| {
                                 if (!self.fn_defs.contains(c.name)) orphan = true;
                             },
                             else => {},
@@ -1073,6 +1131,8 @@ pub const MirFunction = struct {
                         self.values.items[a.dest] = if (self.values.items[a.lhs] == self.values.items[a.rhs]) 1 else 0;
                     },
                     .extern_call => {},
+                    // C1 : l'evaluateur historique ne sait pas les executer (run-mir le fait).
+                    .fn_ref, .call_indirect => return error.InvalidInstruction,
                     .load => |ld| {
                         const val = global_vars.get(ld.sym) orelse return error.UndefinedVariable;
                         if (ld.dest >= self.values.items.len) try self.values.resize(self.allocator, ld.dest + 1);
@@ -1205,6 +1265,11 @@ pub const MirFunction = struct {
                         const new_args = try self.allocator.alloc(Reg, c.args.len);
                         @memcpy(new_args, c.args);
                         new_inst.extern_call.args = new_args;
+                    },
+                    .call_indirect => |c| {
+                        const new_args = try self.allocator.alloc(Reg, c.args.len);
+                        @memcpy(new_args, c.args);
+                        new_inst.call_indirect.args = new_args;
                     },
                     .phi => |ph| {
                         const new_inc = try self.allocator.alloc(PhiEntry, ph.incoming.len);

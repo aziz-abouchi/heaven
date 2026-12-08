@@ -56,6 +56,12 @@ pub const Instr = union(enum) {
     store_at: struct { base: Reg, offset: u32, src: Reg },
     call_user: struct { dest: Reg, name: u32, args: []const Reg },
     extern_call: struct { dest: Reg, name: u32, args: []const Reg },
+    // C1 (closures echappantes, docs/DESIGN_CLOSURES_THUNKS.md) : `fn_ref` charge l'INDICE de la
+    // fonction `name` dans la table globale `ftab` (fonctions referencees, triees par symbole ;
+    // meme valeur dans les 4 moteurs). `call_indirect` appelle ftab[callee](args...) ; args[0] est
+    // l'environnement (bloc de closure). Fonction absente de fn_defs => rejet explicite (backends).
+    fn_ref: struct { dest: Reg, name: u32 },
+    call_indirect: struct { dest: Reg, callee: Reg, args: []const Reg },
 };
 
 pub const BasicBlock = struct {
@@ -123,6 +129,12 @@ pub fn shiftInstr(allocator: std.mem.Allocator, inst: Instr, reg_off: u32, block
             const args = try allocator.alloc(Reg, c.args.len);
             for (c.args, 0..) |arg, i| args[i] = arg + reg_off;
             break :blk .{ .call_user = .{ .dest = c.dest + reg_off, .name = c.name, .args = args } };
+        },
+        .fn_ref => |c| .{ .fn_ref = .{ .dest = c.dest + reg_off, .name = c.name } },
+        .call_indirect => |c| blk: {
+            const args = try allocator.alloc(Reg, c.args.len);
+            for (c.args, 0..) |arg, i| args[i] = arg + reg_off;
+            break :blk .{ .call_indirect = .{ .dest = c.dest + reg_off, .callee = c.callee + reg_off, .args = args } };
         },
         .extern_call => |c| blk: {
             const args = try allocator.alloc(Reg, c.args.len);

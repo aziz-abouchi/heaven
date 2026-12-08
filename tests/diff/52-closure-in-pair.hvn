@@ -1,0 +1,3 @@
+-- C1 : 52-closure-in-pair
+inc x = (+ x 1)
+let g = (fst (pair inc 0)) in (g 41)

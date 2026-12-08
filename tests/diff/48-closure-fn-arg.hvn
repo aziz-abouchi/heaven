@@ -1,0 +1,4 @@
+-- C1 : 48-closure-fn-arg
+inc x = (+ x 1)
+apply_twice f x = (f (f x))
+(apply_twice inc 5)

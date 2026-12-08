@@ -79,6 +79,8 @@ pub const Machine = struct {
     chunks: std.ArrayListUnmanaged([]i64) = .{},
     cur: usize = 0,
     top: usize = 0,
+    /// C1 : table des fonctions referencees (cf. MirFunction.collectFtab).
+    ftab: []u32 = &.{},
 
     pub fn init(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) !Machine {
         var m = Machine{
@@ -91,6 +93,7 @@ pub const Machine = struct {
             .max_frame_bytes = opts.max_frame_bytes,
         };
         errdefer m.deinit();
+        m.ftab = try root.collectFtab(gpa);
         // heaven_argv : tableau de char*, comme le $main genere.
         if (root.store) |st| {
             if (st.interner.lookup("heaven_argv")) |sym| {
@@ -110,6 +113,7 @@ pub const Machine = struct {
     }
 
     pub fn deinit(self: *Machine) void {
+        if (self.ftab.len > 0) self.gpa.free(self.ftab);
         self.frames.deinit(self.gpa);
         self.globals.deinit();
         self.reg_count.deinit();
@@ -143,6 +147,11 @@ pub const Machine = struct {
                     },
                     .extern_call => |c| {
                         mx = @max(mx, c.dest);
+                        for (c.args) |r| mx = @max(mx, r);
+                    },
+                    .fn_ref => |c| mx = @max(mx, c.dest),
+                    .call_indirect => |c| {
+                        mx = @max(mx, @max(c.dest, c.callee));
                         for (c.args) |r| mx = @max(mx, r);
                     },
                     .jump, .branch, .ret => {},
@@ -423,8 +432,27 @@ pub const Machine = struct {
                         for (c.args, 0..) |reg, i| buf[i] = r[reg];
                         r[c.dest] = try self.externCall(st.interner.resolve(c.name), buf[0..c.args.len]);
                     },
-                    .call_user => |c| {
-                        const def = self.root.fn_defs.getPtr(c.name) orelse return error.UndefinedFunction;
+                    .fn_ref => |c| {
+                        const idx = std.mem.indexOfScalar(u32, self.ftab, c.name) orelse return error.UndefinedFunction;
+                        r[c.dest] = @intCast(idx);
+                    },
+                    .call_user, .call_indirect => {
+                        const c = switch (inst) {
+                            inline .call_user, .call_indirect => |x| .{ .dest = x.dest, .args = x.args },
+                            else => unreachable,
+                        };
+                        // call_indirect : le callee est un indice de ftab ; un indice hors table est
+                        // une erreur bruyante (jamais un saut dans le vide).
+                        const target: u32 = switch (inst) {
+                            .call_user => |cu| cu.name,
+                            .call_indirect => |ci| blk: {
+                                const idx = r[ci.callee];
+                                if (idx < 0 or idx >= @as(i64, @intCast(self.ftab.len))) return error.UndefinedFunction;
+                                break :blk self.ftab[@intCast(idx)];
+                            },
+                            else => unreachable,
+                        };
+                        const def = self.root.fn_defs.getPtr(target) orelse return error.UndefinedFunction;
                         if (def.param_regs.len != c.args.len) return error.BadArity;
                         var buf: [16]i64 = undefined;
                         if (c.args.len > buf.len) return error.BadArity;

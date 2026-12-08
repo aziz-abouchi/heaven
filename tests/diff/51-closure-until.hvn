@@ -1,0 +1,5 @@
+-- C1 : 51-closure-until
+until p f x = if (p x) x (until p f (f x))
+dbl x = (* x 2)
+big x = (< 100 x)
+(until big dbl 1)

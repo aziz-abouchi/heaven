@@ -1,6 +1,6 @@
 # Design — closures échappantes et thunks (`delay`/`force`) en MIR
 
-Statut : **proposition** (2026-12-03), aucun code. Suite de A2a v0 (closures statiques, PARTIEL).
+Statut : **C1 implémentée** (2026-12-08, closures échappantes, 4 moteurs) ; C2 (thunks) et C3 restent à faire. Proposition initiale du 2026-12-03. Suite de A2a v0 (closures statiques, PARTIEL).
 Règle d'architecture inchangée : MIR reste l'unique chemin d'exécution ; pas d'évaluateur parallèle.
 Règle de soundness : jamais de valeur inventée — non supporté → rejet explicite ou échec bruyant.
 
