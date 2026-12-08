@@ -136,8 +136,13 @@ pub const CoreLowerer = struct {
             },
             .fn_decl => |fd| {
                 const body_id = try self.lowerExpr(fd.body);
-                const fn_val = if (fd.params.len > 0)
-                    try self.store.lambda(fd.params, body_id)
+                const param_names = try self.allocator.alloc([]const u8, fd.params.len);
+                defer self.allocator.free(param_names);
+                for (fd.params, 0..) |param, i| {
+                    param_names[i] = param.name;
+                }
+                const fn_val = if (param_names.len > 0)
+                    try self.store.lambda(param_names, body_id)
                 else
                     body_id;
                 return try self.store.bind(fd.name, fn_val);

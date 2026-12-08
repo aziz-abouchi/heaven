@@ -127,7 +127,7 @@ test "syntax HIR — fonction avec type de retour" {
         .fn_decl => |function| {
             try testing.expectEqualStrings("zero", function.name);
             try testing.expectEqual(@as(usize, 1), function.params.len);
-            try testing.expectEqualStrings("n", function.params[0]);
+            try testing.expectEqualStrings("n", function.params[0].name);
 
             try testing.expect(function.return_type != null);
             switch (function.return_type.?) {
@@ -398,4 +398,69 @@ test "lambda style classique" {
 
     try std.testing.expect(syntax_lower.core.structuralEql(&store, expr_id, expected_id));
     try store.assertCoreExpr(expr_id);
+}
+
+
+test "syntax HIR — paramètres typés et quantifiés" {
+    const source =
+        "fn quantities(0 a: Int, 1 b: Bool, ω c: Int, linear d: Int, erased e: Type) -> Int = 0\n";
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    var result = try lower_mod.lowerSource(arena.allocator(), source);
+    defer result.deinit();
+
+    try testing.expectEqual(@as(usize, 1), result.items.len);
+
+    switch (result.items[0]) {
+        .fn_decl => |function| {
+            try testing.expectEqual(@as(usize, 5), function.params.len);
+
+            const expected_names = [_][]const u8{ "a", "b", "c", "d", "e" };
+            const expected_quantities = [_][]const u8{
+                "zero", "one", "omega", "linear", "erased",
+            };
+
+            for (function.params, 0..) |param, i| {
+                try testing.expectEqualStrings(expected_names[i], param.name);
+                try testing.expect(param.quantity != null);
+                try testing.expectEqualStrings(expected_quantities[i], @tagName(param.quantity.?));
+                try testing.expect(param.ty != null);
+            }
+
+            switch (function.params[0].ty.?) {
+                .named => |name| try testing.expectEqualStrings("Int", name),
+                else => return error.TestExpectedEqual,
+            }
+
+            switch (function.params[4].ty.?) {
+                .named => |name| try testing.expectEqualStrings("Type", name),
+                else => return error.TestExpectedEqual,
+            }
+        },
+        else => return error.TestExpectedEqual,
+    }
+}
+
+test "syntax HIR — paramètre self" {
+    const source = "fn method(self) -> Int = 0\n";
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    var result = try lower_mod.lowerSource(arena.allocator(), source);
+    defer result.deinit();
+
+    try testing.expectEqual(@as(usize, 1), result.items.len);
+
+    switch (result.items[0]) {
+        .fn_decl => |function| {
+            try testing.expectEqual(@as(usize, 1), function.params.len);
+            try testing.expectEqualStrings("self", function.params[0].name);
+            try testing.expect(function.params[0].quantity == null);
+            try testing.expect(function.params[0].ty == null);
+        },
+        else => return error.TestExpectedEqual,
+    }
 }

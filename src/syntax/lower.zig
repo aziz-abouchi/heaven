@@ -575,22 +575,82 @@ pub const Lowerer = struct {
         return LowerError.UnsupportedNode;
     }
 
+    fn lowerQuantity(self: *Lowerer, node: ts.TSNode) LowerError!ast.Quantity {
+        const raw = self.text(node);
+        if (std.mem.eql(u8, raw, "0")) return .zero;
+        if (std.mem.eql(u8, raw, "1")) return .one;
+        if (std.mem.eql(u8, raw, "ω")) return .omega;
+        if (std.mem.eql(u8, raw, "linear")) return .linear;
+        if (std.mem.eql(u8, raw, "erased")) return .erased;
+        return LowerError.UnsupportedNode;
+    }
+
+    fn lowerFunctionParam(self: *Lowerer, node: ts.TSNode) LowerError!ast.FunctionParam {
+        var name: ?[]const u8 = null;
+        var quantity: ?ast.Quantity = null;
+        var ty: ?ast.TypeExpr = null;
+        var after_colon = false;
+
+        errdefer {
+            if (ty) |*param_ty| param_ty.deinit(self.allocator);
+        }
+
+        const count = ts.ts_node_child_count(node);
+        var i: u32 = 0;
+        while (i < count) : (i += 1) {
+            const child = ts.ts_node_child(node, i);
+            const child_kind = self.kind(child);
+
+            if (std.mem.eql(u8, child_kind, ":")) {
+                after_colon = true;
+                continue;
+            }
+
+            if (std.mem.eql(u8, child_kind, "quantity")) {
+                quantity = try self.lowerQuantity(child);
+                continue;
+            }
+
+            if (!after_colon and
+                (std.mem.eql(u8, child_kind, "identifier") or
+                 std.mem.eql(u8, child_kind, "type_name") or
+                 std.mem.eql(u8, child_kind, "self")))
+            {
+                if (name != null) return LowerError.UnsupportedNode;
+                name = self.text(child);
+                continue;
+            }
+
+            if (after_colon and ty == null) {
+                ty = try self.lowerType(child);
+            }
+        }
+
+        return .{
+            .name = name orelse return LowerError.MissingField,
+            .quantity = quantity,
+            .ty = ty,
+        };
+    }
+
     fn lowerFnDecl(self: *Lowerer, node: ts.TSNode) LowerError!ast.FunctionDecl {
         const name_node = field(node, "name") orelse return LowerError.MissingField;
         const params_node = field(node, "params") orelse return LowerError.MissingField;
 
-        var params = std.ArrayListUnmanaged([]const u8){};
-        errdefer params.deinit(self.allocator);
+        var params = std.ArrayListUnmanaged(ast.FunctionParam){};
+        errdefer {
+            for (params.items) |*param| param.deinit(self.allocator);
+            params.deinit(self.allocator);
+        }
 
         const pn = self.namedCount(params_node);
         var i: u32 = 0;
         while (i < pn) : (i += 1) {
-            const p = self.namedChild(params_node, i);
-            if (self.namedCount(p) > 0) {
-                try params.append(self.allocator, self.text(self.namedChild(p, 0)));
-            } else {
-                try params.append(self.allocator, self.text(p));
-            }
+            var param = try self.lowerFunctionParam(self.namedChild(params_node, i));
+            params.append(self.allocator, param) catch |err| {
+                param.deinit(self.allocator);
+                return err;
+            };
         }
 
         var return_type: ?ast.TypeExpr = null;

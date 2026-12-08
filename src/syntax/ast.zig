@@ -74,9 +74,30 @@ pub const Equation = struct {
     }
 };
 
+pub const Quantity = enum {
+    zero,
+    one,
+    omega,
+    linear,
+    erased,
+};
+
+pub const FunctionParam = struct {
+    name: []const u8,
+    quantity: ?Quantity = null,
+    ty: ?TypeExpr = null,
+
+    pub fn deinit(self: FunctionParam, allocator: Allocator) void {
+        if (self.ty) |ty| {
+            var owned_ty = ty;
+            owned_ty.deinit(allocator);
+        }
+    }
+};
+
 pub const FunctionDecl = struct {
     name: []const u8,
-    params: []const []const u8,
+    params: []const FunctionParam,
     body: Expr,
     return_type: ?TypeExpr = null,
     span: Span = .{},
@@ -84,6 +105,7 @@ pub const FunctionDecl = struct {
     pub fn deinit(self: *FunctionDecl, allocator: Allocator) void {
         self.body.deinit(allocator);
         if (self.return_type) |*ty| ty.deinit(allocator);
+        for (self.params) |*param| param.deinit(allocator);
         if (self.params.len != 0) allocator.free(self.params);
     }
 };
