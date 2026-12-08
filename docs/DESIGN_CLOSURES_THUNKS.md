@@ -1,6 +1,6 @@
 # Design — closures échappantes et thunks (`delay`/`force`) en MIR
 
-Statut : **C1 (closures échappantes) et C2 (thunks) implémentées** (2026-12-08, 4 moteurs). C3 = mesure : 19 → 3 fonctions stdlib refusées. Proposition initiale du 2026-12-03. Suite de A2a v0 (closures statiques, PARTIEL).
+Statut : **C1 (closures échappantes) et C2 (thunks) implémentées** (2026-12-08, 4 moteurs). C3 = mesure : 19 → 3 fonctions stdlib refusées, toutes par décision (`spawn`, `tell`, `is_str`). Proposition initiale du 2026-12-03. Suite de A2a v0 (closures statiques, PARTIEL).
 Règle d'architecture inchangée : MIR reste l'unique chemin d'exécution ; pas d'évaluateur parallèle.
 Règle de soundness : jamais de valeur inventée — non supporté → rejet explicite ou échec bruyant.
 

@@ -820,7 +820,7 @@ Limites connues : fuite mémoire des blocs de closure (pas de GC, comme les ADT)
 
 Mesuré (4 moteurs identiques, tests/diff 64/0) : mémoïsation observable — le corps du `delay` ne s'exécute qu'une fois (`56-thunk-memo` = 85 ; interp = run-mir = QBE = WASM), `stream_nth` sur `stream_nats_from` (`57`), `stream_map` (`58`), `stream_filter` (`59`), `force` d'un entier ≥ 4096 = identité (`60`, `(force 5000)`). Trou noir (thunk qui se force lui-même) : mort bruyante (QBE exit 134, run-mir exit 1, WASM trap) — `reject.sh` `thunk_blackhole`.
 
-Stdlib : fonctions refusées par MIR **19 → 15 (C1) → 3 (C2)**. Restent `gen_server_cast`, `gen_server_spawn` (concurrence, `UnsupportedOp`) et `sup_step_v2` (`UnsupportedExpr`, non analysée).
+Stdlib : fonctions refusées par MIR **19 → 15 (C1) → 3 (C2)**. Restent 3 fonctions, **toutes refusées par décision** : `gen_server_spawn` (`spawn`) et `gen_server_cast` (`tell`) = concurrence, hors périmètre (`UnsupportedOp`) ; `sup_step_v2` utilise `is_str` (`core/std/otp/supervisor.hvn:100`), rejeté explicitement car un test de pointeur est unsound (`UnsupportedExpr`). La frontière stdlib de MIR est donc exactement celle qui a été validée.
 
 Design : deux propositions de la version du 2026-12-03 ont été abandonnées après mesure (voir `docs/DESIGN_CLOSURES_THUNKS.md` §4) : `force` « statiquement thunk » (irréalisable sans types) et thunk par mot magique en mémoire (planterait sur `force` d'un entier, usage réel dans `core/std/loadtest.hvn`). Retenu : référence taguée dans les bits hauts, `force` d'une valeur ordinaire = identité sans lecture mémoire.
 
