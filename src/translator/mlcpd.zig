@@ -19,6 +19,7 @@ pub const MlcpdError = error{
     MissingField,
     UnsupportedNodeType,
     OutOfMemory,
+    StoreCapacityExceeded,
     ParseError,
 };
 

@@ -23,6 +23,7 @@ pub const MirError = error{
     TooManyIterations,
     BreakOutsideLoop,
     TerminatorInInstrs,
+    StoreCapacityExceeded,
 };
 
 pub const PhiEntry = struct { value: Reg, block: BlockId };

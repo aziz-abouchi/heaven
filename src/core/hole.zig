@@ -25,6 +25,7 @@ pub const HoleInfo = struct {
 pub const Error = error{
     UnknownHole,
     OutOfMemory,
+    StoreCapacityExceeded,
 };
 
 pub const HoleState = struct {

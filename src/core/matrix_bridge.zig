@@ -8,6 +8,7 @@ const Id = expr.Id;
 const platform = @import("platform");
 
 pub const MatrixBridge = struct {
+    const Error = Allocator.Error || error{StoreCapacityExceeded};
     store: *Store,
     allocator: Allocator,
 
@@ -23,13 +24,13 @@ pub const MatrixBridge = struct {
     }
 
     /// Parse une expression textuelle en Expr
-    pub fn importExpr(self: *MatrixBridge, text: []const u8) Allocator.Error!Id {
+    pub fn importExpr(self: *MatrixBridge, text: []const u8) Error!Id {
         const trimmed = std.mem.trim(u8, text, " \t\n\r");
         if (trimmed.len == 0) return self.store.unitLit();
         return self.parseAddSub(trimmed);
     }
 
-    fn parseAddSub(self: *MatrixBridge, input: []const u8) Allocator.Error!Id {
+    fn parseAddSub(self: *MatrixBridge, input: []const u8) Error!Id {
         var depth: i32 = 0;
         var i: usize = input.len;
 
@@ -57,7 +58,7 @@ pub const MatrixBridge = struct {
         return self.parseMulDiv(input);
     }
 
-    fn parseMulDiv(self: *MatrixBridge, input: []const u8) Allocator.Error!Id {
+    fn parseMulDiv(self: *MatrixBridge, input: []const u8) Error!Id {
         var depth: i32 = 0;
         var i: usize = input.len;
 
@@ -84,7 +85,7 @@ pub const MatrixBridge = struct {
         return self.parseComparison(input);
     }
 
-    fn parseComparison(self: *MatrixBridge, input: []const u8) Allocator.Error!Id {
+    fn parseComparison(self: *MatrixBridge, input: []const u8) Error!Id {
         const ops = [_][]const u8{ "==", "!=", "<=", ">=", "<", ">" };
         var depth: i32 = 0;
 
@@ -112,7 +113,7 @@ pub const MatrixBridge = struct {
         return self.parseAtom(input);
     }
 
-    fn parsePower(self: *MatrixBridge, input: []const u8) Allocator.Error!Id {
+    fn parsePower(self: *MatrixBridge, input: []const u8) Error!Id {
         const trimmed = std.mem.trim(u8, input, " \t");
         if (trimmed.len == 0) return self.store.unitLit();
 
@@ -140,7 +141,7 @@ pub const MatrixBridge = struct {
         return self.parseComparison(trimmed);
     }
 
-    fn parseAtom(self: *MatrixBridge, input: []const u8) Allocator.Error!Id {
+    fn parseAtom(self: *MatrixBridge, input: []const u8) Error!Id {
         const trimmed = std.mem.trim(u8, input, " \t");
 
         // === EFFETS ALGÉBRIQUES ===
@@ -551,7 +552,7 @@ pub const MatrixBridge = struct {
         return self.store.sym(trimmed);
     }
 
-    fn parseFullExpr(self: *MatrixBridge, input: []const u8) Allocator.Error!Id {
+    fn parseFullExpr(self: *MatrixBridge, input: []const u8) Error!Id {
         const trimmed = std.mem.trim(u8, input, " \t");
         if (trimmed.len == 0) return self.store.unitLit();
 

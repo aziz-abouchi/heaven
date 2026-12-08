@@ -113,6 +113,7 @@ pub const EvalError = error{
     // AddClause capacity errors (2026-11-13)
     TooManyClauses,
     ArityTooHigh,
+    StoreCapacityExceeded,
 };
 
 pub const FunctionClause = struct {

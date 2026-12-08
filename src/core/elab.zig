@@ -18,6 +18,7 @@ pub const ElabError = error{
     TypeError,
     TooManyClauses,
     ArityTooHigh,
+    StoreCapacityExceeded,
 };
 
 pub const Elaborator = struct {

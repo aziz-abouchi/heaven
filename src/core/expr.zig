@@ -300,10 +300,17 @@ pub const StringInterner = struct {
 
     pub fn intern(self: *StringInterner, s: []const u8) !Sym {
         if (self.map.get(s)) |id| return id;
+        if (self.list.items.len > @as(usize, std.math.maxInt(Sym)))
+            return error.StoreCapacityExceeded;
+
         const owned = try self.allocator.dupe(u8, s);
+        errdefer self.allocator.free(owned);
+
         const id: Sym = @intCast(self.list.items.len);
-        try self.list.append(self.allocator, owned);
         try self.map.put(self.allocator, owned, id);
+        errdefer _ = self.map.remove(owned);
+
+        try self.list.append(self.allocator, owned);
         return id;
     }
 
@@ -341,6 +348,7 @@ pub const UnloweredKind = union(enum) {
 pub const LowerError = error{
     ExtensionNotLowered,
     OutOfMemory,
+    StoreCapacityExceeded,
 };
 
 /// Structural hash of a Core expression.
@@ -651,12 +659,19 @@ pub const Store = struct {
     }
 
     pub fn addNode(self: *Store, node: Node) !Id {
+        // NULL est réservé : il ne peut jamais devenir un Id valide.
+        if (self.nodes.items.len >= @as(usize, NULL))
+            return error.StoreCapacityExceeded;
+
         const id: Id = @intCast(self.nodes.items.len);
         try self.nodes.append(self.allocator, node);
         return id;
     }
 
     pub fn addLit(self: *Store, l: Lit) !u32 {
+        if (self.lits.items.len > @as(usize, std.math.maxInt(u32)))
+            return error.StoreCapacityExceeded;
+
         const idx: u32 = @intCast(self.lits.items.len);
         try self.lits.append(self.allocator, l);
         return idx;
@@ -691,11 +706,27 @@ pub const Store = struct {
     }
 
     pub fn reserveSpan(self: *Store, length: usize) !Span {
-        const start: u32 = @intCast(self.pool.items.len);
-        try self.pool.resize(self.allocator, self.pool.items.len + length);
-        // zéro-init — un slot oublié donne 0 (node 0, pas crash) au lieu de 0xAAAAAAAA
-        @memset(self.pool.items[start .. start + length], 0);
-        return .{ .start = start, .len = @intCast(length) };
+        if (length > @as(usize, std.math.maxInt(u16)))
+            return error.StoreCapacityExceeded;
+
+        const start_index = self.pool.items.len;
+        if (start_index > @as(usize, std.math.maxInt(u32)))
+            return error.StoreCapacityExceeded;
+
+        const sum = @addWithOverflow(start_index, length);
+        if (sum[1] != 0)
+            return error.StoreCapacityExceeded;
+
+        const end_index = sum[0];
+        try self.pool.resize(self.allocator, end_index);
+
+        // Zéro-init : un slot oublié donne 0 plutôt qu'une valeur indéfinie.
+        @memset(self.pool.items[start_index..end_index], 0);
+
+        return .{
+            .start = @intCast(start_index),
+            .len = @intCast(length),
+        };
     }
 
     pub fn spanSlice(self: *Store, span: Span) []Id {
@@ -908,15 +939,18 @@ pub const Store = struct {
     }
 
     pub fn lit(self: *Store, value: Lit) !Id {
-        try self.lits.append(self.allocator, value);
-        const idx = self.lits.items.len - 1;
+        const idx = try self.addLit(value);
         return self.addNode(.{
             .tag = .lit,
             .payload = 0,
-            .aux = @as(u32, @intCast(idx)),
-            .span_a = .{ .start = 0, .len = 0 },
-            .span_b = .{ .start = 0, .len = 0 },
-        });
+            .aux = idx,
+            .span_a = Span.EMPTY,
+            .span_b = Span.EMPTY,
+        }) catch |err| {
+            // Pas d'autre mutation entre addLit et addNode.
+            self.lits.items.len -= 1;
+            return err;
+        };
     }
 
     pub fn universe(self: *Store) !Id {
@@ -1360,7 +1394,16 @@ pub const Store = struct {
 
     fn makeLit(self: *Store, l: Lit) !Id {
         const aux = try self.addLit(l);
-        return self.addNode(.{ .tag = .lit, .payload = 0, .aux = aux, .span_a = Span.EMPTY, .span_b = Span.EMPTY });
+        return self.addNode(.{
+            .tag = .lit,
+            .payload = 0,
+            .aux = aux,
+            .span_a = Span.EMPTY,
+            .span_b = Span.EMPTY,
+        }) catch |err| {
+            self.lits.items.len -= 1;
+            return err;
+        };
     }
 
     fn makeNode(self: *Store, tag: Tag, payload: u32, aux: u32, span_a: Span, span_b: Span) !Id {
@@ -2765,6 +2808,80 @@ test "lowering preserves Core expressions" {
 
     try std.testing.expectEqual(application, lowered);
     try store.assertCoreExpr(lowered);
+}
+
+test "StringInterner — identité, déduplication et résolution" {
+    var interner = StringInterner.init(std.testing.allocator);
+    defer interner.deinit();
+
+    const x0 = try interner.intern("x");
+    const x1 = try interner.intern("x");
+    const y = try interner.intern("y");
+
+    try std.testing.expectEqual(x0, x1);
+    try std.testing.expect(x0 != y);
+    try std.testing.expectEqual(@as(?Sym, x0), interner.lookup("x"));
+    try std.testing.expectEqual(@as(?Sym, null), interner.lookup("absent"));
+    try std.testing.expectEqualStrings("x", interner.resolve(x0));
+    try std.testing.expectEqualStrings("y", interner.resolve(y));
+    try std.testing.expectEqual(@as(usize, 2), interner.list.items.len);
+}
+
+test "Store.reserveSpan — refuse une longueur hors capacité sans mutation" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const pool_len_before = store.pool.items.len;
+    const too_long = @as(usize, std.math.maxInt(u16)) + 1;
+
+    try std.testing.expectError(
+        error.StoreCapacityExceeded,
+        store.reserveSpan(too_long),
+    );
+    try std.testing.expectEqual(pool_len_before, store.pool.items.len);
+}
+
+test "Store literals — rollback si addNode échoue" {
+    const FailingAllocator = std.testing.FailingAllocator;
+
+    // lit()
+    {
+        var failing = FailingAllocator.init(std.testing.allocator, .{});
+        var store = Store.init(failing.allocator());
+        defer store.deinit();
+
+        // Forcer la prochaine croissance de nodes à échouer.
+        store.nodes.deinit(store.allocator);
+        store.nodes = .{};
+        failing.fail_index = failing.alloc_index;
+
+        const lits_before = store.lits.items.len;
+        try std.testing.expectError(
+            error.OutOfMemory,
+            store.lit(.{ .int = 42 }),
+        );
+        try std.testing.expectEqual(lits_before, store.lits.items.len);
+        try std.testing.expect(failing.has_induced_failure);
+    }
+
+    // makeLit()
+    {
+        var failing = FailingAllocator.init(std.testing.allocator, .{});
+        var store = Store.init(failing.allocator());
+        defer store.deinit();
+
+        store.nodes.deinit(store.allocator);
+        store.nodes = .{};
+        failing.fail_index = failing.alloc_index;
+
+        const lits_before = store.lits.items.len;
+        try std.testing.expectError(
+            error.OutOfMemory,
+            store.makeLit(.{ .int = 99 }),
+        );
+        try std.testing.expectEqual(lits_before, store.lits.items.len);
+        try std.testing.expect(failing.has_induced_failure);
+    }
 }
 
 test "bindSym produces a valid bind node" {

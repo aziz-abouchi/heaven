@@ -671,7 +671,7 @@ pub const Parser = struct {
         return self.store.sym(trimmed);
     }
 
-    pub fn parseLambda(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{NotALambda})!Id {
+    pub fn parseLambda(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{NotALambda, StoreCapacityExceeded})!Id {
         var work = std.mem.trim(u8, input, " \t");
         if (work.len == 0) return error.NotALambda;
         const is_backslash = work[0] == '\\';
@@ -725,7 +725,7 @@ pub const Parser = struct {
         return self.store.lambdaNative(&.{param_str}, body_id);
     }
 
-    pub fn parseLetExpr(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{NotALambda})!Id {
+    pub fn parseLetExpr(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{NotALambda, StoreCapacityExceeded})!Id {
         var work = input;
         if (std.mem.startsWith(u8, work, "let ")) work = std.mem.trimLeft(u8, work[4..], " \t");
         if (std.mem.indexOf(u8, work, " in ")) |pos| {

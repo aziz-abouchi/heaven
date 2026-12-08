@@ -15,7 +15,7 @@ pub const Bridge = struct {
         return .{ .store = store, .allocator = allocator };
     }
 
-    const Error = Allocator.Error;
+    const Error = Allocator.Error || error{StoreCapacityExceeded};
 
     pub fn translateOne(self: *Bridge, node: *const Matrix) Error!Id {
         return switch (node.kind) {

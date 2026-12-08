@@ -57,6 +57,7 @@ pub const TransformError = error{
     InvalidPatternId,
     InvalidBinding,
     InvalidExpr,
+    StoreCapacityExceeded,
 };
 
 pub const TransformResult = union(enum) {

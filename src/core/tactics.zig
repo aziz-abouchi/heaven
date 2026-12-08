@@ -23,6 +23,7 @@ fn unify(ctx: *TacticCtx, a: Id, b: Id, subst: *Subst) TacticError!bool {
     return unify_mod.unify(&uctx, a, b, subst) catch |e| switch (e) {
         error.OutOfMemory => TacticError.OutOfMemory,
         error.Mismatch => TacticError.TacticFailed,
+        error.StoreCapacityExceeded => TacticError.StoreCapacityExceeded,
     };
 }
 
@@ -31,6 +32,7 @@ fn instantiate(ctx: *TacticCtx, e: Id, subst: *const Subst) TacticError!Id {
     return unify_mod.instantiate(&uctx, e, subst) catch |uerr| switch (uerr) {
         error.OutOfMemory => TacticError.OutOfMemory,
         error.Mismatch => TacticError.TacticFailed,
+        error.StoreCapacityExceeded => TacticError.StoreCapacityExceeded,
     };
 }
 
@@ -39,6 +41,7 @@ fn rewriteIn(ctx: *TacticCtx, e: Id, from: Id, to: Id) TacticError!Id {
     return unify_mod.rewriteIn(&uctx, e, from, to) catch |uerr| switch (uerr) {
         error.OutOfMemory => TacticError.OutOfMemory,
         error.Mismatch => TacticError.TacticFailed,
+        error.StoreCapacityExceeded => TacticError.StoreCapacityExceeded,
     };
 }
 
@@ -47,6 +50,7 @@ pub const TacticError = error{
     TacticFailed,
     InvalidTactic,
     OutOfMemory,
+    StoreCapacityExceeded,
 };
 
 pub const Tactic = union(enum) {

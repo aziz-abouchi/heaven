@@ -220,6 +220,7 @@ pub const TypeError = error{
     ArityMismatch,
     OutOfMemory,
     ExtensionNotLowered,
+    StoreCapacityExceeded,
 };
 
 pub const TypeEnv = struct {

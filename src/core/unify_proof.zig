@@ -24,6 +24,7 @@ pub const Ctx = struct {
 pub const UnifyError = error{
     Mismatch,
     OutOfMemory,
+    StoreCapacityExceeded,
 };
 
 /// Unification. Retourne `true` si `a` et `b` peuvent être unifiés,
