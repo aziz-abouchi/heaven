@@ -1,0 +1,7 @@
+-- C2 : 56-thunk-memo
+memo_test u =
+  let cell = (raw_alloc 8) in
+  let _ = (poke_int64 cell 0 0) in
+  let t = (delay (let _ = (poke_int64 cell 0 (+ (peek_int64 cell 0) 1)) in 42)) in
+  (+ (force t) (+ (force t) (peek_int64 cell 0)))
+(memo_test 0)

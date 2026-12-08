@@ -1,0 +1,2 @@
+-- C2 : 57-stream-nth
+(stream_nth 10 (stream_nats_from 0))

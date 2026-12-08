@@ -1,6 +1,6 @@
 # Design — closures échappantes et thunks (`delay`/`force`) en MIR
 
-Statut : **C1 implémentée** (2026-12-08, closures échappantes, 4 moteurs) ; C2 (thunks) et C3 restent à faire. Proposition initiale du 2026-12-03. Suite de A2a v0 (closures statiques, PARTIEL).
+Statut : **C1 (closures échappantes) et C2 (thunks) implémentées** (2026-12-08, 4 moteurs). C3 = mesure : 19 → 3 fonctions stdlib refusées. Proposition initiale du 2026-12-03. Suite de A2a v0 (closures statiques, PARTIEL).
 Règle d'architecture inchangée : MIR reste l'unique chemin d'exécution ; pas d'évaluateur parallèle.
 Règle de soundness : jamais de valeur inventée — non supporté → rejet explicite ou échec bruyant.
 
@@ -41,21 +41,24 @@ supplémentaires) restent sur leur chemin direct `call_user` (optimisation, comp
 
 Invariant pointeur : bloc tas ⇒ valeur ≥ 4096 (cohérent avec les ADT natifs).
 
-## 4. Thunks (`delay e` / `force t`)
+## 4. Thunks (`delay`/`force`) — **implémentés (C2, 2026-12-08)**
 
-`delay e` = closure à 0 argument **plus** état mémoïsé :
-`[TAG_THUNK, state, fidx_or_value, ncaps, caps…]`, `state ∈ {0 pending, 1 forced, 2 forcing}`.
-`force` : state 1 → renvoie la valeur ; state 0 → state := 2, évalue, stocke, state := 1 ;
-state 2 (re-entrance) → `@abort` (trou noir, échec bruyant ; l'interpréteur divergerait).
+`delay e` = closure à 0 paramètre dans un bloc tas `[état, valeur, fidx, arité=0, ncaps, caps…]`.
+La **référence** de thunk est `adresse | (0x5A5A << 48)`. `force v` teste `v >> 48 == 0x5A5A` **sans lire
+la mémoire** : sinon c'est l'identité (comme `force x = x` de l'interpréteur AST, `engine_expr.zig`).
+État : 0 en attente, 1 forcé (valeur en +8, mémoïsée), 2 en cours ; ré-entrance (trou noir) ⇒ `@abort`.
 
-**Point dur — `force` d'une non-thunk.** L'interpréteur AST fait `force x = x` si `x` n'est pas un
-thunk (`engine_expr.zig:2068`). En MIR les valeurs sont des i64 non typés : décider « thunk ou
-entier ≥ 4096 ? » exige le même test de pointeur que `is_str` (unsound). Proposition :
-**MIR n'accepte `force` que si l'argument est statiquement un thunk** (résultat direct de `delay`, ou
-paramètre/champ dont tous les sites d'écriture sont des `delay`). Sinon `UnsupportedExpr`. Hypothèse **non vérifiée** : les 15
-fonctions concernées (`core/stream.hvn`, …) respectent cette discipline (`rest` toujours issu d'un `delay`) ;
-à confirmer par une analyse des sites d'écriture avant C2.
-Divergence assumée et documentée : `force` d'une valeur non-thunk reste réservé à l'interpréteur AST.
+**Pourquoi ce choix (deux propositions abandonnées, mesurées) :**
+1. « `force` seulement sur un argument statiquement thunk » : irréalisable. `rest` est un champ de
+   `Cons` ; sans types, aucune analyse ne prouve que tous ses sites d'écriture sont des `delay`
+   (`stream_take_step` construit un `Cons` à queue stricte).
+2. « thunk reconnu par un mot magique lu en mémoire » : planterait sur `force` d'un entier ≥ 4096.
+   Or `core/std/loadtest.hvn` fait `(force (fn state))` sur des **résultats entiers**.
+
+**Risque résiduel assumé :** un entier dont les 16 bits hauts valent 0x5A5A (fenêtre ≈ 2,8e14 à
+partir de 6,5e18) serait pris pour un thunk et déréférencé (échec bruyant la plupart du temps, valeur
+fausse en théorie). Hypothèse : adresses utilisateur < 2^48. Un thunk comme résultat final du
+programme est rejeté (`UnsupportedExpr`).
 
 ## 5. Mémoire
 

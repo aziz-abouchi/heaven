@@ -44,6 +44,8 @@ check closure_captured      $'let f = (lambda x (+ x 1)) in let g = (lambda y (f
 check closure_arity         $'let f = (lambda x (+ x 1)) in (f 1 2)'
 # C1 : appel indirect d'une closure d'arite differente => mort bruyante (garde d'arite), jamais d'appel mal forme.
 check_dies closure_indirect_arity $'apply_bad f x = (f x x)\ninc x = (+ x 1)\n(apply_bad inc 5)'
+# C2 : thunk qui se force lui-meme (trou noir) => mort bruyante, jamais de boucle ni de valeur inventee.
+check_dies thunk_blackhole $'hole u =\n  let cell = (raw_alloc 8) in\n  let t = (delay (force (peek_int64 cell 0))) in\n  let _ = (poke_int64 cell 0 t) in\n  (force t)\n(hole 0)'
 # is_str : rejet explicite (test de pointeur unsound, cf. compile.zig).
 check is_str_rejected       $'is_str 4096'
 echo "reject: $fail echec(s)"; exit $fail

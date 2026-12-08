@@ -1,0 +1,3 @@
+-- C2 : 59-stream-filter
+even x = (= (% x 2) 0)
+(stream_nth 2 (stream_filter even (stream_nats_from 1)))

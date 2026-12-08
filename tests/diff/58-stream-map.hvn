@@ -1,0 +1,3 @@
+-- C2 : 58-stream-map
+sq x = (* x x)
+(stream_nth 3 (stream_map sq (stream_nats_from 1)))

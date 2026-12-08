@@ -425,6 +425,12 @@ fn ensureTrampoline(root: *MirFunction, store: *Store, target: Sym, nparams: usi
 /// Closure echappante : bloc tas `[fidx, arite, ncaps, cap0, ...]` (mots de 8 octets).
 /// `fidx` = indice du trampoline de `fn_sym` dans `ftab` (meme valeur dans les 4 moteurs).
 fn materializeClosure(self: *MirFunction, store: *Store, fn_sym: Sym, caps: []const Reg, nparams: usize, target_block: *BlockId) MirError!Reg {
+    return materializeBlock(self, store, fn_sym, caps, nparams, target_block, 0);
+}
+
+/// Comme materializeClosure, avec `hdr` octets d'en-tete AVANT le bloc de closure (thunk : 16).
+/// Retourne l'adresse du bloc ENTIER (en-tete compris) ; la closure commence a `+hdr`.
+fn materializeBlock(self: *MirFunction, store: *Store, fn_sym: Sym, caps: []const Reg, nparams: usize, target_block: *BlockId, hdr: u32) MirError!Reg {
     const root: *MirFunction = self.lift_root orelse if (self.is_root) self else return error.UnsupportedExpr;
     const tramp = try ensureTrampoline(root, store, fn_sym, nparams, caps.len);
     const clo = self.newReg();
@@ -433,15 +439,15 @@ fn materializeClosure(self: *MirFunction, store: *Store, fn_sym: Sym, caps: []co
     const nc = self.newReg();
     const b = target_block.*;
     const ins = &self.blocks.items[b].instrs;
-    try ins.append(self.allocator, .{ .alloc = .{ .dest = clo, .size = @intCast(24 + 8 * caps.len) } });
+    try ins.append(self.allocator, .{ .alloc = .{ .dest = clo, .size = @intCast(hdr + 24 + 8 * caps.len) } });
     try ins.append(self.allocator, .{ .fn_ref = .{ .dest = idx, .name = tramp } });
     try ins.append(self.allocator, .{ .const_int = .{ .dest = ar, .value = @intCast(nparams) } });
     try ins.append(self.allocator, .{ .const_int = .{ .dest = nc, .value = @intCast(caps.len) } });
-    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = 0, .src = idx } });
-    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = 8, .src = ar } });
-    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = 16, .src = nc } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = hdr, .src = idx } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = hdr + 8, .src = ar } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = hdr + 16, .src = nc } });
     for (caps, 0..) |c, i| {
-        try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = @intCast(24 + 8 * i), .src = c } });
+        try ins.append(self.allocator, .{ .store_at = .{ .base = clo, .offset = @intCast(hdr + 24 + 8 * i), .src = c } });
     }
     try self.clos_vals.append(self.allocator, clo);
     return clo;
@@ -482,6 +488,116 @@ fn compileIndirectCall(self: *MirFunction, store: *Store, clo: Reg, args: []cons
     try ins.append(self.allocator, .{ .load_at = .{ .dest = fidx, .base = clo, .offset = 0 } });
     try ins.append(self.allocator, .{ .call_indirect = .{ .dest = dest, .callee = fidx, .args = slice } });
     return dest;
+}
+
+/// C2 : thunk = bloc tas `[etat, valeur, fidx, arite=0, ncaps, caps...]`.
+/// La REFERENCE de thunk est `adresse | (THUNK_TAG << 48)` : `force` teste `v >> 48` sans lire la
+/// memoire, donc `force` d'une valeur ordinaire (entier, pointeur d'ADT/chaine) est l'identite,
+/// comme dans l'interpreteur AST. Seul un entier dont les 16 bits hauts valent 0x5A5A (fenetre
+/// ~2.8e14 vers 6.5e18) serait pris pour un thunk. Hypothese : adresses < 2^48.
+/// etat : 0 en attente, 1 force (valeur en +8), 2 en cours (re-entrance => @abort).
+const THUNK_TAG: i64 = 0x5A5A;
+
+fn compileDelay(self: *MirFunction, store: *Store, arg: Id, target_block: *BlockId, locals: std.AutoHashMap(u32, Reg)) MirError!Reg {
+    const lam = LamParts{ .n = 0, .body = arg };
+    const m = try bindClosure(self, store, lam, target_block.*, locals);
+    const ci = self.findClos(m).?;
+    const t = try materializeBlock(self, store, ci.fn_sym, ci.caps, 0, target_block, 16);
+    const z = self.newReg();
+    const tag = self.newReg();
+    const ref = self.newReg();
+    const ins = &self.blocks.items[target_block.*].instrs;
+    try ins.append(self.allocator, .{ .const_int = .{ .dest = z, .value = 0 } });
+    try ins.append(self.allocator, .{ .store_at = .{ .base = t, .offset = 0, .src = z } });
+    try ins.append(self.allocator, .{ .const_int = .{ .dest = tag, .value = THUNK_TAG << 48 } });
+    try ins.append(self.allocator, .{ .bor = .{ .dest = ref, .lhs = t, .rhs = tag } });
+    try self.clos_vals.append(self.allocator, ref);
+    return ref;
+}
+
+fn compileForce(self: *MirFunction, store: *Store, arg: Id, target_block: *BlockId, locals: std.AutoHashMap(u32, Reg)) MirError!Reg {
+    const v = try self.compileExpr(store, arg, target_block, locals);
+    const cur = target_block.*;
+    const sh = self.newReg();
+    const hi = self.newReg();
+    const tagc = self.newReg();
+    const is_th = self.newReg();
+    {
+        const ins = &self.blocks.items[cur].instrs;
+        try ins.append(self.allocator, .{ .const_int = .{ .dest = sh, .value = 48 } });
+        try ins.append(self.allocator, .{ .shr = .{ .dest = hi, .lhs = v, .rhs = sh } });
+        try ins.append(self.allocator, .{ .const_int = .{ .dest = tagc, .value = THUNK_TAG } });
+        try ins.append(self.allocator, .{ .cmp_eq = .{ .dest = is_th, .lhs = hi, .rhs = tagc } });
+    }
+    const b_plain = try self.newBlock();
+    const b_th = try self.newBlock();
+    const b_done = try self.newBlock();
+    const b_chk = try self.newBlock();
+    const b_hole = try self.newBlock();
+    const b_run = try self.newBlock();
+    const merge = try self.newBlock();
+    self.blocks.items[cur].terminator = .{ .branch = .{ .cond = is_th, .then_block = b_th, .else_block = b_plain } };
+    self.blocks.items[b_plain].terminator = .{ .jump = merge };
+
+    // thunk : adresse = v & (2^48 - 1), etat = [addr]
+    const mask = self.newReg();
+    const addr = self.newReg();
+    const st = self.newReg();
+    const one = self.newReg();
+    const two = self.newReg();
+    const is_done = self.newReg();
+    {
+        const ins = &self.blocks.items[b_th].instrs;
+        try ins.append(self.allocator, .{ .const_int = .{ .dest = mask, .value = (1 << 48) - 1 } });
+        try ins.append(self.allocator, .{ .band = .{ .dest = addr, .lhs = v, .rhs = mask } });
+        try ins.append(self.allocator, .{ .load_at = .{ .dest = st, .base = addr, .offset = 0 } });
+        try ins.append(self.allocator, .{ .const_int = .{ .dest = one, .value = 1 } });
+        try ins.append(self.allocator, .{ .const_int = .{ .dest = two, .value = 2 } });
+        try ins.append(self.allocator, .{ .cmp_eq = .{ .dest = is_done, .lhs = st, .rhs = one } });
+    }
+    self.blocks.items[b_th].terminator = .{ .branch = .{ .cond = is_done, .then_block = b_done, .else_block = b_chk } };
+
+    // deja force : valeur memoisee
+    const memo = self.newReg();
+    try self.blocks.items[b_done].instrs.append(self.allocator, .{ .load_at = .{ .dest = memo, .base = addr, .offset = 8 } });
+    self.blocks.items[b_done].terminator = .{ .jump = merge };
+
+    // en cours : trou noir => @abort ; sinon evaluation
+    const is_hole = self.newReg();
+    try self.blocks.items[b_chk].instrs.append(self.allocator, .{ .cmp_eq = .{ .dest = is_hole, .lhs = st, .rhs = two } });
+    self.blocks.items[b_chk].terminator = .{ .branch = .{ .cond = is_hole, .then_block = b_hole, .else_block = b_run } };
+    const ab = try emitExternCall(self, store, "@abort", &.{}, b_hole);
+    self.blocks.items[b_hole].terminator = .{ .ret = ab };
+
+    // evaluation : etat := 2 ; r = ftab[fidx](env = addr+16) ; [addr+8] := r ; etat := 1
+    const c16 = self.newReg();
+    const env = self.newReg();
+    const fidx = self.newReg();
+    const r = self.newReg();
+    {
+        const ins = &self.blocks.items[b_run].instrs;
+        try ins.append(self.allocator, .{ .store_at = .{ .base = addr, .offset = 0, .src = two } });
+        try ins.append(self.allocator, .{ .const_int = .{ .dest = c16, .value = 16 } });
+        try ins.append(self.allocator, .{ .add = .{ .dest = env, .lhs = addr, .rhs = c16 } });
+        try ins.append(self.allocator, .{ .load_at = .{ .dest = fidx, .base = env, .offset = 0 } });
+        const args = try self.allocator.dupe(Reg, &[_]Reg{env});
+        errdefer self.allocator.free(args);
+        try ins.append(self.allocator, .{ .call_indirect = .{ .dest = r, .callee = fidx, .args = args } });
+        try ins.append(self.allocator, .{ .store_at = .{ .base = addr, .offset = 8, .src = r } });
+        try ins.append(self.allocator, .{ .store_at = .{ .base = addr, .offset = 0, .src = one } });
+    }
+    self.blocks.items[b_run].terminator = .{ .jump = merge };
+
+    const out = self.newReg();
+    const inc = try self.allocator.dupe(PhiEntry, &[_]PhiEntry{
+        .{ .value = v, .block = b_plain },
+        .{ .value = memo, .block = b_done },
+        .{ .value = r, .block = b_run },
+    });
+    errdefer self.allocator.free(inc);
+    try self.blocks.items[merge].instrs.append(self.allocator, .{ .phi = .{ .dest = out, .incoming = inc } });
+    target_block.* = merge;
+    return out;
 }
 
 pub fn compileLambda(self: *MirFunction, store: *Store, lambda_id: Reg) !FnDef {
@@ -715,6 +831,12 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // exige un test de pointeur (valeur >= 4096) : unsound, car un entier >= 4096 serait
             // pris pour une chaine. La representation des valeurs ne change pas pour autant.
             if (std.mem.eql(u8, op_name, "is_str")) return error.UnsupportedExpr;
+            // C2 : `delay` / `force` (D12) — builtins, sauf si l'utilisateur les a ombres.
+            const shadowed = locals.contains(op_sym) or (if (self.engine) |eng| eng.fns.get(op_name) != null else false);
+            if (!shadowed and args.len == 1) {
+                if (std.mem.eql(u8, op_name, "delay")) return try compileDelay(self, store, args[0], target_block, locals);
+                if (std.mem.eql(u8, op_name, "force")) return try compileForce(self, store, args[0], target_block, locals);
+            }
             // Appel d'une closure statique liee localement : call_user vers la fonction lifted,
             // captures passees en arguments supplementaires (copie i64).
             if (locals.get(op_sym) orelse try self.captureSym(op_sym)) |creg| {

@@ -815,3 +815,13 @@ Mesuré (4 moteurs identiques, tests/diff 59/0) : fonction top-level passée en 
 Effet sur la stdlib (mesuré par les messages `[MIR precompile]`) : fonctions refusées par MIR **19 → 15**. Débloquées : `until`, `ana`, `gen_server_step`, `restart_state_v2`. Restent : 9 `stream_*` (thunks `delay`/`force`, C2), `child_dispatch`, `dispatch_from`, `sup_step_v2` (UnsupportedExpr, non analysés), `gen_server_cast`, `gen_server_spawn` (concurrence).
 
 Limites connues : fuite mémoire des blocs de closure (pas de GC, comme les ADT) ; appliquer une valeur non-fonction = comportement non défini ; seule la garde d'arité est vérifiée (pas le type des arguments). Les fonctions débloquées de la stdlib (hors fixtures) compilent mais ne sont pas exécutées par les tests : seul leur schéma de closures est couvert.
+
+## T25 — C2 : thunks `delay`/`force` en MIR (2026-12-08)
+
+Mesuré (4 moteurs identiques, tests/diff 64/0) : mémoïsation observable — le corps du `delay` ne s'exécute qu'une fois (`56-thunk-memo` = 85 ; interp = run-mir = QBE = WASM), `stream_nth` sur `stream_nats_from` (`57`), `stream_map` (`58`), `stream_filter` (`59`), `force` d'un entier ≥ 4096 = identité (`60`, `(force 5000)`). Trou noir (thunk qui se force lui-même) : mort bruyante (QBE exit 134, run-mir exit 1, WASM trap) — `reject.sh` `thunk_blackhole`.
+
+Stdlib : fonctions refusées par MIR **19 → 15 (C1) → 3 (C2)**. Restent `gen_server_cast`, `gen_server_spawn` (concurrence, `UnsupportedOp`) et `sup_step_v2` (`UnsupportedExpr`, non analysée).
+
+Design : deux propositions de la version du 2026-12-03 ont été abandonnées après mesure (voir `docs/DESIGN_CLOSURES_THUNKS.md` §4) : `force` « statiquement thunk » (irréalisable sans types) et thunk par mot magique en mémoire (planterait sur `force` d'un entier, usage réel dans `core/std/loadtest.hvn`). Retenu : référence taguée dans les bits hauts, `force` d'une valeur ordinaire = identité sans lecture mémoire.
+
+Limites : fenêtre de 16 bits hauts `0x5A5A` (un entier dans [0x5A5A<<48, 0x5A5B<<48) serait pris pour un thunk) ; adresses supposées < 2^48 ; fuite mémoire des thunks (pas de GC) ; un thunk comme résultat final est rejeté ; l'interpréteur AST n'évalue pas les arguments `(lambda …)` des fonctions `stream_*` (mesuré : il renvoie le terme non évalué), les fixtures 58/59 utilisent donc des fonctions nommées.

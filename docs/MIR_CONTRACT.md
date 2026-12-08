@@ -66,6 +66,12 @@ Deux résolutions, dans cet ordre :
 - Closure = bloc tas `[fidx, arité, ncaps, caps…]` (mots de 8 octets). La lowering émet une garde d'arité avant chaque appel indirect : arité différente ⇒ `@abort` (QBE abort, run-mir `Aborted`, WASM trap).
 - Limites : appliquer une valeur non-fonction est un comportement non défini (échec bruyant en pratique) ; une closure comme résultat FINAL du programme est rejetée (`UnsupportedExpr`) ; une closure ne peut pas en capturer une autre (rejet, v0).
 
+## 6ter. Thunks `delay` / `force` (C2, 2026-12-08)
+
+- `delay e` : bloc tas `[état, valeur, fidx, 0, ncaps, caps…]`, référence = `adresse | (0x5A5A << 48)`. `force v` : si `v >> 48 ≠ 0x5A5A` ⇒ identité (aucune lecture mémoire) ; sinon état 1 ⇒ valeur mémoïsée, état 2 ⇒ `@abort` (trou noir), état 0 ⇒ état := 2, `call_indirect`, mémoïsation, état := 1.
+- Mêmes instructions que C1 (`fn_ref`, `call_indirect`, `shr`, `band`, `bor`) : aucun opcode nouveau, aucun changement des backends.
+- `delay`/`force` ombrés par une fonction utilisateur ou une variable restent des appels ordinaires.
+
 ## 7. Divergences interprète → WASM (acceptées, documentées)
 | Comportement | Interprète | WASM |
 |---|---|---|
