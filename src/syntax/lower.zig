@@ -87,11 +87,11 @@ pub const Lowerer = struct {
             const child = self.namedChild(root, i);
             if (ts.ts_node_is_extra(child)) continue;
 
-            if (self.lowerItem(child)) |item| {
-                try items.append(self.allocator, item);
-            } else |err| {
+            var item = try self.lowerItem(child);
+            items.append(self.allocator, item) catch |err| {
+                item.deinit(self.allocator);
                 return err;
-            }
+            };
         }
 
         const owned = try items.toOwnedSlice(self.allocator);
@@ -134,12 +134,28 @@ pub const Lowerer = struct {
 
     fn lowerEquation(self: *Lowerer, node: ts.TSNode) LowerError!ast.Equation {
         const name_node = field(node, "name") orelse {
-            // Fallback : premier enfant nommé = nom.
             if (self.namedCount(node) == 0) return LowerError.MissingField;
             return self.lowerEquationByChildren(node);
         };
 
-        const name = self.text(name_node);
+        const guard_node = field(node, "guard");
+        const return_type_node = field(node, "return_type");
+
+        var guard: ?ast.Expr = null;
+        if (guard_node) |guard_ts_node| {
+            guard = try self.lowerExpr(guard_ts_node);
+        }
+        errdefer {
+            if (guard) |*guard_expr| guard_expr.deinit(self.allocator);
+        }
+
+        var return_type: ?ast.TypeExpr = null;
+        if (return_type_node) |type_node| {
+            return_type = try self.lowerType(type_node);
+        }
+        errdefer {
+            if (return_type) |*ty| ty.deinit(self.allocator);
+        }
 
         var children = std.ArrayListUnmanaged(ts.TSNode){};
         defer children.deinit(self.allocator);
@@ -149,6 +165,12 @@ pub const Lowerer = struct {
         while (i < n) : (i += 1) {
             const child = self.namedChild(node, i);
             if (child.id == name_node.id) continue;
+            if (guard_node) |guard_child| {
+                if (child.id == guard_child.id) continue;
+            }
+            if (return_type_node) |type_node| {
+                if (child.id == type_node.id) continue;
+            }
             try children.append(self.allocator, child);
         }
 
@@ -164,19 +186,25 @@ pub const Lowerer = struct {
 
         for (children.items[0 .. children.items.len - 1]) |child| {
             if (std.mem.eql(u8, self.kind(child), "pattern")) {
-                try patterns.append(
-                    self.allocator,
-                    try self.lowerPattern(child),
-                );
+                var pattern = try self.lowerPattern(child);
+                patterns.append(self.allocator, pattern) catch |err| {
+                    pattern.deinit(self.allocator);
+                    return err;
+                };
             }
         }
 
-        const body = try self.lowerExpr(body_node);
+        var body = try self.lowerExpr(body_node);
+        errdefer body.deinit(self.allocator);
+
+        const owned_patterns = try patterns.toOwnedSlice(self.allocator);
 
         return .{
-            .name = name,
-            .patterns = try patterns.toOwnedSlice(self.allocator),
+            .name = self.text(name_node),
+            .patterns = owned_patterns,
             .body = body,
+            .guard = guard,
+            .return_type = return_type,
             .span = self.span(node),
         };
     }
@@ -186,6 +214,43 @@ pub const Lowerer = struct {
         if (n < 2) return LowerError.MissingField;
 
         const name = self.text(self.namedChild(node, 0));
+        const guard_node = field(node, "guard");
+        const return_type_node = field(node, "return_type");
+
+        var guard: ?ast.Expr = null;
+        if (guard_node) |guard_ts_node| {
+            guard = try self.lowerExpr(guard_ts_node);
+        }
+        errdefer {
+            if (guard) |*guard_expr| guard_expr.deinit(self.allocator);
+        }
+
+        var return_type: ?ast.TypeExpr = null;
+        if (return_type_node) |type_node| {
+            return_type = try self.lowerType(type_node);
+        }
+        errdefer {
+            if (return_type) |*ty| ty.deinit(self.allocator);
+        }
+
+        var children = std.ArrayListUnmanaged(ts.TSNode){};
+        defer children.deinit(self.allocator);
+
+        var i: u32 = 1;
+        while (i < n) : (i += 1) {
+            const child = self.namedChild(node, i);
+            if (guard_node) |guard_child| {
+                if (child.id == guard_child.id) continue;
+            }
+            if (return_type_node) |type_node| {
+                if (child.id == type_node.id) continue;
+            }
+            try children.append(self.allocator, child);
+        }
+
+        if (children.items.len == 0) return LowerError.MissingField;
+
+        const body_node = children.items[children.items.len - 1];
 
         var patterns = std.ArrayListUnmanaged(ast.Pattern){};
         errdefer {
@@ -193,24 +258,30 @@ pub const Lowerer = struct {
             patterns.deinit(self.allocator);
         }
 
-        var i: u32 = 1;
-        while (i + 1 < n) : (i += 1) {
-            try patterns.append(
-                self.allocator,
-                try self.lowerPattern(self.namedChild(node, i)),
-            );
+        for (children.items[0 .. children.items.len - 1]) |child| {
+            if (std.mem.eql(u8, self.kind(child), "pattern")) {
+                var pattern = try self.lowerPattern(child);
+                patterns.append(self.allocator, pattern) catch |err| {
+                    pattern.deinit(self.allocator);
+                    return err;
+                };
+            }
         }
 
-        const body = try self.lowerExpr(self.namedChild(node, n - 1));
+        var body = try self.lowerExpr(body_node);
+        errdefer body.deinit(self.allocator);
+
+        const owned_patterns = try patterns.toOwnedSlice(self.allocator);
 
         return .{
             .name = name,
-            .patterns = try patterns.toOwnedSlice(self.allocator),
+            .patterns = owned_patterns,
             .body = body,
+            .guard = guard,
+            .return_type = return_type,
             .span = self.span(node),
         };
     }
-
 
     fn lowerTParams(self: *Lowerer, node: ts.TSNode) LowerError![]ast.TypeExpr {
         var params = std.ArrayListUnmanaged(ast.TypeExpr){};
@@ -223,10 +294,11 @@ pub const Lowerer = struct {
         const n = self.namedCount(node);
         var i: u32 = 0;
         while (i < n) : (i += 1) {
-            try params.append(
-                self.allocator,
-                try self.lowerType(self.namedChild(node, i)),
-            );
+            var ty = try self.lowerType(self.namedChild(node, i));
+            params.append(self.allocator, ty) catch |err| {
+                ty.deinit(self.allocator);
+                return err;
+            };
         }
 
         return params.toOwnedSlice(self.allocator);
@@ -240,6 +312,10 @@ pub const Lowerer = struct {
         };
 
         var params: []ast.TypeExpr = &.{};
+        errdefer {
+            for (params) |*param| param.deinit(self.allocator);
+            if (params.len != 0) self.allocator.free(params);
+        }
 
         const tparams_node = field(node, "tparams");
         if (tparams_node) |tp| {
@@ -260,10 +336,11 @@ pub const Lowerer = struct {
 
             if (std.mem.eql(u8, self.kind(child), "tparams")) continue;
             if (std.mem.eql(u8, self.kind(child), "data_constructor")) {
-                try constructors.append(
-                    self.allocator,
-                    try self.lowerDataConstructor(child),
-                );
+                var ctor = try self.lowerDataConstructor(child);
+                constructors.append(self.allocator, ctor) catch |err| {
+                    ctor.deinit(self.allocator);
+                    return err;
+                };
             }
         }
 
@@ -291,10 +368,11 @@ pub const Lowerer = struct {
         while (i < n) : (i += 1) {
             const child = self.namedChild(node, i);
             if (std.mem.eql(u8, self.kind(child), "data_constructor")) {
-                try constructors.append(
-                    self.allocator,
-                    try self.lowerDataConstructor(child),
-                );
+                var ctor = try self.lowerDataConstructor(child);
+                constructors.append(self.allocator, ctor) catch |err| {
+                    ctor.deinit(self.allocator);
+                    return err;
+                };
             }
         }
 
@@ -322,15 +400,17 @@ pub const Lowerer = struct {
         while (i < n) : (i += 1) {
             const child = self.namedChild(node, i);
             if (std.mem.eql(u8, self.kind(child), "ctor_arg_type")) {
-                try args.append(
-                    self.allocator,
-                    try self.lowerType(self.namedChild(child, 0)),
-                );
+                var arg = try self.lowerType(self.namedChild(child, 0));
+                args.append(self.allocator, arg) catch |err| {
+                    arg.deinit(self.allocator);
+                    return err;
+                };
             } else {
-                try args.append(
-                    self.allocator,
-                    try self.lowerType(child),
-                );
+                var arg = try self.lowerType(child);
+                args.append(self.allocator, arg) catch |err| {
+                    arg.deinit(self.allocator);
+                    return err;
+                };
             }
         }
 
@@ -366,6 +446,10 @@ pub const Lowerer = struct {
 
         var proposition: ?ast.TypeExpr = null;
         var proof: ?ast.ProofBlock = null;
+        errdefer {
+            if (proposition) |*p| p.deinit(self.allocator);
+            if (proof) |*p| p.deinit(self.allocator);
+        }
 
         var i: u32 = 0;
         while (i < n) : (i += 1) {
@@ -421,10 +505,11 @@ pub const Lowerer = struct {
             if (std.mem.eql(u8, k, "proof_strategy")) {
                 strategy = try self.lowerProofStrategy(child);
             } else if (std.mem.eql(u8, k, "proof_step")) {
-                try steps.append(
-                    self.allocator,
-                    try self.lowerProofStep(child),
-                );
+                var step = try self.lowerProofStep(child);
+                steps.append(self.allocator, step) catch |err| {
+                    step.deinit(self.allocator);
+                    return err;
+                };
             }
         }
 
@@ -502,21 +587,30 @@ pub const Lowerer = struct {
         while (i < pn) : (i += 1) {
             const p = self.namedChild(params_node, i);
             if (self.namedCount(p) > 0) {
-                try params.append(
-                    self.allocator,
-                    self.text(self.namedChild(p, 0)),
-                );
+                try params.append(self.allocator, self.text(self.namedChild(p, 0)));
             } else {
                 try params.append(self.allocator, self.text(p));
             }
         }
 
-        const body = try self.lowerLastNamedChild(node);
+        var return_type: ?ast.TypeExpr = null;
+        if (field(node, "return_type")) |type_node| {
+            return_type = try self.lowerType(type_node);
+        }
+        errdefer {
+            if (return_type) |*ty| ty.deinit(self.allocator);
+        }
+
+        var body = try self.lowerLastNamedChild(node);
+        errdefer body.deinit(self.allocator);
+
+        const owned_params = try params.toOwnedSlice(self.allocator);
 
         return .{
             .name = self.text(name_node),
-            .params = try params.toOwnedSlice(self.allocator),
+            .params = owned_params,
             .body = body,
+            .return_type = return_type,
             .span = self.span(node),
         };
     }
@@ -585,10 +679,11 @@ pub const Lowerer = struct {
 
         var i: u32 = 1;
         while (i < n) : (i += 1) {
-            try args.append(
-                self.allocator,
-                try self.lowerPattern(self.namedChild(node, i)),
-            );
+            var arg = try self.lowerPattern(self.namedChild(node, i));
+            args.append(self.allocator, arg) catch |err| {
+                arg.deinit(self.allocator);
+                return err;
+            };
         }
 
         return .{
@@ -597,6 +692,15 @@ pub const Lowerer = struct {
                 .args = try args.toOwnedSlice(self.allocator),
             },
         };
+    }
+
+    fn lowerExprPtr(self: *Lowerer, node: ts.TSNode) LowerError!*ast.Expr {
+        var expr = try self.lowerExpr(node);
+        errdefer expr.deinit(self.allocator);
+
+        const ptr = try self.allocator.create(ast.Expr);
+        ptr.* = expr;
+        return ptr;
     }
 
     fn lowerExpr(self: *Lowerer, node: ts.TSNode) LowerError!ast.Expr {
@@ -645,13 +749,13 @@ pub const Lowerer = struct {
                 return LowerError.MissingField;
             }
 
-            const vp = try self.allocator.create(ast.Expr);
-            errdefer self.allocator.destroy(vp);
-            vp.* = try self.lowerExpr(value_node);
+            const vp = try self.lowerExprPtr(value_node);
+            errdefer {
+                vp.deinit(self.allocator);
+                self.allocator.destroy(vp);
+            }
 
-            const bp = try self.allocator.create(ast.Expr);
-            errdefer self.allocator.destroy(bp);
-            bp.* = try self.lowerExpr(body_node);
+            const bp = try self.lowerExprPtr(body_node);
 
             return .{
                 .let_bind = .{
@@ -668,17 +772,19 @@ pub const Lowerer = struct {
             // pas dans namedCount — donc n = 3.
             if (self.namedCount(node) != 3) return LowerError.MissingField;
 
-            const cp = try self.allocator.create(ast.Expr);
-            errdefer self.allocator.destroy(cp);
-            cp.* = try self.lowerExpr(self.namedChild(node, 0));
+            const cp = try self.lowerExprPtr(self.namedChild(node, 0));
+            errdefer {
+                cp.deinit(self.allocator);
+                self.allocator.destroy(cp);
+            }
 
-            const tp = try self.allocator.create(ast.Expr);
-            errdefer self.allocator.destroy(tp);
-            tp.* = try self.lowerExpr(self.namedChild(node, 1));
+            const tp = try self.lowerExprPtr(self.namedChild(node, 1));
+            errdefer {
+                tp.deinit(self.allocator);
+                self.allocator.destroy(tp);
+            }
 
-            const ep = try self.allocator.create(ast.Expr);
-            errdefer self.allocator.destroy(ep);
-            ep.* = try self.lowerExpr(self.namedChild(node, 2));
+            const ep = try self.lowerExprPtr(self.namedChild(node, 2));
 
             return .{
                 .if_expr = .{
@@ -692,9 +798,7 @@ pub const Lowerer = struct {
         if (std.mem.eql(u8, k, "paren_expr")) {
             if (self.namedCount(node) == 0) return LowerError.MissingField;
 
-            const inner = try self.lowerExpr(self.namedChild(node, 0));
-            const ptr = try self.allocator.create(ast.Expr);
-            ptr.* = inner;
+            const ptr = try self.lowerExprPtr(self.namedChild(node, 0));
             return .{ .parenthesized = ptr };
         }
 
@@ -716,16 +820,13 @@ pub const Lowerer = struct {
         const op_node = ts.ts_node_child(node, 1);
         const rhs_node = ts.ts_node_child(node, 2);
 
-        const lhs = try self.lowerExpr(lhs_node);
-        const rhs = try self.lowerExpr(rhs_node);
+        const lp = try self.lowerExprPtr(lhs_node);
+        errdefer {
+            lp.deinit(self.allocator);
+            self.allocator.destroy(lp);
+        }
 
-        const lp = try self.allocator.create(ast.Expr);
-        errdefer self.allocator.destroy(lp);
-        lp.* = lhs;
-
-        const rp = try self.allocator.create(ast.Expr);
-        errdefer self.allocator.destroy(rp);
-        rp.* = rhs;
+        const rp = try self.lowerExprPtr(rhs_node);
 
         return .{
             .binary = .{
@@ -748,10 +849,11 @@ pub const Lowerer = struct {
 
         var i: u32 = 0;
         while (i < n) : (i += 1) {
-            try children.append(
-                self.allocator,
-                try self.lowerExpr(self.namedChild(node, i)),
-            );
+            var child = try self.lowerExpr(self.namedChild(node, i));
+            children.append(self.allocator, child) catch |err| {
+                child.deinit(self.allocator);
+                return err;
+            };
         }
 
         return .{
@@ -793,10 +895,11 @@ pub const Lowerer = struct {
 
             var i: u32 = 1;
             while (i < n) : (i += 1) {
-                try args.append(
-                    self.allocator,
-                    try self.lowerType(self.namedChild(node, i)),
-                );
+                var arg = try self.lowerType(self.namedChild(node, i));
+                args.append(self.allocator, arg) catch |err| {
+                    arg.deinit(self.allocator);
+                    return err;
+                };
             }
 
             if (std.mem.eql(u8, k, "generic_type")) {
@@ -827,13 +930,19 @@ pub const Lowerer = struct {
         }
 
         if (std.mem.eql(u8, k, "arrow_type")) {
-            const from = try self.lowerType(self.namedChild(node, 0));
-            const to = try self.lowerType(self.namedChild(node, 1));
+            var from = try self.lowerType(self.namedChild(node, 0));
+            errdefer from.deinit(self.allocator);
+
+            var to = try self.lowerType(self.namedChild(node, 1));
+            errdefer to.deinit(self.allocator);
 
             const fp = try self.allocator.create(ast.TypeExpr);
-            fp.* = from;
+            errdefer self.allocator.destroy(fp);
 
             const tp = try self.allocator.create(ast.TypeExpr);
+            errdefer self.allocator.destroy(tp);
+
+            fp.* = from;
             tp.* = to;
 
             return .{
@@ -858,20 +967,28 @@ pub const Lowerer = struct {
             var i: u32 = 0;
             while (i + 1 < n) : (i += 2) {
                 const name = self.text(self.namedChild(node, i));
-                const ty = try self.lowerType(self.namedChild(node, i + 1));
-                try binders.append(self.allocator, .{
+                var ty = try self.lowerType(self.namedChild(node, i + 1));
+                binders.append(self.allocator, .{
                     .name = name,
                     .ty = ty,
-                });
+                }) catch |err| {
+                    ty.deinit(self.allocator);
+                    return err;
+                };
             }
 
-            const body = try self.lowerType(self.namedChild(node, n - 1));
+            var body = try self.lowerType(self.namedChild(node, n - 1));
+            errdefer body.deinit(self.allocator);
+
             const body_ptr = try self.allocator.create(ast.TypeExpr);
+            errdefer self.allocator.destroy(body_ptr);
+
+            const owned_binders = try binders.toOwnedSlice(self.allocator);
             body_ptr.* = body;
 
             return .{
                 .forall = .{
-                    .binders = try binders.toOwnedSlice(self.allocator),
+                    .binders = owned_binders,
                     .body = body_ptr,
                 },
             };

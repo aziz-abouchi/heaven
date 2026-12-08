@@ -34,6 +34,116 @@ test "syntax HIR — equation" {
     }
 }
 
+test "syntax HIR — equation avec type de retour" {
+    const source = "zero n -> Int = 0\n";
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    var result = try lower_mod.lowerSource(arena.allocator(), source);
+    defer result.deinit();
+
+    try testing.expectEqual(@as(usize, 1), result.items.len);
+
+    switch (result.items[0]) {
+        .equation => |eq| {
+            try testing.expectEqualStrings("zero", eq.name);
+            try testing.expectEqual(@as(usize, 1), eq.patterns.len);
+
+            try testing.expect(eq.return_type != null);
+            switch (eq.return_type.?) {
+                .named => |name| try testing.expectEqualStrings("Int", name),
+                else => return error.TestExpectedEqual,
+            }
+
+            switch (eq.body) {
+                .int => |value| try testing.expectEqual(@as(i64, 0), value),
+                else => return error.TestExpectedEqual,
+            }
+        },
+        else => return error.TestExpectedEqual,
+    }
+}
+
+test "syntax HIR — equation avec garde et type de retour" {
+    const source = "positive n | n > 0 -> Bool = true\n";
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    var result = try lower_mod.lowerSource(arena.allocator(), source);
+    defer result.deinit();
+
+    try testing.expectEqual(@as(usize, 1), result.items.len);
+
+    switch (result.items[0]) {
+        .equation => |eq| {
+            try testing.expectEqualStrings("positive", eq.name);
+            try testing.expectEqual(@as(usize, 1), eq.patterns.len);
+
+            try testing.expect(eq.guard != null);
+            switch (eq.guard.?) {
+                .binary => |guard| {
+                    try testing.expectEqualStrings(">", guard.op);
+                    switch (guard.lhs.*) {
+                        .identifier => |name| try testing.expectEqualStrings("n", name),
+                        else => return error.TestExpectedEqual,
+                    }
+                    switch (guard.rhs.*) {
+                        .int => |value| try testing.expectEqual(@as(i64, 0), value),
+                        else => return error.TestExpectedEqual,
+                    }
+                },
+                else => return error.TestExpectedEqual,
+            }
+
+            try testing.expect(eq.return_type != null);
+            switch (eq.return_type.?) {
+                .named => |name| try testing.expectEqualStrings("Bool", name),
+                else => return error.TestExpectedEqual,
+            }
+
+            switch (eq.body) {
+                .boolean => |value| try testing.expect(value),
+                else => return error.TestExpectedEqual,
+            }
+        },
+        else => return error.TestExpectedEqual,
+    }
+}
+
+test "syntax HIR — fonction avec type de retour" {
+    const source = "fn zero(n: Int) -> Int = 0\n";
+
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+
+    var result = try lower_mod.lowerSource(arena.allocator(), source);
+    defer result.deinit();
+
+    try testing.expectEqual(@as(usize, 1), result.items.len);
+
+    switch (result.items[0]) {
+        .fn_decl => |function| {
+            try testing.expectEqualStrings("zero", function.name);
+            try testing.expectEqual(@as(usize, 1), function.params.len);
+            try testing.expectEqualStrings("n", function.params[0]);
+
+            try testing.expect(function.return_type != null);
+            switch (function.return_type.?) {
+                .named => |name| try testing.expectEqualStrings("Int", name),
+                else => return error.TestExpectedEqual,
+            }
+
+            switch (function.body) {
+                .int => |value| try testing.expectEqual(@as(i64, 0), value),
+                else => return error.TestExpectedEqual,
+            }
+        },
+        else => return error.TestExpectedEqual,
+    }
+}
+
 test "syntax HIR — data declaration" {
     const source =
         \\data Nat

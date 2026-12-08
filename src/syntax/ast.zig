@@ -61,11 +61,16 @@ pub const Equation = struct {
     name: []const u8,
     patterns: []Pattern,
     body: Expr,
+    guard: ?Expr = null,
+    return_type: ?TypeExpr = null,
     span: Span = .{},
 
     pub fn deinit(self: *Equation, allocator: Allocator) void {
+        for (self.patterns) |*pattern| pattern.deinit(allocator);
         if (self.patterns.len != 0) allocator.free(self.patterns);
         self.body.deinit(allocator);
+        if (self.guard) |*guard_expr| guard_expr.deinit(allocator);
+        if (self.return_type) |*ty| ty.deinit(allocator);
     }
 };
 
@@ -73,10 +78,12 @@ pub const FunctionDecl = struct {
     name: []const u8,
     params: []const []const u8,
     body: Expr,
+    return_type: ?TypeExpr = null,
     span: Span = .{},
 
     pub fn deinit(self: *FunctionDecl, allocator: Allocator) void {
         self.body.deinit(allocator);
+        if (self.return_type) |*ty| ty.deinit(allocator);
         if (self.params.len != 0) allocator.free(self.params);
     }
 };

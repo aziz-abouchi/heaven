@@ -69,3 +69,39 @@ factorial (succ n) = (succ n) * factorial n
           (identifier))
         (simple_expr
           (identifier))))))
+
+==============================
+Equation — type de retour
+==============================
+
+zero n -> Int = 0
+
+---
+
+(source_file
+  (eq_decl
+    (identifier)
+    (pattern
+      (identifier))
+    (prim_type)
+    (int)))
+
+==============================
+Equation — garde et type de retour
+==============================
+
+positive n | n > 0 -> Bool = true
+
+---
+
+(source_file
+  (eq_decl
+    (identifier)
+    (pattern
+      (identifier))
+    (binary
+      (identifier)
+      (int))
+    (type_ident
+      (type_name))
+    (bool_lit)))

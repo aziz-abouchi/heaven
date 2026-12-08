@@ -6788,6 +6788,76 @@
             "named": true
           }
         ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "applied_type",
+            "named": true
+          },
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "arrow_type",
+            "named": true
+          },
+          {
+            "type": "dependent_pair_type",
+            "named": true
+          },
+          {
+            "type": "exists_type",
+            "named": true
+          },
+          {
+            "type": "fn_type",
+            "named": true
+          },
+          {
+            "type": "forall_type",
+            "named": true
+          },
+          {
+            "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "linear_arrow_type",
+            "named": true
+          },
+          {
+            "type": "optional_type",
+            "named": true
+          },
+          {
+            "type": "paren_type",
+            "named": true
+          },
+          {
+            "type": "path_type",
+            "named": true
+          },
+          {
+            "type": "prim_type",
+            "named": true
+          },
+          {
+            "type": "refinement_type",
+            "named": true
+          },
+          {
+            "type": "type_ident",
+            "named": true
+          },
+          {
+            "type": "unit_type",
+            "named": true
+          }
+        ]
       }
     },
     "children": {
@@ -8038,6 +8108,76 @@
             "named": true
           }
         ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "applied_type",
+            "named": true
+          },
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "arrow_type",
+            "named": true
+          },
+          {
+            "type": "dependent_pair_type",
+            "named": true
+          },
+          {
+            "type": "exists_type",
+            "named": true
+          },
+          {
+            "type": "fn_type",
+            "named": true
+          },
+          {
+            "type": "forall_type",
+            "named": true
+          },
+          {
+            "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "linear_arrow_type",
+            "named": true
+          },
+          {
+            "type": "optional_type",
+            "named": true
+          },
+          {
+            "type": "paren_type",
+            "named": true
+          },
+          {
+            "type": "path_type",
+            "named": true
+          },
+          {
+            "type": "prim_type",
+            "named": true
+          },
+          {
+            "type": "refinement_type",
+            "named": true
+          },
+          {
+            "type": "type_ident",
+            "named": true
+          },
+          {
+            "type": "unit_type",
+            "named": true
+          }
+        ]
       }
     },
     "children": {
@@ -8053,19 +8193,7 @@
           "named": true
         },
         {
-          "type": "applied_type",
-          "named": true
-        },
-        {
           "type": "arr",
-          "named": true
-        },
-        {
-          "type": "array_type",
-          "named": true
-        },
-        {
-          "type": "arrow_type",
           "named": true
         },
         {
@@ -8105,10 +8233,6 @@
           "named": true
         },
         {
-          "type": "dependent_pair_type",
-          "named": true
-        },
-        {
           "type": "do_expr",
           "named": true
         },
@@ -8121,27 +8245,11 @@
           "named": true
         },
         {
-          "type": "exists_type",
-          "named": true
-        },
-        {
           "type": "float",
           "named": true
         },
         {
-          "type": "fn_type",
-          "named": true
-        },
-        {
-          "type": "forall_type",
-          "named": true
-        },
-        {
           "type": "fresh_expr",
-          "named": true
-        },
-        {
-          "type": "generic_type",
           "named": true
         },
         {
@@ -8177,10 +8285,6 @@
           "named": true
         },
         {
-          "type": "linear_arrow_type",
-          "named": true
-        },
-        {
           "type": "list_comprehension",
           "named": true
         },
@@ -8205,19 +8309,7 @@
           "named": true
         },
         {
-          "type": "optional_type",
-          "named": true
-        },
-        {
           "type": "paren_expr",
-          "named": true
-        },
-        {
-          "type": "paren_type",
-          "named": true
-        },
-        {
-          "type": "path_type",
           "named": true
         },
         {
@@ -8226,10 +8318,6 @@
         },
         {
           "type": "pipe",
-          "named": true
-        },
-        {
-          "type": "prim_type",
           "named": true
         },
         {
@@ -8242,10 +8330,6 @@
         },
         {
           "type": "recv_expr",
-          "named": true
-        },
-        {
-          "type": "refinement_type",
           "named": true
         },
         {
@@ -8281,10 +8365,6 @@
           "named": true
         },
         {
-          "type": "type_ident",
-          "named": true
-        },
-        {
           "type": "type_name",
           "named": true
         },
@@ -8298,10 +8378,6 @@
         },
         {
           "type": "unit_lit",
-          "named": true
-        },
-        {
-          "type": "unit_type",
           "named": true
         }
       ]

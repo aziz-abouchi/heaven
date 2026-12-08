@@ -214,7 +214,7 @@ fn_decl: ($) =>
     field("name", $.identifier),
     optional($.tparams),
     field("params", $.params),
-    optional(seq("->", $._type)),
+    optional(seq("->", field("return_type", $._type))),
     optional($.effect_row),
     optional($.contract_clause),
     optional(seq("with", sep1($.identifier, ","))),
@@ -240,6 +240,7 @@ eq_decl: ($) => prec(2, seq(
   optional(":"),
   repeat1($.pattern),
   optional(seq(choice("|", "when"), field("guard", $._expr))),
+  optional(seq("->", field("return_type", $._type))),
   choice("=", "≔", "≡"),
   $._expr,
   optional(";")

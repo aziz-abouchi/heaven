@@ -16,7 +16,7 @@ fn add(a: i64, b: i64) -> i64 { return a + b; }
       (param
         (identifier)
         (prim_type)))
-    (prim_type)
+    return_type: (prim_type)
     (block
       (ret
         (binary
@@ -381,7 +381,7 @@ impl Point { fn dist(self) -> f64 { return 0.0; } }
       name: (identifier)
       params: (params
         (param))
-      (prim_type)
+      return_type: (prim_type)
       (block
         (ret
           (float))))))
@@ -400,3 +400,20 @@ enum Shape { Circle(f64), }
     (type_name)
     (prim_type)))
 
+================================================================================
+Function with return type
+================================================================================
+
+fn zero(n: Int) -> Int = 0
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (fn_decl
+    name: (identifier)
+    params: (params
+      (param
+        (identifier)
+        (prim_type)))
+    return_type: (prim_type)
+    (int)))
