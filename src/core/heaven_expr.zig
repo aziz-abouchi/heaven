@@ -668,7 +668,22 @@ pub const Heaven = struct {
         }
     }
 
-    pub fn registerClause(self: *Heaven, name: []const u8, patterns: []const Id, body: Id) !void {
+    pub fn registerClause(
+        self: *Heaven,
+        name: []const u8,
+        patterns: []const Id,
+        body: Id,
+    ) !void {
+        try self.registerClauseWithReturnType(name, patterns, body, null);
+    }
+
+    pub fn registerClauseWithReturnType(
+        self: *Heaven,
+        name: []const u8,
+        patterns: []const Id,
+        body: Id,
+        ret_type: ?Id,
+    ) !void {
         const owned_key = try self.engine.allocator.dupe(u8, name);
         const result = try self.engine.fns.getOrPut(self.engine.allocator, owned_key);
         if (result.found_existing) {
@@ -676,7 +691,7 @@ pub const Heaven = struct {
         } else {
             result.value_ptr.* = .{ .clauses = undefined, .num_clauses = 0 };
         }
-        try result.value_ptr.addClause(patterns, body, null);
+        try result.value_ptr.addClause(patterns, body, ret_type);
     }
 
     /// v2e : remplace les `Tag.hole` par des `Tag.evar` frais,
@@ -2343,19 +2358,12 @@ pub const Heaven = struct {
         {
             var depth: usize = 0;
             var i: usize = 0;
-            while (i < lhs_eff.len - 1) : (i += 1) {
+            while (i + 1 < lhs_eff.len) : (i += 1) {
                 if (lhs_eff[i] == '(') depth += 1 else if (lhs_eff[i] == ')') {
                     if (depth > 0) depth -= 1;
-                } else if (depth == 0 and lhs_eff[i] == '-' and lhs_eff[i+1] == '>') {
-                    ret_type_str = std.mem.trim(u8, lhs_eff[i + 2 ..], " ");
-                    var pipe_pos: usize = i;
-                    while (pipe_pos > 0 and lhs_eff[pipe_pos-1] == ' ') pipe_pos -= 1;
-                    while (pipe_pos > 0 and lhs_eff[pipe_pos-1] != '|') pipe_pos -= 1;
-                    if (pipe_pos > 0) {
-                        lhs_eff = std.mem.trim(u8, lhs_eff[0..pipe_pos], " ");
-                    } else {
-                        lhs_eff = std.mem.trim(u8, lhs_eff[0..i], " ");
-                    }
+                } else if (depth == 0 and lhs_eff[i] == '-' and lhs_eff[i + 1] == '>') {
+                    ret_type_str = std.mem.trim(u8, lhs_eff[i + 2 ..], " \t");
+                    lhs_eff = std.mem.trim(u8, lhs_eff[0..i], " \t");
                     break;
                 }
             }
@@ -2471,6 +2479,10 @@ pub const Heaven = struct {
         }
 
         const body = try parseBodySmart(self, rhs);
+        const return_type_id: ?Id = if (ret_type_str) |raw|
+            try self.parseExpression(raw)
+        else
+            null;
         var guard_id: ?Id = null;
         if (guard_str) |gs_raw| {
             const gs = std.mem.trim(u8, gs_raw, " \t");
@@ -2699,7 +2711,7 @@ pub const Heaven = struct {
                     self.allocator.free(owned);
                 }
             }
-            try self.registerClause(name, patterns.items, body_used);
+            try self.registerClauseWithReturnType(name, patterns.items, body_used, return_type_id);
             if (guard_id != null) self.setClauseGuard(name, guard_id);
             try self.setLastEqLhs(lhs);
         } else {
@@ -2726,7 +2738,7 @@ pub const Heaven = struct {
                     .{ m, name },
                 );
                 defer self.allocator.free(qualified);
-                try self.registerClause(qualified, patterns.items, body_used);
+                try self.registerClauseWithReturnType(qualified, patterns.items, body_used, return_type_id);
                 if (guard_id != null) self.setClauseGuard(qualified, guard_id);
             }
         }
