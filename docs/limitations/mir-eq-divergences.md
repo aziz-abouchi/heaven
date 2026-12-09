@@ -1,0 +1,39 @@
+# Divergences AST/MIR — 5 cas mesurés (2026-12-09)
+
+**Statut** : ouvert, mesuré par `tests/diff-mir.sh` (n'échoue pas, informe).
+**Impact** : `run.sh` reste vert (65/65), car les tests `tests/diff/*` évitent ces cas.
+**Cause** : trois bugs MIR distincts, tous `ast_pass=true`.
+
+## Cas mesurés
+
+    DIFF test_data_eq.hvn            | eq_cons        : (= (ACons 1 ANil) (ACons 1 ANil)) == true   [ast:1 / mir:0]
+    DIFF test_data_eq.hvn            | eq_cons_nested : (= (ACons 1 (ACons 2 ANil)) ...) == true    [ast:1 / mir:0]
+    DIFF test_eq.hvn                 | isEq "a" "a"   : (isEq "a" "a") == true                     [ast:1 / mir:0]
+    DIFF test_h1_qualified.hvn       | eq_direct      : (= (ACons 1 ANil) (ACons 1 ANil)) == true   [ast:1 / mir:0]
+    DIFF test_web_ontology_offline.hvn | find_str_from : 2                                         [ast:2 / mir:-1]
+
+## Trois bugs distincts
+
+1. **ADT equality** (3 cas) : comparaison de constructeurs (`ACons x xs`) échoue en MIR
+   alors qu'elle réussit en AST. Probablement : `eq` sur ADT non câblé dans MIR
+   (les 3 patterns `ACons 1 ANil` sont identiques structurellement).
+2. **String equality** (1 cas) : `isEq "a" "a"` retourne `false` en MIR, `true` en AST.
+   Probablement : `isEq` (primitive `@strcmp` ?) mal abaissée en MIR.
+3. **`find_str_from`** (1 cas) : retourne `-1` (échec) en MIR, `2` en AST.
+   Bug sur une fonction de recherche de sous-chaîne.
+
+## Pour investiguer
+
+    cd ~/Desktop/Dev/langage/boot
+    bash tests/diff-mir.sh 2>&1 | grep DIFF
+
+## Comment reproduire un cas
+
+    printf 'data A = ANil | ACons Int A\n(isEq (= (ACons 1 ANil) (ACons 1 ANil)) true)\n' > /tmp/eq-acons.hvn
+    ./zig-out/bin/heaven run     /tmp/eq-acons.hvn     # attend true (AST)
+    ./zig-out/bin/heaven run-mir /tmp/eq-acons.hvn     # retourne false (bug)
+
+## Voir aussi
+
+- `DESIGN_CLOSURES_THUNKS.md` : C3 est obsolète (spawn/tell ne sont pas des primitives
+  MIR ; ce sont `Thread.spawn` Zig natifs et OTP `gen_server.hvn` Heaven).
