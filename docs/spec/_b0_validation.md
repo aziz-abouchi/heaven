@@ -21,3 +21,9 @@
 - B0.2 : Audit de complétude sémantique (bindings, types, ordre, closures).
 - B0.3 : Dump diagnostic (spans, IDs).
 - B3 : Preuves progressives (MIR/QBE équivalent).
+
+## B0.1c — `test "..."`, `import`, et erreurs explicites
+✅ **Validé**  
+- `parseExpression` gère nativement `test "..."`, `import`, `data`, et les équations.
+- Les statements non reconnus déclenchent une erreur explicite `# ERROR parse: ...` (pas d'omission silencieuse).
+- Le contrat B0 de "complétude sémantique sans omission" est respecté.
