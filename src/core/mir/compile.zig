@@ -1377,8 +1377,18 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     .{ .div = .{ .dest = dest, .lhs = lhs, .rhs = rhs } }
                 else if (std.mem.eql(u8, op_name, "<"))
                     .{ .cmp_lt = .{ .dest = dest, .lhs = lhs, .rhs = rhs } }
-                else if (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "=="))
-                    .{ .cmp_eq = .{ .dest = dest, .lhs = lhs, .rhs = rhs } }
+                else if (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==")) blk: {
+                    // Si le premier argument est un symbole, c'est une definition (x = 10), pas une comparaison.
+                    const lhs_node = store.get(args[0]);
+                    if (lhs_node.tag == .sym) {
+                        const val_reg = try self.compileExpr(store, args[1], target_block, locals);
+                        var new_locals = try locals.clone();
+                        defer new_locals.deinit();
+                        try new_locals.put(lhs_node.payload, val_reg);
+                        return val_reg;
+                    }
+                    break :blk .{ .cmp_eq = .{ .dest = dest, .lhs = lhs, .rhs = rhs } };
+                }
                 else if (std.mem.eql(u8, op_name, "!=")) blk: {
                     const eq = self.newReg();
                     const instrs = &self.blocks.items[target_block.*].instrs;
