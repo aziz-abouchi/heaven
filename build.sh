@@ -220,7 +220,8 @@ cp core/test_suite.hvn src/vessel/public/test_suite.hvn
 # commentaire (std.posix / std.Thread bloquants, CI forcee a
 # HEAVEN_NO_WASM=1) est perime. Le flag reste utile pour les builds
 # rapides, mais n'est plus un contournement necessaire.
-# Distinct : l'IO runtime WASM (W3, @puts -> unreachable) reste ouvert.
+# Distinct (obsolète depuis REPL web) : `@puts` dans MIR→WAT trap,
+# mais aucun .hvn ne l'utilise. Le REPL web passe par `heavenEval` (buffered).
 if [ "${HEAVEN_NO_WASM:-0}" = "1" ]; then
     echo "[FORGE] WASM desactive (HEAVEN_NO_WASM=1)."
 else
