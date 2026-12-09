@@ -29,6 +29,13 @@ const Instr = mir_types.Instr;
 const Reg = mir_types.Reg;
 const BlockId = mir_types.BlockId;
 
+/// Mot machine 64 bits : un entier MIR negatif est un motif binaire valide
+/// (ex. AT_FDCWD = -100 pour openat), pas une erreur. `@intCast` sur un
+/// negatif paniquait (Debug) ou etait indefini (ReleaseFast).
+fn word(v: i64) usize {
+    return @truncate(@as(u64, @bitCast(v)));
+}
+
 pub const RunError = error{
     OutOfMemory,
     DivisionByZero,
@@ -312,7 +319,7 @@ pub const Machine = struct {
         if (eql(u8, name, "__poke_byte")) {
             if (a.len != 3) return error.BadArity;
             const p = try ptrOf(a[0] +% a[1]);
-            p[0] = @truncate(@as(u64,  @as(usize, @intCast(a[2]))));
+            p[0] = @truncate(@as(u64, word(a[2])));
             return 0;
         }
         if (eql(u8, name, "__memset")) {
@@ -321,7 +328,7 @@ pub const Machine = struct {
             const n: usize = @intCast(a[2]);
             if (n > 0) {
                 const p = try ptrOf(a[0]);
-                @memset(p[0..n], @truncate(@as(u64,  @as(usize, @intCast(a[1])))));
+                @memset(p[0..n], @truncate(@as(u64, word(a[1]))));
             }
             return 0;
         }
@@ -364,9 +371,9 @@ pub const Machine = struct {
         if (eql(u8, name, "__raw_syscall6")) {
             if (a.len != 7) return error.BadArity;
             return platform.intrinsics.rawSyscall(
-                 @as(usize, @intCast(a[0])),
+                 word(a[0]),
                 6,
-                .{  @as(usize, @intCast(a[1])),  @as(usize, @intCast(a[2])),  @as(usize, @intCast(a[3])),  @as(usize, @intCast(a[4])),  @as(usize, @intCast(a[5])),  @as(usize, @intCast(a[6])) },
+                .{  word(a[1]),  word(a[2]),  word(a[3]),  word(a[4]),  word(a[5]),  word(a[6]) },
             );
         }
         if (eql(u8, name, "abort")) return error.Aborted;
@@ -491,4 +498,10 @@ pub fn runRoot(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) RunErr
     var m = try Machine.init(gpa, root, opts);
     defer m.deinit();
     return m.run();
+}
+
+test "word — un entier negatif est un mot machine, pas une erreur (AT_FDCWD)" {
+    try std.testing.expectEqual(@as(usize, 0xFFFF_FFFF_FFFF_FF9C), word(-100));
+    try std.testing.expectEqual(@as(usize, 0), word(0));
+    try std.testing.expectEqual(@as(usize, 42), word(42));
 }
