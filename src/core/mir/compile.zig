@@ -1258,7 +1258,20 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
 
             if (std.mem.eql(u8, op_name, "let") and args.len == 3) {
                 const name_node = store.get(args[0]);
-                if (name_node.tag == .sym or name_node.tag == .hole) {
+                const mid_node = store.get(args[1]);
+                const is_eq = mid_node.tag == .sym and std.mem.eql(u8, store.interner.resolve(mid_node.payload), "=");
+                
+                if (is_eq and name_node.tag == .sym) {
+                    // C'est (let x = 10) : forme top-level pour lier une variable globale.
+                    const val_reg = try self.compileExpr(store, args[2], target_block, locals);
+                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
+                        .store = .{ .sym = name_node.payload, .src = val_reg },
+                    });
+                    return val_reg;
+                }
+                
+                if (!is_eq and (name_node.tag == .sym or name_node.tag == .hole)) {
+                    // C'est (let nom val corps)
                     if (name_node.tag == .sym) if (asLambda(store, args[1])) |lam| {
                         const marker = try bindClosure(self, store, lam, target_block.*, locals);
                         var cl_locals = try locals.clone();
