@@ -6,27 +6,21 @@ set -e
 
 echo "=== Test B4 : Déterminisme des binaires QBE ==="
 
-# Créer un programme de test
-cat > /tmp/b4_test.hvn << 'HVN'
-# Programme de test B4
-let x = 10
-let y = 20
-let z = x + y
-(z * 2)
-HVN
+# Utiliser un fichier de test connu pour compiler correctement sur les 4 moteurs
+TEST_FILE="tests/diff/02-fib.hvn"
 
 # Compiler 3 fois
-./zig-out/bin/heaven compile-qbe /tmp/b4_test.hvn -o /tmp/b4_bin1 2>&1 | grep -v "Memory clean" | grep -v "compileExpr failed"
-./zig-out/bin/heaven compile-qbe /tmp/b4_test.hvn -o /tmp/b4_bin2 2>&1 | grep -v "Memory clean" | grep -v "compileExpr failed"
-./zig-out/bin/heaven compile-qbe /tmp/b4_test.hvn -o /tmp/b4_bin3 2>&1 | grep -v "Memory clean" | grep -v "compileExpr failed"
+./zig-out/bin/heaven compile-qbe "$TEST_FILE" -o /tmp/b4_bin1 2>&1 | grep -v "Memory clean" | grep -v "compileExpr failed"
+./zig-out/bin/heaven compile-qbe "$TEST_FILE" -o /tmp/b4_bin2 2>&1 | grep -v "Memory clean" | grep -v "compileExpr failed"
+./zig-out/bin/heaven compile-qbe "$TEST_FILE" -o /tmp/b4_bin3 2>&1 | grep -v "Memory clean" | grep -v "compileExpr failed"
 
-# Strip les binaires
+# Strip les binaires pour retirer les métadonnées non déterministes (timestamps GCC, debug symbols)
 cp /tmp/b4_bin1 /tmp/b4_bin1_stripped
 cp /tmp/b4_bin2 /tmp/b4_bin2_stripped
 cp /tmp/b4_bin3 /tmp/b4_bin3_stripped
 strip /tmp/b4_bin1_stripped /tmp/b4_bin2_stripped /tmp/b4_bin3_stripped 2>/dev/null
 
-# Comparer
+# Comparer byte-for-byte
 if cmp -s /tmp/b4_bin1_stripped /tmp/b4_bin2_stripped && cmp -s /tmp/b4_bin2_stripped /tmp/b4_bin3_stripped; then
     echo "✅ B4 PASS : Binaires déterministes (après strip)"
     exit 0
