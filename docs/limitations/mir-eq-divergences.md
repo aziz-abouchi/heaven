@@ -37,3 +37,22 @@
 
 - `DESIGN_CLOSURES_THUNKS.md` : C3 est obsolète (spawn/tell ne sont pas des primitives
   MIR ; ce sont `Thread.spawn` Zig natifs et OTP `gen_server.hvn` Heaven).
+
+## Diagnostic précis (2026-12-09, session de fix)
+
+- **`eq` primitive fonctionne** : `(eq "a" "a")` en MIR donne `1` (true), via `@strcmp` (compile.zig:965-971).
+- **`isEq` est un wrapper user** (`core/std/eq.hvn:13` : `isEq a b = eq a b`). Compilée en `call_user`, son corps voit `a`/`b` comme paramètres non-statiques → `cmp_eq` brut sur des adresses → `0`.
+- **`find_str_from`** utilise `string_substring` (pas `substring`) — le fix `isStaticString` doit inclure `"string_substring"`.
+- **`isStaticString`** couvre `string_concat`, `int_to_string`, `string_of_bytes` (compile.zig:~f) — à étendre à `string_substring`.
+- **ADT eq** : `cmp_eq` sur blocs heap distincts. Fix = type tags runtime = refactor profond (2-4h).
+
+## Pistes de fix (pour la session suivante)
+
+1. **`isEq`** : soit annoter `isEq` avec `@inline` dans `core/std/eq.hvn`, soit étendre `isStaticString` pour analyser le corps d'un alias trivial (`isEq a b = eq a b` → traiter comme `eq a b`).
+2. **`find_str_from`** : ajouter `"string_substring"` à `isStaticString` (1 ligne), **mais** seulement si l'autre opérande est aussi un string (sinon `(string_substring ...) == 0` casserait).
+3. **ADT eq** : future work documenté.
+
+## Tentatives échouées cette session
+
+- Ajouter `"substring"` à `isStaticString` → code mort (`string_substring` utilisé partout) et casse un test (comparaison nombre/string).
+- Inliner `isEq` au point d'appel via `unwindCurriedApply` dans `compile.zig` → build cassé (`MirFunction.unwindCurriedApply` non-public ou signature différente).
