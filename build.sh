@@ -17,8 +17,23 @@ VENDOR_DIR="$ROOT_DIR/vendor"
 # Voir vendor/manifest.lock. Ne jamais remplacer un pin par un clone
 # de master : c'est ce qui a rendu la provenance irrécupérable.
 TCC_COMMIT="0fb54300b56512754221d80adda85ddb9815bceb"  # release_0_9_27-1442
+TS_COMMIT="6070dbfefd326bd735e5683eb128cc1b57dad0c0"   # runtime tree-sitter (releve T3 2026-12-09)
+LDC_COMMIT="f40c92385c5873f1a8e0dd11b685799801969854"  # libdatachannel (releve T3)
 
 #─── Bootstrap parsers tree-sitter ───
+# Epinglage T3 : sha256 des parser.c valides par la suite verte du releve.
+# Derive amont => echec BRUYANT ici, jamais un trou silencieux dans le bridge.
+hash256() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+    else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+parser_pin() {
+    case "$1" in
+        pie) echo "46567a9885085bead48076fdf666b76310a7927df23746caab5174f094057ce4" ;;
+        c)   echo "aa7ad42226d22eb61bdd8e9199901712bb3c314f750b83399e730f7faccc5179" ;;
+        zig) echo "eb33e631b120744b53489e035c6cf1041e4bf86ca74eb13e2538a21fd5499030" ;;
+    esac
+}
 setup_parser() {
     local name=$1
     local source=$2
@@ -34,8 +49,19 @@ setup_parser() {
     fi
 
     if [ ! -f "$target/src/parser.c" ]; then
-        echo "[FORGE] Génération parser $name..."
+        echo "[FORGE] Generation parser $name..."
         (cd "$target" && tree-sitter generate)
+    fi
+
+    local pin; pin=$(parser_pin "$name")
+    if [ -n "$pin" ]; then
+        local actual; actual=$(hash256 "$target/src/parser.c")
+        if [ "$actual" != "$pin" ]; then
+            echo "[FORGE] ERROR: parser $name derive (T3 ${pin:0:16} vs ${actual:0:16})." >&2
+            echo "[FORGE]        rm -rf $target puis relancer, ou mettre a jour parser_pin()." >&2
+            exit 1
+        fi
+        echo "[FORGE] parser $name : sha256 T3 OK (${actual:0:16})"
     fi
 }
 
@@ -43,6 +69,7 @@ setup_parser() {
 if [ ! -d "$VENDOR_DIR/tree-sitter" ]; then
     echo "[FORGE] Clonage tree-sitter runtime..."
     git clone https://github.com/tree-sitter/tree-sitter.git "$VENDOR_DIR/tree-sitter"
+    git -C "$VENDOR_DIR/tree-sitter" checkout --detach "$TS_COMMIT"
 fi
 echo "[FORGE] tree-sitter runtime présent."
 
@@ -207,9 +234,27 @@ echo "[FORGE] QBE OK $QBE_VERSION ($(uname -s)/$(uname -m))."
 if [ ! -d "$VENDOR_DIR/libdatachannel" ]; then
     echo "[FORGE] Clonage libdatachannel..."
     git clone https://github.com/paullouisageneau/libdatachannel.git "$VENDOR_DIR/libdatachannel"
+    git -C "$VENDOR_DIR/libdatachannel" checkout --detach "$LDC_COMMIT"
     (cd "$VENDOR_DIR/libdatachannel" && git submodule update --init --recursive)
 fi
 echo "[FORGE] libdatachannel présent."
+
+# Epinglage T3 : verification bruyante des revs des clones vendors presents.
+verify_rev() {
+    local dir=$1 label=$2 want=$3
+    [ -d "$VENDOR_DIR/$dir/.git" ] || return 0
+    local got; got=$(git -C "$VENDOR_DIR/$dir" rev-parse HEAD 2>/dev/null || echo "?")
+    if [ "$got" != "$want" ]; then
+        echo "[FORGE] ERROR: $label derive (attendu ${want:0:12}, obtenu ${got:0:12})." >&2
+        echo "[FORGE]        git -C vendor/$dir fetch origin && git -C vendor/$dir checkout --detach $want" >&2
+        exit 1
+    fi
+    echo "[FORGE] $label : rev T3 OK (${got:0:12})."
+}
+verify_rev tree-sitter "runtime tree-sitter" "$TS_COMMIT"
+verify_rev tcc "TCC" "$TCC_COMMIT"
+verify_rev libdatachannel "libdatachannel" "$LDC_COMMIT"
+
 
 #─── Build via zig build ───
 cp core/test_suite.hvn src/vessel/public/test_suite.hvn
