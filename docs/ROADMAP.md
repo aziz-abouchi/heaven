@@ -75,8 +75,9 @@ faire en priorité, quelle que soit la décision.
 
 - **QTT bindings fix** (`_qtt_bindings_bugs.md`) : 3 bugs pipeline
   (top-level, S-expr, dans une def). 1-2 sessions.
-- **QTT fn impl** (`_qtt_fn_design.md`, decision `4ccf1bf`) :
-  parser + propagation erasure. 1-2 sessions apres A1-A2.
+- **QTT paramètres** : syntaxe et conservation HIR livrées (`c61cc4b`).
+  Restent la propagation au Core, la vérification des signatures et
+  quantités, puis l'intégration MIR/backends et l'érasure.
 
 ### Ce qui n'est pas prioritaire avant Phase A+B
 
@@ -96,7 +97,8 @@ faire en priorité, quelle que soit la décision.
 - **D8 one-shot** : ✅ livre `2026-10-12` (53 tests verts).
 - **D8 multi-shot** : ouvert, 1 session.
 - **D9** : ouvert, 1-2 sessions, produit.
-- **QTT fn** : ✅ decide `4ccf1bf` (`_qtt_fn_design.md`).
+- **QTT paramètres** : syntaxe/HIR livrés (`c61cc4b`), sémantique
+  Core/type-checker/runtime encore à implémenter.
 - **QTT bindings** : 3 bugs identifies (`_qtt_bindings_bugs.md`).
 - **MCP** : ✅ plateau 12/16 stables (`_tool_audit_2026-11-09.md`),
   B5 `inputSchema` fixe `a38bfc6`.
@@ -104,7 +106,7 @@ faire en priorité, quelle que soit la décision.
 
 ### Documents de reference
 
-- `_qtt_fn_design.md` — decision `linear` nu.
+- `_qtt_fn_design.md` — décision et état réel des quantités de paramètres.
 - `_qtt_bindings_bugs.md` — 3 bugs `let`.
 - `_tool_audit_2026-11-09.md` — etat MCP 16 tools.
 - `_registry_autoritaire_plan.md` — B1-B4 (MCP, different de B1-B4
@@ -127,8 +129,8 @@ auto-hebergement avant interface et produit.
 3. **Phase B auto-hebergement** — B1 (parseur unique) → B2 (eval
    test_suite) → B3 (MIR/QBE Heaven) → B4 (fixpoint). Voir
    section dediee.
-4. **QTT fn impl** — decision prise (`_qtt_fn_design.md`,
-   `4ccf1bf`), implementation 1-2 sessions apres A1-A2.
+4. **QTT paramètres** — poursuivre depuis la syntaxe/HIR livrés :
+   Core, vérification des quantités, puis MIR et backends.
 5. **D8 multi-shot continuations** — clonage env + store (1 session).
 6. **C3 preemptif** — infrastructure en place, tests a completer.
 7. **`test_selfparse.hvn`** (4/5) — bug parser Heaven-en-Heaven.

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-30",
+  "updated": "2026-12-08",
   "sections": [
     {
       "level": 2,
@@ -313,7 +313,7 @@
           "name": "`let linear/erased/many x = … in …`",
           "tier": "partiel",
           "proof": "`countSymUses` dans `expr_parser.zig` et `defs.zig`",
-          "limit": "Comptage syntaxique ; `many` sans contrainte ; pas de QTT complète"
+          "limit": "Contrôle syntaxique local selon le chemin ; `many` historique sans contrainte ; pas de QTT complète"
         },
         {
           "name": "Shadowing correct",
@@ -323,15 +323,21 @@
         },
         {
           "name": "`LinearViolation`",
-          "tier": "stable",
-          "proof": "4 tests",
-          "limit": "—"
+          "tier": "partiel",
+          "proof": "4 tests du diagnostic/parser",
+          "limit": "Le tag existe, mais une violation réelle n'est pas systématiquement détectée"
         },
         {
           "name": "**Documentation QTT**",
-          "tier": "absent",
-          "proof": "—",
-          "limit": "**présent (ch. 29, ch. 31-SICP §1)**"
+          "tier": "stable",
+          "proof": "Ch. 26, ch. 29 et `docs/spec/_qtt_fn_design.md`",
+          "limit": "Documentation de l'état réel ; ne signifie pas que QTT est implémentée"
+        },
+        {
+          "name": "Quantités/types des paramètres de fonction (syntaxe + HIR)",
+          "tier": "partiel",
+          "proof": "`grammar.js`, `ast.FunctionParam`, `lowerFunctionParam` (`c61cc4b`)",
+          "limit": "Non propagés au Core ; pas de vérification QTT ni d'exploitation runtime"
         }
       ]
     },

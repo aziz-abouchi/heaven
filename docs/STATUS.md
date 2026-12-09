@@ -1,6 +1,6 @@
 # Heaven — Statut des fonctionnalités
 
-Dernière mise à jour : 2026-11-30
+Dernière mise à jour : 2026-12-08
 
 Ce document est **genere** depuis `docs/status.json` par
 `scripts/status_gen.py`. Ne pas editer a la main.
@@ -120,10 +120,11 @@ depuis une string utilisateur, jamais d'evar dedans).
 
 | Élément | Statut | Preuve | Limitation |
 |---|---|---|---|
-| `let linear/erased/many x = … in …` | ⚠️ | `countSymUses` dans `expr_parser.zig` et `defs.zig` | Comptage syntaxique ; `many` sans contrainte ; pas de QTT complète |
+| `let linear/erased/many x = … in …` | ⚠️ | `countSymUses` dans `expr_parser.zig` et `defs.zig` | Contrôle syntaxique local selon le chemin ; `many` historique sans contrainte ; pas de QTT complète |
 | Shadowing correct | ✅ | test `let_bind_shadowing_*` | — |
-| `LinearViolation` | ✅ | 4 tests | — |
-| **Documentation QTT** | ❌ | — | **présent (ch. 29, ch. 31-SICP §1)** |
+| `LinearViolation` | ⚠️ | 4 tests du diagnostic/parser | Le tag existe, mais une violation réelle n'est pas systématiquement détectée |
+| **Documentation QTT** | ✅ | Ch. 26, ch. 29 et `docs/spec/_qtt_fn_design.md` | Documentation de l'état réel ; ne signifie pas que QTT est implémentée |
+| Quantités/types des paramètres de fonction (syntaxe + HIR) | ⚠️ | `grammar.js`, `ast.FunctionParam`, `lowerFunctionParam` (`c61cc4b`) | Non propagés au Core ; pas de vérification QTT ni d'exploitation runtime |
 
 ## Effets algébriques
 

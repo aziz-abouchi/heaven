@@ -1,157 +1,168 @@
-# Chapitre 29 — Mémoire : contrôle syntaxique QTT
+# Chapitre 29 — Mémoire : multiplicités et état réel de QTT
 
-> **Piège d'entrée.** Vous avez lu le ch. 3 (« QTT spec/runtime »), et vous vous
-> attendez à ce que le ch. 29 vous montre comment Heaven libère la mémoire.
-> **La vérification des multiplicités est faite** (au parse) et **l'érasure
-> runtime est faite** (`erased` n'est pas évalué, voir le test `erased_runtime`).
-> Ce qui manque : le drop-reuse. Ce chapitre explique QTT, ce qui est enforced,
-> et ce qui reste à faire.
+> **Piège d'entrée.** Ce chapitre ne décrit pas un système complet
+> de gestion mémoire par QTT. Heaven possède des contrôles syntaxiques
+> locaux pour certains bindings `let`, et conserve les quantités et
+> annotations de type des paramètres dans son AST/HIR. Ces éléments
+> ne constituent ni une vérification QTT globale, ni une garantie
+> d'ownership, d'érasure uniforme ou de drop-reuse.
 
 ## 1. Le problème : qui libère ?
 
 Un langage fonctionnel pur alloue. `map f xs` produit une nouvelle liste.
-`filter p xs` une autre. Sans précaution, il y a deux options :
+`filter p xs` une autre. Sans précaution, plusieurs stratégies sont
+possibles :
 
 | Option | Coût | Prévisibilité |
 |---|---|---|
-| **GC** (Haskell, OCaml, JS) | variable (pauses) | faible |
-| **Refcount** (Swift, ObjC) | constant mais cher | élevée |
+| **GC** | variable, avec pauses possibles | dépend du runtime |
+| **Refcount** | coût de comptage | dépend du partage |
 
-QTT (*Quantitative Type Theory*, Atkey 2018) propose une **troisième voie** :
-la signature du type **dit** qui possède quoi. Si `f : A → B` est linéaire, le
-runtime sait qu'il doit libérer `A` après l'appel, et qu'aucune copie n'est
-nécessaire. Pas de GC, pas de refcount, pas de fuite — **en théorie**.
+QTT (*Quantitative Type Theory*) permet d'exprimer dans les types
+combien de fois une valeur peut être utilisée. Associée à une analyse
+d'ownership et à une transformation mémoire, cette information peut
+permettre de raisonner sur les libérations et les réutilisations.
 
-> **État réel (2026-11-09).** La vérification des multiplicités est faite
-> **au parse** dans `expr_parser.zig` (`countSymUses` : `uses==1` pour
-> `linear`, `uses==0` pour `erased`). Un `let linear x = 42 in (x + x)` est
-> rejeté (`error.LinearViolation`). L'érasure runtime est **partielle** : la
-> forme interne en S-expression `(let erased …)` ignore le bind (valeur parsée, jamais
-> évaluée). **Ne sont pas couverts** : le REPL `let erased …` (évalue encore
-> la valeur), les multiplicités sur `fn`/paramètres, et le type-check
-> complet de la valeur effacée.
+Cette propriété est théorique : une annotation de multiplicité ne
+suffit pas, à elle seule, à libérer ou réutiliser une allocation.
 
-## 2. Les trois multiplicités en Heaven
+> **État réel (2026-12-08).** Dans le chemin concerné de
+> `src/core/expr_parser.zig`, `countSymUses` contrôle localement
+> `linear` (`uses == 1`) et `erased` (`uses == 0`). `many` n'impose
+> aucune contrainte. Pour `erased`, la valeur est parsée puis le corps
+> est retourné sans évaluer cette valeur dans ce chemin.
+>
+> La grammaire des paramètres accepte `0`, `1`, `ω`, `linear` et
+> `erased`. L'AST/HIR conserve ces quantités et les annotations de
+> type (`c61cc4b`), mais `CoreLowerer` ne les propage pas au Core.
+> Le type-checker et les backends ne les appliquent donc pas comme
+> discipline QTT. Les autres chemins d'analyse et d'exécution ne
+> sont pas couverts par ces contrôles locaux.
 
-Syntaxe actuelle (testée via `heaven run`) :
+## 2. Les multiplicités : bindings et paramètres
 
-```heaven
-let erased proof = (big_computation 0) in 42   -- proof jamais lu
-let linear x = 42 in x + 1                     -- x utilisé une fois
-let many x = 42 in x + x                       -- x utilisé deux fois
-```
+Pour les bindings `let`, trois formes historiques sont reconnues :
 
-Les trois formes sont reconnues ; `linear` et `erased` sont soumis
-aux contrôles syntaxiques décrits ci-dessus. `many` reste libre :
+    let erased proof = (big_computation 0) in 42
+    let linear x = 42 in x
+    let many x = 42 in x + x
 
-```
-heaven> let linear x = 42 in x + 1
-"43"
-heaven> let erased proof = 99 in 42
-"42"
-heaven> let many x = 42 in x + x
-"84"
-```
+Dans le chemin de contrôle local décrit plus haut :
+- `linear` exige exactement une occurrence syntaxique du nom ;
+- `erased` exige zéro occurrence et saute l'évaluation de sa valeur ;
+- `many` n'impose aucune contrainte.
 
-**Attention** : `let linear x = 42 in x + x` (deux usages, violation de
-linéarité) **échoue** avec `error.LinearViolation` (fix 2026-11-06, session 12).
-La vérification est faite au **parse**. 7 cas conformes (linear/erased/many ×
-0/1/2 usages).
+Pour les paramètres de fonction, la grammaire accepte `0`, `1`,
+`ω`, `linear` et `erased`, avec des annotations de type :
 
-## 3. Erasure : la promesse à coût zéro
+    fn quantities(0 a: Int, 1 b: Bool, ω c: Int,
+                  linear d: Int, erased e: Type) -> Int = 0
 
-Le régime `erased` est le plus ambitieux : un terme marqué `erased` **n'existe
-pas au runtime**. Il est utilisé uniquement pour la vérification (par exemple,
-une preuve de taille sur un `Vec`), et le compilateur doit l'éliminer.
+Depuis `c61cc4b`, ces métadonnées sont conservées dans l'AST/HIR.
+Elles ne sont toutefois pas propagées au Core ni vérifiées par
+le type-checker.
 
-```heaven
-let erased proof = (proof_of_length n xs) in
-  head (Vec n+1 xs')
-```
+Un résultat obtenu avec `heaven run` sur un binding `let` démontre
+le comportement de ce chemin d'exécution, pas l'application de
+multiplicités aux paramètres de fonction.
 
-`proof` est une preuve, pas une donnée. Après vérification, elle disparaît.
-`head` ne coûte rien de plus que le `head` non prouvé.
+## 3. Erasure : objectif et comportement actuel
 
-**Ce que ça donne en pratique** : zéro octet alloué, zéro cycle CPU. C'est le
-vrai intérêt de QTT — faire payer les preuves une fois, à la compilation, et
-plus jamais à l'exécution.
+Dans une QTT complète, une expression de quantité zéro est
+vérifiée dans le contexte des types, puis éliminée du programme
+exécuté. Une preuve peut ainsi ne produire aucun travail runtime.
 
-**Ce que ça donne en Heaven (2026-11-05)** : rien. `erased` est reconnu comme
-mot-clé, mais le terme est évalué **normalement**. Si `(proof_of_length n xs)`
-alloue, l'allocation a lieu. Pas de passe d'érasure.
+Dans Heaven, le chemin concerné de `src/core/expr_parser.zig`
+parse la valeur d'un binding `erased`, vérifie localement que son
+nom n'est pas utilisé, puis retourne le corps sans évaluer cette
+valeur. `tests/qtt/erased_runtime.hvn` teste ce comportement.
 
-## 4. Ownership linéaire : pas de refcount, pas de GC
+Cette observation est limitée à ce chemin. Elle ne prouve pas
+une élimination uniforme dans le REPL, le Core ou les backends.
+Les quantités des paramètres de fonction ne sont pas encore
+propagées au Core ni vérifiées par le type-checker.
 
-Un terme `linear` a **exactement un propriétaire** à tout instant. Si on le
-passe à une fonction, on ne peut plus l'utiliser. Si on le copie, on doit le
-consommer. C'est le même modèle que Rust, mais **dans le type**, pas dans le
-binder.
+## 4. Ownership linéaire : ce qui reste à construire
 
-**La promesse** : le compilateur peut insérer un `free` après le dernier usage
-sans ambiguïté. Pas de fuite, pas de double-free.
+Dans un système de types linéaire complet, une valeur doit être
+consommée conformément à sa multiplicité. Cette discipline peut
+servir à déterminer quand une ressource peut être libérée.
 
-**La réalité Heaven** : aucun `free` inséré. Le GC fait le travail (quand il
-fonctionne — voir ch. 12, bigint, et les fuites connues). `linear` est un
-**commentaire**, pas une contrainte.
+Dans Heaven, le binding `let linear` bénéficie d'un contrôle
+syntaxique local : le parseur compte les occurrences du nom et
+rejette les cas où leur nombre diffère de un dans le chemin concerné.
 
-## 5. Drop-reuse : réutiliser sans copier
+Ce contrôle ne prouve pas qu'une ressource est correctement
+transférée, fermée ou libérée. Il ne couvre pas les usages à
+travers les appels et ne déclenche pas l'insertion automatique
+d'un `free`. Les quantités des paramètres ne sont pas encore
+vérifiées par le type-checker.
 
-Le cas le plus concret de QTT : `(++)` sur deux listes linéaires. Si `xs` est
-linéaire, `(++) xs ys` peut **réutiliser les cellules de `xs`** au lieu de les
-copier.
+## 5. Drop-reuse : réutilisation mémoire théorique
 
-```heaven
-(++) linear xs ys =
-  match xs with
-  | Nil -> ys
-  | Cons x rest -> Cons x ((++) rest ys)
-```
+Dans un système QTT complet, une fonction de concaténation
+pourrait réutiliser les cellules d'une liste linéaire au lieu
+de reconstruire toute la structure.
 
-Si `xs` est linéaire, chaque `Cons` est consommé une fois, `rest` aussi. Le
-runtime peut libérer les cellules de `xs` au fur et à mesure — sans copie.
+    append_lin xs ys =
+      match xs with
+      | Nil -> ys
+      | Cons x rest -> Cons x (append_lin rest ys)
 
-**La réalité Heaven** : `(++)` copie. Pas de passe de drop-reuse. Le code
-fonctionne (les tests passent), mais le coût mémoire est linéaire en la taille
-de `xs`, pas constant.
+Si l'analyse d'ownership prouve que les anciennes cellules
+ne sont plus nécessaires, une passe drop-reuse pourrait
+réutiliser leur mémoire.
 
-## 6. État réel (2026-12-03)
+**État de Heaven :** aucune passe drop-reuse n'est actuellement
+validée. Les quantités des paramètres ne sont pas propagées au
+Core et le compilateur ne garantit donc pas cette réutilisation.
+Cet exemple décrit un objectif d'optimisation, pas une propriété
+du code généré.
+
+## 6. État réel (2026-12-08)
 
 | Fonctionnalité | État |
 |---|---|
-| `let linear` | Comptage syntaxique : exactement un usage |
-| `let erased` | Comptage syntaxique : aucun usage |
-| `let many` | Aucune contrainte de multiplicité |
-| Multiplicités sur les paramètres de fonctions | Décision de conception, non implémentée |
-| QTT complète intégrée au système de types | Non implémentée |
-| Érasure runtime | Partielle, dépend du chemin d'évaluation |
+| `let linear` | Contrôle syntaxique local : exactement un usage |
+| `let erased` | Contrôle syntaxique local : aucun usage ; valeur sautée dans le chemin concerné |
+| `let many` | Forme historique sans contrainte |
+| Quantités des paramètres | Syntaxe et métadonnées conservées dans AST/HIR |
+| Propagation des quantités au Core | Non implémentée |
+| Vérification QTT par le type-checker | Non implémentée |
+| Érasure uniforme dans tous les chemins | Non garantie |
 | Drop-reuse mémoire | Non implémenté |
 
-`countSymUses` réalise le contrôle local des bindings dans les chemins
-de parsing concernés. `LinearChecker` existe dans `types.zig`, mais
-cela ne signifie pas qu'une élaboration QTT complète est branchée.
-L'érasure de `let erased` dépend également du chemin emprunté :
-elle n'est pas garantie dans le REPL.
+`countSymUses` réalise le contrôle local des bindings dans les
+chemins de parsing concernés. `LinearChecker` existe dans
+`src/core/types.zig`, mais il ne constitue pas une preuve que la
+vérification QTT est intégrée à l'élaboration des fonctions.
 
-**Conclusion :** Heaven possède un contrôle syntaxique partiel des
-multiplicités, pas encore un système QTT complet ni un gestionnaire
-mémoire fondé sur ces multiplicités.
+Le test `tests/qtt/erased_runtime.hvn` vérifie le saut d'évaluation
+dans le chemin testé. Il ne démontre pas une érasure uniforme
+dans le REPL, le Core et les backends.
+
+**Conclusion :** Heaven possède des contrôles syntaxiques locaux
+et une syntaxe de quantités sur les paramètres. Il ne possède
+pas encore un système QTT complet ni un gestionnaire mémoire
+fondé sur ces multiplicités.
 
 ## 7. Piège : QTT ≠ langage linéaire
 
-On pourrait croire que QTT = Rust. Faux. Rust a un borrow checker à
-**l'exécution du compilateur**, avec des lifetimes explicites. QTT a des
-**multiplicités dans le type**, et laisse au runtime le soin de décider quand
-libérer. Ce sont deux modèles différents :
+QTT et Rust expriment des disciplines différentes. Rust vérifie
+les emprunts et les durées de vie à la compilation. QTT exprime
+des quantités d'utilisation dans les types ; un compilateur peut
+ensuite exploiter ces informations pour déterminer les usages,
+l'effacement et les possibilités de réutilisation mémoire.
 
-| Modèle | Vérifie | Libère | Quand |
-|---|---|---|---|
-| **Rust** | borrow checker (compilateur) | `Drop` (runtime) | à la fin de portée |
-| **QTT** | multiplicités (compilateur, si branché) | `free` inséré (codegen) | au dernier usage |
-| **Heaven actuel** | comptage syntaxique local | aucune libération QTT | non déterminé par les multiplicités |
+| Modèle | Vérification | Gestion mémoire |
+|---|---|---|
+| **Rust** | Borrow checker et lifetimes | `Drop` et règles d'ownership |
+| **QTT complet** | Multiplicités dans le système de types | Érasure et optimisations générées par le compilateur |
+| **Heaven actuel** | Comptage syntaxique local pour certains bindings | Aucune libération QTT ni drop-reuse garantie |
 
-**Analogie** : Rust est un comptable qui vérifie chaque ligne. QTT est un
-notaire qui signe un contrat de propriété. Heaven aujourd'hui est un notaire
-qui **signe sans lire** — la forme est correcte, la garantie non.
+Le contrôle local de Heaven ne constitue ni un borrow checker,
+ni une vérification QTT complète. Il ne prouve pas qu'une ressource
+est libérée au dernier usage.
 
 ## 8. Capot : ce qu'il faudrait pour du vrai QTT
 
@@ -159,9 +170,9 @@ Les étapes restantes sont notamment :
 
 | Étape | État |
 |---|---|
-| Contrôle syntaxique des bindings | Partiel : `linear` et `erased` |
+| Contrôle syntaxique des bindings | Partiel : `linear` et `erased` ; `many` sans contrainte |
 | Multiplicités dans le système de types | À intégrer |
-| Multiplicités sur les paramètres | Conception documentée, non implémentée |
+| Multiplicités sur les paramètres | Syntaxe et métadonnées AST/HIR implémentées ; vérification absente |
 | Érasure cohérente dans tous les chemins | Incomplète |
 | Drop-reuse et exploitation mémoire | Non implémentés |
 
@@ -179,22 +190,39 @@ ou un nombre de sessions restant sans mesure technique vérifiable.
 3. Examiner `LinearChecker` dans `src/core/types.zig` et identifier ses appelants.
 4. Distinguer contrôle syntaxique, vérification de types et érasure runtime.
 
-## QTT sur les paramètres de fonction — décision (2026-11-10)
+## QTT sur les paramètres de fonction — état (2026-12-08)
 
-Le QTT sur les **bindings** est couvert ci-dessus (`let linear x`,
-`let erased proof`, `let many xs`). QTT sur les **paramètres** est
-une décision récente (4ccf1bf), non encore implémentée.
+La décision syntaxique du 10 novembre a depuis été partiellement
+implémentée. Le commit `c61cc4b` conserve les annotations de quantité
+et de type dans le HIR.
 
-Syntaxe retenue : mot-clé nu, réservé contextuellement.
+Exemple de syntaxe reconnue par la grammaire Tree-sitter :
 
-    fn f (linear x) = x + 1
-    fn g (erased proof) = 42
-    fn h (many xs) = map g xs
+    fn quantities(0 a: Int, 1 b: Bool, ω c: Int,
+                  linear d: Int, erased e: Type) -> Int = 0
 
-Cohérent avec `let linear x`. Les mots-clés sont réservés uniquement
-en position de pattern `fn`. Un ctor `linear(x)` reste possible hors
-de ce contexte.
+Les quantités actuellement reconnues sont `0`, `1`, `ω`, `linear` et
+`erased`. `many` ne fait pas partie de cette règle de grammaire.
 
-Statut : décision prise, implémentation Session 48+.
-Limitations : `_qtt_bindings_bugs.md` (3 bugs pipeline let).
-Décision complète : `docs/spec/_qtt_fn_design.md`.
+Dans le HIR, chaque paramètre est représenté par `FunctionParam` :
+nom, quantité optionnelle et type optionnel. Le type de retour est
+également conservé sur les déclarations de fonction.
+
+**Limite essentielle :** cette conservation syntaxique ne signifie pas
+que les annotations sont vérifiées. Le lowerer vers le Core utilise
+actuellement les noms des paramètres, mais ne transmet pas encore leurs
+types et quantités. Le type-checker ne vérifie donc pas ces contrats et
+les backends ne les exploitent pas.
+
+| Étape | État |
+|---|---|
+| Syntaxe des quantités sur les paramètres | Implémentée dans Tree-sitter |
+| Conservation quantité/type dans le HIR | Implémentée |
+| Conservation de l'annotation de retour dans le HIR | Implémentée |
+| Propagation des métadonnées au Core | À faire |
+| Vérification des quantités et types | À faire |
+| Érasure des paramètres et exploitation MIR/backends | À faire |
+
+La décision initiale est conservée comme historique dans
+`docs/spec/_qtt_fn_design.md`, mais ses exemples et son statut ont été
+révisés pour refléter l'implémentation actuelle.

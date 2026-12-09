@@ -1,66 +1,72 @@
-# QTT fn/params — décision syntaxique (2026-11-10, session 47)
+# QTT fn/params — décision et état d'implémentation
 
-**Statut** : décision prise.
-**Sujet** : syntaxe pour QTT sur les paramètres de fonction.
-**Décision** : Option A, mot-clé nu `linear` / `erased` / `many`.
+Dernière mise à jour : 2026-12-08.
 
-## Contexte
+## Décision de conception (2026-11-10)
 
-`_runtime_gaps.md:1502` (session 40) documentait 3 options. Le
-diagnostic Session 46 a confirmé que QTT fn n'est pas implémenté :
-`(linear x)` en pattern de paramètre est lu comme un ctor
-`linear(x)`, pas comme un modificateur QTT.
+Le projet a retenu des annotations de quantité en position de paramètre
+de fonction, cohérentes avec les annotations déjà utilisées sur les
+bindings `let`.
 
-## Options évaluées
+La règle Tree-sitter actuelle est :
 
-| Option | Syntaxe | Avantages | Inconvénients |
-|---|---|---|---|
-| A (`linear!`) | `fn f (linear! x)` | Zéro ambiguïté | Nouvelle syntaxe `!` |
-| A' (`[]`) | `fn f [linear x]` | Sémantique "scope QTT" | Conflit avec patterns liste `[a,b]` |
-| **A (nu)** | `fn f (linear x)` | **Cohérent avec `let linear x`** | Conflit ctor `linear(x)` |
-| B (postfix) | `fn f(x) linear` | — | Non conventionnel |
-| C | Ne rien faire | Zéro changement | Contredit ch.29 |
+    param: optional(quantity), name, optional(type)
+    quantity: 0 | 1 | ω | linear | erased
 
-## Décision retenue : Option A, `linear` nu
+Exemple :
 
-Mot-clé **nu** `linear` / `erased` / `many` en position de pattern
-de paramètre de `fn`. Exemples :
+    fn quantities(0 a: Int, 1 b: Bool, ω c: Int,
+                  linear d: Int, erased e: Type) -> Int = 0
 
-    fn f (linear x) = x + 1
-    fn g (erased proof) = 42
-    fn h (many xs) = map g xs
+`many` figurait dans la proposition initiale, mais ne fait pas partie
+de la règle `quantity` actuellement présente dans `grammar.js`.
 
-**Réservation contextuelle** : `linear`, `erased`, `many` sont des
-mots-clés réservés **uniquement en position de pattern de paramètre
-de `fn`**. Un constructeur `linear(x)` reste possible hors de ce
-contexte (par exemple `let y = linear x in ...`). Le parser
-distingue les deux par contexte.
+## État livré
 
-**Justification** :
-- Cohérence avec `let linear x = v in body` (déjà supporté)
-- Pas de nouvelle syntaxe (`!`, `[]` inédits)
-- Conflit résolu par réservation contextuelle
+Le commit `c61cc4b` a livré :
 
-## Implémentation (Session 48+)
+- les quantités `0`, `1`, `ω`, `linear` et `erased` dans la grammaire ;
+- `ast.Quantity` et `ast.FunctionParam` ;
+- la conservation du nom, de la quantité et du type de chaque paramètre
+  dans le HIR ;
+- la conservation de l'annotation de retour sur la déclaration.
 
-Le parser doit, en position de pattern de paramètre de `fn` :
-1. Détecter `linear` / `erased` / `many` en tête de pattern
-2. Les traiter comme modificateurs QTT (pas comme ctor)
-3. Construire `paramQTT(name, kw)` au lieu de `param(name)`
-4. Étendre l'erasure runtime (déjà fonctionnel pour `let`, à
-   propager aux paramètres)
+Le lowerer syntaxique construit donc les métadonnées de paramètres.
+Cela prouve leur reconnaissance et leur conservation, pas leur
+application sémantique.
 
-Effort estimé : 1-2 sessions (parser + tests + propagation runtime).
+## Limites actuelles
 
-## Impact
+- Les métadonnées de quantité et de type des paramètres ne sont pas
+  encore propagées au Core.
+- Le type-checker ne vérifie pas les contrats de quantité des paramètres.
+- Les annotations de retour ne constituent pas encore une garantie
+  générale de conformité du corps de fonction.
+- L'érasure des paramètres n'est pas implémentée de bout en bout.
+- MIR, QBE et WASM n'exploitent pas encore ces quantités comme un
+  système QTT intégré.
 
-- `29-memoire.md` ch.29 : QTT « pour tout » (let + fn) devient
-  vrai après impl.
-- Différenciateur unique (Rust : pas de QTT, Idris2 : QTT mais
-  pas EGraph, Lean4 : dependent mais pas QTT).
+Les contrôles locaux des bindings `let` sont un mécanisme distinct et
+partiel. Ils ne doivent pas être confondus avec une vérification QTT
+globale.
 
-## Voir aussi
+## Prochaines étapes
 
-- `_runtime_gaps.md:1502` (contexte original, session 40)
-- `_qtt_bindings_bugs.md` (3 bugs de pipeline `let`, session 46)
-- `29-memoire.md` (chapitre livre)
+1. Définir la représentation Core des quantités et des types de paramètres.
+2. Construire les signatures des fonctions avant de vérifier leurs corps.
+3. Vérifier les usages et les annotations de retour, avec des tests
+   positifs et négatifs.
+4. Définir le comportement des déclarations partiellement annotées.
+5. Propager les informations utiles dans MIR et les backends.
+6. Valider l'érasure et les optimisations mémoire sur des tests dédiés.
+
+## Historique
+
+La proposition du 10 novembre 2026 retenait les mots-clés nus
+`linear`, `erased` et `many`. L'implémentation effective a évolué :
+la grammaire actuelle reconnaît `0`, `1`, `ω`, `linear` et `erased`.
+Cette section décrit l'état du code, qui prévaut sur les exemples
+historiques de la proposition.
+
+Voir aussi `_qtt_bindings_bugs.md` pour les limites du pipeline des
+bindings `let`.
