@@ -1,4 +1,5 @@
-# ✅ Syntaxe : type de retour après ->
+-- Vérifie la syntaxe '-> Type' (return_type par clause, cf. bfcf042)
+-- + expression finale requise par les pipelines MIR/QBE/WASM
 
 -- Cas simple : sans garde
 zero 0 -> Nat = 0
@@ -15,3 +16,6 @@ check zero 42 = 0
 check isEven 0 = true
 check isEven 4 = true
 check isEven 3 = false
+
+-- Expression finale (requise par parseLastExpr)
+0
