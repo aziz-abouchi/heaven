@@ -1,0 +1,5 @@
+-- Non-regression : `(= n 0)` avec n parametre est une COMPARAISON.
+-- 8152795 la traitait comme une definition et renvoyait la valeur de droite.
+is_zero n = (if (= n 0) 1 0)
+pick n = (if (= n 3) 30 (if (= n 0) 10 20))
+(+ (is_zero 0) (+ (* 10 (is_zero 7)) (+ (* 100 (pick 3)) (+ (* 1000 (pick 0)) (* 10000 (pick 9))))))
