@@ -1582,7 +1582,7 @@ fn isStaticString(store: *Store, id: Id) bool {
     var buf: [8]Id = undefined;
     const u = MirFunction.unwindCurriedApply(store, id, &buf) orelse return false;
     const h = store.interner.resolve(u.head_sym);
-    inline for (.{ "string_concat", "int_to_string", "string_of_bytes" }) |name| {
+    inline for (.{ "string_concat", "int_to_string", "string_of_bytes", "string_substring" }) |name| {
         if (std.mem.eql(u8, h, name)) return true;
     }
     return false;
