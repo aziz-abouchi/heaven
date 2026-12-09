@@ -1222,6 +1222,40 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // `f x = let r = v in corps` sans parentheses). Meme abaissement que
             // `((lambda nom corps) val)` : valeur, liaison locale, corps. `let _`
             // (trou) evalue la valeur pour son effet et ne lie rien.
+            // Fix: `isEq`/`isNotEq` sont des wrappers user (`isEq a b = eq a b`).
+            // Leur corps compile `eq` avec des paramètres non-static → cmp_eq brut
+            // sur adresses. On réécrit au point d'appel quand un arg est une string.
+            if (args.len == 2 and
+                (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
+                (isStaticString(store, args[0]) or isStaticString(store, args[1])))
+            {
+                const eq_call = try store.apply(try store.sym("eq"), &.{ args[0], args[1] });
+                const inner = try self.compileExpr(store, eq_call, target_block, locals);
+                if (std.mem.eql(u8, op_name, "isNotEq")) {
+                    const dest = self.newReg();
+                    const one = self.newReg();
+                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_int = .{ .dest = one, .value = 1 } });
+                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .sub = .{ .dest = dest, .lhs = one, .rhs = inner } });
+                    return dest;
+                }
+                return inner;
+            }
+
+            // Fix: isEq/isNotEq sur strings → @strcmp direct (contourne eq_call)
+            if (args.len == 2 and
+                (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
+                (isStaticString(store, args[0]) or isStaticString(store, args[1])))
+            {
+                std.debug.print("[FIX-ISEQ] MATCH op_name={s}\n", .{op_name});
+                const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
+                const zero = try store.int(0);
+                const test_expr = if (std.mem.eql(u8, op_name, "isNotEq"))
+                    try store.binop("!=", cmp, zero)
+                else
+                    try store.binop("=", cmp, zero);
+                return try self.compileExpr(store, test_expr, target_block, locals);
+            }
+
             if (std.mem.eql(u8, op_name, "let") and args.len == 3) {
                 const name_node = store.get(args[0]);
                 if (name_node.tag == .sym or name_node.tag == .hole) {
