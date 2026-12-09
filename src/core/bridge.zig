@@ -15,7 +15,7 @@ pub const Bridge = struct {
         return .{ .store = store, .allocator = allocator };
     }
 
-    const Error = Allocator.Error || error{StoreCapacityExceeded};
+    const Error = Allocator.Error || error{ StoreCapacityExceeded, UnsupportedNode };
 
     pub fn translateOne(self: *Bridge, node: *const Matrix) Error!Id {
         return switch (node.kind) {
@@ -40,7 +40,10 @@ pub const Bridge = struct {
             .if_expr => self.trIf(node),
             .sum_expr => self.trAgg(node, "\xCE\xA3"),
             .prod_expr => self.trAgg(node, "\xCE\xA0"),
-            else => self.store.hole(0),
+            // Noeud non traduit : échec explicite. Fabriquer un trou ici
+            // faisait passer `(+ 2 2)` (app_expr, inconnu de la table de
+            // shell_parser_types) pour un `hole` silencieux.
+            else => error.UnsupportedNode,
         };
     }
 
