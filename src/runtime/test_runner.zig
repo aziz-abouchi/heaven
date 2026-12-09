@@ -392,3 +392,173 @@ pub fn runTestDir(allocator: std.mem.Allocator, dir_path: []const u8) !bool {
     }
     return any_failed;
 }
+// ─────────────────────────────────────────────────────────────────
+// E1 — différentiel interpréteur AST / MIR sur les instructions d'un
+// fichier de tests. Mesure seulement : n'altère aucun verdict.
+// Chaque instruction comparable produit une ligne
+//   DIFF <classe> | <fichier> | <instruction tronquée>
+// avec classe ∈ AGREE, DIVERGE, UNSUP:<raison>, SKIP:<raison>.
+// Un non-supporté MIR est compté tel quel : aucune valeur inventée.
+// ─────────────────────────────────────────────────────────────────
+
+const DIFF_DECL_PREFIXES = [_][]const u8{
+    "let ",      "fn ",        "theorem ", "prove ",  "import ",  "type ",     "data ",
+    "class ",    "instance ",  "actor ",   "macro ",  "send",     "derive ",   "simplify ",
+    "green ",    "latex ",     "integrate ", "factor ", "skill ", "assert_err", "assume ",
+    "check ",    "reflect",    "mir ",     "def ",    "rule ",    "fact ",     "query ",
+    "expand ",   "solve ",     "latex",    "opt ",    "intro ",   "unify ",    "effect ",
+    "handler ",  "module ",    "open ",    "use ",    "export ",  "sig ",      "pub ",
+};
+
+fn diffParseInt(s: []const u8) ?i64 {
+    const t = std.mem.trim(u8, s, " \t\r\n");
+    if (std.mem.eql(u8, t, "true")) return 1;
+    if (std.mem.eql(u8, t, "false")) return 0;
+    return std.fmt.parseInt(i64, t, 10) catch null;
+}
+
+fn diffTrunc(s: []const u8, n: usize) []const u8 {
+    var t = std.mem.trim(u8, s, " \t\r\n");
+    if (std.mem.indexOfScalar(u8, t, '\n')) |nl| t = t[0..nl];
+    return if (t.len > n) t[0..n] else t;
+}
+
+/// Découpe `assert_eq L == R` ou `test "nom": L == R`.
+fn diffExtractAssert(payload: []const u8) ?struct { l: []const u8, r: []const u8 } {
+    var body: []const u8 = undefined;
+    if (std.mem.startsWith(u8, payload, "assert_eq ")) {
+        body = payload["assert_eq ".len..];
+    } else if (std.mem.startsWith(u8, payload, "test \"")) {
+        const q = std.mem.indexOfPos(u8, payload, 6, "\"") orelse return null;
+        const colon = std.mem.indexOfScalarPos(u8, payload, q, ':') orelse return null;
+        body = payload[colon + 1 ..];
+    } else return null;
+    const eq = std.mem.indexOf(u8, body, " == ") orelse return null;
+    const l = std.mem.trim(u8, body[0..eq], " \t");
+    const r = std.mem.trim(u8, body[eq + 4 ..], " \t\r\n");
+    if (l.len == 0 or r.len == 0) return null;
+    return .{ .l = l, .r = r };
+}
+
+/// Évalue l'expression par la voie MIR : même parseur que l'interpréteur
+/// AST (heaven.parseExpression), puis compileRoot + run — le chemin de
+/// `evalMir`. Renvoie l'entier ou la raison du refus.
+fn diffMir(heaven: *heaven_expr_mod.Heaven, allocator: std.mem.Allocator, expr: []const u8, reason: *[48]u8, reason_len: *usize) ?i64 {
+    const mir_lower = @import("mir_lower");
+    const id = heaven.parseExpression(expr) catch |err| {
+        const m = std.fmt.bufPrint(reason, "parse.{s}", .{@errorName(err)}) catch "parse";
+        reason_len.* = m.len;
+        return null;
+    };
+    var mf = mir_lower.compileRoot(allocator, heaven.store, &heaven.engine, id) catch |err| {
+        const m = std.fmt.bufPrint(reason, "compile.{s}", .{@errorName(err)}) catch "compile";
+        reason_len.* = m.len;
+        return null;
+    };
+    defer mf.deinit();
+    const v = mf.run(.{}) catch |err| {
+        const m = std.fmt.bufPrint(reason, "run.{s}", .{@errorName(err)}) catch "run";
+        reason_len.* = m.len;
+        return null;
+    };
+    return @as(i64, @intCast(v));
+}
+
+pub fn runDiffMirFile(allocator: std.mem.Allocator, path: []const u8) !void {
+    var heaven = heaven_expr_mod.Heaven.init(allocator) catch @panic("Failed to init Heaven");
+    defer heaven.deinit();
+
+    const file = try platform.fs.cwd().openFile(path, .{});
+    defer file.close();
+    const stat = try file.stat();
+    const content = try allocator.alloc(u8, stat.size);
+    defer allocator.free(content);
+    _ = try file.readAll(content);
+
+    var statements: std.ArrayListUnmanaged([]const u8) = .{};
+    defer {
+        for (statements.items) |stmt| allocator.free(stmt);
+        statements.deinit(allocator);
+    }
+    try splitStatements(allocator, content, &statements);
+
+    const base = std.fs.path.basename(path);
+    for (statements.items) |stmt| {
+        if (isSkippable(stmt)) continue;
+        const payload = std.mem.trim(u8, stmt, " \t\r\n");
+        const name = diffTrunc(payload, 70);
+
+        // Verdict AST (et effets de bord : état partagé avec la suite).
+        const ast = heaven.eval(payload) catch {
+            platform.debug.print("DIFF SKIP:ast-error | {s} | {s}\n", .{ base, name });
+            continue;
+        };
+        defer allocator.free(ast);
+
+        var rbuf: [48]u8 = undefined;
+        var rlen: usize = 0;
+
+        if (diffExtractAssert(payload)) |a| {
+            const ast_pass = std.mem.indexOf(u8, ast, "✗") == null and std.mem.indexOf(u8, ast, "✓") != null;
+            // Valeurs AST de chaque côté : seule une valeur scalaire
+            // (entier/booléen) est comparable à un registre MIR. Une chaîne
+            // ou une donnée est une adresse de tas côté MIR : comparer deux
+            // adresses n'a aucun sens, c'est un SKIP, pas un écart.
+            const al_s = heaven.eval(a.l) catch {
+                platform.debug.print("DIFF SKIP:ast-error | {s} | {s}\n", .{ base, name });
+                continue;
+            };
+            defer allocator.free(al_s);
+            const ar_s = heaven.eval(a.r) catch {
+                platform.debug.print("DIFF SKIP:ast-error | {s} | {s}\n", .{ base, name });
+                continue;
+            };
+            defer allocator.free(ar_s);
+            const alv = diffParseInt(al_s);
+            const arv = diffParseInt(ar_s);
+            if (alv == null or arv == null) {
+                platform.debug.print("DIFF SKIP:non-scalar | {s} | {s}\n", .{ base, name });
+                continue;
+            }
+            const ml = diffMir(heaven, allocator, a.l, &rbuf, &rlen);
+            if (ml == null) {
+                platform.debug.print("DIFF UNSUP:{s} | {s} | {s}\n", .{ rbuf[0..rlen], base, name });
+                continue;
+            }
+            var rbuf2: [48]u8 = undefined;
+            var rlen2: usize = 0;
+            const mr = diffMir(heaven, allocator, a.r, &rbuf2, &rlen2);
+            if (mr == null) {
+                platform.debug.print("DIFF UNSUP:{s} | {s} | {s}\n", .{ rbuf2[0..rlen2], base, name });
+                continue;
+            }
+            if (ml.? == alv.? and mr.? == arv.?) {
+                platform.debug.print("DIFF AGREE | {s} | {s}\n", .{ base, name });
+            } else {
+                platform.debug.print("DIFF DIVERGE | {s} | {s}  [ast_pass={} ast: {d} vs {d} / mir: {d} vs {d}]\n", .{ base, name, ast_pass, alv.?, arv.?, ml.?, mr.? });
+            }
+            continue;
+        }
+
+        var is_decl = false;
+        for (DIFF_DECL_PREFIXES) |p| {
+            if (std.mem.startsWith(u8, payload, p)) is_decl = true;
+        }
+        if (is_decl or payload[0] == '{') {
+            platform.debug.print("DIFF SKIP:decl | {s} | {s}\n", .{ base, name });
+            continue;
+        }
+        const av = diffParseInt(ast) orelse {
+            platform.debug.print("DIFF SKIP:non-int | {s} | {s}\n", .{ base, name });
+            continue;
+        };
+        const mv = diffMir(heaven, allocator, payload, &rbuf, &rlen);
+        if (mv == null) {
+            platform.debug.print("DIFF UNSUP:{s} | {s} | {s}\n", .{ rbuf[0..rlen], base, name });
+        } else if (mv.? == av) {
+            platform.debug.print("DIFF AGREE | {s} | {s}\n", .{ base, name });
+        } else {
+            platform.debug.print("DIFF DIVERGE | {s} | {s}  [ast={d} mir={d}]\n", .{ base, name, av, mv.? });
+        }
+    }
+}

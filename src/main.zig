@@ -448,6 +448,11 @@ pub fn main() !void {
         if (try test_runner.runTestFile(allocator, args[2])) requested_exit = 1;
         return;
     }
+    if (std.mem.eql(u8, args[1], "--diff-mir-file") and args.len >= 3) {
+        const test_runner = @import("runtime/test_runner.zig");
+        try test_runner.runDiffMirFile(allocator, args[2]);
+        return;
+    }
     if (std.mem.eql(u8, args[1], "--run-tests")) {
         const test_runner = @import("runtime/test_runner.zig");
         if (try test_runner.runTestDir(allocator, args[2])) requested_exit = 1;
