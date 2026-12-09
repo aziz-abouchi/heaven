@@ -56,3 +56,32 @@
 
 - Ajouter `"substring"` à `isStaticString` → code mort (`string_substring` utilisé partout) et casse un test (comparaison nombre/string).
 - Inliner `isEq` au point d'appel via `unwindCurriedApply` dans `compile.zig` → build cassé (`MirFunction.unwindCurriedApply` non-public ou signature différente).
+
+## Résolution (2026-12-09)
+
+| Cas | Statut | Commit |
+|---|---|---|
+| `find_str_from` | ✅ RÉSOLU — `string_substring` ajouté à `isStaticString` | `736c19c` |
+| `isEq "a" "a"` | ✅ RÉSOLU — interception `isEq`/`isNotEq` avant `call_user`, `@strcmp` direct | `fix/mir-iseq-strcmp` (à merger) |
+| ADT eq (3 DIFF : `test_data_eq` ×2, `test_h1_qualified`) | ⏳ **future work** — nécessite type tags runtime sur le heap MIR (refactor profond) | — |
+
+**Mesure finale** : `diff-mir.sh` → `DIFF 5 → 3` (262 AGREE, contre 260 au départ).
+
+**Fix #2 (isEq)** : l'insertion doit être **avant `engine.fns.get(op_name) != null`** (~ligne 1145),
+car ce check émet un `call_user` qui court-circuite le dispatch primitif.
+Le patch placé après (~ligne 1221) était dead code.
+
+## ADT eq — pourquoi future work
+
+3 tests restants comparent `(= (ACons 1 ANil) (ACons 1 ANil))` — deux blocs heap distincts
+avec même structure. `cmp_eq` MIR est brut (i64) et compare les adresses.
+
+**Options** :
+1. **`@deep_eq`** : nouvelle primitive MIR qui compare récursivement tags + champs
+   (~100 lignes MIR + interp + WAT + QBE, 3-4h)
+2. **Type tags runtime** sur toutes les valeurs heap : refactor fondamental (1-2j)
+3. **Interning ADT** (comme les strings dans certains compilateurs) : ADT partagés par hash
+   → `cmp_eq` brut suffirait (2-3j, risque de perf)
+
+Recommandation : **Option 1**, à planifier en session dédiée.
+
