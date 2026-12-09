@@ -237,10 +237,24 @@ pub fn main() !void {
 
     defer std.process.argsFree(allocator, args);
 
-    // ─── Routage précoce des commandes CLI simples (B0.1a) ───
+    // ─── Routage précoce des commandes CLI simples (B0.1a / B0.3) ───
     if (args.len >= 3 and std.mem.eql(u8, args[1], "dump-sexpr")) {
         const dump_sexpr_cmd = @import("commands/dump_sexpr.zig");
-        try dump_sexpr_cmd.runDumpSexpr(allocator, args[2]);
+        var diag = false;
+        var file_path: []const u8 = "";
+        var i: usize = 2;
+        while (i < args.len) : (i += 1) {
+            if (std.mem.eql(u8, args[i], "--diag")) {
+                diag = true;
+            } else {
+                file_path = args[i];
+            }
+        }
+        if (file_path.len == 0) {
+            std.debug.print("Usage: heaven dump-sexpr [--diag] <file>\n", .{});
+            return error.InvalidArgs;
+        }
+        try dump_sexpr_cmd.runDumpSexpr(allocator, file_path, diag);
         return;
     }
 

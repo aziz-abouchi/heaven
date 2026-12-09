@@ -53,3 +53,10 @@
 
 ### Conclusion B0.2
 Le contrat de "complétude sémantique" est respecté : aucune information n'est perdue. Les structures complexes (closures, ordre d'application, constructeurs, types) sont préservées. Les limites du parseur sur certains patterns `let` sont documentées mais ne violent pas le contrat B0.
+
+## B0.3 — Dump diagnostic (spans, IDs)
+✅ **Validé**  
+- Ajout du flag `--diag` à la commande `heaven dump-sexpr`.
+- Affiche pour chaque statement : `[ID:{d} Tag:{s} SpanA:{d}..{d} SpanB:{d}..{d}]` suivi de la forme S-expr canonique.
+- Outil non normatif, dédié au debug et à l'audit interne (ex: détection des nodes parsés comme symboles bruts avec SpanA=0..0).
+- **PHASE B0 OFFICIELLEMENT TERMINÉE.**
