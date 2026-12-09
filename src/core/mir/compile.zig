@@ -942,6 +942,13 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 try instrs.append(self.allocator, .{ .store_at = .{ .base = dest, .offset = 8, .src = b } });
                 return dest;
             }
+                        if (std.mem.indexOf(u8, op_name, "isEq") != null or std.mem.indexOf(u8, op_name, "isNotEq") != null) {
+                std.debug.print("[DBG isEq] op_name={s} args.len={d} static0={} static1={}\n", .{
+                    op_name, args.len,
+                    if (args.len > 0) isStaticString(store, args[0]) else false,
+                    if (args.len > 1) isStaticString(store, args[1]) else false,
+                });
+            }
             if (std.mem.eql(u8, op_name, "head") and args.len == 1) {
                 const p_in = try self.compileExpr(store, args[0], target_block, locals);
                 const dest = self.newReg();
@@ -1142,6 +1149,20 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                         }
                     }
                 }
+                // Fix: isEq/isNotEq sur strings → @strcmp direct (contourne call_user).
+                if (args.len == 2 and
+                    (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
+                    (isStaticString(store, args[0]) or isStaticString(store, args[1])))
+                {
+                    const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
+                    const zero = try store.int(0);
+                    const test_expr = if (std.mem.eql(u8, op_name, "isNotEq"))
+                        try store.binop("!=", cmp, zero)
+                    else
+                        try store.binop("=", cmp, zero);
+                    return try self.compileExpr(store, test_expr, target_block, locals);
+                }
+
                 if (engine.fns.get(op_name) != null) {
                     var arg_regs = std.ArrayListUnmanaged(Id){};
                     defer arg_regs.deinit(self.allocator);
@@ -1217,8 +1238,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     });
                     return val_reg;
                 }
-            }
-            // `(let nom val corps)` : magic de l'interpreteur (forme produite par
+            }            // `(let nom val corps)` : magic de l'interpreteur (forme produite par
             // `f x = let r = v in corps` sans parentheses). Meme abaissement que
             // `((lambda nom corps) val)` : valeur, liaison locale, corps. `let _`
             // (trou) evalue la valeur pour son effet et ne lie rien.
