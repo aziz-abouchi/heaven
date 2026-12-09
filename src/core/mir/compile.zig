@@ -1206,6 +1206,18 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 const arg_reg = try self.compileExpr(store, args[0], target_block, locals);
                 return emitExternCall(self, store_ref, "strlen", &.{arg_reg}, target_block.*);
             }
+            // `(let nom val)` : forme top-level pour lier une variable globale.
+            if (std.mem.eql(u8, op_name, "let") and args.len == 2) {
+                const name_node = store.get(args[0]);
+                if (name_node.tag == .sym) {
+                    const val_reg = try self.compileExpr(store, args[1], target_block, locals);
+                    // Émettre un store global pour que l'interpréteur MIR puisse le charger
+                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
+                        .store = .{ .sym = name_node.payload, .src = val_reg },
+                    });
+                    return val_reg;
+                }
+            }
             // `(let nom val corps)` : magic de l'interpreteur (forme produite par
             // `f x = let r = v in corps` sans parentheses). Meme abaissement que
             // `((lambda nom corps) val)` : valeur, liaison locale, corps. `let _`
