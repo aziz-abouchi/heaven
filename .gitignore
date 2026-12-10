@@ -47,6 +47,8 @@ vendor/*
 !vendor/tree-sitter-heaven/
 vendor/tree-sitter-heaven/node_modules/
 !vendor/tree-sitter-pie/
+!vendor/tree-sitter-c/
+!vendor/tree-sitter-zig/
 # QBE source tarball (fallback for c9x.me outage)
 !vendor/cache/
 vendor/cache/*
@@ -135,3 +137,5 @@ docs/book-v2/book/
 context_heaven.txt
 !vendor/manifest.lock
 recon_*.txt
+# Résultats locaux des benchmarks de performance
+bench/results/

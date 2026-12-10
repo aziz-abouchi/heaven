@@ -25,48 +25,49 @@ pub fn compileRoot(
     var mf = MirFunction.initWithStore(alloc, store);
     errdefer mf.deinit();
     mf.engine = engine;
-    mf.is_root = true;
-    // Precompiler les fonctions utilisateur (fn name(args) = body)
-    // en fn_defs MIR. Necessaire pour resoudre les call_user (et
-    // passer checkCallUsers a l'emission).
-    // Spike 2026-10-30 : HEAVEN_NO_STD_FNS=1 skip les std fns (test pipeline).
+
     const skip_std = if (platform.getenv("HEAVEN_NO_STD_FNS")) |v|
         v.len > 0 and !std.mem.eql(u8, v, "0")
     else
         false;
-    if (!skip_std) try mf.precompileUserFns();
-    // HEAVEN_SCC_FUSION: opt-in gate, default off.
-    // Historique : ce gate citait une « broken wrapper ABI » (claim #5
-    // Update 3). Update 5 RETRACTE ce diagnostic : l'ABI wrapper/corps
-    // etait coherente ; le bug reel etait le shallow-copy de
-    // cloneFunction, corrige en 464a344.
-    // Etat 2026-11-17 : niveaux 1/2/3a/3b PROUVES — even(2_000_000) == 1
-    // en binaire natif QBE (suite 457/458, seul skip = lower_test range).
-    // Le gate reste OFF par prudence : la bascule par defaut est une
-    // decision separee, pas un effet de bord de ce commentaire.
+
+    // Compiler d'abord la racine : elle determine les fonctions atteignables.
+    mf.is_root = true;
+    const entry = try mf.newBlock();
+    var locals = std.AutoHashMap(u32, Reg).init(alloc);
+    defer locals.deinit();
+
+    var cur_entry = entry;
+    const result = try mf.compileExpr(store, body, &cur_entry, locals);
+
+    // Une closure comme resultat final n'est pas une valeur imprimable.
+    for (mf.clos_vals.items) |cv| {
+        if (cv == result) return error.UnsupportedExpr;
+    }
+
+    if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
+        mf.blocks.items[cur_entry].terminator = .{ .ret = result };
+    }
+
+    // Finaliser les fonctions levees avant de parcourir le graphe.
+    try mf.flushLifted();
+
+    // Ne compiler que les fonctions utilisateur atteignables depuis la racine.
+    if (!skip_std) try mf.precompileReachableUserFns();
+
+    // La fusion SCC intervient apres la construction du graphe atteignable.
     const scc_infos = if (mir.sccFusionEnabledFromEnv(
         platform.getenv("HEAVEN_SCC_FUSION"),
     ))
         try mf.fuseTailSCCs(mf.allocator)
     else
         &.{};
+
     defer {
         for (scc_infos) |info| mf.allocator.free(info.members);
         mf.allocator.free(scc_infos);
     }
-    const entry = try mf.newBlock();
-    var locals = std.AutoHashMap(u32, Reg).init(alloc);
-    defer locals.deinit();
-    var cur_entry = entry;
-    const result = try mf.compileExpr(store, body, &cur_entry, locals);
-    // Une closure comme resultat FINAL n'est pas une valeur imprimable (on afficherait une
-    // adresse) : rejet explicite, jamais de valeur inventee.
-    for (mf.clos_vals.items) |cv| if (cv == result) return error.UnsupportedExpr;
-    // bloc ACTIF (cur_entry) : apres un `if` racine, la valeur sort du bloc de fusion.
-    if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
-        mf.blocks.items[cur_entry].terminator = .{ .ret = result };
-    }
-    try mf.flushLifted();
+
     return mf;
 }
 

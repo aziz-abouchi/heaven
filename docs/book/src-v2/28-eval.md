@@ -7,7 +7,7 @@
 > Ce chapitre montre ce que 96 lignes peuvent faire, et ce qu'elles ne peuvent
 > pas.
 
-## Trois voies d'exécution, un seul MIR
+## Quatre chemins d'exécution, deux familles
 
 `heaven_eval` évalue directement l'AST. Depuis `2682109` (2026-11-30),
 une autre voie existe : `run-mir` exécute une `MirFunction` via
@@ -22,9 +22,13 @@ une autre voie existe : `run-mir` exécute une `MirFunction` via
 | `heaven compile-qbe <f>` | AST → `mir_lower.zig` → `mir_qbe.zig` → ELF | compilation native |
 | `heaven compile-wasm <f>` | AST → `mir_lower.zig` → `mir_wat.zig` → WAT | compilation WASM |
 
-Les quatre passent par le **même** MIR (`src/commands/mir_lower.zig`,
-`3eef653`). `tests/diff` vérifie que `run = run-mir = QBE = WASM` sur
-chaque fixture — c'est la « 4e jambe ».
+`run` conserve son interpréteur AST (`engine_expr.eval`). `run-mir`,
+`compile-qbe` et `compile-wasm` utilisent le lowering partagé
+(`src/commands/mir_lower.zig`, `3eef653`), puis divergent vers l'interpréteur
+MIR, QBE et WASM. `tests/diff` compare les quatre résultats sur chaque fixture.
+Au 2026-12-10, les 66 fixtures passent sur QBE, MIR et Wasmtime, avec
+l'interpréteur AST comme référence. Cette mesure ne prouve pas l'équivalence
+générale de tout le langage.
 
 **Pourquoi c'est important** : si `run` accepte un programme et
 `compile-qbe` le refuse, c'est un gap d'abaissement MIR (cf.

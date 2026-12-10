@@ -20,11 +20,33 @@ fi
 # Liste explicite des cas WASM volontairement exclus.
 WASM_UNSUPPORTED=""
 
+shopt -s nullglob
+all_files=(tests/diff/*.hvn)
+selected_files=()
+
+if [ "$#" -eq 0 ]; then
+    selected_files=("${all_files[@]}")
+else
+    for f in "${all_files[@]}"; do
+        n=$(basename "$f" .hvn)
+        for selector in "$@"; do
+            if [[ "$n" == "$selector" || "$n" == "$selector"-* ]]; then
+                selected_files+=("$f")
+                break
+            fi
+        done
+    done
+    if [ "${#selected_files[@]}" -eq 0 ]; then
+        echo "ERREUR: aucun test ne correspond à : $*" >&2
+        exit 2
+    fi
+fi
+
 filter_output() {
     printf '%s\n' "$1" | grep -vE "$2" || true
 }
 
-for f in tests/diff/*.hvn; do
+for f in "${selected_files[@]}"; do
     n=$(basename "$f" .hvn)
 
     # Reference : interpreteur AST.

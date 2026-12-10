@@ -149,6 +149,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
             self.desugarClauses(store, &fn_def_user)
         else
             store.lowerRec(clause.body)) catch |err| {
+            if (err == error.OutOfMemory) return err;
             debugPrint(
                 "[MIR precompile] lowerRec failed: {s}: {s}\\n",
                 .{ name_str, @errorName(err) },
@@ -163,6 +164,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
         };
         var blk_zero: BlockId = 0;
         const result = def.fn_mir.compileExpr(store, lowered_body, &blk_zero, locals) catch |err| {
+            if (err == error.OutOfMemory) return err;
             debugPrint(
                 "[MIR precompile] compileExpr failed: {s}: {s}\\n",
                 .{ name_str, @errorName(err) },
@@ -218,6 +220,213 @@ pub fn precompileUserFns(self: *MirFunction) !void {
                 }
             }
         }
+        def.fn_mir.str_pool.clearRetainingCapacity();
+    }
+}
+
+
+fn reachableEligible(self: *MirFunction, fd: *const engine_mod.FunctionDef) bool {
+    if (fd.ctor_arity != null or fd.num_clauses == 0) return false;
+
+    if (fd.num_clauses > 1) return self.multiClauseEligible(fd);
+
+    const store = self.store orelse return false;
+    const clause = fd.clauses[0];
+
+    if (clause.guard != null) return false;
+
+    for (0..clause.num_patterns) |i| {
+        if (store.get(clause.patterns[i]).tag != .sym) return false;
+    }
+
+    return true;
+}
+
+fn appendReachableRefs(
+    allocator: std.mem.Allocator,
+    f: *const MirFunction,
+    queue: *std.ArrayListUnmanaged(Sym),
+) !void {
+    for (f.blocks.items) |*blk| {
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .call_user => |call| try queue.append(allocator, call.name),
+                .fn_ref => |ref| try queue.append(allocator, ref.name),
+                else => {},
+            }
+        }
+    }
+}
+
+fn compileReachableUserFn(
+    self: *MirFunction,
+    name_sym: Sym,
+    name_str: []const u8,
+    user_def: engine_mod.FunctionDef,
+) !bool {
+    const store = self.store orelse return false;
+    const engine = self.engine orelse return false;
+
+    var fn_mir = MirFunction.init(self.allocator);
+    var transferred = false;
+    var param_names: ?[]Sym = null;
+    var param_regs: ?[]Reg = null;
+
+    defer {
+        if (!transferred) {
+            fn_mir.deinit();
+            if (param_names) |names| self.allocator.free(names);
+            if (param_regs) |regs| self.allocator.free(regs);
+        }
+    }
+
+    fn_mir.store = store;
+    fn_mir.engine = engine;
+    fn_mir.lift_root = self;
+
+    const clause = user_def.clauses[0];
+    const arity: usize = clause.num_patterns;
+
+    param_names = try self.allocator.alloc(Sym, arity);
+    param_regs = try self.allocator.alloc(Reg, arity);
+
+    var locals = std.AutoHashMap(u32, Reg).init(self.allocator);
+    defer locals.deinit();
+
+    for (0..arity) |i| {
+        const param_sym = if (user_def.num_clauses > 1)
+            try MirFunction.multiParamSym(store, i)
+        else
+            store.get(clause.patterns[i]).payload;
+
+        const reg = fn_mir.newReg();
+        param_names.?[i] = param_sym;
+        param_regs.?[i] = reg;
+        try locals.put(param_sym, reg);
+    }
+
+    const entry = try fn_mir.newBlock();
+    var cur_block = entry;
+
+    const lowered = if (user_def.num_clauses > 1) blk: {
+        break :blk self.desugarClauses(store, &user_def) catch |err| {
+            if (err == error.OutOfMemory) return err;
+            debugPrint(
+                "[MIR precompile] desugarClauses failed: {s}: {s}\n",
+                .{ name_str, @errorName(err) },
+            );
+            return false;
+        };
+    } else blk: {
+        break :blk store.lowerRec(clause.body) catch |err| {
+            if (err == error.OutOfMemory) return err;
+            debugPrint(
+                "[MIR precompile] lowerRec failed: {s}: {s}\n",
+                .{ name_str, @errorName(err) },
+            );
+            return false;
+        };
+    };
+
+    const result = fn_mir.compileExpr(store, lowered, &cur_block, locals) catch |err| {
+        if (err == error.OutOfMemory) return err;
+        debugPrint(
+            "[MIR precompile] compileExpr failed: {s}: {s}\n",
+            .{ name_str, @errorName(err) },
+        );
+        return false;
+    };
+
+    if (fn_mir.blocks.items[cur_block].terminator == .fallthrough) {
+        fn_mir.blocks.items[cur_block].terminator = .{ .ret = result };
+    }
+
+    try self.fn_defs.put(name_sym, .{
+        .fn_mir = fn_mir,
+        .param_names = param_names.?,
+        .param_regs = param_regs.?,
+    });
+
+    transferred = true;
+    return true;
+}
+
+/// Compile uniquement les fonctions utilisateur atteignables depuis le MIR racine.
+/// Les closures levees sont deja dans fn_defs et sont parcourues comme dependances.
+pub fn precompileReachableUserFns(self: *MirFunction) !void {
+    const engine = self.engine orelse return;
+    const store = self.store orelse return;
+
+    try self.flushLifted();
+
+    var queue: std.ArrayListUnmanaged(Sym) = .{};
+    defer queue.deinit(self.allocator);
+
+    var visited = std.AutoHashMap(Sym, void).init(self.allocator);
+    defer visited.deinit();
+
+    try appendReachableRefs(self.allocator, self, &queue);
+
+    var cursor: usize = 0;
+    while (cursor < queue.items.len) {
+        const name_sym = queue.items[cursor];
+        cursor += 1;
+
+        const visit = try visited.getOrPut(name_sym);
+        if (visit.found_existing) continue;
+        visit.value_ptr.* = {};
+
+        // Une closure ou un trampoline deja leve doit etre parcouru,
+        // mais ne doit pas etre recompile comme fonction utilisateur.
+        if (self.fn_defs.get(name_sym)) |lifted| {
+            try appendReachableRefs(self.allocator, &lifted.fn_mir, &queue);
+            continue;
+        }
+
+        const name_str = store.interner.resolve(name_sym);
+        const user_def = engine.fns.get(name_str) orelse continue;
+
+        if (!reachableEligible(self, &user_def)) continue;
+
+        _ = try compileReachableUserFn(
+            self,
+            name_sym,
+            name_str,
+            user_def,
+        );
+
+        // Les lambdas levees pendant la compilation rejoignent fn_defs.
+        try self.flushLifted();
+
+        if (self.fn_defs.get(name_sym)) |compiled| {
+            try appendReachableRefs(self.allocator, &compiled.fn_mir, &queue);
+        }
+    }
+
+    try self.flushLifted();
+    try self.pruneOrphanCallers();
+
+    // Les constantes string des fonctions atteignables sont migrees
+    // dans le pool racine, comme dans precompileUserFns.
+    var mig_it = self.fn_defs.valueIterator();
+    while (mig_it.next()) |def| {
+        if (def.fn_mir.str_pool.items.len == 0) continue;
+
+        for (def.fn_mir.blocks.items) |*blk| {
+            for (blk.instrs.items) |*inst| {
+                switch (inst.*) {
+                    .const_str => {
+                        const cs_ptr = &inst.*.const_str;
+                        const str = def.fn_mir.str_pool.items[cs_ptr.sym];
+                        const new_idx: u32 = @intCast(self.str_pool.items.len);
+                        try self.str_pool.append(self.allocator, str);
+                        cs_ptr.sym = new_idx;
+                    },
+                    else => {},
+                }
+            }
+        }
+
         def.fn_mir.str_pool.clearRetainingCapacity();
     }
 }
@@ -1222,31 +1431,12 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // `f x = let r = v in corps` sans parentheses). Meme abaissement que
             // `((lambda nom corps) val)` : valeur, liaison locale, corps. `let _`
             // (trou) evalue la valeur pour son effet et ne lie rien.
-            // Fix: `isEq`/`isNotEq` sont des wrappers user (`isEq a b = eq a b`).
-            // Leur corps compile `eq` avec des paramètres non-static → cmp_eq brut
-            // sur adresses. On réécrit au point d'appel quand un arg est une string.
+            // isEq/isNotEq sur strings : comparer via @strcmp.
+            // Cela évite cmp_eq brut sur les adresses des chaînes.
             if (args.len == 2 and
                 (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
                 (isStaticString(store, args[0]) or isStaticString(store, args[1])))
             {
-                const eq_call = try store.apply(try store.sym("eq"), &.{ args[0], args[1] });
-                const inner = try self.compileExpr(store, eq_call, target_block, locals);
-                if (std.mem.eql(u8, op_name, "isNotEq")) {
-                    const dest = self.newReg();
-                    const one = self.newReg();
-                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_int = .{ .dest = one, .value = 1 } });
-                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .sub = .{ .dest = dest, .lhs = one, .rhs = inner } });
-                    return dest;
-                }
-                return inner;
-            }
-
-            // Fix: isEq/isNotEq sur strings → @strcmp direct (contourne eq_call)
-            if (args.len == 2 and
-                (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
-                (isStaticString(store, args[0]) or isStaticString(store, args[1])))
-            {
-                std.debug.print("[FIX-ISEQ] MATCH op_name={s}\n", .{op_name});
                 const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
                 const zero = try store.int(0);
                 const test_expr = if (std.mem.eql(u8, op_name, "isNotEq"))

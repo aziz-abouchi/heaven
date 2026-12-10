@@ -72,6 +72,34 @@ Deux résolutions, dans cet ordre :
 - Mêmes instructions que C1 (`fn_ref`, `call_indirect`, `shr`, `band`, `bor`) : aucun opcode nouveau, aucun changement des backends.
 - `delay`/`force` ombrés par une fonction utilisateur ou une variable restent des appels ordinaires.
 
+## 6quater. Précompilation des fonctions atteignables
+
+`precompileReachableUserFns()` prépare les définitions nécessaires depuis le
+MIR racine, au lieu de précompiler systématiquement toutes les fonctions
+utilisateur :
+
+- Parcours transitif des références `.call_user` et `.fn_ref`.
+- Les fonctions déjà levées (`fn_defs`, notamment lambdas et trampolines)
+  sont parcourues pour découvrir leurs propres dépendances, sans être
+  recompilées.
+- Les fonctions utilisateur éligibles sont compilées à la demande.
+  Les fonctions à gardes ou motifs non pris en charge restent hors de ce
+  sous-ensemble.
+- Un ensemble `visited` garantit la terminaison du parcours en présence
+  de cycles. Les définitions orphelines sont ensuite élaguées.
+- Les chaînes des fonctions compilées sont transférées vers le pool racine.
+  Les erreurs `OutOfMemory` sont propagées.
+
+Les backends ne doivent pas transformer une référence non résolue en symbole
+ou appel fictif. QBE vérifie explicitement les deux formes, `.call_user` et
+`.fn_ref`, et retourne `error.UnsupportedCall` si la cible manque dans
+`fn_defs`.
+
+Tests : chaîne transitive, fonction morte exclue, cycle, trampoline référencé
+par `.fn_ref`, et sept fixtures de closures validées en différentiel
+(interpréteur, MIR, QBE et WASM). Voir T26 dans
+`docs/spec/_claims_vs_reality.md`.
+
 ## 7. Divergences interprète → WASM (acceptées, documentées)
 | Comportement | Interprète | WASM |
 |---|---|---|

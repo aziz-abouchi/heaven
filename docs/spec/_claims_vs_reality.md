@@ -2,7 +2,7 @@
 
 > Registre des affirmations du livre / de la spec confrontées au code
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
-> binaire**. Mis à jour au 2026-11-12 (commit `804ee84`).
+> binaire**. Mis à jour au 2026-12-10. Les statuts historiques non revalidés restent explicitement à confirmer.
 
 ## Statut du binaire
 
@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 1 | HoTT cubique natif (Path, HIT, univalence) | Kernel gère `refl`/`eq` Peano seulement (`kernel.zig`, ~780 l.) | ❌ Spec |
 | 2 | TCB CIC complet (quotients, proof irrelevance, Prop imprédicatif) | Prop imprédicatif : 0 %. Proof irrelevance : 0 %. Quotients : prototype isolé | ❌ Partiel |
-| 3 | QTT zero-GC (Perceus) | QTT runtime vérifié (`LinearViolation` testé), pas de FBIP/Perceus dans les backends | ⚠️ Runtime seul |
+| 3 | QTT zero-GC (Perceus) | Surface de multiplicité locale (`linear`, `erased`, `many`) partiellement vérifiée ; `many` reste non contraint. Pas de QTT complet, pas de propagation générale des multiplicités au typechecker/Core, ni de Perceus/FBIP intégré aux backends. | ⚠️ Fragment expérimental |
 | 4 | Holes + refine interactif (`:hole`, `:refine`) | `@hole` sentinelle `-1`, `refine_tdd` = identité déguisée. Vrai AST refine : 5 % | ⚠️ Prototype |
 | 5 | TCO O(1) mutuelle | **Détection + fusion + exécution MIR et QBE natif prouvées** : `findTailSCCs`, `fuseTailSCCs`, exécution MIR (`mir_tco_test.zig`) et binaire natif QBE `even(2_000_000) == 1` (`test_mir_qbe.zig`) passent en pile O(1). | ✅ MIR + QBE |
 | 6 | Versioning v0.5 / v0.6 « ACTUEL » | Binaire `v0.1.0` | ❌ Décalage |
@@ -30,7 +30,7 @@
 | 14 | `heaven check` = typechecker | ✅ syntax (exit 1, ERROR tree-sitter) + arity (`fn_arity`, `msg_pool`). Pas d'unification complète (Typer minimal). | ⚠️ Partiel |
 | 15 | `heaven test` tous les tests | Oui, si on utilise `heaven test tests/`. `heaven run` = 1 test | ⚠️ Piège |
 | 16 | Magics d'algebre symbolique (expand, integrate, solve) | OK `b615f69` : vtable + backend + shell, runtime verifie (x^3/3, 2, -2) | OK |
-| 17 | Interpreteur MIR (run-mir, 4e jambe tests/diff) | OK `2682109` : src/core/mir/interp.zig (425 l.), run = run-mir = QBE = WASM | OK |
+| 17 | Interpréteur MIR (`run-mir`, tests différentiels) | `run-mir` exécute le MIR via `src/core/mir/interp.zig`. `run` conserve son interpréteur AST distinct. `tests/diff` compare les résultats de chemins séparés ; au 2026-12-10, 66/66 fixtures validées sur QBE, MIR (`run-mir`) et Wasmtime ; l'interpréteur AST de référence ne présente aucun échec. Ce résultat porte sur le corpus et ne démontre ni l'identité des chemins ni l'équivalence générale du langage. | ⚠️ Comparaison différentielle |
 
 ## Ce qui **est** vrai (livré et testé)
 
@@ -71,7 +71,7 @@ Ce document est la **vérité terrain** pour planifier — pas le livre.
 | S2 | `@puts`/`@printf`/`@getenv`/`@strcmp` | extern_call glibc | OK |
 | S3 | `@argv N` (ABI SysV) | wrapper `l $main(l, l)` | OK |
 | S4 | Dispatch CLI | `@strcmp` + cascade `if` (V0.6) | OK |
-| S5 | Multi-clauses `dispatch 0=0 \| ...` | **Compilées** par MIR (variables, entiers, jokers, gardes, bool, ADT n-aires) en QBE et WASM ; vérifié par `tests/diff` 12–20 (interpréteur = QBE = wasmtime). Rejet explicite (`UnsupportedCall`) seulement hors de ces formes (chaînes, flottants) | ✅ MIR + QBE + WASM |
+| S5 | Multi-clauses `dispatch 0=0 \| ...` | **Compilées** par MIR pour le sous-ensemble décrit (variables, entiers, jokers, gardes, bool, ADT n-aires), avec comparaison différentielle des résultats sur les cas historiques `tests/diff` 12–20. Cette validation ne signifie pas que les chemins d'exécution sont identiques. Les formes hors sous-ensemble sont rejetées explicitement (`UnsupportedCall`). | ✅ MIR + QBE + WASM |
 | S6 | `@argv` dans fn user | Correctif présent : récupération de `argv_sym` depuis les fonctions ; test ciblé actif non identifié | ⚠️ À revalider |
 | S7 | `@strcmp "str"` dans fn user | Correctif présent : migration des `str_pool` vers le pool racine ; test ciblé actif non identifié | ⚠️ À revalider |
 | S8 | Self-hosting WASM complet | Non démontré ; le build WASI ne valide pas l'exécution de Heaven par Heaven | ⚠️ Non validé |
@@ -825,3 +825,39 @@ Stdlib : fonctions refusées par MIR **19 → 15 (C1) → 3 (C2)**. Restent 3 fo
 Design : deux propositions de la version du 2026-12-03 ont été abandonnées après mesure (voir `docs/DESIGN_CLOSURES_THUNKS.md` §4) : `force` « statiquement thunk » (irréalisable sans types) et thunk par mot magique en mémoire (planterait sur `force` d'un entier, usage réel dans `core/std/loadtest.hvn`). Retenu : référence taguée dans les bits hauts, `force` d'une valeur ordinaire = identité sans lecture mémoire.
 
 Limites : fenêtre de 16 bits hauts `0x5A5A` (un entier dans [0x5A5A<<48, 0x5A5B<<48) serait pris pour un thunk) ; adresses supposées < 2^48 ; fuite mémoire des thunks (pas de GC) ; un thunk comme résultat final est rejeté ; l'interpréteur AST n'évalue pas les arguments `(lambda …)` des fonctions `stream_*` (mesuré : il renvoie le terme non évalué), les fixtures 58/59 utilisent donc des fonctions nommées.
+
+
+## T26 — Précompilation MIR des fonctions atteignables (2026-12-10)
+
+`precompileReachableUserFns()` remplace, sur le chemin de lowering concerné,
+la précompilation générale par un parcours transitif depuis le MIR racine.
+Le parcours suit `.call_user` et `.fn_ref`, traverse les fonctions déjà
+levées (lambdas et trampolines), compile les fonctions utilisateur éligibles,
+évite les cycles avec `visited`, puis élimine les définitions orphelines.
+Les erreurs `OutOfMemory` ne sont pas converties en simples échecs de
+compilation.
+
+Preuves unitaires (`src/core/test_mir_soundness.zig`) :
+- chaîne transitive de fonctions ;
+- fonction morte non précompilée ;
+- cycle de dépendances ;
+- `.fn_ref` vers un trampoline levé, puis `.call_user` vers sa cible.
+
+Preuves différentielles : `zig build` réussi ; sept fixtures
+`48-closure-fn-arg`, `49-closure-lambda-arg`, `50-closure-return`,
+`51-closure-until`, `53-closure-compose`, `54-closure-capture-fn` et
+`55-closure-escape-arg` passent sur l'interpréteur, MIR, QBE et WASM
+(7/7 par moteur, aucun skip).
+
+QBE rejette désormais explicitement une cible absente de `fn_defs` pour
+`.call_user` comme pour `.fn_ref` (`UnsupportedCall`).
+
+Validation complémentaire du corpus : le 2026-12-10, les 66 fixtures de
+`tests/diff` passent sur QBE, MIR (`run-mir`) et WASM/Wasmtime, sans skip ;
+l'interpréteur AST de référence ne présente aucun échec. Cette validation
+complète le ciblage des sept fixtures ci-dessus, sans démontrer l'équivalence
+générale du langage ni l'identité des chemins d'exécution.
+
+Limite : ces validations portent sur le corpus et le sous-ensemble de fonctions
+éligibles ; elles ne prouvent pas que toutes les formes de fonctions utilisateur
+sont précompilables ou exécutables par les backends.

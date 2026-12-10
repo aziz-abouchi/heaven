@@ -13,6 +13,24 @@ const expr = @import("expr");
 const engine_expr = @import("engine_expr");
 const mir = @import("mir");
 
+
+fn addReachabilityFn(
+    alloc: std.mem.Allocator,
+    store: *expr.Store,
+    engine: *engine_expr.Engine,
+    name: []const u8,
+    body: expr.Id,
+) !void {
+    const key_sym = try store.interner.intern(name);
+    const key = store.interner.resolve(key_sym);
+    var fd = engine_expr.FunctionDef{
+        .clauses = undefined,
+        .num_clauses = 0,
+    };
+    try fd.addClause(&.{}, body, null);
+    try engine.fns.put(alloc, key, fd);
+}
+
 test "precompileUserFns — clause gardée exclue de fn_defs (soundness)" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -217,4 +235,257 @@ test "evalFunction — gardes vraies et fausses (interpréteur)" {
     const false_node = store.get(false_result);
     try std.testing.expectEqual(expr.Tag.lit, false_node.tag);
     try std.testing.expect(store.lits.items[false_node.aux].eql(.{ .int = 20 }));
+}
+
+
+fn runGuardedCall(
+    alloc: std.mem.Allocator,
+    store: *expr.Store,
+    engine: *engine_expr.Engine,
+    name: []const u8,
+    arg_value: i64,
+) !i64 {
+    const f_id = try store.sym(name);
+
+    var mf = mir.MirFunction.initWithStore(alloc, store);
+    defer mf.deinit();
+    mf.engine = engine;
+    try mf.precompileUserFns();
+
+    const entry = try mf.newBlock();
+    var locals = std.AutoHashMap(u32, mir.Reg).init(alloc);
+    defer locals.deinit();
+
+    const root = try store.apply(f_id, &.{try store.int(arg_value)});
+    var current = entry;
+    const result = try mf.compileExpr(store, root, &current, locals);
+    if (mf.blocks.items[current].terminator == .fallthrough) {
+        mf.blocks.items[current].terminator = .{ .ret = result };
+    }
+    return try mf.run(.{});
+}
+
+test "MIR E1 — exécution des clauses avec garde dépendant du paramètre" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    const name = "f_mir_guard_threshold";
+    const guard = try store.binop(
+        ">",
+        try store.sym("n"),
+        try store.int(5),
+    );
+
+    var fd = engine_expr.FunctionDef{
+        .clauses = undefined,
+        .num_clauses = 0,
+    };
+    try fd.addClause(
+        &.{try store.sym("n")},
+        try store.int(10),
+        null,
+    );
+    fd.setLastGuard(guard);
+    try fd.addClause(
+        &.{try store.sym("n")},
+        try store.int(20),
+        null,
+    );
+    try engine.fns.put(alloc, name, fd);
+
+    try std.testing.expectEqual(
+        @as(i64, 10),
+        try runGuardedCall(alloc, &store, &engine, name, 7),
+    );
+    try std.testing.expectEqual(
+        @as(i64, 20),
+        try runGuardedCall(alloc, &store, &engine, name, 2),
+    );
+}
+
+
+test "precompileReachableUserFns — chaîne transitive" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    try addReachabilityFn(alloc, &store, &engine, "reach_g", try store.int(42));
+    try addReachabilityFn(
+        alloc, &store, &engine, "reach_f",
+        try store.call("reach_g", &.{}),
+    );
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    mf.engine = &engine;
+
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .call_user = .{
+            .dest = dest,
+            .name = store.interner.lookup("reach_f").?,
+            .args = try alloc.alloc(mir.Id, 0),
+        },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    try mf.precompileReachableUserFns();
+
+    try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_f").?));
+    try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_g").?));
+}
+
+test "precompileReachableUserFns — fonction morte exclue" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    try addReachabilityFn(alloc, &store, &engine, "live_f", try store.int(1));
+    try addReachabilityFn(alloc, &store, &engine, "dead_h", try store.int(2));
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    mf.engine = &engine;
+
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .call_user = .{
+            .dest = dest,
+            .name = store.interner.lookup("live_f").?,
+            .args = try alloc.alloc(mir.Id, 0),
+        },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    try mf.precompileReachableUserFns();
+
+    try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("live_f").?));
+    try std.testing.expect(!mf.fn_defs.contains(store.interner.lookup("dead_h").?));
+}
+
+test "precompileReachableUserFns — cycle termine et compile les deux fonctions" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    try addReachabilityFn(
+        alloc, &store, &engine, "cycle_f",
+        try store.call("cycle_g", &.{}),
+    );
+    try addReachabilityFn(
+        alloc, &store, &engine, "cycle_g",
+        try store.call("cycle_f", &.{}),
+    );
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    mf.engine = &engine;
+
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .call_user = .{
+            .dest = dest,
+            .name = store.interner.lookup("cycle_f").?,
+            .args = try alloc.alloc(mir.Id, 0),
+        },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    try mf.precompileReachableUserFns();
+
+    try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("cycle_f").?));
+    try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("cycle_g").?));
+}
+
+
+test "precompileReachableUserFns — fn_ref vers trampoline leve" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    try addReachabilityFn(
+        alloc, &store, &engine, "closure_target", try store.int(42),
+    );
+
+    const target_sym = store.interner.lookup("closure_target").?;
+    const lifted_sym = try store.interner.intern("__clo_closure_target");
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    mf.engine = &engine;
+
+    // Simule le trampoline produit par ensureTrampoline :
+    // il appelle la fonction cible avec zéro argument.
+    var lifted = mir.MirFunction.init(alloc);
+    lifted.store = &store;
+    lifted.engine = &engine;
+
+    const lifted_entry = try lifted.newBlock();
+    const lifted_dest = lifted.newReg();
+
+    try lifted.blocks.items[lifted_entry].instrs.append(alloc, .{
+        .call_user = .{
+            .dest = lifted_dest,
+            .name = target_sym,
+            .args = try alloc.alloc(@TypeOf(lifted_dest), 0),
+        },
+    });
+    lifted.blocks.items[lifted_entry].terminator = .{ .ret = lifted_dest };
+
+    const no_names = try alloc.alloc(@TypeOf(lifted_sym), 0);
+    const no_regs = try alloc.alloc(@TypeOf(lifted_dest), 0);
+
+    // Même transfert que flushLifted : pending -> fn_defs.
+    try mf.pending.append(alloc, .{
+        .sym = lifted_sym,
+        .def = .{
+            .fn_mir = lifted,
+            .param_names = no_names,
+            .param_regs = no_regs,
+        },
+    });
+
+    // La racine ne connaît le trampoline que par fn_ref.
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .fn_ref = .{
+            .dest = dest,
+            .name = lifted_sym,
+        },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    try mf.precompileReachableUserFns();
+
+    // Le trampoline a été transféré et conservé.
+    try std.testing.expect(mf.fn_defs.contains(lifted_sym));
+
+    // Sa dépendance call_user a été découverte et compilée.
+    try std.testing.expect(mf.fn_defs.contains(target_sym));
 }

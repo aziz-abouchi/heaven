@@ -188,6 +188,36 @@ test "qbe — rejet : call_user hors fn_defs (contrat §6)" {
     }
 }
 
+test "qbe — rejet : fn_ref hors fn_defs" {
+    const alloc = std.testing.allocator;
+    var store = Store.init(alloc);
+    defer store.deinit();
+
+    var mf = MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .fn_ref = .{
+            .dest = dest,
+            .name = 0xDEADBEEF, // jamais dans fn_defs
+        },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    // Une reference non resolue doit etre rejetee avant emission QBE.
+    if (qbe.emitQbe(alloc, &mf)) |buf| {
+        alloc.free(buf);
+        return error.TestExpectedError;
+    } else |err| {
+        try std.testing.expectEqual(
+            @as(anyerror, error.UnsupportedCall),
+            @as(anyerror, err),
+        );
+    }
+}
+
 test "qbe — shape : emitQbe produit la structure attendue (sans QBE)" {
     const alloc = std.testing.allocator;
     var store = Store.init(alloc);
@@ -225,6 +255,40 @@ test "qbe — shape : emitQbe produit la structure attendue (sans QBE)" {
         if (c == '}') closes += 1;
     }
     try std.testing.expectEqual(opens, closes);
+}
+
+test "qbe — shape : boucle retourne le dernier résultat" {
+    const alloc = std.testing.allocator;
+    if (std.process.hasEnvVar(alloc, "HEAVEN_NO_LIBC") catch false)
+        return error.SkipZigTest;
+
+    var store = Store.init(alloc);
+    defer store.deinit();
+
+    const body = try applyNoFunc(
+        &store,
+        try store.sym("+"),
+        &.{ try store.int(2), try store.int(3) },
+    );
+    var mf = try compileRoot(alloc, &store, body);
+    defer mf.deinit();
+
+    const ssa = try qbe.emitQbeLoop(alloc, &mf, 2);
+    defer alloc.free(ssa);
+
+    const loop_done = std.mem.indexOf(u8, ssa, "@loop_done\n")
+        orelse return error.TestExpectedError;
+    const result_copy = std.mem.indexOf(u8, ssa, "%r =l copy %loop_r")
+        orelse return error.TestExpectedError;
+    const printf_call = std.mem.indexOf(u8, ssa, "call $printf(l $fmt, l %loop_r)")
+        orelse return error.TestExpectedError;
+
+    try std.testing.expect(loop_done < result_copy);
+    try std.testing.expect(result_copy < printf_call);
+
+    const success_return = std.mem.indexOf(u8, ssa[printf_call..], "ret 0")
+        orelse return error.TestExpectedError;
+    try std.testing.expect(success_return > 0);
 }
 
 fn has(haystack: []const u8, needle: []const u8) bool {

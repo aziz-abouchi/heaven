@@ -379,7 +379,11 @@ fn computeStats(samples: []u64) BenchStats {
     return .{
         .min_ns = samples[0],
         .max_ns = samples[samples.len - 1],
-        .median_ns = samples[samples.len / 2],
+        .median_ns = if (samples.len % 2 == 0)
+            samples[samples.len / 2 - 1] +
+                (samples[samples.len / 2] - samples[samples.len / 2 - 1]) / 2
+        else
+            samples[samples.len / 2],
         .mean_ns = @intCast(sum / n),
         .iterations = @intCast(samples.len),
     };
@@ -459,7 +463,10 @@ pub fn runBenchQbe(
         child.stdout_behavior = .Ignore;
         child.stderr_behavior = .Ignore;
         try child.spawn();
-        _ = try child.wait();
+        const term = try child.wait();
+        if (term != .Exited or term.Exited != 0) {
+            return error.BenchChildFailed;
+        }
         const t1 = std.time.nanoTimestamp();
 
         const ru1 = platform.profiler.getChildrenUsage();

@@ -438,14 +438,16 @@ pub fn emitQbeLoop(
         try w.writeAll("    %loop_i =l add %loop_i, 1\n");
         try w.writeAll("    jmp @loop\n");
         try w.writeAll("@loop_done\n");
+        try w.writeAll("    %r =l copy %loop_r\n");
         try w.writeAll("    %r2 =l call $printf(l $fmt, l %loop_r)\n");
     }
     if (no_libc) {
         // NB : en mode no_libc le programme termine par un syscall
         // exit() a l'interieur de heaven_main ; ret sans valeur suffit.
-        try w.writeAll("    ret %r\n");
+        try w.writeAll("    ret 0\n");
     } else {
-        try w.writeAll("    ret %r\n");
+        // Le résultat Heaven est imprimé ; le processus signale le succès.
+        try w.writeAll("    ret 0\n");
     }
     try w.writeAll("}\n");
     if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
@@ -481,19 +483,31 @@ fn checkBlocks(
     store_opt: anytype,
     caller_name: []const u8,
 ) !void {
-    // Contrat §6 : rejet explicite, pas de stub silencieux.
+    // Rejet explicite des appels et references de fonctions non resolus.
     for (f.blocks.items) |*blk| {
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .call_user => |c| {
                     if (!defs.contains(c.name)) {
                         const missing_name = resolveSymSafe(store_opt, c.name);
-            if (!@import("builtin").is_test) {
-                        std.debug.print(
-                            "[QBE] UnsupportedCall: caller={s}, missing={s}, symbol={d}\n",
-                            .{ caller_name, missing_name, c.name },
-                        );
-            }
+                        if (!@import("builtin").is_test) {
+                            std.debug.print(
+                                "[QBE] UnsupportedCall: caller={s}, missing={s}, symbol={d}\n",
+                                .{ caller_name, missing_name, c.name },
+                            );
+                        }
+                        return error.UnsupportedCall;
+                    }
+                },
+                .fn_ref => |c| {
+                    if (!defs.contains(c.name)) {
+                        const missing_name = resolveSymSafe(store_opt, c.name);
+                        if (!@import("builtin").is_test) {
+                            std.debug.print(
+                                "[QBE] UnsupportedCall: caller={s}, missing fn_ref={s}, symbol={d}\n",
+                                .{ caller_name, missing_name, c.name },
+                            );
+                        }
                         return error.UnsupportedCall;
                     }
                 },

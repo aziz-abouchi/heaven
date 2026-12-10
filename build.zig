@@ -22,8 +22,12 @@ pub fn build(b: *std.Build) void {
     const options = b.addOptions();
     options.addOption(bool, "is_wasm", target.query.cpu_arch == .wasm32);
     options.addOption(bool, "network", network);
-        // 2026-10-29: hardcodé — std.time.timestamp() invalidait le cache Zig à chaque build
-    options.addOption(i64, "build_timestamp", @as(i64, 1793275169));
+    // Timestamp réel pour le REPL web ; constant pour préserver le cache natif.
+    const build_timestamp: i64 = if (target.query.cpu_arch == .wasm32)
+        std.time.timestamp()
+    else
+        1793275169;
+    options.addOption(i64, "build_timestamp", build_timestamp);
     // Chemin absolu vers QBE v1.2, injecte a la compilation pour les
     // tests qui doivent l'invoquer (test_mir_qbe). Evite le piege du
     // CWD : `zig build test` execute les binaires depuis .zig-cache/,
@@ -1337,6 +1341,15 @@ pub fn build(b: *std.Build) void {
 
     exe.root_module.addOptions("build_options", options);
 
+    // WASM freestanding : tout le graphe est mono-thread.
+    // Appliquer après la construction complète des imports.
+    if (target.result.cpu.arch == .wasm32 and target.result.os.tag == .freestanding) {
+        const graph = std.Build.Module.getGraph(exe.root_module);
+        for (graph.modules) |module| {
+            module.single_threaded = true;
+        }
+    }
+
     // Lier les bibliothèques statiques
     if (tree_sitter_lib) |lib| exe.linkLibrary(lib);
     // TCC
@@ -1379,6 +1392,17 @@ pub fn build(b: *std.Build) void {
     docgen_check_step.dependOn(&docgen_check_cmd.step);
 
     b.installArtifact(exe);
+
+    // Benchmarks comparatifs : JSON + CSV dans bench/results/.
+    const metrics_cmd = b.addSystemCommand(&.{"python3"});
+    metrics_cmd.addFileArg(b.path("bench/metrics.py"));
+    metrics_cmd.step.dependOn(b.getInstallStep());
+    if (b.args) |metric_args| metrics_cmd.addArgs(metric_args);
+    const metrics_step = b.step(
+        "metrics",
+        "Run cross-backend benchmarks and save JSON/CSV metrics",
+    );
+    metrics_step.dependOn(&metrics_cmd.step);
 
     // ─── Tests ───
     // M2 : tests MIR→WAT (docs/BACKENDS.md, docs/MIR_CONTRACT.md)
@@ -2064,7 +2088,13 @@ pub fn build(b: *std.Build) void {
         },
     }) });
     test_step.dependOn(&b.addRunArtifact(test_sexpr_roundtrip).step);
-    test_step.dependOn(&b.addRunArtifact(test_mir_soundness).step);
+    const run_test_mir_soundness = b.addRunArtifact(test_mir_soundness);
+    test_step.dependOn(&run_test_mir_soundness.step);
+    const test_mir_soundness_step = b.step(
+        "test-mir-soundness",
+        "Run MIR soundness tests only",
+    );
+    test_mir_soundness_step.dependOn(&run_test_mir_soundness.step);
     test_step.dependOn(&b.addRunArtifact(test_abi_precision).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_error).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_capability).step);

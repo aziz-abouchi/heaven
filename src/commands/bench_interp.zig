@@ -55,7 +55,11 @@ fn computeStats(samples: []u64) BenchStats {
     return .{
         .min_ns = samples[0],
         .max_ns = samples[samples.len - 1],
-        .median_ns = samples[samples.len / 2],
+        .median_ns = if (samples.len % 2 == 0)
+            samples[samples.len / 2 - 1] +
+                (samples[samples.len / 2] - samples[samples.len / 2 - 1]) / 2
+        else
+            samples[samples.len / 2],
         .mean_ns = @intCast(sum / n),
         .iterations = @intCast(samples.len),
     };

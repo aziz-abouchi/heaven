@@ -122,6 +122,8 @@ lances `heaven repl` depuis un pipe ou un script, il bascule
 silencieusement en mode serveur et n'affiche pas de prompt. C'est un
 piège classique — on y revient plus bas.
 
+Pour découvrir aussi le REPL web, ses commandes et ses différences avec le REPL natif, consulte le [chapitre consacré aux deux REPL](02b-repl.md).
+
 ## Piège — `heaven repl` en pipe ne marche pas
 
 Tu voudras peut-être automatiser :

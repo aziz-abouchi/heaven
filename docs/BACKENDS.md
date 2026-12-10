@@ -62,7 +62,7 @@ Sélection **explicite** : flag compile-time + profil runtime.
 
 | Composant | Fichier | État |
 |---|---|---|
-| MIR (IR + interp) | `src/core/mir.zig` (~1050 l.) | `compileExpr`, `execute` (i64), `dump` ; 15 instr ; `precompileUserFns` ; commande `mir` |
+| MIR (IR + interp) | `src/core/mir.zig` | `compileExpr`, `execute`, `dump` ; `precompileUserFns` et `precompileReachableUserFns` ; commande `mir` |
 | MIR -> WAT | `src/backend/mir_wat.zig` | M2a ✅ ; `compile-wasm`, `bench-wasm` |
 | MIR -> QBE IL | `src/backend/mir_qbe.zig` | M3 ✅ ; `compile-qbe`, `bench-qbe` |
 | C / JS / LaTeX | `src/codegen/{expr_c,expr_js,expr_latex}.zig` | depuis Expr, vivants |
@@ -142,3 +142,25 @@ L'audit du 2026-09-29 listait quatre points, tous résolus ou erronés :
 
 ### Note (2026-10-08)
 Tous les backends (QBE, WASM) consomment désormais exclusivement le MIR généré depuis 'core.Expr.Store', rendant 'SurvivalTranspiler' (C) obsolète.
+
+
+## Session 2026-12-10 — Précompilation MIR atteignable
+
+Le chemin de lowering utilise désormais `precompileReachableUserFns()` :
+les dépendances `.call_user` et `.fn_ref` sont parcourues transitivement
+depuis le MIR racine. Les fonctions levées (lambdas et trampolines) servent
+de points de passage vers leurs dépendances ; elles ne sont pas recompilées.
+Les fonctions utilisateur non éligibles restent hors de ce sous-ensemble.
+
+Validation :
+- `zig build` : réussi.
+- Tests unitaires MIR : chaîne transitive, exclusion d'une fonction morte,
+  cycle et trampoline levé référencé par `.fn_ref`.
+- Sept fixtures de closures (`48`, `49`, `50`, `51`, `53`, `54`, `55`) :
+  interpréteur, MIR, QBE et WASM passent ; aucun skip ni échec.
+- QBE rejette explicitement les `.call_user` et `.fn_ref` absents de
+  `fn_defs` (`UnsupportedCall`).
+
+Cette validation ne signifie pas que toutes les fonctions utilisateur sont
+compilables : les formes non éligibles restent soumises aux limites du
+contrat MIR.

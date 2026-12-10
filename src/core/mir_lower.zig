@@ -34,9 +34,31 @@ pub fn compileRoot(
         v.len > 0 and !std.mem.eql(u8, v, "0")
     else
         false;
-    if (!skip_std) try mf.precompileUserFns();
 
-    // HEAVEN_SCC_FUSION: opt-in gate, default off.
+    // Le root doit etre identifie avant compileExpr pour que les closures
+    // et trampolines soient leves dans le bon MIR.
+    mf.is_root = true;
+
+    const entry = try mf.newBlock();
+    var locals = std.AutoHashMap(u32, Reg).init(alloc);
+    defer locals.deinit();
+
+    var cur_entry = entry;
+    const result = try mf.compileExpr(store, body, &cur_entry, locals);
+
+    if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
+        mf.blocks.items[cur_entry].terminator = .{ .ret = result };
+    }
+
+    // Meme avec HEAVEN_NO_STD_FNS, les closures de la racine doivent
+    // etre integrees au graphe MIR.
+    try mf.flushLifted();
+
+    if (!skip_std) {
+        try mf.precompileReachableUserFns();
+    }
+
+    // Les SCC sont fusionnees apres la construction du graphe atteignable.
     const scc_infos = if (mir.sccFusionEnabledFromEnv(
         platform.getenv("HEAVEN_SCC_FUSION"),
     ))
@@ -48,14 +70,5 @@ pub fn compileRoot(
         mf.allocator.free(scc_infos);
     }
 
-    const entry = try mf.newBlock();
-    var locals = std.AutoHashMap(u32, Reg).init(alloc);
-    defer locals.deinit();
-    var cur_entry = entry;
-    const result = try mf.compileExpr(store, body, &cur_entry, locals);
-    // Bloc actif (cur_entry) : apres un `if` racine, la valeur sort du bloc de fusion.
-    if (mf.blocks.items[cur_entry].terminator == .fallthrough) {
-        mf.blocks.items[cur_entry].terminator = .{ .ret = result };
-    }
     return mf;
 }

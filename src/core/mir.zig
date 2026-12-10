@@ -1034,6 +1034,7 @@ pub const MirFunction = struct {
     /// - Pas de recursion sur les clauses (la recursion du corps est
     ///   OK, elle passe par call_user).
     pub const precompileUserFns = mir_compile.precompileUserFns;
+    pub const precompileReachableUserFns = mir_compile.precompileReachableUserFns;
     pub const compileExpr = mir_compile.compileExpr;
     pub const captureSym = mir_compile.captureSym;
     pub const compileLambda = mir_compile.compileLambda;

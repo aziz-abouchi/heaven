@@ -22,14 +22,26 @@
 - [Real World](09-real-world.md)
 - [Modules et imports](10-modules.md)
 - [Knowledge et raisonnement](11-knowledge.md)
-
-## Partie II — Pratique et écosystème
-
 - [BigInt](12-bigint.md)
 - [Concurrence coopérative](13-concurrency.md)
+
+## Partie II — Théorie, abstraction et architecture interne
+
+- [Schémas de récursion](14-recursion-schemes.md)
+- [Optiques](15-optiques.md)
+- [Free monads](16-free-monads.md)
+- [Catégories](17-categories.md)
+- [Under the Hood](18-under-the-hood.md)
+- [Algèbres](19-algebres.md)
+- [HKT](20-hkt.md)
+- [CAS et E-Graph](21-cas.md)
+- [HoTT, HITs, Univalence](22-hott.md)
+
+## Partie III — Pratique et écosystème
+
+- [Validation](23-validation.md)
 - [Réseau](24-reseau.md)
 - [Stdlib — HTTP, réseau, FS](25-stdlib-net-http.md)
-- [Validation](23-validation.md)
 - [QTT — multiplicités et gestion mémoire](26-qtt.md)
 - [Hab — Heaven Web natif](27-hab.md)
 - [OTP — Superviseurs](28-otp.md)
@@ -40,27 +52,12 @@
 - [heaven build — Bundler](33-heaven-build.md)
 - [Backend QBE — Compilation native](34-backend-qbe.md)
 - [Backend WASM — État partiel](35-backend-wasm.md)
-- [Self-hosting — de Zig à Heaven](39-selfhosting.md)
-- [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
-- [Sémantique formelle](41-semantique-formelle.md)
 - [Hab Render — HTML par catamorphisme](36-hab-render.md)
 - [Hab Router — Optique + foncteur + HKT](37-hab-router.md)
 - [Tooling — Introspection runtime](38-tooling.md)
-
-## Partie III — Théorie et abstraction
-
-- [Schémas de récursion](14-recursion-schemes.md)
-- [Optiques](15-optiques.md)
-- [Free monads](16-free-monads.md)
-- [Catégories](17-categories.md)
-- [Algèbres](19-algebres.md)
-- [HKT](20-hkt.md)
-- [CAS et E-Graph](21-cas.md)
-- [HoTT, HITs, Univalence](22-hott.md)
-
-## Partie IV — Sous le capot (référence technique)
-
-- [Under the Hood](18-under-the-hood.md)
+- [Self-hosting — de Zig à Heaven](39-selfhosting.md)
+- [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
+- [Sémantique formelle](41-semantique-formelle.md)
 
 ---
 

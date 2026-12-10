@@ -3,7 +3,7 @@
 > **⚠ BÊTA** — Ce livre est en cours d'écriture. Il remplace progressivement
 > le livre v1. Les sections « cible » sont marquées comme telles.
 >
-> **Heaven v0.1.0** — État au 2026-11-10 (nuit). **32 chapitres v2**, ~10 750 lignes.
+> **Heaven v0.1.0** — État au 2026-11-10 (nuit). **33 chapitres v2**, ~10 750 lignes.
 > Voir `docs/spec/_runtime_gaps.md` pour l'état réel du runtime, et
 > l'annexe G (en bas de ce sommaire) pour les pièges.
 
@@ -11,6 +11,7 @@
 
 - [Chapitre 1 — Pourquoi Heaven ?](01-pourquoi-heaven.md)
 - [Chapitre 2 — Démarrer : la première conversation](02-demarrer.md)
+- [Chapitre 2b — Le REPL : converser avec Heaven](02b-repl.md)
 - [Chapitre 3 — Types et catégories](03-types.md)
 - [Chapitre 4 — Voir comme : le pattern matching](04-syntaxe.md)
 - [Chapitre 5 — Récursion : l'infini à partir du fini](05-recursion.md)

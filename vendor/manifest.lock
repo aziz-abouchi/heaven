@@ -2,8 +2,8 @@
 # 2026-11-17. Ne pas remplacer un pin par un clone de master.
 #
 # tree-sitter        github.com/tree-sitter/tree-sitter   EPINGLE  snapshot master (Makefile 0.27.0, lib.c != tag v0.27.0)  rev=6070dbfefd326bd735e5683eb128cc1b57dad0c0 (T3 2026-12-09)
-# tree-sitter-c      github.com/tree-sitter/tree-sitter-c EPINGLE  copie nue, src/ seul, 3872019 o  sha256=aa7ad42226d22eb61bdd8e9199901712bb3c314f750b83399e730f7faccc5179 (T3)
-# tree-sitter-zig    github.com/maxxnino/tree-sitter-zig  EPINGLE  copie nue, src/ seul, 5147602 o  sha256=eb33e631b120744b53489e035c6cf1041e4bf86ca74eb13e2538a21fd5499030 (T3)
+# tree-sitter-c      github.com/tree-sitter/tree-sitter-c EPINGLE  source vendoree, sha256 parser.c=aa7ad42226d22eb61bdd8e9199901712bb3c314f750b83399e730f7faccc5179
+# tree-sitter-zig    github.com/maxxnino/tree-sitter-zig  EPINGLE  source vendoree, sha256 parser.c=eb33e631b120744b53489e035c6cf1041e4bf86ca74eb13e2538a21fd5499030
 # tinycc             github.com/TinyCC/tinycc             EPINGLE   0fb54300b56512754221d80adda85ddb9815bceb
 # qbe                c9x.me/compile/release/qbe-1.2       EPINGLE   tarball cache tracké dans git
 # libdatachannel     github.com/paullouisageneau/...      EPINGLE  rev=f40c92385c5873f1a8e0dd11b685799801969854 (T3)
