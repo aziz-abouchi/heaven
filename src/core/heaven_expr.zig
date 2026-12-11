@@ -4821,6 +4821,40 @@ test "parseExpression — application sur lambda courte" {
     try std.testing.expectEqual(expr.Tag.apply, node.tag);
 }
 
+test "parseSExpr — eval construit une application sans executer son argument" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    heaven.engine.fuel = 37;
+    heaven.engine.reductions = 41;
+
+    const id = try heaven.parser.parseSExpr("(eval (+ 1 2))");
+
+    // Le parsing doit conserver la structure d'application.
+    const node = heaven.store.get(id);
+    try std.testing.expectEqual(expr.Tag.apply, node.tag);
+
+    // span_a[0] contient la fonction, span_a[1] le premier argument.
+    const parts = node.span_a.slice(heaven.store.pool.items);
+    try std.testing.expectEqual(@as(usize, 2), parts.len);
+
+    const func_node = heaven.store.get(parts[0]);
+    try std.testing.expectEqual(expr.Tag.sym, func_node.tag);
+    try std.testing.expectEqualStrings(
+        "eval",
+        heaven.store.interner.resolve(func_node.payload),
+    );
+
+    // L'argument reste l'application (+ 1 2), non son résultat littéral 3.
+    const arg_node = heaven.store.get(parts[1]);
+    try std.testing.expectEqual(expr.Tag.apply, arg_node.tag);
+
+    // Le parseur ne doit consommer aucun budget d'exécution.
+    try std.testing.expectEqual(@as(u64, 37), heaven.engine.fuel);
+    try std.testing.expectEqual(@as(u64, 41), heaven.engine.reductions);
+}
+
 test "parseExpression — ')' orpheline → InvalidSyntax (garde anti-récursion)" {
     const allocator = std.testing.allocator;
     var heaven = try Heaven.init(allocator);

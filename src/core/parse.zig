@@ -432,10 +432,6 @@ pub const Parser = struct {
             }
             // ============================
 
-            if (std.mem.eql(u8, op, "eval") and num_parts > 1) {
-                const inner_id = try self.parseSExpr(parts[1]);
-                return engine_expr.evaluate(self.store, self.env, self.engine, inner_id, 0) catch inner_id;
-            }
             if (std.mem.eql(u8, op, "letrec") and num_parts >= 3) {
                 // letrec x = value body (syntaxe avec =)
                 // ou letrec x value body (syntaxe sans =)

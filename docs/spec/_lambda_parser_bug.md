@@ -514,6 +514,24 @@ A. perform evalue l'argument avant d'appeler le handler (engine_expr)
 B. print x = perform "Print" (eval x) -- mais eval n'est pas expose
 C. interpForAssert case apply pour perform/print
 
+### Évolution du contrat `eval` (2026-12-11)
+
+La distinction entre parsing et exécution est désormais explicite :
+
+- `Parser.parseSExpr("(eval (+ 1 2))")` construit une application dont
+  la fonction est le symbole `eval` et dont l'argument reste l'application
+  `(+ 1 2)`. Le parseur ne l'exécute pas.
+- La commande shell `eval <expression>` reste exposée par le dispatch
+  et passe par `evalSExpr`. Cette commande parse puis tente l'évaluation.
+- `evalSExpr` utilise actuellement `engine_expr.evaluate` directement,
+  avec un fuel fixé à 1 000 000, et conserve l'expression initiale
+  si l'évaluation échoue. Ce chemin n'est donc pas encore unifié avec
+  `Engine.eval`.
+
+Le test `parseSExpr — eval construit une application sans executer son
+argument` protège la pureté du parsing et vérifie que les budgets
+`fuel` et `reductions` restent inchangés.
+
 C'est ENCORE un bug d'eval profond (16e hypothèse sur cette famille).
 La session a livre 5 fixes reels. Ce 6e n'est pas un patch de 5 min.
 
