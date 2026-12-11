@@ -54,14 +54,14 @@ pub fn eval(cmds: anytype, input: []const u8) anyerror![]u8 {
     if (std.mem.startsWith(u8, trimmed, "(test ") or std.mem.startsWith(u8, trimmed, "(assert_eq ")) {
         const id = try cmds.parser.parseSExpr(trimmed);
         cmds.engine.fuel = 1_000_000;
-        const result = engine_expr.evaluate(cmds.store, cmds.env, cmds.engine, id, 0) catch id;
+        const result = cmds.engine.eval(id) catch id;
         return expr.toStringInfix(cmds.store, result, cmds.allocator);
     }
 
     if (std.mem.startsWith(u8, trimmed, "(handle ") or std.mem.startsWith(u8, trimmed, "(perform ")) {
         const id = try cmds.parser.parseSExpr(trimmed);
         cmds.engine.fuel = 1_000_000;
-        const result = engine_expr.evaluate(cmds.store, cmds.env, cmds.engine, id, 0) catch id;
+        const result = cmds.engine.eval(id) catch id;
         return expr.toStringInfix(cmds.store, result, cmds.allocator);
     }
 
@@ -71,7 +71,7 @@ pub fn eval(cmds: anytype, input: []const u8) anyerror![]u8 {
         if (std.mem.startsWith(u8, inner, "let ") or std.mem.startsWith(u8, inner, "letrec ")) {
             const id = try cmds.parser.parseSExpr(trimmed);
             cmds.engine.fuel = 1_000_000;
-            const result = engine_expr.evaluate(cmds.store, cmds.env, cmds.engine, id, 0) catch id;
+            const result = cmds.engine.eval(id) catch id;
             return expr.toStringInfix(cmds.store, result, cmds.allocator);
         }
     }
@@ -79,7 +79,7 @@ pub fn eval(cmds: anytype, input: []const u8) anyerror![]u8 {
     if (trimmed.len >= 2 and trimmed[0] == '(' and trimmed[trimmed.len - 1] == ')') {
         const id = try cmds.bridge.importExpr(trimmed);
         cmds.engine.fuel = 1_000_000;
-        const result = engine_expr.evaluate(cmds.store, cmds.env, cmds.engine, id, 0) catch |err| {
+        const result = cmds.engine.eval(id) catch |err| {
             return try std.fmt.allocPrint(cmds.allocator, "eval error: {s}", .{@errorName(err)});
         };
         return expr.toStringInfix(cmds.store, result, cmds.allocator);

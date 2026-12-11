@@ -1,3 +1,13 @@
+## 2026-12-11 — Motifs imbriqués récursifs en MIR
+
+- ✅ `desugarClauses` accepte les motifs de constructeurs imbriqués récursivement, jusqu'à 8 niveaux.
+- ✅ Vérification ordonnée des motifs : pointeur propriétaire, tag du constructeur, puis champs imbriqués.
+- ✅ Liaison récursive des variables extraites des champs de constructeurs, pour les gardes et les corps.
+- ✅ Précompilation des fonctions à une seule clause comportant un motif non-variable.
+- ✅ Test différentiel `65-deep-nested-pattern.hvn` ; régression `38-nested-ctor3`.
+- ✅ Validation différentielle : 70/70 sur QBE, MIR et WASM/Wasmtime ; aucun échec de l'interpréteur AST.
+- ✅ Plusieurs branches de dispatch évaluent désormais via `Engine.eval()` plutôt que d'appeler directement l'évaluateur récursif.
+
 ## 2026-11-06 (vendredi, suite) — 5 modules std (41 tests)
 
 ## 2026-12-07

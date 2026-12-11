@@ -70,7 +70,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
                 break;
             }
         }
-        if (!all_syms) continue;
+        if (!all_syms and !self.multiClauseEligible(&fn_def_user)) continue;
 
         try eligible.append(self.allocator, name_str);
     }
@@ -103,7 +103,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
 
         for (0..clause.num_patterns) |i| {
             const pat_node = store.get(clause.patterns[i]);
-            const param_sym = if (fn_def_user.num_clauses > 1)
+            const param_sym = if (needsDesugar(store, &fn_def_user))
                 try MirFunction.multiParamSym(store, i)
             else
                 pat_node.payload;
@@ -145,7 +145,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
         // `apply(sym(op), [a, b])`. La conversion legacy → Core
         // se fait en amont via `lower`/`lowerRec` (expr.zig) et
         // le même pipeline que `parseLastExpr` (qbe_cmd/wasm_cmd).
-        const lowered_body = (if (fn_def_user.num_clauses > 1)
+        const lowered_body = (if (needsDesugar(store, &fn_def_user))
             self.desugarClauses(store, &fn_def_user)
         else
             store.lowerRec(clause.body)) catch |err| {
@@ -225,6 +225,18 @@ pub fn precompileUserFns(self: *MirFunction) !void {
 }
 
 
+/// Vrai si la fonction nécessite `desugarClauses` (multi-clause ou 1 clause
+/// avec pattern non-var). Les 1-clause var-only gardent le chemin direct.
+fn needsDesugar(store: *Store, def: *const engine_mod.FunctionDef) bool {
+    if (def.num_clauses == 0) return false;
+    if (def.num_clauses > 1) return true;
+    const c = def.clauses[0];
+    for (c.patterns[0..c.num_patterns]) |p| {
+        if (store.get(p).tag != .sym) return true;
+    }
+    return false;
+}
+
 fn allZeroArity(fd: *const engine_mod.FunctionDef) bool {
     if (fd.num_clauses == 0) return false;
     for (0..fd.num_clauses) |i| {
@@ -253,9 +265,12 @@ fn reachableEligible(self: *MirFunction, fd: *const engine_mod.FunctionDef) bool
     const clause = fd.clauses[0];
 
     if (clause.guard != null) return false;
+    if (clause.num_patterns == 0) return true;
 
     for (0..clause.num_patterns) |i| {
-        if (store.get(clause.patterns[i]).tag != .sym) return false;
+        if (store.get(clause.patterns[i]).tag != .sym) {
+            return self.multiClauseEligible(fd);
+        }
     }
 
     return true;
@@ -317,7 +332,7 @@ fn compileReachableUserFn(
     defer locals.deinit();
 
     for (0..arity) |i| {
-        const param_sym = if (user_def.num_clauses > 1)
+        const param_sym = if (needsDesugar(store, &user_def))
             try MirFunction.multiParamSym(store, i)
         else
             store.get(clause.patterns[i]).payload;
@@ -331,7 +346,7 @@ fn compileReachableUserFn(
     const entry = try fn_mir.newBlock();
     var cur_block = entry;
 
-    const lowered = if (user_def.num_clauses > 1 and !allZeroArity(&user_def)) blk: {
+    const lowered = if (needsDesugar(store, &user_def) and !allZeroArity(&user_def)) blk: {
         break :blk self.desugarClauses(store, &user_def) catch |err| {
             if (err == error.OutOfMemory) return err;
             debugPrint(
@@ -409,7 +424,8 @@ pub fn precompileReachableUserFns(self: *MirFunction) !void {
         const name_str = store.interner.resolve(name_sym);
         const user_def = engine.fns.get(name_str) orelse continue;
 
-        if (!reachableEligible(self, &user_def)) continue;
+        const eligible = reachableEligible(self, &user_def);
+        if (!eligible) continue;
 
         _ = try compileReachableUserFn(
             self,

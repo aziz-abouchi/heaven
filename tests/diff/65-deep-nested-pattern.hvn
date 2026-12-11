@@ -1,0 +1,10 @@
+-- Motif constructeur imbriqué sur trois niveaux (limite actuelle : 8)
+-- Test de non-régression : les 1-clause avec ctor doivent passer par MIR
+data L2 = Leaf2 Int
+data L1 = Leaf1 L2
+data L0 = Leaf0 L1
+
+deep : L0 -> Int
+deep (Leaf0 (Leaf1 (Leaf2 x))) = x
+
+deep (Leaf0 (Leaf1 (Leaf2 42)))

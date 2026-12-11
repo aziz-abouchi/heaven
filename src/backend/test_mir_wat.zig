@@ -254,11 +254,14 @@ test "wat — transitif : éligible appelle exclu → UnsupportedCall" {
     {
         const n_id = try store.sym("n");
         const g_body = try store.int(1);
+        const guard = try store.int(1);
         const key_sym = try store.interner.intern("g");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
+        // Une garde, meme trivialement vraie, rend cette fonction ineligible
+        // pour le precompilateur MIR actuel.
         try fd.addClause(&.{n_id}, g_body, null);
-        fd.clauses[0].patterns[0] = try store.lit(.{ .str = try store.interner.intern("excluded") });
+        fd.setLastGuard(guard);
         try engine.fns.put(alloc, key, fd);
     }
 

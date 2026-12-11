@@ -29,23 +29,30 @@
     -- snd(p)     = load_at(p, 8)
     -- cons/head/tail = alias pair/fst/snd
 
-## État vérifié (2026-12-03)
+## État vérifié (2026-12-11)
 
 Le corpus `tests/diff` passe intégralement avec QBE :
-**48/48 cas**, comparés à l'interpréteur. Le même corpus passe
-également avec l'interpréteur MIR et le backend WASM.
+**70/70 fixtures**, sans skip. Les mêmes 70 fixtures passent avec
+l'interpréteur MIR et le backend WASM/Wasmtime. L'interpréteur AST
+de référence ne présente aucun échec.
 
-Il couvre notamment arithmétique, closures, motifs, gardes,
-multi-clauses, chaînes et opérations mémoire.
+Le corpus couvre notamment arithmétique, closures, thunks, motifs
+de constructeurs imbriqués, gardes, multi-clauses, chaînes et
+opérations mémoire. La fixture `65-deep-nested-pattern` vérifie
+notamment une fonction à une seule clause avec un motif de
+constructeurs imbriqué sur trois niveaux.
 
 ## Limites actuelles
 
-- Le support des fonctions multi-clauses et des motifs reste limité
-  au sous-ensemble accepté par `precompileUserFns` et `desugarClauses`.
+- Les fonctions utilisateur ne sont compilables que dans le
+  sous-ensemble accepté par la précompilation des fonctions atteignables
+  et par `desugarClauses`. Les motifs de constructeurs sont traités
+  récursivement jusqu'à une profondeur maximale de 8 niveaux.
 - Les fonctions externes dépendent des symboles disponibles au
   linkage natif.
-- Les 48 tests différentiels ne prouvent pas la couverture complète
-  du langage ni celle de toutes les bibliothèques standard.
+- Les 70 tests différentiels valident le corpus actuel ; ils ne prouvent
+  ni la couverture complète du langage ni celle de toutes les
+  bibliothèques standard.
 - `range` et les benchmarks qui en dépendent doivent être vérifiés
   séparément.
 

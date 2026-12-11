@@ -138,7 +138,7 @@ test "precompileUserFns — multi-clause entier + clause generale compilee" {
     try std.testing.expect(mf.fn_defs.contains(key_sym));
 }
 
-test "precompileUserFns — motif constructeur exclu de fn_defs" {
+test "precompileUserFns — motif constructeur present dans fn_defs" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const alloc = arena.allocator();
@@ -147,11 +147,26 @@ test "precompileUserFns — motif constructeur exclu de fn_defs" {
     const env = try expr.Env.create(alloc);
     var engine = engine_expr.Engine.initTest(alloc, &store, env);
 
-    const lit_pat = try store.int(0);
+    // Enregistrer Box comme constructeur ADT unaire.
+    const ctor_sym = try store.interner.intern("Box");
+    const ctor_name = store.interner.resolve(ctor_sym);
+    const ctor_def = engine_expr.FunctionDef{
+        .clauses = undefined,
+        .num_clauses = 0,
+        .ctor_arity = 1,
+        .ctor_tag = 0,
+    };
+    try engine.fns.put(alloc, ctor_name, ctor_def);
+
+    // Motif Box x : application du constructeur à une variable.
+    const ctor = try store.sym("Box");
+    const variable = try store.sym("x");
+    const ctor_pat = try store.apply(ctor, &.{variable});
+
     const key_sym = try store.interner.intern("f_pattern");
     const key = store.interner.resolve(key_sym);
     var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    try fd.addClause(&.{lit_pat}, try store.int(1), null);
+    try fd.addClause(&.{ctor_pat}, try store.int(1), null);
     try engine.fns.put(alloc, key, fd);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
@@ -159,7 +174,7 @@ test "precompileUserFns — motif constructeur exclu de fn_defs" {
     mf.engine = &engine;
     try mf.precompileUserFns();
 
-    try std.testing.expect(!mf.fn_defs.contains(key_sym));
+    try std.testing.expect(mf.fn_defs.contains(key_sym));
 }
 
 test "precompileUserFns — multi-clause avec garde compilee (gardes + motifs combines)" {

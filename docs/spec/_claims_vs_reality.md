@@ -886,3 +886,37 @@ reste l'évaluateur récursif interne. `evalGreenExpr()` conserve un reset
 explicite du fuel à 1 000 000. Le fuel de l'Engine n'est pas partagé avec
 les chemins MIR, QBE et WASM. Ces mesures ne démontrent donc ni l'unification
 complète des moteurs ni l'équivalence générale du langage.
+
+## T28 — Motifs de constructeurs imbriqués récursifs en MIR (2026-12-11)
+
+`desugarClauses` traite désormais récursivement les motifs de constructeurs,
+y compris pour une fonction à une seule clause dont les paramètres ne sont
+pas tous des variables. La profondeur maximale acceptée est de 8 niveaux
+de constructeurs.
+
+Les tests de motif sont émis dans un ordre sûr : validation du pointeur
+propriétaire, validation du tag du constructeur, puis inspection récursive
+des champs. Les chargements de champs et les liaisons de variables
+n'interviennent qu'après validation du constructeur propriétaire.
+Les variables présentes dans les champs imbriqués sont liées récursivement
+et deviennent accessibles dans les gardes et les corps.
+
+La précompilation des fonctions atteignables accepte ces fonctions à une
+seule clause avec motif non-variable ; `needsDesugar` sélectionne alors
+le chemin `desugarClauses`, tout en conservant le chemin direct pour les
+clauses à paramètres uniquement variables.
+
+Preuves différentielles :
+- `38-nested-ctor3` : constructeur imbriqué sur trois niveaux ;
+- `65-deep-nested-pattern` : fonction à une seule clause avec motif
+  imbriqué sur trois niveaux.
+
+Validation mesurée :
+- `zig build` : réussi ;
+- `REQUIRE_WASM=1 ./tests/diff/run.sh` : 70/70 sur QBE, 70/70 sur MIR,
+  70/70 sur WASM/Wasmtime ; aucun échec de l'interpréteur AST.
+
+Cette validation porte sur le corpus différentiel courant. Elle ne prouve
+pas la couverture de toutes les formes de motifs du langage, ni
+l'équivalence générale des moteurs. La profondeur supérieure à 8 niveaux
+de constructeurs reste hors du sous-ensemble accepté.

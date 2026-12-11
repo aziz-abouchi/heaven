@@ -709,10 +709,9 @@ pub const MirFunction = struct {
         return self.naryCtorPatternAt(store, pat_id, true);
     }
 
-    /// `allow_nested` : un ctor de premier niveau accepte des sous-motifs
-    /// ctor, eux-memes plats (variables / litteraux seulement). Profondeur
-    /// max 2 : desugarClauses ne sait pas tester/lier plus profond, et un
-    /// niveau ignore donnerait une valeur inventee.
+    /// Reconstruit un motif constructeur en acceptant recursivement les
+    /// sous-motifs variables, scalaires ou constructeurs. La limite de
+    /// profondeur acceptee est verifiee par patternEligible avant desugar.
     fn naryCtorPatternAt(self: *MirFunction, store: *Store, pat_id: Id, allow_nested: bool) ?NaryCtorPat {
         var args_buf: [8]Id = undefined;
         const unwound = unwindCurriedApply(store, pat_id, &args_buf) orelse return null;
@@ -733,6 +732,10 @@ pub const MirFunction = struct {
         return .{ .tag = tag, .args = args_buf, .len = unwound.len };
     }
 
+    /// Verifie que toutes les clauses ont la meme arite et des motifs
+    /// compilables : variables, litteraux scalaires ou constructeurs
+    /// recursivement imbriques (profondeur maximale acceptee : 8).
+    /// Les gardes sont abaissees ensuite par desugarClauses.
     pub fn multiClauseEligible(self: *MirFunction, def: *const engine_mod.FunctionDef) bool {
         const store = self.store orelse return false;
         const n = def.num_clauses;
@@ -742,68 +745,110 @@ pub const MirFunction = struct {
             const c = def.clauses[ci];
             if (c.num_patterns != arity) return false;
             for (0..c.num_patterns) |i| {
-                const pid = c.patterns[i];
-                if (self.isVarPattern(store, pid)) continue;
-                const slit = self.scalarPatternLit(store, pid) catch return false;
-                if (slit != null) continue;
-                if (self.naryCtorPattern(store, pid) != null) continue;
-                return false;
+                if (!self.patternEligible(store, c.patterns[i], 0)) return false;
             }
         }
-        // Plus d'exigence de clause finale « attrape-tout » : desugarClauses
-        // termine la chaine par un @abort explicite (echec bruyant si aucun
-        // motif ne correspond), comme l'erreur de l'interpreteur.
         return true;
     }
 
-    /// Enveloppe `target` des liaisons des variables de champs (ctor, y compris
-    /// imbrique) de la clause `c`. Utilise pour le corps ET pour la garde : une
-    /// garde qui mentionne une variable de champ doit la voir liee (sinon valeur
-    /// inventee). Les chargements ne s'evaluent qu'apres les tests pointeur/tag.
+    /// Un pattern est eligible si desugarClauses sait le compiler :
+    /// variables, scalaires et constructeurs imbriques jusqu'a 8 niveaux.
+    /// La limite borne la recursion et reste coherente avec NaryCtorPat.
+    fn patternEligible(self: *MirFunction, store: *Store, pid: Id, depth: u8) bool {
+        if (self.isVarPattern(store, pid)) return true;
+        const slit = self.scalarPatternLit(store, pid) catch return false;
+        if (slit != null) return true;
+        if (depth >= 8) return false;
+        if (self.naryCtorPattern(store, pid)) |nc| {
+            for (nc.args[0..nc.len]) |sub| {
+                if (!self.patternEligible(store, sub, depth + 1)) return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /// Lie recursivement les variables des champs d'un constructeur.
+    /// `owner` est l'expression qui pointe vers l'instance deja validee.
+    /// Les chargements sont places dans les bindings du corps, apres les tests.
+    fn wrapCtorFieldBinds(
+        self: *MirFunction,
+        store: *Store,
+        pat_id: Id,
+        owner: Id,
+        target_in: Id,
+    ) anyerror!Id {
+        const nc = self.naryCtorPattern(store, pat_id) orelse return target_in;
+        var target = target_in;
+        var fi: usize = nc.len;
+        while (fi > 0) {
+            fi -= 1;
+            const sub = nc.args[fi];
+            const field = try store.apply(
+                try store.sym("__mir_load_at"),
+                &.{ owner, try store.int(@intCast((fi + 1) * 8)) },
+            );
+
+            if (self.naryCtorPattern(store, sub) != null) {
+                target = try self.wrapCtorFieldBinds(store, sub, field, target);
+                continue;
+            }
+
+            if (!self.isVarPattern(store, sub)) continue;
+            if (store.get(sub).tag != .sym) continue;
+            const name = store.interner.resolve(store.get(sub).payload);
+            if (std.mem.eql(u8, name, "_")) continue;
+
+            const binding = try store.bind(name, field);
+            const node = store.get(binding);
+            store.pool.items[node.span_a.start + 1] = target;
+            target = binding;
+        }
+        return target;
+    }
+
+    /// Ajoute les tests d'un constructeur et de tous ses champs imbriques.
+    /// L'ordre pointeur -> tag -> champs garantit qu'aucun champ n'est charge
+    /// avant validation de son constructeur proprietaire.
+    fn appendCtorPatternTests(
+        self: *MirFunction,
+        store: *Store,
+        pat_id: Id,
+        owner: Id,
+        stages: *std.ArrayListUnmanaged(Id),
+    ) !void {
+        const nc = self.naryCtorPattern(store, pat_id) orelse return;
+        try stages.append(self.allocator, try store.binop(">=", owner, try store.int(4096)));
+        const tag = try store.apply(
+            try store.sym("__mir_load_at"),
+            &.{ owner, try store.int(0) },
+        );
+        try stages.append(self.allocator, try store.binop("=", tag, try store.int(@intCast(nc.tag))));
+
+        for (0..nc.len) |fi| {
+            const sub = nc.args[fi];
+            const field = try store.apply(
+                try store.sym("__mir_load_at"),
+                &.{ owner, try store.int(@intCast((fi + 1) * 8)) },
+            );
+            if (self.naryCtorPattern(store, sub) != null) {
+                try self.appendCtorPatternTests(store, sub, field, stages);
+            } else if (try self.scalarPatternLit(store, sub)) |lit| {
+                try stages.append(self.allocator, try patternTest(store, field, lit));
+            }
+        }
+    }
+
+    /// Enveloppe le corps et la garde des liaisons de tous les champs imbriques.
     fn wrapFieldBinds(self: *MirFunction, store: *Store, c: anytype, target_in: Id) !Id {
         var target = target_in;
-        var pi_field: usize = c.num_patterns;
-        while (pi_field > 0) {
-            pi_field -= 1;
-            const nc = self.naryCtorPattern(store, c.patterns[pi_field]) orelse continue;
-            const psym = try multiParamSym(store, pi_field);
-            var fi: usize = nc.len;
-            while (fi > 0) {
-                fi -= 1;
-                const sub = nc.args[fi];
-                const arg = try store.sym(store.interner.resolve(psym));
-                const off_id = try store.int(@intCast((fi + 1) * 8));
-                const load_expr = try store.apply(try store.sym("__mir_load_at"), &.{ arg, off_id });
-                if (self.naryCtorPattern(store, sub)) |sub_nc| {
-                    var sfi: usize = sub_nc.len;
-                    while (sfi > 0) {
-                        sfi -= 1;
-                        const ssub = sub_nc.args[sfi];
-                        if (!self.isVarPattern(store, ssub)) continue;
-                        if (store.get(ssub).tag != .sym) continue;
-                        const sfname = store.interner.resolve(store.get(ssub).payload);
-                        if (std.mem.eql(u8, sfname, "_")) continue;
-                        const sub_arg = try store.sym(store.interner.resolve(psym));
-                        const sub_off_id = try store.int(@intCast((fi + 1) * 8));
-                        const sub_ptr = try store.apply(try store.sym("__mir_load_at"), &.{ sub_arg, sub_off_id });
-                        const soff_id = try store.int(@intCast((sfi + 1) * 8));
-                        const sload_expr = try store.apply(try store.sym("__mir_load_at"), &.{ sub_ptr, soff_id });
-                        const sb = try store.bind(sfname, sload_expr);
-                        const sbn = store.get(sb);
-                        store.pool.items[sbn.span_a.start + 1] = target;
-                        target = sb;
-                    }
-                    continue;
-                }
-                if (!self.isVarPattern(store, sub)) continue;
-                if (store.get(sub).tag != .sym) continue;
-                const fname = store.interner.resolve(store.get(sub).payload);
-                if (std.mem.eql(u8, fname, "_")) continue;
-                const b = try store.bind(fname, load_expr);
-                const bn = store.get(b);
-                store.pool.items[bn.span_a.start + 1] = target;
-                target = b;
-            }
+        var pi: usize = c.num_patterns;
+        while (pi > 0) {
+            pi -= 1;
+            if (self.naryCtorPattern(store, c.patterns[pi]) == null) continue;
+            const psym = try multiParamSym(store, pi);
+            const owner = try store.sym(store.interner.resolve(psym));
+            target = try self.wrapCtorFieldBinds(store, c.patterns[pi], owner, target);
         }
         return target;
     }
@@ -877,28 +922,10 @@ pub const MirFunction = struct {
             }
 
             for (0..c.num_patterns) |i| {
-                const nc = self.naryCtorPattern(store, c.patterns[i]) orelse continue;
+                if (self.naryCtorPattern(store, c.patterns[i]) == null) continue;
                 const psym = try multiParamSym(store, i);
                 const owner = try store.sym(store.interner.resolve(psym));
-                try stages.append(self.allocator, try store.binop(">=", owner, try store.int(4096)));
-                const tag0 = try store.apply(try store.sym("__mir_load_at"), &.{ owner, try store.int(0) });
-                try stages.append(self.allocator, try store.binop("=", tag0, try store.int(@intCast(nc.tag))));
-                for (0..nc.len) |fi| {
-                    const sub = nc.args[fi];
-                    const f_ptr = try store.apply(try store.sym("__mir_load_at"), &.{ owner, try store.int(@intCast((fi + 1) * 8)) });
-                    if (self.naryCtorPattern(store, sub)) |sub_nc| {
-                        try stages.append(self.allocator, try store.binop(">=", f_ptr, try store.int(4096)));
-                        const stag = try store.apply(try store.sym("__mir_load_at"), &.{ f_ptr, try store.int(0) });
-                        try stages.append(self.allocator, try store.binop("=", stag, try store.int(@intCast(sub_nc.tag))));
-                        for (0..sub_nc.len) |sfi| {
-                            const slp = (try self.scalarPatternLit(store, sub_nc.args[sfi])) orelse continue;
-                            const sval = try store.apply(try store.sym("__mir_load_at"), &.{ f_ptr, try store.int(@intCast((sfi + 1) * 8)) });
-                            try stages.append(self.allocator, try patternTest(store, sval, slp));
-                        }
-                    } else if (try self.scalarPatternLit(store, sub)) |slp| {
-                        try stages.append(self.allocator, try patternTest(store, f_ptr, slp));
-                    }
-                }
+                try self.appendCtorPatternTests(store, c.patterns[i], owner, &stages);
             }
 
             var test_cond: ?Id = null;
@@ -1027,12 +1054,14 @@ pub const MirFunction = struct {
     /// Permet a compileExpr de resoudre les `call_user` vers des
     /// fonctions definies par equation (`fn name(args) = body`).
     ///
-    /// Limites actuelles :
-    /// - Une seule clause (pas de pattern matching).
-    /// - Tous les patterns doivent etre des symboles simples (pas de
-    ///   patterns complexes type `fn f(0) = ...`).
-    /// - Pas de recursion sur les clauses (la recursion du corps est
-    ///   OK, elle passe par call_user).
+    /// Contrat actuel :
+    /// - Les clauses multiples doivent avoir la meme arite et des motifs
+    ///   compilables : variables, litteraux scalaires et constructeurs
+    ///   imbriques jusqu'a 8 niveaux.
+    /// - Les gardes des fonctions a plusieurs clauses sont abaissees par
+    ///   desugarClauses ; une garde sur une fonction a clause unique reste
+    ///   exclue du precompilateur.
+    /// - Les appels recursifs du corps passent par call_user.
     pub const precompileUserFns = mir_compile.precompileUserFns;
     pub const precompileReachableUserFns = mir_compile.precompileReachableUserFns;
     pub const compileExpr = mir_compile.compileExpr;
