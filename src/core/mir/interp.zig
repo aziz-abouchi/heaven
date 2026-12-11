@@ -22,6 +22,7 @@
 const std = @import("std");
 const mir_types = @import("types.zig");
 const mir_mod = @import("../mir.zig");
+const expr_mod = @import("expr");
 const platform = @import("platform");
 
 const MirFunction = mir_mod.MirFunction;
@@ -44,6 +45,7 @@ pub const RunError = error{
     UnsupportedExtern,
     UndefinedFunction,
     UndefinedVariable,
+    UnsupportedGlobalValue,
     BadPhi,
     NoStore,
     BadArity,
@@ -70,12 +72,15 @@ pub const Options = struct {
     argv: []const []const u8 = &.{"prog"},
     /// Plafond de memoire des registres de toutes les trames (octets).
     max_frame_bytes: usize = 2 * 1024 * 1024 * 1024,
+    /// Environnement persistant du langage, consulte uniquement au load.
+    env: ?*const expr_mod.Env = null,
 };
 
 pub const Machine = struct {
     gpa: std.mem.Allocator,
     arena: std.heap.ArenaAllocator,
     root: *MirFunction,
+    env: ?*const expr_mod.Env,
     globals: std.AutoHashMap(u32, i64),
     frames: std.ArrayListUnmanaged(Frame) = .{},
     reg_count: std.AutoHashMap(*const MirFunction, usize),
@@ -94,6 +99,7 @@ pub const Machine = struct {
             .gpa = gpa,
             .arena = std.heap.ArenaAllocator.init(gpa),
             .root = root,
+            .env = opts.env,
             .globals = std.AutoHashMap(u32, i64).init(gpa),
             .reg_count = std.AutoHashMap(*const MirFunction, usize).init(gpa),
             .str_addr = std.AutoHashMap(u32, usize).init(gpa),
@@ -128,6 +134,41 @@ pub const Machine = struct {
         self.chunks.deinit(self.gpa);
         self.str_addr.deinit();
         self.arena.deinit();
+    }
+
+    /// Résout un global seulement lorsqu'il est effectivement lu.
+    /// Les valeurs écrites auparavant par `.store` restent prioritaires.
+    fn loadGlobal(self: *Machine, sym: u32) RunError!i64 {
+        if (self.globals.get(sym)) |value| return value;
+
+        const env = self.env orelse return error.UndefinedVariable;
+        const id = env.get(sym) orelse return error.UndefinedVariable;
+        const st = self.root.store orelse return error.NoStore;
+
+        if (id >= st.nodes.items.len) return error.UnsupportedGlobalValue;
+        const node = st.get(id);
+        if (node.tag != .lit) return error.UnsupportedGlobalValue;
+
+        const lit_idx: usize = @intCast(node.aux);
+        if (lit_idx >= st.lits.items.len) return error.UnsupportedGlobalValue;
+
+        const value: i64 = switch (st.lits.items[lit_idx]) {
+            .int => |v| v,
+            .boolean => |v| @intFromBool(v),
+            .str => |str_sym| blk: {
+                if (str_sym >= st.interner.list.items.len)
+                    return error.UnsupportedGlobalValue;
+                const source = st.interner.resolve(str_sym);
+                const buf = try self.arena.allocator().alloc(u8, source.len + 1);
+                @memcpy(buf[0..source.len], source);
+                buf[source.len] = 0;
+                break :blk @bitCast(@as(u64, @intFromPtr(buf.ptr)));
+            },
+            else => return error.UnsupportedGlobalValue,
+        };
+
+        try self.globals.put(sym, value);
+        return value;
     }
 
     fn regCount(self: *Machine, f: *const MirFunction) !usize {
@@ -415,7 +456,7 @@ pub const Machine = struct {
                     .shr => |x| r[x.dest] = r[x.lhs] >> @as(u6, @truncate(@as(u64, @bitCast(r[x.rhs])))),
                     .cmp_lt => |x| r[x.dest] = @intFromBool(r[x.lhs] < r[x.rhs]),
                     .cmp_eq => |x| r[x.dest] = @intFromBool(r[x.lhs] == r[x.rhs]),
-                    .load => |l| r[l.dest] = self.globals.get(l.sym) orelse return error.UndefinedVariable,
+                    .load => |l| r[l.dest] = try self.loadGlobal(l.sym),
                     .store => |s| try self.globals.put(s.sym, r[s.src]),
                     .alloc => |al| {
                         const buf = try self.arena.allocator().alignedAlloc(u8, .@"16", @max(@as(usize, al.size), 1));
@@ -504,4 +545,184 @@ test "word — un entier negatif est un mot machine, pas une erreur (AT_FDCWD)" 
     try std.testing.expectEqual(@as(usize, 0xFFFF_FFFF_FFFF_FF9C), word(-100));
     try std.testing.expectEqual(@as(usize, 0), word(0));
     try std.testing.expectEqual(@as(usize, 42), word(42));
+}
+
+
+fn testLoadRoot(
+    allocator: std.mem.Allocator,
+    store: *expr_mod.Store,
+    sym: u32,
+) !MirFunction {
+    var root = MirFunction.initWithStore(allocator, store);
+    errdefer root.deinit();
+
+    const block = try root.newBlock();
+    const reg = root.newReg();
+
+    try root.blocks.items[block].instrs.append(
+        allocator,
+        .{ .load = .{ .dest = reg, .sym = sym } },
+    );
+    root.blocks.items[block].terminator = .{ .ret = reg };
+
+    return root;
+}
+
+test "interp — load global depuis Env : entier" {
+    const allocator = std.testing.allocator;
+
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr_mod.Env.create(allocator);
+    defer env.unref();
+
+    const sym = try store.interner.intern("answer");
+    const value = try store.int(42);
+    try env.put(sym, value);
+
+    var root = try testLoadRoot(allocator, &store, sym);
+    defer root.deinit();
+
+    try std.testing.expectEqual(
+        @as(i64, 42),
+        try runRoot(allocator, &root, .{ .env = env }),
+    );
+}
+
+
+
+test "interp — store MIR prioritaire sur Env" {
+    const allocator = std.testing.allocator;
+
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr_mod.Env.create(allocator);
+    defer env.unref();
+
+    const sym = try store.interner.intern("mutable_global");
+    // Valeur volontairement non litterale : elle ne doit pas etre lue.
+    try env.put(sym, try store.sym("unrepresentable"));
+
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+
+    const block = try root.newBlock();
+    const written = root.newReg();
+    const loaded = root.newReg();
+
+    try root.blocks.items[block].instrs.append(
+        allocator,
+        .{ .const_int = .{ .dest = written, .value = 73 } },
+    );
+    try root.blocks.items[block].instrs.append(
+        allocator,
+        .{ .store = .{ .sym = sym, .src = written } },
+    );
+    try root.blocks.items[block].instrs.append(
+        allocator,
+        .{ .load = .{ .dest = loaded, .sym = sym } },
+    );
+    root.blocks.items[block].terminator = .{ .ret = loaded };
+
+    try std.testing.expectEqual(
+        @as(i64, 73),
+        try runRoot(allocator, &root, .{ .env = env }),
+    );
+}
+
+test "interp — load global absent : UndefinedVariable" {
+    const allocator = std.testing.allocator;
+
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const sym = try store.interner.intern("missing");
+    var root = try testLoadRoot(allocator, &store, sym);
+    defer root.deinit();
+
+    try std.testing.expectError(
+        error.UndefinedVariable,
+        runRoot(allocator, &root, .{}),
+    );
+}
+
+test "interp — load global non litteral : UnsupportedGlobalValue" {
+    const allocator = std.testing.allocator;
+
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr_mod.Env.create(allocator);
+    defer env.unref();
+
+    const sym = try store.interner.intern("not_literal");
+    const value = try store.sym("another_name");
+    try env.put(sym, value);
+
+    var root = try testLoadRoot(allocator, &store, sym);
+    defer root.deinit();
+
+    try std.testing.expectError(
+        error.UnsupportedGlobalValue,
+        runRoot(allocator, &root, .{ .env = env }),
+    );
+}
+
+test "interp — load global depuis Env : chaine NUL-terminee" {
+    const allocator = std.testing.allocator;
+
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr_mod.Env.create(allocator);
+    defer env.unref();
+
+    const sym = try store.interner.intern("greeting");
+    const str_sym = try store.interner.intern("hello Heaven");
+    const value = try store.lit(.{ .str = str_sym });
+    try env.put(sym, value);
+
+    var root = try testLoadRoot(allocator, &store, sym);
+    defer root.deinit();
+
+    var machine = try Machine.init(allocator, &root, .{ .env = env });
+    defer machine.deinit();
+
+    const result = try machine.run();
+    const ptr: [*:0]const u8 = @ptrFromInt(word(result));
+
+    try std.testing.expectEqualStrings("hello Heaven", std.mem.span(ptr));
+}
+
+test "interp — load global depuis Env : booleen" {
+    const allocator = std.testing.allocator;
+
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr_mod.Env.create(allocator);
+    defer env.unref();
+
+    const sym_true = try store.interner.intern("truth");
+    const sym_false = try store.interner.intern("falsity");
+
+    try env.put(sym_true, try store.boolean(true));
+    try env.put(sym_false, try store.boolean(false));
+
+    var root_true = try testLoadRoot(allocator, &store, sym_true);
+    defer root_true.deinit();
+
+    var root_false = try testLoadRoot(allocator, &store, sym_false);
+    defer root_false.deinit();
+
+    try std.testing.expectEqual(
+        @as(i64, 1),
+        try runRoot(allocator, &root_true, .{ .env = env }),
+    );
+    try std.testing.expectEqual(
+        @as(i64, 0),
+        try runRoot(allocator, &root_false, .{ .env = env }),
+    );
 }

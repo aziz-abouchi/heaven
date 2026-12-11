@@ -456,7 +456,7 @@ fn diffMir(heaven: *heaven_expr_mod.Heaven, allocator: std.mem.Allocator, expr: 
         return null;
     };
     defer mf.deinit();
-    const v = mf.run(.{}) catch |err| {
+    const v = mf.run(.{ .env = heaven.env }) catch |err| {
         const m = std.fmt.bufPrint(reason, "run.{s}", .{@errorName(err)}) catch "run";
         reason_len.* = m.len;
         return null;
