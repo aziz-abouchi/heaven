@@ -2085,6 +2085,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "expr", .module = expr_mod },
             .{ .name = "engine_expr", .module = engine_expr_mod },
             .{ .name = "mir", .module = mir_mod },
+            .{ .name = "mir_lower", .module = mir_lower_mod },
         },
     }) });
     test_step.dependOn(&b.addRunArtifact(test_sexpr_roundtrip).step);

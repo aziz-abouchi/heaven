@@ -56,8 +56,25 @@ Deux résolutions, dans cet ordre :
    `compileLambda` — engine absent, donc ces corps ne contiennent
    pas de call_user). **Compilable vers un backend.**
 2. Sinon fallback `engine.evalFunction` — fonctions définies par
-   équations, interprète only. **Un backend doit rejeter
-   (error explicite — jamais de repli silencieux).**
+   équations qui ne sont pas compilées dans le sous-ensemble MIR.
+   Certaines formes sont désormais compilables : notamment les fonctions
+   dont toutes les clauses sont sans paramètres, avec sélection de la
+   première clause sans garde. Les formes non éligibles restent hors de
+   `fn_defs` ; un backend doit les rejeter explicitement
+   (`error.UnsupportedCall`), jamais effectuer de repli silencieux.
+
+**Résolution des symboles nus** : les liaisons de l'`Env` ont priorité
+sur les fonctions globales homonymes. En l'absence de liaison, un symbole
+peut résoudre une fonction zéro-argument. Pour une définition à plusieurs
+clauses toutes sans paramètres, la première clause sans garde est choisie ;
+une clause gardée n'est pas sélectionnée par une référence nue.
+Ce comportement est couvert par les tests de soundness MIR et la fixture
+`tests/diff/63-zero-arity-multiclause.hvn`.
+
+**Limite** : cette prise en charge ne rend pas toutes les formes de
+fonctions compilables. L'éligibilité des clauses à motifs et à gardes dépend
+des formes reconnues par `multiClauseEligible` et `desugarClauses` ;
+les définitions mélangeant plusieurs arités restent hors de ce support.
 
 ## 6bis. Closures échappantes : `fn_ref` / `call_indirect` (C1, 2026-12-08)
 
@@ -84,7 +101,11 @@ utilisateur :
   recompilées.
 - Les fonctions utilisateur éligibles sont compilées à la demande.
   Les fonctions à gardes ou motifs non pris en charge restent hors de ce
-  sous-ensemble.
+  sous-ensemble. Exception ciblée : pour une fonction dont toutes les
+  clauses ont zéro paramètre, la première clause sans garde est compilée ;
+  les clauses gardées ne sont pas retenues pour la résolution d'un symbole
+  nu. Les définitions mélangeant plusieurs arités restent hors de cette
+  prise en charge.
 - Un ensemble `visited` garantit la terminaison du parcours en présence
   de cycles. Les définitions orphelines sont ensuite élaguées.
 - Les chaînes des fonctions compilées sont transférées vers le pool racine.

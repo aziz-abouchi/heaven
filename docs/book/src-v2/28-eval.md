@@ -26,9 +26,17 @@ une autre voie existe : `run-mir` exécute une `MirFunction` via
 `compile-qbe` et `compile-wasm` utilisent le lowering partagé
 (`src/commands/mir_lower.zig`, `3eef653`), puis divergent vers l'interpréteur
 MIR, QBE et WASM. `tests/diff` compare les quatre résultats sur chaque fixture.
-Au 2026-12-10, les 66 fixtures passent sur QBE, MIR et Wasmtime, avec
+Au 2026-12-11, les 68 fixtures passent sur QBE, MIR et Wasmtime, avec
 l'interpréteur AST comme référence. Cette mesure ne prouve pas l'équivalence
 générale de tout le langage.
+
+La résolution des symboles nus respecte la priorité de l'environnement :
+une variable liée masque une fonction globale homonyme. Sans liaison,
+un symbole peut appeler une fonction zéro-argument. Si celle-ci possède
+plusieurs clauses sans paramètres, la première clause sans garde est
+retenue ; une clause gardée ne s'applique pas à une référence nue.
+Cette prise en charge est testée en différentiel, mais ne rend pas les
+définitions à arités mixtes ni tous les motifs compilables.
 
 **Pourquoi c'est important** : si `run` accepte un programme et
 `compile-qbe` le refuse, c'est un gap d'abaissement MIR (cf.

@@ -87,7 +87,7 @@ restent des chemins distincts depuis Expr.
 | apply (binops, cmp) | ✅ | add/sub/mul/div + cmp_lt/eq |
 | sym (load/store) | ✅ | |
 | if / while / break | ✅ | blocks + branch + phi (tests mir.zig) |
-| bind (fn user) | ✅ | test « user function definition and call » |
+| bind (fn user) | ⚠️ | sous-ensemble précompilé selon `reachableEligible` / `multiClauseEligible` ; zéro argument multi-clause sans garde pris en charge ; arités mixtes hors support |
 | lambda | ⚠️ | lowering/unlowering testés ; capture à vérifier |
 | relation / data ctors | ❌ | aucun support |
 
@@ -164,3 +164,23 @@ Validation :
 Cette validation ne signifie pas que toutes les fonctions utilisateur sont
 compilables : les formes non éligibles restent soumises aux limites du
 contrat MIR.
+
+## Session 2026-12-11 — Résolution des fonctions zéro-argument
+
+La résolution d'un symbole nu respecte désormais la priorité de l'`Env`
+sur une fonction globale homonyme. En l'absence de liaison dans l'`Env`,
+une fonction zéro-argument peut être appelée par son nom.
+
+Pour une fonction composée de plusieurs clauses sans paramètres, le
+compilateur MIR sélectionne la première clause sans garde. Une clause
+gardée ne doit pas être choisie lors de la résolution d'un symbole nu.
+La même sémantique est vérifiée entre l'interpréteur AST, MIR, QBE et WASM.
+
+Validation :
+- Tests MIR de priorité de l'`Env` et de sélection de clause.
+- Fixture `63-zero-arity-multiclause.hvn`.
+- Corpus différentiel complet : 68 fixtures, sans échec ni skip sur QBE,
+  MIR et WASM.
+
+Cette extension ne couvre ni les définitions à arités mixtes ni toutes les
+formes de motifs et de gardes.

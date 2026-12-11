@@ -225,10 +225,29 @@ pub fn precompileUserFns(self: *MirFunction) !void {
 }
 
 
+fn allZeroArity(fd: *const engine_mod.FunctionDef) bool {
+    if (fd.num_clauses == 0) return false;
+    for (0..fd.num_clauses) |i| {
+        if (fd.clauses[i].num_patterns != 0) return false;
+    }
+    return true;
+}
+
+fn firstZeroArityClause(fd: *const engine_mod.FunctionDef) ?usize {
+    for (0..fd.num_clauses) |i| {
+        const clause = fd.clauses[i];
+        if (clause.num_patterns == 0 and clause.guard == null) return i;
+    }
+    return null;
+}
+
 fn reachableEligible(self: *MirFunction, fd: *const engine_mod.FunctionDef) bool {
     if (fd.ctor_arity != null or fd.num_clauses == 0) return false;
 
-    if (fd.num_clauses > 1) return self.multiClauseEligible(fd);
+    if (fd.num_clauses > 1) {
+        if (allZeroArity(fd)) return firstZeroArityClause(fd) != null;
+        return self.multiClauseEligible(fd);
+    }
 
     const store = self.store orelse return false;
     const clause = fd.clauses[0];
@@ -284,7 +303,11 @@ fn compileReachableUserFn(
     fn_mir.engine = engine;
     fn_mir.lift_root = self;
 
-    const clause = user_def.clauses[0];
+    const clause_index = if (allZeroArity(&user_def))
+        firstZeroArityClause(&user_def) orelse return false
+    else
+        0;
+    const clause = user_def.clauses[clause_index];
     const arity: usize = clause.num_patterns;
 
     param_names = try self.allocator.alloc(Sym, arity);
@@ -308,7 +331,7 @@ fn compileReachableUserFn(
     const entry = try fn_mir.newBlock();
     var cur_block = entry;
 
-    const lowered = if (user_def.num_clauses > 1) blk: {
+    const lowered = if (user_def.num_clauses > 1 and !allZeroArity(&user_def)) blk: {
         break :blk self.desugarClauses(store, &user_def) catch |err| {
             if (err == error.OutOfMemory) return err;
             debugPrint(
@@ -890,10 +913,43 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
         },
         .sym => {
             const sym = node.payload;
-            // Ctors 0-arity booléens : résoudre en const_int.
+            const name = store.interner.resolve(sym);
+            // Les symboles magiques ont priorité sur Env, comme dans
+            // Engine.evaluate. Les bindings lexicaux et captures restent
+            // prioritaires sur Env.
+            if (locals.get(sym)) |reg| {
+                if (self.findClos(reg)) |ci|
+                    return try materializeClosure(self, store, ci.fn_sym, ci.caps, ci.nparams, target_block);
+                return reg;
+            }
+            if (try self.captureSym(sym)) |reg| return reg;
+
+            // Engine.evaluate consulte Env avant les booleens, constructeurs
+            // et fonctions top-level. Compiler directement l'expression liee
+            // conserve cette semantique pour MIR, QBE et WASM.
+            if (!engine_mod.isMagicSymbol(name)) {
+                if (self.engine) |eng| {
+                    if (eng.env.get(sym)) |bound_id| {
+                        const bound_node = store.get(bound_id);
+
+                        // Les definitions top-level installent dans Env un
+                        // self-alias (nom -> sym(nom)). Store.sym cree un
+                        // nouveau noeud a chaque appel : comparer les IDs
+                        // ne suffit donc pas. L'alias doit laisser continuer
+                        // la resolution normale de la fonction.
+                        const is_self_alias =
+                            bound_node.tag == .sym and bound_node.payload == sym;
+
+                        if (!is_self_alias) {
+                            return try self.compileExpr(store, bound_id, target_block, locals);
+                        }
+                    }
+                }
+            }
+
+            // Ctors 0-arity booleens : résoudre en const_int.
             // (fix 2026-11-09 — true/false étaient chargés comme
             // variables non initialisées → 0)
-            const name = store.interner.resolve(sym);
             // true/false AVANT le lookup général : ils ont un ctor_tag
             // de bootstrap (0/1 inversés) qu'il ne faut pas utiliser.
             if (std.mem.eql(u8, name, "true") or std.mem.eql(u8, name, "True")) {
@@ -921,15 +977,23 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     }
                 }
             }
-            if (locals.get(sym)) |reg| {
-                // C1 : une closure utilisee comme VALEUR (argument, retour) est materialisee en bloc tas.
-                if (self.findClos(reg)) |ci| return try materializeClosure(self, store, ci.fn_sym, ci.caps, ci.nparams, target_block);
-                return reg;
-            }
-            if (try self.captureSym(sym)) |reg| return reg;
-            // C1 : fonction top-level utilisee comme valeur => closure a 0 capture.
+            // Une definition top-level sans parametre est une valeur calculee,
+            // pas une closure : appeler sa fonction MIR avec zero argument.
             if (self.engine) |eng| {
                 if (eng.fns.get(name)) |fd| {
+                    if (fd.ctor_arity == null and allZeroArity(&fd) and
+                        firstZeroArityClause(&fd) != null)
+                    {
+                        const args = try self.allocator.alloc(Reg, 0);
+                        errdefer self.allocator.free(args);
+                        const dest = self.newReg();
+                        try self.blocks.items[target_block.*].instrs.append(
+                            self.allocator,
+                            .{ .call_user = .{ .dest = dest, .name = sym, .args = args } },
+                        );
+                        return dest;
+                    }
+                    // C1 : fonction top-level utilisee comme valeur => closure a 0 capture.
                     if (fd.ctor_arity == null and fd.num_clauses > 0) {
                         return try materializeClosure(self, store, sym, &.{}, fd.clauses[0].num_patterns, target_block);
                     }
@@ -1040,6 +1104,21 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // exige un test de pointeur (valeur >= 4096) : unsound, car un entier >= 4096 serait
             // pris pour une chaine. La representation des valeurs ne change pas pour autant.
             if (std.mem.eql(u8, op_name, "is_str")) return error.UnsupportedExpr;
+            // isEq/isNotEq sur strings : comparer via @strcmp.
+            // Cela évite cmp_eq brut sur les adresses des chaînes.
+            if (args.len == 2 and
+                (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
+                (isStaticString(store, args[0]) or isStaticString(store, args[1])))
+            {
+                const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
+                const zero = try store.int(0);
+                const test_expr = if (std.mem.eql(u8, op_name, "isNotEq"))
+                    try store.binop("!=", cmp, zero)
+                else
+                    try store.binop("=", cmp, zero);
+                return try self.compileExpr(store, test_expr, target_block, locals);
+            }
+
             // C2 : `delay` / `force` (D12) — builtins, sauf si l'utilisateur les a ombres.
             const shadowed = locals.contains(op_sym) or (if (self.engine) |eng| eng.fns.get(op_name) != null else false);
             if (!shadowed and args.len == 1) {
@@ -1431,21 +1510,6 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // `f x = let r = v in corps` sans parentheses). Meme abaissement que
             // `((lambda nom corps) val)` : valeur, liaison locale, corps. `let _`
             // (trou) evalue la valeur pour son effet et ne lie rien.
-            // isEq/isNotEq sur strings : comparer via @strcmp.
-            // Cela évite cmp_eq brut sur les adresses des chaînes.
-            if (args.len == 2 and
-                (std.mem.eql(u8, op_name, "isEq") or std.mem.eql(u8, op_name, "isNotEq")) and
-                (isStaticString(store, args[0]) or isStaticString(store, args[1])))
-            {
-                const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
-                const zero = try store.int(0);
-                const test_expr = if (std.mem.eql(u8, op_name, "isNotEq"))
-                    try store.binop("!=", cmp, zero)
-                else
-                    try store.binop("=", cmp, zero);
-                return try self.compileExpr(store, test_expr, target_block, locals);
-            }
-
             if (std.mem.eql(u8, op_name, "let") and args.len == 3) {
                 const name_node = store.get(args[0]);
                 const mid_node = store.get(args[1]);

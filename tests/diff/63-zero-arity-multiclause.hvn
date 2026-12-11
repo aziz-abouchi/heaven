@@ -1,0 +1,7 @@
+-- Régression : clauses multiples sans paramètres.
+-- Une clause gardée ne doit pas être choisie pour un symbole nu.
+zero_multi | true = 10
+zero_multi = 20
+zero_multi = 30
+
+zero_multi

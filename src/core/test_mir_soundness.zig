@@ -12,6 +12,7 @@ const std = @import("std");
 const expr = @import("expr");
 const engine_expr = @import("engine_expr");
 const mir = @import("mir");
+const mir_lower = @import("mir_lower");
 
 
 fn addReachabilityFn(
@@ -488,4 +489,87 @@ test "precompileReachableUserFns — fn_ref vers trampoline leve" {
 
     // Sa dépendance call_user a été découverte et compilée.
     try std.testing.expect(mf.fn_defs.contains(target_sym));
+}
+
+
+test "MIR — binding Env prioritaire sur fonction zero-argument homonyme" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    // La fonction homonyme retourne 10.
+    try addReachabilityFn(alloc, &store, &engine, "shadowed", try store.int(10));
+
+    // Mais Env lie le même symbole à la valeur 42.
+    const name = try store.interner.intern("shadowed");
+    const bound_value = try store.int(42);
+    try env.put(name, bound_value);
+
+    const root = try store.sym("shadowed");
+
+    // Oracle AST : Engine.evaluate consulte Env avant les fonctions.
+    const ast_result = try engine.eval(root);
+    try std.testing.expectEqual(bound_value, ast_result);
+
+    // La compilation et l'exécution MIR doivent conserver cette priorité.
+    var mf = try mir_lower.compileRoot(alloc, &store, &engine, root);
+    defer mf.deinit();
+
+    const mir_result = try mf.run(.{ .env = env });
+    try std.testing.expectEqual(@as(i64, 42), mir_result);
+}
+
+
+test "MIR — multi-clause zero-arity choisit la première clause sans garde" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    const name = "zero_multi";
+    const key_sym = try store.interner.intern(name);
+    const key = store.interner.resolve(key_sym);
+
+    var fd = engine_expr.FunctionDef{
+        .clauses = undefined,
+        .num_clauses = 0,
+    };
+
+    // Première clause : gardée, elle ne doit pas être choisie
+    // lors de l'évaluation du symbole nu.
+    try fd.addClause(&.{}, try store.int(10), null);
+    fd.setLastGuard(try store.boolean(true));
+
+    // Première clause admissible.
+    try fd.addClause(&.{}, try store.int(20), null);
+
+    // Une clause admissible ultérieure ne doit pas prendre priorité.
+    try fd.addClause(&.{}, try store.int(30), null);
+
+    try engine.fns.put(alloc, key, fd);
+
+    const root = try store.sym(name);
+
+    // Oracle AST : première clause zéro-arity sans garde.
+    const ast_result = try engine.eval(root);
+    const ast_node = store.get(ast_result);
+    try std.testing.expectEqual(expr.Tag.lit, ast_node.tag);
+    try std.testing.expect(store.lits.items[ast_node.aux].eql(.{ .int = 20 }));
+
+    // MIR doit sélectionner exactement la même clause.
+    var mf = try mir_lower.compileRoot(alloc, &store, &engine, root);
+    defer mf.deinit();
+
+    const mir_result = try mf.run(.{ .env = env });
+    try std.testing.expectEqual(@as(i64, 20), mir_result);
+
+    // La fonction appelée doit bien avoir été précompilée.
+    try std.testing.expect(mf.fn_defs.contains(key_sym));
 }

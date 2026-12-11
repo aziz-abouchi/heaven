@@ -30,7 +30,7 @@
 | 14 | `heaven check` = typechecker | ✅ syntax (exit 1, ERROR tree-sitter) + arity (`fn_arity`, `msg_pool`). Pas d'unification complète (Typer minimal). | ⚠️ Partiel |
 | 15 | `heaven test` tous les tests | Oui, si on utilise `heaven test tests/`. `heaven run` = 1 test | ⚠️ Piège |
 | 16 | Magics d'algebre symbolique (expand, integrate, solve) | OK `b615f69` : vtable + backend + shell, runtime verifie (x^3/3, 2, -2) | OK |
-| 17 | Interpréteur MIR (`run-mir`, tests différentiels) | `run-mir` exécute le MIR via `src/core/mir/interp.zig`. `run` conserve son interpréteur AST distinct. `tests/diff` compare les résultats de chemins séparés ; au 2026-12-10, 66/66 fixtures validées sur QBE, MIR (`run-mir`) et Wasmtime ; l'interpréteur AST de référence ne présente aucun échec. Ce résultat porte sur le corpus et ne démontre ni l'identité des chemins ni l'équivalence générale du langage. | ⚠️ Comparaison différentielle |
+| 17 | Interpréteur MIR (`run-mir`, tests différentiels) | `run-mir` exécute le MIR via `src/core/mir/interp.zig`. `run` conserve son interpréteur AST distinct. `tests/diff` compare les résultats de chemins séparés ; au 2026-12-11, 68/68 fixtures validées sur QBE, MIR et Wasmtime ; l'interpréteur AST de référence ne présente aucun échec. Ce résultat porte sur le corpus et ne démontre ni l'identité des chemins ni l'équivalence générale du langage. | ⚠️ Comparaison différentielle |
 
 ## Ce qui **est** vrai (livré et testé)
 
@@ -852,8 +852,8 @@ Preuves différentielles : `zig build` réussi ; sept fixtures
 QBE rejette désormais explicitement une cible absente de `fn_defs` pour
 `.call_user` comme pour `.fn_ref` (`UnsupportedCall`).
 
-Validation complémentaire du corpus : le 2026-12-10, les 66 fixtures de
-`tests/diff` passent sur QBE, MIR (`run-mir`) et WASM/Wasmtime, sans skip ;
+Validation complémentaire du corpus : le 2026-12-11, les 68 fixtures de
+`tests/diff` passent sur QBE, MIR et WASM/Wasmtime, sans skip ;
 l'interpréteur AST de référence ne présente aucun échec. Cette validation
 complète le ciblage des sept fixtures ci-dessus, sans démontrer l'équivalence
 générale du langage ni l'identité des chemins d'exécution.

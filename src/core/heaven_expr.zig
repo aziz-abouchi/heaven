@@ -1577,16 +1577,28 @@ pub const Heaven = struct {
                 return expr.toStringInfix(self.store, evaluated, self.allocator);
             }
         }
-        // Atome nu : lookup dans l'env avant de retourner tel quel.
-        // `x` doit résoudre vers la valeur liée par `let x := 5`.
+        // Atome nu : priorité à l'Env, puis résolution par le moteur.
+        // Cela permet notamment d'évaluer les fonctions zéro-argument.
         if (trimmed.len > 0 and trimmed[0] != '(' and
             std.mem.indexOfScalar(u8, trimmed, ' ') == null)
         {
-            if (self.store.interner.lookup(trimmed)) |sym| {
-                if (self.env.get(sym)) |val| {
-                    return expr.toStringInfix(self.store, val, self.allocator);
-                }
+            const sym = try self.store.interner.intern(trimmed);
+
+            // Les variables liées conservent la priorité.
+            if (self.env.get(sym)) |val| {
+                return expr.toStringInfix(self.store, val, self.allocator);
             }
+
+            // Résolution des fonctions globales et symboles spéciaux.
+            const id = try self.store.symId(sym);
+            const evaluated = self.engine.eval(id) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.UnboundVariable, error.UnknownSymbol =>
+                    return self.allocator.dupe(u8, trimmed),
+                else => return error.EvaluationFailed,
+            };
+
+            return expr.toStringInfix(self.store, evaluated, self.allocator);
         }
         return self.allocator.dupe(u8, trimmed);
     }
