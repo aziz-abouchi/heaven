@@ -18,7 +18,6 @@ VENDOR_DIR="$ROOT_DIR/vendor"
 # de master : c'est ce qui a rendu la provenance irrécupérable.
 TCC_COMMIT="0fb54300b56512754221d80adda85ddb9815bceb"  # release_0_9_27-1442
 TS_COMMIT="6070dbfefd326bd735e5683eb128cc1b57dad0c0"   # runtime tree-sitter (releve T3 2026-12-09)
-LDC_COMMIT="f40c92385c5873f1a8e0dd11b685799801969854"  # libdatachannel (releve T3)
 
 #─── Bootstrap parsers tree-sitter ───
 # Epinglage T3 : sha256 des parser.c valides par la suite verte du releve.
@@ -230,15 +229,6 @@ cc /tmp/qbe_smoke.s -o /tmp/qbe_smoke
 /tmp/qbe_smoke | grep -q "smoke 42"
 echo "[FORGE] QBE OK $QBE_VERSION ($(uname -s)/$(uname -m))."
 
-# libdatachannel
-if [ ! -d "$VENDOR_DIR/libdatachannel" ]; then
-    echo "[FORGE] Clonage libdatachannel..."
-    git clone https://github.com/paullouisageneau/libdatachannel.git "$VENDOR_DIR/libdatachannel"
-    git -C "$VENDOR_DIR/libdatachannel" checkout --detach "$LDC_COMMIT"
-    (cd "$VENDOR_DIR/libdatachannel" && git submodule update --init --recursive)
-fi
-echo "[FORGE] libdatachannel présent."
-
 # Epinglage T3 : verification bruyante des revs des clones vendors presents.
 verify_rev() {
     local dir=$1 label=$2 want=$3
@@ -253,7 +243,6 @@ verify_rev() {
 }
 verify_rev tree-sitter "runtime tree-sitter" "$TS_COMMIT"
 verify_rev tcc "TCC" "$TCC_COMMIT"
-verify_rev libdatachannel "libdatachannel" "$LDC_COMMIT"
 
 
 #─── Build via zig build ───
