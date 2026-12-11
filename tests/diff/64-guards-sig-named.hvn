@@ -1,0 +1,7 @@
+-- Chantier 1 : garde + signature + paramètre nommé
+-- (doit passer SANS le contour "if dans le corps")
+classify : Int -> Int
+classify n | n > 0 = 10
+classify n = 30
+
+classify 5
