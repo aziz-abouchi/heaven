@@ -135,6 +135,22 @@ Le **dispatch** de `apply` est là où tout se joue. Selon l'opérateur,
 on appelle une fonction utilisateur, un opérateur magique (`+`, `if`,
 `handle`), ou un constructeur.
 
+### Entrée Engine, fuel et préemption
+
+L'évaluateur récursif ne constitue pas à lui seul toute la politique
+d'exécution. La frontière `Engine.eval()` applique notamment le budget
+de fuel et les contrôles de préemption avant de déléguer à
+`engine_expr.evaluate`, qui réalise l'évaluation récursive.
+
+`Heaven.evaluateExpr()` utilise désormais cette entrée Engine sans
+réinitialiser le fuel à chaque appel. Le budget restant est donc conservé
+entre deux évaluations successives ; une évaluation après épuisement échoue
+avec `RecursionLimitExceeded`.
+
+Cette règle décrit la frontière `evaluateExpr` → `Engine.eval`, pas tous
+les chemins du langage : `Heaven.eval()` reste le dispatcher général et
+`evalGreenExpr()` conserve son reset explicite de fuel.
+
 L'**environnement** (`Env`) est une `HashMap` de `Sym` vers `Id`. Un
 `Sym` est un entier qui représente un nom interné. Toutes les chaînes
 du programme vivent dans un **interner** (une table de chaînes

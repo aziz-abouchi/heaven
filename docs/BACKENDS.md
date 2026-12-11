@@ -124,6 +124,14 @@ un chemin d'exécution commun. P1 (lowering racine partagé) et
 l'interpréteur `run-mir` sont livrés ; les étapes suivantes restent
 à vérifier dans `docs/spec/_leibniz_mir_plan.md`.
 
+Frontière du fuel Engine (2026-12-11) : `Heaven.evaluateExpr()` entre
+désormais dans l'évaluation via `Engine.eval()`, ce qui conserve le fuel
+entre appels et applique les contrôles d'épuisement et de préemption de
+l'Engine. Cette modification ne fusionne pas les moteurs : `Heaven.eval()`
+reste le dispatcher du langage, `engine_expr.evaluate` reste l'évaluateur
+récursif interne, et `evalGreenExpr()` conserve son reset explicite du fuel.
+Le fuel de l'Engine n'est pas consommé par les chemins MIR, QBE ou WASM.
+
 ## 9. Dettes documentaires
 
 Les matrices de couverture et les limitations doivent être revérifiées
@@ -142,7 +150,6 @@ L'audit du 2026-09-29 listait quatre points, tous résolus ou erronés :
 
 ### Note (2026-10-08)
 Tous les backends (QBE, WASM) consomment désormais exclusivement le MIR généré depuis 'core.Expr.Store', rendant 'SurvivalTranspiler' (C) obsolète.
-
 
 ## Session 2026-12-10 — Précompilation MIR atteignable
 

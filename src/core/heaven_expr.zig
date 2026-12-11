@@ -3572,8 +3572,7 @@ pub const Heaven = struct {
             @panic("poison Id at evaluate entry");
         }
 
-        self.engine.fuel = 1_000_000;
-        const result = engine_expr.evaluate(self.store, self.env, &self.engine, id, 0) catch |err| {
+        const result = self.engine.eval(id) catch |err| {
             if (!self.in_interp and (err == error.UnboundVariable or err == error.UnknownSymbol)) {
                 self.in_interp = true;
                 defer self.in_interp = false;
@@ -6293,4 +6292,24 @@ test "toutes les fixtures d'import existent" {
             return error.TestUnexpectedResult;
         };
     }
+}
+
+
+test "evaluateExpr — conserve le fuel entre deux évaluations" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    heaven.engine.fuel = 1;
+
+    const id = try heaven.parseExpression("(+ 1 2)");
+
+    _ = try heaven.evaluateExpr(id);
+
+    try std.testing.expectEqual(@as(u64, 0), heaven.engine.fuel);
+
+    try std.testing.expectError(
+        error.RecursionLimitExceeded,
+        heaven.evaluateExpr(id),
+    );
 }

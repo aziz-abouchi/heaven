@@ -162,3 +162,27 @@ résultats sur le corpus testé ; elle ne signifie pas que les quatre
 commandes utilisent le même moteur. `run` utilise encore l'interpréteur
 AST. Les écarts entre `run-mir` et les backends révèlent notamment des
 gaps d'abaissement ou de couverture MIR — voir `_mir_let_gap.md`.
+
+## 10. Frontière Engine et budget d'évaluation (2026-12-11)
+
+La méthode `Heaven.evaluateExpr()` délègue désormais l'entrée dans
+l'évaluation à `Engine.eval()`. Le budget de fuel de l'Engine est ainsi
+conservé entre deux évaluations successives : une fois épuisé, un nouvel
+appel échoue avec `RecursionLimitExceeded`, au lieu de réinitialiser
+implicitement le budget à chaque expression.
+
+Cette convergence concerne la frontière `evaluateExpr` → `Engine.eval`.
+Elle ne signifie pas que tous les chemins d'évaluation du langage sont
+unifiés : `Heaven.eval()` reste le dispatcher du langage et conserve
+plusieurs branches d'entrée ; `engine_expr.evaluate` reste l'évaluateur
+récursif interne. `evalGreenExpr()` conserve également son reset explicite
+du fuel à 1 000 000 avant son évaluation.
+
+Ce budget appartient à l'Engine. Il ne constitue pas un budget commun
+aux exécutions MIR, QBE et WASM : ces backends suivent leurs propres chemins
+d'exécution et ne consomment pas le fuel de `Engine.eval()`.
+
+Validation du changement : test de conservation du fuel entre deux appels
+à `evaluateExpr`, `zig build test`, `zig build test-mir-soundness` et
+corpus différentiel complet (68 fixtures, sans échec ni skip sur MIR,
+QBE et WASM ; aucun échec de l'interpréteur AST).

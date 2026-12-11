@@ -30,6 +30,16 @@ Au 2026-12-11, les 68 fixtures passent sur QBE, MIR et Wasmtime, avec
 l'interpréteur AST comme référence. Cette mesure ne prouve pas l'équivalence
 générale de tout le langage.
 
+Une autre convergence concerne le budget de l'interpréteur : `Heaven.evaluateExpr()`
+entre désormais dans l'évaluation par `Engine.eval()`, sans remettre le fuel
+à sa valeur initiale à chaque appel. Le budget est conservé entre évaluations
+successives et son épuisement produit `RecursionLimitExceeded`.
+
+Cela ne fusionne pas les quatre chemins du tableau : `Heaven.eval()` reste
+le dispatcher du langage, et le fuel de l'Engine n'est pas partagé avec
+l'interpréteur MIR ni avec les backends QBE et WASM. `evalGreenExpr()`
+conserve par ailleurs son reset explicite de fuel.
+
 La résolution des symboles nus respecte la priorité de l'environnement :
 une variable liée masque une fonction globale homonyme. Sans liaison,
 un symbole peut appeler une fonction zéro-argument. Si celle-ci possède

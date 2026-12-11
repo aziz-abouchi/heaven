@@ -861,3 +861,28 @@ générale du langage ni l'identité des chemins d'exécution.
 Limite : ces validations portent sur le corpus et le sous-ensemble de fonctions
 éligibles ; elles ne prouvent pas que toutes les formes de fonctions utilisateur
 sont précompilables ou exécutables par les backends.
+
+## T27 — Conservation du fuel à la frontière `evaluateExpr` (2026-12-11)
+
+`Heaven.evaluateExpr()` délègue désormais l'entrée dans l'évaluation à
+`Engine.eval()`, sans réinitialiser le fuel avant chaque expression.
+Le budget est donc conservé entre les appels : après épuisement, un nouvel
+appel échoue avec `RecursionLimitExceeded`.
+
+Test de régression : deux évaluations successives de la même expression
+avec un fuel initial de 1 ; la première consomme le budget, la seconde
+échoue avec `RecursionLimitExceeded`.
+
+Validation :
+- `zig build test` : réussi.
+- `zig build test-mir-soundness` : réussi.
+- `REQUIRE_WASM=1 ./tests/diff/run.sh` : 68/68 fixtures sur QBE,
+  68/68 sur MIR et 68/68 sur WASM/Wasmtime, sans skip ni échec ;
+  aucun échec de l'interpréteur AST.
+
+Frontière exacte de la garantie : `Heaven.eval()` reste le dispatcher du
+langage et conserve plusieurs chemins d'entrée ; `engine_expr.evaluate`
+reste l'évaluateur récursif interne. `evalGreenExpr()` conserve un reset
+explicite du fuel à 1 000 000. Le fuel de l'Engine n'est pas partagé avec
+les chemins MIR, QBE et WASM. Ces mesures ne démontrent donc ni l'unification
+complète des moteurs ni l'équivalence générale du langage.
