@@ -523,10 +523,10 @@ La distinction entre parsing et exécution est désormais explicite :
   `(+ 1 2)`. Le parseur ne l'exécute pas.
 - La commande shell `eval <expression>` reste exposée par le dispatch
   et passe par `evalSExpr`. Cette commande parse puis tente l'évaluation.
-- `evalSExpr` utilise actuellement `engine_expr.evaluate` directement,
-  avec un fuel fixé à 1 000 000, et conserve l'expression initiale
-  si l'évaluation échoue. Ce chemin n'est donc pas encore unifié avec
-  `Engine.eval`.
+- `evalSExpr` fixe le fuel à 1 000 000 puis passe par `Engine.eval`.
+  L'entrée consomme donc une unité de fuel et bénéficie du contrôle
+  de préemption de cette API. Si l'évaluation échoue, `evalSExpr`
+  conserve le comportement historique : retourner l'expression initiale.
 
 Le test `parseSExpr — eval construit une application sans executer son
 argument` protège la pureté du parsing et vérifie que les budgets

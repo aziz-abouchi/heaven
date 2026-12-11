@@ -78,7 +78,7 @@ pub fn evalSExpr(cmds: anytype, input: []const u8) anyerror![]u8 {
 
     const expr_id = cmds.parseExpression(trimmed) catch return error.InvalidSyntax;
     cmds.engine.fuel = 1_000_000;
-    const result = engine_expr.evaluate(cmds.store, cmds.env, cmds.engine, expr_id, 0) catch expr_id;
+    const result = cmds.engine.eval(expr_id) catch expr_id;
     return expr.toStringInfix(cmds.store, result, cmds.allocator);
 }
 

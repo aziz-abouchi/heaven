@@ -6016,6 +6016,18 @@ test "logic v1 -- query sans solution" {
     try std.testing.expect(std.mem.indexOf(u8, r2, "aucune solution") != null);
 }
 
+test "evalSExpr — utilise Engine.eval et consomme le fuel d'entree" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const result = try heaven.evalSExpr("(+ 2 3)");
+    defer allocator.free(result);
+
+    try std.testing.expect(std.mem.indexOf(u8, result, "5") != null);
+    try std.testing.expectEqual(@as(u64, 999_999), heaven.engine.fuel);
+}
+
 test "eval — (* 3 6) == 18" {
     const allocator = std.testing.allocator;
     var heaven = try Heaven.init(allocator);
