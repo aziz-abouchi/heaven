@@ -84,24 +84,53 @@ handle_client cap listen_fd =
   let client_fd = (net_accept cap listen_fd) in
   (if (>= client_fd 0) (handle_one_client cap client_fd) unit)
 
--- Body : split sur \r\n\r\n, prend le 2ᵉ cons (pattern match à la _list_head)
-_extract_body2 (cons _ (cons b _)) = b
-_extract_body2 _ = ""
+-- Recherche directe de CR LF CR LF, sans split ni sous-chaînes intermédiaires.
+_find_body_sep_from raw i =
+  (if (>= (+ i 3) (string_length raw))
+    -1
+    (if ((peek_byte (string_ptr raw) i) == 13)
+      (if ((peek_byte (string_ptr raw) (i + 1)) == 10)
+        (if ((peek_byte (string_ptr raw) (i + 2)) == 13)
+          (if ((peek_byte (string_ptr raw) (i + 3)) == 10)
+            i
+            (_find_body_sep_from raw (i + 1)))
+          (_find_body_sep_from raw (i + 1)))
+        (_find_body_sep_from raw (i + 1)))
+      (_find_body_sep_from raw (i + 1))))
 
 _extract_body raw =
-  let sections = (string_split raw "\r\n\r\n") in
-  (_extract_body2 sections)
+  let p = (string_find_bytes raw "\r\n\r\n") in
+  let _ = (@store_stats) in
+  let body = (if (< p 0)
+    ""
+    (string_substring raw (+ p 4) (- (string_length raw) (+ p 4)))) in
+  let _ = (@store_stats) in
+  body
 
-handle_api_test raw = (pair 200 (pair "text/plain" (pair (_extract_body raw) nil)))
+handle_api_test raw =
+  let body = (_extract_body raw) in
+  let _ = (@store_stats) in
+  let payload = (pair body nil) in
+  let _ = (@store_stats) in
+  let content = (pair "text/plain" payload) in
+  let _ = (@store_stats) in
+  (pair 200 content)
 
 handle_one_client cap client_fd =
   let raw = (net_read cap client_fd) in
+  let _ = (@store_stats) in
   let req = (parse_request raw) in
+  let _ = (@store_stats) in
   let resp = (if ((req_path req) == "/api/test")
                (handle_api_test raw)
                (handle_request req)) in
-  let _ = (net_write cap client_fd (format_response_ct resp)) in
+  let _ = (@store_stats) in
+  let response = (format_response_ct resp) in
+  let _ = (@store_stats) in
+  let _ = (net_write cap client_fd response) in
+  let _ = (@store_stats) in
   let _ = (@clear_thunks) in
+  let _ = (@store_stats) in
   (net_close cap client_fd)
 
 -- 2026-10-28 (Phase 7) : self-call direct via seq. TCO marche pour

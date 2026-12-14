@@ -30,3 +30,6 @@ string_starts_with s prefix = (if (> (string_length prefix) (string_length s)) f
 -- Retourne Bool (comme string_eq, string_matches_at), pas Int,
 -- pour etre utilisable directement dans `if (string_ends_with ...)`.
 string_ends_with s suffix = (if (> (string_length suffix) (string_length s)) false ((string_substring s (- (string_length s) (string_length suffix)) (string_length suffix)) == suffix))
+
+-- Recherche native d'un octet, sans récursion ni nœuds intermédiaires.
+string_index_of_byte s c = (string_find_byte s c)

@@ -9,10 +9,21 @@ _list_nth xs n =
   (if (= n 0) (_list_head xs) (_list_nth (tail xs) (- n 1)))
 
 parse_request raw =
-  let lines = (string_split raw "\r\n") in
-  let first = (_list_head lines) in
-  let parts = (string_split first " ") in
-  (pair (_list_nth parts 0) (pair (_list_nth parts 1) nil))
+  let line_end = (string_index_of_byte raw 13) in
+  let _ = (@store_stats) in
+  let first = (string_substring raw 0 line_end) in
+  let _ = (@store_stats) in
+  let space1 = (string_index_of_byte first 32) in
+  let _ = (@store_stats) in
+  let method = (string_substring first 0 space1) in
+  let _ = (@store_stats) in
+  let rest = (string_substring first (space1 + 1) ((string_length first) - (space1 + 1))) in
+  let _ = (@store_stats) in
+  let space2 = (string_index_of_byte rest 32) in
+  let _ = (@store_stats) in
+  let path = (string_substring rest 0 space2) in
+  let _ = (@store_stats) in
+  (pair method (pair path nil))
 
 req_method  (pair m _) = m
 req_path    (pair _ (pair p _)) = p
