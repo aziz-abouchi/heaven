@@ -21,6 +21,7 @@
 
 const std = @import("std");
 const mir_types = @import("types.zig");
+pub const cost_model = @import("cost_model.zig");
 const mir_mod = @import("../mir.zig");
 const expr_mod = @import("expr");
 const platform = @import("platform");
@@ -74,6 +75,8 @@ pub const Options = struct {
     max_frame_bytes: usize = 2 * 1024 * 1024 * 1024,
     /// Environnement persistant du langage, consulte uniquement au load.
     env: ?*const expr_mod.Env = null,
+    /// Compteurs de cout (R0, cf. cost_model.zig). `null` : aucune mesure, aucun surcout.
+    cost: ?*cost_model.CostStats = null,
 };
 
 pub const Machine = struct {
@@ -93,6 +96,7 @@ pub const Machine = struct {
     top: usize = 0,
     /// C1 : table des fonctions referencees (cf. MirFunction.collectFtab).
     ftab: []u32 = &.{},
+    cost: ?*cost_model.CostStats = null,
 
     pub fn init(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) !Machine {
         var m = Machine{
@@ -104,6 +108,7 @@ pub const Machine = struct {
             .reg_count = std.AutoHashMap(*const MirFunction, usize).init(gpa),
             .str_addr = std.AutoHashMap(u32, usize).init(gpa),
             .max_frame_bytes = opts.max_frame_bytes,
+            .cost = opts.cost,
         };
         errdefer m.deinit();
         m.ftab = try root.collectFtab(gpa);
@@ -237,7 +242,14 @@ pub const Machine = struct {
     }
 
     fn pushFrame(self: *Machine, f: *const MirFunction, ret_dest: Reg) !*Frame {
-        const n = try self.regCount(f);
+        return self.pushFrameMin(f, ret_dest, 0);
+    }
+
+    /// `min_regs` : taille minimale de la trame. regCount ne voit que les registres
+    /// references par des instructions ; un parametre jamais utilise (`fn f(a, b) = a`)
+    /// a pourtant un registre qui doit exister pour recevoir l'argument.
+    fn pushFrameMin(self: *Machine, f: *const MirFunction, ret_dest: Reg, min_regs: usize) !*Frame {
+        const n = @max(try self.regCount(f), min_regs);
         const bytes = n * @sizeOf(i64);
         if (self.frame_bytes + bytes > self.max_frame_bytes) return error.StackOverflow;
         const sc = self.cur;
@@ -265,6 +277,7 @@ pub const Machine = struct {
         var nphi: usize = 0;
         while (nphi < instrs.len and instrs[nphi] == .phi) nphi += 1;
         if (nphi == 0) return;
+        if (self.cost) |cs| try cs.onPhis(fr.f, nphi);
         var tmp: [64]i64 = undefined;
         const heap_tmp = if (nphi > tmp.len) try self.gpa.alloc(i64, nphi) else null;
         defer if (heap_tmp) |h| self.gpa.free(h);
@@ -426,12 +439,14 @@ pub const Machine = struct {
         if (self.root.blocks.items.len == 0) return 0;
         const store = self.root.store;
         _ = try self.pushFrame(self.root, 0);
+        if (self.cost) |cs| try cs.onCall(self.root, 1);
         while (true) {
             var fr = &self.frames.items[self.frames.items.len - 1];
             const blk = &fr.f.blocks.items[fr.block];
             if (fr.pc < blk.instrs.items.len) {
                 const inst = blk.instrs.items[fr.pc];
                 fr.pc += 1;
+                if (self.cost) |cs| try cs.onInstr(fr.f, inst);
                 const r = fr.regs;
                 switch (inst) {
                     .const_int => |c| r[c.dest] = c.value,
@@ -512,12 +527,16 @@ pub const Machine = struct {
                             ret_dest = fr.ret_dest;
                             self.popFrame();
                         }
-                        const nf = try self.pushFrame(&def.fn_mir, ret_dest);
+                        var min_regs: usize = 0;
+                        for (def.param_regs) |pr| min_regs = @max(min_regs, @as(usize, pr) + 1);
+                        const nf = try self.pushFrameMin(&def.fn_mir, ret_dest, min_regs);
+                        if (self.cost) |cs| try cs.onCall(&def.fn_mir, self.frames.items.len);
                         for (def.param_regs, 0..) |pr, i| nf.regs[pr] = buf[i];
                     },
                 }
                 continue;
             }
+            if (self.cost) |cs| try cs.onTerminator(fr.f);
             switch (blk.terminator) {
                 .jump => |t| try self.enterBlock(fr, t),
                 .branch => |b| try self.enterBlock(fr, if (fr.regs[b.cond] != 0) b.then_block else b.else_block),
@@ -539,6 +558,76 @@ pub fn runRoot(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) RunErr
     var m = try Machine.init(gpa, root, opts);
     defer m.deinit();
     return m.run();
+}
+
+test {
+    _ = cost_model;
+}
+
+test "cost — compteurs T/A/D exacts sur un MIR minimal" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+    const blk = try root.newBlock();
+    const r0 = root.newReg();
+    const r1 = root.newReg();
+    const r2 = root.newReg();
+    const r3 = root.newReg();
+    const instrs = &root.blocks.items[blk].instrs;
+    try instrs.append(allocator, .{ .const_int = .{ .dest = r0, .value = 2 } });
+    try instrs.append(allocator, .{ .const_int = .{ .dest = r1, .value = 3 } });
+    try instrs.append(allocator, .{ .add = .{ .dest = r2, .lhs = r0, .rhs = r1 } });
+    try instrs.append(allocator, .{ .alloc = .{ .dest = r3, .size = 24 } });
+    root.blocks.items[blk].terminator = .{ .ret = r2 };
+
+    var stats = cost_model.CostStats.init(allocator);
+    defer stats.deinit();
+    const v = try runRoot(allocator, &root, .{ .cost = &stats });
+    try std.testing.expectEqual(@as(i64, 5), v);
+    try std.testing.expectEqual(@as(u64, 5), stats.total_t); // 4 instrs + 1 terminateur
+    try std.testing.expectEqual(@as(u64, 3), stats.total_a); // 24 octets = 3 mots
+    try std.testing.expectEqual(@as(usize, 1), stats.max_depth);
+    try std.testing.expectEqual(@as(u64, 1), stats.per_fn.get(&root).?.calls);
+}
+
+test "pushFrameMin — un parametre inutilise a bien un registre (fn f(a, b) = a)" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+    const rb = try root.newBlock();
+    const c7 = root.newReg();
+    const c9 = root.newReg();
+    const res = root.newReg();
+    const name = try store.interner.intern("f");
+
+    var fm = MirFunction.initWithStore(allocator, &store);
+    const fb = try fm.newBlock();
+    const pa = fm.newReg(); // reg 0 : utilise
+    const pb = fm.newReg(); // reg 1 : JAMAIS reference par une instruction
+    fm.blocks.items[fb].terminator = .{ .ret = pa };
+    const names = try allocator.alloc(u32, 2);
+    const regs = try allocator.alloc(Reg, 2);
+    names[0] = try store.interner.intern("a");
+    names[1] = try store.interner.intern("b");
+    regs[0] = pa;
+    regs[1] = pb;
+    try root.fn_defs.put(name, .{ .fn_mir = fm, .param_names = names, .param_regs = regs });
+
+    const args = try allocator.alloc(Reg, 2);
+    defer allocator.free(args);
+    args[0] = c7;
+    args[1] = c9;
+    const ri = &root.blocks.items[rb].instrs;
+    try ri.append(allocator, .{ .const_int = .{ .dest = c7, .value = 7 } });
+    try ri.append(allocator, .{ .const_int = .{ .dest = c9, .value = 9 } });
+    try ri.append(allocator, .{ .call_user = .{ .dest = res, .name = name, .args = args } });
+    root.blocks.items[rb].terminator = .{ .ret = res };
+
+    try std.testing.expectEqual(@as(i64, 7), try runRoot(allocator, &root, .{}));
 }
 
 test "word — un entier negatif est un mot machine, pas une erreur (AT_FDCWD)" {

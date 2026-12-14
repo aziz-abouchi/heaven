@@ -294,3 +294,7 @@ Le pipeline de compilation interne utilise désormais 'lowerExprToStore' comme p
 ## MIR interpreter
 
   run-mir <file.hvn>  Execute via MIR interpreter (no QBE/WAT)
+  cost-run <file.hvn> Execute via MIR interpreter et rapporte le cout abstrait mesure :
+                      T (instructions MIR), A (mots alloues, cumul), D (profondeur de pile max),
+                      par fonction. Modele : src/core/mir/cost_model.zig
+                      (cf. docs/spec/_resources_analysis.md). Test : tests/cost_run.sh

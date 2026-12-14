@@ -335,6 +335,57 @@ pub fn runRunMir(alloc: std.mem.Allocator, src_path: []const u8) !void {
     try std.fs.File.stdout().writeAll(out);
 }
 
+/// `cost-run <src.hvn>` : execute par l'interpreteur MIR et rapporte le cout
+/// abstrait (R0, docs/spec/_resources_analysis.md). Statut du resultat : `mesure`,
+/// valable pour CETTE execution et ce modele de cout (src/core/mir/cost_model.zig).
+pub fn runCostRun(alloc: std.mem.Allocator, src_path: []const u8) !void {
+    const source = try std.fs.cwd().readFileAlloc(alloc, src_path, 16 * 1024 * 1024);
+    defer alloc.free(source);
+    var heaven = heaven_expr.Heaven.init(alloc) catch return error.HeavenInit;
+    defer heaven.deinit();
+    const body = try parseLastExpr(alloc, heaven, source);
+    var mf = try compileRoot(alloc, heaven.store, &heaven.engine, body);
+    defer mf.deinit();
+
+    var stats = mir.mir_interp.cost_model.CostStats.init(alloc);
+    defer stats.deinit();
+    const v = mf.run(.{ .argv = &.{src_path}, .cost = &stats }) catch |e| {
+        platform.debug.print("[COST-RUN] erreur: {s}\n", .{@errorName(e)});
+        return e;
+    };
+
+    const Row = struct { name: []const u8, calls: u64, t: u64, a: u64 };
+    var rows: std.ArrayListUnmanaged(Row) = .{};
+    defer rows.deinit(alloc);
+    if (stats.per_fn.get(&mf)) |s| try rows.append(alloc, .{ .name = "<racine>", .calls = s.calls, .t = s.t, .a = s.a });
+    var it = mf.fn_defs.iterator();
+    while (it.next()) |e| {
+        if (stats.per_fn.get(&e.value_ptr.fn_mir)) |s| {
+            try rows.append(alloc, .{ .name = heaven.store.interner.resolve(e.key_ptr.*), .calls = s.calls, .t = s.t, .a = s.a });
+        }
+    }
+    std.mem.sort(Row, rows.items, {}, struct {
+        fn lt(_: void, x: Row, y: Row) bool {
+            if (x.t != y.t) return x.t > y.t;
+            return std.mem.lessThan(u8, x.name, y.name);
+        }
+    }.lt);
+
+    var out: std.ArrayListUnmanaged(u8) = .{};
+    defer out.deinit(alloc);
+    const w = out.writer(alloc);
+    try w.print("valeur : {d}\n", .{v});
+    try w.print("T (instructions MIR executees) : {d}\n", .{stats.total_t});
+    try w.print("A (mots de 8 octets alloues, cumul) : {d}\n", .{stats.total_a});
+    try w.print("D (profondeur de pile max, racine comprise) : {d}\n", .{stats.max_depth});
+    if (stats.externs > 0)
+        try w.print("extern_call : {d} (cout reel inconnu, compte 1 chacun)\n", .{stats.externs});
+    try w.print("\n{s:<28} {s:>10} {s:>14} {s:>12}\n", .{ "fonction", "appels", "T", "A" });
+    for (rows.items) |r| try w.print("{s:<28} {d:>10} {d:>14} {d:>12}\n", .{ r.name, r.calls, r.t, r.a });
+    try w.writeAll("\nstatut : mesure (cette execution, modele de cout unitaire)\n");
+    try std.fs.File.stdout().writeAll(out.items);
+}
+
 fn runChild(alloc: std.mem.Allocator, argv: []const []const u8, cwd: std.fs.Dir) !void {
     var child = std.process.Child.init(argv, alloc);
     child.cwd_dir = cwd;
