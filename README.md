@@ -280,7 +280,7 @@ _concurrency.md, _continuations.md, _ontology.md, _bench.md, _serialize.md).
 <!-- DOCGEN:tests_heaven -->1617<!-- /DOCGEN --> tests Heaven
 (<!-- DOCGEN:test_regression -->98/98<!-- /DOCGEN --> via `test-regression`
 + <!-- DOCGEN:test_files -->1519/1519<!-- /DOCGEN --> via `test-files`).
-Mesure <!-- DOCGEN:date -->2026-12-11<!-- /DOCGEN -->.
+Mesure <!-- DOCGEN:date -->2026-12-14<!-- /DOCGEN -->.
 
 ---
 
