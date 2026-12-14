@@ -659,6 +659,14 @@ pub const MirFunction = struct {
         tag: u8,
         args: [8]Id,
         len: usize,
+        /// `cons` / `pair` : disposition builtin SANS tag, champs aux offsets 0 et 8
+        /// (cf. isBuiltinHeapCtor). Pas de test de tag, champs decales d'un mot.
+        tagless: bool = false,
+
+        /// Offset du champ `fi` (0-based).
+        fn fieldOffset(self: NaryCtorPat, fi: usize) i64 {
+            return @intCast((if (self.tagless) fi else fi + 1) * 8);
+        }
     };
 
     /// Deroule une application potentiellement curryfiee `((Ctor a0) a1) ...`
@@ -716,12 +724,15 @@ pub const MirFunction = struct {
         var args_buf: [8]Id = undefined;
         const unwound = unwindCurriedApply(store, pat_id, &args_buf) orelse return null;
         const cname = store.interner.resolve(unwound.head_sym);
-        if (isBuiltinHeapCtor(cname)) return null;
         const eng = self.engine orelse return null;
         const fd = eng.fns.get(cname) orelse return null;
         const arity = fd.ctor_arity orelse return null;
         if (arity == 0 or unwound.len != arity) return null;
         const tag = fd.ctor_tag orelse return null;
+        // `cons`/`pair` sans tag : le filtrage ne teste que `owner >= 4096`. Sur seulement
+        // si le data n'a qu'un constructeur n-aire (sinon un ctor taggue passerait pour un cons).
+        const tagless = isBuiltinHeapCtor(cname);
+        if (tagless and fd.ctor_data_nary != 1) return null;
         for (0..unwound.len) |i| {
             const sub = args_buf[i];
             if (self.isVarPattern(store, sub)) continue;
@@ -729,7 +740,7 @@ pub const MirFunction = struct {
             if (allow_nested and self.naryCtorPatternAt(store, sub, true) != null) continue;
             return null;
         }
-        return .{ .tag = tag, .args = args_buf, .len = unwound.len };
+        return .{ .tag = tag, .args = args_buf, .len = unwound.len, .tagless = tagless };
     }
 
     /// Verifie que toutes les clauses ont la meme arite et des motifs
@@ -786,7 +797,7 @@ pub const MirFunction = struct {
             const sub = nc.args[fi];
             const field = try store.apply(
                 try store.sym("__mir_load_at"),
-                &.{ owner, try store.int(@intCast((fi + 1) * 8)) },
+                &.{ owner, try store.int(nc.fieldOffset(fi)) },
             );
 
             if (self.naryCtorPattern(store, sub) != null) {
@@ -819,17 +830,19 @@ pub const MirFunction = struct {
     ) !void {
         const nc = self.naryCtorPattern(store, pat_id) orelse return;
         try stages.append(self.allocator, try store.binop(">=", owner, try store.int(4096)));
-        const tag = try store.apply(
-            try store.sym("__mir_load_at"),
-            &.{ owner, try store.int(0) },
-        );
-        try stages.append(self.allocator, try store.binop("=", tag, try store.int(@intCast(nc.tag))));
+        if (!nc.tagless) {
+            const tag = try store.apply(
+                try store.sym("__mir_load_at"),
+                &.{ owner, try store.int(0) },
+            );
+            try stages.append(self.allocator, try store.binop("=", tag, try store.int(@intCast(nc.tag))));
+        }
 
         for (0..nc.len) |fi| {
             const sub = nc.args[fi];
             const field = try store.apply(
                 try store.sym("__mir_load_at"),
-                &.{ owner, try store.int(@intCast((fi + 1) * 8)) },
+                &.{ owner, try store.int(nc.fieldOffset(fi)) },
             );
             if (self.naryCtorPattern(store, sub) != null) {
                 try self.appendCtorPatternTests(store, sub, field, stages);

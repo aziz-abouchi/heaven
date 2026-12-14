@@ -1,0 +1,11 @@
+-- Filtrage de cons / nil (disposition builtin sans tag) : somme, longueur, imbrique.
+sum nil = 0
+sum (cons h t) = h + sum t
+
+len nil = 0
+len (cons _ t) = 1 + len t
+
+second (cons _ (cons b _)) = b
+second _ = 0 - 1
+
+(+ (* 100 (sum (cons 1 (cons 2 (cons 3 nil))))) (+ (* 10 (len (cons 9 (cons 8 nil)))) (second (cons 5 (cons 4 nil)))))

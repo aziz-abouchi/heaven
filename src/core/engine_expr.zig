@@ -144,6 +144,10 @@ pub const FunctionDef = struct {
     num_clauses: u8,
     ctor_arity: ?u8 = null, // null = fonction, sinon constructeur d'arité N
     ctor_tag: ?u8 = null,   // position dans le data (0, 1, 2, ...) — 2026-11-09
+    /// Nombre de constructeurs d'arite > 0 du `data` auquel appartient ce constructeur
+    /// (0 = inconnu). Le MIR ne filtre `cons`/`pair` (disposition sans tag) que si ce
+    /// nombre vaut 1 : sinon un autre constructeur n-aire, lui tagge, serait confondu.
+    ctor_data_nary: u8 = 0,
 
     pub const AddClauseError = error{
         TooManyClauses,

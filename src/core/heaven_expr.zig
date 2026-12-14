@@ -2041,6 +2041,23 @@ pub const Heaven = struct {
             }
         }
 
+        // Nombre de constructeurs n-aires du data, pose sur chaque constructeur
+        // enregistre (nom nu et/ou qualifie `M.nom`). Cf. FunctionDef.ctor_data_nary.
+        {
+            var nary: u8 = 0;
+            for (ctors.items) |c| {
+                if (c.arity > 0) nary +|= 1;
+            }
+            for (ctors.items) |c| {
+                if (self.engine.fns.getPtr(c.name)) |fdp| fdp.ctor_data_nary = nary;
+                if (self.current_module) |m| {
+                    const q = try std.fmt.allocPrint(self.allocator, "{s}.{s}", .{ m, c.name });
+                    defer self.allocator.free(q);
+                    if (self.engine.fns.getPtr(q)) |fdp| fdp.ctor_data_nary = nary;
+                }
+            }
+        }
+
         // 3. Enregistre dans le TypeRegistry.
         const info = type_registry_mod.TypeInfo{
             .name = try self.allocator.dupe(u8, type_name),

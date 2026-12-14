@@ -1,0 +1,7 @@
+-- Filtrage de pair (disposition builtin sans tag), y compris dans une liste de paires.
+swap (pair a b) = pair b a
+
+total nil = 0
+total (cons (pair a b) t) = a * b + total t
+
+(+ (* 100 (fst (swap (pair 3 4)))) (total (cons (pair 2 3) (cons (pair 4 5) nil))))
