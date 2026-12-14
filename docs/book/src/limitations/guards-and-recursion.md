@@ -1,15 +1,25 @@
-# Limitations connues — Gardes et Récursivité
+# Limitations connues - Gardes et Recursivite
 
-**Date :** 2026-12-07
-**Statut :** Documenté
+**Date :** 2026-12-14
+**Statut :** A jour (chantiers 1 et 3)
 
-## Gardes et paramètres nommés ✅ RÉSOLU
-Les paramètres nommés sont maintenant directement accessibles dans les gardes :
+## Gardes et parametres nommes
 
-even n | n < 0 = false
-even n = odd (n - 1)
+Parametres nommes accessibles dans les gardes, avec ou sans signature, y compris en multi-clauses :
 
-Plus besoin de contour avec un `if` dans le corps — la liaison est établie pour chaque clause avant l'évaluation de la garde.
+    classify : Int -> Int
+    classify n | n > 0 = 10
+    classify n = 30
 
-## Récursivité multi-clauses avec garde
-Une fonction récursive multi-clauses sans garde est compilée en un bloc de tests optimisé. Avec garde, elle emprunte encore le chemin générique (chaîne de `if`), qui reste correct mais moins performant.
+Test : tests/diff/64-guards-sig-named.hvn
+
+## Recursivite multi-clauses avec garde
+
+Sans garde : bloc de tests optimise (multiClauseEligible).
+Avec garde : chemin generique (cascade de if), correct, moins performant.
+
+## Patterns imbriques
+
+Supportes jusqu a profondeur 8 dans desugarClauses (patternEligible).
+
+Test : tests/diff/65-deep-nested-pattern.hvn
