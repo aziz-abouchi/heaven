@@ -1277,6 +1277,11 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 }
             }
 
+            if (args.len == 2 and (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "eq") or std.mem.eql(u8, op_name, "neq"))) {
+                if (!eqKnownScalarImpl(self, store, args[0]) and !eqKnownScalarImpl(self, store, args[1]))
+                    return error.UnsupportedExpr;
+            }
+
             if (args.len == 2 and (std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "eq") or
                 std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "neq") or
                 std.mem.eql(u8, op_name, "lt") or std.mem.eql(u8, op_name, "<") or
@@ -1902,6 +1907,34 @@ pub fn compilePow(
     return cur_acc;
 }
 
+
+/// Vrai si l'expression est statiquement un scalaire (entier, booleen, constructeur nullaire,
+/// resultat d'une operation arithmetique ou d'une comparaison). Comparer un tel operande a
+/// n'importe quelle valeur par `cmp_eq` est correct : un scalaire n'est egal qu'a lui-meme.
+fn eqKnownScalarImpl(self: *MirFunction, store: *Store, id: Id) bool {
+    const n = store.get(id);
+    switch (n.tag) {
+        .lit => return switch (store.lits.items[n.aux]) {
+            .int, .boolean => true,
+            else => false,
+        },
+        .true, .false => return true,
+        .sym => {
+            const eng = self.engine orelse return false;
+            const name = store.interner.resolve(n.payload);
+            const fd = eng.fns.get(name) orelse return false;
+            return (fd.ctor_arity orelse 1) == 0 and fd.ctor_tag != null;
+        },
+        else => {},
+    }
+    var buf: [8]Id = undefined;
+    const u = MirFunction.unwindCurriedApply(store, id, &buf) orelse return false;
+    const h = store.interner.resolve(u.head_sym);
+    inline for (.{ "+", "-", "*", "/", "%", "add", "sub", "mul", "div", "rem", "mod", "<", ">", "<=", ">=", "lt", "gt", "le", "ge", "=", "==", "!=", "eq", "neq", "string_length", "peek_byte" }) |name| {
+        if (std.mem.eql(u8, h, name)) return true;
+    }
+    return false;
+}
 
 /// Vrai si l'expression est statiquement une chaine : litteral, ou appel d'une
 /// primitive qui rend une chaine.
