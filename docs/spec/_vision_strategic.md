@@ -89,15 +89,45 @@ QTT/Cubical = problème de recherche ouvert.
 Pas avant (pas de noyau à remplacer aujourd'hui :
 `DependentChecker` stub).
 
-## Performance (acté D12)
+## Performance — ambition Heaven-first (D12)
 
-**Promesse défendable** :
-> Comparable à Zig sur les charges non-numériques. Plus rapide
-> sur les charges allocation-heavy (QTT enforced). Plus lent sur
-> les boucles numériques (LLVM reste). Sur les protocoles
-> vérifiés, Zig n'offre pas la comparaison.
+**Ambition de long terme :**
+> À algorithme, sémantique et conditions de mesure équivalents,
+> le code Heaven compilé doit atteindre les performances du code
+> Zig compilé, et les dépasser sur les charges où les garanties
+> et optimisations propres à Heaven apportent un avantage.
 
-**Sans benchmarks publiés, pas de claim "plus rapide que Zig".**
+Cette ambition concerne le code compilé, pas une comparaison
+entre l'interpréteur Heaven et un binaire Zig.
+
+**Conséquences :**
+- Le code de référence des bibliothèques et des applications doit
+  rester en Heaven dès que le langage permet de l'exprimer.
+- Zig construit le compilateur, les backends et le runtime bas niveau ;
+  il ne doit pas devenir le lieu où l'on réécrit la logique métier
+  pour compenser les limites du compilateur.
+- QTT, FBIP, spécialisation, inlining, élimination des allocations,
+  fusion et optimisation interprocédurale sont des leviers possibles,
+  à implémenter et mesurer.
+- Aucune catégorie de charge, y compris les boucles numériques,
+  n'est déclarée perdue par principe. Zig/LLVM reste une référence
+  de comparaison exigeante.
+- Les primitives natives doivent correspondre à un besoin bas niveau
+  réel ou à une limite identifiée, et non remplacer par défaut
+  les implémentations Heaven.
+
+**Discipline expérimentale :**
+- Comparer Heaven compilé à Zig compilé, avec optimisation release.
+- Comparer des algorithmes et sémantiques équivalents.
+- Séparer compilation, démarrage, exécution et mémoire.
+- Publier les commandes, versions, résultats et limites.
+- Ne jamais transformer une ambition en affirmation de performance
+  sans résultats reproductibles.
+
+**État actuel :** cette ambition n'est pas démontrée globalement.
+Les résultats existants entre interpréteur, QBE et WASM ne constituent
+pas une comparaison Heaven compilé contre Zig compilé.
+Voir `_bench.md` et `_decisions.md` (D12).
 
 ## Sécurité (voir `_security_methodology.md`)
 

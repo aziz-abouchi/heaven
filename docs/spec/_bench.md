@@ -235,3 +235,51 @@ sans flag `-W max-wasm-stack`.
 4. **`_metrics.md` : injection dans l'EGraph** — la boucle complète
    `Metrics -> EGraph -> Proof`.
 5. **`optimize for energy`** : implémenter la sélection par profil.
+
+## Comparaison compilée Heaven / Zig
+
+### Objectif
+
+La comparaison de référence oppose un programme Heaven compilé à
+un programme Zig compilé, avec algorithmes, entrées et sémantiques
+équivalents. Comparer l'interpréteur Heaven à un binaire Zig ne
+permet pas de mesurer la qualité du code Heaven compilé.
+
+### Protocole
+
+- Builds optimisés, versions et options consignées.
+- Résultats fonctionnels vérifiés avant toute mesure.
+- Compilation, démarrage et exécution mesurés séparément.
+- Répétitions suffisantes ; médiane et dispersion publiées.
+- CPU, mémoire, allocations et débit mesurés selon la charge.
+- Sources, commandes, machine et résultats conservés.
+
+Le corpus doit couvrir les boucles numériques, appels et récursion,
+chaînes et parsing, collections, allocations, structures de données
+et charges I/O.
+
+### Observation exploratoire — string_substring (2026-12-14)
+
+Sur le chemin Heaven testé dans le REPL, pour une sous-chaîne de
+5 caractères extraite d'une chaîne de 26 caractères :
+
+| Mesure du Store | Premier appel | Deuxième appel |
+|---|---:|---:|
+| nodes | +37 | +37 |
+| lits | +34 | +34 |
+| pool | +4 | +4 |
+| interner | +3 | +0 |
+
+Ces deltas ne sont ni des temps CPU ni une mesure exhaustive de la
+mémoire. Ils incluent le contexte d'évaluation et d'affichage du REPL.
+
+Une mesure antérieure du chemin natif avait donné +8 nodes et
++5 lits. Cette observation suggère une piste d'optimisation, mais
+ne constitue pas un benchmark comparatif contrôlé. Il faut comparer
+les deux chemins dans les mêmes conditions et mesurer aussi le code
+compilé.
+
+**Orientation :** optimiser l'implémentation Heaven et le code généré
+plutôt que déplacer la logique de la bibliothèque standard vers Zig.
+
+**État :** protocole défini ; comparaison compilée Heaven/Zig à réaliser.

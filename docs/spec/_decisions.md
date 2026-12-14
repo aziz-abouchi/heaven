@@ -127,22 +127,42 @@ Pour Cubical : normalisateur interne pendant le type-checking
 
 **Statut** : actée. Chantier avant le noyau cubical.
 
-### D12 — Heaven-first + performance targets
+### D12 — Heaven-first + ambition de performance
 
-**Décision** : tout ce qui peut s'écrire en Heaven doit l'être.
-Zig autorisé là où Heaven ne peut pas encore aller (allocateur,
-runtime bas niveau, FFI). La ligne bouge.
+**Décision :** tout ce qui peut raisonnablement s'écrire en Heaven
+doit l'être. Zig reste autorisé pour les mécanismes que Heaven
+ne peut pas encore exprimer efficacement : allocateur, runtime
+bas niveau, FFI et bootstrap. Cette frontière doit reculer avec
+les capacités du langage et du compilateur.
 
-**Objectifs mesurables (benchmarks A/B obligatoires)** :
-- Allocation (stream map/filter/sum) : Heaven gagne (QTT + FBIP)
-- Startup : Heaven gagne (érasure preuves)
-- Taille binaire : Heaven gagne (érasure)
-- Boucle numérique : Zig gagne (LLVM 5-50x)
-- Protocolaire : Heaven gagne (pas de comparaison Zig)
+**Ambition de performance :**
+À algorithme et sémantique équivalents, le code Heaven compilé
+doit atteindre les performances du code Zig compilé, et les dépasser
+là où les garanties et optimisations de Heaven procurent un avantage.
 
-**Sans mesure publiée, pas de claim "plus rapide que Zig".**
+Cette ambition inclut les charges numériques : aucune défaite
+permanente face à Zig n'est postulée. Zig/LLVM est une baseline
+exigeante, pas une limite théorique décrétée à l'avance.
 
-**Statut** : actée. Continu.
+**Leviers attendus :**
+- QTT, FBIP, érasure et réduction des allocations ;
+- inlining, spécialisation et optimisation interprocédurale ;
+- élimination des copies et des valeurs temporaires ;
+- MIR comme représentation centrale des optimisations ;
+- backend natif capable de produire du code machine compétitif.
+
+**Critères de validation :**
+- benchmarks A/B Heaven compilé contre Zig compilé ;
+- algorithmes, entrées, sémantique et options d'optimisation équivalents ;
+- mesures séparées de compilation, startup, CPU, mémoire et débit ;
+- résultats reproductibles, avec versions et commandes publiées.
+
+**Important :** les benchmarks interpréteur/QBE/WASM existants
+ne prouvent pas la parité avec Zig. Les objectifs de supériorité
+restent des hypothèses à vérifier, pas des garanties actuelles.
+
+**Statut :** direction actée ; parité et supériorité non démontrées.
+Voir `_bench.md` pour le protocole et les résultats.
 
 ### D12-bis — QTT enforced après P5, avant Cubical
 

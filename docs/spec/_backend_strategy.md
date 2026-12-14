@@ -54,10 +54,18 @@ chaîne où chaque étape a un coût marginal décroissant :
 ## Ce que Heaven ne fera pas
 
 - Reconstruire le calcul symbolique de Mathematica (SymPy/Sage
-  via FFI)
-- Reconstruire la base de connaissances (Wikidata/DBpedia)
-- Battre Zig sur les boucles numériques (LLVM reste)
-- Promettre "plus rapide que Zig" sans benchmarks publiés
+  via FFI).
+- Reconstruire la base de connaissances (Wikidata/DBpedia).
+- Affirmer une supériorité sur Zig sans benchmarks reproductibles.
+
+**Performance :** Heaven ne renonce pas par principe aux boucles
+numériques ni à la parité avec Zig. La cible de long terme est le
+code Heaven compilé compétitif avec le code Zig compilé, avec des
+gains possibles sur les charges bénéficiant de QTT, FBIP et des
+optimisations interprocédurales. Cette cible reste à démontrer.
+
+QBE, Cranelift et LLVM sont des étapes de backend ; ils ne changent
+pas le principe Heaven-first. Le code métier reste en Heaven.
 
 ## Critères de décision par étape
 
