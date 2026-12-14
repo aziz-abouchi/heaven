@@ -810,6 +810,13 @@ pub const Engine = struct {
         var new_env = try Env.create(self.allocator);
         defer new_env.unref();
 
+        // Réserver les bindings hérités et jusqu'à 8 paramètres TCO.
+        // Évite les réallocations pendant la copie et le fast path.
+        try new_env.bindings.ensureTotalCapacity(
+            self.allocator,
+            caller_env.bindings.count() + 8,
+        );
+
         // Copier caller_env UNE SEULE FOIS avant la boucle TCO
         {
             var it = caller_env.bindings.iterator();
@@ -817,6 +824,9 @@ pub const Engine = struct {
                 try new_env.put(entry.key_ptr.*, entry.value_ptr.*);
             }
         }
+
+        // Cache local : le spine d'une clause reste invariant entre rebonds.
+        var cached_spine_clause: ?usize = null;
 
         tco_loop: while (true) {
             // Fuel + preempt check : le TCO ne passe pas par evaluate()
@@ -835,20 +845,69 @@ pub const Engine = struct {
             }
             self.tco_args_len = 0;
 
-            for (fn_def.clauses[0..fn_def.num_clauses]) |clause| {
+            for (fn_def.clauses[0..fn_def.num_clauses], 0..) |clause, clause_idx| {
                 if (current_args_len != clause.num_patterns) continue;
 
-                // Tracker les bindings locaux et leurs valeurs héritées.
+                // Les buffers restent locaux à chaque tentative de clause.
                 var bindings: std.ArrayList(PatternBinding) = .empty;
                 defer bindings.deinit(self.allocator);
+                var fast_bindings: [8]PatternBinding = undefined;
+                var bindings_items: []const PatternBinding = &.{};
+
+                // Fast path TCO : uniquement des variables simples et distinctes.
+                var simple_vars = clause.num_patterns > 0;
+                var seen_syms: [8]Sym = undefined;
+
+                if (simple_vars) {
+                    for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
+                        const pn = store.get(p);
+                        if (pn.tag != .sym) {
+                            simple_vars = false;
+                            break;
+                        }
+
+                        const sym = pn.payload;
+                        for (seen_syms[0..i]) |previous_sym| {
+                            if (previous_sym == sym) {
+                                simple_vars = false;
+                                break;
+                            }
+                        }
+                        if (!simple_vars) break;
+
+                        // Les constructeurs, y compris d'arité zéro,
+                        // restent traités par le matcher générique.
+                        if (self.fns.get(store.interner.resolve(sym))) |pfn| {
+                            if (pfn.ctor_arity != null) {
+                                simple_vars = false;
+                                break;
+                            }
+                        }
+
+                        seen_syms[i] = sym;
+                    }
+                }
 
                 var matched = true;
-                for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
-                    const arg_val = current_args_buf[i];
-                    if (!try self.matchPatternDeep(store, p, arg_val, new_env, &bindings)) {
-                        matched = false;
-                        break;
+                if (simple_vars) {
+                    for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
+                        const sym = store.get(p).payload;
+                        fast_bindings[i] = .{
+                            .sym = sym,
+                            .previous = new_env.get(sym),
+                        };
+                        try new_env.put(sym, current_args_buf[i]);
                     }
+                    bindings_items = fast_bindings[0..clause.num_patterns];
+                } else {
+                    for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
+                        const arg_val = current_args_buf[i];
+                        if (!try self.matchPatternDeep(store, p, arg_val, new_env, &bindings)) {
+                            matched = false;
+                            break;
+                        }
+                    }
+                    bindings_items = bindings.items;
                 }
 
                 if (matched) {
@@ -866,20 +925,23 @@ pub const Engine = struct {
                             }
                         }
                         if (!guard_ok) {
-                            restorePatternBindings(new_env, bindings.items);
+                            restorePatternBindings(new_env, bindings_items);
                             continue;
                         }
                     }
-                    // TCO : spine de queue = seules positions légitimes de bounce
-                    self.tco_spine_len = 0;
-                    collectTailSpine(store, clause.body, name, &self.tco_spine_buf, &self.tco_spine_len);
+                    // Recalculer le spine uniquement si la clause sélectionnée change.
+                    if (cached_spine_clause == null or cached_spine_clause.? != clause_idx) {
+                        self.tco_spine_len = 0;
+                        collectTailSpine(store, clause.body, name, &self.tco_spine_buf, &self.tco_spine_len);
+                        cached_spine_clause = clause_idx;
+                    }
 
                     const result = try evaluate(store, new_env, self, clause.body, 0);
 
                     // ─── TCO : self-tail-call détecté → boucler ───
                     if (self.tco_args_len > 0) {
                         // Nettoyer les bindings de cette clause avant de reboucler
-                        restorePatternBindings(new_env, bindings.items);
+                        restorePatternBindings(new_env, bindings_items);
                         @memcpy(current_args_buf[0..self.tco_args_len], self.tco_args_buf[0..self.tco_args_len]);
                         continue :tco_loop;
                     }
@@ -896,10 +958,10 @@ pub const Engine = struct {
                     // retourner. Meme technique que la beta-reduction
                     // ligne 843.
                     var final_result = result;
-                    if (bindings.items.len > 0) {
+                    if (bindings_items.len > 0) {
                         const rnode = store.get(result);
                         if (rnode.tag == .lambda or rnode.tag == .apply) {
-                            for (bindings.items) |binding| {
+                            for (bindings_items) |binding| {
                                 if (new_env.get(binding.sym)) |val| {
                                     final_result = try store.substSym(final_result, binding.sym, val);
                                 }
@@ -909,7 +971,7 @@ pub const Engine = struct {
                     return final_result;
                 }
                 // Clause non matchée : nettoyer les bindings ajoutés pendant le matching
-                restorePatternBindings(new_env, bindings.items);
+                restorePatternBindings(new_env, bindings_items);
             }
 
             // ─── Currying partiel ───
@@ -1119,6 +1181,11 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
             if (std.mem.eql(u8, name, "@arm_preempt")) {
                 armPreemption(engine, .both);
                 return try store.unitLit();
+            }
+            // Le parseur réduit (@store_stats) à un symbole nu.
+            // Il faut donc le dispatcher explicitement à zéro argument.
+            if (std.mem.eql(u8, name, "@store_stats")) {
+                return try evalMagic(store, env, engine, name, &.{}, depth);
             }
             if (isMagicSymbol(name)) return id;
             if (env.get(node.payload)) |bound| {
@@ -1336,7 +1403,7 @@ return try evalMagic(store, env, engine, op_name, args, depth);
 }
 
 pub fn isMagicSymbol(name: []const u8) bool {
-    const magics = .{ "+", "-", "*", "/", "%", "&", "|", "!", "=", "!=", "<", ">", "<=", ">=", ">>>", "if", "seq", "block", "tuple", "add", "sub", "mul", "div", "mod", "and", "or", "eq", "neq", "lt", "gt", "le", "ge", "raw_syscall", "raw_syscall6", "delay", "force", "string_ptr", "raw_alloc", "raw_free", "target_os", "let", "peek_byte", "poke_byte", "memset", "string_length", "string_concat", "int_to_string", "str_eq", "handle_rec", "__handle_rec_k", "add_task", "schedule", "yield", "task_state", "mpst_trace", "peek_int64", "poke_int64", "string_of_bytes", "@budget_left", "@class_count", "@instance_count", "@resolve_instance", "@dispatch_instance", "band", "bor", "shl", "shr", "unit", "Unit", "@prompt_depth", "@prompt_current", "@prompt", "@throw", "@net_listen", "@net_accept", "@net_read", "@net_write", "@net_close", "@net_socket", "@net_connect", "@net_socket_udp", "@net_sendto", "@net_recvfrom", "@net_set_timeout", "@net_http_respond", "@fs_read", "@egraph_snapshot", "cap_acquire", "@go", "@store_node_count", "@store_node_tag", "@store_node_payload", "@store_node_aux", "@store_interner_resolve", "@char_string", "@arm_preempt", "@disarm_preempt", "@set_fuel", "@exiting", "@clear_thunks", "@store_stats", "@spawn", "@broadcast", "@runtime_stats", "@process_count", "@process_mem", "@sleep_ms", "@tls_connect", "@tls_read", "@tls_write", "@tls_close", "@hole", "@is_hole", "@assert_no_hole", "integrate", "solve", "expand" };
+    const magics = .{ "+", "-", "*", "/", "%", "&", "|", "!", "=", "!=", "<", ">", "<=", ">=", ">>>", "if", "seq", "block", "tuple", "add", "sub", "mul", "div", "mod", "and", "or", "eq", "neq", "lt", "gt", "le", "ge", "raw_syscall", "raw_syscall6", "delay", "force", "string_ptr", "raw_alloc", "raw_free", "target_os", "let", "peek_byte", "poke_byte", "memset", "string_length", "string_concat", "int_to_string", "str_eq", "handle_rec", "__handle_rec_k", "add_task", "schedule", "yield", "task_state", "mpst_trace", "peek_int64", "poke_int64", "string_of_bytes", "string_find_byte", "string_find_bytes", "@budget_left", "@class_count", "@instance_count", "@resolve_instance", "@dispatch_instance", "band", "bor", "shl", "shr", "unit", "Unit", "@prompt_depth", "@prompt_current", "@prompt", "@throw", "@net_listen", "@net_accept", "@net_read", "@net_write", "@net_close", "@net_socket", "@net_connect", "@net_socket_udp", "@net_sendto", "@net_recvfrom", "@net_set_timeout", "@net_http_respond", "@fs_read", "@egraph_snapshot", "cap_acquire", "@go", "@store_node_count", "@store_node_tag", "@store_node_payload", "@store_node_aux", "@store_interner_resolve", "@char_string", "@arm_preempt", "@disarm_preempt", "@set_fuel", "@exiting", "@clear_thunks", "@store_stats", "@spawn", "@broadcast", "@runtime_stats", "@process_count", "@process_mem", "@sleep_ms", "@tls_connect", "@tls_read", "@tls_write", "@tls_close", "@hole", "@is_hole", "@assert_no_hole", "integrate", "solve", "expand" };
     inline for (magics) |m| {
         if (std.mem.eql(u8, name, m)) return true;
     }
@@ -2091,6 +2158,42 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         return v;
     }
 
+    // string_substring_natstack byte : index de l'octet, ou -1.
+    if (std.mem.eql(u8, op, "string_find_byte")) {
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const hv = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cv = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const hn = store.get(hv);
+        const cn = store.get(cv);
+        if (hn.tag != .lit or cn.tag != .lit) return error.TypeError;
+        const hl = store.lits.items[hn.aux];
+        const cl = store.lits.items[cn.aux];
+        if (hl != .str or cl != .int) return error.TypeError;
+
+        const haystack = store.interner.resolve(hl.str);
+        if (cl.int < 0 or cl.int > 255) return try store.int(-1);
+
+        const found = std.mem.indexOfScalar(u8, haystack, @intCast(cl.int));
+        return try store.int(if (found) |i| @intCast(i) else -1);
+    }
+
+    // string_find_bytes haystack needle : index du motif, ou -1.
+    if (std.mem.eql(u8, op, "string_find_bytes")) {
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const hv = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const nv = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const hn = store.get(hv);
+        const nn = store.get(nv);
+        if (hn.tag != .lit or nn.tag != .lit) return error.TypeError;
+        const hl = store.lits.items[hn.aux];
+        const nl = store.lits.items[nn.aux];
+        if (hl != .str or nl != .str) return error.TypeError;
+        const haystack = store.interner.resolve(hl.str);
+        const needle = store.interner.resolve(nl.str);
+        const found = std.mem.indexOf(u8, haystack, needle);
+        return try store.int(if (found) |i| @intCast(i) else -1);
+    }
+
     // string_of_bytes ptr len : interne les bytes [ptr, ptr+len).
     if (std.mem.eql(u8, op, "string_of_bytes")) {
         if (args_snap.len != 2) return error.ArityMismatch;
@@ -2276,6 +2379,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const buf: [*]u8 = @ptrFromInt(addr);
         @memset(buf[0..len], val);
         return try store.unitLit();
+    }
+
+    // TEST TEMPORAIRE : déléguer string_substring à la définition Heaven.
+    if (std.mem.eql(u8, op, "string_substring")) {
+        const fn_def = engine.fns.get(op) orelse return error.UnknownSymbol;
+        _ = fn_def;
+        return engine.evalFunction(env, op, args_snap);
     }
 
     if (std.mem.eql(u8, op, "string_length")) {
@@ -3361,15 +3471,22 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_read")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
+        debugPrint("[net_read] handler entrée nodes={d}\\n", .{store.nodes.items.len});
         _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        debugPrint("[net_read] après cap nodes={d}\\n", .{store.nodes.items.len});
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        debugPrint("[net_read] après fd nodes={d}\\n", .{store.nodes.items.len});
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
         const fd: i64 = store.lits.items[fd_node.aux].int;
         var buf: [4096]u8 = undefined;
         const len = try platform.net.read(fd, &buf);
+        debugPrint("[net_read] après read nodes={d} bytes={d}\\n", .{ store.nodes.items.len, len });
         const sym = try store.interner.intern(buf[0..len]);
-        return try store.lit(.{ .str = sym });
+        debugPrint("[net_read] après intern nodes={d}\\n", .{store.nodes.items.len});
+        const result = try store.lit(.{ .str = sym });
+        debugPrint("[net_read] après lit nodes={d}\\n", .{store.nodes.items.len});
+        return result;
     }
 
     if (std.mem.eql(u8, op, "@go")) {
@@ -3431,6 +3548,23 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd: i64 = store.lits.items[fd_node.aux].int;
         platform.net.close(fd);
         return try store.lit(.{ .int = 0 });
+    }
+
+    // 2026-10-28 : @store_stats — introspection de la croissance.
+    // Appele apres chaque handle_one_client pour identifier quelle
+    // structure grandit par requete (diagnostic crash 43).
+    if (std.mem.eql(u8, op, "@store_stats")) {
+        if (args_snap.len != 0) return error.ArityMismatch;
+        debugPrint("[stats] nodes={d} lits={d} pool={d} interner={d} thunks={d} caps={d} cap_cache={d}\n", .{
+            store.nodes.items.len,
+            store.lits.items.len,
+            store.pool.items.len,
+            store.interner.list.items.len,
+            engine.thunks.count(),
+            engine.capabilities.count(),
+            engine.cap_cache.count(),
+        });
+        return try store.unitLit();
     }
 
     // ═══ 5. OPÉRATEURS ARITHMÉTIQUES ═══
@@ -3559,22 +3693,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         return try store.unitLit();
     }
 
-    // 2026-10-28 : @store_stats — introspection de la croissance.
-    // Appele apres chaque handle_one_client pour identifier quelle
-    // structure grandit par requete (diagnostic crash 43).
-    if (std.mem.eql(u8, op, "@store_stats")) {
-        if (args_snap.len != 0) return error.ArityMismatch;
-        debugPrint("[stats] nodes={d} lits={d} pool={d} interner={d} thunks={d} caps={d} cap_cache={d}\n", .{
-            store.nodes.items.len,
-            store.lits.items.len,
-            store.pool.items.len,
-            store.interner.list.items.len,
-            engine.thunks.count(),
-            engine.capabilities.count(),
-            engine.cap_cache.count(),
-        });
-        return try store.unitLit();
-    }
 
     // 2026-10-28 : @loop_until(cond_thunk, body_thunk) — boucle native
     // TCO-equivalente. Le TCO de engine_expr.zig ne traverse pas `let`
