@@ -2,7 +2,7 @@ name: Fix Zig Cache
 
 on:
   push:
-    branches: [main]
+    branches: [main, perf/heaven-vs-zig]
 
 jobs:
   fix:
