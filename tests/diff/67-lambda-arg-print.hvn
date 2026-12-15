@@ -1,4 +1,4 @@
--- C66 : corps lambda/let en position d'argument de print
+-- C67 : corps lambda/let en position d'argument de print
 -- Filet pour docs/spec/_lambda_parser_bug.md (famille "position argument",
 -- seule restante apres le reroutage eval 783d3d7 + 40ba5f6).
 -- ROUGE PAR DESIGN : a merger EN MEME TEMPS que le fix evaluateur
