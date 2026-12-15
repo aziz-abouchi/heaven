@@ -45,8 +45,17 @@ jobs:
 
       - name: Install wasmtime
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
-          echo "$HOME/.wasmtime/bin" >> $GITHUB_PATH
+          set -euxo pipefail
+          curl --retry 3 https://wasmtime.dev/install.sh -sSf | bash
+          test -x "$HOME/.wasmtime/bin/wasmtime"
+          "$HOME/.wasmtime/bin/wasmtime" --version
+          echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
+
+      - name: Verify wasmtime on PATH
+        run: |
+          set -euxo pipefail
+          command -v wasmtime
+          wasmtime --version
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
