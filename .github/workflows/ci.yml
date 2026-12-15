@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, perf/heaven-vs-zig]
   pull_request:
-     branches: [main]
+    branches: [main, perf/heaven-vs-zig]
   workflow_dispatch:    # manuel uniquement
 
 env:
