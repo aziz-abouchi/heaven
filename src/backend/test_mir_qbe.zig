@@ -393,6 +393,123 @@ fn buildQbeParityFn(alloc: std.mem.Allocator, other_sym: u32, base_value: i64) !
     return mf;
 }
 
+
+test "qbe — cmp branch-only reste en w sans extsw" {
+    const alloc = std.testing.allocator;
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const b0 = try mf.newBlock();
+    const bt = try mf.newBlock();
+    const bf = try mf.newBlock();
+
+    const lhs = mf.newReg();
+    const rhs = mf.newReg();
+    const cmp = mf.newReg();
+    const yes = mf.newReg();
+    const no = mf.newReg();
+
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .const_int = .{ .dest = lhs, .value = 1 },
+    });
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .const_int = .{ .dest = rhs, .value = 2 },
+    });
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .cmp_lt = .{ .dest = cmp, .lhs = lhs, .rhs = rhs },
+    });
+    mf.blocks.items[b0].terminator = .{
+        .branch = .{ .cond = cmp, .then_block = bt, .else_block = bf },
+    };
+
+    try mf.blocks.items[bt].instrs.append(alloc, .{
+        .const_int = .{ .dest = yes, .value = 10 },
+    });
+    mf.blocks.items[bt].terminator = .{ .ret = yes };
+
+    try mf.blocks.items[bf].instrs.append(alloc, .{
+        .const_int = .{ .dest = no, .value = 20 },
+    });
+    mf.blocks.items[bf].terminator = .{ .ret = no };
+
+    const ssa = try qbe.emitQbe(alloc, &mf);
+    defer alloc.free(ssa);
+
+    const direct = try std.fmt.allocPrint(
+        alloc,
+        "%r{d} =w csltl ",
+        .{cmp},
+    );
+    defer alloc.free(direct);
+    try std.testing.expect(has(ssa, direct));
+
+    const extended = try std.fmt.allocPrint(
+        alloc,
+        "%r{d} =l extsw ",
+        .{cmp},
+    );
+    defer alloc.free(extended);
+    try std.testing.expect(!has(ssa, extended));
+}
+
+test "qbe — cmp multi-use conserve extsw" {
+    const alloc = std.testing.allocator;
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const b0 = try mf.newBlock();
+    const bt = try mf.newBlock();
+    const bf = try mf.newBlock();
+
+    const lhs = mf.newReg();
+    const rhs = mf.newReg();
+    const cmp = mf.newReg();
+    const one = mf.newReg();
+    const numeric = mf.newReg();
+    const yes = mf.newReg();
+    const no = mf.newReg();
+
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .const_int = .{ .dest = lhs, .value = 1 },
+    });
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .const_int = .{ .dest = rhs, .value = 2 },
+    });
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .cmp_lt = .{ .dest = cmp, .lhs = lhs, .rhs = rhs },
+    });
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .const_int = .{ .dest = one, .value = 1 },
+    });
+    try mf.blocks.items[b0].instrs.append(alloc, .{
+        .add = .{ .dest = numeric, .lhs = cmp, .rhs = one },
+    });
+    mf.blocks.items[b0].terminator = .{
+        .branch = .{ .cond = cmp, .then_block = bt, .else_block = bf },
+    };
+
+    try mf.blocks.items[bt].instrs.append(alloc, .{
+        .const_int = .{ .dest = yes, .value = 10 },
+    });
+    mf.blocks.items[bt].terminator = .{ .ret = yes };
+
+    try mf.blocks.items[bf].instrs.append(alloc, .{
+        .const_int = .{ .dest = no, .value = 20 },
+    });
+    mf.blocks.items[bf].terminator = .{ .ret = no };
+
+    const ssa = try qbe.emitQbe(alloc, &mf);
+    defer alloc.free(ssa);
+
+    const extended = try std.fmt.allocPrint(
+        alloc,
+        "%r{d} =l extsw ",
+        .{cmp},
+    );
+    defer alloc.free(extended);
+    try std.testing.expect(has(ssa, extended));
+}
+
 test "qbe — TCO mutuelle O(1) via fuseTailSCCs : even(2000000) == 1 natif" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

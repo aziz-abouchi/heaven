@@ -570,6 +570,7 @@ fn detectTailPairs(root: *const MirFunction, alloc: std.mem.Allocator) ![]TailPa
     return pairs.toOwnedSlice(alloc);
 }
 
+
 fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym: ?u32) !void {
     if (f.blocks.items.len == 0) {
         try w.writeAll("    ret 0\n");
@@ -660,7 +661,7 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             for (blk.instrs.items[0 .. blk.instrs.items.len - 1]) |inst| {
                 switch (inst) {
                     .phi => {},
-                    else => try emitInstr(w, inst, &tmp, f.store),
+                    else => try emitInstr(w, inst, &tmp, f.store, null),
                 }
             }
             for (c.args, 0..) |arg, k| {
@@ -669,17 +670,113 @@ fn emitBody(w: anytype, f: *const MirFunction, param_regs: ?[]const Reg, cur_sym
             try w.writeAll("    jmp @b0\n");
             continue;
         }
+        const branch_cond: ?Reg = switch (blk.terminator) {
+            .branch => |b| if (countRegUses(f, b.cond) == 1) b.cond else null,
+            else => null,
+        };
         for (blk.instrs.items) |inst| {
             switch (inst) {
                 .phi => {},
-                else => try emitInstr(w, inst, &tmp, f.store),
+                else => try emitInstr(w, inst, &tmp, f.store, branch_cond),
             }
         }
         try emitTerm(w, blk);
     }
 }
 
-fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
+fn countRegUses(f: *const MirFunction, needle: Reg) usize {
+    var count: usize = 0;
+
+    for (f.blocks.items) |*blk| {
+        for (blk.instrs.items) |inst| {
+            switch (inst) {
+                .const_int, .const_str, .load, .alloc, .fn_ref => {},
+                .add => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .sub => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .mul => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .div => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .rem => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .band => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .bor => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .shl => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .shr => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .cmp_lt => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .cmp_eq => |a| {
+                    count += @intFromBool(a.lhs == needle);
+                    count += @intFromBool(a.rhs == needle);
+                },
+                .store => |a| count += @intFromBool(a.src == needle),
+                .load_at => |a| count += @intFromBool(a.base == needle),
+                .store_at => |a| {
+                    count += @intFromBool(a.base == needle);
+                    count += @intFromBool(a.src == needle);
+                },
+                .call_user => |a| {
+                    for (a.args) |r| count += @intFromBool(r == needle);
+                },
+                .extern_call => |a| {
+                    for (a.args) |r| count += @intFromBool(r == needle);
+                },
+                .call_indirect => |a| {
+                    count += @intFromBool(a.callee == needle);
+                    for (a.args) |r| count += @intFromBool(r == needle);
+                },
+                .phi => |a| {
+                    for (a.incoming) |entry| {
+                        count += @intFromBool(entry.value == needle);
+                    }
+                },
+                .jump, .branch, .ret => unreachable,
+            }
+        }
+
+        switch (blk.terminator) {
+            .branch => |b| count += @intFromBool(b.cond == needle),
+            .ret => |r| count += @intFromBool(r == needle),
+            .jump, .fallthrough => {},
+        }
+    }
+
+    return count;
+}
+
+fn emitInstr(
+    w: anytype,
+    inst: Instr,
+    tmp: *Reg,
+    store: anytype,
+    branch_cond: ?Reg,
+) !void {
     switch (inst) {
         .const_int => |c| try w.print("    %r{d} =l copy {d}\n", .{ c.dest, c.value }),
         .const_str => |c| try w.print("    %r{d} =l copy $str_{d}\n", .{ c.dest, c.sym }),
@@ -693,14 +790,22 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
         .shl => |a| try w.print("    %r{d} =l shl %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .shr => |a| try w.print("    %r{d} =l sar %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs }),
         .cmp_lt => |a| {
-            try w.print("    %t{d} =w csltl %r{d}, %r{d}\n", .{ tmp.*, a.lhs, a.rhs });
-            try w.print("    %r{d} =l extsw %t{d}\n", .{ a.dest, tmp.* });
-            tmp.* += 1;
+            if (branch_cond != null and branch_cond.? == a.dest) {
+                try w.print("    %r{d} =w csltl %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs });
+            } else {
+                try w.print("    %t{d} =w csltl %r{d}, %r{d}\n", .{ tmp.*, a.lhs, a.rhs });
+                try w.print("    %r{d} =l extsw %t{d}\n", .{ a.dest, tmp.* });
+                tmp.* += 1;
+            }
         },
         .cmp_eq => |a| {
-            try w.print("    %t{d} =w ceql %r{d}, %r{d}\n", .{ tmp.*, a.lhs, a.rhs });
-            try w.print("    %r{d} =l extsw %t{d}\n", .{ a.dest, tmp.* });
-            tmp.* += 1;
+            if (branch_cond != null and branch_cond.? == a.dest) {
+                try w.print("    %r{d} =w ceql %r{d}, %r{d}\n", .{ a.dest, a.lhs, a.rhs });
+            } else {
+                try w.print("    %t{d} =w ceql %r{d}, %r{d}\n", .{ tmp.*, a.lhs, a.rhs });
+                try w.print("    %r{d} =l extsw %t{d}\n", .{ a.dest, tmp.* });
+                tmp.* += 1;
+            }
         },
         .load => |l| try w.print("    %r{d} =l loadl $g{d}\n", .{ l.dest, l.sym }),
         .store => |s| try w.print("    storel %r{d}, $g{d}\n", .{ s.src, s.sym }),
