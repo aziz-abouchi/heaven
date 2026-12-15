@@ -189,6 +189,111 @@ pub fn splitStatements(
     }
 }
 
+
+/// Découpe une commande logique en tokens de premier niveau.
+/// Les espaces dans les parenthèses et les chaînes sont préservés.
+fn splitLogicCommand(
+    allocator: std.mem.Allocator,
+    source: []const u8,
+) ![][]const u8 {
+    var parts: std.ArrayListUnmanaged([]const u8) = .{};
+    errdefer parts.deinit(allocator);
+
+    var depth: usize = 0;
+    var start: ?usize = null;
+    var in_string = false;
+    var escaped = false;
+
+    for (source, 0..) |ch, i| {
+        if (in_string) {
+            if (escaped) {
+                escaped = false;
+            } else if (ch == '\\') {
+                escaped = true;
+            } else if (ch == '"') {
+                in_string = false;
+            }
+            continue;
+        }
+
+        if (ch == '"') {
+            if (start == null) start = i;
+            in_string = true;
+            continue;
+        }
+
+        if (ch == '(') {
+            if (start == null) start = i;
+            depth += 1;
+            continue;
+        }
+
+        if (ch == ')') {
+            if (depth == 0) return error.InvalidSyntax;
+            depth -= 1;
+            continue;
+        }
+
+        if ((ch == ' ' or ch == '\t' or ch == '\r' or ch == '\n') and depth == 0) {
+            if (start) |begin| {
+                try parts.append(allocator, source[begin..i]);
+                start = null;
+            }
+            continue;
+        }
+
+        if (start == null) start = i;
+    }
+
+    if (in_string or depth != 0) return error.InvalidSyntax;
+
+    if (start) |begin| {
+        try parts.append(allocator, source[begin..]);
+    }
+
+    return parts.toOwnedSlice(allocator);
+}
+
+/// Collecte récursivement les identifiants de trous d'un motif.
+fn collectLogicHoles(
+    store: *const Store,
+    allocator: std.mem.Allocator,
+    id: Id,
+    visited: *std.AutoHashMapUnmanaged(Id, void),
+    known_holes: *std.AutoHashMapUnmanaged(u32, void),
+    holes: *std.ArrayListUnmanaged(u32),
+) !void {
+    if (id >= store.len() or visited.contains(id)) return;
+    try visited.put(allocator, id, {});
+
+    const node = store.get(id);
+    if (node.tag == .hole) {
+        if (!known_holes.contains(node.payload)) {
+            try known_holes.put(allocator, node.payload, {});
+            try holes.append(allocator, node.payload);
+        }
+        return;
+    }
+
+    switch (node.tag) {
+        .apply => {
+            try collectLogicHoles(store, allocator, node.payload, visited, known_holes, holes);
+            for (store.applyArgs(node)) |child| {
+                try collectLogicHoles(store, allocator, child, visited, known_holes, holes);
+            }
+        },
+        .bind, .lambda, .relation => {
+            for (store.spanSliceConst(node.span_a)) |child| {
+                try collectLogicHoles(store, allocator, child, visited, known_holes, holes);
+            }
+            for (store.spanSliceConst(node.span_b)) |child| {
+                try collectLogicHoles(store, allocator, child, visited, known_holes, holes);
+            }
+        },
+        else => {},
+    }
+}
+
 pub const Heaven = struct {
     allocator: std.mem.Allocator,
     store: *Store,
@@ -1646,22 +1751,28 @@ pub const Heaven = struct {
     /// enregistre un fait dans le KB kanren. Chaque arg est une
     /// expression parseable (sym, lit, etc.).
     fn evalFact(self: *Heaven, src: []const u8) HeavenError![]u8 {
-        const trimmed = std.mem.trim(u8, src, " \t");
+        const trimmed = std.mem.trim(u8, src, " \t\r\n");
         if (trimmed.len == 0)
             return self.allocator.dupe(u8, "usage: fact name arg1 arg2 ...");
 
-        var it = std.mem.tokenizeAny(u8, trimmed, " \t");
-        const name = it.next() orelse
+        const parts = splitLogicCommand(self.allocator, trimmed) catch |err| {
+            return if (err == error.OutOfMemory) error.OutOfMemory else
+                self.allocator.dupe(u8, "✗ fact: syntaxe des arguments invalide");
+        };
+        defer self.allocator.free(parts);
+
+        if (parts.len == 0)
             return self.allocator.dupe(u8, "usage: fact name arg1 arg2 ...");
 
+        const name = parts[0];
         var args = std.ArrayListUnmanaged(Id){};
         defer args.deinit(self.allocator);
 
-        while (it.next()) |tok| {
+        for (parts[1..]) |tok| {
             const id = self.parseExpression(tok) catch |err| {
                 return std.fmt.allocPrint(
                     self.allocator,
-                    "\u{2717} fact {s}: arg '{s}' invalide: {}",
+                    "✗ fact {s}: arg '{s}' invalide: {}",
                     .{ name, tok, err },
                 );
             };
@@ -1669,65 +1780,121 @@ pub const Heaven = struct {
         }
 
         const rel = self.store.relation(name, args.items, &.{}) catch {
-            return self.allocator.dupe(u8, "\u{2717} fact: construction relation echouee");
+            return self.allocator.dupe(u8, "✗ fact: construction relation echouee");
         };
         self.kanren.assertFact(rel) catch return error.OutOfMemory;
 
         return std.fmt.allocPrint(
             self.allocator,
-            "\u{2713} fact {s} ({d} arg(s))",
+            "✓ fact {s} ({d} arg(s))",
             .{ name, args.items.len },
         );
     }
 
-    /// Etape 1 pipeline logique unifie : `query name arg1 arg2 ...`
-    /// ou `_` designe une variable de pattern. Retourne le nombre
-    /// de solutions trouvees dans le KB kanren.
+
     fn evalQuery(self: *Heaven, src: []const u8) HeavenError![]u8 {
-        const trimmed = std.mem.trim(u8, src, " \t");
+        const trimmed = std.mem.trim(u8, src, " \t\r\n");
         if (trimmed.len == 0)
             return self.allocator.dupe(u8, "usage: query name arg1 arg2 ...");
 
-        var it = std.mem.tokenizeAny(u8, trimmed, " \t");
-        const name = it.next() orelse
+        const parts = splitLogicCommand(self.allocator, trimmed) catch |err| {
+            return if (err == error.OutOfMemory) error.OutOfMemory else
+                self.allocator.dupe(u8, "✗ query: syntaxe des arguments invalide");
+        };
+        defer self.allocator.free(parts);
+
+        if (parts.len == 0)
             return self.allocator.dupe(u8, "usage: query name arg1 arg2 ...");
 
+        const name = parts[0];
         var args = std.ArrayListUnmanaged(Id){};
         defer args.deinit(self.allocator);
-        var hole_idx: u32 = 0;
 
-        while (it.next()) |tok| {
-            if (std.mem.eql(u8, tok, "_")) {
-                const h = self.store.hole(hole_idx) catch return error.OutOfMemory;
-                try args.append(self.allocator, h);
-                hole_idx += 1;
-            } else {
-                const id = self.parseExpression(tok) catch |err| {
+        for (parts[1..]) |tok| {
+            const id = if (std.mem.eql(u8, tok, "_"))
+                self.freshHole() catch return error.OutOfMemory
+            else
+                self.parseExpression(tok) catch |err| {
                     return std.fmt.allocPrint(
                         self.allocator,
-                        "\u{2717} query {s}: arg '{s}' invalide: {}",
+                        "✗ query {s}: arg '{s}' invalide: {}",
                         .{ name, tok, err },
                     );
                 };
-                try args.append(self.allocator, id);
-            }
+            try args.append(self.allocator, id);
         }
 
         const pat = self.store.relation(name, args.items, &.{}) catch {
-            return self.allocator.dupe(u8, "\u{2717} query: construction pattern echouee");
+            return self.allocator.dupe(u8, "✗ query: construction pattern echouee");
         };
         var stream = self.kanren.queryPattern(pat) catch return error.OutOfMemory;
         defer stream.deinit();
 
         if (stream.len() == 0)
-            return std.fmt.allocPrint(self.allocator, "\u{2717} query {s}: aucune solution", .{name});
+            return std.fmt.allocPrint(self.allocator, "✗ query {s}: aucune solution", .{name});
 
-        return std.fmt.allocPrint(
+        var hole_ids: std.ArrayListUnmanaged(u32) = .{};
+        defer hole_ids.deinit(self.allocator);
+        var visited: std.AutoHashMapUnmanaged(Id, void) = .{};
+        defer visited.deinit(self.allocator);
+        var known_holes: std.AutoHashMapUnmanaged(u32, void) = .{};
+        defer known_holes.deinit(self.allocator);
+
+        for (args.items) |arg_id| {
+            try collectLogicHoles(
+                self.store,
+                self.allocator,
+                arg_id,
+                &visited,
+                &known_holes,
+                &hole_ids,
+            );
+        }
+
+        var output: std.ArrayListUnmanaged(u8) = .{};
+        defer output.deinit(self.allocator);
+
+        const summary = try std.fmt.allocPrint(
             self.allocator,
-            "\u{2713} query {s}: {d} solution(s)",
+            "✓ query {s}: {d} solution(s)",
             .{ name, stream.len() },
         );
+        defer self.allocator.free(summary);
+        try output.appendSlice(self.allocator, summary);
+
+        for (stream.answers.items, 0..) |subst, solution_idx| {
+            const header = try std.fmt.allocPrint(
+                self.allocator,
+                "\n  solution {d}:",
+                .{solution_idx + 1},
+            );
+            defer self.allocator.free(header);
+            try output.appendSlice(self.allocator, header);
+
+            var has_binding = false;
+            for (hole_ids.items) |hole_id| {
+                const bound = subst.lookup(hole_id) orelse continue;
+                const resolved = subst.walk(self.store, bound);
+                const value = try self.store.formatInfix(resolved, self.allocator);
+                defer self.allocator.free(value);
+
+                const binding = try std.fmt.allocPrint(
+                    self.allocator,
+                    "{s}_{d} = {s}",
+                    .{ if (has_binding) ", " else " ", hole_id, value },
+                );
+                defer self.allocator.free(binding);
+                try output.appendSlice(self.allocator, binding);
+                has_binding = true;
+            }
+
+            if (!has_binding)
+                try output.appendSlice(self.allocator, " (aucune association)");
+        }
+
+        return output.toOwnedSlice(self.allocator);
     }
+
 
     fn evalDataDecl(self: *Heaven, src: []const u8) HeavenError![]u8 {
         // Syntaxe supportée (v0) :
@@ -5999,6 +6166,26 @@ test "logic v1 -- fact puis query trouve les faits" {
     const r3 = try heaven.eval("query human _");
     defer allocator.free(r3);
     try std.testing.expect(std.mem.indexOf(u8, r3, "2 solution") != null);
+}
+
+test "logic v1 -- fact répété ne crée pas de doublon" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const r1 = try heaven.eval("fact human socrate");
+    defer allocator.free(r1);
+
+    const r2 = try heaven.eval("fact human socrate");
+    defer allocator.free(r2);
+
+    const r3 = try heaven.eval("fact human platon");
+    defer allocator.free(r3);
+
+    const result = try heaven.eval("query human _");
+    defer allocator.free(result);
+
+    try std.testing.expect(std.mem.indexOf(u8, result, "2 solution") != null);
 }
 
 test "logic v1 -- query sans solution" {

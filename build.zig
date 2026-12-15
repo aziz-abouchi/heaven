@@ -1912,7 +1912,41 @@ pub fn build(b: *std.Build) void {
 
     const run_test_knowledge = b.addRunArtifact(test_knowledge);
 
+    const test_logic_eval = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/runtime/shell/logic_eval.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "heaven_expr", .module = heaven_expr_mod },
+        },
+    }) });
+    const run_test_logic_eval = b.addRunArtifact(test_logic_eval);
+
+    // Résolution des commandes du shell : noms et raccourcis.
+    const test_command_dispatch = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/runtime/shell/command_dispatch.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const run_test_command_dispatch = b.addRunArtifact(test_command_dispatch);
+
+    // Runtime Tree-sitter du test isolé de la logique shell.
+    if (target.query.cpu_arch != .wasm32) {
+        test_logic_eval.root_module.addCSourceFile(.{
+            .file = b.path("vendor/tree-sitter-heaven/src/parser.c"),
+            .flags = &.{"-std=c99"},
+        });
+        test_logic_eval.root_module.addIncludePath(b.path("vendor/tree-sitter-heaven/src"));
+        test_logic_eval.root_module.addIncludePath(b.path("vendor/tree-sitter/lib/include"));
+        test_logic_eval.root_module.link_libc = true;
+        if (tree_sitter_lib) |lib| test_logic_eval.linkLibrary(lib);
+    }
+
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(&run_test_logic_eval.step);
+    test_step.dependOn(&run_test_command_dispatch.step);
     const test_engine_step = b.step("test-engine", "Run engine_expr tests only");
     test_engine_step.dependOn(&b.addRunArtifact(test_engine).step);
 

@@ -1,6 +1,7 @@
 const std = @import("std");
 const Shell = @import("init.zig").Shell;
 const cmd_list = @import("commands_list.zig");
+const dispatch = @import("command_dispatch.zig");
 const eval = @import("eval.zig");
 const commands = @import("commands.zig");
 const platform = @import("platform");
@@ -304,11 +305,7 @@ fn processLine(self: *Shell, line: []const u8, history: *history_mod.History) !b
         // serait intercepté par le raccourci `f` de `:fact`, et `s x = ...`
         // par `:s` (stats). C'est la source du bug où l'équation perdait
         // son nom (le shell routait vers la commande au lieu d'evalEquation).
-        const matches_name = std.mem.eql(u8, cmd, cmd_def.name);
-        const matches_shortcut = had_colon and
-            cmd_def.shortcut != null and
-            std.mem.eql(u8, cmd, cmd_def.shortcut.?);
-        if (matches_name or matches_shortcut) {
+        if (dispatch.matches(cmd, had_colon, cmd_def)) {
             found = true;
             if (comptime std.mem.eql(u8, cmd_def.name, "exit")) {
                 platform.debug.print("[HEAVEN] Arrêt du noyau.\n", .{});

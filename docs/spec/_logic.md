@@ -113,3 +113,142 @@ D2 fermée (avec cette nuance).
 Priorité : **Propagators V1** (unification egraph + kanren + ontologies).
 Kanren et Prolog magic : **résolus** (18/18 et 8/8). Prolog V1
 (wildcard `_`) : optionnel. Pas de dépendance bloquante.
+
+
+## État actuel — Kanren Store-based (2026-12-15)
+
+Le moteur Store-based actuellement utilisé par `Heaven` est
+`src/logic/kanren_expr.zig`. Les descriptions historiques de cette
+architecture dans les sections précédentes ne constituent pas une
+description complète de son implémentation actuelle.
+
+### Représentation et unification
+
+- Les termes sont des `expr.Id` du `Store` partagé.
+- Les variables logiques sont représentées par des nœuds `.hole`
+  identifiés par leur indice (`payload`).
+- `Subst` associe les indices de trous à des `Id`.
+- `walk` suit les substitutions de manière itérative et se protège
+  contre les cycles accidentels.
+- L'unification prend en charge les tags `.sym`, `.lit`, `.apply`,
+  `.bind` et `.relation`.
+- Les relations comparent leur tête ainsi que leurs deux côtés
+  (`span_a` et `span_b`).
+- Les applications comparent la fonction et les arguments.
+- Les binders comparent leur nom et leurs enfants structurels.
+- Les lambdas et les autres tags ne disposent pas encore d'une
+  sémantique d'unification dédiée.
+
+### Garanties
+
+`unify` travaille sur une copie de la substitution. La substitution
+originale n'est remplacée qu'en cas de succès : un échec structurel
+ne laisse donc pas de bindings partiels.
+
+L'occurs-check empêche de lier directement ou indirectement un trou
+à un terme qui le contient. La détection parcourt les structures
+prises en charge et utilise un ensemble de nœuds visités.
+
+### Requêtes et résultats
+
+Le shell accepte :
+
+    fact human socrate
+    fact human platon
+    query human _
+
+Chaque `_` crée un trou frais dans le `HoleState` partagé par
+l'instance de `Heaven`. Les identifiants sont donc uniques au cours
+de la vie de cette instance et ne sont pas remis à zéro à chaque
+requête. Le résultat shell expose les substitutions de chaque
+solution, par exemple :
+
+    ✓ query human: 2 solution(s)
+      solution 1: _0 = socrate
+      solution 2: _0 = platon
+
+Les requêtes sans trou affichent une solution sans association.
+
+L'expression Heaven `(query ...)` conserve son contrat historique :
+elle retourne un entier représentant le nombre de solutions.
+Le bridge expression ne retourne pas encore les substitutions.
+
+### Limites actuelles
+
+Ce moteur est un moteur de faits et de correspondance structurelle,
+pas encore un miniKanren complet :
+
+- pas de règles ni de résolution récursive de buts ;
+- pas de flux paresseux ni de recherche équitable ;
+- pas de propagation de contraintes ;
+- pas de sémantique dédiée aux lambdas et aux evars ;
+- pas de variables nommées partageant explicitement une identité
+  dans la syntaxe shell : chaque `_` est indépendant ;
+- le parcours des termes et l'occurs-check sont récursifs.
+
+Le Prolog historique (`runtime/prolog.zig`) et le Kanren Term-based
+restent des moteurs distincts. Aucune fusion ni équivalence de
+capacités n'est présumée.
+
+
+## Contrat de dispatch du shell (2026-12-15)
+
+Le registre des commandes est défini dans
+`src/runtime/shell/commands_list.zig`. Le prédicat de correspondance est isolé dans
+`src/runtime/shell/command_dispatch.zig` et utilisé par la boucle
+de dispatch de `processLine` (`src/runtime/shell/run.zig`).
+
+### Règles de résolution
+
+- Le nom complet d'une commande est reconnu avec ou sans préfixe `:`.
+- Un raccourci n'est reconnu qu'avec le préfixe `:`.
+- Une équation de premier niveau (`f x = ...`, par exemple) n'est
+  jamais interceptée par le registre des commandes.
+- Un appel à une fonction Heaven connue conserve la priorité sur
+  le dispatch natif lorsqu'il n'est pas préfixé par `:`.
+- La résolution retourne la définition du registre ; l'exécution
+  du handler reste dans `processLine`.
+
+### Cas couverts
+
+Les tests unitaires de `command_dispatch.zig`, intégrés à
+`zig build test`, vérifient directement le prédicat de correspondance :
+
+| Nom | Préfixe `:` | Résultat |
+| --- | --- | --- |
+| `fact` | non | `exprFact` |
+| `query` | non | `exprQuery` |
+| `fact` | oui | `exprFact` |
+| `f` | oui | `exprFact` |
+| `f` | non | aucune correspondance |
+
+La priorité des équations et des appels aux fonctions Heaven connues
+est assurée séparément par les gardes de `processLine`. Elle n'est
+pas testée par le module isolé `command_dispatch.zig`.
+
+La séparation entre correspondance et exécution permet de tester
+le registre sans initialiser le runtime complet du shell.
+
+
+### Déduplication des faits
+
+La base de faits de Kanren applique une insertion idempotente pour les faits
+ground structurellement identiques.
+
+- `Kanren.assertFact` compare le nouveau fait aux faits déjà enregistrés par
+  unification structurelle.
+- Un fait est considéré comme doublon si l'unification réussit sans produire
+  de substitution.
+- Une collision de hash ne peut donc pas provoquer une suppression erronée :
+  la décision repose sur l'unification, pas sur le hash ni sur l'identité des
+  identifiants de nœuds.
+- Les faits distincts restent conservés et interrogeables.
+- Les faits contenant des trous qui nécessitent une substitution ne sont pas
+  assimilés à des doublons.
+
+Cette règle garantit qu'insérer plusieurs fois un même fait ground ne
+multiplie pas les réponses d'une requête.
+
+Test de non-régression : insertion de `human(socrate)`, de
+`human(platon)`, puis une seconde fois de `human(socrate)` ; la requête
+`human(_)` retourne exactement deux solutions.

@@ -4,6 +4,7 @@ const platform = @import("platform");
 const commands = @import("commands.zig");
 const commands_list = @import("commands_list.zig");
 const Heaven = @import("heaven_expr").Heaven;
+const logic_eval = @import("logic_eval.zig");
 
 pub fn bridgeTheoremToProofEnv(self: *Shell, name: []const u8, stmt: []const u8) void {
     platform.dbg("DEBUG: bridging theorem name='{s}'\n", .{name});
@@ -74,8 +75,9 @@ pub fn exprSimplify(self: *Shell, input: []const u8) void {
     platform.debug.print("{s}\n", .{result});
 }
 
+
 pub fn exprFact(self: *Shell, input: []const u8) void {
-    const result = self.heaven.eval(input) catch return;
+    const result = logic_eval.evalPrefixed(self.allocator, self.heaven, "fact", input) catch return;
     defer self.allocator.free(result);
 
     platform.debug.print("\xe2\x86\x92 {s}\n", .{result});
@@ -89,7 +91,7 @@ pub fn exprRule(self: *Shell, input: []const u8) void {
 }
 
 pub fn exprQuery(self: *Shell, input: []const u8) void {
-    const result = self.heaven.eval(input) catch return;
+    const result = logic_eval.evalPrefixed(self.allocator, self.heaven, "query", input) catch return;
     defer self.allocator.free(result);
 
     platform.debug.print("\xe2\x86\x92 {s}\n", .{result});
