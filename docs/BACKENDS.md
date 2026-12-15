@@ -191,3 +191,20 @@ Validation :
 
 Cette extension ne couvre ni les définitions à arités mixtes ni toutes les
 formes de motifs et de gardes.
+
+
+## Correctif QBE 1.2 — 2026-12-15
+
+Le backend QBE vendored reçoit un correctif local dans
+`patches/qbe-1.2-phi-transfers.patch`. Il matérialise les opérandes
+des instructions phi sur chaque arête entrante avant les transferts
+des variables vivantes. Sans ces copies, certains programmes produisaient
+des résultats incorrects après allocation des registres.
+
+`build.sh` applique le patch avec `--fuzz=0`, reconstruit QBE proprement
+et exécute une régression SSA minimale dont le résultat attendu est `3`.
+
+Validation différentielle : les 10 fixtures précédemment défaillantes
+passent désormais sur QBE, MIR et WASM, sans échec de l'interpréteur AST.
+Le patch reste séparé des sources amont et peut être vérifié ou retiré
+indépendamment.

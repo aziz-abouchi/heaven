@@ -214,6 +214,66 @@ if [ ! -x "$QBE_DIR/qbe" ]; then
     (cd "$QBE_DIR" && make)
 fi
 
+
+# Correctif local versionne : les transferts phi etaient absents de
+# rega.c dans la distribution QBE 1.2 utilisee par Heaven.
+QBE_PHI_PATCH="$ROOT_DIR/patches/qbe-1.2-phi-transfers.patch"
+
+if ! grep -Fq '/* Heaven: materialize phi operands on this predecessor edge. */' "$QBE_DIR/rega.c"; then
+    echo "[FORGE] Application du correctif QBE phi..."
+    patch --fuzz=0 --dry-run -p1 -d "$QBE_DIR" < "$QBE_PHI_PATCH"
+    patch --fuzz=0 -p1 -d "$QBE_DIR" < "$QBE_PHI_PATCH"
+else
+    echo "[FORGE] Correctif QBE phi deja present."
+fi
+
+if ! grep -Fq '/* Heaven: materialize phi operands on this predecessor edge. */' "$QBE_DIR/rega.c"; then
+    echo "[FORGE] ERROR: correctif phi absent apres application." >&2
+    exit 1
+fi
+
+# Le Makefile QBE ne suit pas les dependances .c -> .o :
+# reconstruction complete obligatoire.
+echo "[FORGE] Reconstruction propre de QBE..."
+(cd "$QBE_DIR" && make clean && make)
+
+# Regression minimale : les deux branches alimentent le meme phi.
+cat > /tmp/qbe_phi_smoke.ssa <<'PHI'
+function w $f(w %x) {
+@ifstmt
+    jnz %x, @ift, @iff
+@ift
+    jmp @retstmt
+@iff
+    jmp @retstmt
+@retstmt
+    %y =w phi @ift 1, @iff 2
+    ret %y
+}
+
+export function w $main() {
+@start
+    %a =w call $f(w 1)
+    %b =w call $f(w 0)
+    %r =w add %a, %b
+    ret %r
+}
+PHI
+
+"$QBE_DIR/qbe" -o /tmp/qbe_phi_smoke.s /tmp/qbe_phi_smoke.ssa
+cc /tmp/qbe_phi_smoke.s -o /tmp/qbe_phi_smoke
+
+set +e
+/tmp/qbe_phi_smoke
+QBE_PHI_STATUS=$?
+set -e
+
+if [ "$QBE_PHI_STATUS" -ne 3 ]; then
+    echo "[FORGE] ERROR: regression phi attendait 3, obtenu $QBE_PHI_STATUS." >&2
+    exit 1
+fi
+echo "[FORGE] QBE phi regression OK (3)."
+
 # Smoke test local : qbe → asm → cc → run. `export function` est
 # requis pour l'export (sinon symbole local → link error).
 cat > /tmp/qbe_smoke.ssa <<'SMOKE'

@@ -1,0 +1,30 @@
+--- a/rega.c
++++ b/rega.c
+@@ -658,10 +658,27 @@
+ 					fprintf(stderr, " -> ");
+ 					printref(pm[z].dst, fn, stderr);
+ 					fprintf(stderr, "\n");
+ 				}
+ 			}
++			/* Heaven: materialize phi operands on this predecessor edge. */
++			for (p=s->phi; p; p=p->link) {
++				dst = p->to;
++				assert(rtype(dst)==RSlot || rtype(dst)==RTmp);
++				if (rtype(dst) == RTmp) {
++					r = rfind(&beg[s->id], dst.val);
++					if (r == -1)
++						continue;
++					dst = TMP(r);
++				}
++				for (u=0; p->blk[u]!=b; u++)
++					assert(u+1 < p->narg);
++				src = p->arg[u];
++				if (rtype(src) == RTmp)
++					src = rref(&end[b->id], src.val);
++				pmadd(src, dst, p->cls);
++			}
+ 			int nphi = npm;
+ 			for (t=Tmp0; bsiter(s->in, &t); t++) {
+ 				src = rref(&end[b->id], t);
+ 				dst = rref(&beg[s->id], t);
+ 				pmadd(src, dst, tmp[t].cls);
