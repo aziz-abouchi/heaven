@@ -1961,7 +1961,9 @@ pub const Heaven = struct {
                     gop.value_ptr.* = .{ .clauses = undefined, .num_clauses = 0 };
                 }
                 gop.value_ptr.ctor_arity = arity;
-                if (!gop.found_existing) gop.value_ptr.ctor_tag = my_ctor_tag;
+                // Mode non strict : une redeclaration remplace le tag du nom nu et de l'alias qualifie.
+                // La branche stricte conserve le premier tag (test dedie).
+                gop.value_ptr.ctor_tag = my_ctor_tag;
 
                 // Aliaser aussi sous `M.Ctor` si on est dans un module.
                 // Sans ca, `import "..." as M` puis `M.Ctor` echoue en
@@ -1981,7 +1983,7 @@ pub const Heaven = struct {
                         qgop.value_ptr.* = .{ .clauses = undefined, .num_clauses = 0 };
                     }
                     qgop.value_ptr.ctor_arity = arity;
-                    if (!qgop.found_existing) qgop.value_ptr.ctor_tag = my_ctor_tag;
+                    qgop.value_ptr.ctor_tag = my_ctor_tag;
                 }
             }
 
@@ -2049,11 +2051,72 @@ pub const Heaven = struct {
                 if (c.arity > 0) nary +|= 1;
             }
             for (ctors.items) |c| {
-                if (self.engine.fns.getPtr(c.name)) |fdp| fdp.ctor_data_nary = nary;
+                const heap_tagless = std.mem.eql(u8, type_name, "List") and
+                    std.mem.eql(u8, c.name, "cons");
+                if (self.engine.fns.getPtr(c.name)) |fdp| {
+                    fdp.ctor_data_nary = nary;
+                    fdp.ctor_heap_tagless = heap_tagless;
+                }
                 if (self.current_module) |m| {
                     const q = try std.fmt.allocPrint(self.allocator, "{s}.{s}", .{ m, c.name });
                     defer self.allocator.free(q);
-                    if (self.engine.fns.getPtr(q)) |fdp| fdp.ctor_data_nary = nary;
+                    if (self.engine.fns.getPtr(q)) |fdp| {
+                        fdp.ctor_data_nary = nary;
+                        fdp.ctor_heap_tagless = heap_tagless;
+                    }
+                }
+            }
+        }
+
+
+        // En mode non strict, conserver les métadonnées courtes historiques
+        // ET publier une copie qualifiée pour éviter les collisions inter-modules.
+        const in_strict_module = self.strict_modules and self.current_module != null;
+        if (!in_strict_module) {
+            if (self.current_module) |module| {
+                for (ctors.items) |c| {
+                    const qualified = try std.fmt.allocPrint(
+                        self.allocator, "{s}.{s}", .{ module, c.name },
+                    );
+                    defer self.allocator.free(qualified);
+
+                    // Arity
+                    {
+                        const k = try self.allocator.dupe(u8, qualified);
+                        const g = try self.ctor_arities.getOrPut(self.allocator, k);
+                        if (g.found_existing) self.allocator.free(k);
+                        g.value_ptr.* = c.arity;
+                    }
+
+                    // Parent
+                    {
+                        const k = try self.allocator.dupe(u8, qualified);
+                        const v = try self.allocator.dupe(u8, type_name);
+                        const g = try self.ctor_parents.getOrPut(self.allocator, k);
+                        if (g.found_existing) {
+                            self.allocator.free(k);
+                            self.allocator.free(@constCast(g.value_ptr.*));
+                        }
+                        g.value_ptr.* = v;
+                    }
+
+                    // Résultat des types paramétrés
+                    if (params.items.len >= 1) {
+                        const result_str = if (c.arity == 0)
+                            try std.fmt.allocPrint(self.allocator, "{s} zero", .{type_name})
+                        else
+                            try std.fmt.allocPrint(self.allocator, "{s} (succ _)", .{type_name});
+                        const k = try self.allocator.dupe(u8, qualified);
+                        const g = try self.ctor_results.getOrPut(self.allocator, k);
+                        if (g.found_existing) {
+                            self.allocator.free(k);
+                            self.allocator.free(@constCast(g.value_ptr.*));
+                        }
+                        g.value_ptr.* = result_str;
+                    } else if (self.ctor_results.fetchRemove(qualified)) |kv| {
+                        self.allocator.free(kv.key);
+                        self.allocator.free(@constCast(kv.value));
+                    }
                 }
             }
         }
@@ -2075,6 +2138,54 @@ pub const Heaven = struct {
 
     const CtorKind = enum { base, step, unparam };
     const DomainKind = enum { base, step, any, unparam };
+
+    /// Qualifie récursivement les constructeurs dans un motif de clause.
+    /// Les variables ordinaires et les expressions hors motifs restent intactes.
+    fn qualifyCtorPattern(self: *Heaven, id: Id) HeavenError!Id {
+        const node = self.store.get(id);
+        switch (node.tag) {
+            .sym => {
+                const name = self.store.interner.resolve(node.payload);
+                const module = self.current_module orelse return id;
+                const qualified = if (std.mem.indexOfScalar(u8, name, '.') == null)
+                    try std.fmt.allocPrint(self.allocator, "{s}.{s}", .{ module, name })
+                else
+                    try self.allocator.dupe(u8, name);
+                defer self.allocator.free(qualified);
+
+
+                // Ne jamais transformer une variable en nom de module.
+                if (!self.ctor_arities.contains(qualified)) return id;
+                if (std.mem.eql(u8, name, qualified)) return id;
+
+                return try self.store.sym(qualified);
+            },
+            .apply => {
+                // Copier le span avant toute opération susceptible de réallouer le pool.
+                var saved = try self.store.dupSpan(node.span_a);
+                defer saved.deinit(self.allocator);
+
+                // Convention Store.apply : [fonction, argument0, ...].
+                if (saved.items.len == 0) return id;
+
+                const new_func = try self.qualifyCtorPattern(saved.items[0]);
+                var args = std.ArrayListUnmanaged(Id){};
+                defer args.deinit(self.allocator);
+
+                var changed = new_func != saved.items[0];
+
+                for (saved.items[1..]) |arg| {
+                    const new_arg = try self.qualifyCtorPattern(arg);
+                    try args.append(self.allocator, new_arg);
+                    if (new_arg != arg) changed = true;
+                }
+
+                if (!changed) return id;
+                return try self.store.apply(new_func, args.items);
+            },
+            else => return id,
+        }
+    }
 
     /// Résout un nom de constructeur pour consulter ses métadonnées.
     /// En module strict, un nom court appartient au module courant ;
@@ -2470,7 +2581,7 @@ pub const Heaven = struct {
                 "raw_syscall",     "raw_syscall6",
                 "string_ptr",      "string_length",
                 "string_concat",   "int_to_string",
-                "str_eq",
+                "str_eq",          "int_eq",
                 "peek_byte",       "poke_byte",
                 "peek_int64",      "poke_int64",
                 "memset",          "raw_alloc",
@@ -2503,7 +2614,40 @@ pub const Heaven = struct {
                     tok = inner;
                 }
             }
-            const id = try self.parseExpression(tok);
+            const parsed = try self.parseExpression(tok);
+            if (platform.getenv("HEAVEN_DEBUG") != null) {
+                const pn = self.store.get(parsed);
+                platform.dbg("[PATTERN] {s} -> {s}\\n", .{tok, @tagName(pn.tag)});
+            }
+            if (platform.getenv("HEAVEN_DEBUG") != null) {
+                const pn = self.store.get(parsed);
+                platform.dbg("[PATTERN-PARSE] tok=<{s}> id={d} tag={s}\\n",
+                    .{ tok, parsed, @tagName(pn.tag) });
+                if (pn.tag == .apply) {
+                    const fnn = self.store.get(pn.payload);
+                    if (fnn.tag == .sym) {
+                        platform.dbg("[PATTERN-PARSE] func=<{s}>\\n",
+                            .{self.store.interner.resolve(fnn.payload)});
+                    }
+                } else if (pn.tag == .sym) {
+                    platform.dbg("[PATTERN-PARSE] sym=<{s}>\\n",
+                        .{self.store.interner.resolve(pn.payload)});
+                }
+            }
+            
+if (platform.getenv("HEAVEN_DEBUG") != null) {
+    const pn = self.store.get(parsed);
+    platform.dbg("[PATTERN-PARSE] tok=<{s}> id={d} tag={s}\n",
+        .{ tok, parsed, @tagName(pn.tag) });
+    if (pn.tag == .apply) {
+        const fnn = self.store.get(pn.payload);
+        if (fnn.tag == .sym) {
+            platform.dbg("[PATTERN-PARSE] func=<{s}>\n",
+                .{self.store.interner.resolve(fnn.payload)});
+        }
+    }
+}
+const id = try self.qualifyCtorPattern(parsed);
             try patterns.append(self.allocator, id);
         }
 

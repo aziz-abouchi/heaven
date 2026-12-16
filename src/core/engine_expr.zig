@@ -148,6 +148,8 @@ pub const FunctionDef = struct {
     /// (0 = inconnu). Le MIR ne filtre `cons`/`pair` (disposition sans tag) que si ce
     /// nombre vaut 1 : sinon un autre constructeur n-aire, lui tagge, serait confondu.
     ctor_data_nary: u8 = 0,
+    /// Representation heap sans mot de tag (ex. List.cons).
+    ctor_heap_tagless: bool = false,
 
     pub const AddClauseError = error{
         TooManyClauses,
@@ -1407,7 +1409,7 @@ return try evalMagic(store, env, engine, op_name, args, depth);
 }
 
 pub fn isMagicSymbol(name: []const u8) bool {
-    const magics = .{ "+", "-", "*", "/", "%", "&", "|", "!", "=", "!=", "<", ">", "<=", ">=", ">>>", "if", "seq", "block", "tuple", "add", "sub", "mul", "div", "mod", "and", "or", "eq", "neq", "lt", "gt", "le", "ge", "raw_syscall", "raw_syscall6", "delay", "force", "string_ptr", "raw_alloc", "raw_free", "target_os", "let", "peek_byte", "poke_byte", "memset", "string_length", "string_concat", "int_to_string", "str_eq", "handle_rec", "__handle_rec_k", "add_task", "schedule", "yield", "task_state", "mpst_trace", "peek_int64", "poke_int64", "string_of_bytes", "string_find_byte", "string_find_bytes", "@budget_left", "@class_count", "@instance_count", "@resolve_instance", "@dispatch_instance", "band", "bor", "shl", "shr", "unit", "Unit", "@prompt_depth", "@prompt_current", "@prompt", "@throw", "@net_listen", "@net_accept", "@net_read", "@net_write", "@net_close", "@net_socket", "@net_connect", "@net_socket_udp", "@net_sendto", "@net_recvfrom", "@net_set_timeout", "@net_http_respond", "@fs_read", "@egraph_snapshot", "cap_acquire", "@go", "@store_node_count", "@store_node_tag", "@store_node_payload", "@store_node_aux", "@store_interner_resolve", "@char_string", "@arm_preempt", "@disarm_preempt", "@set_fuel", "@exiting", "@clear_thunks", "@store_stats", "@spawn", "@broadcast", "@runtime_stats", "@process_count", "@process_mem", "@sleep_ms", "@tls_connect", "@tls_read", "@tls_write", "@tls_close", "@hole", "@is_hole", "@assert_no_hole", "integrate", "solve", "expand" };
+    const magics = .{ "+", "-", "*", "/", "%", "&", "|", "!", "=", "!=", "<", ">", "<=", ">=", ">>>", "if", "seq", "block", "tuple", "add", "sub", "mul", "div", "mod", "and", "or", "eq", "neq", "lt", "gt", "le", "ge", "raw_syscall", "raw_syscall6", "delay", "force", "string_ptr", "raw_alloc", "raw_free", "target_os", "let", "peek_byte", "poke_byte", "memset", "string_length", "string_concat", "int_to_string", "str_eq", "int_eq", "handle_rec", "__handle_rec_k", "add_task", "schedule", "yield", "task_state", "mpst_trace", "peek_int64", "poke_int64", "string_of_bytes", "string_find_byte", "string_find_bytes", "@budget_left", "@class_count", "@instance_count", "@resolve_instance", "@dispatch_instance", "band", "bor", "shl", "shr", "unit", "Unit", "@prompt_depth", "@prompt_current", "@prompt", "@throw", "@net_listen", "@net_accept", "@net_read", "@net_write", "@net_close", "@net_socket", "@net_connect", "@net_socket_udp", "@net_sendto", "@net_recvfrom", "@net_set_timeout", "@net_http_respond", "@fs_read", "@egraph_snapshot", "cap_acquire", "@go", "@store_node_count", "@store_node_tag", "@store_node_payload", "@store_node_aux", "@store_interner_resolve", "@char_string", "@arm_preempt", "@disarm_preempt", "@set_fuel", "@exiting", "@clear_thunks", "@store_stats", "@spawn", "@broadcast", "@runtime_stats", "@process_count", "@process_mem", "@sleep_ms", "@tls_connect", "@tls_read", "@tls_write", "@tls_close", "@hole", "@is_hole", "@assert_no_hole", "integrate", "solve", "expand" };
     inline for (magics) |m| {
         if (std.mem.eql(u8, name, m)) return true;
     }
@@ -2433,6 +2435,21 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const bl = store.lits.items[bn.aux];
         if (al != .str or bl != .str) return error.TypeError;
         return try store.lit(.{ .boolean = std.mem.eql(u8, store.interner.resolve(al.str), store.interner.resolve(bl.str)) });
+    }
+    // int_eq a b : egalite de deux ENTIERS. Le programmeur garantit le type : le MIR peut alors
+    // compiler une comparaison de registres sans deviner (cf. `==` entre valeurs de type inconnu,
+    // refuse en natif). Deux chaines ou deux valeurs du tas sont une erreur de type : utiliser str_eq.
+    if (std.mem.eql(u8, op, "int_eq")) {
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const av = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const bv = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const an = store.get(av);
+        const bn = store.get(bv);
+        if (an.tag != .lit or bn.tag != .lit) return error.TypeError;
+        const al = store.lits.items[an.aux];
+        const bl = store.lits.items[bn.aux];
+        if (al != .int or bl != .int) return error.TypeError;
+        return try store.lit(.{ .boolean = al.int == bl.int });
     }
     if (std.mem.eql(u8, op, "int_to_string")) {
         if (args_snap.len != 1) return error.ArityMismatch;

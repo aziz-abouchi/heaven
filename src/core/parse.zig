@@ -286,7 +286,10 @@ pub const Parser = struct {
                 var start: usize = 0;
                 var in_string_b: bool = false;
                 for (args_str, 0..) |ch, i| {
-                    if (ch == '"') { in_string_b = !in_string_b; continue; }
+                    if (ch == '"') {
+                        in_string_b = !in_string_b;
+                        continue;
+                    }
                     if (in_string_b) continue;
                     switch (ch) {
                         '(' => d += 1,
@@ -322,7 +325,7 @@ pub const Parser = struct {
         if (trimmed[0] == '(' and trimmed[trimmed.len - 1] == ')') {
             const inner = std.mem.trim(u8, trimmed[1 .. trimmed.len - 1], " ");
             if (inner.len == 0) return self.store.unitLit();
-            
+
             // Conversion spéciale : (let x = value body) → (let x value body)
             if (std.mem.startsWith(u8, inner, "let ")) {
                 const after_let = inner[4..];
@@ -333,16 +336,20 @@ pub const Parser = struct {
                         const after_eq = std.mem.trim(u8, after_let[eq_pos + 1 ..], " ");
                         const needs_wrap = after_eq.len > 0 and after_eq[0] != '(' and std.mem.indexOfScalar(u8, after_eq, ' ') != null;
                         const converted = if (needs_wrap)
-                            std.fmt.allocPrint(self.allocator, "(let {s} ({s}))", .{ before_eq, after_eq }) catch { return self.store.sym(trimmed); }
+                            std.fmt.allocPrint(self.allocator, "(let {s} ({s}))", .{ before_eq, after_eq }) catch {
+                                return self.store.sym(trimmed);
+                            }
                         else
-                            std.fmt.allocPrint(self.allocator, "(let {s} {s})", .{ before_eq, after_eq }) catch { return self.store.sym(trimmed); };
+                            std.fmt.allocPrint(self.allocator, "(let {s} {s})", .{ before_eq, after_eq }) catch {
+                                return self.store.sym(trimmed);
+                            };
                         defer self.allocator.free(converted);
                         // Re-parser avec la string convertie
                         return self.parseSExpr(converted);
                     }
                 }
             }
-            
+
             // Conversion spéciale : (letrec x = value body) → (letrec x value body)
             if (std.mem.startsWith(u8, inner, "letrec ")) {
                 const after_letrec = inner[7..];
@@ -353,16 +360,20 @@ pub const Parser = struct {
                         const after_eq = std.mem.trim(u8, after_letrec[eq_pos + 1 ..], " ");
                         const needs_wrap = after_eq.len > 0 and after_eq[0] != '(' and std.mem.indexOfScalar(u8, after_eq, ' ') != null;
                         const converted = if (needs_wrap)
-                            std.fmt.allocPrint(self.allocator, "(letrec {s} ({s}))", .{ before_eq, after_eq }) catch { return self.store.sym(trimmed); }
+                            std.fmt.allocPrint(self.allocator, "(letrec {s} ({s}))", .{ before_eq, after_eq }) catch {
+                                return self.store.sym(trimmed);
+                            }
                         else
-                            std.fmt.allocPrint(self.allocator, "(letrec {s} {s})", .{ before_eq, after_eq }) catch { return self.store.sym(trimmed); };
+                            std.fmt.allocPrint(self.allocator, "(letrec {s} {s})", .{ before_eq, after_eq }) catch {
+                                return self.store.sym(trimmed);
+                            };
                         defer self.allocator.free(converted);
                         // Re-parser avec la string convertie
                         return self.parseSExpr(converted);
                     }
                 }
             }
-            
+
             var parts: [16][]const u8 = undefined;
             var num_parts: usize = 0;
             var depth: i32 = 0;
@@ -370,7 +381,10 @@ pub const Parser = struct {
             var in_string: bool = false;
             for (inner, 0..) |ch, i| {
                 // G.30 fix : ne pas spliter à l'intérieur d'une string
-                if (ch == '"') { in_string = !in_string; continue; }
+                if (ch == '"') {
+                    in_string = !in_string;
+                    continue;
+                }
                 if (in_string) continue;
                 switch (ch) {
                     '(' => depth += 1,
@@ -443,13 +457,13 @@ pub const Parser = struct {
                         break;
                     }
                 }
-                
+
                 if (eq_idx) |eq| {
                     // Syntaxe avec = : (letrec x = value body)
                     if (eq >= 2 and eq + 1 < num_parts) {
                         const name_sym = try self.store.interner.intern(parts[1]);
                         const val_id = try self.parseSExpr(parts[eq + 1]);
-                        
+
                         if (eq + 2 < num_parts) {
                             // Reconcatener les parts restantes pour le body
                             var body_parts = std.ArrayListUnmanaged(u8){};
@@ -500,7 +514,7 @@ pub const Parser = struct {
                 // Support deux syntaxes :
                 // 1. (let x = value body) - syntaxe avec =
                 // 2. (let x value body) - syntaxe sans =
-                
+
                 // Chercher le = dans les parts
                 var eq_idx: ?usize = null;
                 var i: usize = 1;
@@ -510,13 +524,13 @@ pub const Parser = struct {
                         break;
                     }
                 }
-                
+
                 if (eq_idx) |eq| {
                     // Syntaxe avec = : (let x = value body)
                     if (eq >= 2 and eq + 1 < num_parts) {
                         const sym = try self.store.interner.intern(parts[1]);
                         const val_id = try self.parseSExpr(parts[eq + 1]);
-                        
+
                         // Parser le body s'il existe
                         if (eq + 2 < num_parts) {
                             // Reconcatener les parts restantes pour le body
@@ -612,11 +626,11 @@ pub const Parser = struct {
                 // Vérifier si c'est une fonction enregistrée OU un constructeur connu
                 const is_registered = self.engine.fns.getEntry(func_name) != null;
                 const known_constructors = [_][]const u8{
-                    "cons", "nil",           // List
-                    "pair",                  // Pair
-                    "some", "none",          // Option
-                    "ok", "err",             // Result
-                    "zero", "succ",          // Nat
+                    "cons", "nil", // List
+                    "pair", // Pair
+                    "some", "none", // Option
+                    "ok", "err", // Result
+                    "zero", "succ", // Nat
                 };
                 var is_constructor = false;
                 for (known_constructors) |ctor| {
@@ -625,14 +639,20 @@ pub const Parser = struct {
                         break;
                     }
                 }
-                if (is_registered or is_constructor) {
+                const is_multi_arg_form =
+                    std.mem.eql(u8, func_name, "seq") or
+                    std.mem.eql(u8, func_name, "block");
+                if (is_registered or is_constructor or is_multi_arg_form) {
                     var arg_ids: std.ArrayListUnmanaged(Id) = .{};
                     defer arg_ids.deinit(self.allocator);
                     var depth: i32 = 0;
                     var start: usize = 0;
                     var in_string_c: bool = false;
                     for (arg_str, 0..) |ch, i| {
-                        if (ch == '"') { in_string_c = !in_string_c; continue; }
+                        if (ch == '"') {
+                            in_string_c = !in_string_c;
+                            continue;
+                        }
                         if (in_string_c) continue;
                         switch (ch) {
                             '(' => depth += 1,
@@ -667,7 +687,7 @@ pub const Parser = struct {
         return self.store.sym(trimmed);
     }
 
-    pub fn parseLambda(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{NotALambda, StoreCapacityExceeded})!Id {
+    pub fn parseLambda(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{ NotALambda, StoreCapacityExceeded })!Id {
         var work = std.mem.trim(u8, input, " \t");
         if (work.len == 0) return error.NotALambda;
         const is_backslash = work[0] == '\\';
@@ -697,7 +717,7 @@ pub const Parser = struct {
                 }
             }
             if (!found) delim_pos = trimmed_prefix.len;
-            
+
             param_str = std.mem.trim(u8, trimmed_prefix[0..delim_pos], " \t");
             var body_start = delim_pos;
             if (body_start < trimmed_prefix.len and (trimmed_prefix[body_start] == '-' or trimmed_prefix[body_start] == '=')) {
@@ -721,7 +741,7 @@ pub const Parser = struct {
         return self.store.lambdaNative(&.{param_str}, body_id);
     }
 
-    pub fn parseLetExpr(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{NotALambda, StoreCapacityExceeded})!Id {
+    pub fn parseLetExpr(self: *Parser, input: []const u8) (std.mem.Allocator.Error || error{ NotALambda, StoreCapacityExceeded })!Id {
         var work = input;
         if (std.mem.startsWith(u8, work, "let ")) work = std.mem.trimLeft(u8, work[4..], " \t");
         if (std.mem.indexOf(u8, work, " in ")) |pos| {
@@ -804,5 +824,4 @@ pub const Parser = struct {
         }
         return buf.toOwnedSlice(self.allocator);
     }
-
 };
