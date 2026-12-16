@@ -1,0 +1,17 @@
+import "core/std/free.hvn" as Free
+import "core/std/list.hvn" as List
+
+-- Construire Free avant Expr (qui reutilise Add et Mul).
+free_program = (Free.Push 3 (Free.Push 4 (Free.Add (Free.Pure 0))))
+
+data Expr = Num Int | Add Expr Expr | Mul Expr Expr | Neg Expr
+
+eval_expr (Num n) = n
+eval_expr (Add a b) = (eval_expr a) + (eval_expr b)
+eval_expr (Mul a b) = (eval_expr a) * (eval_expr b)
+eval_expr (Neg e) = 0 - (eval_expr e)
+
+-- Note: ce test evite `((eval_expr ...) * 100 + ...)` car le parseur
+-- root-infix ne gere pas l'infixe a l'interieur d'un groupe parenthese.
+-- La partie List.cons qualifiee est couverte par test 75.
+(seq (Free.run_stack free_program) (eval_expr (Add (Mul (Num 6) (Num 7)) (Neg (Num 2)))))

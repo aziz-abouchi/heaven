@@ -18,7 +18,8 @@ if [ "${SKIP_QBE:-auto}" = "auto" ]; then
 fi
 
 # Liste explicite des cas WASM volontairement exclus.
-WASM_UNSUPPORTED=""
+# 73-stdio-output : appels systeme write (raw_syscall6), pas de cible WASM.
+WASM_UNSUPPORTED="73-stdio-output"
 
 shopt -s nullglob
 all_files=(tests/diff/*.hvn)
@@ -100,7 +101,10 @@ for f in "${selected_files[@]}"; do
     fi
 
     # Backend WASM.
-    if ! command -v wasmtime >/dev/null 2>&1; then
+    if case " $WASM_UNSUPPORTED " in *" $n "*) true;; *) false;; esac; then
+        echo "  SKIP wasm: $n declare non supporte"
+        WASM_SKIP=$((WASM_SKIP+1))
+    elif ! command -v wasmtime >/dev/null 2>&1; then
         if [ "${REQUIRE_WASM:-0}" = "1" ]; then
             echo "  FAIL wasm: wasmtime requis mais absent"
             WASM_FAIL=$((WASM_FAIL+1))
@@ -114,9 +118,6 @@ for f in "${selected_files[@]}"; do
         if [ "$wasm_compile_rc" -ne 0 ] || [ ! -f "/tmp/$n.wat" ]; then
             echo "  FAIL wasm: compilation echouee (exit=$wasm_compile_rc)"
             WASM_FAIL=$((WASM_FAIL+1))
-        elif case " $WASM_UNSUPPORTED " in *" $n "*) true;; *) false;; esac; then
-            echo "  SKIP wasm: $n declare non supporte"
-            WASM_SKIP=$((WASM_SKIP+1))
         else
             c_raw=$(timeout 5 wasmtime --invoke main "/tmp/$n.wat" 2>/dev/null)
             wasm_rc=$?

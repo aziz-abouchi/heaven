@@ -1,0 +1,4 @@
+-- Non-regression : une racine qui commence par `(` puis un operateur infixe.
+-- Le chemin MIR/natif la relisait comme une application `(f 1)(*, 100, ...)`.
+f x = x + 1
+(f 1) * 100 + (f 2)

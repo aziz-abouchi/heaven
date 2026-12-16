@@ -1,0 +1,3 @@
+-- int_eq entre deux variables : accepte par le MIR (contrairement a `==` de type inconnu).
+count i n acc = if (int_eq i n) acc (count (i + 1) n (acc + i))
+(count 0 10 0)

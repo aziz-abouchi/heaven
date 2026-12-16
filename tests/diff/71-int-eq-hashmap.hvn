@@ -1,0 +1,5 @@
+-- int_eq : egalite d'entiers garantie par le programmeur ; core/std/hashmap.hvn
+-- l'utilise pour comparer les cles, donc map_put / map_get compilent en natif.
+import hashmap
+fill m i n = if (i >= n) m (fill (map_put m i (i * i)) (i + 1) n)
+(map_get (fill (map_new 64) 0 20) 19)

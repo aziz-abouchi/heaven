@@ -1,0 +1,4 @@
+-- seq / block : evaluation sequentielle, valeur du dernier element.
+f x = (seq (x + 1) (x * 2))
+g x = (block (x + 1) (x + 2) (x + 3))
+(f 5) * 100 + (g 1)
