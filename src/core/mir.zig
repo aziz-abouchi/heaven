@@ -726,17 +726,9 @@ pub const MirFunction = struct {
         const cname = store.interner.resolve(unwound.head_sym);
         const eng = self.engine orelse return null;
         const fd = eng.fns.get(cname) orelse {
-            if (std.mem.indexOf(u8, "Add Mul Pure Push LogOp Free.Add Free.Mul Free.Pure Free.Push Free.LogOp", cname) != null)
-                std.debug.print("[CTOR-RESOLVE] {s}: ABSENT len={d}\\n", .{ cname, unwound.len });
             return null;
         };
         const arity = fd.ctor_arity orelse return null;
-        if (std.mem.indexOf(u8, "Add Mul Pure Push LogOp Free.Add Free.Mul Free.Pure Free.Push Free.LogOp", cname) != null) {
-            std.debug.print(
-                "[CTOR-RESOLVE] {s}: len={d} arity={d} tag={any}\\n",
-                .{ cname, unwound.len, arity, fd.ctor_tag },
-            );
-        }
         if (arity == 0 or unwound.len != arity) return null;
         // `cons`/`pair` n'ont pas de tag : leur representation est un bloc
         // de deux mots. Le champ tag de NaryCtorPat est alors inutilise.

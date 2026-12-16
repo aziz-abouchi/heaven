@@ -431,12 +431,12 @@ pub fn precompileReachableUserFns(self: *MirFunction) !void {
 
         const name_str = store.interner.resolve(name_sym);
         const user_def = engine.fns.get(name_str) orelse {
-            std.debug.print("[REACHABLE] {s}: ABSENT du registry\\n", .{name_str});
+            if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[REACHABLE] {s}: ABSENT du registry\\n", .{name_str});
             continue;
         };
 
         const eligible = reachableEligible(self, &user_def);
-        std.debug.print(
+        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
             "[REACHABLE] {s}: clauses={d} ctor={any} eligible={any}\\n",
             .{ name_str, user_def.num_clauses, user_def.ctor_arity, eligible },
         );
@@ -448,7 +448,7 @@ pub fn precompileReachableUserFns(self: *MirFunction) !void {
             name_str,
             user_def,
         );
-        std.debug.print("[REACHABLE] {s}: compile={any}\\n", .{ name_str, compiled_ok });
+        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[REACHABLE] {s}: compile={any}\\n", .{ name_str, compiled_ok });
 
         // Les lambdas levees pendant la compilation rejoignent fn_defs.
         try self.flushLifted();
