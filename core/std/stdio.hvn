@@ -1,0 +1,25 @@
+-- core/std/stdio.hvn — entrees/sorties texte pour programmes natifs (Linux x86-64).
+-- Fonctionne dans l'interpreteur (`run`), le MIR (`run-mir`) et les executables
+-- natifs (`compile-qbe`) : tout passe par des appels systeme bruts (raw_syscall6).
+-- Chaque def sur UNE LIGNE (loader ligne-par-ligne).
+--
+-- Usage :  import stdio
+--          (seq (putsln "Bonjour") (put_int 42))
+--
+-- Syscalls Linux x86-64 : write = 1, openat = 257, read = 0, close = 3.
+
+-- Effectue un seul syscall write sur stdout. Retourne le resultat brut :
+-- nombre d'octets effectivement ecrits, ou code d'erreur negatif. Une ecriture
+-- partielle est possible : cette fonction ne garantit pas l'envoi de toute la chaine.
+puts s = (raw_syscall6 1 1 (string_ptr s) (string_length s) 0 0 0)
+
+-- Effectue deux syscalls write (chaine puis newline) ; chaque ecriture peut etre partielle.
+putsln s = (seq (puts s) (puts "\n"))
+
+-- Ecrit un entier (sans retour a la ligne) / avec retour a la ligne.
+put_int n = (puts (int_to_string n))
+putln_int n = (putsln (int_to_string n))
+
+-- Effectue un seul syscall write sur stderr (fd 2) ; une ecriture partielle est possible.
+eputs s = (raw_syscall6 1 2 (string_ptr s) (string_length s) 0 0 0)
+eputsln s = (seq (eputs s) (eputs "\n"))

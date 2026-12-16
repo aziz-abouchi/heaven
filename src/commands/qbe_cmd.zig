@@ -123,7 +123,7 @@ fn processAccumulatedStmt(
             defer alloc.free(rhs_subst);
             const rhs_norm = try heaven.normalizeLetChain(rhs_subst);
             defer heaven.allocator.free(rhs_norm);
-            const parsed = try parser.parseSExpr(rhs_norm);
+            const parsed = try parseRoot(heaven, parser, rhs_norm);
             last.* = try heaven.store.lowerRec(parsed);
             return;
         }
@@ -170,8 +170,59 @@ fn processAccumulatedStmt(
 
     const norm = try heaven.normalizeLetChain(trimmed);
     defer heaven.allocator.free(norm);
-    const parsed = try parser.parseSExpr(norm);
+    const parsed = try parseRoot(heaven, parser, norm);
     last.* = try heaven.store.lowerRec(parsed);
+}
+
+/// Ne basculer vers le parseur infixe que si une application parenthesee ordinaire est
+/// immediatement suivie d'un operateur. Les formes speciales restent au parseur S-expr.
+fn rootHasInfixAfterParen(src: []const u8) bool {
+    const trimmed = std.mem.trim(u8, src, " \t\r\n");
+    if (trimmed.len == 0 or trimmed[0] != '(') return false;
+
+    var depth: usize = 0;
+    var in_string = false;
+    var escaped = false;
+    for (trimmed, 0..) |ch, i| {
+        if (in_string) {
+            if (escaped) {
+                escaped = false;
+            } else if (ch == '\\') {
+                escaped = true;
+            } else if (ch == '"') {
+                in_string = false;
+            }
+            continue;
+        }
+        if (ch == '"') {
+            in_string = true;
+            continue;
+        }
+        if (ch == '(') {
+            depth += 1;
+        } else if (ch == ')') {
+            if (depth == 0) return false;
+            depth -= 1;
+            if (depth == 0) {
+                const inner = std.mem.trim(u8, trimmed[1..i], " \t\r\n");
+                var head_end: usize = 0;
+                while (head_end < inner.len and inner[head_end] != ' ' and inner[head_end] != '\t' and inner[head_end] != '(') : (head_end += 1) {}
+                const head = inner[0..head_end];
+                inline for (.{ "quote", "unquote", "perform", "handle", "letrec" }) |special| {
+                    if (std.mem.eql(u8, head, special)) return false;
+                }
+                const trailing = std.mem.trimLeft(u8, trimmed[i + 1 ..], " \t\r\n");
+                if (trailing.len == 0) return false;
+                return std.mem.indexOfScalar(u8, "^*+-/<>=", trailing[0]) != null;
+            }
+        }
+    }
+    return false;
+}
+
+pub fn parseRoot(heaven: *heaven_expr.Heaven, parser: *parse.Parser, src: []const u8) !expr.Id {
+    if (rootHasInfixAfterParen(src)) return heaven.parseExpression(src);
+    return parser.parseSExpr(src);
 }
 
 fn parseLastExpr(

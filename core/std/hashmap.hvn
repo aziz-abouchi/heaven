@@ -53,7 +53,7 @@ map_get_next ptr k cap i count =
   (map_get_helper ptr k cap ((i + 1) % cap) (count + 1))
 
 map_get_match ptr k cap i count =
-  (if (eq (map_slot_key ptr i) k)
+  (if (int_eq (map_slot_key ptr i) k)
     (map_slot_value ptr i)
     (map_get_next ptr k cap i count))
 
@@ -83,7 +83,7 @@ map_put_next ptr size k v cap t i count =
   (map_put_helper ptr size k v cap t ((i + 1) % cap) (count + 1))
 
 map_put_match ptr size k v cap t i count =
-  (if (eq (map_slot_key ptr i) k)
+  (if (int_eq (map_slot_key ptr i) k)
     (MkMap (map_slot_write ptr i k v) size cap)
     (map_put_next ptr size k v cap t i count))
 
@@ -157,7 +157,7 @@ map_has_next ptr k cap i count =
   (map_has_helper ptr k cap ((i + 1) % cap) (count + 1))
 
 map_has_match ptr k cap i count =
-  (if (eq (map_slot_key ptr i) k)
+  (if (int_eq (map_slot_key ptr i) k)
     1
     (map_has_next ptr k cap i count))
 
@@ -182,7 +182,7 @@ map_del_next ptr k cap i count =
   (map_del_helper ptr k cap ((i + 1) % cap) (count + 1))
 
 map_del_match ptr k cap i count =
-  (if (eq (map_slot_key ptr i) k)
+  (if (int_eq (map_slot_key ptr i) k)
     (map_del_do ptr i)
     (map_del_next ptr k cap i count))
 

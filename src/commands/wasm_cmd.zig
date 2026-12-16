@@ -36,7 +36,7 @@ fn processWasmStmt(
         if (std.mem.eql(u8, lhs, "main")) {
             const rhs = std.mem.trim(u8, trimmed[eq_idx + 1 ..], " \t\r");
             if (rhs.len == 0) return;
-            const parsed = try parser.parseSExpr(rhs);
+            const parsed = try qbe_cmd.parseRoot(heaven, parser, rhs);
             last.* = try heaven.store.lowerRec(parsed);
             return;
         }
@@ -55,7 +55,7 @@ fn processWasmStmt(
     }
     const norm = try heaven.normalizeLetChain(trimmed);
     defer heaven.allocator.free(norm);
-    const parsed = try parser.parseSExpr(norm);
+    const parsed = try qbe_cmd.parseRoot(heaven, parser, norm);
     last.* = try heaven.store.lowerRec(parsed);
 }
 
