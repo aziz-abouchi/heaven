@@ -725,13 +725,25 @@ pub const MirFunction = struct {
         const unwound = unwindCurriedApply(store, pat_id, &args_buf) orelse return null;
         const cname = store.interner.resolve(unwound.head_sym);
         const eng = self.engine orelse return null;
-        const fd = eng.fns.get(cname) orelse return null;
+        const fd = eng.fns.get(cname) orelse {
+            if (std.mem.indexOf(u8, "Add Mul Pure Push LogOp Free.Add Free.Mul Free.Pure Free.Push Free.LogOp", cname) != null)
+                std.debug.print("[CTOR-RESOLVE] {s}: ABSENT len={d}\\n", .{ cname, unwound.len });
+            return null;
+        };
         const arity = fd.ctor_arity orelse return null;
+        if (std.mem.indexOf(u8, "Add Mul Pure Push LogOp Free.Add Free.Mul Free.Pure Free.Push Free.LogOp", cname) != null) {
+            std.debug.print(
+                "[CTOR-RESOLVE] {s}: len={d} arity={d} tag={any}\\n",
+                .{ cname, unwound.len, arity, fd.ctor_tag },
+            );
+        }
         if (arity == 0 or unwound.len != arity) return null;
-        const tag = fd.ctor_tag orelse return null;
-        // `cons`/`pair` sans tag : le filtrage ne teste que `owner >= 4096`. Sur seulement
-        // si le data n'a qu'un constructeur n-aire (sinon un ctor taggue passerait pour un cons).
-        const tagless = isBuiltinHeapCtor(cname);
+        // `cons`/`pair` n'ont pas de tag : leur representation est un bloc
+        // de deux mots. Le champ tag de NaryCtorPat est alors inutilise.
+        const tagless = isBuiltinHeapCtor(cname) or fd.ctor_heap_tagless;
+        const tag: u8 = if (tagless) 0 else (fd.ctor_tag orelse return null);
+        // Un constructeur heap sans tag n'est sur que si son data n'a qu'un
+        // constructeur n-aire (sinon un ctor taggue passerait pour un cons).
         if (tagless and fd.ctor_data_nary != 1) return null;
         for (0..unwound.len) |i| {
             const sub = args_buf[i];

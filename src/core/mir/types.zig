@@ -259,5 +259,6 @@ pub fn sccFusionEnabledFromEnv(env_val: ?[]const u8) bool {
 /// (reponse fausse silencieuse, regression c880598). Ces deux noms restent donc
 /// sur leur disposition builtin : ni construction ADT, ni filtrage ADT.
 pub fn isBuiltinHeapCtor(name: []const u8) bool {
-    return std.mem.eql(u8, name, "pair") or std.mem.eql(u8, name, "cons");
+    return std.mem.eql(u8, name, "pair") or
+        std.mem.eql(u8, name, "cons");
 }

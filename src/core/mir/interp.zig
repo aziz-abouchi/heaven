@@ -425,9 +425,9 @@ pub const Machine = struct {
         if (eql(u8, name, "__raw_syscall6")) {
             if (a.len != 7) return error.BadArity;
             return platform.intrinsics.rawSyscall(
-                 word(a[0]),
+                word(a[0]),
                 6,
-                .{  word(a[1]),  word(a[2]),  word(a[3]),  word(a[4]),  word(a[5]),  word(a[6]) },
+                .{ word(a[1]), word(a[2]), word(a[3]), word(a[4]), word(a[5]), word(a[6]) },
             );
         }
         if (eql(u8, name, "abort")) return error.Aborted;
@@ -444,7 +444,8 @@ pub const Machine = struct {
             var fr = &self.frames.items[self.frames.items.len - 1];
             const blk = &fr.f.blocks.items[fr.block];
             if (fr.pc < blk.instrs.items.len) {
-                const inst = blk.instrs.items[fr.pc];
+                const instr_pc = fr.pc;
+                const inst = blk.instrs.items[instr_pc];
                 fr.pc += 1;
                 if (self.cost) |cs| try cs.onInstr(fr.f, inst);
                 const r = fr.regs;
@@ -479,7 +480,30 @@ pub const Machine = struct {
                         r[al.dest] = @bitCast(@as(u64, @intFromPtr(buf.ptr)));
                     },
                     .load_at => |l| {
-                        const p = try ptrOf(r[l.base] +% @as(i64, l.offset));
+                        const raw = r[l.base] +% @as(i64, l.offset);
+                        if (@as(u64, @bitCast(raw)) < 4096) {
+                            std.debug.print(
+                                "[BAD-LOAD] fn=0x{x} block={d} pc={d} base_reg={d} base=0x{x} offset={d} dest={d}\\n",
+                                .{ @intFromPtr(fr.f), fr.block, instr_pc, l.base, @as(u64, @bitCast(r[l.base])), l.offset, l.dest },
+                            );
+                        }
+                        if (@as(u64, @bitCast(raw)) < 4096) {
+                            var it = self.root.fn_defs.iterator();
+                            while (it.next()) |entry| {
+                                if (&entry.value_ptr.fn_mir == fr.f) {
+                                    const st = self.root.store orelse break;
+                                    std.debug.print(
+                                        "[BAD-LOAD-FN] name={s} params={any}\\n",
+                                        .{ st.interner.resolve(entry.key_ptr.*), entry.value_ptr.param_regs },
+                                    );
+                                    for (blk.instrs.items, 0..) |op, i| {
+                                        std.debug.print("[BAD-LOAD-IR] block={d} pc={d} op={any}\\n", .{ fr.block, i, op });
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                        const p = try ptrOf(raw);
                         r[l.dest] = std.mem.readInt(i64, p[0..8], .little);
                     },
                     .store_at => |s| {
@@ -490,13 +514,98 @@ pub const Machine = struct {
                     .jump, .branch, .ret => unreachable,
                     .extern_call => |c| {
                         const st = store orelse return error.NoStore;
+                        const extern_name = st.interner.resolve(c.name);
+                        std.debug.print(
+                            "[MIR-EXTERN] function={s} block={d} name={s} argc={d}\n",
+                            .{ "<runtime>", fr.block, extern_name, c.args.len },
+                        );
+                        if (std.mem.eql(u8, extern_name, "@abort") or std.mem.eql(u8, extern_name, "abort")) {
+                            var owner_name: []const u8 = if (fr.f == self.root) "<ROOT>" else "<unknown>";
+                            std.debug.print(
+                                "[FRAME-ABORT] ptr=0x{x} root=0x{x} depth={d}\\n",
+                                .{ @intFromPtr(fr.f), @intFromPtr(self.root), self.frames.items.len },
+                            );
+                            for (self.frames.items, 0..) |frame, fi| {
+                                std.debug.print(
+                                    "[FRAME-STACK] index={d} ptr=0x{x} block={d} pc={d}\\n",
+                                    .{ fi, @intFromPtr(frame.f), frame.block, frame.pc },
+                                );
+                            }
+                            var it = self.root.fn_defs.iterator();
+                            while (it.next()) |entry| {
+                                std.debug.print(
+                                    "[FRAME-DEF] name={s} ptr=0x{x}\\n",
+                                    .{ st.interner.resolve(entry.key_ptr.*), @intFromPtr(&entry.value_ptr.fn_mir) },
+                                );
+                            }
+                            var it2 = self.root.fn_defs.iterator();
+                            while (it2.next()) |entry| {
+                                if (&entry.value_ptr.fn_mir == fr.f) {
+                                    owner_name = st.interner.resolve(entry.key_ptr.*);
+                                    std.debug.print("[MIR-ABORT-PARAMS] count={d}\\n", .{entry.value_ptr.param_regs.len});
+                                    for (entry.value_ptr.param_regs, 0..) |pr, pi| {
+                                        const pname = if (pi < entry.value_ptr.param_names.len)
+                                            st.interner.resolve(entry.value_ptr.param_names[pi])
+                                        else
+                                            "<unnamed>";
+                                        std.debug.print(
+                                            "[MIR-ABORT-PARAM] index={d} name={s} reg={d} value={d} hex=0x{x}\\n",
+                                            .{ pi, pname, pr, r[pr], @as(u64, @bitCast(r[pr])) },
+                                        );
+                                    }
+                                    break;
+                                }
+                            }
+                            std.debug.print(
+                                "\\n[MIR-ABORT] function={s} block={d} args={d}\\n",
+                                .{ owner_name, fr.block, c.args.len },
+                            );
+                            for (c.args, 0..) |reg, ai| {
+                                std.debug.print(
+                                    "[MIR-ABORT-ARG] index={d} reg={d} value={d}\\n",
+                                    .{ ai, reg, r[reg] },
+                                );
+                            }
+                            for (blk.instrs.items, 0..) |op, oi| {
+                                std.debug.print("[MIR-ABORT-IR] block={d} pc={d} op={any}\\n", .{ fr.block, oi, op });
+                            }
+                            if (std.mem.eql(u8, owner_name, "null")) {
+                                for (fr.f.blocks.items, 0..) |fb, bi| {
+                                    std.debug.print("[NULL-MIR] block={d} terminator={any}\\n", .{ bi, fb.terminator });
+                                    for (fb.instrs.items, 0..) |op, oi| {
+                                        std.debug.print("[NULL-MIR] block={d} pc={d} op={any}\\n", .{ bi, oi, op });
+                                    }
+                                }
+                            }
+                            if (fr.f == self.root) {
+                                for (self.root.blocks.items, 0..) |root_blk, bi| {
+                                    std.debug.print("[MIR-ROOT-BLOCK] id={d} terminator={any}\\n", .{ bi, root_blk.terminator });
+                                    for (root_blk.instrs.items, 0..) |op, oi| {
+                                        std.debug.print("[MIR-ROOT-IR] block={d} pc={d} op={any}\\n", .{ bi, oi, op });
+                                    }
+                                }
+                            }
+                        }
                         var buf: [8]i64 = undefined;
                         if (c.args.len > buf.len) return error.BadArity;
                         for (c.args, 0..) |reg, i| buf[i] = r[reg];
                         r[c.dest] = try self.externCall(st.interner.resolve(c.name), buf[0..c.args.len]);
                     },
                     .fn_ref => |c| {
-                        const idx = std.mem.indexOfScalar(u32, self.ftab, c.name) orelse return error.UndefinedFunction;
+                        const idx = std.mem.indexOfScalar(u32, self.ftab, c.name) orelse {
+                            if (self.root.store) |st| {
+                                std.debug.print(
+                                    "\n[MIR UndefinedFunction: fn_ref] name={s} (id={d})\\n",
+                                    .{ st.interner.resolve(c.name), c.name },
+                                );
+                            } else {
+                                std.debug.print(
+                                    "\n[MIR UndefinedFunction: fn_ref] id={d} (no store)\\n",
+                                    .{c.name},
+                                );
+                            }
+                            return error.UndefinedFunction;
+                        };
                         r[c.dest] = @intCast(idx);
                     },
                     .call_user, .call_indirect => {
@@ -515,11 +624,32 @@ pub const Machine = struct {
                             },
                             else => unreachable,
                         };
-                        const def = self.root.fn_defs.getPtr(target) orelse return error.UndefinedFunction;
+                        const def = self.root.fn_defs.getPtr(target) orelse {
+                            if (self.root.store) |st| {
+                                std.debug.print(
+                                    "\n[MIR UndefinedFunction: call] target={s} (id={d})\\n",
+                                    .{ st.interner.resolve(target), target },
+                                );
+                            } else {
+                                std.debug.print(
+                                    "\n[MIR UndefinedFunction: call] id={d} (no store)\\n",
+                                    .{target},
+                                );
+                            }
+                            return error.UndefinedFunction;
+                        };
                         if (def.param_regs.len != c.args.len) return error.BadArity;
                         var buf: [16]i64 = undefined;
                         if (c.args.len > buf.len) return error.BadArity;
                         for (c.args, 0..) |reg, i| buf[i] = r[reg];
+                        if (inst == .call_indirect and c.args.len > 0) {
+                            if (self.root.store) |st| {
+                                std.debug.print(
+                                    "[INDIRECT-CALL] target={s} argc={d} env_reg={d} env=0x{x}\n",
+                                    .{ st.interner.resolve(target), c.args.len, c.args[0], @as(u64, @bitCast(buf[0])) },
+                                );
+                            }
+                        }
                         // Appel terminal : la trame courante est remplacee.
                         const is_tail = fr.pc == blk.instrs.items.len and blk.terminator == .ret and blk.terminator.ret == c.dest;
                         var ret_dest = c.dest;
@@ -529,6 +659,15 @@ pub const Machine = struct {
                         }
                         var min_regs: usize = 0;
                         for (def.param_regs) |pr| min_regs = @max(min_regs, @as(usize, pr) + 1);
+                        std.debug.print(
+                            "[FRAME-PUSH] target={s} ptr=0x{x} root=0x{x} depth={d}\\n",
+                            .{
+                                if (self.root.store) |st| st.interner.resolve(target) else "<no-store>",
+                                @intFromPtr(&def.fn_mir),
+                                @intFromPtr(self.root),
+                                self.frames.items.len,
+                            },
+                        );
                         const nf = try self.pushFrameMin(&def.fn_mir, ret_dest, min_regs);
                         if (self.cost) |cs| try cs.onCall(&def.fn_mir, self.frames.items.len);
                         for (def.param_regs, 0..) |pr, i| nf.regs[pr] = buf[i];
@@ -636,7 +775,6 @@ test "word — un entier negatif est un mot machine, pas une erreur (AT_FDCWD)" 
     try std.testing.expectEqual(@as(usize, 42), word(42));
 }
 
-
 fn testLoadRoot(
     allocator: std.mem.Allocator,
     store: *expr_mod.Store,
@@ -678,8 +816,6 @@ test "interp — load global depuis Env : entier" {
         try runRoot(allocator, &root, .{ .env = env }),
     );
 }
-
-
 
 test "interp — store MIR prioritaire sur Env" {
     const allocator = std.testing.allocator;

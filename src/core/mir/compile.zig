@@ -32,6 +32,14 @@ const FnDef = mir_mod.FnDef;
 const MirFunction = mir_mod.MirFunction;
 const isBuiltinHeapCtor = mir_mod.isBuiltinHeapCtor;
 
+/// Les constructeurs heap historiques sont reconnus par leur nom ;
+/// les alias qualifiés utilisent la provenance conservée dans FunctionDef.
+fn isHeapTaglessCtor(engine: anytype, name: []const u8) bool {
+    if (isBuiltinHeapCtor(name)) return true;
+    if (engine.fns.get(name)) |fd| return fd.ctor_heap_tagless;
+    return false;
+}
+
 pub fn precompileUserFns(self: *MirFunction) !void {
     const engine = self.engine orelse return;
     const store = self.store orelse return;
@@ -422,17 +430,25 @@ pub fn precompileReachableUserFns(self: *MirFunction) !void {
         }
 
         const name_str = store.interner.resolve(name_sym);
-        const user_def = engine.fns.get(name_str) orelse continue;
+        const user_def = engine.fns.get(name_str) orelse {
+            std.debug.print("[REACHABLE] {s}: ABSENT du registry\\n", .{name_str});
+            continue;
+        };
 
         const eligible = reachableEligible(self, &user_def);
+        std.debug.print(
+            "[REACHABLE] {s}: clauses={d} ctor={any} eligible={any}\\n",
+            .{ name_str, user_def.num_clauses, user_def.ctor_arity, eligible },
+        );
         if (!eligible) continue;
 
-        _ = try compileReachableUserFn(
+        const compiled_ok = try compileReachableUserFn(
             self,
             name_sym,
             name_str,
             user_def,
         );
+        std.debug.print("[REACHABLE] {s}: compile={any}\\n", .{ name_str, compiled_ok });
 
         // Les lambdas levees pendant la compilation rejoignent fn_defs.
         try self.flushLifted();
@@ -1051,7 +1067,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 var curried_args: [8]Id = undefined;
                 if (MirFunction.unwindCurriedApply(store, id, &curried_args)) |unwound| {
                     const cname = store.interner.resolve(unwound.head_sym);
-                    if (if (isBuiltinHeapCtor(cname)) null else engine.fns.get(cname)) |fd| {
+                    if (if (isHeapTaglessCtor(engine, cname)) null else engine.fns.get(cname)) |fd| {
                         if (fd.ctor_arity) |arity| {
                             if (arity > 0 and unwound.len == arity) {
                                 const tag = fd.ctor_tag orelse return error.UnsupportedExpr;
@@ -1080,6 +1096,25 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 }
             }
             const apply_func_node = store.get(node.payload);
+            if (platform.getenv("HEAVEN_DEBUG") != null) {
+                const raw = node.span_a.slice(store.pool.items);
+                const fn_name = if (apply_func_node.tag == .sym)
+                    store.interner.resolve(apply_func_node.payload)
+                else
+                    "<non-sym>";
+                tracePrint(
+                    "[MIR-APPLY] id={d} payload={d} func_tag={s} func={s} raw_len={d}\n",
+                    .{ id, node.payload, @tagName(apply_func_node.tag), fn_name, raw.len },
+                );
+                for (raw, 0..) |arg, i| {
+                    const an = store.get(arg);
+                    if (an.tag == .sym) {
+                        tracePrint("[MIR-APPLY] raw[{d}] sym={s}\n", .{ i, store.interner.resolve(an.payload) });
+                    } else {
+                        tracePrint("[MIR-APPLY] raw[{d}] tag={s} id={d}\n", .{ i, @tagName(an.tag), arg });
+                    }
+                }
+            }
             if (apply_func_node.tag == .lambda) {
                 const raw_apply = node.span_a.slice(store.pool.items);
                 const arg_slice = if (raw_apply.len > 0 and raw_apply[0] == node.payload)
@@ -1120,6 +1155,14 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // exige un test de pointeur (valeur >= 4096) : unsound, car un entier >= 4096 serait
             // pris pour une chaine. La representation des valeurs ne change pas pour autant.
             if (std.mem.eql(u8, op_name, "is_str")) return error.UnsupportedExpr;
+            // `seq` / `block` : evaluation sequentielle, la valeur est celle du dernier element.
+            // Indispensable pour enchainer des effets (ecritures, appels systeme).
+            if (std.mem.eql(u8, op_name, "seq") or std.mem.eql(u8, op_name, "block")) {
+                if (args.len == 0) return error.UnsupportedExpr;
+                var last_reg: Reg = undefined;
+                for (args) |a| last_reg = try self.compileExpr(store, a, target_block, locals);
+                return last_reg;
+            }
             // isEq/isNotEq sur strings : comparer via @strcmp.
             // Cela évite cmp_eq brut sur les adresses des chaînes.
             if (args.len == 2 and
@@ -1236,7 +1279,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .load_at = .{ .dest = dest, .base = p_in, .offset = 8 } });
                 return dest;
             }
-            if (std.mem.eql(u8, op_name, "cons") and args.len == 2) {
+            if (self.engine != null and isHeapTaglessCtor(self.engine.?, op_name) and args.len == 2) {
                 const a = try self.compileExpr(store, args[0], target_block, locals);
                 const b = try self.compileExpr(store, args[1], target_block, locals);
                 const dest = self.newReg();
@@ -1278,8 +1321,14 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             }
 
             if (args.len == 2 and (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "eq") or std.mem.eql(u8, op_name, "neq"))) {
-                if (!eqKnownScalarImpl(self, store, args[0]) and !eqKnownScalarImpl(self, store, args[1]))
-                    return error.UnsupportedExpr;
+                if (!eqKnownScalarImpl(self, store, args[0]) and !eqKnownScalarImpl(self, store, args[1])) {
+                    // Option consciente : comparer comme des entiers (comportement T16 historique).
+                    const eq_as_int = platform.getenv("HEAVEN_EQ_AS_INT") orelse "";
+                    if (!std.mem.eql(u8, eq_as_int, "1")) {
+                        platform.debug.print("[MIR] egalite entre deux valeurs de type inconnu refusee (comparaison d'adresses non sure pour chaines et types algebriques). Utilisez (int_eq a b), (str_eq a b), comparez a un litteral, ou HEAVEN_EQ_AS_INT=1 pour comparer comme des entiers.\n", .{});
+                        return error.UnsupportedExpr;
+                    }
+                }
             }
 
             if (args.len == 2 and (std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "eq") or
@@ -1425,7 +1474,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
 
             // Appel de fonction utilisateur ou constructeur ADT n-aire
             if (self.engine) |engine| {
-                if (if (isBuiltinHeapCtor(op_name)) null else engine.fns.get(op_name)) |fd| {
+                if (if (isHeapTaglessCtor(engine, op_name)) null else engine.fns.get(op_name)) |fd| {
                     if (fd.ctor_arity) |arity| {
                         if (arity > 0 and args.len == arity) {
                             const tag = fd.ctor_tag orelse return error.UnsupportedExpr;
@@ -1636,6 +1685,15 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 const a_reg = try self.compileExpr(store, args[0], target_block, locals);
                 const b_reg = try self.compileExpr(store, args[1], target_block, locals);
                 return emitExternCall(self, store_ref, "__streq", &.{ a_reg, b_reg }, target_block.*);
+            }
+
+            // int_eq a b : egalite d'entiers garantie par le programmeur (cle de table, compteur).
+            if (std.mem.eql(u8, op_name, "int_eq") and args.len == 2) {
+                const lhs = try self.compileExpr(store, args[0], target_block, locals);
+                const rhs = try self.compileExpr(store, args[1], target_block, locals);
+                const dest = self.newReg();
+                try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .cmp_eq = .{ .dest = dest, .lhs = lhs, .rhs = rhs } });
+                return dest;
             }
 
             if (args.len == 2) {
@@ -1930,7 +1988,7 @@ fn eqKnownScalarImpl(self: *MirFunction, store: *Store, id: Id) bool {
     var buf: [8]Id = undefined;
     const u = MirFunction.unwindCurriedApply(store, id, &buf) orelse return false;
     const h = store.interner.resolve(u.head_sym);
-    inline for (.{ "+", "-", "*", "/", "%", "add", "sub", "mul", "div", "rem", "mod", "<", ">", "<=", ">=", "lt", "gt", "le", "ge", "=", "==", "!=", "eq", "neq", "string_length", "peek_byte" }) |name| {
+    inline for (.{ "+", "-", "*", "/", "%", "add", "sub", "mul", "div", "rem", "mod", "<", ">", "<=", ">=", "lt", "gt", "le", "ge", "=", "==", "!=", "eq", "neq", "string_length", "peek_byte", "int_eq", "str_eq" }) |name| {
         if (std.mem.eql(u8, h, name)) return true;
     }
     return false;
