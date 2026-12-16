@@ -1,0 +1,12 @@
+-- Evaluateur d'expressions (types algebriques, filtrage). Resultat attendu : 4006.
+data Expr = Num Int | Add Expr Expr | Mul Expr Expr | Neg Expr
+eval (Num n) = n
+eval (Add a b) = (eval a) + (eval b)
+eval (Mul a b) = (eval a) * (eval b)
+eval (Neg e) = 0 - (eval e)
+size (Num _) = 1
+size (Add a b) = 1 + (size a) + (size b)
+size (Mul a b) = 1 + (size a) + (size b)
+size (Neg e) = 1 + (size e)
+e1 = Add (Mul (Num 6) (Num 7)) (Neg (Num 2))
+(eval (Add (Mul (Num 6) (Num 7)) (Neg (Num 2)))) * 100 + (size (Add (Mul (Num 6) (Num 7)) (Neg (Num 2))))

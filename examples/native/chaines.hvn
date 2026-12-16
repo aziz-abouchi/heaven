@@ -1,0 +1,4 @@
+-- Chaines : concatenation, longueur, peek_byte. Resultat attendu : 11.
+repeat_str s n = if (n == 0) "" (string_concat s (repeat_str s (n - 1)))
+count_a s i acc = if (i >= (string_length s)) acc (count_a s (i + 1) (if ((peek_byte s i) == 97) (acc + 1) acc))
+(string_length (string_concat (repeat_str "ab" 5) (int_to_string (count_a "banana" 0 0))))

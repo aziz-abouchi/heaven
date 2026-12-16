@@ -1,0 +1,4 @@
+-- Sortie texte native : carres de 1 a 5.
+import stdio
+loop i n = if (i > n) 0 (seq (putln_int (i * i)) (loop (i + 1) n))
+seq (putsln "Carres de 1 a 5 :") (loop 1 5)

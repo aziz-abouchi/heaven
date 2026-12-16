@@ -1,0 +1,6 @@
+-- Table de hachage a cles entieres + sortie texte. Attendu : 49, puis 361.
+import hashmap
+puts s = raw_syscall6 1 1 (string_ptr s) (string_length s) 0 0 0
+fill m i n = if (i >= n) m (fill (map_put m i (i * i)) (i + 1) n)
+t = fill (map_new 64) 0 20
+seq (puts (string_concat (int_to_string (map_get t 7)) "\n")) (map_get t 19)

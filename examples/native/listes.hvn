@@ -1,0 +1,14 @@
+-- Listes : somme des carres des nombres pairs de 1 a 100 (resultat attendu : 171700).
+range a b = if (a > b) nil (cons a (range (a + 1) b))
+is_even n = (n % 2) == 0
+square n = n * n
+sum xs = foldl add 0 xs
+add a b = a + b
+foldl _ acc nil = acc
+foldl f acc (cons x xs) = foldl f (f acc x) xs
+map _ nil = nil
+map f (cons x xs) = cons (f x) (map f xs)
+filter _ nil = nil
+filter p (cons x xs) = if (p x) (cons x (filter p xs)) (filter p xs)
+
+(sum (map square (filter is_even (range 1 100))))
