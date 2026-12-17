@@ -25,7 +25,7 @@ pub const JitC = struct {
 
     pub fn compileAndRun(self: *JitC, code: []const u8) !void {
         const wrapped = try self.wrapIfNeeded(code);
-        defer if (wrapped.ptr != code.ptr) std.heap.page_allocator.free(wrapped);
+        defer if (wrapped.ptr != code.ptr) self.allocator.free(wrapped);
 
         const src_path = "/tmp/heaven_tmp.c";
         const so_path = "/tmp/heaven_tmp.so";

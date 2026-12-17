@@ -35,8 +35,18 @@ pub const ExternalLinker = struct {
 
     pub fn loadLibrary(self: *ExternalLinker, path: []const u8) !void {
         if (std.mem.eql(u8, path, "native")) return;
+        if (self.libs.contains(path)) return;
+
+        const owned_path = try self.allocator.dupe(u8, path);
+        errdefer self.allocator.free(owned_path);
+
         const lib = try std.DynLib.open(path);
-        try self.libs.put(path, lib);
+        errdefer {
+            var opened = lib;
+            opened.close();
+        }
+
+        try self.libs.put(owned_path, lib);
     }
 
     pub fn getSymbol(self: *ExternalLinker, lib_name: []const u8, symbol_name: [:0]const u8) ?*anyopaque {
@@ -47,18 +57,12 @@ pub const ExternalLinker = struct {
     }
 
     pub fn deinit(self: *ExternalLinker) void {
-        var iter = self.libs.valueIterator();
-        while (iter.next()) |lib| {
-            lib.close();
+        var iter = self.libs.iterator();
+        while (iter.next()) |entry| {
+            entry.value_ptr.close();
+            self.allocator.free(entry.key_ptr.*);
         }
         self.libs.deinit();
-    }
-
-    pub fn close(self: *ExternalLinker) void {
-        if (self.lib) |*l| {
-            l.close();
-            self.lib = null;
-        }
     }
 };
 
@@ -102,8 +106,8 @@ pub const AutoFab = struct {
     linker: ExternalLinker,
     // Remplacement par Unmanaged
     jit_history: std.ArrayListUnmanaged(*TCCState) = .{},
+    compiled_symbols: std.AutoHashMap(u32, *anyopaque),
     symbols: std.StringHashMap(*anyopaque),
-    loaded_libs: std.StringHashMap(bool),
     jit: jit_c.JitC,
 
     pub fn init(allocator: std.mem.Allocator, matrix: *matrix_lib.Matrix, name: []const u8) AutoFab {
@@ -113,19 +117,28 @@ pub const AutoFab = struct {
             .bob_name = name,
             .linker = ExternalLinker.init(allocator),
             .jit_history = .{},
+            .compiled_symbols = std.AutoHashMap(u32, *anyopaque).init(allocator),
             .symbols = std.StringHashMap(*anyopaque).init(allocator),
-            .loaded_libs = std.StringHashMap(bool).init(allocator),
             .jit = jit_c.JitC.init(allocator),
         };
     }
 
     pub fn deinit(self: *AutoFab) void {
-        // Nettoyage de l'historique JIT si nécessaire
-        for (self.jit_history.items) |s| {
-            tcc_delete(s);
+        // Les pointeurs compilés ne sont plus utilisables après cette étape.
+        self.compiled_symbols.deinit();
+
+        var symbols_it = self.symbols.iterator();
+        while (symbols_it.next()) |entry| {
+            self.allocator.free(entry.key_ptr.*);
+        }
+        self.symbols.deinit();
+
+        for (self.jit_history.items) |state| {
+            tcc_delete(state);
         }
         self.jit_history.deinit(self.allocator);
-        self.linker.loaded_libs.deinit();
+
+        self.linker.deinit();
     }
 
     pub fn forge(self: *AutoFab, node_id: u32, platform_arg: anytype) !void {
@@ -183,6 +196,11 @@ pub const AutoFab = struct {
     fn executeNativeJIT(self: *AutoFab, source: []const u8, entry_symbol: []const u8, root_id: matrix_lib.BobId) !void {
         try self.linker.loadLibrary("native");
         const s = tcc_new() orelse return error.TccInitFailed;
+
+        // Toute erreur avant la rétention doit détruire l'état TCC.
+        var retained = false;
+        errdefer if (!retained) tcc_delete(s);
+
         _ = tcc_set_output_type(s, TCC_OUTPUT_MEMORY);
         tcc_set_options(s, "-fPIC");
 
@@ -222,8 +240,9 @@ pub const AutoFab = struct {
         if (tcc_compile_string(s, code_z.ptr) != 0) return error.CompileError;
         if (tcc_relocate(s, TCC_RELOCATE_AUTO) < 0) return error.RelocateError;
 
-        // Utilisation de l'allocateur pour l'Unmanaged
+        // L'état reste vivant tant que son code compilé est utilisé.
         try self.jit_history.append(self.allocator, s);
+        retained = true;
 
         const entry_z = try self.allocator.dupeZ(u8, entry_symbol);
         defer self.allocator.free(entry_z);
@@ -264,16 +283,17 @@ pub const AutoFab = struct {
     }
 
     pub fn getJITSymbol(self: *AutoFab, name: []const u8) ?*anyopaque {
-        // On cherche dans l'historique en partant du plus récent (le dernier)
-        if (self.jit_history.items.len == 0) return null;
-
-        const last_idx = self.jit_history.items.len - 1;
-        const s = self.jit_history.items[last_idx];
-
         const name_z = self.allocator.dupeZ(u8, name) catch return null;
         defer self.allocator.free(name_z);
 
-        return tcc_get_symbol(s, name_z);
+        var i = self.jit_history.items.len;
+        while (i > 0) {
+            i -= 1;
+            if (tcc_get_symbol(self.jit_history.items[i], name_z)) |symbol| {
+                return symbol;
+            }
+        }
+        return null;
     }
 
     fn generateWasm(self: *AutoFab, source: []const u8) !usize {
@@ -345,19 +365,23 @@ pub const AutoFab = struct {
     }
 
     fn compileIfNeeded(self: *AutoFab, id: u32, code: []const u8) !*anyopaque {
-        if (self.symbols.getPtr(id)) |ptr| {
-            return ptr.*;
+        if (self.compiled_symbols.get(id)) |ptr| {
+            return ptr;
         }
 
         // compile réel via TCC
         const fn_ptr = try self.jitCompile(code);
 
-        try self.symbols.put(id, fn_ptr);
+        try self.compiled_symbols.put(id, fn_ptr);
         return fn_ptr;
     }
 
     fn jitCompile(self: *AutoFab, code: []const u8) !*anyopaque {
         const s = tcc_new() orelse return error.TccInitFailed;
+
+        var retained = false;
+        errdefer if (!retained) tcc_delete(s);
+
         _ = tcc_set_output_type(s, TCC_OUTPUT_MEMORY);
 
         const code_z = try self.allocator.dupeZ(u8, code);
@@ -366,14 +390,22 @@ pub const AutoFab = struct {
         if (tcc_compile_string(s, code_z.ptr) != 0) return error.CompileError;
         if (tcc_relocate(s, TCC_RELOCATE_AUTO) < 0) return error.RelocateError;
 
-        return tcc_get_symbol(s, "main") orelse return error.SymbolNotFound;
+        const fn_ptr = tcc_get_symbol(s, "main") orelse return error.SymbolNotFound;
+
+        try self.jit_history.append(self.allocator, s);
+        retained = true;
+
+        return fn_ptr;
     }
 
     pub fn resolveSymbol(self: *AutoFab, name: []const u8) ?*anyopaque {
         if (self.symbols.get(name)) |ptr| return ptr;
 
         if (self.linker.getSymbol("native", name)) |ext| {
-            self.symbols.put(name, ext) catch {};
+            const owned_name = self.allocator.dupe(u8, name) catch return ext;
+            self.symbols.put(owned_name, ext) catch {
+                self.allocator.free(owned_name);
+            };
             return ext;
         }
 

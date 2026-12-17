@@ -50,7 +50,7 @@ pub const time = @import("time.zig");
 // par std.net.Stream (recv/send natifs).
 pub const net_sockets = @import("net_sockets.zig");
 pub const net = net_sockets.net;
-// setNonBlocking : voir net_sockets.zig
+pub const setNonBlocking = net_sockets.setNonBlocking;
 
 pub const parser_ts = @import("parser_ts.zig");
 pub const ts = parser_ts.ts;
@@ -146,7 +146,7 @@ pub const rtc = struct {
     // 2026-10-27 (E4 Windows) : WebRTC stub (pas de libdatachannel).
     // Signature alignée sur webrtc.zig:17 (init() !void, pas d'alloc).
     pub const WebRTC = struct {
-        pub fn init() !void {
+        pub fn init(_: *const fn ([*c]const u8, [*c]const u8, usize) callconv(.c) void) !void {
             // Pas de libdatachannel sur Windows -> on no-op silencieusement.
             // Les appels ultérieurs à createOffer/etc. échoueront.
             return;

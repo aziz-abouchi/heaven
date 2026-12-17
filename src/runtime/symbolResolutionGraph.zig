@@ -18,6 +18,14 @@ pub const SRG = struct {
         };
     }
 
+    pub fn deinit(self: *SRG) void {
+        var it = self.map.valueIterator();
+        while (it.next()) |list| {
+            list.deinit(self.allocator);
+        }
+        self.map.deinit();
+    }
+
     pub fn addCandidate(self: *SRG, symbol: u32, id: u32, weight: f32) !void {
         var entry = try self.map.getOrPut(symbol);
         if (!entry.found_existing) {

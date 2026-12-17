@@ -26,6 +26,7 @@ const SRG = @import("runtime/symbolResolutionGraph.zig").SRG;
 const EQSATPlanner = @import("runtime/eQSATPlanner.zig").EQSATPlanner;
 const shell_lib = @import("runtime/shell/mod.zig");
 const loop = @import("runtime/loop.zig");
+const dispatch = @import("core/dispatch.zig");
 const bob_loop = @import("runtime/bob_loop.zig");
 
 //
@@ -568,7 +569,7 @@ pub fn main() !void {
         } else |err| {
             platform.dbg("[NET] Init failed on port {d}: {any}\n", .{ port, err });
         }
-        try platform.rtc.WebRTC.init();
+        try platform.rtc.WebRTC.init(webrtc_bridge.on_rtc_message);
         platform.debug.print("RTC initialized\n", .{});
     }
 
@@ -654,6 +655,9 @@ pub fn main() !void {
         if (signal_thread) |t| t.join();
         if (loop_thread) |t| t.join();
         if (v_thread) |t| t.join();
+
+        // Tous les producteurs sont arrêtés : libérer les commandes restantes.
+        dispatch.command_queue.discardAll(matrix.allocator);
 
         platform.io.print("[CORE] Tous les threads sont arrêtés.\n", .{});
     }

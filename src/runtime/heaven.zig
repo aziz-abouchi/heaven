@@ -51,8 +51,10 @@ pub const Engine = struct {
         };
     }
 
-    pub fn deinit(_: *Engine) void {
-        // Libère ici les listes/maps internes de Engine si tu veux
+    pub fn deinit(self: *Engine) void {
+        self.atoms.deinit();
+        self.forge.deinit();
+        self.task_queue.deinit();
     }
 
     pub fn bindAutoFab(self: *Engine, fab: *AutoFab) void {
@@ -61,11 +63,14 @@ pub const Engine = struct {
 
     pub fn run(self: *Engine, root: u32) !void {
         const plan = try self.eqsat.plan(root, self.srg);
+        defer self.allocator.free(plan.steps);
 
         for (plan.steps) |step| {
-            const impl = self.srg.resolve(step.symbol);
-
             if (self.autofab) |fab| {
+                const candidates = self.srg.candidates(step.symbol_id);
+                if (candidates.len == 0) return error.NoImplementationCandidate;
+
+                const impl = self.srg.select(step.symbol_id);
                 try fab.executeDeterministic(impl, step.code);
             }
         }

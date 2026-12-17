@@ -435,6 +435,8 @@ pub const Network = struct {
 
         const msg_id = js_drain_message_queue();
         if (msg_id == 0) return;
+        // Libération garantie, même si une allocation échoue.
+        defer js_free_message(msg_id);
 
         // Lire le peer_id (16 bytes)
         var peer_id: [16]u8 = undefined;
@@ -447,7 +449,9 @@ pub const Network = struct {
 
         // Copier le payload depuis la mémoire WASM
         const payload = @as([*]const u8, @ptrFromInt(payload_ptr))[0..payload_len];
-        const payload_copy = try queue.allocator.dupe(u8, payload);
+        const payload_copy = try queue.alloc.dupe(u8, payload);
+        // push ne prend possession du payload qu'en cas de succès.
+        errdefer queue.alloc.free(payload_copy);
 
         try queue.push(.{
             .peer_id = peer_id,
@@ -455,8 +459,6 @@ pub const Network = struct {
             .payload = payload_copy,
             .timestamp = timestamp,
         });
-
-        js_free_message(msg_id);
     }
 };
 
@@ -498,11 +500,14 @@ pub const MessageQueue = struct {
     }
 
     pub fn push(self: *MessageQueue, msg: Message) !void {
+        if (self.max_capacity == 0) return error.QueueDisabled;
         if (self.buffer.items.len >= self.max_capacity) {
             const oldest = self.buffer.orderedRemove(0);
             self.alloc.free(oldest.payload);
+        } else {
+            try self.buffer.ensureUnusedCapacity(self.alloc, 1);
         }
-        try self.buffer.append(self.alloc, msg); // ← Passer l'allocator
+        self.buffer.appendAssumeCapacity(msg);
     }
 
     pub fn pop(self: *MessageQueue) ?Message {

@@ -54,11 +54,15 @@ pub const MessageQueue = struct {
         self.mutex.lock();
         defer self.mutex.unlock();
 
+        if (self.max_capacity == 0) return error.QueueDisabled;
+
         if (self.buffer.items.len >= self.max_capacity) {
             const oldest = self.buffer.orderedRemove(0);
             self.allocator.free(oldest.payload);
+        } else {
+            try self.buffer.ensureUnusedCapacity(self.allocator, 1);
         }
-        try self.buffer.append(self.allocator, msg);
+        self.buffer.appendAssumeCapacity(msg);
     }
 
     pub fn pop(self: *MessageQueue) ?Message {
@@ -69,7 +73,9 @@ pub const MessageQueue = struct {
         return self.buffer.orderedRemove(0);
     }
 
-    pub fn len(self: *const MessageQueue) usize {
+    pub fn len(self: *MessageQueue) usize {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         return self.buffer.items.len;
     }
 };

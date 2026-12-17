@@ -58,13 +58,20 @@ pub fn build(b: *std.Build) void {
         @tagName(target.result.os.tag),
     });
 
-    // TLS (OpenSSL FFI, D-SH1). Cree AVANT platform_mod pour que
-    // les fonctions TLS soient accessibles a platform.tls.
+    // TLS (OpenSSL FFI, D-SH1).
     const is_wasm_target = target.result.cpu.arch == .wasm32;
-    // 2026-10-27 (E4 Windows) : stub TLS sur Windows en attendant
-    // SChannel/OpenSSL local (dette Phase 6, cf. _platform.md).
-    // Linux/macOS gardent le vrai TLS.
-    const needs_tls_stub = is_wasm_target or target.result.os.tag == .windows;
+    const is_windows_target = target.result.os.tag == .windows;
+    const is_macos_target = target.result.os.tag == .macos;
+
+    const openssl_dir = b.option(
+        []const u8,
+        "openssl-dir",
+        "Repertoire des bibliotheques OpenSSL compatibles avec la cible",
+    );
+
+    const needs_tls_stub =
+        is_wasm_target or is_windows_target or (is_macos_target and openssl_dir == null);
+
     const tls_mod = if (needs_tls_stub) b.createModule(.{
         .root_source_file = b.path("src/platform/tls_stub.zig"),
         .target = target,
@@ -76,6 +83,12 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         m.link_libc = true;
+
+        if (is_macos_target) {
+            const dir = openssl_dir orelse unreachable;
+            m.addLibraryPath(.{ .cwd_relative = dir });
+        }
+
         m.linkSystemLibrary("ssl", .{});
         m.linkSystemLibrary("crypto", .{});
         break :blk m;
@@ -1369,6 +1382,14 @@ pub fn build(b: *std.Build) void {
         exe.rdynamic = true;
     }
 
+    // Gestion native des demandes d'arrêt.
+    if (target.result.cpu.arch != .wasm32) {
+        exe.addCSourceFile(.{
+            .file = b.path("src/platform/shutdown.c"),
+            .flags = &.{"-std=c99"},
+        });
+    }
+
     // Step: sync-tests — copie test_suite.hvn vers vessel/public/ pour WASM
     const sync_tests = b.addSystemCommand(&.{"cp"});
     sync_tests.addArgs(&.{ "core/test_suite.hvn", "src/vessel/public/test_suite.hvn" });
@@ -1379,14 +1400,6 @@ pub fn build(b: *std.Build) void {
     b.getInstallStep().dependOn(sync_step);
 
     // Steps : docgen — regenere les valeurs factuelles dans README.
-    // Gestion native des demandes d'arrêt.
-    if (target.result.cpu.arch != .wasm32) {
-        exe.addCSourceFile(.{
-            .file = b.path("src/platform/shutdown.c"),
-            .flags = &.{"-std=c99"},
-        });
-    }
-
     // Attention : 'doc' est deja pris (generate doc d'un .hvn), donc
     // on utilise 'docgen' et 'docgen-check'.
     // Voir PROMPT_CONTINUITE.md section "Convention doc".
@@ -1919,7 +1932,17 @@ pub fn build(b: *std.Build) void {
 
     const run_test_knowledge = b.addRunArtifact(test_knowledge);
 
+    // Tests de propriété et de libération de la file de dispatch réseau.
+    const test_dispatch = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/dispatch.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "platform", .module = platform_mod },
+        },
+    }) });
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(&b.addRunArtifact(test_dispatch).step);
     const test_engine_step = b.step("test-engine", "Run engine_expr tests only");
     test_engine_step.dependOn(&b.addRunArtifact(test_engine).step);
 

@@ -5,9 +5,17 @@ const heaven = @import("heaven.zig");
 const platform = @import("platform");
 
 /// 1. Ingestion des commandes externes → Matrix
-pub fn ingest_commands(matrix: *matrix_lib.Matrix) void {
+pub fn ingest_commands(matrix: *matrix_lib.Matrix, allocator: std.mem.Allocator) void {
     while (dispatch.command_queue.get()) |node| {
         const cmd = node.data;
+        defer {
+            switch (cmd) {
+                .AddSymbol => |name| allocator.free(name),
+                .MatrixSync => |data| allocator.free(data),
+                else => {},
+            }
+            allocator.destroy(node);
+        }
 
         switch (cmd) {
             .AddSymbol => |name| {
@@ -62,7 +70,7 @@ pub fn select_actions(engine: *heaven.Engine, matrix: *matrix_lib.Matrix) void {
 /// On passe le drapeau 'exiting' en paramètre pour éviter la dépendance circulaire avec main.zig
 pub fn runLoop(engine: *heaven.Engine, matrix: *matrix_lib.Matrix, exiting: *const std.atomic.Value(bool)) void {
     while (!exiting.load(.acquire)) {
-        ingest_commands(matrix);
+        ingest_commands(matrix, matrix.allocator);
         run_inference(matrix);
         select_actions(engine, matrix);
         platform.Thread.sleep(10 * std.time.ns_per_ms);

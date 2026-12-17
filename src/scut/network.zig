@@ -23,6 +23,15 @@ pub const IncomingWithAddr = struct {
     len: usize,
 };
 
+pub fn freeIncoming(allocator: std.mem.Allocator, incoming: protocol.Incoming) void {
+    switch (incoming) {
+        .RawCode => |data| allocator.free(data),
+        .MatrixSync => |data| allocator.free(data),
+        .Signal => |data| allocator.free(data),
+        else => {},
+    }
+}
+
 pub var self_origin: u64 = 0;
 var is_merging: bool = false;
 
@@ -53,18 +62,39 @@ fn markSeen(id: u64) void {
 // --------------------------------------------------
 
 pub fn init(port: u16) !void {
-    socket = try platform.posix.socket(platform.posix.AF.INET6, platform.posix.SOCK.DGRAM, 0);
+    if (socket != null) return error.AlreadyInitialized;
+
+    const sock = try platform.posix.socket(
+        platform.posix.AF.INET6,
+        platform.posix.SOCK.DGRAM,
+        0,
+    );
+    errdefer platform.posix.close(sock);
 
     const addr = try std.net.Address.parseIp6("::", port);
-    try platform.posix.bind(socket.?, &addr.any, addr.getOsSockLen());
+    try platform.posix.bind(sock, &addr.any, addr.getOsSockLen());
+    try platform.setNonBlocking(sock);
 
-    if (socket) |s| {
-        try platform.setNonBlocking(s);
+    socket = sock;
+    current_port = port;
+    seen_msgs = [_]u64{0} ** MAX_SEEN;
+    seen_idx = 0;
+}
+
+pub fn deinit(allocator: std.mem.Allocator) void {
+    if (socket) |sock| {
+        platform.posix.close(sock);
+        socket = null;
     }
 
-    current_port = port;
+    known_peers.deinit(allocator);
+    known_peers = .{};
 
-    // platform.dbg("[NET] Listening on {d}\n", .{port});
+    current_port = 0;
+    self_origin = 0;
+    is_merging = false;
+    seen_msgs = [_]u64{0} ** MAX_SEEN;
+    seen_idx = 0;
 }
 
 // --------------------------------------------------
@@ -489,9 +519,12 @@ pub fn handleIncoming(allocator: std.mem.Allocator, matrix: *matrix_lib.Matrix, 
                 if (data.len > 100) {
                     // platform.dbg("[NET] Fusion massive reçue ({d} octets)\n", .{data.len});
                 }
-                const node = try allocator.create(dispatch.CommandNode);
+                const command_allocator = matrix.allocator;
+                const owned_data = try command_allocator.dupe(u8, data);
+                errdefer command_allocator.free(owned_data);
+                const node = try command_allocator.create(dispatch.CommandNode);
                 node.* = .{
-                    .data = .{ .MatrixSync = data },
+                    .data = .{ .MatrixSync = owned_data },
                     .next = null,
                 };
                 dispatch.command_queue.put(node);
@@ -584,9 +617,12 @@ pub const SwarmManager = struct {
                 // platform.dbg("[SWARM] Résolution reçue de l'essaim: {s}\n", .{payload});
                 // Injecter le résultat sous forme de fait dans la Matrix locale
                 // pour que le shell ou l'E-graph puisse consommer la donnée immédiate.
-                const cmd_node = try self.allocator.create(dispatch.CommandNode);
+                const command_allocator = self.matrix.allocator;
+                const owned_name = try command_allocator.dupe(u8, payload);
+                errdefer command_allocator.free(owned_name);
+                const cmd_node = try command_allocator.create(dispatch.CommandNode);
                 cmd_node.* = .{
-                    .data = .{ .AddSymbol = try self.allocator.dupe(u8, payload) },
+                    .data = .{ .AddSymbol = owned_name },
                     .next = null,
                 };
                 dispatch.command_queue.put(cmd_node);

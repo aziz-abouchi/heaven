@@ -31,7 +31,20 @@ pub var current_port: u16 = 0;
 pub fn init(_: u16) !void {
     return error.Unsupported;
 }
-pub fn deinit() void {}
+pub fn deinit(allocator: std.mem.Allocator) void {
+    known_peers.deinit(allocator);
+    known_peers = .{};
+    current_port = 0;
+    self_origin = 0;
+}
+pub fn freeIncoming(allocator: std.mem.Allocator, incoming: @import("protocol").Incoming) void {
+    switch (incoming) {
+        .RawCode => |data| allocator.free(data),
+        .MatrixSync => |data| allocator.free(data),
+        .Signal => |data| allocator.free(data),
+        else => {},
+    }
+}
 pub fn listen(_: std.mem.Allocator) !?IncomingWithAddr {
     return null;
 }

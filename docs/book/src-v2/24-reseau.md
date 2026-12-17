@@ -326,3 +326,40 @@ string ».)
 Le chapitre suivant (25-hab) ferme la Partie III avec les acteurs OTP
 et les modules distribués. Même règle : ce qui tourne, ce qui est
 cible, et où est la frontière.
+## 6. Propriété des messages et arrêt des files
+
+Le réseau ne transporte pas seulement des octets : il transporte aussi
+une responsabilité de mémoire. Sans contrat explicite, une file peut
+fuir ses buffers, libérer deux fois un payload ou laisser un consommateur
+lire une zone déjà détruite.
+
+Le contrat retenu est simple :
+
+- `push` copie le payload ; la file possède sa copie si la publication
+  réussit ;
+- `pop` transfère la propriété au consommateur ;
+- une éviction libère l'élément retiré ;
+- `discardAll` et `deinit` libèrent ce qui reste dans la file.
+
+![Propriété et cycle de vie des messages](images/network-ownership.svg)
+
+L'arrêt suit le même raisonnement : fermer les publications, arrêter et
+joindre les threads, puis vider les files et libérer les ressources.
+La synchronisation de la longueur et des mutations protège les accès
+concurrents, mais ne remplace pas cet ordre de destruction.
+
+### Pont WebRTC : ce qui est réellement établi
+
+Le callback de réception décode une enveloppe binaire : 16 octets
+d'identifiant de pair, un octet de type, huit octets de timestamp
+little-endian, puis le payload. Les types acceptés vont de 1 à 6.
+Une enveloppe trop courte ou un type inconnu est rejeté. Le payload est
+copié avant son insertion dans la file.
+
+Il faut distinguer ce pont du transport lui-même : le backend natif
+actuellement sélectionné reste un stub. L'intégration effective de
+libdatachannel n'est donc pas revendiquée. Les chemins WASM/JS qui
+décodent déjà l'enveloppe ne doivent pas la décoder une seconde fois.
+
+La spécification détaillée du contrat mémoire et de ses limites est
+dans [`docs/spec/_network_ownership.md`](../../spec/_network_ownership.md).

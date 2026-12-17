@@ -268,7 +268,7 @@ pub const Thread = std.Thread;
 pub const MessageQueue = @import("queue").MessageQueue;
 pub const rtc = struct {
     pub const WebRTC = struct {
-        pub fn init() !void {}
+        pub fn init(_: *const fn ([*c]const u8, [*c]const u8, usize) callconv(.c) void) !void {}
         pub fn tick() void {}
         pub fn send(_: []const u8, _: []const u8) !void {}
         pub fn getLocalSdp() []const u8 { return ""; }

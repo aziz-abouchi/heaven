@@ -27,6 +27,7 @@ pub const WebBridge = struct {
     port: u16,
     // Un booléen atomique : false = libre, true = occupé
     busy: atomic.Value(bool) = atomic.Value(bool).init(false),
+    active_clients: atomic.Value(usize) = atomic.Value(usize).init(0),
 
     fn escapeJson(allocator: std.mem.Allocator, input: []const u8) []const u8 {
         const output = allocator.dupe(u8, input) catch return "error";
@@ -48,7 +49,12 @@ pub const WebBridge = struct {
     }
 };
 
-const HandlerArgs = struct { conn: std.net.Server.Connection, bridge: *WebBridge, allocator: std.mem.Allocator };
+const HandlerArgs = struct {
+    conn: std.net.Server.Connection,
+    bridge: *WebBridge,
+    allocator: std.mem.Allocator,
+    exiting: *const std.atomic.Value(bool),
+};
 
 fn getMimeType(path: []const u8) []const u8 {
     if (std.mem.endsWith(u8, path, ".css")) return "text/css";
@@ -58,11 +64,34 @@ fn getMimeType(path: []const u8) []const u8 {
     return "text/html";
 }
 
+fn writeAllInterruptible(
+    stream: std.net.Stream,
+    bytes: []const u8,
+    exiting: *const std.atomic.Value(bool),
+) !void {
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        if (exiting.load(.acquire)) return error.ShuttingDown;
+
+        const n = stream.write(bytes[offset..]) catch |err| {
+            if (err == error.WouldBlock) {
+                platform.Thread.sleep(std.time.ns_per_ms);
+                continue;
+            }
+            return err;
+        };
+
+        if (n == 0) return error.ConnectionClosed;
+        offset += n;
+    }
+}
+
 fn respond(
     stream: std.net.Stream,
     statusLine: []const u8,
     mimeType: []const u8,
     payload: []const u8,
+    exiting: *const std.atomic.Value(bool),
 ) !void {
     var header_buf: [1024]u8 = undefined;
 
@@ -77,14 +106,19 @@ fn respond(
         .{ statusLine, mimeType, payload.len },
     );
     //platform.dbg("[VESSEL] Respond header:{s} payload:{s}\n", .{ header, payload });
-    try stream.writeAll(header);
-    try stream.writeAll(payload);
+    try writeAllInterruptible(stream, header, exiting);
+    try writeAllInterruptible(stream, payload, exiting);
 }
 
-fn serveFile(path_in_url: []const u8, stream: std.net.Stream, allocator: std.mem.Allocator) !void {
+fn serveFile(
+    path_in_url: []const u8,
+    stream: std.net.Stream,
+    allocator: std.mem.Allocator,
+    exiting: *const std.atomic.Value(bool),
+) !void {
     // Sécuriser : ne pas laisser remonter avec ../
     if (std.mem.indexOf(u8, path_in_url, "..") != null) {
-        try respond(stream, "400 Bad Request", "text/plain", "bad path");
+        try respond(stream, "400 Bad Request", "text/plain", "bad path", exiting);
         return;
     }
 
@@ -93,7 +127,7 @@ fn serveFile(path_in_url: []const u8, stream: std.net.Stream, allocator: std.mem
     const full_path = try std.fmt.bufPrint(&file_path_buf, "{s}{s}", .{ public_dir, rel });
 
     const file = platform.fs.cwd().openFile(full_path, .{}) catch {
-        try respond(stream, "404 Not Found", "text/plain", "not found");
+        try respond(stream, "404 Not Found", "text/plain", "not found", exiting);
         return;
     };
     defer file.close();
@@ -104,7 +138,7 @@ fn serveFile(path_in_url: []const u8, stream: std.net.Stream, allocator: std.mem
     _ = try file.readAll(data);
 
     const mime = getMimeType(full_path);
-    try respond(stream, "200 OK", mime, data);
+    try respond(stream, "200 OK", mime, data, exiting);
 }
 
 // Extrait le path d'une requete "GET /path HTTP/1.1".
@@ -162,29 +196,29 @@ fn handleHttp(args: HandlerArgs, request: []const u8) !void {
                         // Sert le fichier depuis son vrai chemin (relatif
                         // au cwd), pas depuis public/.
                         const file = platform.fs.cwd().openFile(rest, .{}) catch {
-                            try respond(args.conn.stream, "404 Not Found", "text/plain", "not found");
+                            try respond(args.conn.stream, "404 Not Found", "text/plain", "not found", args.exiting);
                             return;
                         };
                         defer file.close();
                         const stat = file.stat() catch {
-                            try respond(args.conn.stream, "500 Internal", "text/plain", "stat");
+                            try respond(args.conn.stream, "500 Internal", "text/plain", "stat", args.exiting);
                             return;
                         };
                         const data = args.allocator.alloc(u8, stat.size) catch {
-                            try respond(args.conn.stream, "500 Internal", "text/plain", "oom");
+                            try respond(args.conn.stream, "500 Internal", "text/plain", "oom", args.exiting);
                             return;
                         };
                         defer args.allocator.free(data);
                         _ = file.readAll(data) catch {
-                            try respond(args.conn.stream, "500 Internal", "text/plain", "read");
+                            try respond(args.conn.stream, "500 Internal", "text/plain", "read", args.exiting);
                             return;
                         };
-                        try respond(args.conn.stream, "200 OK", "text/plain", data);
+                        try respond(args.conn.stream, "200 OK", "text/plain", data, args.exiting);
                         return;
                     }
                 }
-                serveFile(rest, args.conn.stream, args.allocator) catch {
-                    try respond(args.conn.stream, "404 Not Found", "text/plain", "not found");
+                serveFile(rest, args.conn.stream, args.allocator, args.exiting) catch {
+                    try respond(args.conn.stream, "404 Not Found", "text/plain", "not found", args.exiting);
                 };
                 return;
             }
@@ -194,78 +228,78 @@ fn handleHttp(args: HandlerArgs, request: []const u8) !void {
     if (std.mem.indexOf(u8, request, "GET /telemetry") != null) {
         const telemetry = try args.bridge.serveTelemetry(aa);
         const header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(telemetry);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, telemetry, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /repl") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(repl_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, repl_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /heaven.wasm") != null) {
-        try serveFile("heaven.wasm", args.conn.stream, args.allocator);
+        try serveFile("heaven.wasm", args.conn.stream, args.allocator, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /dashboard") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(dashboard_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, dashboard_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /ide") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(ide_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, ide_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /docs") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(docs_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, docs_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /common.css") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/css\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(common_css);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, common_css, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /wasm-core.js") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: application/javascript\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(wasm_core_js);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, wasm_core_js, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /editor-frame.html") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(editor_frame_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, editor_frame_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /repl-frame.html") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(repl_frame_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, repl_frame_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /debugger-frame.html") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(debugger_frame_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, debugger_frame_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /process-frame.html") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(process_frame_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, process_frame_html, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /test_heaven.js") != null) {
         const test_js = @embedFile("public/test_heaven.js");
         const header = "HTTP/1.1 200 OK\r\nContent-Type: application/javascript\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(test_js);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, test_js, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /test_suite.hvn") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(test_suite_hvn);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, test_suite_hvn, args.exiting);
     } else if (std.mem.indexOf(u8, request, "GET /test") != null) {
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(test_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, test_html, args.exiting);
     } else {
         // Fallback generique : servir un fichier statique s'il a une
         // extension connue (vfs.js, egraph_data.json, ...), sinon
         // renvoyer index_html (SPA).
         if (extractHttpPath(request)) |path| {
             if (isStaticAsset(path)) {
-                serveFile(path, args.conn.stream, args.allocator) catch {
-                    try respond(args.conn.stream, "404 Not Found", "text/plain", "not found");
+                serveFile(path, args.conn.stream, args.allocator, args.exiting) catch {
+                    try respond(args.conn.stream, "404 Not Found", "text/plain", "not found", args.exiting);
                 };
                 return;
             }
         }
         const header = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nConnection: close\r\n\r\n";
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(index_html);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, index_html, args.exiting);
     }
 }
 
@@ -318,8 +352,8 @@ fn handleLsp(args: HandlerArgs, request: []const u8) !void {
 
         var h_buf: [128]u8 = undefined;
         const header = try std.fmt.bufPrint(&h_buf, "Content-Length: {d}\r\n\r\n", .{resp.len});
-        try args.conn.stream.writeAll(header);
-        try args.conn.stream.writeAll(resp);
+        try writeAllInterruptible(args.conn.stream, header, args.exiting);
+        try writeAllInterruptible(args.conn.stream, resp, args.exiting);
         // platform.dbg("[LSP] Réponse initialize envoyée (ID: {s})\n", .{id_slice});
     } else if (std.mem.indexOf(u8, request, "textDocument/didSave") != null) {
         const path = extractUri(args.allocator, request) orelse return;
@@ -375,10 +409,18 @@ fn handleLsp(args: HandlerArgs, request: []const u8) !void {
 
 fn handleClient(args: HandlerArgs) void {
     defer args.conn.stream.close();
+    defer _ = args.bridge.active_clients.fetchSub(1, .acq_rel);
+
     var read_buf: [32768]u8 = undefined; // Buffer plus large pour les gros fichiers
 
-    while (true) {
-        const n = platform.streamRead(args.conn.stream, &read_buf) catch break;
+    while (!args.exiting.load(.acquire)) {
+        const n = platform.streamRead(args.conn.stream, &read_buf) catch |err| {
+            if (err == error.WouldBlock) {
+                platform.Thread.sleep(std.time.ns_per_ms);
+                continue;
+            }
+            break;
+        };
         if (n == 0) break;
         const request = read_buf[0..n];
 
@@ -404,7 +446,10 @@ pub fn startVesselServer(
     exiting: *const std.atomic.Value(bool),
 ) void {
     const address = std.net.Address.parseIp4("127.0.0.1", dash_port) catch return;
-    var server = address.listen(.{ .reuse_address = true }) catch |err| {
+    var server = address.listen(.{
+        .reuse_address = true,
+        .force_nonblocking = true,
+    }) catch |err| {
         platform.dbg("[VESSEL] Listen Error: {any}\n", .{err});
         return;
     };
@@ -417,8 +462,10 @@ pub fn startVesselServer(
         if (exiting.load(.acquire)) break;
 
         // Accepter avec un timeout (si possible) – sinon, accept bloquant et on vérifie après
-        const conn = server.accept() catch {
-            // Si erreur, on attend un peu et on recheck
+        const conn = server.accept() catch |err| {
+            if (err != error.WouldBlock) {
+                platform.dbg("[VESSEL] Accept error: {any}\\n", .{err});
+            }
             platform.Thread.sleep(10 * std.time.ns_per_ms);
             continue;
         };
@@ -428,11 +475,29 @@ pub fn startVesselServer(
             break;
         }
 
-        const t = platform.Thread.spawn(.{}, handleClient, .{HandlerArgs{ .conn = conn, .bridge = &bridge, .allocator = heaven.allocator }}) catch {
+        platform.setNonBlocking(conn.stream.handle) catch |err| {
             conn.stream.close();
+            platform.dbg("[VESSEL] Client nonblocking error: {any}\\n", .{err});
+            continue;
+        };
+
+        _ = bridge.active_clients.fetchAdd(1, .acq_rel);
+        const t = platform.Thread.spawn(.{}, handleClient, .{HandlerArgs{
+            .conn = conn,
+            .bridge = &bridge,
+            .allocator = heaven.allocator,
+            .exiting = exiting,
+        }}) catch |err| {
+            _ = bridge.active_clients.fetchSub(1, .acq_rel);
+            conn.stream.close();
+            platform.dbg("[VESSEL] Handler spawn error: {any}\\n", .{err});
             continue;
         };
         t.detach();
     }
-    return;
+
+    // Le bridge et Heaven restent vivants jusqu'à la fin de tous les handlers.
+    while (bridge.active_clients.load(.acquire) != 0) {
+        platform.Thread.sleep(10 * std.time.ns_per_ms);
+    }
 }

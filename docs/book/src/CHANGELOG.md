@@ -1329,3 +1329,24 @@ sont déjà intégrées dans les chapitres :
 
 ### Documentation
 - SUMMARY.md : ajout des annexes H et I
+## [Non publié] — 2026-12-17
+
+### Réseau et cycle de vie
+- Contrat de propriété explicite pour les payloads des files réseau :
+  copie à la publication, transfert à la réception, libération à
+  l'éviction et à la destruction.
+- Nettoyage des files de commandes et des messages restants à l'arrêt.
+- Durcissement des chemins de fermeture et de synchronisation.
+- Pont WebRTC : callback de réception, validation de l'enveloppe,
+  copie du payload avant publication.
+
+### Limites documentées
+- Le backend WebRTC natif sélectionné reste un stub ; libdatachannel
+  n'est pas revendiqué comme intégré.
+- La documentation distingue le décodage du protocole et le transport.
+
+### Documentation
+- Ajout de `docs/spec/_network_ownership.md`.
+- Mise à jour des chapitres réseau v1 et v2.
+- Ajout d'une illustration du transfert de propriété des messages.
+- Validation native : `zig build` ; tests : 542 réussis, 1 ignoré.

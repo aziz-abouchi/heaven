@@ -37,40 +37,13 @@ pub fn run(
                         a.free(msg.payload);
                     }
 
-                    // 2. RÉCEPTION : Écoute du réseau et remplissage de la file (Producteur)
+                    // UDP : listen() a déjà validé et décodé le paquet.
                     if (try network.listen(a)) |incoming| {
-                        // Log pour confirmer la réception
-                        platform.dbg("[NET] Traitement de {d} octets\n", .{incoming.len});
-
-                        // Accès direct au buffer selon le type contenu dans l'union
-                        const raw_slice: []u8 = switch (incoming.data) {
-                            .RawCode => |bytes| bytes,
-                            .MatrixSync => |bytes| bytes,
-                            .Signal => |bytes| bytes,
-                            // On crée une variable mutable pour pouvoir en prendre l'adresse en tant que []u8
-                            .Task => |*t| @constCast(std.mem.asBytes(t)),
-                            else => &[_]u8{},
+                        platform.dbg("[NET] Traitement UDP de {d} octets\n", .{incoming.len});
+                        defer network.freeIncoming(a, incoming.data);
+                        network.handleIncoming(a, m, egraph, incoming.data, incoming.sender) catch |err| {
+                            platform.dbg("[NET] Handle UDP error: {s}\n", .{@errorName(err)});
                         };
-
-                        // Maintenant utilisez raw_slice, qui est déjà borné à la taille réelle
-                        if (raw_slice.len > 0) {
-                            _ = try codec.decode(raw_slice);
-                        }
-
-                        // On duplique le payload pour que la file en soit propriétaire
-                        const incoming_bytes = std.mem.asBytes(&incoming.data);
-                        const actual_data = incoming_bytes[0..incoming_bytes.len];
-                        const payload = try a.dupe(u8, actual_data);
-
-                        try queue.push(.{
-                            .msg_type = .egraph_sync,
-                            .peer_id = ("peer" ++ ([1]u8{0} ** 12)).*,
-                            .payload = payload,
-                            .timestamp = @as(u64, @intCast(std.time.milliTimestamp())),
-                        });
-
-                        // Libération des ressources de structure temporaire (pas du payload_copy)
-                        // Note: Si incoming.data contient des sous-allocations, libérez-les ici
                     }
 
                     // 3. TRAVAIL LOCAL : Inférence et maintien du système

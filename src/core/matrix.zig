@@ -252,6 +252,9 @@ pub const Matrix = struct {
         self.nodes.clearAndFree();
         self.symbol_index.clearAndFree();
         self.union_find.clearAndFree();
+        // Les messages référencent les anciens BobId : ne pas les conserver
+        // après la réinitialisation et la réutilisation des identifiants.
+        self.pending_mail.clearRetainingCapacity();
         self.next_id = 0;
     }
 
@@ -680,3 +683,25 @@ pub const Matrix = struct {
         }
     }
 };
+
+test "clear purge les messages qui référencent les anciens BobId" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    const old_target = try matrix.addUniqueSymbol("old_target");
+    const old_message = try matrix.addUniqueSymbol("old_message");
+    try matrix.postMessage(old_target, old_message);
+
+    matrix.clear();
+
+    const new_target = try matrix.addUniqueSymbol("new_target");
+    const new_message = try matrix.addUniqueSymbol("new_message");
+
+    try std.testing.expectEqual(old_target, new_target);
+    try std.testing.expectEqual(old_message, new_message);
+    try std.testing.expect(!matrix.typesEqual(new_target, new_message));
+
+    matrix.saturate();
+
+    try std.testing.expect(!matrix.typesEqual(new_target, new_message));
+}

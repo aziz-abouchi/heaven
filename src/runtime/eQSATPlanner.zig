@@ -20,6 +20,7 @@ pub const EQSATPlanner = struct {
     pub fn plan(self: *EQSATPlanner, root: u32, srg: *SRG) !Plan {
         _ = srg;
         var steps = std.ArrayList(Step).init(self.allocator);
+        defer steps.deinit();
 
         // version minimale : 1 étape
         try steps.append(.{
