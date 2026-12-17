@@ -25,6 +25,15 @@ pub const cost_model = @import("cost_model.zig");
 const mir_mod = @import("../mir.zig");
 const expr_mod = @import("expr");
 const platform = @import("platform");
+const builtin = @import("builtin");
+const is_freestanding = builtin.target.os.tag == .freestanding;
+
+inline fn tracePrint(comptime fmt: []const u8, args: anytype) void {
+    if (comptime is_freestanding) return;
+    if (platform.getenv("HEAVEN_DEBUG") == null) return;
+    platform.debug.print(fmt, args);
+}
+
 
 const MirFunction = mir_mod.MirFunction;
 const Instr = mir_types.Instr;
@@ -482,7 +491,7 @@ pub const Machine = struct {
                     .load_at => |l| {
                         const raw = r[l.base] +% @as(i64, l.offset);
                         if (@as(u64, @bitCast(raw)) < 4096) {
-                            if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                            tracePrint(
                                 "[BAD-LOAD] fn=0x{x} block={d} pc={d} base_reg={d} base=0x{x} offset={d} dest={d}\\n",
                                 .{ @intFromPtr(fr.f), fr.block, instr_pc, l.base, @as(u64, @bitCast(r[l.base])), l.offset, l.dest },
                             );
@@ -492,12 +501,12 @@ pub const Machine = struct {
                             while (it.next()) |entry| {
                                 if (&entry.value_ptr.fn_mir == fr.f) {
                                     const st = self.root.store orelse break;
-                                    if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                    tracePrint(
                                         "[BAD-LOAD-FN] name={s} params={any}\\n",
                                         .{ st.interner.resolve(entry.key_ptr.*), entry.value_ptr.param_regs },
                                     );
                                     for (blk.instrs.items, 0..) |op, i| {
-                                        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[BAD-LOAD-IR] block={d} pc={d} op={any}\\n", .{ fr.block, i, op });
+                                        tracePrint("[BAD-LOAD-IR] block={d} pc={d} op={any}\\n", .{ fr.block, i, op });
                                     }
                                     break;
                                 }
@@ -515,25 +524,25 @@ pub const Machine = struct {
                     .extern_call => |c| {
                         const st = store orelse return error.NoStore;
                         const extern_name = st.interner.resolve(c.name);
-                        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                        tracePrint(
                             "[MIR-EXTERN] function={s} block={d} name={s} argc={d}\n",
                             .{ "<runtime>", fr.block, extern_name, c.args.len },
                         );
                         if (std.mem.eql(u8, extern_name, "@abort") or std.mem.eql(u8, extern_name, "abort")) {
                             var owner_name: []const u8 = if (fr.f == self.root) "<ROOT>" else "<unknown>";
-                            if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                            tracePrint(
                                 "[FRAME-ABORT] ptr=0x{x} root=0x{x} depth={d}\\n",
                                 .{ @intFromPtr(fr.f), @intFromPtr(self.root), self.frames.items.len },
                             );
                             for (self.frames.items, 0..) |frame, fi| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "[FRAME-STACK] index={d} ptr=0x{x} block={d} pc={d}\\n",
                                     .{ fi, @intFromPtr(frame.f), frame.block, frame.pc },
                                 );
                             }
                             var it = self.root.fn_defs.iterator();
                             while (it.next()) |entry| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "[FRAME-DEF] name={s} ptr=0x{x}\\n",
                                     .{ st.interner.resolve(entry.key_ptr.*), @intFromPtr(&entry.value_ptr.fn_mir) },
                                 );
@@ -542,13 +551,13 @@ pub const Machine = struct {
                             while (it2.next()) |entry| {
                                 if (&entry.value_ptr.fn_mir == fr.f) {
                                     owner_name = st.interner.resolve(entry.key_ptr.*);
-                                    if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[MIR-ABORT-PARAMS] count={d}\\n", .{entry.value_ptr.param_regs.len});
+                                    tracePrint("[MIR-ABORT-PARAMS] count={d}\\n", .{entry.value_ptr.param_regs.len});
                                     for (entry.value_ptr.param_regs, 0..) |pr, pi| {
                                         const pname = if (pi < entry.value_ptr.param_names.len)
                                             st.interner.resolve(entry.value_ptr.param_names[pi])
                                         else
                                             "<unnamed>";
-                                        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                        tracePrint(
                                             "[MIR-ABORT-PARAM] index={d} name={s} reg={d} value={d} hex=0x{x}\\n",
                                             .{ pi, pname, pr, r[pr], @as(u64, @bitCast(r[pr])) },
                                         );
@@ -556,32 +565,32 @@ pub const Machine = struct {
                                     break;
                                 }
                             }
-                            if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                            tracePrint(
                                 "\\n[MIR-ABORT] function={s} block={d} args={d}\\n",
                                 .{ owner_name, fr.block, c.args.len },
                             );
                             for (c.args, 0..) |reg, ai| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "[MIR-ABORT-ARG] index={d} reg={d} value={d}\\n",
                                     .{ ai, reg, r[reg] },
                                 );
                             }
                             for (blk.instrs.items, 0..) |op, oi| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[MIR-ABORT-IR] block={d} pc={d} op={any}\\n", .{ fr.block, oi, op });
+                                tracePrint("[MIR-ABORT-IR] block={d} pc={d} op={any}\\n", .{ fr.block, oi, op });
                             }
                             if (std.mem.eql(u8, owner_name, "null")) {
                                 for (fr.f.blocks.items, 0..) |fb, bi| {
-                                    if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[NULL-MIR] block={d} terminator={any}\\n", .{ bi, fb.terminator });
+                                    tracePrint("[NULL-MIR] block={d} terminator={any}\\n", .{ bi, fb.terminator });
                                     for (fb.instrs.items, 0..) |op, oi| {
-                                        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[NULL-MIR] block={d} pc={d} op={any}\\n", .{ bi, oi, op });
+                                        tracePrint("[NULL-MIR] block={d} pc={d} op={any}\\n", .{ bi, oi, op });
                                     }
                                 }
                             }
                             if (fr.f == self.root) {
                                 for (self.root.blocks.items, 0..) |root_blk, bi| {
-                                    if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[MIR-ROOT-BLOCK] id={d} terminator={any}\\n", .{ bi, root_blk.terminator });
+                                    tracePrint("[MIR-ROOT-BLOCK] id={d} terminator={any}\\n", .{ bi, root_blk.terminator });
                                     for (root_blk.instrs.items, 0..) |op, oi| {
-                                        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print("[MIR-ROOT-IR] block={d} pc={d} op={any}\\n", .{ bi, oi, op });
+                                        tracePrint("[MIR-ROOT-IR] block={d} pc={d} op={any}\\n", .{ bi, oi, op });
                                     }
                                 }
                             }
@@ -594,12 +603,12 @@ pub const Machine = struct {
                     .fn_ref => |c| {
                         const idx = std.mem.indexOfScalar(u32, self.ftab, c.name) orelse {
                             if (self.root.store) |st| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "\n[MIR UndefinedFunction: fn_ref] name={s} (id={d})\\n",
                                     .{ st.interner.resolve(c.name), c.name },
                                 );
                             } else {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "\n[MIR UndefinedFunction: fn_ref] id={d} (no store)\\n",
                                     .{c.name},
                                 );
@@ -626,12 +635,12 @@ pub const Machine = struct {
                         };
                         const def = self.root.fn_defs.getPtr(target) orelse {
                             if (self.root.store) |st| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "\n[MIR UndefinedFunction: call] target={s} (id={d})\\n",
                                     .{ st.interner.resolve(target), target },
                                 );
                             } else {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "\n[MIR UndefinedFunction: call] id={d} (no store)\\n",
                                     .{target},
                                 );
@@ -644,7 +653,7 @@ pub const Machine = struct {
                         for (c.args, 0..) |reg, i| buf[i] = r[reg];
                         if (inst == .call_indirect and c.args.len > 0) {
                             if (self.root.store) |st| {
-                                if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                                tracePrint(
                                     "[INDIRECT-CALL] target={s} argc={d} env_reg={d} env=0x{x}\n",
                                     .{ st.interner.resolve(target), c.args.len, c.args[0], @as(u64, @bitCast(buf[0])) },
                                 );
@@ -659,7 +668,7 @@ pub const Machine = struct {
                         }
                         var min_regs: usize = 0;
                         for (def.param_regs) |pr| min_regs = @max(min_regs, @as(usize, pr) + 1);
-                        if (platform.getenv("HEAVEN_DEBUG") != null) std.debug.print(
+                        tracePrint(
                             "[FRAME-PUSH] target={s} ptr=0x{x} root=0x{x} depth={d}\\n",
                             .{
                                 if (self.root.store) |st| st.interner.resolve(target) else "<no-store>",
