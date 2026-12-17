@@ -761,20 +761,12 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-    // Module parzig pour lecture Parquet streaming
-    const parzig_dep = b.dependency("parzig", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const parzig_mod = parzig_dep.module("parzig");
-
     const mlcpd_mod = b.addModule("mlcpd", .{
         .root_source_file = b.path("src/translator/mlcpd.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "expr", .module = expr_mod },
-            .{ .name = "parzig", .module = parzig_mod },
             .{ .name = "platform", .module = platform_mod },
         },
     });
@@ -1155,7 +1147,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "math", .module = math_mod },
             .{ .name = "mlcpd", .module = mlcpd_mod },
             .{ .name = "mlcpd_equiv", .module = mlcpd_equiv_mod },
-            .{ .name = "parzig", .module = parzig_mod },
             .{ .name = "shell_parser", .module = shell_parser_mod },
             .{ .name = "proof_core", .module = proof_core_mod },
             .{ .name = "proof_state", .module = proof_state_mod },
@@ -1199,7 +1190,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "heaven_expr", .module = heaven_expr_mod },
             .{ .name = "mlcpd", .module = mlcpd_mod },
             .{ .name = "mlcpd_equiv", .module = mlcpd_equiv_mod },
-            .{ .name = "parzig", .module = parzig_mod },
         },
     });
 
@@ -1316,7 +1306,6 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "task", .module = task_mod },
                     .{ .name = "mlcpd", .module = mlcpd_mod },
                     .{ .name = "mlcpd_equiv", .module = mlcpd_equiv_mod },
-                    .{ .name = "parzig", .module = parzig_mod },
                     .{ .name = "mcp_server", .module = mcp_server_mod },
                     .{ .name = "simplify_engine", .module = simplify_engine_mod },
                     .{ .name = "egraph_rewriter", .module = egraph_rewriter_mod },
