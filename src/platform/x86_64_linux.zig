@@ -1,4 +1,16 @@
 const std = @import("std");
+
+extern "c" fn heaven_shutdown_install() c_int;
+extern "c" fn heaven_shutdown_requested() c_int;
+
+pub fn installShutdownHandler() bool {
+    return heaven_shutdown_install() == 0;
+}
+
+pub fn shutdownRequested() bool {
+    return heaven_shutdown_requested() != 0;
+}
+
 pub const target = @import("target.zig");
 const builtin = @import("builtin");
 const queue_mod = @import("queue");

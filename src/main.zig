@@ -211,10 +211,15 @@ pub fn main() !void {
     const allocator = if (no_leak_check) std.heap.page_allocator else gpa.allocator();
 
 
+    var network_initialized = false;
+    defer if (network_initialized) network.deinit(allocator);
+
     var msg_queue = network_queue.MessageQueue.init(allocator, 1024);
+    defer msg_queue.deinit();
+
     const webrtc_bridge = @import("runtime/webrtc_bridge.zig");
-    webrtc_bridge.global_queue = &msg_queue;
-    webrtc_bridge.global_allocator = allocator;
+    webrtc_bridge.activate(&msg_queue, allocator);
+    defer webrtc_bridge.shutdown();
 
         // 2026-10-30: bump stack à 64 MB pour bigint (récursion profonde).
     // Inherited by subprocesses (runTestDir spawn). Default 8 MB → SIGSEGV.
@@ -558,9 +563,11 @@ pub fn main() !void {
 
     // On ne lance le réseau QUE si on n'est pas en local
     if (!is_local) {
-        network.init(port) catch {
-            platform.dbg("[NET] Init failed on port {d}\n", .{port});
-        };
+        if (network.init(port)) |_| {
+            network_initialized = true;
+        } else |err| {
+            platform.dbg("[NET] Init failed on port {d}: {any}\n", .{ port, err });
+        }
         try platform.rtc.WebRTC.init();
         platform.debug.print("RTC initialized\n", .{});
     }
@@ -598,7 +605,10 @@ pub fn main() !void {
 
     // Engine & Autofab
     var fab = autofab_lib.AutoFab.init(allocator, &matrix, bob_identity);
+    defer fab.deinit();
+
     var srg = SRG.init(allocator);
+    defer srg.deinit();
     var eqsat_planner = EQSATPlanner.init(allocator);
 
     // ─── Nouveau noyau Expr (initialisé en parallèle) ───
@@ -609,6 +619,7 @@ pub fn main() !void {
 
     // Passez 'store' en premier argument :
     var my_egraph = egraph_mod.EGraph.init(&store, allocator);
+    defer my_egraph.deinit();
 
     var heaven_engine = heaven_lib.Engine.init(allocator, &matrix, &srg, &eqsat_planner, &my_egraph);
     defer heaven_engine.deinit();
@@ -625,8 +636,28 @@ pub fn main() !void {
         vessel_heaven.deinit();
     }
 
-    // Threads
+    // Threads : tous les handles restent possédés par main.
     var v_thread: ?platform.Thread = null;
+    var net_thread: ?platform.Thread = null;
+    var signal_thread: ?platform.Thread = null;
+    var loop_thread: ?platform.Thread = null;
+
+    var signal_server = signaling.SignalingServer.init(allocator, 9000, exiting);
+    defer signal_server.deinit();
+
+    // Ce defer couvre aussi les échecs de spawn et les erreurs du shell.
+    // Les threads sont joints avant la destruction des ressources empruntées.
+    defer {
+        exiting.store(true, .release);
+
+        if (net_thread) |t| t.join();
+        if (signal_thread) |t| t.join();
+        if (loop_thread) |t| t.join();
+        if (v_thread) |t| t.join();
+
+        platform.io.print("[CORE] Tous les threads sont arrêtés.\n", .{});
+    }
+
     v_thread = try platform.Thread.spawn(.{}, struct {
         fn wrapper(
             hv: *heaven_expr.Heaven,
@@ -636,32 +667,37 @@ pub fn main() !void {
             vessel_lib.startVesselServer(hv, p, ex);
         }
     }.wrapper, .{ vessel_heaven, port, exiting });
-    // v_thread n'est pas jointe car elle peut être détachée
-    // Si besoin de la joindre, décommenter : v_thread.join();
 
     var last_processed_id: matrix_lib.BobId = 0;
-    var net_thread: ?platform.Thread = null;
 
-    // On ne lance les threads réseau QUE si on n'est pas en local
-    if (!is_local) {
-        net_thread = try platform.Thread.spawn(.{}, bob_loop.run, .{ &matrix, &reaction_engine, allocator, &last_processed_id, &msg_queue, &my_egraph, exiting });
-        //_ = net_thread;
+    // Ne lancer bob_loop que si le socket réseau a réellement été initialisé.
+    if (network_initialized) {
+        net_thread = try platform.Thread.spawn(.{}, bob_loop.run, .{
+            &matrix,
+            &reaction_engine,
+            allocator,
+            &last_processed_id,
+            &msg_queue,
+            &my_egraph,
+            exiting,
+        });
     }
 
-    // Signal server (en dehors du bloc pour être accessible à la fin)
-    var signal_server = signaling.SignalingServer.init(allocator, 9000, exiting);
-    const signal_thread = try platform.Thread.spawn(.{}, struct {
+    signal_thread = try platform.Thread.spawn(.{}, struct {
         fn wrapper(s: *signaling.SignalingServer) void {
             s.run() catch {};
         }
     }.wrapper, .{&signal_server});
 
-    const loop_thread = try platform.Thread.spawn(.{}, struct {
-        fn wrapper(e: *heaven_lib.Engine, m: *matrix_lib.Matrix, ex: *const std.atomic.Value(bool)) void {
+    loop_thread = try platform.Thread.spawn(.{}, struct {
+        fn wrapper(
+            e: *heaven_lib.Engine,
+            m: *matrix_lib.Matrix,
+            ex: *const std.atomic.Value(bool),
+        ) void {
             loop.runLoop(e, m, ex);
         }
     }.wrapper, .{ &heaven_engine, &matrix, exiting });
-    loop_thread.detach();
 
     // Shell
     // ─── Nouveau REPL basé sur le Shell officiel ───
@@ -686,21 +722,18 @@ pub fn main() !void {
         try shell.run();
     } else {
         platform.io.print("[CORE] Mode serveur (REPL desactive: HEAVEN_NO_REPL=1 ou stdin non-TTY).\n", .{});
-        while (true) {
-            platform.Thread.sleep(500 * std.time.ns_per_ms);
+
+        if (!platform.installShutdownHandler()) {
+            return error.ShutdownHandlerInstallFailed;
         }
+
+        platform.io.print("[CORE] Arrêt contrôlé actif.\n", .{});
+        while (!platform.shutdownRequested()) {
+            platform.Thread.sleep(100 * std.time.ns_per_ms);
+        }
+        platform.io.print("[CORE] Demande d'arrêt système reçue.\n", .{});
     }
 
-    // 1. Signaler aux threads de s'arrêter
-    exiting.store(true, .release);
-
-    platform.io.print("[CORE] Arrêt en cours...\n", .{});
-
-    // On détache les threads pour ne pas attendre leur fin
-    if (net_thread) |t| t.detach();
-    signal_thread.detach();
-
-    // 3. Sortie normale : le defer exit-defer s'en charge apres les
-    // autres defers (cleanup shell/engine/store, check gpa).
+    platform.io.print("[CORE] Arrêt demandé.\n", .{});
     requested_exit = 0;
 }

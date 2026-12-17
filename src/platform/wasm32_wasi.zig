@@ -2,6 +2,15 @@
 // Contrat identique a x86_64_linux.zig sauf net (pas de sockets en preview1).
 // js_env est un no-op : WASI n'a pas de host JS. Voir _platform_refactor_plan.md.
 const std = @import("std");
+
+pub fn installShutdownHandler() bool {
+    return true;
+}
+
+pub fn shutdownRequested() bool {
+    return false;
+}
+
 const builtin = @import("builtin");
 const sp = @import("shell_parser_types.zig");
 

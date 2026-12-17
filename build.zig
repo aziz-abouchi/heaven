@@ -1379,6 +1379,14 @@ pub fn build(b: *std.Build) void {
     b.getInstallStep().dependOn(sync_step);
 
     // Steps : docgen — regenere les valeurs factuelles dans README.
+    // Gestion native des demandes d'arrêt.
+    if (target.result.cpu.arch != .wasm32) {
+        exe.addCSourceFile(.{
+            .file = b.path("src/platform/shutdown.c"),
+            .flags = &.{"-std=c99"},
+        });
+    }
+
     // Attention : 'doc' est deja pris (generate doc d'un .hvn), donc
     // on utilise 'docgen' et 'docgen-check'.
     // Voir PROMPT_CONTINUITE.md section "Convention doc".

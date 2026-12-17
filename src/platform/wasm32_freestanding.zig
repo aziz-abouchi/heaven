@@ -4,6 +4,15 @@ pub const io_console = struct {
 };
 
 const std = @import("std");
+
+pub fn installShutdownHandler() bool {
+    return true;
+}
+
+pub fn shutdownRequested() bool {
+    return false;
+}
+
 pub const target = @import("target.zig");
 
 // Stub profiler pour WASM
