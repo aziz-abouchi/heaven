@@ -218,8 +218,7 @@ pub const Matrix = struct {
         };
     }
 
-    pub fn deinit(self: *Matrix) void {
-        // 1. Libérer les chaînes et les tableaux dynamiques possédés
+    fn freeNodePayloads(self: *Matrix) void {
         var it = self.nodes.iterator();
         while (it.next()) |entry| {
             switch (entry.value_ptr.*) {
@@ -232,24 +231,15 @@ pub const Matrix = struct {
                     self.allocator.free(nc.origin);
                     self.allocator.destroy(nc);
                 },
-                // NOTE (2026-10-01) : les variants Forge (HFunc,
-                // HBlock, Apply, Relation, Rule, EClass, Mailbox) ont
-                // leurs slices alloues par l'arena de l'ingestor
-                // (universal.zig, self.arena.allocator()). Cette arena
-                // est liberee en bloc par UniversalIngestor.deinit() ->
-                // self.arena.deinit(), qui s'execute AVANT matrix.deinit()
-                // (defers LIFO dans main.zig). Les liberer ici avec
-                // self.allocator provoquait un double-free au Ctrl+D.
-                //
-                // Stop-gap en attendant D1 (deplacer l'ecosysteme Astra
-                // vers src/legacy/). Le vrai fix est de clarifier la
-                // propriete : l'arena possede ces slices, la Matrix
-                // n'en est qu'une vue.
-                else => {}, // Les autres nœuds ne possèdent pas de mémoire allouée ici
+                // Les slices des autres variants Forge appartiennent à
+                // l'arena de l'ingestor, pas à l'allocateur de Matrix.
+                else => {},
             }
         }
+    }
 
-        // 2. Libérer les structures de données
+    pub fn deinit(self: *Matrix) void {
+        self.freeNodePayloads();
         self.nodes.deinit();
         self.symbol_index.deinit();
         self.union_find.deinit();
@@ -257,10 +247,18 @@ pub const Matrix = struct {
         self.pending_mail.deinit(self.allocator);
     }
 
-    pub fn clear(self: *Matrix) void {
+    fn clearLocked(self: *Matrix) void {
+        self.freeNodePayloads();
         self.nodes.clearAndFree();
         self.symbol_index.clearAndFree();
+        self.union_find.clearAndFree();
         self.next_id = 0;
+    }
+
+    pub fn clear(self: *Matrix) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.clearLocked();
     }
 
     // Fonction "Safe" à appeler depuis le Dispatcher
@@ -276,11 +274,17 @@ pub const Matrix = struct {
     // --- Ajout de noeuds ---
     fn addNodeLocked(self: *Matrix, node: BobNode) !BobId {
         const id = self.next_id;
+
         try self.nodes.put(id, node);
+        errdefer _ = self.nodes.remove(id);
+
         try self.union_find.put(id, id);
+        errdefer _ = self.union_find.remove(id);
+
         if (node == .Symbol) {
             try self.symbol_index.put(node.Symbol, id);
         }
+
         self.next_id += 1;
         return id;
     }
@@ -295,6 +299,7 @@ pub const Matrix = struct {
         if (self.symbol_index.get(name)) |id| return id;
 
         const owned_name = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned_name);
         return try self.addNodeLocked(.{ .Symbol = owned_name });
     }
     pub fn addUniqueSymbol(self: *Matrix, name: []const u8) !BobId {
@@ -305,6 +310,7 @@ pub const Matrix = struct {
 
     fn addEdgeLocked(self: *Matrix, source: BobId, target: BobId, label: []const u8) !void {
         const owned_label = try self.allocator.dupe(u8, label);
+        errdefer self.allocator.free(owned_label);
         _ = try self.addNodeLocked(.{ .Edge = .{ .source = source, .target = target, .label = owned_label } });
     }
     pub fn addEdge(self: *Matrix, source: BobId, target: BobId, label: []const u8) !void {
@@ -315,6 +321,7 @@ pub const Matrix = struct {
 
     fn addHoleLocked(self: *Matrix, name: []const u8, expected_type: ?BobId) !BobId {
         const owned_name = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned_name);
         return try self.addNodeLocked(.{ .Hole = .{ .name = owned_name, .expected_type = expected_type } });
     }
     pub fn addHole(self: *Matrix, name: []const u8, expected_type: ?BobId) !BobId {
@@ -566,10 +573,18 @@ pub const Matrix = struct {
             } else if (std.mem.eql(u8, prefix, "RAW")) {
                 _ = parts.next(); // id_str inutile
                 const code = parts.next() orelse continue;
+                const owned_code = try self.allocator.dupe(u8, code);
+                errdefer self.allocator.free(owned_code);
+
+                const owned_origin = try self.allocator.dupe(u8, "network_sync");
+                errdefer self.allocator.free(owned_origin);
+
                 const native_ptr = try self.allocator.create(NativeNode);
+                errdefer self.allocator.destroy(native_ptr);
+
                 native_ptr.* = .{
-                    .code = try self.allocator.dupe(u8, code),
-                    .origin = "network_sync",
+                    .code = owned_code,
+                    .origin = owned_origin,
                     .line = 0,
                 };
                 _ = try self.addNodeLocked(.{ .NativeCode = native_ptr });
@@ -608,7 +623,9 @@ pub const Matrix = struct {
                 _ = left_str;
                 _ = right_str;
             } else if (std.mem.eql(u8, prefix, "LIT")) {
-                _ = try self.addNodeLocked(.{ .Literal = try self.allocator.dupe(u8, payload) });
+                const owned_literal = try self.allocator.dupe(u8, payload);
+                errdefer self.allocator.free(owned_literal);
+                _ = try self.addNodeLocked(.{ .Literal = owned_literal });
                 count += 1;
             }
         }

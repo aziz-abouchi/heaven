@@ -23,10 +23,18 @@ pub const ForgeEngine = struct {
         };
     }
 
+    pub fn deinit(self: *ForgeEngine) void {
+        self.scores.deinit();
+        self.failures.deinit();
+    }
+
     pub fn step(self: *ForgeEngine) !void {
         const PendingBind = struct { target_name: []const u8, value: u32 };
         var pending_binds = std.ArrayListUnmanaged(PendingBind){};
         defer pending_binds.deinit(self.allocator);
+
+        var pending_variants = std.ArrayListUnmanaged(u32){};
+        defer pending_variants.deinit(self.allocator);
 
         var it = self.matrix.nodes.iterator();
         while (it.next()) |entry| {
@@ -46,9 +54,7 @@ pub const ForgeEngine = struct {
                     // Cas A : Performance exceptionnelle (> 1000) -> On tente une optimisation
                     // Cas B : Échecs répétés (score négatif) -> On tente une réparation
                     if (node_score > 1000.0 or node_score < 0.0) {
-                        _ = try self.generateVariante(id);
-                        // On reset le score pour éviter une explosion de variantes au prochain tick
-                        try self.scores.put(id, 1.0);
+                        try pending_variants.append(self.allocator, id);
                     }
                 }
             }
@@ -61,6 +67,12 @@ pub const ForgeEngine = struct {
                     }
                 }
             }
+        }
+
+        // Les variantes sont créées après la fin du parcours de Matrix.nodes.
+        for (pending_variants.items) |id| {
+            _ = try self.generateVariante(id);
+            try self.scores.put(id, 1.0);
         }
 
         // 3. APPLICATION : (Ton code existant)
@@ -103,7 +115,7 @@ pub const ForgeEngine = struct {
 
         if (std.mem.eql(u8, name, "factorielle")) {
             if (node.Apply.args[0] == 5) { // Si l'argument est la constante 5
-                const result_id = try self.matrix.addNode(.{ .Symbol = "120" });
+                const result_id = try self.matrix.addUniqueSymbol("120");
                 return result_id;
             }
         }
@@ -146,7 +158,7 @@ pub const ForgeEngine = struct {
         }
 
         // Si on arrive ici, c'est un nouveau nœud "frais"
-        const test_id = try self.matrix.addNode(.{ .Symbol = "PROCESSED" });
+        const test_id = try self.matrix.addUniqueSymbol("PROCESSED");
         try self.matrix.addEdge(node_id, test_id, "status");
     }
 
@@ -295,36 +307,48 @@ pub const ForgeEngine = struct {
         const original_node = self.matrix.nodes.get(original_id) orelse return error.NodeNotFound;
         if (original_node != .NativeCode) return error.NotACodeAtome;
 
-        // 1. CLONAGE : On duplique le code source
+        // 1. Snapshot des symboles parents avant toute insertion.
+        var bind_targets = std.ArrayListUnmanaged(u32){};
+        defer bind_targets.deinit(self.allocator);
+
+        var it = self.matrix.nodes.iterator();
+        while (it.next()) |entry| {
+            if (entry.value_ptr.* == .Bind and entry.value_ptr.Bind.value == original_id) {
+                try bind_targets.append(self.allocator, entry.value_ptr.Bind.target);
+            }
+        }
+
+        // 2. Clonage et mutation du code.
         const old_code = original_node.NativeCode.code;
         const new_code = try self.allocator.alloc(u8, old_code.len);
-        @memcpy(new_code, old_code);
+        var ownership_transferred = false;
+        errdefer if (!ownership_transferred) self.allocator.free(new_code);
 
-        // 2. MUTATION DIRIGÉE : On applique une transformation
-        // Ici, on pourrait utiliser un LLM externe ou tes règles de réécriture
+        @memcpy(new_code, old_code);
         self.mutate(new_code);
 
-        // 3. INGESTION : On crée le nouvel atome dans la Matrix
+        const owned_origin = try self.allocator.dupe(u8, "FORGE_GEN_V1");
+        errdefer if (!ownership_transferred) self.allocator.free(owned_origin);
+
         const native_ptr = try self.allocator.create(matrix_lib.NativeNode);
+        errdefer if (!ownership_transferred) self.allocator.destroy(native_ptr);
+
         native_ptr.* = .{
             .code = new_code,
-            .origin = "FORGE_GEN_V1",
+            .origin = owned_origin,
             .line = 0,
         };
 
         const new_id = try self.matrix.addNode(.{
             .NativeCode = native_ptr,
         });
+        ownership_transferred = true;
 
-        // 4. LIAISON : On lie cette variante au même symbole que l'original
-        // On cherche le symbole parent pour créer un nouveau Bind
-        var it = self.matrix.nodes.iterator();
-        while (it.next()) |e| {
-            if (e.value_ptr.* == .Bind and e.value_ptr.Bind.value == original_id) {
-                _ = try self.matrix.addNode(.{
-                    .Bind = .{ .target = e.value_ptr.Bind.target, .value = new_id },
-                });
-            }
+        // 4. Les Bind sont ajoutés après la fin de l'itération.
+        for (bind_targets.items) |target_id| {
+            _ = try self.matrix.addNode(.{
+                .Bind = .{ .target = target_id, .value = new_id },
+            });
         }
 
         // platform.dbg("[CGAM] Nouvelle variante générée : {d} (basée sur {d})\n", .{ new_id, original_id });
