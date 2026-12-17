@@ -1,0 +1,5 @@
+-- Cout de string_length : une chaine C sans en-tete de longueur se mesure en O(n).
+-- Chaine de 8 * 2^17 = 1 048 576 octets, string_length appele __N__ fois (20000 en natif, 10000 en MIR dans measure.py).
+dbl s k = if (k == 0) s (dbl (string_concat s s) (k - 1))
+loop s i n acc = if (i >= n) acc (loop s (i + 1) n (acc + (string_length s)))
+(loop (dbl "abcdefgh" 17) 0 __N__ 0)

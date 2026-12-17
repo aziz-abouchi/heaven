@@ -1,0 +1,7 @@
+-- Liste chainee de __N__ entiers (cons = 2 mots), construite puis sommee en recursion terminale.
+-- La somme utilise head/tail plutot que des clauses nil/cons : avec des clauses, l'appel
+-- terminal traverse deux jointures phi (repli abort) et n'est pas transforme en boucle par
+-- le backend QBE (cf. _representation_model.md, constat F3).
+build i n acc = if (i >= n) acc (build (i + 1) n (cons i acc))
+sumacc xs a = if (xs == nil) a (sumacc (tail xs) (a + (head xs)))
+(sumacc (build 0 __N__ nil) 0)

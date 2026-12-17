@@ -1,0 +1,7 @@
+-- Meme crible, drapeaux sur 8 octets (poke_int64 / peek_int64, index en mots). Parametre : __N__.
+fill p i n = if (i >= n) 0 (seq (poke_int64 p i 1) (fill p (i + 1) n))
+mark p j s n = if (j >= n) 0 (seq (poke_int64 p j 0) (mark p (j + s) s n))
+sieve p i n = if ((i * i) >= n) 0 (seq (if ((peek_int64 p i) == 1) (mark p (i * i) i n) 0) (sieve p (i + 1) n))
+count p i n acc = if (i >= n) acc (count p (i + 1) n (acc + (peek_int64 p i)))
+run n = let p = (raw_alloc (n * 8)) in let _ = (fill p 0 n) in let _ = (sieve p 2 n) in (count p 2 n 0)
+(run __N__)

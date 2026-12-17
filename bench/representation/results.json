@@ -1,0 +1,173 @@
+{
+  "meta": {
+    "date": "2026-12-16",
+    "label": "ReleaseFast",
+    "machine": {
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+      "cores": 2,
+      "platform": "Linux-6.18.44-fc-v2641-x86_64-with-glibc2.39",
+      "python": "3.13.18"
+    },
+    "runs": 3
+  },
+  "rows": [
+    {
+      "name": "flags_u8",
+      "unit": "drapeau",
+      "native": {
+        "n": 5000000,
+        "sec": 0.076864,
+        "rss_kb": 6540,
+        "base_rss_kb": 1548,
+        "answer": "348513",
+        "rc": 0,
+        "elems": 5000000,
+        "bytes_per_elem": 1.0223616
+      },
+      "mir": {
+        "n": 300000,
+        "sec": 0.321345,
+        "rss_kb": 65692,
+        "base_rss_kb": 16156,
+        "answer": "25997",
+        "rc": 0,
+        "elems": 300000,
+        "bytes_per_elem": 169.08288
+      },
+      "agree_small": true,
+      "cost_A_words": 0,
+      "cost_D": 1003,
+      "cost_N": 1000
+    },
+    {
+      "name": "flags_i64",
+      "unit": "drapeau",
+      "native": {
+        "n": 5000000,
+        "sec": 0.150075,
+        "rss_kb": 40716,
+        "base_rss_kb": 1548,
+        "answer": "348513",
+        "rc": 0,
+        "elems": 5000000,
+        "bytes_per_elem": 8.0216064
+      },
+      "mir": {
+        "n": 300000,
+        "sec": 0.363002,
+        "rss_kb": 67736,
+        "base_rss_kb": 16152,
+        "answer": "25997",
+        "rc": 0,
+        "elems": 300000,
+        "bytes_per_elem": 176.07338666666666
+      },
+      "agree_small": true,
+      "cost_A_words": 0,
+      "cost_D": 1003,
+      "cost_N": 1000
+    },
+    {
+      "name": "list_ints",
+      "unit": "cellule cons",
+      "native": {
+        "n": 1000000,
+        "sec": 0.034148,
+        "rss_kb": 32908,
+        "base_rss_kb": 1548,
+        "answer": "499999500000",
+        "rc": 0,
+        "elems": 1000000,
+        "bytes_per_elem": 32.11264,
+        "expected": "499999500000"
+      },
+      "mir": {
+        "n": 200000,
+        "sec": 0.191485,
+        "rss_kb": 48796,
+        "base_rss_kb": 15896,
+        "answer": "19999900000",
+        "rc": 0,
+        "elems": 200000,
+        "bytes_per_elem": 168.448,
+        "expected": "19999900000"
+      },
+      "agree_small": true,
+      "cost_A_words": 2000,
+      "cost_D": 1002,
+      "cost_N": 1000
+    },
+    {
+      "name": "tree_adt",
+      "unit": "noeud Node",
+      "native": {
+        "n": 18,
+        "sec": 0.013639,
+        "rss_kb": 13836,
+        "base_rss_kb": 1548,
+        "answer": "34359607296",
+        "rc": 0,
+        "elems": 262143,
+        "bytes_per_elem": 48.00018310616724
+      },
+      "mir": {
+        "n": 15,
+        "sec": 0.10917,
+        "rss_kb": 17180,
+        "base_rss_kb": 16152,
+        "answer": "536854528",
+        "rc": 0,
+        "elems": 32767,
+        "bytes_per_elem": 32.12598040711692
+      },
+      "agree_small": true,
+      "cost_A_words": 1020,
+      "cost_D": 10,
+      "cost_N": 8
+    },
+    {
+      "name": "fib_control",
+      "unit": "-",
+      "native": {
+        "n": 32,
+        "sec": 0.019811,
+        "rss_kb": 1612,
+        "base_rss_kb": 1612,
+        "answer": "2178309",
+        "rc": 0
+      },
+      "mir": {
+        "n": 25,
+        "sec": 0.115718,
+        "rss_kb": 15900,
+        "base_rss_kb": 15896,
+        "answer": "75025",
+        "rc": 0
+      },
+      "agree_small": true,
+      "cost_A_words": 0,
+      "cost_D": 16,
+      "cost_N": 15
+    }
+  ],
+  "string": {
+    "name": "string_len",
+    "unit": "appel",
+    "native": {
+      "m": 20000,
+      "sec0": 0.002887,
+      "secm": 0.223303,
+      "answer": "20971520000",
+      "us_per_call": 11.0208,
+      "expected": "20971520000"
+    },
+    "mir": {
+      "m": 10000,
+      "sec0": 0.119113,
+      "secm": 0.357511,
+      "answer": "10485760000",
+      "us_per_call": 23.8398,
+      "expected": "10485760000"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+-- Arbre binaire complet de profondeur __N__ : Node = tag + 3 champs = 4 mots.
+data Tree = Leaf | Node Tree Int Tree
+mk d v = if (d == 0) Leaf (Node (mk (d - 1) (v * 2)) v (mk (d - 1) ((v * 2) + 1)))
+total Leaf = 0
+total (Node l v r) = (total l) + v + (total r)
+(total (mk __N__ 1))
