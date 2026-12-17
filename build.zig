@@ -32,7 +32,7 @@ pub fn build(b: *std.Build) void {
     // tests qui doivent l'invoquer (test_mir_qbe). Evite le piege du
     // CWD : `zig build test` execute les binaires depuis .zig-cache/,
     // pas depuis la racine du repo.
-    options.addOptionPath("qbe_path", .{ .cwd_relative = b.pathFromRoot("vendor/qbe-1.2/qbe") });
+    options.addOptionPath("qbe_path", .{ .cwd_relative = b.pathFromRoot("vendor/qbe-1.3/qbe") });
 
     // 2. Module platform
     // Resolution par nom strict : {arch}_{os}.zig, pas de fallback.

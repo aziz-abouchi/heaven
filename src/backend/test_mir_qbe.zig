@@ -58,7 +58,7 @@ fn runNative(alloc: std.mem.Allocator, ssa: []const u8) !i64 {
         // que la CI échoue si QBE n'est pas construit par build.sh.
         // Sans cette var, comportement local inchangé (skip silencieux).
         const strict = std.process.hasEnvVar(std.testing.allocator, "HEAVEN_STRICT_QBE") catch false;
-        if (strict) @panic("HEAVEN_STRICT_QBE=1 but qbe binary missing (vendor/qbe-1.2/qbe). Run 'bash build.sh' first.");
+        if (strict) @panic("HEAVEN_STRICT_QBE=1 but qbe binary missing (vendor/qbe-1.3/qbe). Run 'bash build.sh' first.");
         return error.SkipZigTest;
     };
     try runCmd(alloc, &[_][]const u8{ qbe_path, "-o", "prog.s", "prog.ssa" }, tmp.dir);

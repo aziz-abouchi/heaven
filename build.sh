@@ -164,12 +164,12 @@ echo "[FORGE] TCC présent."
 #
 # Le tarball officiel est mis en cache dans vendor/cache/ pour
 # éviter un re-téléchargement si vendor/qbe-<version>/ est supprimé.
-QBE_VERSION="1.2"
+QBE_VERSION="1.3"
 QBE_DIR="$VENDOR_DIR/qbe-$QBE_VERSION"
 QBE_TARBALL_URL="https://c9x.me/compile/release/qbe-$QBE_VERSION.tar.xz"
 # Fallback mirror (c9x.me was unreachable 2026-11-16, Debian/Ubuntu carries
 # the identical orig.tar.xz since QBE is DFSG-compliant).
-QBE_TARBALL_FALLBACK="https://web.archive.org/web/20250211081009/https://c9x.me/compile/release/qbe-1.2.tar.xz"
+QBE_TARBALL_FALLBACK="https://web.archive.org/web/2/https://c9x.me/compile/release/qbe-$QBE_VERSION.tar.xz"
 QBE_CACHE_DIR="$VENDOR_DIR/cache"
 QBE_TARBALL_CACHE="$QBE_CACHE_DIR/qbe-$QBE_VERSION.tar.xz"
 
