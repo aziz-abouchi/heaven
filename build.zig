@@ -1,4 +1,14 @@
 const std = @import("std");
+
+// Garde-fou : le projet est calé sur Zig 0.15.x (std.fs, std.net, std.time,
+// std.process et la syntaxe `**` changent ensuite). Message clair plutôt que
+// des dizaines d'erreurs de compilation.
+comptime {
+    const v = @import("builtin").zig_version;
+    if (v.major != 0 or v.minor != 15) {
+        @compileError("Heaven exige Zig 0.15.x (version utilisee : " ++ @import("builtin").zig_version_string ++ "), telechargeable sur ziglang.org/download/0.15.2/.");
+    }
+}
 const builtin = @import("builtin");
 
 fn isWindows(target: std.Build.ResolvedTarget) bool {

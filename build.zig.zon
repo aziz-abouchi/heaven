@@ -1,6 +1,7 @@
 .{
     .name = .boot,
     .version = "0.15.2",
+    .minimum_zig_version = "0.15.2",
     .dependencies = .{},
     .paths = .{""},
     .fingerprint = 0x46edaec4f7b24134,
