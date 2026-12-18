@@ -44,6 +44,8 @@ config.local.json
 
 # Dependencies (managed locally or as git submodules)
 vendor/*
+!vendor/libdatachannel
+!vendor/libdatachannel/**
 !vendor/tree-sitter-heaven/
 vendor/tree-sitter-heaven/node_modules/
 !vendor/tree-sitter-pie/
