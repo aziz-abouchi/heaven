@@ -1417,10 +1417,20 @@ pub fn build(b: *std.Build) void {
             const webrtc_obj = cxx.addOutputFileArg("webrtc_impl.o");
             exe.addObjectFile(webrtc_obj);
 
-            // Ordre : libdatachannel -> usrsctp -> libjuice -> OpenSSL -> threads.
+            // Runtime GNU C++ : nom distinct des alias libc++ reconnus par Zig.
+            const cxx_runtime = b.addSystemCommand(&.{
+                "sh",
+                "-c",
+                "set -eu; cxx=\"$(c++ -print-file-name=libstdc++.so)\"; gcc=\"$(c++ -print-file-name=libgcc_s.so.1)\"; test -f \"$cxx\"; test -f \"$gcc\"; ln -s \"$cxx\" \"$1/libheaven_gnu_cxx.so\"; ln -s \"$gcc\" \"$1/libheaven_gcc_s.so\"; ln -s \"$cxx\" \"$1/libstdc++.so.6\"; ln -s \"$gcc\" \"$1/libgcc_s.so.1\"",
+                "sh",
+            });
+            const cxx_runtime_dir = cxx_runtime.addOutputDirectoryArg("heaven-gnu-cxx");
+
+            // Ordre : libdatachannel -> usrsctp -> libjuice -> OpenSSL -> threads -> GNU C++.
             exe.root_module.addLibraryPath(.{ .cwd_relative = libdc });
             exe.root_module.addLibraryPath(.{ .cwd_relative = usrsctp });
             exe.root_module.addLibraryPath(.{ .cwd_relative = libjuice });
+            exe.root_module.addLibraryPath(cxx_runtime_dir);
 
             exe.root_module.linkSystemLibrary("datachannel-static", .{});
             exe.root_module.linkSystemLibrary("usrsctp", .{});
@@ -1428,11 +1438,8 @@ pub fn build(b: *std.Build) void {
             exe.root_module.linkSystemLibrary("ssl", .{});
             exe.root_module.linkSystemLibrary("crypto", .{});
             exe.root_module.linkSystemLibrary("pthread", .{});
-            // Les archives CMake utilisent l'ABI GNU libstdc++.
-            // linkSystemLibrary reconnaît stdc++ comme libc++ : on annule
-            // cette sélection implicite tout en conservant -lstdc++.
-            exe.root_module.linkSystemLibrary("stdc++", .{});
-            exe.root_module.link_libcpp = false;
+            exe.root_module.linkSystemLibrary("heaven_gnu_cxx", .{});
+            exe.root_module.linkSystemLibrary("heaven_gcc_s", .{});
         } else {
             exe.addCSourceFile(.{
                 .file = b.path("src/platform/webrtc_stub.c"),

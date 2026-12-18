@@ -51,16 +51,17 @@ libéré si la publication échoue.
 ## Frontière d'implémentation
 
 L'interface de callback et le décodage ne prouvent pas à eux seuls
-qu'un transport WebRTC natif fonctionne. Le backend natif actuellement
-sélectionné reste un stub ; l'intégration effective de libdatachannel
-n'est donc pas revendiquée ici. Les chemins WASM/JS qui décodent déjà
-l'enveloppe ne doivent pas effectuer un second décodage.
+qu'un transport WebRTC natif fonctionne. Le build utilise le stub par
+défaut. Sous Linux, l'option explicite `-Dwebrtc-native=true` sélectionne
+l'adaptateur C++ lié à libdatachannel. Les chemins WASM/JS qui décodent
+déjà l'enveloppe ne doivent pas effectuer un second décodage.
 
 ## Cycle de vie du backend WebRTC natif
 
 Cette section décrit le contrat de l'adaptateur C++ libdatachannel.
-Elle ne signifie pas que ce backend est déjà sélectionné par le build
-Heaven : le backend natif actuellement sélectionné reste le stub.
+Ce backend est sélectionné sous Linux avec `-Dwebrtc-native=true`.
+Sans cette option, le build conserve le stub. L'activation du backend
+réel est donc opt-in et ne dépend pas de l'option `-Dnetwork`.
 
 ### Propriété des ressources
 
@@ -126,7 +127,12 @@ le nettoyage global.
 
 ## Vérifications
 
-Le build natif et la suite `zig build test --summary all` ont été
-validés le 17 décembre 2026 : 542 tests réussis, 1 ignoré.
-Les tests différentiels multi-backends doivent être relancés après
-les dernières modifications avant publication du jalon.
+Le build natif avec `zig build -Dwebrtc-native=true` et le build
+par défaut `zig build` ont été validés le 18 décembre 2026. Le binaire
+natif a démarré et chargé ses dépendances ; le build par défaut conserve
+le stub. La suite `zig build test --summary all` a réussi avec 652 tests
+réussis et 1 ignoré. Les tests MIR soundness et engine ont également
+réussi. Les tests différentiels ont donné QBE 83/83, MIR 83/83 et
+WASM 81/81, avec deux cas WASM explicitement non supportés.
+Aucun échange réel entre deux pairs WebRTC (signalisation SDP/ICE et
+DataChannel) n'a encore été validé.
