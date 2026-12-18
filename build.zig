@@ -389,7 +389,6 @@ pub fn build(b: *std.Build) void {
 
     // Module exiting : flag global partage main <-> moteur (E4, 2026-10-27).
 
-
     const exiting_mod = b.createModule(.{
         .root_source_file = b.path("src/core/exiting.zig"),
         .target = target,
@@ -1314,7 +1313,7 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "lowering", .module = lowering_mod },
                     .{ .name = "matrix_lib", .module = matrix_mod },
                     .{ .name = "platform", .module = platform_mod },
-                       .{ .name = "exiting", .module = exiting_mod },
+                    .{ .name = "exiting", .module = exiting_mod },
                     .{ .name = "triple_store", .module = triple_store_mod },
                     .{ .name = "turtle_parser", .module = turtle_parser_mod },
                     .{ .name = "proof", .module = proof_mod },
@@ -1942,6 +1941,46 @@ pub fn build(b: *std.Build) void {
         },
     }) });
     const test_step = b.step("test", "Run all tests");
+    // Tests du serveur TCP de signalisation avec l'abstraction plateforme réelle.
+    if (target.query.cpu_arch != .wasm32) {
+        const test_signaling_tcp = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/runtime/signaling/tcp_server.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "platform", .module = platform_mod },
+                },
+            }),
+        });
+        const run_test_signaling_tcp = b.addRunArtifact(test_signaling_tcp);
+        const test_signaling_step = b.step(
+            "test-signaling",
+            "Run signaling transport tests",
+        );
+        test_signaling_step.dependOn(&run_test_signaling_tcp.step);
+        test_step.dependOn(&run_test_signaling_tcp.step);
+
+        // Tests du client TCP de signalisation.
+        const test_signaling_client = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/runtime/signaling/tcp_client.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "platform", .module = platform_mod },
+                },
+            }),
+        });
+        const run_test_signaling_client = b.addRunArtifact(test_signaling_client);
+        const test_signaling_client_step = b.step(
+            "test-signaling-client",
+            "Run signaling TCP client tests",
+        );
+        test_signaling_client_step.dependOn(&run_test_signaling_client.step);
+        test_step.dependOn(&run_test_signaling_client.step);
+    }
+
     test_step.dependOn(&b.addRunArtifact(test_dispatch).step);
     const test_engine_step = b.step("test-engine", "Run engine_expr tests only");
     test_engine_step.dependOn(&b.addRunArtifact(test_engine).step);
@@ -2069,7 +2108,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
     test_step.dependOn(&b.addRunArtifact(test_split_expr_var).step);
-
 
     // proof_status helpers (Phase B1, 2026-11-16)
     const test_proof_status = b.addTest(.{ .root_module = b.createModule(.{
