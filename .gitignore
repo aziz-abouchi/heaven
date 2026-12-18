@@ -141,3 +141,4 @@ context_heaven.txt
 recon_*.txt
 # Résultats locaux des benchmarks de performance
 bench/results/
+build/
