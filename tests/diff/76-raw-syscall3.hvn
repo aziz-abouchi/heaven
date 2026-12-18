@@ -1,0 +1,5 @@
+-- raw_syscall (forme a 3 arguments) : getpid (39) est strictement positif,
+-- write sur un descripteur invalide (99999) est refuse avec un code negatif.
+a = if ((raw_syscall 39 0 0 0) > 0) 1 0
+b = if ((raw_syscall 1 99999 0 0) < 0) 1 0
+a * 10 + b

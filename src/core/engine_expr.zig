@@ -139,6 +139,12 @@ fn restorePatternBindings(env: *Env, bindings: []const PatternBinding) void {
     }
 }
 
+/// Nature statique d'un champ de constructeur, deduite de son type declare
+/// (`data D = C Int String ...`). Sert au MIR, dont les valeurs sont des i64
+/// sans type : `int` = scalaire (comparable par cmp_eq), `str` = chaine (a
+/// comparer par contenu), `unknown` = tout le reste (ADT, parametre de type...).
+pub const FieldKind = enum(u8) { unknown = 0, int = 1, str = 2 };
+
 pub const FunctionDef = struct {
     clauses: [64]FunctionClause,
     num_clauses: u8,
@@ -150,6 +156,8 @@ pub const FunctionDef = struct {
     ctor_data_nary: u8 = 0,
     /// Representation heap sans mot de tag (ex. List.cons).
     ctor_heap_tagless: bool = false,
+    /// Nature de chaque champ du constructeur (type declare dans le `data`).
+    ctor_field_kinds: [8]FieldKind = [_]FieldKind{.unknown} ** 8,
 
     pub const AddClauseError = error{
         TooManyClauses,

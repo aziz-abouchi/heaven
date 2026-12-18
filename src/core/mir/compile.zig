@@ -1309,7 +1309,9 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // compare le contenu. Deux operandes de type inconnu (variables)
             // restent compares comme des entiers : voir _claims_vs_reality T16.
             if (args.len == 2 and (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "eq") or std.mem.eql(u8, op_name, "neq"))) {
-                if (isStaticString(store, args[0]) or isStaticString(store, args[1])) {
+                if (isStaticString(store, args[0]) or isStaticString(store, args[1]) or
+                    localKind(self, store, args[0], locals) == .str or localKind(self, store, args[1], locals) == .str)
+                {
                     const cmp = try store.apply(try store.sym("@strcmp"), &.{ args[0], args[1] });
                     const zero = try store.int(0);
                     const test_expr = if (std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "neq"))
@@ -1321,7 +1323,9 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             }
 
             if (args.len == 2 and (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "eq") or std.mem.eql(u8, op_name, "neq"))) {
-                if (!eqKnownScalarImpl(self, store, args[0]) and !eqKnownScalarImpl(self, store, args[1])) {
+                if (!eqKnownScalarImpl(self, store, args[0]) and !eqKnownScalarImpl(self, store, args[1]) and
+                    localKind(self, store, args[0], locals) != .int and localKind(self, store, args[1], locals) != .int)
+                {
                     // Option consciente : comparer comme des entiers (comportement T16 historique).
                     const eq_as_int = platform.getenv("HEAVEN_EQ_AS_INT") orelse "";
                     if (!std.mem.eql(u8, eq_as_int, "1")) {
@@ -1457,7 +1461,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 return dest;
             }
 
-            if (std.mem.eql(u8, op_name, "__mir_load_at") and args.len == 2) {
+            if (std.mem.eql(u8, op_name, "__mir_load_at") and (args.len == 2 or args.len == 3)) {
                 const p_in = try self.compileExpr(store, args[0], target_block, locals);
                 const off_node = store.get(args[1]);
                 if (off_node.tag != .lit) return error.UnsupportedExpr;
@@ -1469,6 +1473,15 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                     .load_at = .{ .dest = dest, .base = p_in, .offset = @intCast(off_val) },
                 });
+                if (args.len == 3) {
+                    const kn = store.get(args[2]);
+                    if (kn.tag != .lit) return error.UnsupportedExpr;
+                    const kv = switch (store.lits.items[kn.aux]) {
+                        .int => |v| v,
+                        else => return error.UnsupportedExpr,
+                    };
+                    if (kv == 1 or kv == 2) try self.reg_kinds.put(self.allocator, dest, @enumFromInt(@as(u8, @intCast(kv))));
+                }
                 return dest;
             }
 
@@ -1667,6 +1680,19 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 const store_ref = self.store orelse return error.UnsupportedExpr;
                 var sc_regs: [7]Id = undefined;
                 for (args, 0..) |a, k| sc_regs[k] = try self.compileExpr(store, a, target_block, locals);
+                return emitExternCall(self, store_ref, "__raw_syscall6", sc_regs[0..7], target_block.*);
+            }
+            // raw_syscall n a1 a2 a3 : forme a trois arguments (engine_expr), les
+            // trois derniers registres du syscall valent 0. Meme helper que raw_syscall6.
+            if (std.mem.eql(u8, op_name, "raw_syscall") and args.len == 4) {
+                const store_ref = self.store orelse return error.UnsupportedExpr;
+                var sc_regs: [7]Id = undefined;
+                for (args, 0..) |a, k| sc_regs[k] = try self.compileExpr(store, a, target_block, locals);
+                for (4..7) |k| {
+                    const z = self.newReg();
+                    try self.blocks.items[target_block.*].instrs.append(self.allocator, .{ .const_int = .{ .dest = z, .value = 0 } });
+                    sc_regs[k] = z;
+                }
                 return emitExternCall(self, store_ref, "__raw_syscall6", sc_regs[0..7], target_block.*);
             }
             if (std.mem.eql(u8, op_name, "string_concat") and args.len == 2) {
@@ -1992,6 +2018,16 @@ fn eqKnownScalarImpl(self: *MirFunction, store: *Store, id: Id) bool {
         if (std.mem.eql(u8, h, name)) return true;
     }
     return false;
+}
+
+/// Nature statique d'une variable locale liee a un champ de constructeur type
+/// (`data D = C Int String`) : `int`, `str`, ou `unknown` pour tout le reste.
+/// Les types declares dans un `data` sont crus tels quels (comme le moteur AST).
+fn localKind(self: *MirFunction, store: *Store, id: Id, locals: std.AutoHashMap(u32, Reg)) engine_mod.FieldKind {
+    const n = store.get(id);
+    if (n.tag != .sym) return .unknown;
+    const reg = locals.get(n.payload) orelse return .unknown;
+    return self.reg_kinds.get(reg) orelse .unknown;
 }
 
 /// Vrai si l'expression est statiquement une chaine : litteral, ou appel d'une

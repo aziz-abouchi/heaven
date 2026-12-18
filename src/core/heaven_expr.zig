@@ -2053,9 +2053,15 @@ pub const Heaven = struct {
             for (ctors.items) |c| {
                 const heap_tagless = std.mem.eql(u8, type_name, "List") and
                     std.mem.eql(u8, c.name, "cons");
+                var kinds = [_]engine_expr.FieldKind{.unknown} ** 8;
+                for (c.arg_types, 0..) |ty, ti| {
+                    if (ti >= kinds.len) break;
+                    kinds[ti] = self.fieldKindOfType(ty);
+                }
                 if (self.engine.fns.getPtr(c.name)) |fdp| {
                     fdp.ctor_data_nary = nary;
                     fdp.ctor_heap_tagless = heap_tagless;
+                    fdp.ctor_field_kinds = kinds;
                 }
                 if (self.current_module) |m| {
                     const q = try std.fmt.allocPrint(self.allocator, "{s}.{s}", .{ m, c.name });
@@ -2063,6 +2069,7 @@ pub const Heaven = struct {
                     if (self.engine.fns.getPtr(q)) |fdp| {
                         fdp.ctor_data_nary = nary;
                         fdp.ctor_heap_tagless = heap_tagless;
+                        fdp.ctor_field_kinds = kinds;
                     }
                 }
             }
@@ -4470,6 +4477,17 @@ const id = try self.qualifyCtorPattern(parsed);
 
     /// Boucle `resolveAliasesOnce` jusqu'a point fixe (limite 10 pour
     /// eviter les cycles). Permet `type A = B` + `type B = Int`.
+    /// Nature MIR d'un type de champ declare : `Int`/`Bool` -> int, `Str`/`String` -> str,
+    /// tout le reste (type algebrique, parametre de type, application) -> unknown.
+    fn fieldKindOfType(self: *Heaven, ty: Id) engine_expr.FieldKind {
+        const n = self.store.get(ty);
+        if (n.tag != .sym) return .unknown;
+        const name = self.store.interner.resolve(n.payload);
+        if (std.mem.eql(u8, name, "Int") or std.mem.eql(u8, name, "Bool")) return .int;
+        if (std.mem.eql(u8, name, "Str") or std.mem.eql(u8, name, "String")) return .str;
+        return .unknown;
+    }
+
     fn resolveAliasesInType(self: *Heaven, text: []const u8) ![]const u8 {
         var current: []const u8 = try self.allocator.dupe(u8, text);
         var depth: u8 = 0;

@@ -81,6 +81,9 @@ pub const MirFunction = struct {
     /// C1 : registres contenant un bloc de closure materialise (pour rejeter une closure comme
     /// resultat final du programme : on imprimerait une adresse, pas une valeur).
     clos_vals: std.ArrayListUnmanaged(Reg) = .{},
+    /// Nature statique des registres issus d'un champ de constructeur type
+    /// (registres uniques par fonction : pas de confusion par ombrage).
+    reg_kinds: std.AutoHashMapUnmanaged(Reg, engine_mod.FieldKind) = .{},
     /// Lambdas lifted en attente : versees dans fn_defs a des points sur (flushLifted),
     /// car une ecriture dans fn_defs invaliderait les getPtr tenus par precompileUserFns.
     pending: std.ArrayListUnmanaged(struct { sym: Sym, def: FnDef }) = .{},
@@ -539,6 +542,7 @@ pub const MirFunction = struct {
         for (self.clos.items) |c| self.allocator.free(c.caps);
         self.clos.deinit(self.allocator);
         self.clos_vals.deinit(self.allocator);
+        self.reg_kinds.deinit(self.allocator);
         for (self.pending.items) |*p| {
             p.def.fn_mir.deinit();
             self.allocator.free(p.def.param_names);
@@ -662,6 +666,8 @@ pub const MirFunction = struct {
         /// `cons` / `pair` : disposition builtin SANS tag, champs aux offsets 0 et 8
         /// (cf. isBuiltinHeapCtor). Pas de test de tag, champs decales d'un mot.
         tagless: bool = false,
+        /// Nature statique de chaque champ (type declare dans le `data`).
+        kinds: [8]engine_mod.FieldKind = [_]engine_mod.FieldKind{.unknown} ** 8,
 
         /// Offset du champ `fi` (0-based).
         fn fieldOffset(self: NaryCtorPat, fi: usize) i64 {
@@ -744,7 +750,7 @@ pub const MirFunction = struct {
             if (allow_nested and self.naryCtorPatternAt(store, sub, true) != null) continue;
             return null;
         }
-        return .{ .tag = tag, .args = args_buf, .len = unwound.len, .tagless = tagless };
+        return .{ .tag = tag, .args = args_buf, .len = unwound.len, .tagless = tagless, .kinds = fd.ctor_field_kinds };
     }
 
     /// Verifie que toutes les clauses ont la meme arite et des motifs
@@ -799,10 +805,19 @@ pub const MirFunction = struct {
         while (fi > 0) {
             fi -= 1;
             const sub = nc.args[fi];
-            const field = try store.apply(
-                try store.sym("__mir_load_at"),
-                &.{ owner, try store.int(nc.fieldOffset(fi)) },
-            );
+            // Un champ de nature connue porte un 3e argument : le MIR retient
+            // la nature du registre charge (cf. MirFunction.reg_kinds).
+            const kind = nc.kinds[fi];
+            const field = if (kind == .unknown)
+                try store.apply(
+                    try store.sym("__mir_load_at"),
+                    &.{ owner, try store.int(nc.fieldOffset(fi)) },
+                )
+            else
+                try store.apply(
+                    try store.sym("__mir_load_at"),
+                    &.{ owner, try store.int(nc.fieldOffset(fi)), try store.int(@intFromEnum(kind)) },
+                );
 
             if (self.naryCtorPattern(store, sub) != null) {
                 target = try self.wrapCtorFieldBinds(store, sub, field, target);

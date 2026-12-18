@@ -1,0 +1,11 @@
+-- Egalite sur des champs de constructeur types : le type declare dans `data`
+-- (Int / String) permet au MIR de comparer sans deviner (entier ou contenu).
+data Rec = MkRec String Int
+count (MkRec n c) k = if (c == k) 1 0
+name_is (MkRec n c) s = if (n == s) 1 0
+a = count (MkRec "x" 3) 3
+b = count (MkRec "x" 3) 4
+c = name_is (MkRec (string_concat "a" "b") 3) "ab"
+d = name_is (MkRec "ab" 3) (string_concat "a" "b")
+e = name_is (MkRec "ab" 3) "xy"
+a * 10000 + b * 1000 + c * 100 + d * 10 + e
