@@ -1394,19 +1394,27 @@ pub fn build(b: *std.Build) void {
             exe.root_module.addIncludePath(b.path("vendor/libdatachannel/deps/plog/include"));
             exe.root_module.addIncludePath(b.path("vendor/libdatachannel/deps/libjuice/include"));
 
-            // Définitions cohérentes avec la configuration CMake locale.
-            exe.addCSourceFile(.{
-                .file = b.path("src/platform/webrtc_impl.cpp"),
-                .flags = &.{
-                    "-std=c++17",
-                    "-DRTC_STATIC",
-                    "-DRTC_ENABLE_MEDIA=0",
-                    "-DRTC_ENABLE_WEBSOCKET=1",
-                    "-DJUICE_STATIC",
-                    "-DRTC_SYSTEM_JUICE=0",
-                    "-DUSE_GNUTLS=0",
-                },
+            // Compiler l'adaptateur avec le GCC système : ses en-têtes
+            // libstdc++ correspondent aux archives CMake de libdatachannel.
+            const cxx = b.addSystemCommand(&.{
+                "c++",
+                "-std=c++17",
+                "-DRTC_STATIC",
+                "-DRTC_ENABLE_MEDIA=0",
+                "-DRTC_ENABLE_WEBSOCKET=1",
+                "-DJUICE_STATIC",
+                "-DRTC_SYSTEM_JUICE=0",
+                "-DUSE_GNUTLS=0",
+                "-Isrc/platform",
+                "-Ivendor/libdatachannel/include",
+                "-Ivendor/libdatachannel/deps/usrsctp/usrsctplib",
+                "-Ivendor/libdatachannel/deps/plog/include",
+                "-Ivendor/libdatachannel/deps/libjuice/include",
+                "-c",
             });
+            cxx.addFileArg(b.path("src/platform/webrtc_impl.cpp"));
+            const webrtc_obj = cxx.addOutputFileArg("webrtc_impl.o");
+            exe.addObjectFile(webrtc_obj);
 
             // Ordre : libdatachannel -> usrsctp -> libjuice -> OpenSSL -> threads.
             exe.root_module.addLibraryPath(.{ .cwd_relative = libdc });
@@ -1419,8 +1427,11 @@ pub fn build(b: *std.Build) void {
             exe.root_module.linkSystemLibrary("ssl", .{});
             exe.root_module.linkSystemLibrary("crypto", .{});
             exe.root_module.linkSystemLibrary("pthread", .{});
-            // Les archives CMake sont compilées avec GCC : ABI GNU libstdc++.
+            // Les archives CMake utilisent l'ABI GNU libstdc++.
+            // linkSystemLibrary reconnaît stdc++ comme libc++ : on annule
+            // cette sélection implicite tout en conservant -lstdc++.
             exe.root_module.linkSystemLibrary("stdc++", .{});
+            exe.root_module.link_libcpp = false;
         } else {
             exe.addCSourceFile(.{
                 .file = b.path("src/platform/webrtc_stub.c"),
