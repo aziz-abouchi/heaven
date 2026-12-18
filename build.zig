@@ -1413,6 +1413,7 @@ pub fn build(b: *std.Build) void {
                 "-c",
             });
             cxx.addFileArg(b.path("src/platform/webrtc_impl.cpp"));
+            cxx.addArg("-o");
             const webrtc_obj = cxx.addOutputFileArg("webrtc_impl.o");
             exe.addObjectFile(webrtc_obj);
 
