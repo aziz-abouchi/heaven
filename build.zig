@@ -27,6 +27,15 @@ pub fn build(b: *std.Build) void {
 
     const network_default = !isWindows(target);
     const network = b.option(bool, "network", "Enable native networking") orelse network_default;
+    const webrtc_native = b.option(
+        bool,
+        "webrtc-native",
+        "Link the native libdatachannel WebRTC backend (Linux only)",
+    ) orelse false;
+
+    if (webrtc_native and target.result.os.tag != .linux) {
+        @panic("-Dwebrtc-native=true is currently supported only on Linux");
+    }
 
     // 1. Options globales
     const options = b.addOptions();
@@ -1368,13 +1377,56 @@ pub fn build(b: *std.Build) void {
         exe.addCSourceFile(.{ .file = b.path("src/platform/tcc_stub.c"), .flags = &.{"-std=c99"} });
     }
 
-    // WebRTC (désactivé par défaut sur Windows, stub utilisé)
+    // Backend WebRTC natif : opt-in, Linux uniquement.
     if (target.query.cpu_arch != .wasm32) {
         exe.addIncludePath(b.path("src/platform"));
-        // On utilise toujours le stub pour l'instant, même si network est true
-        exe.addCSourceFile(.{ .file = b.path("src/platform/webrtc_stub.c"), .flags = &.{"-std=c99"} });
         exe.root_module.link_libc = true;
         exe.linkLibC();
+
+        if (webrtc_native) {
+            const libdc = b.pathFromRoot("build/libdatachannel");
+            const libjuice = b.pathFromRoot("build/libdatachannel/deps/libjuice");
+            const usrsctp = b.pathFromRoot("build/libdatachannel/deps/usrsctp/usrsctplib");
+
+            // Headers de libdatachannel et de ses dépendances embarquées.
+            exe.root_module.addIncludePath(b.path("vendor/libdatachannel/include"));
+            exe.root_module.addIncludePath(b.path("vendor/libdatachannel/deps/usrsctp/usrsctplib"));
+            exe.root_module.addIncludePath(b.path("vendor/libdatachannel/deps/plog/include"));
+            exe.root_module.addIncludePath(b.path("vendor/libdatachannel/deps/libjuice/include"));
+
+            // Définitions cohérentes avec la configuration CMake locale.
+            exe.addCSourceFile(.{
+                .file = b.path("src/platform/webrtc_impl.cpp"),
+                .flags = &.{
+                    "-std=c++17",
+                    "-DRTC_STATIC",
+                    "-DRTC_ENABLE_MEDIA=0",
+                    "-DRTC_ENABLE_WEBSOCKET=1",
+                    "-DJUICE_STATIC",
+                    "-DRTC_SYSTEM_JUICE=0",
+                    "-DUSE_GNUTLS=0",
+                },
+            });
+
+            // Ordre : libdatachannel -> usrsctp -> libjuice -> OpenSSL -> threads.
+            exe.root_module.addLibraryPath(.{ .cwd_relative = libdc });
+            exe.root_module.addLibraryPath(.{ .cwd_relative = usrsctp });
+            exe.root_module.addLibraryPath(.{ .cwd_relative = libjuice });
+
+            exe.root_module.linkSystemLibrary("datachannel-static", .{});
+            exe.root_module.linkSystemLibrary("usrsctp", .{});
+            exe.root_module.linkSystemLibrary("juice-static", .{});
+            exe.root_module.linkSystemLibrary("ssl", .{});
+            exe.root_module.linkSystemLibrary("crypto", .{});
+            exe.root_module.linkSystemLibrary("pthread", .{});
+            // Les archives CMake sont compilées avec GCC : ABI GNU libstdc++.
+            exe.root_module.linkSystemLibrary("stdc++", .{});
+        } else {
+            exe.addCSourceFile(.{
+                .file = b.path("src/platform/webrtc_stub.c"),
+                .flags = &.{"-std=c99"},
+            });
+        }
     } else {
         // WASM
         exe.entry = .disabled;
