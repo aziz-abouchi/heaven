@@ -13,7 +13,6 @@
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
-#include <vector>
 
 namespace {
 
@@ -62,15 +61,34 @@ private:
     bool active_ = false;
 };
 
+class CallbackGuard {
+public:
+    CallbackGuard() {
+        std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
+        if (g_shutting_down) return;
+        ++g_active_operations;
+        active_ = true;
+    }
+
+    ~CallbackGuard() {
+        if (!active_) return;
+        std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
+        if (--g_active_operations == 0)
+            g_lifecycle_cv.notify_all();
+    }
+
+    explicit operator bool() const noexcept { return active_; }
+
+private:
+    bool active_ = false;
+};
+
 std::mutex g_mutex;
 Callbacks g_callbacks;
 std::unordered_map<std::string, std::shared_ptr<PeerContext>> g_peers;
 std::unordered_map<int, std::weak_ptr<PeerContext>> g_pc_contexts;
 std::unordered_map<int, std::weak_ptr<PeerContext>> g_dc_contexts;
 
-// Les callbacks libdatachannel peuvent survivre à la suppression des IDs.
-// Les contextes retirés restent donc vivants jusqu'à la fin du processus.
-std::vector<std::shared_ptr<PeerContext>> g_retired;
 bool g_initialized = false;
 
 // libdatachannel exige un user pointer non nul pour invoquer ses callbacks.
@@ -131,6 +149,8 @@ bool makeCString(const uint8_t *data, size_t len, std::string& out,
 
 void onLocalDescription(int pc, const char *sdp, const char *type,
                         void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
     try {
         auto ctx = findPc(pc);
         if (!ctx || !ctx->active.load(std::memory_order_acquire)) return;
@@ -144,6 +164,8 @@ void onLocalDescription(int pc, const char *sdp, const char *type,
 
 void onLocalCandidate(int pc, const char *candidate, const char *mid,
                       void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
     try {
         auto ctx = findPc(pc);
         if (!ctx || !ctx->active.load(std::memory_order_acquire)) return;
@@ -158,6 +180,8 @@ void onLocalCandidate(int pc, const char *candidate, const char *mid,
 }
 
 void onPeerState(int pc, rtcState state, void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
     try {
         auto ctx = findPc(pc);
         if (!ctx || !ctx->active.load(std::memory_order_acquire)) return;
@@ -170,6 +194,8 @@ void onChannelOpen(int, void *) noexcept {}
 void onChannelClosed(int, void *) noexcept {}
 
 void onChannelError(int dc, const char *error, void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
     try {
         auto ctx = findDc(dc);
         reportError(ctx, error ? error : "libdatachannel DataChannel error");
@@ -177,6 +203,8 @@ void onChannelError(int dc, const char *error, void *) noexcept {
 }
 
 void onChannelMessage(int dc, const char *data, int size, void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
     try {
         auto ctx = findDc(dc);
         if (!ctx || !ctx->active.load(std::memory_order_acquire)) return;
@@ -246,20 +274,27 @@ int installChannelCallbacksLocked(
 
 int installChannelCallbacks(const std::shared_ptr<PeerContext>& ctx,
                             int dc) noexcept {
+    int result = -1;
     try {
-        std::lock_guard<std::mutex> lock(ctx->handles_mutex);
-        const int result = installChannelCallbacksLocked(ctx, dc);
-        if (result != 0) {
-            rtcClose(dc);
-            rtcDeleteDataChannel(dc);
+        {
+            std::lock_guard<std::mutex> lock(ctx->handles_mutex);
+            result = installChannelCallbacksLocked(ctx, dc);
         }
-        return result;
     } catch (...) {
-        return -1;
+        result = -1;
     }
+
+    if (result != 0) {
+        // close/delete peuvent déclencher des callbacks synchrones.
+        rtcClose(dc);
+        rtcDeleteDataChannel(dc);
+    }
+    return result;
 }
 
 void onIncomingDataChannel(int pc, int dc, void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
     try {
         auto ctx = findPc(pc);
         if (!ctx || !ctx->active.load(std::memory_order_acquire)) {
@@ -275,6 +310,8 @@ void onIncomingDataChannel(int pc, int dc, void *) noexcept {
 void retirePeer(const std::shared_ptr<PeerContext>& ctx) {
     if (!ctx) return;
 
+    const std::string key = peerKey(ctx->peer_id.data());
+
     bool expected = true;
     if (!ctx->active.compare_exchange_strong(
             expected, false,
@@ -283,23 +320,25 @@ void retirePeer(const std::shared_ptr<PeerContext>& ctx) {
         return;
     }
 
-    // Attend la fin de tout send / set-description / add-candidate en cours.
-    std::lock_guard<std::mutex> handles_lock(ctx->handles_mutex);
-
-    const int dc = ctx->dc;
-    const int pc = ctx->pc;
-    ctx->dc = -1;
-    ctx->pc = -1;
-
+    int dc = -1;
+    int pc = -1;
     {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        g_peers.erase(peerKey(ctx->peer_id.data()));
-        if (pc >= 0) g_pc_contexts.erase(pc);
-        if (dc >= 0) g_dc_contexts.erase(dc);
-        g_retired.push_back(ctx);
+        std::lock_guard<std::mutex> handles_lock(ctx->handles_mutex);
+
+        dc = ctx->dc;
+        pc = ctx->pc;
+        ctx->dc = -1;
+        ctx->pc = -1;
+
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_peers.erase(key);
+            if (pc >= 0) g_pc_contexts.erase(pc);
+            if (dc >= 0) g_dc_contexts.erase(dc);
+        }
     }
 
-    // Ne jamais tenir g_mutex pendant les appels libdatachannel.
+    // Aucun verrou Heaven n'est détenu pendant close/delete.
     if (dc >= 0) {
         rtcClose(dc);
         rtcDeleteDataChannel(dc);
