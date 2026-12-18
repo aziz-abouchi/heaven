@@ -1,15 +1,16 @@
 # Reseau : decoupage OSI
 
-**Date** : 2026-10-15
-**Statut** : analyse. Aucune implementation.
+**Date** : 2026-12-18
+**Statut** : état partiellement implémenté ; voir les limites ci-dessous.
 
 ## Couches couvertes
 
 | Couche OSI | Protocole | Etat Heaven |
 |---|---|---|
 | 7 Application | HTTP | ✅ core/http.hvn, _http.md |
-| 7 Application | WebSocket | Planifie |
-| 4 Transport | TCP | ✅ via syscalls |
+| 7 Application | WebSocket | Planifié |
+| 7 Application | WebRTC DataChannel | Backend natif libdatachannel optionnel sous Linux ; P2P réel non validé |
+| 4 Transport | TCP | ✅ via syscalls ; signalisation TCP implémentée |
 | 4 Transport | UDP | Planifie |
 | 3 Reseau | IP | Planifie |
 | 2 Liaison | Ethernet | Hors scope |

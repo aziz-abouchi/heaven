@@ -33,7 +33,9 @@ contenant l'identifiant du pair, le type, un timestamp little-endian
 et le payload. Les enveloppes trop courtes et les types inconnus sont
 rejetés. Le payload est copié avant publication dans la file.
 
-**Limite importante :** le callback et le décodeur ne signifient pas que
-le transport WebRTC natif est opérationnel. Le backend natif sélectionné
-reste un stub ; l'intégration effective de libdatachannel reste à faire.
-Voir [`docs/spec/_network_ownership.md`](../../spec/_network_ownership.md).
+**Frontière de validation :** le backend natif libdatachannel est
+intégré sous Linux et son linkage est validé. Il est optionnel : sans
+`-Dwebrtc-native=true`, le build conserve le stub. Cette validation ne
+prouve pas encore un échange réel entre deux pairs : la signalisation
+SDP/ICE, l'ouverture du DataChannel et les messages de bout en bout
+restent à tester. Voir [`docs/spec/_network_ownership.md`](../../spec/_network_ownership.md).

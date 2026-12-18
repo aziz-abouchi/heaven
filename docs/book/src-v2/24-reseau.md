@@ -356,10 +356,13 @@ little-endian, puis le payload. Les types acceptés vont de 1 à 6.
 Une enveloppe trop courte ou un type inconnu est rejeté. Le payload est
 copié avant son insertion dans la file.
 
-Il faut distinguer ce pont du transport lui-même : le backend natif
-actuellement sélectionné reste un stub. L'intégration effective de
-libdatachannel n'est donc pas revendiquée. Les chemins WASM/JS qui
-décodent déjà l'enveloppe ne doivent pas la décoder une seconde fois.
+Il faut distinguer ce pont du transport lui-même. Le backend natif
+Linux libdatachannel est intégré et son linkage est validé. Il est
+optionnel : sans `-Dwebrtc-native=true`, le build conserve le stub.
+Cette validation ne prouve pas encore un échange réel entre deux pairs :
+SDP, ICE, ouverture du DataChannel et messages de bout en bout restent
+à tester. Les chemins WASM/JS qui décodent déjà l'enveloppe ne doivent
+pas la décoder une seconde fois.
 
 La spécification détaillée du contrat mémoire et de ses limites est
 dans [`docs/spec/_network_ownership.md`](../../spec/_network_ownership.md).

@@ -162,18 +162,28 @@ Cas d'usage :
 Les DataChannels peuvent fournir des canaux fiables et ordonnés,
 ou des canaux configurés pour des livraisons non fiables.
 
+Le backend natif Linux utilise libdatachannel. Il est sélectionné
+explicitement avec `-Dwebrtc-native=true` ; le stub reste le backend
+par défaut. L'API Heaven expose la création et la fermeture des pairs,
+les descriptions SDP, les candidats ICE et l'envoi de messages binaires.
+Les identifiants de pairs font 16 octets. Les buffers reçus dans les
+callbacks sont empruntés et doivent être copiés si leur durée de vie
+doit dépasser celle du callback.
+
 La signalisation WebRTC reste indépendante du transport de données.
+L'intégration et le linkage natifs sont validés, mais l'échange réel
+entre deux pairs, y compris l'ouverture du DataChannel, reste à tester.
 
-### 3.5 Transport natif futur
+### 3.5 Transport natif
 
-Le natif doit pouvoir utiliser les mêmes capacités logiques.
+Le backend WebRTC natif Linux est implémenté avec libdatachannel et
+activable par option de build. Ce choix d'implémentation ne doit pas
+conditionner l'API réseau Heaven : les capacités logiques et le contrat
+public restent indépendants de la bibliothèque sous-jacente.
 
-Les bibliothèques et implémentations candidates seront évaluées
-séparément. Aucun choix de bibliothèque native n'est figé par
-cette spécification.
-
-En particulier, l'intégration de libdatachannel ne doit pas
-conditionner l'API réseau Heaven.
+Les backends natifs macOS et Windows ne sont pas établis par ce jalon.
+Le navigateur et WASM utilisent leurs intégrations hôtes respectives ;
+ils ne sont pas couverts par la validation du backend natif Linux.
 
 ## 4. Signalisation et découverte
 
@@ -446,9 +456,9 @@ pas être sélectionné silencieusement.
 |---|---|---|---|
 | Navigateur | API native JS | API native JS | API native JS |
 | WASM freestanding | via hôte JS | via hôte JS | via hôte JS |
-| Linux natif | backend à sélectionner | backend à sélectionner | libdatachannel candidate |
-| macOS natif | backend à sélectionner | backend à sélectionner | libdatachannel candidate |
-| Windows natif | backend à sélectionner | backend à sélectionner | libdatachannel candidate |
+| Linux natif | backend à sélectionner | backend à sélectionner | libdatachannel intégré, opt-in ; P2P à valider |
+| macOS natif | backend à sélectionner | backend à sélectionner | non implémenté par ce jalon |
+| Windows natif | backend à sélectionner | backend à sélectionner | non implémenté par ce jalon |
 | WASI | selon hôte | selon hôte | selon hôte |
 
 Les capacités réelles doivent être détectées à l'exécution
@@ -513,9 +523,9 @@ le permettent.
 
 ### N4 — Pair-à-pair
 
-- corriger l'association entre peer_id et DataChannel ;
-- compléter SDP et ICE ;
-- intégrer libdatachannel au natif ;
+- valider l'association entre peer_id et DataChannel par un test de bout en bout ;
+- compléter et valider le cycle SDP et ICE ;
+- tester l'ouverture et les échanges DataChannel dans les deux sens ;
 - tester les échanges natifs et navigateur.
 
 ### N5 — Conformité et optimisation
