@@ -598,6 +598,22 @@ pub fn decodeEscapes(allocator: std.mem.Allocator, src: []const u8) ![]u8 {
     return out.toOwnedSlice(allocator);
 }
 
+pub const StoreStats = struct {
+    nodes_len: usize,
+    nodes_capacity: usize,
+    pool_len: usize,
+    pool_capacity: usize,
+    lits_len: usize,
+    lits_capacity: usize,
+    symbols_len: usize,
+    symbols_capacity: usize,
+    interner_map_len: usize,
+    interner_map_capacity: usize,
+    interned_string_bytes: usize,
+    used_buffer_bytes: usize,
+    reserved_buffer_bytes: usize,
+};
+
 pub const Store = struct {
     allocator: Allocator,
     nodes: std.ArrayListUnmanaged(Node),
@@ -751,6 +767,42 @@ pub const Store = struct {
 
     pub fn len(self: *const Store) usize {
         return self.nodes.items.len;
+    }
+
+    /// Instantané des structures mémoire du Store.
+    /// Les octets des buffers sont exacts ; les allocations internes
+    /// de la HashMap et les métadonnées de l'allocateur sont exclues.
+    pub fn stats(self: *const Store) StoreStats {
+        var string_bytes: usize = 0;
+        for (self.interner.list.items) |str| {
+            string_bytes += str.len;
+        }
+
+        const nodes_used = self.nodes.items.len * @sizeOf(Node);
+        const pool_used = self.pool.items.len * @sizeOf(Id);
+        const lits_used = self.lits.items.len * @sizeOf(Lit);
+        const symbols_used = self.interner.list.items.len * @sizeOf([]const u8);
+
+        const nodes_reserved = self.nodes.capacity * @sizeOf(Node);
+        const pool_reserved = self.pool.capacity * @sizeOf(Id);
+        const lits_reserved = self.lits.capacity * @sizeOf(Lit);
+        const symbols_reserved = self.interner.list.capacity * @sizeOf([]const u8);
+
+        return .{
+            .nodes_len = self.nodes.items.len,
+            .nodes_capacity = self.nodes.capacity,
+            .pool_len = self.pool.items.len,
+            .pool_capacity = self.pool.capacity,
+            .lits_len = self.lits.items.len,
+            .lits_capacity = self.lits.capacity,
+            .symbols_len = self.interner.list.items.len,
+            .symbols_capacity = self.interner.list.capacity,
+            .interner_map_len = self.interner.map.count(),
+            .interner_map_capacity = self.interner.map.capacity(),
+            .interned_string_bytes = string_bytes,
+            .used_buffer_bytes = nodes_used + pool_used + lits_used + symbols_used,
+            .reserved_buffer_bytes = nodes_reserved + pool_reserved + lits_reserved + symbols_reserved,
+        };
     }
 
     /// Returns true iff the expression node itself belongs to the six-node Core.
@@ -3084,4 +3136,39 @@ test "formatInfix — extended grammar binary operators" {
     const fmt = try store.formatInfix(expr, std.testing.allocator);
     defer std.testing.allocator.free(fmt);
     try std.testing.expectEqualStrings("a ++ b ++ c", fmt);
+}
+
+test "Store.stats — longueurs, capacités et mémoire des buffers" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const before = store.stats();
+    try std.testing.expectEqual(@as(usize, 0), before.nodes_len);
+    try std.testing.expectEqual(@as(usize, 0), before.pool_len);
+    try std.testing.expectEqual(@as(usize, 0), before.lits_len);
+    try std.testing.expectEqual(@as(usize, 0), before.symbols_len);
+    try std.testing.expectEqual(@as(usize, 0), before.interner_map_len);
+    try std.testing.expect(before.nodes_capacity >= 200_000);
+    try std.testing.expect(before.pool_capacity >= 50_000);
+    try std.testing.expect(before.lits_capacity >= 100_000);
+
+    _ = try store.int(42);
+    _ = try store.sym("heaven");
+    _ = try store.sym("heaven");
+
+    const after = store.stats();
+    try std.testing.expectEqual(@as(usize, 3), after.nodes_len);
+    try std.testing.expectEqual(@as(usize, 1), after.lits_len);
+    try std.testing.expectEqual(@as(usize, 1), after.symbols_len);
+    try std.testing.expectEqual(@as(usize, 1), after.interner_map_len);
+    try std.testing.expectEqual(@as(usize, 6), after.interned_string_bytes);
+
+    try std.testing.expectEqual(
+        after.nodes_len * @sizeOf(Node) +
+            after.pool_len * @sizeOf(Id) +
+            after.lits_len * @sizeOf(Lit) +
+            after.symbols_len * @sizeOf([]const u8),
+        after.used_buffer_bytes,
+    );
+    try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
 }

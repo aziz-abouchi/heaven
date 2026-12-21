@@ -3628,15 +3628,51 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     // structure grandit par requete (diagnostic crash 43).
     if (std.mem.eql(u8, op, "@store_stats")) {
         if (args_snap.len != 0) return error.ArityMismatch;
-        debugPrint("[stats] nodes={d} lits={d} pool={d} interner={d} thunks={d} caps={d} cap_cache={d}\n", .{
-            store.nodes.items.len,
-            store.lits.items.len,
-            store.pool.items.len,
-            store.interner.list.items.len,
-            engine.thunks.count(),
-            engine.capabilities.count(),
-            engine.cap_cache.count(),
-        });
+
+        const stats = store.stats();
+        debugPrint(
+            "[stats] nodes={d}/{d} lits={d}/{d} pool={d}/{d} " ++
+                "symbols={d}/{d} interner_map={d}/{d} " ++
+                "strings={d}B buffers={d}B/{d}B " ++
+                "thunks={d} caps={d} cap_cache={d}\n",
+            .{
+                stats.nodes_len,
+                stats.nodes_capacity,
+                stats.lits_len,
+                stats.lits_capacity,
+                stats.pool_len,
+                stats.pool_capacity,
+                stats.symbols_len,
+                stats.symbols_capacity,
+                stats.interner_map_len,
+                stats.interner_map_capacity,
+                stats.interned_string_bytes,
+                stats.used_buffer_bytes,
+                stats.reserved_buffer_bytes,
+                engine.thunks.count(),
+                engine.capabilities.count(),
+                engine.cap_cache.count(),
+            },
+        );
+        return try store.unitLit();
+    }
+
+    // 2026-10-28 : @clear_thunks — vide engine.thunks et captures
+    // cross-requete. Les thunks sont lies a une evaluation specifique
+    // (let non force), pas a un etat serveur. Sans ce clear, ils
+    // s'accumulent ~48/requete HTTP et saturent le HashMap a ~43
+    // requetes -> realloc -> UAF sur pointeurs retenus -> SIGSEGV.
+    // Appele a la fin de handle_one_client dans http_server.hvn.
+    if (std.mem.eql(u8, op, "@clear_thunks")) {
+        if (args_snap.len != 0) return error.ArityMismatch;
+        // Libérer les environnements capturés avant de vider la table.
+        var thunk_it = engine.thunks.valueIterator();
+        while (thunk_it.next()) |state| {
+            state.env.unref();
+        }
+        engine.thunks.clearRetainingCapacity();
+        // Note : captures/prompts non vides = bug utilisateur (un
+        // @prompt sans @throw associe), on les laisse pour debug.
         return try store.unitLit();
     }
 
@@ -3751,21 +3787,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         });
         return try store.int(@intCast(task_id));
     }
-
-    // 2026-10-28 : @clear_thunks — vide engine.thunks et captures
-    // cross-requete. Les thunks sont lies a une evaluation specifique
-    // (let non force), pas a un etat serveur. Sans ce clear, ils
-    // s'accumulent ~48/requete HTTP et saturent le HashMap a ~43
-    // requetes -> realloc -> UAF sur pointeurs retenus -> SIGSEGV.
-    // Appele a la fin de handle_one_client dans http_server.hvn.
-    if (std.mem.eql(u8, op, "@clear_thunks")) {
-        if (args_snap.len != 0) return error.ArityMismatch;
-        engine.thunks.clearRetainingCapacity();
-        // Note : captures/prompts non vides = bug utilisateur (un
-        // @prompt sans @throw associe), on les laisse pour debug.
-        return try store.unitLit();
-    }
-
 
     // 2026-10-28 : @loop_until(cond_thunk, body_thunk) — boucle native
     // TCO-equivalente. Le TCO de engine_expr.zig ne traverse pas `let`
@@ -3998,6 +4019,40 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
         },
         else => return body,
     }
+}
+
+test "@clear_thunks libere chaque reference sans detruire les references externes" {
+    const allocator = std.testing.allocator;
+
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var env = try Env.create(allocator);
+    defer env.unref();
+
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const captured_a = try env.clone(allocator);
+    captured_a.ref(); // référence externe conservée par le test
+    defer captured_a.unref();
+
+    const captured_b = try env.clone(allocator);
+    captured_b.ref(); // référence externe conservée par le test
+    defer captured_b.unref();
+
+    try engine.thunks.put(allocator, 100, .{ .env = captured_a });
+    try engine.thunks.put(allocator, 101, .{ .env = captured_b });
+
+    try std.testing.expectEqual(@as(u32, 2), captured_a.refs);
+    try std.testing.expectEqual(@as(u32, 2), captured_b.refs);
+    try std.testing.expectEqual(@as(u32, 2), engine.thunks.count());
+
+    _ = try evalMagic(&store, env, &engine, "@clear_thunks", &.{}, 0);
+
+    try std.testing.expectEqual(@as(usize, 0), engine.thunks.count());
+    try std.testing.expectEqual(@as(u32, 1), captured_a.refs);
+    try std.testing.expectEqual(@as(u32, 1), captured_b.refs);
 }
 
 test "engine rejects non-lowered frontend expressions" {
