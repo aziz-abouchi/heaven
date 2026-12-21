@@ -1,0 +1,51 @@
+-- tests/test_qc_int_eq.hvn : proprietes (quickcheck) des fonctions dont
+-- l'egalite passe par int_eq pour etre compilable par le MIR :
+-- drop_id (scheduler), smap_eq_from (hashmap), prim_cmp (heaven_eval).
+import "core/std/quickcheck.hvn" as Q
+import "lib/os/scheduler.hvn" as S
+import "lib/heaven_eval.hvn" as HE
+
+-- Liste de taches d'identifiants n, n-1, ..., 1.
+mk 0 = nil
+mk n = (cons (S.MkTask n (mod n 7)) (mk (- n 1)))
+
+len nil = 0
+len (cons _ r) = (+ 1 (len r))
+
+has nil k = false
+has (cons t r) k = (if (int_eq (S.task_id t) k) true (has r k))
+
+-- drop_id retire exactement la tache d'identifiant k.
+drop_ok k = (if (= (len (S.drop_id k (mk 20))) 19) (not (has (S.drop_id k (mk 20)) k)) false)
+
+test "qc_drop_id_retire_exactement_un":
+  (Q.check drop_ok (lambda s -> (Q.gen_range 1 20 s)) 25) == true
+
+-- Un identifiant absent laisse la liste inchangee.
+drop_absent k = (= (len (S.drop_id k (mk 20))) 20)
+
+test "qc_drop_id_absent_inchange":
+  (Q.check drop_absent (lambda s -> (Q.gen_range 21 500 s)) 25) == true
+
+-- smap : une cle inseree se relit, une cle absente vaut 0.
+key s = (int_to_string (Q.gen_range 1 1000000 s))
+
+smap_ok s = (smap_get (smap_put (smap_new 16) (key s) 7) (key s)) == 7
+
+test "qc_smap_put_get":
+  (Q.check smap_ok (lambda s -> s) 25) == true
+
+-- Deux cles distinctes ne se confondent pas.
+smap_distinct s = (smap_get (smap_put (smap_new 16) (string_concat (key s) "a") 7) (string_concat (key s) "b")) == 0
+
+test "qc_smap_cles_distinctes":
+  (Q.check smap_distinct (lambda s -> s) 25) == true
+
+-- prim_cmp : trichotomie, exactement un de <, ==, > vaut 1.
+gi (HE.VInt n) = n
+gi _ = 0 - 999
+
+tri x y = (= (+ (gi (HE.prim_fin "<" x (HE.VInt y))) (+ (gi (HE.prim_fin "==" x (HE.VInt y))) (gi (HE.prim_fin ">" x (HE.VInt y))))) 1)
+
+test "qc_prim_cmp_trichotomie":
+  (Q.check (lambda x -> (tri x (mod (* x 31) 97))) (lambda s -> (Q.gen_range 0 96 s)) 25) == true

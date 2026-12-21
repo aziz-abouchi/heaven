@@ -237,7 +237,7 @@ smap_e_val e = (peek_int64 e 3)
 smap_e_byte e i = (peek_int64 e (4 + i))
 
 smap_eq_from e sp n i =
-  (if (i == n)
+  (if (int_eq i n)
     true
     (if ((smap_e_byte e i) == (peek_byte sp i))
       (smap_eq_from e sp n (i + 1))

@@ -31,7 +31,7 @@ schedule_first lst = task_id (pick_task lst)
 
 -- Phase 1B : boucle multi-taches (contourne let-in-if, probe C)
 drop_id x (cons t rest) =
-  if (task_id t) == x then rest
+  if (int_eq (task_id t) x) then rest
   else (cons t (drop_id x rest))
 drop_id x nil = nil
 

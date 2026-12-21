@@ -69,7 +69,7 @@ eval_prim op a env = (eval_prim2 op (eval a env))
 eval_prim2 op (VInt x) = (VPrim1 op x)
 eval_prim2 op v = (VErr "prim attend un entier")
 
-prim_cmp op x y = (if (str_eq op "==") (if (= x y) (VInt 1) (VInt 0)) (if (str_eq op "!=") (if (= x y) (VInt 0) (VInt 1)) (if (str_eq op ">") (if (< y x) (VInt 1) (VInt 0)) (if (str_eq op "<=") (if (< y x) (VInt 0) (VInt 1)) (if (str_eq op ">=") (if (< x y) (VInt 0) (VInt 1)) (VErr "prim inconnue"))))))
+prim_cmp op x y = (if (str_eq op "==") (if (int_eq x y) (VInt 1) (VInt 0)) (if (str_eq op "!=") (if (int_eq x y) (VInt 0) (VInt 1)) (if (str_eq op ">") (if (< y x) (VInt 1) (VInt 0)) (if (str_eq op "<=") (if (< y x) (VInt 0) (VInt 1)) (if (str_eq op ">=") (if (< x y) (VInt 0) (VInt 1)) (VErr "prim inconnue"))))))
 prim_fin op x (VInt y) = (if (str_eq op "+") (VInt (+ x y)) (if (str_eq op "-") (VInt (- x y)) (if (str_eq op "*") (VInt (* x y)) (if (str_eq op "/") (VInt (/ x y)) (if (str_eq op "%") (VInt (% x y)) (if (str_eq op "=") (if (= x y) (VInt 1) (VInt 0)) (if (str_eq op "<") (if (< x y) (VInt 1) (VInt 0)) (prim_cmp op x y))))))))
 prim_fin op x v = (VErr "prim attend un entier")
 
