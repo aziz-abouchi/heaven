@@ -27,6 +27,7 @@ const Id = expr.Id;
 const Sym = expr.Sym;
 const Tag = expr.Tag;
 const platform = @import("platform");
+const tls_mod = @import("tls");
 const continuation = @import("continuation");
 const scheduler_lib = @import("scheduler");
 
@@ -530,6 +531,9 @@ pub const Engine = struct {
     cap_cache: std.StringHashMapUnmanaged(u32) = .{},
     next_cap_id: u32 = 1,
     active_cap: ?u32 = null,
+    /// Connexions TLS possédées par Engine ; handles opaques côté Heaven.
+    tls_connections: std.AutoHashMapUnmanaged(u32, tls_mod.TlsConn) = .{},
+    next_tls_handle: u32 = 1,
     /// Scheduler cooperatif (D8 3a-3-c).
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
@@ -606,6 +610,15 @@ pub const Engine = struct {
         self.prompts.deinit();
         self.scheduler.deinit();
     
+        // Fermeture des connexions TLS encore détenues par Engine.
+        {
+            var tls_it = self.tls_connections.iterator();
+            while (tls_it.next()) |entry| {
+                tls_mod.close(entry.value_ptr);
+            }
+            self.tls_connections.deinit(self.allocator);
+        }
+
         // Free capabilities et cap_cache (2026-10-27)
         var cap_it = self.capabilities.iterator();
         while (cap_it.next()) |entry| {
@@ -1665,77 +1678,108 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@tls_connect")) {
-        // @tls_connect fd hostname -> handle (i64 pointer to TlsConn)
         if (args_snap.len != 2) return error.ArityMismatch;
+
         const fd_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const host_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_n = store.get(fd_v);
         const host_n = store.get(host_v);
         if (fd_n.tag != .lit or host_n.tag != .lit) return error.TypeError;
+
         const fd_l = store.lits.items[fd_n.aux];
         const host_l = store.lits.items[host_n.aux];
         if (fd_l != .int or host_l != .str) return error.TypeError;
-        const fd: i64 = fd_l.int;
+
         const host_str = store.interner.resolve(host_l.str);
         const host_z = try engine.allocator.dupeZ(u8, host_str);
         defer engine.allocator.free(host_z);
-        const tls = @import("tls");
-        const conn = tls.connect(fd, host_z.ptr) catch return error.InvalidInput;
-        const ptr = try engine.allocator.create(tls.TlsConn);
-        ptr.* = conn;
-        return try store.int(@intCast(@intFromPtr(ptr)));
+
+        if (engine.next_tls_handle == 0 or
+            engine.next_tls_handle == std.math.maxInt(u32))
+            return error.OutOfMemory;
+
+        var conn = tls_mod.connect(fd_l.int, host_z.ptr) catch
+            return error.InvalidInput;
+        errdefer tls_mod.close(&conn);
+
+        const handle = engine.next_tls_handle;
+        const result = try store.int(@intCast(handle));
+        try engine.tls_connections.put(engine.allocator, handle, conn);
+        engine.next_tls_handle += 1;
+        return result;
     }
+
     if (std.mem.eql(u8, op, "@tls_write")) {
         if (args_snap.len != 2) return error.ArityMismatch;
+
         const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const d_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const h_n = store.get(h_v);
         const d_n = store.get(d_v);
         if (h_n.tag != .lit or d_n.tag != .lit) return error.TypeError;
+
         const h_l = store.lits.items[h_n.aux];
         const d_l = store.lits.items[d_n.aux];
         if (h_l != .int or d_l != .str) return error.TypeError;
-        const tls = @import("tls");
-        const conn: *tls.TlsConn = @ptrFromInt(@as(usize, @intCast(h_l.int)));
+        if (h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
+            return error.TypeError;
+
+        const handle: u32 = @intCast(h_l.int);
+        const conn = engine.tls_connections.getPtr(handle) orelse
+            return error.TypeError;
         const data = store.interner.resolve(d_l.str);
-        const n = tls.write(conn, data) catch return error.InvalidInput;
+        const n = tls_mod.write(conn, data) catch return error.InvalidInput;
         return try store.int(@intCast(n));
     }
+
     if (std.mem.eql(u8, op, "@tls_read")) {
         if (args_snap.len != 1) return error.ArityMismatch;
+
         const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const h_n = store.get(h_v);
         if (h_n.tag != .lit) return error.TypeError;
         const h_l = store.lits.items[h_n.aux];
-        if (h_l != .int) return error.TypeError;
-        const tls = @import("tls");
-        const conn: *tls.TlsConn = @ptrFromInt(@as(usize, @intCast(h_l.int)));
-        // Buffer dynamique : pas de cap 64KB. Accumule jusqu'a EOF.
-        // Cap 16MB pour eviter OOM sur reponse malformee.
+        if (h_l != .int or h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
+            return error.TypeError;
+
+        const handle: u32 = @intCast(h_l.int);
+        const conn = engine.tls_connections.getPtr(handle) orelse
+            return error.TypeError;
+
         var resp = std.ArrayListUnmanaged(u8){};
         defer resp.deinit(engine.allocator);
         var chunk: [16384]u8 = undefined;
         var total: usize = 0;
+
         while (total < 16 * 1024 * 1024) {
-            const n = tls.read(conn, &chunk) catch break;
+            const n = tls_mod.read(conn, &chunk) catch return error.InvalidInput;
             if (n == 0) break;
-            try resp.appendSlice(engine.allocator, chunk[0..n]);
-            total += n;
+            const remaining = 16 * 1024 * 1024 - total;
+            const take = @min(n, remaining);
+            try resp.appendSlice(engine.allocator, chunk[0..take]);
+            total += take;
         }
+
         const sym = try store.interner.intern(resp.items);
         return try store.lit(.{ .str = sym });
     }
+
     if (std.mem.eql(u8, op, "@tls_close")) {
         if (args_snap.len != 1) return error.ArityMismatch;
+
         const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const h_n = store.get(h_v);
         if (h_n.tag != .lit) return error.TypeError;
         const h_l = store.lits.items[h_n.aux];
-        if (h_l != .int) return error.TypeError;
-        const tls = @import("tls");
-        const conn: *tls.TlsConn = @ptrFromInt(@as(usize, @intCast(h_l.int)));
-        tls.close(conn);
-        engine.allocator.destroy(conn);
+        if (h_l != .int or h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
+            return error.TypeError;
+
+        const handle: u32 = @intCast(h_l.int);
+        const removed = engine.tls_connections.fetchRemove(handle) orelse
+            return error.TypeError;
+
+        var conn = removed.value;
+        tls_mod.close(&conn);
         return try store.int(0);
     }
 
@@ -4027,6 +4071,40 @@ test "engine evaluates lowered expression" {
     const lowered = try engine.store.lowerRec(frontend);
     try engine.store.assertCoreExpr(lowered);
     _ = try engine.eval(lowered);
+}
+
+test "TLS rejects unknown handles for read write and close" {
+    const allocator = std.testing.allocator;
+
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var env = try Env.create(allocator);
+    defer env.unref();
+
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const handle = try store.int(12345);
+    const payload_sym = try store.interner.intern("payload");
+    const payload = try store.lit(.{ .str = payload_sym });
+
+    const read_fn = try store.sym("@tls_read");
+    const read_args = [_]Id{handle};
+    const read_call = try store.apply(read_fn, &read_args);
+    try std.testing.expectError(error.TypeError, engine.eval(read_call));
+
+    const write_fn = try store.sym("@tls_write");
+    const write_args = [_]Id{ handle, payload };
+    const write_call = try store.apply(write_fn, &write_args);
+    try std.testing.expectError(error.TypeError, engine.eval(write_call));
+
+    const close_fn = try store.sym("@tls_close");
+    const close_args = [_]Id{handle};
+    const close_call = try store.apply(close_fn, &close_args);
+    try std.testing.expectError(error.TypeError, engine.eval(close_call));
+
+    try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
 }
 
 test "bind imbrique restaure le binding lexical externe" {
