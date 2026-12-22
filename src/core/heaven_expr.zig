@@ -106,6 +106,7 @@ pub const HeavenError = error{
     NotALambda,
     InvalidPi,
     InvalidTypeAnn,
+    InconsistentReturnType,
     CannotLowerFrontendTag,
     InvalidLambda,
     InvalidExpr,
@@ -684,6 +685,18 @@ pub const Heaven = struct {
         body: Id,
         ret_type: ?Id,
     ) !void {
+        if (ret_type) |new_type| {
+            if (self.engine.fns.get(name)) |existing| {
+                for (existing.clauses[0..existing.num_clauses]) |clause| {
+                    if (clause.return_type) |previous_type| {
+                        if (!expr.structuralEql(self.store, previous_type, new_type)) {
+                            return error.InconsistentReturnType;
+                        }
+                    }
+                }
+            }
+        }
+
         const owned_key = try self.engine.allocator.dupe(u8, name);
         const result = try self.engine.fns.getOrPut(self.engine.allocator, owned_key);
         if (result.found_existing) {
@@ -731,7 +744,7 @@ pub const Heaven = struct {
     ) !?[]u8 {
         const eq_pos = std.mem.indexOfScalar(u8, input, '=') orelse return null;
         if (eq_pos + 1 < input.len and input[eq_pos + 1] == '=') return null;
-        const lhs = input[0..eq_pos];
+        var lhs = input[0..eq_pos];
         const open = std.mem.indexOf(u8, lhs, "<<") orelse return null;
         const close_rel = std.mem.indexOf(u8, input[open + 2 ..], ">>") orelse return null;
         const close = open + 2 + close_rel;
@@ -1450,7 +1463,7 @@ pub const Heaven = struct {
             defer self.allocator.free(converted);
             // Re-parser la string convertie
             if (std.mem.indexOfScalar(u8, converted, '=')) |eq_pos| {
-                const lhs = std.mem.trim(u8, converted[0..eq_pos], " ");
+                var lhs = std.mem.trim(u8, converted[0..eq_pos], " ");
                 const rhs = std.mem.trim(u8, converted[eq_pos + 1 ..], " ");
                 if (!std.mem.startsWith(u8, lhs, "(") and lhs.len > 0 and rhs.len > 0) {
                     return self.evalEquation(lhs, rhs);
@@ -1467,9 +1480,24 @@ pub const Heaven = struct {
                 const next: u8 = if (eq_pos + 1 < trimmed.len) trimmed[eq_pos + 1] else 0;
                 const is_comparison = prev == '=' or prev == '!' or prev == '<' or prev == '>';
                 if (!is_comparison and next != '=') {
-                    const lhs = std.mem.trim(u8, trimmed[0..eq_pos], " ");
+                    var lhs = std.mem.trim(u8, trimmed[0..eq_pos], " ");
                     const rhs = std.mem.trim(u8, trimmed[eq_pos + 1 ..], " ");
                     if (!std.mem.startsWith(u8, lhs, "(") and lhs.len > 0 and rhs.len > 0) {
+                        // Nettoyer le -> Type à profondeur zéro
+                        {
+                            var depth: usize = 0;
+                            var i: usize = 0;
+                            while (i + 1 < lhs.len) : (i += 1) {
+                                if (lhs[i] == '(' or lhs[i] == '[') {
+                                    depth += 1;
+                                } else if (lhs[i] == ')' or lhs[i] == ']') {
+                                    depth -|= 1;
+                                } else if (depth == 0 and lhs[i] == '-' and lhs[i + 1] == '>') {
+                                    lhs = std.mem.trim(u8, lhs[0..i], " ");
+                                    break;
+                                }
+                            }
+                        }
                         return self.evalEquation(lhs, rhs);
                     }
                     break;
@@ -2938,13 +2966,13 @@ const id = try self.qualifyCtorPattern(parsed);
         const trimmed = std.mem.trim(u8, input, " ");
         const arrow_pos = std.mem.indexOf(u8, trimmed, "=>") orelse
             return self.allocator.dupe(u8, "syntax error: expected lhs => rhs");
-        const lhs_str = std.mem.trim(u8, trimmed[0..arrow_pos], " ");
+        var lhs_str = std.mem.trim(u8, trimmed[0..arrow_pos], " ");
         const rhs_str = std.mem.trim(u8, trimmed[arrow_pos + 2 ..], " ");
 
-        const lhs = try self.parseExpression(lhs_str);
+        var lhs = try self.parseExpression(lhs_str);
         const rhs = try self.parseExpression(rhs_str);
 
-        const lhs_canon = try canon.canonicalize(self.store, self.allocator, lhs);
+        var lhs_canon = try canon.canonicalize(self.store, self.allocator, lhs);
         const rhs_canon = try canon.canonicalize(self.store, self.allocator, rhs);
 
         const rule_id = try self.store.relation("=>", &.{ lhs_canon, rhs_canon }, &.{});
@@ -3267,10 +3295,10 @@ const id = try self.qualifyCtorPattern(parsed);
         const stmt = thm.statement;
         const eq_pos = std.mem.indexOf(u8, stmt, " = ") orelse
             return error.InvalidSyntax;
-        const lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
+        var lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
         const rhs_str = std.mem.trim(u8, stmt[eq_pos + 3 ..], " \t");
 
-        const lhs_id = try self.parseExpression(lhs_str);
+        var lhs_id = try self.parseExpression(lhs_str);
         const rhs_id = try self.parseExpression(rhs_str);
         const eq_sym = try self.store.sym("=");
         const target = try self.store.apply(eq_sym, &.{ lhs_id, rhs_id });
@@ -3419,10 +3447,10 @@ const id = try self.qualifyCtorPattern(parsed);
         // Parse "lhs = rhs" (au premier " = ")
         const stmt = thm.statement;
         const eq_pos = std.mem.indexOf(u8, stmt, " = ") orelse return error.InvalidSyntax;
-        const lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
+        var lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
         const rhs_str = std.mem.trim(u8, stmt[eq_pos + 3 ..], " \t");
 
-        const lhs_id = try self.parseExpression(lhs_str);
+        var lhs_id = try self.parseExpression(lhs_str);
         const rhs_id = try self.parseExpression(rhs_str);
         const eq_sym = try self.store.sym("=");
         const target = try self.store.apply(eq_sym, &.{ lhs_id, rhs_id });
@@ -3702,13 +3730,13 @@ const id = try self.qualifyCtorPattern(parsed);
             const span_b = self.store.spanSliceConst(rule.span_b);
 
             if (span_a.len >= 2) {
-                const lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
+                var lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
                 defer self.allocator.free(lhs_str);
                 const rhs_str = try expr.toStringInfix(self.store, span_a[1], self.allocator);
                 defer self.allocator.free(rhs_str);
                 _ = try buf.writer(self.allocator).print("[{d}] {s} => {s}\n", .{ i, lhs_str, rhs_str });
             } else if (span_a.len >= 1 and span_b.len >= 1) {
-                const lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
+                var lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
                 defer self.allocator.free(lhs_str);
                 const rhs_str = try expr.toStringInfix(self.store, span_b[0], self.allocator);
                 defer self.allocator.free(rhs_str);
@@ -3738,7 +3766,7 @@ const id = try self.qualifyCtorPattern(parsed);
         };
     }
     pub fn addRewrite(self: *Heaven, lhs: []const u8, rhs: []const u8) HeavenError![]u8 {
-        const lhs_id = self.parseExpression(lhs) catch
+        var lhs_id = self.parseExpression(lhs) catch
             return std.fmt.allocPrint(self.allocator, "\u{2717} parse error lhs: {s}", .{lhs});
         const rhs_id = self.parseExpression(rhs) catch
             return std.fmt.allocPrint(self.allocator, "\u{2717} parse error rhs: {s}", .{rhs});
@@ -4173,7 +4201,7 @@ const id = try self.qualifyCtorPattern(parsed);
                 return self.allocator.dupe(u8, "✗ syntax error in assert_eq");
 
             // Analyser la structure de lhs pour détecter derive/simplify
-            const lhs = try self.parseExpression(sp.a);
+            var lhs = try self.parseExpression(sp.a);
             const rhs = try self.parseExpression(sp.b);
 
             // Interpréter les commandes intégrées AVANT de simplifier/comparer
@@ -4338,7 +4366,7 @@ const id = try self.qualifyCtorPattern(parsed);
             const sp = splitTopLevelEq(body) orelse
                 return std.fmt.allocPrint(self.allocator, "✗ test {s}: opérateur '==' manquant", .{name});
 
-            const lhs = try self.parseOrDispatch(sp.a);
+            var lhs = try self.parseOrDispatch(sp.a);
             const rhs = try self.parseOrDispatch(sp.b);
 
             if (checkCallArity(self.store, &self.engine, lhs)) |d| {
@@ -4376,7 +4404,7 @@ const id = try self.qualifyCtorPattern(parsed);
             const sp = splitTopLevelEq(body) orelse
                 return self.allocator.dupe(u8, "✗ assert_eq: '==' manquant");
 
-            const lhs = try self.parseOrDispatch(sp.a);
+            var lhs = try self.parseOrDispatch(sp.a);
             const rhs = try self.parseOrDispatch(sp.b);
             const ls = try self.interpForAssert(lhs);
             const rs = try self.interpForAssert(rhs);
@@ -5843,6 +5871,49 @@ test "module collision — même fichier importé sous deux alias" {
     try std.testing.expect(heaven.engine.fns.get("A.shared_value") != null);
     try std.testing.expect(heaven.engine.fns.get("B.shared_value") == null);
     try std.testing.expect(std.mem.indexOf(u8, r2, "déjà importé") != null);
+}
+
+test "return annotations — reject inconsistent clause types atomically" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const first = try heaven.eval("zero 0 -> Nat = 0");
+    defer allocator.free(first);
+
+    try std.testing.expectError(
+        error.InconsistentReturnType,
+        heaven.eval("zero n -> Bool = false"),
+    );
+
+    const def = heaven.engine.fns.get("zero") orelse
+        return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 1), def.num_clauses);
+    try std.testing.expect(def.clauses[0].return_type != null);
+}
+
+test "return annotations — unannotated clauses remain compatible" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const a = try heaven.eval("f 0 = 0");
+    defer allocator.free(a);
+    const b = try heaven.eval("f n -> Bool = false");
+    defer allocator.free(b);
+
+    const f = heaven.engine.fns.get("f") orelse
+        return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 2), f.num_clauses);
+
+    const c = try heaven.eval("g 0 -> Nat = 0");
+    defer allocator.free(c);
+    const d = try heaven.eval("g n = 0");
+    defer allocator.free(d);
+
+    const g = heaven.engine.fns.get("g") orelse
+        return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u8, 2), g.num_clauses);
 }
 
 test "module collision — deux fonctions homonymes sous le même alias" {

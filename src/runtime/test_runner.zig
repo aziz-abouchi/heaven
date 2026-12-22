@@ -281,12 +281,14 @@ pub fn runEvalFile(allocator: std.mem.Allocator, path: []const u8) !void {
     try splitStatements(allocator, file_content, &statements);
 
     var last: []const u8 = "";
+    var failed = false;
     for (statements.items) |stmt| {
         if (isSkippable(stmt)) continue;
         const payload = std.mem.trim(u8, stmt, " \t\r\n");
         if (payload.len == 0) continue;
         const result = heaven.eval(payload) catch |err| {
             platform.debug.print("error: {}\n", .{err});
+            failed = true;
             continue;
         };
         if (last.len > 0) allocator.free(@constCast(last));
@@ -296,6 +298,7 @@ pub fn runEvalFile(allocator: std.mem.Allocator, path: []const u8) !void {
         platform.debug.print("{s}\n", .{last});
         allocator.free(@constCast(last));
     }
+    if (failed) return error.ExecutionFailed;
 }
 
 /// Fichiers connus pour crasher en Debug (SIGSEGV intermittent).

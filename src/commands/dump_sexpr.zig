@@ -1,7 +1,7 @@
 const std = @import("std");
 const heaven_expr = @import("heaven_expr");
-const sexpr_dump = @import("../core/sexpr_dump.zig");
-const test_runner = @import("../runtime/test_runner.zig");
+const sexpr_dump = @import("core/sexpr_dump.zig");
+const test_runner = @import("runtime/test_runner.zig");
 
 pub fn runDumpSexpr(allocator: std.mem.Allocator, file_path: []const u8, diag: bool) !void {
     const content = try std.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024);

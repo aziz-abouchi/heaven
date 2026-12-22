@@ -1,0 +1,4 @@
+double x =
+  x * 2
+
+test "multiline_result": double 21 == 42

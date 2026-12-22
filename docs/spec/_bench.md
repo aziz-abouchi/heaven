@@ -283,3 +283,24 @@ compilé.
 plutôt que déplacer la logique de la bibliothèque standard vers Zig.
 
 **État :** protocole défini ; comparaison compilée Heaven/Zig à réaliser.
+
+## Benchmark du formatter infix
+
+Commande :
+
+    zig build -Doptimize=ReleaseFast
+    ./zig-out/bin/heaven bench-format <programme.hvn> 20 --loop 1000
+
+Le benchmark appelle directement `Store.formatInfix` sur l'AST source :
+il ne mesure ni l'évaluation ni le parsing. Chaque série effectue
+20 000 formatages. Les fixtures de référence couvrent des expressions
+de 1, 8, 32 et 128 termes.
+
+La phase rapporte wall/cpu, fuel, reductions et delta Store.
+Pour le formatter, fuel et reductions doivent rester à zéro et le
+Store doit rester inchangé.
+
+La capacité initiale du buffer est un paramètre à mesurer :
+une réservation fixe réduit les réallocations possibles, mais réserve
+aussi de la mémoire pour les petites sorties. Elle ne constitue pas
+une mesure directe du nombre d'allocations.

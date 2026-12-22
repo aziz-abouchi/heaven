@@ -1697,6 +1697,7 @@ pub const Store = struct {
     pub fn formatInfix(self: *const Store, id: Id, allocator: Allocator) Allocator.Error![]u8 {
         var buf: std.ArrayList(u8) = .empty;
         defer buf.deinit(allocator);
+        try buf.ensureTotalCapacity(allocator, 1024);
         try self.formatInfixRec(id, &buf, allocator, 0);
         return buf.toOwnedSlice(allocator);
     }

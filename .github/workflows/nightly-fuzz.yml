@@ -1,0 +1,17 @@
+name: Nightly Fuzz
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Zig
+        uses: mlugg/setup-zig@v1
+      - name: Build
+        run: zig build
+      - name: Run fuzzez
+        run: ./zig-out/bin/fuzzez --duration=3600 --seed=auto

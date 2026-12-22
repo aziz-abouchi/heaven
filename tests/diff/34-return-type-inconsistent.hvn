@@ -1,0 +1,4 @@
+# Test de rejet : types de retour incohérents
+
+zero 0 -> Nat = 0
+zero n -> Bool = false

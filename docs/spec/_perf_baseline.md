@@ -155,3 +155,39 @@ dans `build.zig` invalidait tout le cache. Même pattern que
   dans une constante.
 - Test de non-régression : `time zig build; time zig build` (2ᵉ doit
   être < 1s si aucune source changée).
+
+## 2026-12-22 — formatter infix : capacité initiale du buffer
+
+### Protocole
+
+- Build : `zig build -Doptimize=ReleaseFast`
+- Commande : `heaven bench-format <fixture> 20 --loop 1000`
+- 20 séries × 1 000 formatages par fixture.
+- Formatage direct de l'AST source via `Store.formatInfix`.
+- Fixtures : expressions de 1, 8, 32 et 128 termes.
+- Mesure : médiane du temps wall total par série.
+- Fuel = 0, reductions = 0, Store inchangé, mémoire propre.
+
+### Résultats — médianes
+
+| Taille | Buffer `.empty` | Capacité 1024 | Gain |
+|---|---:|---:|---:|
+| 1 terme | 7,016 ms | 6,749 ms | 3,8 % |
+| 8 termes | 15,530 ms | 14,798 ms | 4,7 % |
+| 32 termes | 22,931 ms | 15,922 ms | 30,6 % |
+| 128 termes | 47,587 ms | 23,843 ms | 49,9 % |
+
+### Décision
+
+Retenir provisoirement `ensureTotalCapacity(allocator, 1024)`
+dans `Store.formatInfix`.
+
+Le gain observé augmente avec la taille des expressions. Les essais
+intermédiaires à 64, 256 et 512 octets étaient moins performants sur
+les grandes fixtures. La réservation de 1024 octets reste toutefois
+un compromis : elle s'applique également aux petites sorties.
+
+Ces mesures sont indicatives : elles ne comptent pas directement les
+allocations et les séries sont sensibles au bruit de la machine.
+Elles ne démontrent donc pas à elles seules que la réduction des
+réallocations est l'unique cause du gain.

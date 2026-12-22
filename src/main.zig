@@ -314,6 +314,13 @@ pub fn main() !void {
             \\
             \\Benchmarks:
             \\  bench-interp <file.hvn>                   Interpreter timings
+            \\  bench-native <file.hvn> [N] [--loop M]   Native syntax conversion
+            \\  bench-parse  <file.hvn> [N] [--loop M]   AST parser timings
+            \\  bench-sexpr-parse <file.hvn> [N] [--loop M] S-expression parser timings
+            \\  bench-frontend <file.hvn> [N] [--loop M] Full infix frontend
+            \\  bench-ast    <file.hvn> [N] [--loop M]   Reused AST evaluation
+            \\  bench-format <file.hvn> [N] [--loop M]   Serializer timings
+            \\  bench-store-apply [N] [--loop M]        Store.apply timings
             \\  bench-qbe    <file.hvn>                   QBE timings
             \\  bench-wasm   <file.hvn>                   WASM timings
             \\
@@ -414,6 +421,66 @@ pub fn main() !void {
         try wasm_cmd.runBenchWasm(allocator, args[2], n, m);
         return;
     }
+    if ((std.mem.eql(u8, args[1], "bench-native") or
+        std.mem.eql(u8, args[1], "bench-parse") or
+        std.mem.eql(u8, args[1], "bench-sexpr-parse") or
+        std.mem.eql(u8, args[1], "bench-frontend") or
+        std.mem.eql(u8, args[1], "bench-ast") or
+        std.mem.eql(u8, args[1], "bench-format")) and args.len >= 3)
+    {
+        const bench_interp = @import("commands/bench_interp.zig");
+        var n: u32 = 10;
+        var m: u32 = 1;
+        var i: usize = 3;
+
+        while (i < args.len) {
+            if (std.mem.eql(u8, args[i], "--loop") and i + 1 < args.len) {
+                m = std.fmt.parseInt(u32, args[i + 1], 10) catch 1;
+                i += 2;
+            } else {
+                n = std.fmt.parseInt(u32, args[i], 10) catch n;
+                i += 1;
+            }
+        }
+
+        const phase: bench_interp.BenchPhase =
+            if (std.mem.eql(u8, args[1], "bench-native"))
+                .native
+            else if (std.mem.eql(u8, args[1], "bench-parse"))
+                .parse
+            else if (std.mem.eql(u8, args[1], "bench-sexpr-parse"))
+                .sexpr_parse
+            else if (std.mem.eql(u8, args[1], "bench-frontend"))
+                .frontend
+            else if (std.mem.eql(u8, args[1], "bench-ast"))
+                .ast
+            else
+                .format;
+
+        try bench_interp.runBenchPhase(allocator, args[2], n, m, phase);
+        return;
+    }
+
+    if (std.mem.eql(u8, args[1], "bench-store-apply")) {
+        const bench_interp = @import("commands/bench_interp.zig");
+        var n: u32 = 10;
+        var loops: u32 = 1000;
+        var i: usize = 2;
+
+        while (i < args.len) {
+            if (std.mem.eql(u8, args[i], "--loop") and i + 1 < args.len) {
+                loops = std.fmt.parseInt(u32, args[i + 1], 10) catch loops;
+                i += 2;
+            } else {
+                n = std.fmt.parseInt(u32, args[i], 10) catch n;
+                i += 1;
+            }
+        }
+
+        try bench_interp.runBenchStoreApply(allocator, n, loops);
+        return;
+    }
+
     if (std.mem.eql(u8, args[1], "bench-interp") and args.len >= 3) {
         const bench_interp = @import("commands/bench_interp.zig");
         var n: u32 = 10;

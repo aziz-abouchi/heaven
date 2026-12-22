@@ -1,0 +1,2 @@
+import ".bench-loader-check/helper.hvn" as H
+main = H.double 21

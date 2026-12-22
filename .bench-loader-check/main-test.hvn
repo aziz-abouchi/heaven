@@ -1,0 +1,2 @@
+double x = x * 2
+test "main_expression_result": (double 21) == 42

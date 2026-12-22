@@ -1,0 +1,2 @@
+import ".bench-loader-check/helper.hvn" as H
+test "import_result": H.double 21 == 42
