@@ -1463,7 +1463,7 @@ pub const Heaven = struct {
             defer self.allocator.free(converted);
             // Re-parser la string convertie
             if (std.mem.indexOfScalar(u8, converted, '=')) |eq_pos| {
-                var lhs = std.mem.trim(u8, converted[0..eq_pos], " ");
+                const lhs = std.mem.trim(u8, converted[0..eq_pos], " ");
                 const rhs = std.mem.trim(u8, converted[eq_pos + 1 ..], " ");
                 if (!std.mem.startsWith(u8, lhs, "(") and lhs.len > 0 and rhs.len > 0) {
                     return self.evalEquation(lhs, rhs);
@@ -2966,13 +2966,13 @@ const id = try self.qualifyCtorPattern(parsed);
         const trimmed = std.mem.trim(u8, input, " ");
         const arrow_pos = std.mem.indexOf(u8, trimmed, "=>") orelse
             return self.allocator.dupe(u8, "syntax error: expected lhs => rhs");
-        var lhs_str = std.mem.trim(u8, trimmed[0..arrow_pos], " ");
+        const lhs_str = std.mem.trim(u8, trimmed[0..arrow_pos], " ");
         const rhs_str = std.mem.trim(u8, trimmed[arrow_pos + 2 ..], " ");
 
-        var lhs = try self.parseExpression(lhs_str);
+        const lhs = try self.parseExpression(lhs_str);
         const rhs = try self.parseExpression(rhs_str);
 
-        var lhs_canon = try canon.canonicalize(self.store, self.allocator, lhs);
+        const lhs_canon = try canon.canonicalize(self.store, self.allocator, lhs);
         const rhs_canon = try canon.canonicalize(self.store, self.allocator, rhs);
 
         const rule_id = try self.store.relation("=>", &.{ lhs_canon, rhs_canon }, &.{});
@@ -3295,10 +3295,10 @@ const id = try self.qualifyCtorPattern(parsed);
         const stmt = thm.statement;
         const eq_pos = std.mem.indexOf(u8, stmt, " = ") orelse
             return error.InvalidSyntax;
-        var lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
+        const lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
         const rhs_str = std.mem.trim(u8, stmt[eq_pos + 3 ..], " \t");
 
-        var lhs_id = try self.parseExpression(lhs_str);
+        const lhs_id = try self.parseExpression(lhs_str);
         const rhs_id = try self.parseExpression(rhs_str);
         const eq_sym = try self.store.sym("=");
         const target = try self.store.apply(eq_sym, &.{ lhs_id, rhs_id });
@@ -3447,10 +3447,10 @@ const id = try self.qualifyCtorPattern(parsed);
         // Parse "lhs = rhs" (au premier " = ")
         const stmt = thm.statement;
         const eq_pos = std.mem.indexOf(u8, stmt, " = ") orelse return error.InvalidSyntax;
-        var lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
+        const lhs_str = std.mem.trim(u8, stmt[0..eq_pos], " \t");
         const rhs_str = std.mem.trim(u8, stmt[eq_pos + 3 ..], " \t");
 
-        var lhs_id = try self.parseExpression(lhs_str);
+        const lhs_id = try self.parseExpression(lhs_str);
         const rhs_id = try self.parseExpression(rhs_str);
         const eq_sym = try self.store.sym("=");
         const target = try self.store.apply(eq_sym, &.{ lhs_id, rhs_id });
@@ -3730,13 +3730,13 @@ const id = try self.qualifyCtorPattern(parsed);
             const span_b = self.store.spanSliceConst(rule.span_b);
 
             if (span_a.len >= 2) {
-                var lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
+                const lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
                 defer self.allocator.free(lhs_str);
                 const rhs_str = try expr.toStringInfix(self.store, span_a[1], self.allocator);
                 defer self.allocator.free(rhs_str);
                 _ = try buf.writer(self.allocator).print("[{d}] {s} => {s}\n", .{ i, lhs_str, rhs_str });
             } else if (span_a.len >= 1 and span_b.len >= 1) {
-                var lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
+                const lhs_str = try expr.toStringInfix(self.store, span_a[0], self.allocator);
                 defer self.allocator.free(lhs_str);
                 const rhs_str = try expr.toStringInfix(self.store, span_b[0], self.allocator);
                 defer self.allocator.free(rhs_str);
@@ -3766,7 +3766,7 @@ const id = try self.qualifyCtorPattern(parsed);
         };
     }
     pub fn addRewrite(self: *Heaven, lhs: []const u8, rhs: []const u8) HeavenError![]u8 {
-        var lhs_id = self.parseExpression(lhs) catch
+        const lhs_id = self.parseExpression(lhs) catch
             return std.fmt.allocPrint(self.allocator, "\u{2717} parse error lhs: {s}", .{lhs});
         const rhs_id = self.parseExpression(rhs) catch
             return std.fmt.allocPrint(self.allocator, "\u{2717} parse error rhs: {s}", .{rhs});
@@ -4201,7 +4201,7 @@ const id = try self.qualifyCtorPattern(parsed);
                 return self.allocator.dupe(u8, "✗ syntax error in assert_eq");
 
             // Analyser la structure de lhs pour détecter derive/simplify
-            var lhs = try self.parseExpression(sp.a);
+            const lhs = try self.parseExpression(sp.a);
             const rhs = try self.parseExpression(sp.b);
 
             // Interpréter les commandes intégrées AVANT de simplifier/comparer
@@ -4366,7 +4366,7 @@ const id = try self.qualifyCtorPattern(parsed);
             const sp = splitTopLevelEq(body) orelse
                 return std.fmt.allocPrint(self.allocator, "✗ test {s}: opérateur '==' manquant", .{name});
 
-            var lhs = try self.parseOrDispatch(sp.a);
+            const lhs = try self.parseOrDispatch(sp.a);
             const rhs = try self.parseOrDispatch(sp.b);
 
             if (checkCallArity(self.store, &self.engine, lhs)) |d| {
@@ -4404,7 +4404,7 @@ const id = try self.qualifyCtorPattern(parsed);
             const sp = splitTopLevelEq(body) orelse
                 return self.allocator.dupe(u8, "✗ assert_eq: '==' manquant");
 
-            var lhs = try self.parseOrDispatch(sp.a);
+            const lhs = try self.parseOrDispatch(sp.a);
             const rhs = try self.parseOrDispatch(sp.b);
             const ls = try self.interpForAssert(lhs);
             const rs = try self.interpForAssert(rhs);
