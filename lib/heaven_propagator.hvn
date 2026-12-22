@@ -24,7 +24,7 @@ propagate c prop = cell_merge c (prop c)
 propagate2 c p1 p2 = propagate (propagate c p1) p2
 
 -- ─── Treillis : ordre induit par merge (a <= b ssi merge a b = b) ───
-cell_le a b = cell_val (cell_merge a b) == cell_val b
+cell_le a b = int_eq (cell_val (cell_merge a b)) (cell_val b)
 
 -- ═══ V1.1 : merge générique (2026-11-03) ═══
 -- cell_merge_with : paramétré par une fn binaire qui doit satisfaire

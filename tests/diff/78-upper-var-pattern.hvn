@@ -1,0 +1,6 @@
+-- Un symbole en majuscule qui n'est pas un constructeur est une variable
+-- (comme dans le moteur AST) : `B` ci-dessous lie le second argument.
+data L = LNil | LCons Int L
+f (LCons a r) B = a + B
+f LNil B = B
+(f (LCons 1 LNil) 10) * 100 + (f LNil 7)

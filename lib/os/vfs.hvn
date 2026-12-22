@@ -20,9 +20,9 @@ total_size (cons i nil) = size_of i
 total_size (cons i rest) = (size_of i) + (total_size rest)
 
 -- lookup par nom
-lookup_inode (cons i nil) name = if (name_of i) == name then i else (mk_inode "" 0)
+lookup_inode (cons i nil) name = if (str_eq (name_of i) name) then i else (mk_inode "" 0)
 lookup_inode (cons i rest) name =
-  if (name_of i) == name then i else (lookup_inode rest name)
+  if (str_eq (name_of i) name) then i else (lookup_inode rest name)
 
 -- write_inode : retourne un nouvel inode avec size mis a jour
 write_inode (MkInode n _) new_size = MkInode n new_size

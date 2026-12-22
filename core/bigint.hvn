@@ -62,7 +62,7 @@ bcmp_same (BCons a ar) (BCons b br) =
 bcmp_bl A B =
   (let la (blen A)
     (let lb (blen B)
-      (if (= la lb) (bcmp_same A B) (if (< la lb) (- 0 1) 1))))
+      (if (int_eq la lb) (bcmp_same A B) (if (< la lb) (- 0 1) 1))))
 
 -- ═══ Multiplication BList ═══
 -- bshift_bl : A (MSB-first) x 10.
@@ -153,7 +153,7 @@ from_string s =
     (if (bnull l) BZero (BPos l)))
 str_char s i = (peek_byte (string_ptr s) i)
 from_str_l s i len acc =
-  (if (= i len) acc
+  (if (int_eq i len) acc
     (let d (- (str_char s i) 48)
       (from_str_l s (+ i 1) len (BCons d acc))))
 

@@ -604,8 +604,12 @@ pub const MirFunction = struct {
         if (pat.tag != .sym) return false;
         const name = store.interner.resolve(pat.payload);
         if (name.len == 0) return false;
-        if (std.ascii.isUpper(name[0])) return false;
         if (std.mem.eql(u8, name, "true") or std.mem.eql(u8, name, "false")) return false;
+        if (std.mem.eql(u8, name, "True") or std.mem.eql(u8, name, "False")) return false;
+        // Nom qualifie (`M.Ctor`) : jamais une variable.
+        if (std.mem.indexOfScalar(u8, name, '.') != null) return false;
+        // Comme le moteur AST : seul un symbole enregistre avec ctor_arity
+        // est un constructeur. Tout autre symbole est une variable, meme majuscule.
         if (self.engine) |eng| {
             if (eng.fns.get(name)) |f| {
                 if (f.ctor_arity != null) return false;
@@ -1408,6 +1412,26 @@ pub const MirFunction = struct {
 // ═══════════════════════════════════════════════════
 // Tests
 // ═══════════════════════════════════════════════════
+
+test "mir — uppercase pattern without engine is a variable" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+
+    const upper = try store.sym("B");
+    const lower = try store.sym("value");
+    const boolean_upper = try store.sym("True");
+    const boolean_lower = try store.sym("true");
+
+    try std.testing.expect(mir.engine == null);
+    try std.testing.expect(mir.isVarPattern(&store, upper));
+    try std.testing.expect(mir.isVarPattern(&store, lower));
+    try std.testing.expect(!mir.isVarPattern(&store, boolean_upper));
+    try std.testing.expect(!mir.isVarPattern(&store, boolean_lower));
+}
 
 test "mir — simple arithmetic" {
     const allocator = std.testing.allocator;

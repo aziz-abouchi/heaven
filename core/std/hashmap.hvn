@@ -260,7 +260,7 @@ smap_copy_do sp e i =
   (smap_copy sp e (i + 1))
 
 smap_copy sp e i =
-  (if (i == (smap_e_len e))
+  (if (int_eq i (smap_e_len e))
     e
     (smap_copy_do sp e i))
 
@@ -342,7 +342,7 @@ smap_free_chain_do e =
   (smap_free_chain nxt)
 
 smap_free_buckets m i =
-  (if (i == (smap_cap m))
+  (if (int_eq i (smap_cap m))
     0
     (smap_free_buckets_do m i))
 
