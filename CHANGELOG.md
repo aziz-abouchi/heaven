@@ -1,0 +1,1 @@
+- **Vérification de cohérence** : les clauses d'une même fonction qui déclarent un type de retour explicite doivent toutes déclarer le même type
