@@ -1179,25 +1179,51 @@ pub const Store = struct {
     }
 
     pub fn apply(self: *Store, func: Id, args: []const Id) !Id {
-        // ── DEBUG : détecter l'ID avant qu'il soit écrit ──
         for (args, 0..) |a, i| {
             if (a == 0xAAAAAAAA) {
                 platform.debug.print("[apply CORRUPT] func={d} arg[{d}]=0xAA store.len={d}\n", .{ func, i, self.nodes.items.len });
                 @panic("apply received corrupted arg");
             }
         }
-        // ── DÉTECTION : convention span_a[0] = func ──
-        // Un appelant qui passe `[func, arg0, ...]` produit
-        // span_a = [func, func, arg0, ...] (doublon). Voir
-        // docs/spec/_store_invariants.md. Ce check est informatif :
-        // il n'interrompt pas, mais révèle les sites à corriger.
+
         if (platform.target.is_debug and args.len > 0 and args[0] == func) {
             platform.debug.print("[apply DUP] func={d} == args[0] ({d} args total)\n", .{ func, args.len });
         }
-        // Snapshot args AVANT reserveSpan
-        var args_snap = std.ArrayListUnmanaged(Id){};
-        defer args_snap.deinit(self.allocator);
-        try args_snap.appendSlice(self.allocator, args);
+
+        var stack_snapshot: [8]Id = undefined;
+        var heap_snapshot: ?[]Id = null;
+        defer if (heap_snapshot) |snapshot| self.allocator.free(snapshot);
+
+        var args_snap: []const Id = args;
+        var mutable_snapshot: ?[]Id = null;
+
+        // Les petites applications gardent le chemin rapide sur pile.
+        // Pour les grandes slices, on évite le heap si elles sont externes.
+        const needs_snapshot = if (platform.target.is_debug or args.len <= stack_snapshot.len)
+            true
+        else if (args.len == 0 or self.pool.items.len == 0)
+            false
+        else blk: {
+            const args_start = @intFromPtr(args.ptr);
+            const args_end = args_start + args.len * @sizeOf(Id);
+            const pool_start = @intFromPtr(self.pool.items.ptr);
+            const pool_end = pool_start + self.pool.items.len * @sizeOf(Id);
+            break :blk args_start < pool_end and pool_start < args_end;
+        };
+
+        if (needs_snapshot) {
+            const snapshot: []Id = if (args.len <= stack_snapshot.len)
+                stack_snapshot[0..args.len]
+            else blk: {
+                const allocated = try self.allocator.alloc(Id, args.len);
+                heap_snapshot = allocated;
+                break :blk allocated;
+            };
+
+            @memcpy(snapshot, args);
+            args_snap = snapshot;
+            mutable_snapshot = snapshot;
+        }
 
         var fixed_func = func;
 
@@ -1206,20 +1232,24 @@ pub const Store = struct {
                 platform.debug.print("[apply BUG] func={d} >= {d}\n", .{ fixed_func, self.nodes.items.len });
                 fixed_func = 0;
             }
-            for (args_snap.items, 0..) |a, i| {
-                if (a >= self.nodes.items.len) {
-                    platform.debug.print("[apply BUG] arg[{d}]={d} >= {d}\n", .{ i, a, self.nodes.items.len });
-                    args_snap.items[i] = 0;
+
+            if (mutable_snapshot) |snapshot| {
+                for (snapshot, 0..) |a, i| {
+                    if (a >= self.nodes.items.len) {
+                        platform.debug.print("[apply BUG] arg[{d}]={d} >= {d}\n", .{ i, a, self.nodes.items.len });
+                        snapshot[i] = 0;
+                    }
                 }
             }
         }
 
-        const span = try self.reserveSpan(1 + args_snap.items.len);
+        const span = try self.reserveSpan(1 + args_snap.len);
         self.pool.items[span.start] = fixed_func;
         @memcpy(
-            self.pool.items[span.start + 1 .. span.start + 1 + args_snap.items.len],
-            args_snap.items,
+            self.pool.items[span.start + 1 .. span.start + 1 + args_snap.len],
+            args_snap,
         );
+
         return self.addNode(.{
             .tag = .apply,
             .payload = fixed_func,
@@ -2613,6 +2643,67 @@ test "applyArgs — noeud non-apply : retourne span_a entier" {
     // lambda : span_a = [body], pas de func en tête
     try std.testing.expectEqual(@as(usize, 1), args.len);
     try std.testing.expectEqual(body, args[0]);
+}
+
+test "Store.apply — snapshot protège les arguments issus du pool" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const f = try store.sym("f");
+    const a = try store.int(10);
+    const b = try store.int(20);
+    const source = try store.apply(f, &.{ a, b });
+
+    store.pool.shrinkAndFree(store.allocator, store.pool.items.len);
+    const source_args = store.applyArgs(store.get(source));
+    const copied = try store.apply(f, source_args);
+
+    const copied_args = store.applyArgs(store.get(copied));
+    try std.testing.expectEqual(@as(usize, 2), copied_args.len);
+    try std.testing.expectEqual(a, copied_args[0]);
+    try std.testing.expectEqual(b, copied_args[1]);
+}
+
+test "Store.apply — snapshot heap au-delà de huit arguments" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const f = try store.sym("f");
+    var values: [9]Id = undefined;
+    for (&values, 0..) |*value, i| {
+        value.* = try store.int(@intCast(i + 1));
+    }
+
+    const applied = try store.apply(f, &values);
+    const result = store.applyArgs(store.get(applied));
+
+    try std.testing.expectEqual(values.len, result.len);
+    for (values, result) |expected, actual| {
+        try std.testing.expectEqual(expected, actual);
+    }
+}
+
+test "Store.apply — snapshot heap protège un alias pool de plus de huit arguments" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const f = try store.sym("f");
+    var values: [9]Id = undefined;
+    for (&values, 0..) |*value, i| {
+        value.* = try store.int(@intCast(i + 1));
+    }
+
+    const source = try store.apply(f, &values);
+    store.pool.shrinkAndFree(store.allocator, store.pool.items.len);
+
+    const source_args = store.applyArgs(store.get(source));
+    const copied = try store.apply(f, source_args);
+    const copied_args = store.applyArgs(store.get(copied));
+
+    try std.testing.expectEqual(values.len, copied_args.len);
+    for (values, copied_args) |expected, actual| {
+        try std.testing.expectEqual(expected, actual);
+    }
 }
 
 test "formatInfix — preserve right-nested subtraction" {

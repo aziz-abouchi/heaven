@@ -44,3 +44,30 @@ src/legacy/codegen/forge_latex.zig:204, 213
 
 5 bugs réels corrigés en une session (même classe). Un helper ou
 une assertion dans store.apply éviterait la récidive.
+
+## Invariant mémoire — arguments de Store.apply
+
+`Store.apply(func, args)` doit préserver les arguments avant d'appeler
+`reserveSpan`. En effet, `args` peut désigner une slice de `pool.items`,
+et `reserveSpan` peut réallouer ce buffer.
+
+Règles d'implémentation :
+
+- Jusqu'à 8 arguments : snapshot sur pile.
+- En mode debug : snapshot systématique, avec validation des IDs sur
+  une copie mutable.
+- En ReleaseFast, au-delà de 8 arguments : détection du chevauchement
+  entre la slice `args` et la mémoire utilisée de `pool.items`.
+- Si les plages se chevauchent : snapshot sur le heap avant réservation.
+- Si les plages ne se chevauchent pas : copie directe après réservation.
+
+Les snapshots doivent préserver les données sans modifier la slice
+fournie par l'appelant.
+
+Tests associés dans `src/core/expr.zig` :
+
+- arguments provenant directement du pool, avec réallocation forcée ;
+- application avec plus de huit arguments, vérifiant le chemin heap.
+
+Cette protection évite une lecture après réallocation et conserve un
+chemin rapide pour les grandes slices externes.

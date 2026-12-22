@@ -3140,9 +3140,21 @@ const id = try self.qualifyCtorPattern(parsed);
     }
 
     pub fn parseExpression(self: *Heaven, input: []const u8) HeavenError!Id {
-        const rewritten = rewriteTupleCommas(self.allocator, input) catch return error.OutOfMemory;
-        defer self.allocator.free(rewritten);
-        const id = self.expr_parser.parseExpression(rewritten) catch |err| {
+        // La réécriture des tuples ne peut agir que si parenthèses et virgules
+        // sont toutes deux présentes. Éviter une copie temporaire sinon.
+        var rewritten: ?[]u8 = null;
+        const parse_input = if (
+            std.mem.indexOfScalar(u8, input, '(') != null and
+            std.mem.indexOfScalar(u8, input, ',') != null
+        ) blk: {
+            const buffer = rewriteTupleCommas(self.allocator, input) catch
+                return error.OutOfMemory;
+            rewritten = buffer;
+            break :blk buffer;
+        } else input;
+        defer if (rewritten) |buffer| self.allocator.free(buffer);
+
+        const id = self.expr_parser.parseExpression(parse_input) catch |err| {
             return switch (err) {
                 error.InvalidInput => error.InvalidInput,
                 error.InvalidSyntax => error.InvalidSyntax,
