@@ -475,6 +475,8 @@ pub const Engine = struct {
     io_handler: ?IOHandler = null,
     in_handle: bool = false,
     fuel: u64 = 1_000_000,
+    /// Total cumulatif du fuel consommé, indépendant du budget restant.
+    fuel_spent_total: u64 = 0,
     /// Adresse de pile au premier evaluate() de ce moteur (0 = pas encore fixée).
     stack_base: usize = 0,
     preempt_armed: bool = false,
@@ -645,6 +647,7 @@ pub const Engine = struct {
         const env = self.env;
         if (self.fuel == 0) return error.RecursionLimitExceeded;
         self.fuel -= 1;
+        self.fuel_spent_total +|= 1;
         if (self.fuel % 1000 == 0 and self.preempt_armed) {
             if (preempt_flag.swap(false, .seq_cst)) return error.SuspendRequested;
             if (comptime hasClock()) {
@@ -860,6 +863,7 @@ pub const Engine = struct {
             // a chaque iteration, donc on decremente ici aussi.
             if (self.fuel == 0) return error.RecursionLimitExceeded;
             self.fuel -= 1;
+            self.fuel_spent_total +|= 1;
             if (self.fuel % 1000 == 0 and self.preempt_armed) {
                 if (preempt_flag.swap(false, .seq_cst)) return error.SuspendRequested;
                 if (comptime hasClock()) {
