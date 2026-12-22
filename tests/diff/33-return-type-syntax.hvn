@@ -1,13 +1,12 @@
--- Vérifie la syntaxe '-> Type' (return_type par clause, cf. bfcf042)
--- + expression finale requise par les pipelines MIR/QBE/WASM
+# Test de la syntaxe de type de retour explicite
 
--- Cas simple : sans garde
+-- Sans garde
 zero 0 -> Nat = 0
 zero n -> Nat = 0
 
 -- Avec garde
 isEven 0 -> Bool = true
-isEven n | n < 0 -> Bool = true
+isEven n | n < 0 -> Bool = false
 isEven n -> Bool = isEven (n - 1)
 
 -- Vérifications
@@ -17,5 +16,4 @@ check isEven 0 = true
 check isEven 4 = true
 check isEven 3 = false
 
--- Expression finale (requise par parseLastExpr)
 0
