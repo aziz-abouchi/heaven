@@ -1,0 +1,191 @@
+# MIR typé — donner un type aux valeurs pour que l'égalité, `cstr` et les génériques soient corrects
+
+**Date** : 2026-12-22
+**Statut** : **proposition, à valider par l'auteur.** Aucun changement de code dans ce document.
+**But** : supprimer la cause commune des problèmes de correction du MIR (valeurs `i64` sans
+nature) sans refonte, par étapes dont chacune est mesurable.
+**Liens** : `_representation_model.md` (audit A0, F7, D1/D2), `_mir_rejections.md`,
+`_memory_layout.md`, `_differential_fuzzing.md`, `_resources_analysis.md`.
+
+Chaque affirmation porte un statut : **lu** (dans le code), **mesuré**, **calculé**, **non mesuré**.
+
+## 0. Ce qui existe déjà
+
+| Élément | Où | Rôle | Statut |
+|---|---|---|---|
+| Registres `i64` sans nature | `mir/types.zig` | tout est un entier : booléen, chaîne (adresse), constructeur, pointeur | lu |
+| `FieldKind {unknown, int, str}` | `engine_expr.zig:147` | nature d'un champ de `data`, d'après le type déclaré | lu |
+| `ctor_field_kinds` | `FunctionDef` | `FieldKind` par champ d'un constructeur | lu |
+| `reg_kinds` | `MirFunction` (`mir.zig:86`) | nature d'un registre chargé depuis un champ typé | lu |
+| `localKind` | `compile.zig:2026` | nature d'une variable locale ; `unknown` hors champ typé | lu |
+| `eqKnownScalarImpl` | `compile.zig:1998` | « cette expression est un scalaire » : littéral, constructeur nullaire, opération arithmétique ou de comparaison, quelques primitives | lu |
+| `isStaticString` | `compile.zig:2036` | « cette expression est une chaîne » : littéral, `string_concat`, `int_to_string`, `string_of_bytes`, `string_substring` | lu |
+| Politique stricte de `=` | `compile.zig:1326` | refus si aucun opérande n'est un scalaire connu ni une chaîne ; échappatoire `HEAVEN_EQ_AS_INT=1` ; magiques `int_eq`, `str_eq` | lu |
+| Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, **non lu** par le MIR | lu (`engine_expr.zig:168-176`) |
+| Types des paramètres | HIR : `FunctionParam.ty` | parsés, jetés avant le moteur | lu (`_representation_model.md` §2) |
+
+Le MIR sait donc déjà *localement* ce qu'est une valeur dans quatre cas (littéral, opération,
+champ typé, primitive de chaîne). Il l'ignore dès qu'une valeur traverse un appel de fonction
+utilisateur, un `if` ou un `let`.
+
+## 1. Le problème, avec les mesures
+
+### 1.1 Correction
+
+La cause racine est F7 (`_representation_model.md` §5) : l'entier `≥ 4096` est indiscernable d'un
+pointeur. Quatre symptômes connus : égalité de valeurs de type inconnu, `is_str` rejeté, plantage
+de `tests/test_lsp.hvn` (`cstr` prend un entier `> 4096` pour une chaîne), filtrage de
+`cons`/`pair` sans tag.
+
+### 1.2 Couverture perdue à cause de la politique d'égalité (nouveau, mesuré)
+
+Le fuzzer différentiel (`_differential_fuzzing.md`), 300 programmes entiers fermés, profondeur 5 :
+**46 rejetés** par le MIR et QBE, **tous** par le refus d'égalité du commit `77524b4`, sur des
+comparaisons du genre `(= (if c a b) (tv TC))` où un opérande est le résultat d'une fonction
+utilisateur ou d'un `if`. Le MIR rejette alors la fonction entière, et ses appelants en cascade.
+Série profondeur 6 : 57 rejets sur 300 ; la cause n'y a pas été relue.
+
+Ces 46 programmes ne contiennent **que des entiers** : la comparaison est correcte, le compilateur
+ne sait pas le démontrer. Ce n'est pas un compromis de sûreté, c'est une perte d'information.
+
+### 1.3 Ce qui reste de `UndefinedFunction` (mesuré, 27 événements)
+
+Fonctions génériques polymorphes (`isEq`, `isNotEq`, `lookup`, `elemIndex_from`, `match1`,
+`match2`, `different`) et superviseurs/effets (`run_strat_once`, `handle_rec`, `bracket`).
+Pour les génériques, un même corps est appelé avec des entiers, des chaînes et des
+constructeurs : aucun typage **local** ne peut trancher `eq a b`.
+
+## 2. Trois notions à ne pas confondre (reprise de `_representation_model.md` §0)
+
+| Couche | Question | Valeurs |
+|---|---|---|
+| Type logique | Que signifie la valeur ? | `Int`, `Bool`, `String`, `T` (algébrique), `List a`, … |
+| Classe de représentation | Comment le MIR la manipule-t-il ? | `i1`, `i64`, `ptr`, plus tard `i8`…`i32`, `f64` |
+| Layout | Combien d'octets, quels offsets ? | politique de layout, backend |
+
+Cette spec traite des **deux premières** : on ne touche pas au layout.
+
+Pour la correction de l'égalité, une **nature** suffit, plus fine que la classe et plus grossière
+que le type logique :
+
+| Nature | Égalité correcte |
+|---|---|
+| `scalar` (entier, booléen, constructeur nullaire) | comparer les mots |
+| `str` | comparer le contenu |
+| `adt T` | structurelle, récursive selon les natures des champs |
+| `unknown` | refus (comportement actuel) ou test dynamique (§3.3, option B) |
+
+## 3. Options
+
+### 3.1 Option A — inférence statique de nature (locale puis interprocédurale)
+
+Étendre l'analyse existante (`eqKnownScalarImpl`, `localKind`) à :
+
+1. `(if c a b)` : nature commune si les deux branches l'ont, sinon `unknown` ;
+2. `(let x e body)` : nature de `body`, avec `x` lié à la nature de `e` (aujourd'hui `x` perd sa nature) ;
+3. appel de fonction utilisateur `f` : **nature de retour** de `f`, calculée sur ses clauses
+   (toutes les clauses doivent donner la même nature ; un appel récursif de `f` dans son propre
+   corps compte comme neutre — point fixe optimiste, démontré par récurrence sur la profondeur) ;
+4. type de retour déclaré (`return_type`), quand il existe : il prime sur l'inférence ;
+5. paramètres : nature des **arguments au site d'appel** n'est pas propagée (ce serait de la
+   monomorphisation, §3.4).
+
+- **Coût** : une table `nature de retour par fonction` calculée au plus une fois par fonction,
+  sous une borne de profondeur (comme `HEAVEN_DEPTH`), aucun coût à l'exécution.
+- **Gain attendu** : les 46 rejets du §1.2 (à confirmer : **non mesuré**, c'est le critère
+  d'entrée de M1). Ne règle pas les génériques.
+- **Risque** : une nature fausse rend l'égalité **fausse en silence**, ce qui est pire qu'un refus.
+  D'où la règle : en cas de doute, `unknown`. Le fuzzer différentiel est le garde-fou.
+
+### 3.2 Option B — en-tête d'objet (nature dynamique)
+
+Chaque objet du tas porte un mot d'en-tête (genre, longueur/taille). `eq` examine l'en-tête.
+
+- **Coût mémoire** (calculé, `_representation_model.md` D2) : **gratuit avec `malloc`** pour
+  `cons` (24 o → 32 o) et pour un nœud 4 mots (40 o → 48 o) ; **+8 o par objet** en arène
+  ou en WASM. Un entier reste immédiat : il faut encore distinguer entier et pointeur, donc
+  un **bit d'étiquette** sur les valeurs (§3.3).
+- **Gain** : règle les génériques et `is_str`, supprime la dépendance au typage statique.
+- **Risque** : touche les trois backends, le layout, la régression `c880598` (`head` lit le tag).
+  Changement de modèle, pas un correctif.
+
+### 3.3 Option B' — valeurs étiquetées (bit de poids faible)
+
+Entier = `2n+1`, pointeur = adresse alignée (bit 0 à 0). `cstr` et `is_str` deviennent justes
+(fin de F7), l'arithmétique coûte un décalage ou un ajustement par opération.
+
+- **Coût** : non mesuré sur Heaven. Il est connu ailleurs (OCaml), mais pas transposable sans
+  mesure : à benchmarker avec `bench/representation/` avant toute décision (critère d'entrée de M4).
+- **Perte** : entiers sur 63 bits. À mettre en regard de `core/bigint.hvn` et des `i64` exposés
+  par `poke_int64`/`peek_int64`.
+
+### 3.4 Option C — dictionnaires ou monomorphisation pour les génériques
+
+- **Dictionnaire** : `isEq` reçoit en plus un argument caché `eq_T`. Pas de modèle mémoire
+  à changer ; il faut les types aux sites d'appel (donc l'inférence de types, qui n'existe
+  pas dans le MIR).
+- **Monomorphisation** : une copie de `isEq` par nature d'argument. Taille de code × nombre
+  d'instances, aucun coût d'exécution ; même besoin de types aux sites d'appel.
+- **Égalité structurelle générée** par type `data` : une fonction `eq_T` par type, produite
+  depuis la déclaration (les natures des champs sont déjà dans `ctor_field_kinds`).
+  À la fois utile pour A et C.
+
+### 3.5 Comparaison
+
+| Critère | A statique | B en-tête | B' étiqueté | C dict/mono |
+|---|---|---|---|---|
+| Les 46 rejets du fuzzer | **oui** (à mesurer) | oui | oui | oui |
+| Génériques (`isEq`…) | non | oui | oui | oui |
+| `cstr` / `is_str` (F7) | non | partiel | **oui** | non |
+| Changement de modèle | non | oui | oui | non |
+| Backends touchés | 0 (analyse) | 3 | 3 | 0–1 |
+| Réversible | oui | non | non | oui |
+| Coût mémoire | 0 | 0 à +8 o/objet | 0 | code × instances |
+| Coût d'exécution | 0 | un chargement par `eq` | un décalage par opération | 0 |
+
+## 4. Recommandation
+
+**A d'abord, puis C ciblé, B/B' seulement sur preuve.** A ne coûte ni mémoire ni vitesse, ne change
+pas le modèle, est réversible et vérifiable par le fuzzer ; il réduit ce qu'il reste à justifier
+de B/B' à F7 pur. Cette recommandation est une hypothèse : elle devient fausse si M1 ne récupère pas
+l'essentiel des 46 rejets.
+
+## 5. Plan
+
+| Étape | Contenu | À démontrer avant d'y entrer | Mesure de sortie |
+|---|---|---|---|
+| **M0** | Instrumenter : compter, pour chaque rejet d'égalité, la forme de l'opérande inconnu (`if`, appel utilisateur, `let`, paramètre). | — | histogramme sur `tests/*.hvn` + fuzzer |
+| **M1** | Nature de retour des fonctions utilisateur, `if`, `let`, `return_type` (§3.1). Un seul fichier : `compile.zig` (`eqKnownScalarImpl`). | M0 : au moins la moitié des rejets sont de forme `if`/appel/`let` | REJECT du fuzzer à 0 hors paramètres ; AGREE de `diff-mir` en hausse ; **0 DIVERGE** |
+| **M2** | Égalité structurelle générée par type `data` (`eq_T`), appelée quand les deux opérandes sont de nature `adt T`. | M1 livré ; cas réel d'égalité d'ADT rejeté | tests `tests/diff/` d'égalité ADT, fuzzer étendu aux ADT |
+| **M3** | Nature des paramètres depuis `sig` / `FunctionParam.ty` (décision D1 de `_representation_model.md`), propagée au corps ; génériques par monomorphisation sur demande. | D1 tranchée ; liste des 7 génériques | `UndefinedFunction` de 27 vers les superviseurs seuls |
+| **M4** | Valeurs étiquetées (B') ou en-tête (B), **si** F7 persiste (`test_lsp`). | benchmark A0 refait avec étiquetage sur `fib`, `cons`, `qc_*` | écart de temps mesuré, ≤ seuil fixé avant |
+
+M1 est un patch d'environ une centaine de lignes, un seul fichier, sans changement de modèle.
+Aucune étape ne se livre sans les tests CI complets (`diff/run.sh`, `reject.sh`, `selfhost_*`,
+`leak_guard`, `diff-mir`) : l'étape `77524b4` a une fois cassé `selfhost_parser` faute de
+l'avoir été.
+
+## 6. Invariants à conserver
+
+1. **En cas de doute, refuser.** Une nature fausse est un bug silencieux ; un refus est un
+   `UndefinedFunction` visible.
+2. **Zéro divergence** AST/MIR/QBE sur le fuzzer et sur `diff-mir` avant et après chaque étape.
+3. **Un seul MIR** : les natures sont des annotations d'analyse (`reg_kinds` étendu), pas un
+   second IR par backend.
+4. Les escapes existants (`int_eq`, `str_eq`, `HEAVEN_EQ_AS_INT=1`) restent.
+
+## 7. Décisions à prendre par l'auteur
+
+| # | Décision | Options |
+|---|---|---|
+| **T1** | Commencer par M1 (inférence de nature de retour) ? | oui, recommandé / non |
+| **T2** | Les signatures (`sig`) deviennent-elles obligatoires pour le natif (D1 de `_representation_model.md`) ? | oui / non / mixte |
+| **T3** | Faut-il viser les valeurs étiquetées (B') à terme, ou rester sur analyse statique + dictionnaires ? | B' après benchmark / statique seulement |
+| **T4** | `cons`/`pair` : garder la disposition sans tag, ou unifier avec tag (piste 2 de `_mir_rejections.md`) ? | garder / unifier |
+
+## 8. Limites de cette spec
+
+- Aucun code n'a été écrit : le gain de M1 est une prédiction fondée sur 46 rejets d'un
+  générateur d'entiers, pas sur du code réel de Heaven (`M0` mesure la forme des rejets réels).
+- Le coût d'un étiquetage 63 bits sur Heaven n'est pas mesuré (§3.3).
+- La nature d'un paramètre de fonction générique n'est pas définie ici (M3 dépend de D1).
