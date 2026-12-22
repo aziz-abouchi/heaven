@@ -2,3 +2,4 @@
 
 zero 0 -> Nat = 0
 zero n -> Bool = false
+zero 1

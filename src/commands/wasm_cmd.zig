@@ -43,13 +43,7 @@ fn processWasmStmt(
     }
 
     if (qbe_cmd.isDefinition(trimmed)) {
-        const msg = heaven.eval(trimmed) catch |e| {
-            platform.debug.print(
-                "[compile-wasm] warn: definition ignoree ({s}): {s}\n",
-                .{ @errorName(e), trimmed[0..@min(trimmed.len, 60)] },
-            );
-            return;
-        };
+        const msg = try heaven.eval(trimmed);
         alloc.free(msg);
         return;
     }

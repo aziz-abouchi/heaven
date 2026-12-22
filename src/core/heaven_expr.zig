@@ -1480,24 +1480,9 @@ pub const Heaven = struct {
                 const next: u8 = if (eq_pos + 1 < trimmed.len) trimmed[eq_pos + 1] else 0;
                 const is_comparison = prev == '=' or prev == '!' or prev == '<' or prev == '>';
                 if (!is_comparison and next != '=') {
-                    var lhs = std.mem.trim(u8, trimmed[0..eq_pos], " ");
+                    const lhs = std.mem.trim(u8, trimmed[0..eq_pos], " ");
                     const rhs = std.mem.trim(u8, trimmed[eq_pos + 1 ..], " ");
                     if (!std.mem.startsWith(u8, lhs, "(") and lhs.len > 0 and rhs.len > 0) {
-                        // Nettoyer le -> Type à profondeur zéro
-                        {
-                            var depth: usize = 0;
-                            var i: usize = 0;
-                            while (i + 1 < lhs.len) : (i += 1) {
-                                if (lhs[i] == '(' or lhs[i] == '[') {
-                                    depth += 1;
-                                } else if (lhs[i] == ')' or lhs[i] == ']') {
-                                    depth -|= 1;
-                                } else if (depth == 0 and lhs[i] == '-' and lhs[i + 1] == '>') {
-                                    lhs = std.mem.trim(u8, lhs[0..i], " ");
-                                    break;
-                                }
-                            }
-                        }
                         return self.evalEquation(lhs, rhs);
                     }
                     break;

@@ -48,4 +48,50 @@ check_dies closure_indirect_arity $'apply_bad f x = (f x x)\ninc x = (+ x 1)\n(a
 check_dies thunk_blackhole $'hole u =\n  let cell = (raw_alloc 8) in\n  let t = (delay (force (peek_int64 cell 0))) in\n  let _ = (poke_int64 cell 0 t) in\n  (force t)\n(hole 0)'
 # is_str : rejet explicite (test de pointeur unsound, cf. compile.zig).
 check is_str_rejected       $'is_str 4096'
+
+# Annotations de retour incoherentes : rejet semantique par tous les chemins.
+check_return_type_error() {
+  local src="tests/reject/return-type-inconsistent.hvn"
+  local name="return_type_inconsistent"
+  local out rc
+
+  out=$("$H" run "$src" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'InconsistentReturnType'; then
+    echo "OK   $name ast rejete (InconsistentReturnType)"
+  else
+    echo "FAIL $name ast : exit=$rc output='$out'"
+    fail=$((fail+1))
+  fi
+
+  rm -f "$tmp/$name.q"
+  "$H" compile-qbe "$src" -o "$tmp/$name.q" >/dev/null 2>&1
+  rc=$?
+  if [ "$rc" -ne 0 ] && [ ! -x "$tmp/$name.q" ]; then
+    echo "OK   $name qbe rejete"
+  else
+    echo "FAIL $name qbe : exit=$rc"
+    fail=$((fail+1))
+  fi
+
+  out=$("$H" run-mir "$src" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "OK   $name mir rejete"
+  else
+    echo "FAIL $name mir : exit=$rc output='$out'"
+    fail=$((fail+1))
+  fi
+
+  rm -f "$tmp/$name.wat"
+  "$H" compile-wasm "$src" -o "$tmp/$name.wat" >/dev/null 2>&1
+  rc=$?
+  if [ "$rc" -ne 0 ] && [ ! -f "$tmp/$name.wat" ]; then
+    echo "OK   $name wasm rejete"
+  else
+    echo "FAIL $name wasm : exit=$rc"
+    fail=$((fail+1))
+  fi
+}
+
+check_return_type_error
+
 echo "reject: $fail echec(s)"; exit $fail

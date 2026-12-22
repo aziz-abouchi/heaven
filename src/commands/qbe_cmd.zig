@@ -145,13 +145,7 @@ fn processAccumulatedStmt(
     }
 
     if (isDefinition(trimmed)) {
-        const msg = heaven.eval(trimmed) catch |e| {
-            platform.debug.print(
-                "[compile-qbe] warn: definition ignoree ({s}): {s}\n",
-                .{ @errorName(e), trimmed[0..@min(trimmed.len, 60)] },
-            );
-            return;
-        };
+        const msg = try heaven.eval(trimmed);
         alloc.free(msg);
         if (std.mem.startsWith(u8, trimmed, "val ")) {
             if (std.mem.indexOfScalar(u8, trimmed[4..], '=')) |rel_eq| {
