@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-24",
   "sections": [
     {
       "level": 2,
@@ -1156,6 +1156,46 @@
       "kind": "raw",
       "title": "OTP (complet 2026-10-28)",
       "content": "Portage OTP en Heaven pur, sur le runtime existant (Process model + acteurs), sans modifier le scheduler.\n\n**Livré** (tags `otp-o1` à `otp-o2.4`) :\n- GenServer drain-coopératif (`cast`/`call`/`run`)\n- link / trap_exit / is_alive / exit (DFS, trap court-circuite)\n- superviseur 3 stratégies : one_for_one, one_for_all, rest_for_one\n- dispatch HKT : `Strategy : ∀h. (h, Children) → Children`\n- invariant catégorique : `|S(c)| = |c|` (préservation de taille)\n- idempotence : `S ∘ S = S` quand stable\n- event-driven : trap_exit passif, sup redémarre sur EXIT\n"
+    },
+    {
+      "level": 2,
+      "kind": "table",
+      "id": "compilation_certifiee",
+      "title": "Compilation certifiée (proposition)",
+      "n_cols": 4,
+      "leading_text": "Conception documentée dans `docs/spec/_proof_carrying_compilation.md` et les chapitres 42 (livre v1) / 32 (livre v2). **Aucun certificat ni validateur de compilation n'est encore implémenté.**",
+      "features": [
+        {
+          "name": "Architecture proof-carrying compilation",
+          "tier": "roadmap",
+          "proof": "`docs/spec/_proof_carrying_compilation.md`",
+          "limit": "Proposition ; non implémentée"
+        },
+        {
+          "name": "Hash canonique Core/MIR",
+          "tier": "roadmap",
+          "proof": "Phase PCC-1 dans `docs/ROADMAP.md`",
+          "limit": "Pas de format ni implémentation livrés"
+        },
+        {
+          "name": "Vérificateur structurel MIR indépendant",
+          "tier": "roadmap",
+          "proof": "Phase PCC-2 dans `docs/ROADMAP.md`",
+          "limit": "MIR actuel et tests ne constituent pas ce vérificateur"
+        },
+        {
+          "name": "Certificats de transformations",
+          "tier": "roadmap",
+          "proof": "Phases PCC-3/PCC-4 dans `docs/ROADMAP.md`",
+          "limit": "`TraceStep` reste une trace de provenance, pas une preuve"
+        },
+        {
+          "name": "Validation de traduction QBE/WASM",
+          "tier": "roadmap",
+          "proof": "Phases PCC-5/PCC-6 dans `docs/ROADMAP.md`",
+          "limit": "Tests différentiels = évidence empirique, pas preuve générale"
+        }
+      ]
     }
   ]
 }
