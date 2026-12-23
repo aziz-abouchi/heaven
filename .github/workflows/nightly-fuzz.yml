@@ -17,6 +17,16 @@ jobs:
         with:
           version: 0.15.2
           use-cache: true
+      - name: Restore vendor cache
+        id: vendor-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: heaven-vendor-${{ runner.os }}-${{ hashFiles('build.sh', 'build.zig') }}
+
+      - name: Bootstrap vendor
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
+        run: bash build.sh
 
       - name: Build
         run: zig build
