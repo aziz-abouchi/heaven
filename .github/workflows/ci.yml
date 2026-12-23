@@ -51,6 +51,9 @@ jobs:
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
 
+      - name: Canonical dump-sexpr CLI (including explicit rejects)
+        run: bash tests/dump_sexpr_cli.sh
+
       - name: Run unit tests (no network)
         env:
           HEAVEN_STRICT_QBE: "1"
