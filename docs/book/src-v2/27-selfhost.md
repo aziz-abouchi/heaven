@@ -1,5 +1,7 @@
 # Chapitre 27 — Selfhost : la preuve de concept, pas le compilateur
 
+![Contrat du dump S-expression canonique](images/27-sexpr-dump.svg)
+
 > **Piège d'entrée.** « Selfhost » ne veut pas dire « le langage s'écrit
 > lui-même ». Il veut dire « **le compilateur** du langage est écrit dans le
 > langage qu'il compile ». Nuance importante : Heaven n'est **pas** selfhost.
