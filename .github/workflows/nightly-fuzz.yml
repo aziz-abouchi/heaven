@@ -1,4 +1,5 @@
 name: Nightly Fuzz
+
 on:
   schedule:
     - cron: '0 2 * * *'
@@ -7,14 +8,18 @@ on:
 jobs:
   fuzz:
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-    - name: Install Zig
-      uses: mlugg/setup-zig@v2
-      with:
-        version: 0.15.2
-        use-cache: true
+
+      - name: Install Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.2
+          use-cache: true
+
       - name: Build
         run: zig build
+
       - name: Run fuzzez
         run: ./zig-out/bin/fuzzez --duration=3600 --seed=auto
