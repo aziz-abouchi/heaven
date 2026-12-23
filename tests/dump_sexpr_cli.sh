@@ -57,7 +57,7 @@ if [[ -s "$TMP/partial.out" ]]; then
   cat "$TMP/partial.out" >&2
   exit 1
 fi
-echo 'OK no partial output'
+echo 'OK no partial output on parse rejection'
 
 printf '42\n' > "$TMP/diag.hvn"
 if "$BIN" dump-sexpr --diag "$TMP/diag.hvn" >"$TMP/diag.out" 2>"$TMP/diag.err"; then
