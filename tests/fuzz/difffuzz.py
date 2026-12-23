@@ -98,12 +98,13 @@ def classify(res):
         return "CRASH"
     vals = {k: t for k, (s, t) in res.items() if s == "val" and INT.match(t)}
     ast_int = "ast" in vals
+    ast_nonvalue = res.get("ast", (None,))[0] == "val" and not ast_int
     others = {k: v for k, v in vals.items() if k != "ast"}
     if len(set(vals.values())) > 1:
-        if not ast_int and len(set(others.values())) == 1:
+        if ast_nonvalue and len(set(others.values())) == 1:
             return "AST_SYM"
         return "DIVERGE"
-    if not ast_int and others:
+    if ast_nonvalue and others:
         return "AST_SYM"
     if not vals:
         return "REJECT" if any(s == "rej" for s, _ in res.values()) else "GEN_BAD"
