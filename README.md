@@ -16,7 +16,7 @@
 **Théorèmes prouvés** (par tests) : HKT, Endofunctor, invariant |S(c)|=|c|,
 lois optiques, dualité MPST, QTT erased/linear/many.
 
-**Livres** : chapitres 28 (OTP), 29 (MPST), 30 (TDD), 31 (Hab MVU) + 2 SVG.
+**Livres** : livres v1/v2 maintenus ; chap. 42 (v1) et 32 (v2) documentent la compilation certifiée comme proposition, avec diagrammes SVG.
 
 **Dettes runtime** documentées dans `docs/spec/_runtime_gaps.md`.
 
