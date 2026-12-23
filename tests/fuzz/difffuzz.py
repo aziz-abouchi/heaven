@@ -55,7 +55,7 @@ def run_engines(src, tmp, only=None):
     # d'affichage. Conserver la capture combinée (stdout + stderr) évite de
     # transformer une valeur valide en AST_SYM simplement parce que le flux diffère.
     rc, out, err = sh([H, "run", f], 30)
-    ast_output = clean(out + "\\n" + err)
+    ast_output = clean(out + "\n" + err)
     if rc >= 124 or rc < 0:
         res["ast"] = ("crash", "rc=%d" % rc)
     elif rc != 0:
