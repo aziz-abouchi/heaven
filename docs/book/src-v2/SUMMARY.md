@@ -51,6 +51,7 @@
 - [Chapitre 29 — Mémoire : multiplicités et état réel de QTT](29-memoire.md)
 - [Chapitre 30 — Conclusion : un langage qui tend](30-conclusion.md)
 - [Chapitre 31 — SICP, quarante ans plus tard](31-sicp.md)
+- [Chapitre 32 — Compilation certifiée et validation indépendante](32-compilation-certifiee.md) — proposition, pas encore implémentée
 
 ## Annexes
 
