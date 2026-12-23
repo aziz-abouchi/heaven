@@ -29,7 +29,9 @@ jobs:
         run: bash build.sh
 
       - name: Build
-        run: zig build
+        run: |
+          zig build
+          ls -la zig-out/bin/ || true
 
       - name: Run fuzzez
         run: ./zig-out/bin/fuzzez --duration=3600 --seed=auto
