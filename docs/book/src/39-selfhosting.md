@@ -4,6 +4,8 @@
 > QBE, exécuté nativement, **zéro Zig au runtime**. Voir annexe G
 > (G.25 → G.34) pour les 11 pièges rencontrés.
 
+![Contrat du dump S-expression canonique](images/39-sexpr-dump.svg)
+
 ## Pipeline selfhost
 
 ![Pipeline selfhost](images/39-selfhost-pipeline.svg)
