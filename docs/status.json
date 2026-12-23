@@ -1163,7 +1163,7 @@
       "id": "compilation_certifiee",
       "title": "Compilation certifiée (proposition)",
       "n_cols": 4,
-      "leading_text": "Conception documentée dans `docs/spec/_proof_carrying_compilation.md` et les chapitres 42 (livre v1) / 32 (livre v2). **Aucun certificat ni validateur de compilation n'est encore implémenté.**",
+      "leading_text": "Conception documentée dans `docs/spec/_proof_carrying_compilation.md`, le chapitre 42 (livre v1) et un interlude technique hors numérotation (livre v2). **Aucun certificat ni validateur de compilation n'est encore implémenté.**",
       "features": [
         {
           "name": "Architecture proof-carrying compilation",
