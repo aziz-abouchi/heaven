@@ -1326,7 +1326,7 @@ Les pistes π-calcul/MPST et Cubical HoTT constituent des horizons de recherche.
 ## Compilation certifiée (PCC) — proposition, 2026-12-24
 
 **Statut : conception documentée, aucune garantie de compilation certifiée livrée.**  
-Spécification : `docs/spec/_proof_carrying_compilation.md`. Livres : chapitres 42 (v1) et 32 (v2).
+Spécification : `docs/spec/_proof_carrying_compilation.md`. Livres : chapitre 42 (v1) et interlude technique v2.
 
 | Phase | Livrable | Critère d'acceptation |
 |---|---|---|
