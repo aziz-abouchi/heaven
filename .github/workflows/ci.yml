@@ -70,6 +70,15 @@ jobs:
           bash tests/selfhost_lexer.sh
           bash tests/selfhost_parser.sh
 
+      - name: Differential fuzz smoke (50 fixed seeds)
+        env:
+          HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
+          FUZZ_WORKERS: "2"
+          FUZZ_SHRINK_MAX: "0"
+        run: |
+          set -euo pipefail
+          python3 tests/fuzz/difffuzz.py 50 1 5 "$RUNNER_TEMP/heaven-ci-fuzz"
+
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
