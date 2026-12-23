@@ -69,7 +69,12 @@ pub fn runDumpSexpr(
             return error.UnsupportedDeclaration;
         }
 
-        const id = heaven.parseExpression(trimmed) catch |err| {
+        const is_explicit_sexpr = trimmed[0] == '"' or
+            (trimmed[0] == '(' and !std.mem.startsWith(u8, trimmed, "(λ"));
+        const id = (if (is_explicit_sexpr)
+            heaven.parser.parseSExpr(trimmed)
+        else
+            heaven.parseExpression(trimmed)) catch |err| {
             std.debug.print(
                 "heaven dump-sexpr: {s}: statement {d}: parse failed ({s}): {s}\n",
                 .{ file_path, index + 1, @errorName(err), trimmed },
