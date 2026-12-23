@@ -41,6 +41,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Plans et chantiers
 
+- `_proof_carrying_compilation.md` — proposition PCC : certificats de transformations, validation indépendante Core/MIR/backends, profils sémantiques, TCB et garanties réellement démontrables. Non implémenté.
+
 - `_check_v2_plan.md` — détection des variables non définies.
   Fondation `Bridge.roots` en place (`7430b15`), walker à implémenter.
 
