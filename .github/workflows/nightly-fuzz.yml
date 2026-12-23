@@ -40,7 +40,14 @@ jobs:
       - name: Build
         run: |
           zig build
-          ls -la zig-out/bin/ || true
+          zig build --help | grep -i fuzz || true
 
       - name: Run fuzzez
-        run: ./zig-out/bin/fuzzez --duration=3600 --seed=auto
+        run: |
+          if [ -x ./zig-out/bin/fuzzez ]; then
+            ./zig-out/bin/fuzzez --duration=3600 --seed=auto
+          else
+            echo "fuzzez absent de zig-out/bin/ — vérifier build.zig (step fuzz ou sous-commande heaven)"
+            exit 1
+          fi
+
