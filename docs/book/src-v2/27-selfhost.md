@@ -1,5 +1,7 @@
 # Chapitre 27 — Selfhost : la preuve de concept, pas le compilateur
 
+![Contrat du dump S-expression canonique](images/27-sexpr-dump.svg)
+
 > **Piège d'entrée.** « Selfhost » ne veut pas dire « le langage s'écrit
 > lui-même ». Il veut dire « **le compilateur** du langage est écrit dans le
 > langage qu'il compile ». Nuance importante : Heaven n'est **pas** selfhost.
@@ -185,3 +187,22 @@ Le chapitre suivant ouvre la voie vers le futur : le langage est **conçu** pour
 l'est pas encore. La différence est importante pour un lecteur qui arrive dans
 le projet : ce n'est pas un langage fini, c'est un langage qui **tend** vers
 quelque chose.
+
+
+---
+
+## État B0 — 2026-12-24 (snapshot courant)
+
+La commande `heaven dump-sexpr <file>` est rétablie dans `src/commands/dump_sexpr.zig` sur la branche de restauration.
+
+Périmètre du patch :
+- lecture de statements avec le splitter existant ;
+- parsing des expressions de surface et des S-expressions explicites ;
+- formatage exclusivement par `sexpr_dump.formatId` ;
+- préparation intégrale de la sortie avant écriture sur stdout ;
+- rejet explicite des déclarations et des nœuds Core non pris en charge, avec fichier et numéro de statement ;
+- `--diag` refusé explicitement jusqu'à ce qu'un format diagnostic séparé soit implémenté.
+
+Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. La CI doit encore confirmer ce lot.
+
+**Ce snapshot ne ferme pas B0 à lui seul.** B0.2 (complétude sémantique) et B0.3 (diagnostic) restent distincts. Le dump actuel est un contrat d'interchange pour le sous-ensemble d'expressions Core représentables, pas un sérialiseur complet de modules Heaven.
