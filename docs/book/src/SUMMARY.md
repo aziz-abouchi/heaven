@@ -58,6 +58,7 @@
 - [Self-hosting — de Zig à Heaven](39-selfhosting.md)
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
+- [Compilation certifiée](42-compilation-certifiee.md) — certificats, validation indépendante et limites des garanties
 
 ---
 
