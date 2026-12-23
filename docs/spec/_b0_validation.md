@@ -7,7 +7,7 @@
 ✅ **Validé**  
 - `src/core/sexpr_dump.zig` couvre les tags de base.
 - CLI `heaven dump-sexpr <file>` rétablie : sortie S-expression canonique via `sexpr_dump.formatId`, pas `formatInfix`.
-- La commande prépare la sortie complète avant écriture : aucun dump partiel en cas d'erreur.
+- La commande prépare la sortie complète avant écriture : un rejet de parsing ou de formatage n'émet aucune sortie partielle. Une erreur d'E/S pendant l'écriture reste non transactionnelle.
 - `--diag` est explicitement refusé tant que le format diagnostic n'est pas réimplémenté.
 - Round-trip stable.
 
