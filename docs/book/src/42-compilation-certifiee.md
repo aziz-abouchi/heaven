@@ -2,6 +2,8 @@
 
 > **Statut : proposition d'architecture.** Ce chapitre décrit une trajectoire de conception, pas une capacité déjà livrée dans le binaire Heaven. La spécification de référence est `docs/spec/_proof_carrying_compilation.md`.
 
+![Pipeline de compilation avec certificats vérifiés indépendamment](images/42-proof-carrying-compilation.svg)
+
 ## 42.1 Le problème : faire confiance à une chaîne de transformations
 
 Un compilateur transforme un programme plusieurs fois. Une erreur dans une seule étape peut changer le comportement du programme final. Les tests différentiels et le fuzzing détectent des contre-exemples, mais ils ne démontrent pas que toutes les entrées sont correctes.
