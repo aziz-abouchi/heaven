@@ -2,6 +2,8 @@
 
 > **Statut : proposition.** Les mécanismes décrits ici ne sont pas encore implémentés dans le compilateur Heaven. Voir la spécification détaillée `docs/spec/_proof_carrying_compilation.md`.
 
+![Pipeline de compilation avec certificats vérifiés indépendamment](images/32-proof-carrying-compilation.svg)
+
 ## 32.1 De la confiance implicite aux obligations vérifiables
 
 Une chaîne de compilation contient plusieurs transformations : frontend, élaboration, Core, MIR, backend. Les tests peuvent révéler une divergence, mais une campagne finie ne prouve pas l'équivalence de tous les programmes.
