@@ -497,7 +497,7 @@ Portage OTP en Heaven pur, sur le runtime existant (Process model + acteurs), sa
 
 ## Compilation certifiée (proposition)
 
-Conception documentée dans `docs/spec/_proof_carrying_compilation.md` et les chapitres 42 (livre v1) / 32 (livre v2). **Aucun certificat ni validateur de compilation n'est encore implémenté.**
+Conception documentée dans `docs/spec/_proof_carrying_compilation.md`, le chapitre 42 (livre v1) et un interlude technique hors numérotation (livre v2). **Aucun certificat ni validateur de compilation n'est encore implémenté.**
 
 | Élément | Statut | Preuve | Limitation |
 |---|---|---|---|
