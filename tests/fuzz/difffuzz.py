@@ -53,13 +53,18 @@ def run_engines(src, tmp, only=None):
     res = {}
     # L'AST rend sa valeur sur stdout et ses diagnostics sur stderr (comme run.sh : 2>&1).
     rc, out, err = sh([H, "run", f], 30)
-    res["ast"] = ("crash", "rc=%d" % rc) if (rc >= 124 or rc < 0) else ("val", clean(out + "\n" + err))
+    if rc >= 124 or rc < 0:
+        res["ast"] = ("crash", "rc=%d" % rc)
+    elif rc != 0:
+        res["ast"] = ("rej", clean(err or out))
+    else:
+        res["ast"] = ("val", clean(out))
     if want("mir"):
         rc, out, err = sh([H, "run-mir", f], 60)
         if rc >= 124 or rc < 0:
             res["mir"] = ("crash", "rc=%d" % rc)
-        elif rc != 0 and not clean(out):
-            res["mir"] = ("rej", "")
+        elif rc != 0:
+            res["mir"] = ("rej", clean(err or out))
         else:
             res["mir"] = ("val", clean(out))
     if want("qbe"):
