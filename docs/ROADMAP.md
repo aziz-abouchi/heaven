@@ -1319,3 +1319,25 @@ Les pistes π-calcul/MPST et Cubical HoTT constituent des horizons de recherche.
 - **π-calcul (canaux mobiles)** : à partir de MPST. Support actuel : runtime acteurs (`mpst.zig`, 31 tests déclarés) ; vérification de conformité dans `elab.zig` non raccordée. Aucun composant π-calcul dans `src/`.
 - **Cubical HoTT** : conditions cumulatives (soundness, CIC consolidé, `Path` natif avec sémantique effective). Façade existante `lib/hott/path.hvn` = rank-1 symbolique, ne compte pas comme prérequis.
 
+
+
+---
+
+## Compilation certifiée (PCC) — proposition, 2026-12-24
+
+**Statut : conception documentée, aucune garantie de compilation certifiée livrée.**  
+Spécification : `docs/spec/_proof_carrying_compilation.md`. Livres : chapitres 42 (v1) et 32 (v2).
+
+| Phase | Livrable | Critère d'acceptation |
+|---|---|---|
+| PCC-0 | Inventaire des passes et contrats | Préconditions, invariants et cas de rejet documentés pour le chemin Core/MIR |
+| PCC-1 | Hash canonique Core/MIR + manifeste | Identité stable pour un IR logique, indépendante des IDs du Store |
+| PCC-2 | Vérificateur structurel MIR | Rejette CFG, registres, phi, arités et appels mal formés |
+| PCC-3 | Certificat constant folding | Accepte les réécritures valides et rejette les certificats falsifiés |
+| PCC-4 | Certificats substitution / beta / CFG | Règles vérifiées indépendamment, tests positifs et négatifs |
+| PCC-5 | Validation d'un sous-ensemble MIR → QBE | Rapport limité au sous-ensemble et aux hypothèses contrôlés |
+| PCC-6 | Extension WASM, mémoire, closures, effets | Extension explicite des contrats, sans élargissement implicite des garanties |
+
+**Décision de séquencement :** démarrer PCC-0/PCC-1 en parallèle de la stabilisation du self-hosting ; ne pas retarder B1/B2 pour construire un vérificateur général. Le premier prototype doit certifier une règle simple, pas prétendre prouver le compilateur entier.
+
+**Vocabulaire normatif :** les tests différentiels et le fuzzing restent de l'évidence empirique ; un hash établit l'identité d'un artefact ; TraceStep reste une trace de provenance. Le terme « preuve » est réservé à une obligation acceptée par un validateur indépendant sous un profil sémantique explicite.
