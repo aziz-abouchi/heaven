@@ -7,16 +7,7 @@ Tutoriel progressif pour Heaven, inspiré de
 
 ## Table des matières
 
-1. [Starting Out](01-starting-out.md)
-2. [Believe the Type](02-believe-the-type.md)
-3. [Syntax in Functions](03-syntax-in-functions.md)
-4. [Hello, Recursion!](04-recursion.md)
-5. [Higher-Order Functions](05-higher-order.md)
-6. [Effects](06-effects.md)
-7. [Streams](07-streams.md)
-8. [Proofs and Theorems](08-proofs.md)
-9. [Real World](09-real-world.md)
-10. [Under the Hood](10-under-the-hood.md)
+Le sommaire maintenu et complet est [`src/SUMMARY.md`](src/SUMMARY.md). Il indexe les chapitres, annexes et jalons du livre v1. Le livre v2, en bêta, possède son propre [`src-v2/SUMMARY.md`](src-v2/SUMMARY.md).
 
 ## Prérequis
 
