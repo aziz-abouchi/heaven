@@ -44,7 +44,7 @@ expect_output bind '(let x 1 x)' '(let x 1 x)'
 expect_output wildcard '_' '_'
 expect_output string '"a\\b"' '"a\\b"'
 
-expect_failure malformed '1 +'
+expect_failure malformed '1 + * 2'
 expect_failure unsupported-declaration 'fn not_core x = x'
 
 printf '42\n1 +\n' > "$TMP/partial.hvn"
