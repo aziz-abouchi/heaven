@@ -1,6 +1,6 @@
 # Heaven — Statut des fonctionnalités
 
-Dernière mise à jour : 2026-12-08
+Dernière mise à jour : 2026-12-24
 
 Ce document est **genere** depuis `docs/status.json` par
 `scripts/status_gen.py`. Ne pas editer a la main.
@@ -493,3 +493,16 @@ Portage OTP en Heaven pur, sur le runtime existant (Process model + acteurs), sa
 - invariant catégorique : `|S(c)| = |c|` (préservation de taille)
 - idempotence : `S ∘ S = S` quand stable
 - event-driven : trap_exit passif, sup redémarre sur EXIT
+
+
+## Compilation certifiée (proposition)
+
+Conception documentée dans `docs/spec/_proof_carrying_compilation.md` et les chapitres 42 (livre v1) / 32 (livre v2). **Aucun certificat ni validateur de compilation n'est encore implémenté.**
+
+| Élément | Statut | Preuve | Limitation |
+|---|---|---|---|
+| Architecture proof-carrying compilation | 🚧 | `docs/spec/_proof_carrying_compilation.md` | Proposition ; non implémentée |
+| Hash canonique Core/MIR | 🚧 | Phase PCC-1 dans `docs/ROADMAP.md` | Pas de format ni implémentation livrés |
+| Vérificateur structurel MIR indépendant | 🚧 | Phase PCC-2 dans `docs/ROADMAP.md` | MIR actuel et tests ne constituent pas ce vérificateur |
+| Certificats de transformations | 🚧 | Phases PCC-3/PCC-4 dans `docs/ROADMAP.md` | `TraceStep` reste une trace de provenance, pas une preuve |
+| Validation de traduction QBE/WASM | 🚧 | Phases PCC-5/PCC-6 dans `docs/ROADMAP.md` | Tests différentiels = évidence empirique, pas preuve générale |
