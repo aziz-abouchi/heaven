@@ -17,16 +17,25 @@ jobs:
         with:
           version: 0.15.2
           use-cache: true
+
       - name: Restore vendor cache
         id: vendor-cache
         uses: actions/cache@v4
         with:
           path: vendor
-          key: heaven-vendor-${{ runner.os }}-${{ hashFiles('build.sh', 'build.zig') }}
+          key: heaven-vendor-${{ runner.os }}-${{ hashFiles('build.sh') }}
+          restore-keys: |
+            heaven-vendor-${{ runner.os }}-
 
       - name: Bootstrap vendor
         if: steps.vendor-cache.outputs.cache-hit != 'true'
-        run: bash build.sh
+        timeout-minutes: 10
+        run: |
+          if [ -d vendor/tree-sitter ]; then
+            echo "vendor/tree-sitter déjà présent, bootstrap ignoré"
+            exit 0
+          fi
+          bash -x build.sh
 
       - name: Build
         run: |
