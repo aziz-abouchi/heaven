@@ -51,14 +51,17 @@ def run_engines(src, tmp, only=None):
     open(f, "w").write(src)
     want = lambda m: only is None or m in only
     res = {}
-    # L'AST rend sa valeur sur stdout et ses diagnostics sur stderr (comme run.sh : 2>&1).
+    # Le chemin AST historique peut écrire la valeur sur stderr selon le backend
+    # d'affichage. Conserver la capture combinée (stdout + stderr) évite de
+    # transformer une valeur valide en AST_SYM simplement parce que le flux diffère.
     rc, out, err = sh([H, "run", f], 30)
+    ast_output = clean(out + "\\n" + err)
     if rc >= 124 or rc < 0:
         res["ast"] = ("crash", "rc=%d" % rc)
     elif rc != 0:
-        res["ast"] = ("rej", clean(err or out))
+        res["ast"] = ("rej", ast_output)
     else:
-        res["ast"] = ("val", clean(out))
+        res["ast"] = ("val", ast_output)
     if want("mir"):
         rc, out, err = sh([H, "run-mir", f], 60)
         if rc >= 124 or rc < 0:
