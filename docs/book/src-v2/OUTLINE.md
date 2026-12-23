@@ -97,14 +97,6 @@
 | 46 | TDD en Heaven | (Heaven) | 30-tdd | refonte |
 | 47 | Contribuer | (Heaven) | D-contribuer | garder |
 
-### Interlude technique hors numérotation
-
-| Titre | Rôle | Statut |
-|---|---|---|
-| Compilation certifiée et validation indépendante | Relier la roadmap PCC aux concepts de preuve locale, validation de traduction, profils sémantiques et TCB | Proposition documentée ; ne modifie pas la numérotation cible des 52 chapitres |
-
-Ce texte est un interlude transversal, pas le chapitre 32 : le chapitre 32 reste réservé à « Knowledge et TripleStore » dans la structure cible. Le contenu technique est indexé dans `src-v2/SUMMARY.md`.
-
 ### Annexes
 
 | # | Titre | Chapitre v1 |
