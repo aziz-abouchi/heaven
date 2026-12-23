@@ -47,7 +47,7 @@ expect_output string '"a\\b"' '"a\\b"'
 expect_failure malformed '1 + * 2'
 expect_failure unsupported-declaration 'fn not_core x = x'
 
-printf '42\n1 +\n' > "$TMP/partial.hvn"
+printf '42\n1 + * 2\n' > "$TMP/partial.hvn"
 if "$BIN" dump-sexpr "$TMP/partial.hvn" >"$TMP/partial.out" 2>"$TMP/partial.err"; then
   echo "FAIL partial: expected command failure" >&2
   exit 1
