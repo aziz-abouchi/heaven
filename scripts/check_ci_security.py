@@ -26,7 +26,7 @@ for path in workflow_paths:
         errors.append(f"{path}: explicit contents: read permission required")
     if "pull_request_target:" in text:
         errors.append(f"{path}: pull_request_target is forbidden")
-if "runs-on: ubuntu-latest" in text:
+    if "runs-on: ubuntu-latest" in text:
         errors.append(f"{path}: runner image must be pinned to an explicit Ubuntu release")
     if not re.search(r"(?m)^concurrency:\s*$", text):
         errors.append(f"{path}: concurrency policy required")
