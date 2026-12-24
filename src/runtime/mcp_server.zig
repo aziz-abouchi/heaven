@@ -261,13 +261,13 @@ pub const McpServer = struct {
         if (!isSafeToolName(name)) {
             return self.formatToolError(id, "invalid tool name");
         }
-        const admission_expr = try std.fmt.allocPrint(self.allocator, "(TR.dispatchable_for \\"{s}\\")", .{name});
+        const admission_expr = try std.fmt.allocPrint(self.allocator, "(TR.dispatchable_for \"{s}\")", .{name});
         defer self.allocator.free(admission_expr);
         const admission_raw = h.eval(admission_expr) catch {
             return self.formatToolError(id, "tool registry unavailable");
         };
         defer self.allocator.free(admission_raw);
-        var admission = std.mem.trim(u8, admission_raw, " \\t\\r\\n");
+        var admission = std.mem.trim(u8, admission_raw, " \t\r\n");
         if (admission.len >= 2 and admission[0] == '"' and admission[admission.len - 1] == '"') {
             admission = admission[1 .. admission.len - 1];
         }
