@@ -57,6 +57,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_continuations.md`](./_continuations.md) — historique du prototype prompts/continuations ; lire avec la nouvelle spécification pour distinguer les prototypes partiels de la préemption effective.
 - [`_memory.md`](./_memory.md) — état de la couche mémoire, QTT et Perceus/FBIP ; la vérification dépendante complète reste à implémenter.
 
+## Sécurité
+
+- [`../security/SECURITY_MODEL.md`](../security/SECURITY_MODEL.md) — modèle de menace, défense en profondeur, CI/supply chain, sandbox, gestion des vulnérabilités et résilience zero-day. Cadre proposé ; les contrôles sont explicitement distingués de l'état implémenté.
+
 ## Compilation certifiée
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
