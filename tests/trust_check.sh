@@ -75,8 +75,10 @@ else:
 
 if "error.UnsupportedExprTag" not in bridge:
     errors.append("kernel bridge must reject unsupported Core tags")
-if "declareAxiom(name, nat_ref)" not in bridge:
-    errors.append("kernel bridge's free-symbol Nat assumption changed; review trust model")
+if "declareFreeSymbols" in bridge or "declareAxiom(name" in bridge:
+    errors.append("kernel bridge must not invent axioms for free source symbols")
+if "pool.mkRef(name)" not in bridge:
+    errors.append("kernel bridge must preserve exact symbol names in references")
 
 for axiom in ('"Nat"', '"zero"', '"succ"', '"add"', '"mul"', '"nat_ind"', '"eq_rect_nat"'):
     if f"declareAxiom({axiom}" not in peano:
