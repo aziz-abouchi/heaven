@@ -11,6 +11,36 @@ const test_runner = @import("../runtime/test_runner.zig");
 
 const max_source_bytes = 10 * 1024 * 1024;
 
+/// Reject truncated or unbalanced explicit S-expressions before the permissive
+/// surface parser can reinterpret them as symbols.
+fn hasBalancedSExprDelimiters(source: []const u8) bool {
+    var depth: usize = 0;
+    var in_string = false;
+    var escaped = false;
+    for (source) |c| {
+        if (in_string) {
+            if (escaped) {
+                escaped = false;
+            } else if (c == '\\\\') {
+                escaped = true;
+            } else if (c == '"') {
+                in_string = false;
+            }
+            continue;
+        }
+        switch (c) {
+            '"' => in_string = true,
+            '(' => depth += 1,
+            ')' => {
+                if (depth == 0) return false;
+                depth -= 1;
+            },
+            else => {},
+        }
+    }
+    return !in_string and depth == 0;
+}
+
 fn isUnsupportedDeclaration(statement: []const u8) bool {
     const heads = [_][]const u8{
         "fn ",       "fun ",      "data ",     "import ",
@@ -71,6 +101,14 @@ pub fn runDumpSexpr(
 
         const is_explicit_sexpr = trimmed[0] == '"' or
             (trimmed[0] == '(' and !std.mem.startsWith(u8, trimmed, "(λ"));
+        if (is_explicit_sexpr and !hasBalancedSExprDelimiters(trimmed)) {
+            std.debug.print(
+                "heaven dump-sexpr: {s}: statement {d}: unbalanced S-expression delimiters: {s}\\n",
+                .{ file_path, index + 1, trimmed },
+            );
+            return error.InvalidInput;
+        }
+
         const id = (if (is_explicit_sexpr)
             heaven.parser.parseSExpr(trimmed)
         else
