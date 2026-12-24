@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           curl -fsSL https://wasmtime.dev/install.sh | bash -s -- --version "$WASMTIME_VERSION"
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
-          "$HOME/.wasmtime/bin/wasmtime" --version | grep -F "$WASMTIME_VERSION"
+          "$HOME/.wasmtime/bin/wasmtime" --version | grep -F "${WASMTIME_VERSION#v}"
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
