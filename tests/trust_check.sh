@@ -49,7 +49,7 @@ if "statusFromSession" not in status or "proof_status.statusFromSession" not in 
     errors.append("session loading must downgrade positive statuses without a persisted certificate")
 if "canonical equivalence via" not in commands or "proved (" in commands:
     errors.append("CLI proof output must not call canonical equality a proof")
-if 'kernel_proved = accepted and std.mem.indexOf(u8, trimmed, "[PROVED]") != null' not in mcp_server:
+if 'kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]")' not in mcp_server:
     errors.append("MCP proved=true must require the explicit [PROVED] kernel status")
 if r'\"accepted\":{s}' not in mcp_server or r'\"certificate\":null' not in mcp_server:
     errors.append("MCP must distinguish operational acceptance and must not fabricate certificates")
