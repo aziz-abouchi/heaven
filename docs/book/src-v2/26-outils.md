@@ -249,3 +249,17 @@ réservées aux hints de comportement définis par le protocole.
 pas que tous les schémas ont été comparés aux parseurs réels ni que tous
 les outils ont une couverture exhaustive succès/échec. Ce travail reste
 une étape séparée de la fiabilisation MCP.
+
+
+### Matrice actuelle
+
+| État | Outils |
+|---|---|
+| stable | echo, time_now, time_ms, fs_read, count_chars, heaven_eval, heaven_derive, heaven_simplify, heaven_theorems |
+| experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
+| disabled | heaven_expand, egraph_query |
+
+Seul heaven_prove est actuellement marqué validated=true, car son
+discriminateur MCP est exécuté par la CI. Pour les autres outils,
+validated=false signifie « preuve de test MCP bloquante insuffisante »,
+et non « résultat faux ».
