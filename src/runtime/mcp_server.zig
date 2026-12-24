@@ -376,14 +376,19 @@ pub const McpServer = struct {
                         const trimmed = std.mem.trim(u8, result, " \t\r\n");
                         const accepted = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
                         const kernel_proved = accepted and std.mem.indexOf(u8, trimmed, "[PROVED]") != null;
+                        const method_raw = mcp_label.labelFromEvalProve(trimmed);
+                        const method_json = try escapeJson(self.allocator, method_raw);
+                        defer self.allocator.free(method_json);
+                        const message_json = try escapeJson(self.allocator, trimmed);
+                        defer self.allocator.free(message_json);
                         break :blk try std.fmt.allocPrint(self.allocator,
                             "{{\"proved\":{s},\"accepted\":{s},\"method\":\"{s}\",\"certified\":{s},\"certificate\":null,\"message\":\"{s}\"}}",
                             .{
                                 if (kernel_proved) "true" else "false",
                                 if (accepted) "true" else "false",
-                                mcp_label.labelFromEvalProve(trimmed),
+                                method_json,
                                 if (kernel_proved) "true" else "false",
-                                result,
+                                message_json,
                             });
                     } else |_| {}
                 }
