@@ -2,18 +2,8 @@
 // Expose les capacités du noyau Heaven via Model Context Protocol
 // Compatible avec Claude Desktop et tout client MCP
 //
-// Outils exposés:
-//   - heaven_eval: Évaluer une expression Heaven
-//   - heaven_derive: Dérivée symbolique
-//   - heaven_integrate: Intégrale symbolique
-//   - heaven_solve: Résolution d'équations
-//   - heaven_expand: Développement algébrique
-//   - heaven_simplify: Simplification vérifiée par construction
-//   - heaven_prove: Vérification de preuve
-//   - heaven_theorems: Liste des théorèmes
-//   - mlcpd_parse: Parser du code via MLCPD universal schema
-//   - mlcpd_to_heaven: Convertir AST MLCPD → Expr IR
-//   - egraph_query: Requêter l'EGraph saturé
+// Les noms, schémas et états exposables viennent de lib/tool_registry.hvn.
+// Le dispatch des implémentations reste propre à ce transport Zig.
 
 const std = @import("std");
 const mcp_label = @import("mcp_label.zig");
@@ -46,7 +36,7 @@ pub const JsonRpcRequest = struct {
 pub const McpServer = struct {
     allocator: Allocator,
     heaven: ?*heaven_expr_mod.Heaven,
-    /// Cache de la sérialisation JSON du registre 16 tools
+    /// Cache de la sérialisation JSON des outils exposables du registre (16 déclarés)
     /// (`lib/tool_registry.hvn`). Rempli au premier `tools/list`
     /// (700ms), réutilisé ensuite. Libéré dans `deinit`. Session 46.
     registry_json_cache: ?[]u8 = null,
