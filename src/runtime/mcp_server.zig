@@ -244,7 +244,7 @@ pub const McpServer = struct {
         defer self.allocator.free(escaped);
         const result = try std.fmt.allocPrint(
             self.allocator,
-            \\\\{{"content":[{{"type":"text","text":"{s}"}}],"isError":true}}
+            \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":true}},
             .{escaped},
         );
         defer self.allocator.free(result);
