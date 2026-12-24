@@ -1333,3 +1333,17 @@ La trajectoire est découpée en Z0-Z5 : inventaire et gel des contrats ; pipeli
 Le critère de sortie n'est pas simplement « le compilateur se compile lui-même » : une CI sans installation de Zig doit construire, tester et utiliser le compilateur et les runtimes pour une matrice de plateformes déclarée. Les dépendances restantes (QBE, linker, assembleur, SDK, libc ou shims système) doivent être explicites. Aucun engagement de suppression immédiate de Zig.
 
 Voir docs/spec/_zig_independence_roadmap.md pour les phases, contrats, critères de validation et distinctions entre auto-hébergement, point fixe et indépendance.
+
+
+## MCP — fiabilisation du registre (décembre 2026)
+
+- [x] Définir les états stable / experimental / disabled dans la source de vérité Heaven.
+- [x] Filtrer les outils désactivés de tools/list.
+- [x] Refuser les outils désactivés et inconnus avant le dispatch Zig.
+- [x] Exposer lifecycle, dispatchabilité et validation dans _meta namespacé.
+- [x] Signaler les erreurs d'outil via isError: true et tester la continuité du serveur après un refus.
+- [ ] Valider exhaustivement chaque inputSchema contre le parseur réel.
+- [ ] Couvrir les chemins succès/arguments invalides/échec de chacun des outils exposés.
+- [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
+
+La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
