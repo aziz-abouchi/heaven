@@ -210,10 +210,7 @@ pub const McpServer = struct {
 
         var escaped = std.ArrayListUnmanaged(u8){};
         defer escaped.deinit(self.allocator);
-        for (buf.items) |c| {
-            if (c == '"') try escaped.append(self.allocator, '\\');
-            try escaped.append(self.allocator, c);
-        }
+        try writeHeavenStringContent(escaped.writer(self.allocator), buf.items);
 
         const expr = try std.fmt.allocPrint(self.allocator, "(TT.run_tool \"{s}\")", .{escaped.items});
         defer self.allocator.free(expr);
@@ -436,6 +433,39 @@ fn getArgString(args: ?std.json.Value, key: []const u8) ?[]const u8 {
 /// `std.json.Value` : null, bool, integer, float, number_string,
 /// string, array, object. Utilisée par `callHeavenTool` (Session 46,
 /// B3) pour passer les args à `TT.run_tool` via `heaven.eval`.
+fn writeHeavenStringContent(w: anytype, value: []const u8) !void {
+    // Escape the bytes for a Heaven string literal. The input is already
+    // valid JSON; preserve its backslash escapes rather than decoding them.
+    for (value) |c| {
+        if (c == '\\' or c == '"') try w.writeByte('\\');
+        try w.writeByte(c);
+    }
+}
+
+fn writeJsonString(w: anytype, value: []const u8) !void {
+    const hex = "0123456789abcdef";
+    try w.writeByte('"');
+    for (value) |c| {
+        switch (c) {
+            '"' => try w.writeAll("\\\""),
+            '\\' => try w.writeAll("\\\\"),
+            '\n' => try w.writeAll("\\n"),
+            '\r' => try w.writeAll("\\r"),
+            '\t' => try w.writeAll("\\t"),
+            else => {
+                if (c < 0x20) {
+                    try w.writeAll("\\u00");
+                    try w.writeByte(hex[c >> 4]);
+                    try w.writeByte(hex[c & 0x0f]);
+                } else {
+                    try w.writeByte(c);
+                }
+            },
+        }
+    }
+    try w.writeByte('"');
+}
+
 fn writeJsonValue(w: anytype, v: std.json.Value) !void {
     switch (v) {
         .null => try w.writeAll("null"),
@@ -443,20 +473,7 @@ fn writeJsonValue(w: anytype, v: std.json.Value) !void {
         .integer => |i| try w.print("{d}", .{i}),
         .float => |f| try w.print("{d}", .{f}),
         .number_string => |s| try w.writeAll(s),
-        .string => |s| {
-            try w.writeByte('"');
-            for (s) |c| {
-                switch (c) {
-                    '"' => try w.writeAll("\\\""),
-                    '\\' => try w.writeAll("\\\\"),
-                    '\n' => try w.writeAll("\\n"),
-                    '\r' => try w.writeAll("\\r"),
-                    '\t' => try w.writeAll("\\t"),
-                    else => try w.writeByte(c),
-                }
-            }
-            try w.writeByte('"');
-        },
+        .string => |s| try writeJsonString(w, s),
         .array => |arr| {
             try w.writeByte('[');
             for (arr.items, 0..) |item, i| {
@@ -472,14 +489,7 @@ fn writeJsonValue(w: anytype, v: std.json.Value) !void {
             while (it.next()) |entry| {
                 if (!first) try w.writeByte(',');
                 first = false;
-                try w.writeByte('"');
-                for (entry.key_ptr.*) |c| {
-                    switch (c) {
-                        '"' => try w.writeAll("\\\""),
-                        '\\' => try w.writeAll("\\\\"),
-                        else => try w.writeByte(c),
-                    }
-                }
+                try writeJsonString(w, entry.key_ptr.*);
                 try w.writeAll("\":");
                 try writeJsonValue(w, entry.value_ptr.*);
             }
@@ -491,6 +501,7 @@ fn writeJsonValue(w: anytype, v: std.json.Value) !void {
 fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
     var buf = std.ArrayListUnmanaged(u8){};
     defer buf.deinit(allocator);
+    const hex = "0123456789abcdef";
     for (s) |c| {
         switch (c) {
             '"' => try buf.appendSlice(allocator, "\\\""),
@@ -498,7 +509,15 @@ fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
             '\n' => try buf.appendSlice(allocator, "\\n"),
             '\r' => try buf.appendSlice(allocator, "\\r"),
             '\t' => try buf.appendSlice(allocator, "\\t"),
-            else => try buf.append(allocator, c),
+            else => {
+                if (c < 0x20) {
+                    try buf.appendSlice(allocator, "\\u00");
+                    try buf.append(allocator, hex[c >> 4]);
+                    try buf.append(allocator, hex[c & 0x0f]);
+                } else {
+                    try buf.append(allocator, c);
+                }
+            },
         }
     }
     return buf.toOwnedSlice(allocator);
@@ -555,3 +574,30 @@ const mcp_tools = [_]McpTool{
         .input_schema = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}",
     },
 };
+
+
+test "MCP JSON string escapes control bytes" {
+    const allocator = std.testing.allocator;
+    var buf = std.ArrayListUnmanaged(u8){};
+    defer buf.deinit(allocator);
+
+    try writeJsonString(buf.writer(allocator), "a\n\t\x01\"\\");
+    try std.testing.expectEqualStrings("\"a\\n\\t\\u0001\\\"\\\\\"", buf.items);
+}
+
+test "MCP nested Heaven literal preserves JSON backslash escapes" {
+    const allocator = std.testing.allocator;
+    var buf = std.ArrayListUnmanaged(u8){};
+    defer buf.deinit(allocator);
+
+    try writeHeavenStringContent(buf.writer(allocator), "{\"text\":\"line\\nend\"}");
+    try std.testing.expectEqualStrings("{\\\"text\\\":\\\"line\\\\nend\\\"}", buf.items);
+}
+
+
+test "MCP JSON response escapes control bytes" {
+    const allocator = std.testing.allocator;
+    const escaped = try escapeJson(allocator, "a\x01b");
+    defer allocator.free(escaped);
+    try std.testing.expectEqualStrings("a\\u0001b", escaped);
+}
