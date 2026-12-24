@@ -210,11 +210,7 @@ pub const McpServer = struct {
 
         var escaped = std.ArrayListUnmanaged(u8){};
         defer escaped.deinit(self.allocator);
-        for (buf.items) |c| {
-            // The JSON body is nested inside a Heaven string literal.
-            if (c == '\\' or c == '"') try escaped.append(self.allocator, '\\');
-            try escaped.append(self.allocator, c);
-        }
+        try writeHeavenStringContent(escaped.writer(self.allocator), buf.items);
 
         const expr = try std.fmt.allocPrint(self.allocator, "(TT.run_tool \"{s}\")", .{escaped.items});
         defer self.allocator.free(expr);
@@ -437,6 +433,15 @@ fn getArgString(args: ?std.json.Value, key: []const u8) ?[]const u8 {
 /// `std.json.Value` : null, bool, integer, float, number_string,
 /// string, array, object. Utilisée par `callHeavenTool` (Session 46,
 /// B3) pour passer les args à `TT.run_tool` via `heaven.eval`.
+fn writeHeavenStringContent(w: anytype, value: []const u8) !void {
+    // Escape the bytes for a Heaven string literal. The input is already
+    // valid JSON; preserve its backslash escapes rather than decoding them.
+    for (value) |c| {
+        if (c == '\\' or c == '"') try w.writeByte('\\');
+        try w.writeByte(c);
+    }
+}
+
 fn writeJsonString(w: anytype, value: []const u8) !void {
     const hex = "0123456789abcdef";
     try w.writeByte('"');
@@ -560,3 +565,22 @@ const mcp_tools = [_]McpTool{
         .input_schema = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}",
     },
 };
+
+
+test "MCP JSON string escapes control bytes" {
+    const allocator = std.testing.allocator;
+    var buf = std.ArrayListUnmanaged(u8){};
+    defer buf.deinit(allocator);
+
+    try writeJsonString(buf.writer(allocator), "a\n\t\x01\"\\");
+    try std.testing.expectEqualStrings("\"a\\n\\t\\u0001\\\"\\\\\"", buf.items);
+}
+
+test "MCP nested Heaven literal preserves JSON backslash escapes" {
+    const allocator = std.testing.allocator;
+    var buf = std.ArrayListUnmanaged(u8){};
+    defer buf.deinit(allocator);
+
+    try writeHeavenStringContent(buf.writer(allocator), "{\"text\":\"line\\nend\"}");
+    try std.testing.expectEqualStrings("{\\\"text\\\":\\\"line\\\\nend\\\"}", buf.items);
+}
