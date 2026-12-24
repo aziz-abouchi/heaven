@@ -97,13 +97,13 @@ pub const TermPool = struct {
     }
 
     fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
+        const symbol_id = try self.internSymbol(name);
+        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         const allowed = switch (scheme) {
             .peano_add => std.mem.eql(u8, name, "add"),
             .peano_mul => std.mem.eql(u8, name, "mul"),
         };
         if (!allowed) return error.InvalidDeltaBinding;
-        const symbol_id = try self.internSymbol(name);
-        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         try self.delta_schemes.put(self.allocator, symbol_id, scheme);
     }
 
@@ -617,21 +617,22 @@ fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
 
             const lhs_type = try infer(pool, ctx, lhs);
             const rhs_type = try infer(pool, ctx, rhs);
-            const nat_type = pool.mkRef("Nat") catch return KernelError.OutOfMemory;
+            if (!try convertible(pool, lhs_type, rhs_type)) return KernelError.TypeMismatch;
 
-            // This kernel fragment currently implements equality elimination
-            // only for Nat (eq_rect_nat). Do not silently admit equality at
-            // arbitrary universes while assigning every Eq the type Type(0).
-            if (!try convertible(pool, lhs_type, nat_type)) return KernelError.NotAType;
-            if (!try convertible(pool, rhs_type, nat_type)) return KernelError.TypeMismatch;
-            return pool.mkType(0) catch return KernelError.OutOfMemory;
+            // Eq A x y lives in the same universe as A. Infer the sort of A
+            // instead of hard-coding Type(0) or restricting equality to Nat.
+            const lhs_sort = try infer(pool, ctx, lhs_type);
+            const lhs_sort_nf = eval(pool, lhs_sort) catch return KernelError.NotAType;
+            if (pool.get(lhs_sort_nf).tag != .type_) return KernelError.NotAType;
+            return lhs_sort;
         },
 
         .refl => {
             const val = @as(u32, @intCast(t.payload));
             const val_type = try infer(pool, ctx, val);
-            const nat_type = pool.mkRef("Nat") catch return KernelError.OutOfMemory;
-            if (!try convertible(pool, val_type, nat_type)) return KernelError.NotAType;
+            const val_sort = try infer(pool, ctx, val_type);
+            const val_sort_nf = eval(pool, val_sort) catch return KernelError.NotAType;
+            if (pool.get(val_sort_nf).tag != .type_) return KernelError.NotAType;
             return pool.mkEq(val, val) catch return KernelError.OutOfMemory;
         },
     }
@@ -1610,7 +1611,8 @@ test "Eq : Type(0)" {
     const inferred = try infer(&pool, &ctx, eq);
     const node = pool.terms.items[inferred];
     try std.testing.expectEqual(TermTag.type_, node.tag);
-    try std.testing.expectEqual(@as(u64, 0), node.payload);
+    // Eq(Type(0), Type(0)) lives in Type(1), not Type(0).
+    try std.testing.expectEqual(@as(u64, 1), node.payload);
 }
 
 test "Kernel - Allocation et conversion élémentaire" {
