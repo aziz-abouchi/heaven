@@ -8,12 +8,9 @@ import "stdlib/string.hvn"
 
 json_str = TR.registry_to_json 0
 
-find_str_from s pat i =
-  if i + (string_length pat) > (string_length s) then 0 - 1
-  else if (string_matches_at s i pat) then i
-  else find_str_from s pat (i + 1)
-
-contains s pat = (find_str_from s pat 0) >= 0
+-- Recherche native sur bytes : évite une récursion quadratique qui
+-- devenait fragile sur le JSON complet du registre.
+contains s pat = (string_find_bytes s pat) >= 0
 
 first_byte _ = peek_byte (string_ptr json_str) 0
 len _ = string_length json_str
