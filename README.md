@@ -126,6 +126,7 @@ zig build -Dnetwork=false test
 zig build -Dnetwork=false test-regression
 zig build -Doptimize=ReleaseFast -Dnetwork=false test-files
 python3 scripts/docgen.py --check
+python3 scripts/status_gen.py --check
 ```
 
 - Tests Zig : <!-- DOCGEN:tests_zig -->540<!-- /DOCGEN -->.
