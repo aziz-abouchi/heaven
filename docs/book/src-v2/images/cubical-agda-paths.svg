@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-labelledby="title desc">
+  <title id="title">Cubical paths and transport</title>
+  <desc id="desc">A path connects two endpoints in a type. A dependent type family varies along the interval, and transport moves an element from the initial fibre to the final fibre.</desc>
+  <rect x="1" y="1" width="958" height="418" rx="18" fill="#fbfcfe" stroke="#cbd5e1"/>
+  <text x="40" y="48" font-family="sans-serif" font-size="24" font-weight="700" fill="#172033">Chemins et transport en Cubical Agda</text>
+  <text x="40" y="78" font-family="sans-serif" font-size="14" fill="#475569">Un chemin varie dans l'intervalle ; une famille dépendante varie avec lui.</text>
+  <line x1="120" y1="170" x2="840" y2="170" stroke="#64748b" stroke-width="2"/>
+  <circle cx="120" cy="170" r="7" fill="#2563eb"/><circle cx="840" cy="170" r="7" fill="#2563eb"/>
+  <path d="M120 170 C300 70 650 270 840 170" fill="none" stroke="#0f766e" stroke-width="5"/>
+  <text x="105" y="205" font-family="sans-serif" font-size="18" fill="#172033">x</text>
+  <text x="832" y="205" font-family="sans-serif" font-size="18" fill="#172033">y</text>
+  <text x="480" y="115" text-anchor="middle" font-family="monospace" font-size="17" fill="#0f766e">p : Path x y</text>
+  <text x="120" y="245" text-anchor="middle" font-family="monospace" font-size="15" fill="#475569">i0</text>
+  <text x="840" y="245" text-anchor="middle" font-family="monospace" font-size="15" fill="#475569">i1</text>
+  <path d="M120 285 L840 285" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 6"/>
+  <rect x="120" y="270" width="170" height="70" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+  <rect x="670" y="270" width="170" height="70" rx="10" fill="#f0fdfa" stroke="#5eead4"/>
+  <text x="205" y="298" text-anchor="middle" font-family="monospace" font-size="16" fill="#1e3a8a">A i0</text>
+  <text x="205" y="322" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#334155">fibre initiale</text>
+  <text x="755" y="298" text-anchor="middle" font-family="monospace" font-size="16" fill="#115e59">A i1</text>
+  <text x="755" y="322" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#334155">fibre finale</text>
+  <path d="M310 305 L650 305" stroke="#7c3aed" stroke-width="3" fill="none"/>
+  <path d="M638 297 L650 305 L638 313" stroke="#7c3aed" stroke-width="3" fill="none"/>
+  <text x="480" y="290" text-anchor="middle" font-family="monospace" font-size="15" fill="#6d28d9">transp / transport</text>
+  <text x="480" y="382" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#475569">La composition cubique (hcomp) garantit la cohérence des faces et des bords.</text>
+</svg>
