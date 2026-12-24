@@ -447,7 +447,7 @@ pub const McpServer = struct {
         defer self.allocator.free(escaped);
 
         const is_error = std.mem.startsWith(u8, result_text, "error:") or
-            std.mem.startsWith(u8, result_text, "{\\"error\\":");
+                        std.mem.startsWith(u8, result_text, "{\"error\":");
         const content = try std.fmt.allocPrint(self.allocator,
             \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":{s}}}
         , .{ escaped, if (is_error) "true" else "false" });
