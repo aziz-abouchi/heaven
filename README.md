@@ -87,9 +87,12 @@ compilable, pas qu'elle a été compilée avec succès.
 | HoTT cubique et univalence | Objectifs de recherche, pas des capacités actuellement livrées. |
 | Transpilation universelle | Ambition à long terme ; aucun support général de Python, C, Rust ou JavaScript n'est revendiqué. |
 
-Les statuts détaillés et leurs preuves sont maintenus dans
-[`docs/STATUS.md`](docs/STATUS.md) et `docs/status.json`.
-Les limites connues sont également consignées dans
+Le dernier instantané de statut disponible dans
+[`docs/STATUS.md`](docs/STATUS.md) et `docs/status.json` est daté du
+**2026-12-08** : il constitue une photographie historique, pas une mesure
+fraîche au 2026-12-24. Les statuts doivent être revalidés avec le code,
+les tests et la CI avant une décision ou une annonce. Les limites connues
+sont également consignées dans
 [`docs/spec/_runtime_gaps.md`](docs/spec/_runtime_gaps.md),
 [`docs/BACKENDS.md`](docs/BACKENDS.md) et
 [`docs/MIR_CONTRACT.md`](docs/MIR_CONTRACT.md).
