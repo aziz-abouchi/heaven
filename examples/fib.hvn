@@ -1,6 +1,6 @@
 -- Premier programme compilable de Heaven.
 -- Le backend MIR/QBE actuel cible un sous-ensemble explicite du langage.
 
-fn fib(n) = (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2))))
+fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
 
-(fib 25)
+fib 25
