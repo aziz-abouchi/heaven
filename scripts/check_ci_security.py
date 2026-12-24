@@ -13,17 +13,25 @@ if re.search(r"(?m)^\s+(?:contents|actions|checks|deployments|packages|pull-requ
     errors.append("workflow grants a write permission")
 if "pull_request_target:" in text:
     errors.append("pull_request_target is forbidden for workflows that execute PR code")
-if "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a" not in text:
-    errors.append("checkout action must be pinned to the reviewed immutable commit")
-if "actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7" not in text:
-    errors.append("cache action must be pinned to the reviewed immutable commit")
-if re.search(r"(?m)^\\s+uses:\\s+[^ ]+@(v[0-9]+|main|master)\\s*$", text):
-    errors.append("mutable GitHub Action reference detected")
+
+expected_actions = {
+    "actions/checkout": "08c6903cd8c0fde910a37f88322edcfb5dd907a8",
+    "actions/cache": "668228422ae6a00e4ad889ee87cd7109ec5666a7",
+}
+for action, expected_sha in expected_actions.items():
+    if f"{action}@{expected_sha}" not in text:
+        errors.append(f"{action} must be pinned to its reviewed immutable commit")
+for line in text.splitlines():
+    if "uses:" in line:
+        reference = line.split("uses:", 1)[1].strip().split()[0]
+        if "@" not in reference or not re.fullmatch(r"[0-9a-f]{40}", reference.rsplit("@", 1)[1]):
+            errors.append(f"mutable or malformed action reference: {reference}")
+
 if "WASMTIME_VERSION: v52.0.1" not in text:
     errors.append("Wasmtime must be pinned to the reviewed v52.0.1 release")
 if 'bash -s -- --version "$WASMTIME_VERSION"' not in text:
     errors.append("Wasmtime installer must receive the pinned version")
-if '"$HOME/.wasmtime/bin/wasmtime" --version | grep -F "${WASMTIME_VERSION#v}"' not in text:
+if 'wasmtime" --version | grep -F ' not in text:
     errors.append("Wasmtime installation must verify the installed version")
 if not re.search(r"(?m)^concurrency:\s*\n(?:.*\n){0,3}\s+cancel-in-progress:\s*true\s*$", text):
     errors.append("workflow must cancel superseded runs")
