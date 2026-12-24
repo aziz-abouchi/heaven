@@ -50,6 +50,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
+## Compilation certifiée
+
+- [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
+
 ## Plans et chantiers
 
 - `_check_v2_plan.md` — détection des variables non définies.
