@@ -56,6 +56,17 @@ if 'wasmtime" --version | grep -F ' not in ci:
     errors.append("CI: Wasmtime installation must verify the installed version")
 if "lib/**/*.hvn" not in ci or "tests/**/*.hvn" not in ci:
     errors.append("CI: Zig cache key must include Heaven libraries and tests")
+zig_sha = "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239"
+if zig_sha not in ci or "sha256sum --check -" not in ci:
+    errors.append("CI: Zig toolchain archive must be SHA256-verified")
+deploy = Path(".github/workflows/deploy.yml").read_text(encoding="utf-8")
+if zig_sha not in deploy or "sha256sum --check -" not in deploy:
+    errors.append("Deploy: Zig toolchain archive must be SHA256-verified")
+build = Path("build.sh").read_text(encoding="utf-8")
+if "QBE_SHA256=\"d587905d620dc5e1d2bfa7c2cc642b9b837aa89a3188c6e37b53d756cf66e320\"" not in build:
+    errors.append("Build: QBE 1.3 archive must have a pinned SHA256")
+if "actual_qbe_sha=$(hash256 \"$QBE_TARBALL_CACHE\")" not in build:
+    errors.append("Build: cached QBE archive must be SHA256-verified")
 
 if errors:
     for error in errors:
