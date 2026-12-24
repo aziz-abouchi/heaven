@@ -54,6 +54,9 @@ test "experimental_remains_dispatchable": TR.dispatchable_for "heaven_integrate"
 test "echo_not_yet_validated": TR.validated_for "echo" == false
 test "proof_discriminator_validated": TR.validated_for "heaven_prove" == true
 test "mlcpd_equiv_not_validated": TR.validated_for "mlcpd_equiv" == false
+test "mlcpd_parse_lifecycle_experimental": TR.lifecycle_for "mlcpd_parse" == "experimental"
+test "mlcpd_parse_dispatchable": TR.dispatchable_for "mlcpd_parse" == true
+test "mlcpd_parse_exposed": TR.tool_is_exposed (Tool "mlcpd_parse" "Parse MLCPD universal AST" 0 0 1) == true
 
 test "registry_count_is_16": TR.registry_count (TR.registry_builtin 0) == 16
 test "registry_has_prove": TR.registry_has "heaven_prove" == true
