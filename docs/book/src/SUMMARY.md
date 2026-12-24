@@ -63,6 +63,10 @@
 
 - [Changelog du langage](./CHANGELOG.md)
 
+## Guides complémentaires
+
+- [Parcours pédagogique et lignées de référence](../../LEARNING_GUIDE.md)
+
 ## Annexes
 
 - [A — Syntaxe complète](A-syntaxe.md)
