@@ -12,7 +12,7 @@
 > - LYSE : https://learnyousomeerlang.com/content
 > - PLFA : https://plfa.github.io
 > - Idris2 : https://idris2.readthedocs.io/en/latest/tutorial
-> - Cubical Agda : https://agda.readthedocs.io/en/stable/language/cubical.html
+- Cubical Agda : https://agda.readthedocs.io/en/stable/language/cubical.html
 > - SICP : https://mitpress.mit.edu/sites/default/files/sicp/full-text/book/book.html
 >
 > **Public** : littéraires, philosophes, mathématiciens, curieux.
@@ -108,6 +108,10 @@
 | D | Pièges (G.1-G.43+) | G-pieges |
 | E | Références | F-references |
 | F | Applications en ligne (showcase + iframe REPL) | 00c-apps |
+
+## Parcours Cubical Agda
+
+Le chapitre cible 37 dispose désormais d'un manuscrit de travail : [`37-hott-cubical-agda.md`](37-hott-cubical-agda.md). Il couvre l'intervalle, `Path` / `PathP`, `transp`, `hcomp`, `Glue`, HITs et univalence. Il s'agit d'un chapitre pédagogique de référence Agda ; l'implémentation Heaven reste un horizon de recherche.
 
 ## Bilan par source
 
