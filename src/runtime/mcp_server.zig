@@ -501,6 +501,7 @@ fn writeJsonValue(w: anytype, v: std.json.Value) !void {
 fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
     var buf = std.ArrayListUnmanaged(u8){};
     defer buf.deinit(allocator);
+    const hex = "0123456789abcdef";
     for (s) |c| {
         switch (c) {
             '"' => try buf.appendSlice(allocator, "\\\""),
@@ -508,7 +509,15 @@ fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
             '\n' => try buf.appendSlice(allocator, "\\n"),
             '\r' => try buf.appendSlice(allocator, "\\r"),
             '\t' => try buf.appendSlice(allocator, "\\t"),
-            else => try buf.append(allocator, c),
+            else => {
+                if (c < 0x20) {
+                    try buf.appendSlice(allocator, "\\u00");
+                    try buf.append(allocator, hex[c >> 4]);
+                    try buf.append(allocator, hex[c & 0x0f]);
+                } else {
+                    try buf.append(allocator, c);
+                }
+            },
         }
     }
     return buf.toOwnedSlice(allocator);
