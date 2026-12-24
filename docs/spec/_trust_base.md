@@ -155,6 +155,15 @@ Aucun composant ne reçoit ici le statut « prouvé » au sens d'une preuve
 formelle de sa propre correction. Le seul statut de théorème [PROVED] est
 réservé à un terme accepté par le noyau pour son type exact, sous ses axiomes.
 
+Le chemin WASM historique `heavenProof` ne vérifie pas de terme Peano :
+`eval` compare des résultats dans l'environnement courant, `simplify`
+compare des formes normalisées, et le mode `induction` échantillonne onze
+valeurs. Il ne constitue pas une preuve par induction. La branche de travail
+remplace les libellés « proved » par des états `solved`/`canonically_equivalent`,
+retire le raccourci textuel de commutativité (qui pouvait traiter la
+soustraction comme commutative) et affiche explicitement la limite des onze
+échantillons.
+
 ## 5. Garanties revendicables aujourd'hui
 
 | Garantie | État | Périmètre réel |
