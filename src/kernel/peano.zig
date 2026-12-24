@@ -1441,7 +1441,8 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
                 if (!check_child(term.payload, index, depths, &child_depth)) return false;
             },
             .var_ => {
-                if (term.payload > std.math.maxInt(u32)) return false;
+                // A De Bruijn index cannot exceed the accepted term/context depth.
+                if (term.payload > MAX_TERM_DEPTH) return false;
             },
             .type_ => {
                 if (term.payload >= MAX_UNIVERSE_LEVEL) return false;
@@ -2275,4 +2276,13 @@ test "evaluator rejects excessive reduction depth" {
     var term = try pool.mkZero();
     for (0..(@as(usize, MAX_TERM_DEPTH) + 1)) |_| term = try pool.mkSucc(term);
     try std.testing.expectError(error.ReductionDepthExceeded, eval(&pool, term));
+}
+
+test "verify rejects excessive De Bruijn indices" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const bad_var = try pool.mkVar(std.math.maxInt(u32));
+    const nat_ref = try pool.mkRef("Nat");
+    try std.testing.expect(!(try verify(&pool, bad_var, nat_ref)));
 }
