@@ -3333,7 +3333,7 @@ const id = try self.qualifyCtorPattern(parsed);
         if (state.solved()) {
             // TODO : extraire le ProofTerm de state, le traduire, verify
             thm.status = .solved;
-            return std.fmt.allocPrint(self.allocator, "✓ [{s}] proved (tactics)\n", .{theorem_name});
+            return std.fmt.allocPrint(self.allocator, "✓ [{s}] tactics completed (not kernel-certified)\n", .{theorem_name});
         }
         const pp = try state.pp(self.allocator);
         defer self.allocator.free(pp);
