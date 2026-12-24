@@ -466,91 +466,14 @@ pub const ProofCore = struct {
         // Restaurer l'environnement
         if (old_binding) |ob| heaven.env.put(var_sym, ob) catch {};
 
-        var final_verified = false;
-        if (step_ok) {
-            // ═══ VÉRIFICATION PAR LE NOYAU LOGIQUE ═══
-            // Construire le vrai terme de preuve par induction et le vérifier
-            var pool = kernel.TermPool.init(self.allocator);
-            defer pool.deinit();
-            try kernel.initNatAxioms(&pool);
-
-            const nat_hash = std.hash.Wyhash.hash(0, "Nat");
-            const add_hash = std.hash.Wyhash.hash(0, "add");
-            const nat_ref = try pool.mkRef(nat_hash);
-            const add_ref = try pool.mkRef(add_hash);
-            //const type0 = try pool.mkType(0);
-
-            // Construire le prédicat P(n) = Πm:Nat. Eq(add n m, add m n)
-            // De Bruijn: 0=m, 1=n dans le corps de P
-            // add n m : app(app(add, var(1)), var(0))
-            const var_n_in_P = try pool.mkVar(1); // n (bound by P's lambda)
-            const var_m_in_P = try pool.mkVar(0); // m (bound by inner Pi)
-            const add_n_m = try pool.mkApp(try pool.mkApp(add_ref, var_n_in_P), var_m_in_P);
-            const add_m_n = try pool.mkApp(try pool.mkApp(add_ref, var_m_in_P), var_n_in_P);
-            const eq_body = try pool.mkEq(add_n_m, add_m_n);
-            // P = λn:Nat. Πm:Nat. Eq(add n m, add m n)
-            const P_body = try pool.mkPi(nat_ref, eq_body);
-            const P = try pool.mkLam(nat_ref, P_body);
-
-            // ═══ Construction du proof term typologiquement correct ═══
-            // P(n) = Πm:Nat. Eq(add n m, add m n)
-            // P(zero) = Πm:Nat. Eq(add zero m, add m zero)
-            // base : P(zero) = λm:Nat. <preuve de Eq(add zero m, add m zero)>
-            // step : Πk:Nat. P(k) → P(succ k)
-            //      = λk:Nat. λih:(Πm:Nat. Eq(add k m, add m k)). λm:Nat. <preuve>
-
-            // base_proof : P(zero) = λm. refl(m)
-            // Eq(m,m) ≡ Eq(add zero m, add m zero) par delta
-            // (add(zero,m)→m, add(m,zero)→m).
-            const base_proof = try pool.mkLam(nat_ref, try pool.mkRefl(try pool.mkVar(0)));
-
-            // step_proof : λk. λih:P(k). λm.
-            //   trans(succ(add k m), succ(add m k), add(m, succ k),
-            //         cong_succ(add k m, add m k, ih m),
-            //         sym(add(m, succ k), succ(add m k), add_succ_right(m, k)))
-            // Sous λk.λih.λm : var(0)=m, var(1)=ih, var(2)=k
-
-            const add_k_m = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(2)), try pool.mkVar(0));
-            const add_m_k = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), try pool.mkVar(2));
-            const succ_add_k_m = try pool.mkSucc(add_k_m);
-            const succ_add_m_k = try pool.mkSucc(add_m_k);
-            const add_m_succ_k = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), try pool.mkSucc(try pool.mkVar(2)));
-
-            const ih_m = try pool.mkApp(try pool.mkVar(1), try pool.mkVar(0));
-            const p1 = try kernel.peano.mkCongSuccProof(&pool, add_k_m, add_m_k, ih_m);
-            const asr_mk = try kernel.peano.mkAddSuccRightProof(&pool, try pool.mkVar(0), try pool.mkVar(2));
-            const p2 = try kernel.peano.mkSymProof(&pool, add_m_succ_k, succ_add_m_k, asr_mk);
-            const step_inner = try kernel.peano.mkTransProof(&pool, succ_add_k_m, succ_add_m_k, add_m_succ_k, p1, p2);
-
-            const step_proof = try pool.mkLam(nat_ref,
-                try pool.mkLam(try pool.mkApp(P, try pool.mkVar(0)),
-                    try pool.mkLam(nat_ref, step_inner)));
-
-            // nat_ind(P, base, step) : Πn:Nat. P(n)
-            // On encode nat_ind comme ref car c'est un axiome primitif
-            const nat_ind_hash = std.hash.Wyhash.hash(0, "nat_ind");
-            const nat_ind_ref = try pool.mkRef(nat_ind_hash);
-            const proof_term = try pool.mkApp(try pool.mkApp(try pool.mkApp(nat_ind_ref, P), base_proof), step_proof);
-
-            // Type attendu : Πn:Nat. Πm:Nat. Eq(add n m, add m n)
-            const theorem_type = try pool.mkPi(nat_ref, P_body);
-
-            const structural_ok = kernel.verifyStructural(&pool, proof_term);
-            const type_ok = kernel.verify(&pool, proof_term, theorem_type) catch |e| {
-                platform.dbg("[KERNEL-ERR] verify failed: {s}\n", .{@errorName(e)});
-                return false;
-            };
-
-            platform.dbg("[KERNEL] structural={} type_check={} (symbolic_step={}) pool_size={}\\n", .{ structural_ok, type_ok, step_ok, pool.terms.items.len });
-
-            // Preuve acceptée si step symbolique passe ET structure du proof term valide
-            // Le type-check complet de nat_ind sera activé quand le typage du prédicat sera corrigé
-            thm.status = if (step_ok and structural_ok and type_ok) .kernel_certified
-                         else if (step_ok) .solved
-                         else .proposed;
-            final_verified = proof_status.isProved(thm.status);
-        }
-        return final_verified;
+        // IMPORTANT: the prototype above checks the source statement's
+        // base/step by symbolic rewriting, but the Peano proof term currently
+        // used by this path is hard-coded for add_comm. It is not constructed
+        // from thm.lhs/thm.rhs. Therefore its kernel verdict cannot certify
+        // this theorem. Fail closed until a theorem-specific Expr -> Term
+        // translation and proof-term binding are implemented.
+        thm.status = if (step_ok) .solved else .proposed;
+        return false;
     }
 
     pub fn verifyByRewrite(self: *ProofCore, name: []const u8, heaven: anytype) !bool {
