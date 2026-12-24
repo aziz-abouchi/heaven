@@ -1180,8 +1180,6 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
             .kind = fk,
             .args_left = args_left,
         });
-        // A3B2E : la Frame possede une ref, relachee au pop.
-        env.ref();
     }
     defer if (capture_on) {
         // A3B2E : la Frame relache sa ref sur l'Env.
