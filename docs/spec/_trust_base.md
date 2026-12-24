@@ -197,11 +197,15 @@ tiers :
 - les références d'axiomes sont indexées par un hash Wyhash 64 bits dans
   AxiomEntry ; la résolution logique ne doit pas dépendre d'une hypothèse de
   non-collision sur un hash non cryptographique ;
-- TermPool.get accède au pool par index sans validation locale de borne ;
-  chaque index d'un terme externe devra être validé avant toute lecture ;
-- les opérations récursives de réduction, substitution et conversion doivent
-  avoir des limites de profondeur, de taille et de fuel explicites pour éviter
-  les débordements de pile et les dénis de service ;
+- TermPool.get reste un accès bas niveau non borné. L'entrée verify valide
+  maintenant l'ensemble du pool, ses références enfants, les indices d'axiomes
+  et une profondeur maximale avant d'appeler le vérificateur. Les appels
+  directs à eval/infer/get ne constituent pas encore une API sûre pour des
+  données hostiles ;
+- verify rejette désormais les graphes de termes de profondeur supérieure à
+  512 et les références enfants qui ne pointent pas vers un nœud antérieur.
+  Les opérations directes de réduction, substitution et conversion doivent
+  encore recevoir des budgets de fuel et des limites cohérentes ;
 - les erreurs de validation doivent rester des rejets contrôlés, jamais des
   panics ou des accès mémoire hors limites.
 
