@@ -38,10 +38,7 @@ jobs:
           path: |
             .zig-cache
             ~/.cache/zig
-          key: ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon') }}-${{ hashFiles('src/**/*.zig') }}
-          restore-keys: |
-            ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon') }}-
-            ${{ runner.os }}-zig-
+          key: ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}
 
       - name: Install Zig
         run: |
