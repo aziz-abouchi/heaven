@@ -81,8 +81,8 @@ if "declareAxiom(name, nat_ref)" not in bridge:
 for axiom in ('"Nat"', '"zero"', '"succ"', '"add"', '"mul"', '"nat_ind"', '"eq_rect_nat"'):
     if f"declareAxiom({axiom}" not in peano:
         errors.append(f"Peano trust signature missing {axiom}")
-if "add(n, zero)" in peano and "No shortcut for add(n, zero)" not in peano:
-    errors.append("Peano source contains an undocumented add-right-zero shortcut")
+if "second_arg_nf" in peano or "if (sa.tag == .nat_zero)" in peano:
+    errors.append("Peano add-right-zero shortcut must remain absent")
 if "No shortcut for add(n, zero)" not in peano:
     errors.append("Peano add-right-zero non-computation invariant is undocumented")
 
