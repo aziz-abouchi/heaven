@@ -5,7 +5,10 @@ import re
 import sys
 
 workflow_paths = sorted(Path(".github/workflows").glob("*.yml"))
-errors: list[str] = []
+if not Path(".github/dependabot.yml").exists():
+    errors = ["GitHub Actions dependency updates must be scheduled"]
+else:
+    errors = []
 if not workflow_paths:
     errors.append("no active workflow YAML files found")
 
