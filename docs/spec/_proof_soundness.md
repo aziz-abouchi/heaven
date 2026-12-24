@@ -92,9 +92,10 @@ supporte dans _proof_soundness.md, pas silencieusement accepte.
 `Heaven.evalProve` (`src/core/heaven_expr.zig`) now splits multi-line input,
 evaluates preceding declarations (`theorem ...`, `axiom ...`) via `self.eval`,
 and strips the `prove ` prefix before delegating to `cmds.evalProve`.
-`tests/proofs/mcp_soundness.sh` now asserts both `proved:true` on `good1`
-and `proved:false` on `bad1` while preserving `method != "kernel"` and
-`certified:false`.
+`tests/proofs/mcp_soundness.sh` now distinguishes `accepted` from `proved`:
+a true simplify result is `accepted:true`, `proved:false`, `certified:false`,
+with `certificate:null`; a false theorem is `accepted:false`. Only a future
+result carrying `[PROVED]` may set `proved:true`.
 
 
 ## Rectification de l'état réel au 2026-12-24
