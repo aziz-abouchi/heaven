@@ -29,9 +29,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
   `Ok("Usage: …")` sur input invalide, panic sur tactics block.
   Contournement : `heaven_prove` limité à `a == b`.
 - `_mir_let_gap.md` — `let x = v in body` non normalisé par compile-qbe, run OK (2026-11-30).
-- `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables,
-  3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`.
-  `egraph_query` et `heaven_expand` désactivés (`3f878fc`).
+- `_tool_audit_2026-11-09.md` — audit historique et état actualisé du cycle de vie MCP :
+  déclaré / exposé / appelable / validé ; `egraph_query` et `heaven_expand`
+  restent désactivés et sont filtrés de `tools/list`.
 
 ## Problèmes résolus conservés comme historique
 
@@ -51,7 +51,7 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - `_qtt_fn_design.md` — décision QTT fn : `linear` nu (4ccf1bf).
 - `_qtt_bindings_bugs.md` — 3 bugs pipeline `let linear`.
 - `_selfhosting_roadmap.md` — roadmap auto-hébergement (Phase A+B, Session 49).
-- `_registry_autoritaire_plan.md` — plan B1-B5 MCP (B5 a38bfc6).
+- `_registry_autoritaire_plan.md` — plan B1-B7 MCP (B5 a38bfc6 ; B7 cycle de vie et admission).
 - `_unbound_walker_gaps.md` — limites walker unbound (269→266 sur lib/).
 
 ## Documents récents (2026-11-30)
