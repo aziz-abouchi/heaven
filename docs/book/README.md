@@ -8,6 +8,7 @@ La table des matières canonique est [src/SUMMARY.md](src/SUMMARY.md). Elle rép
 
 - [Livre v1 publié](https://aziz-abouchi.github.io/heaven/)
 - [Livre v2 bêta](https://aziz-abouchi.github.io/heaven/v2/)
+- [Sommaire source du livre v2](src-v2/SUMMARY.md)
 - [Guide de démarrage du compilateur](../GETTING_STARTED.md)
 - [État des fonctionnalités](../STATUS.md)
 
