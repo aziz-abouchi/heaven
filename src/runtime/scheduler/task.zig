@@ -6,8 +6,8 @@ pub const TaskState = enum {
     ready,
     running,
     blocked,
-    /// A-3a : suspendue par budget insuffisant. Retriable au
-    /// prochain schedule (contrairement a .blocked, terminal).
+    /// Réservé à une tâche dont la continuation capturée est réellement
+    /// reprenable. L'épuisement du budget seul ne suffit pas.
     preempted,
     finished,
     cancelled,
