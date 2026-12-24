@@ -443,3 +443,26 @@ le parser reduit `(@arm_preempt)` a une sym, handler ajoute dans
 `evaluate` (case `.sym`), meme pattern que `@exiting`.
 
 Tests : `/tmp/t_arm.hvn` 4/4 (les 4 modes).
+
+
+## Correction 2026-12-24 — abort-relaunch retiré
+
+La stratégie historique « abort-relaunch » est désormais retirée du
+scheduler. Elle redémarrait `body_fn(current_state)` après épuisement
+du budget, sans restauration exacte de la continuation. Ce comportement
+pouvait rejouer des effets et ne constitue pas une préemption correcte.
+
+Depuis la correction du scheduler :
+
+- un `yield` explicite reste coopératif et réinscrit la tâche avec son
+  état transmis ;
+- l'épuisement du budget sans continuation reprenable annule la tâche ;
+- `.preempted` est réservé à une future continuation effectivement
+  reprenable ; aucune conversion automatique vers `.ready` n'est faite ;
+- la reprise exacte exige une machine d'évaluation explicite qui conserve
+  le PC, les valeurs déjà évaluées, l'environnement et la propriété des
+  ressources.
+
+Les sections « abort-relaunch » antérieures décrivent l'état historique
+du prototype au 2026-10-26, pas le contrat courant. Le test T2 de
+`tests/test_abort_relaunch.hvn` vérifie maintenant l'annulation sûre.
