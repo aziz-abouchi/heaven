@@ -18,6 +18,7 @@ on:
 
 env:
   ZIG_VERSION: 0.15.2
+  WASMTIME_VERSION: v52.0.1
   HEAVEN_NO_LEAK_CHECK: "1"
 
 jobs:
@@ -56,10 +57,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libtree-sitter-dev tcc
 
-      - name: Install wasmtime
+      - name: Install pinned Wasmtime
+        shell: bash
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
-          echo "$HOME/.wasmtime/bin" >> $GITHUB_PATH
+          set -euo pipefail
+          curl -fsSL https://wasmtime.dev/install.sh | bash -s -- --version "$WASMTIME_VERSION"
+          echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
+          "$HOME/.wasmtime/bin/wasmtime" --version | grep -F "$WASMTIME_VERSION"
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
