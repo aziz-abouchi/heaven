@@ -118,7 +118,24 @@ Invariants :
 Le champ JSON historique verified est une projection de compatibilité,
 pas une source d'autorité. Le statut explicite fait foi.
 
-## 4. Garanties revendicables aujourd'hui
+## 4. Carte de confiance des composants
+
+| Composant | Statut d'évidence | Ce que l'évidence couvre | Ce qu'elle ne couvre pas |
+|---|---|---|---|
+| Parser, élaboration, Core | testé | suites de tests et chemins d'exécution présents en CI | absence de bugs, préservation générale de la sémantique |
+| Noyau Peano | testé | tests unitaires du vérificateur et de ses règles | soundness démontrée mathématiquement ou vérification du code Zig |
+| Pont Core → Peano | testé sur un sous-ensemble | cas isolés lit/sym/apply et rejets explicites | traduction de tout programme ou liaison de chaque énoncé à son type noyau |
+| Orchestration simplify/rewrite | testé | discriminateurs positifs/négatifs sur les cas de la suite | certification par le noyau |
+| Orchestration induction | prototype désactivé | aucun succès revendiqué ; chemin fermé par défaut | induction générique |
+| AST/MIR/QBE/WASM | validé par différentiel sur corpus | accord des moteurs sur les fixtures exécutées | équivalence sémantique générale ou preuve de préservation |
+| QTT, budgets, capacités | cru / incomplet | décisions et prototypes partiels documentés | contrôle complet des ressources, coûts ou autorisations |
+| Compilation certifiée | spécification | architecture proposée et exigences de certificats | validation indépendante opérationnelle des passes et backends |
+
+Aucun composant ne reçoit ici le statut « prouvé » au sens d'une preuve
+formelle de sa propre correction. Le seul statut de théorème [PROVED] est
+réservé à un terme accepté par le noyau pour son type exact, sous ses axiomes.
+
+## 5. Garanties revendicables aujourd'hui
 
 | Garantie | État | Périmètre réel |
 |---|---|---|
@@ -131,7 +148,7 @@ Le noyau ne certifie pas QBE, WASM, MIR, le frontend, l'élaboration, le
 compilateur Zig ni le binaire final. Les tests différentiels n'étendent pas
 le périmètre du noyau.
 
-## 5. État des contrôles automatisés
+## 6. État des contrôles automatisés
 
 - zig build -Dnetwork=false test inclut les cibles de tests du noyau,
   notamment test_pi.zig, test_proof_irrelevance.zig,
@@ -149,7 +166,7 @@ le périmètre du noyau.
 La CI doit exécuter ces tests et le contrôle de cohérence. Un résultat vert
 atteste seulement que les contrôles déclarés ont réussi sur ce commit.
 
-## 6. Éléments du TCB
+## 7. Éléments du TCB
 
 Le Trusted Computing Base actuel comprend au minimum :
 
@@ -163,7 +180,7 @@ Pour G2, le TCB s'étend au frontend, à l'élaboration, au Store/Core, au MIR,
 aux transformations, aux backends, à l'ABI et au runtime. Aucun certificat
 indépendant ne réduit encore ce périmètre.
 
-## 7. Conditions de progression
+## 8. Conditions de progression
 
 Avant d'étendre [PROVED] :
 
@@ -179,7 +196,7 @@ Avant de revendiquer G2, définir une sémantique source/Core/MIR et des
 certificats de préservation par transformation. Les tests différentiels
 restent nécessaires, mais ne remplacent pas ces certificats.
 
-## 8. Règle éditoriale
+## 9. Règle éditoriale
 
 Les livres, le README, les spécifications et les pages de statut doivent
 reprendre les mêmes distinctions. Toute nouvelle capacité de preuve doit
