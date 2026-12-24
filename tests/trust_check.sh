@@ -116,6 +116,10 @@ for path, target in (
 
 if "fn validatePool(" not in peano or "validatePool(pool, proof_term, theorem_type)" not in peano:
     errors.append("kernel verify must validate term pool before unchecked traversal")
+if "validatePool(self, type_idx, type_idx)" not in peano or "checkIsType(self, &ctx, type_idx)" not in peano:
+    errors.append("axiom declarations must reject ill-formed type terms")
+if "@panic(\"TermPool size cap exceeded" in peano:
+    errors.append("TermPool exhaustion must be a recoverable error, not a panic")
 if "symbol_id: u32" not in peano or "name_hash: u64" in peano[peano.find("pub const AxiomEntry"):peano.find("pub const DeltaScheme")]:
     errors.append("axiom identity must use exact interned symbol IDs, not hashes")
 if 'test "axiom identities use exact interned names, not hashes"' not in peano:
