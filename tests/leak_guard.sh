@@ -19,4 +19,14 @@ out_one=$(HEAVEN_NO_LEAK_CHECK=1 "$BIN" --eval-file "$T/a.hvn" 2>&1)
 if echo "$out_one" | grep -q 'Memory clean: No leaks detected.'; then
   echo "FAIL leak_guard: value 1 unexpectedly ran the GPA leak check"; echo "$out_one" | head -8; exit 1;
 fi
+# Reproduce the historical DebugAllocator crash path (compile-qbe / 02-fib).
+# retain_metadata=false is expected to make this stable while keeping GPA checks.
+for i in $(seq 1 20); do
+  out_qbe=$(HEAVEN_NO_LEAK_CHECK=0 "$BIN" compile-qbe tests/diff/02-fib.hvn -o "$T/fib-$i" 2>&1) || {
+    echo "FAIL leak_guard: compile-qbe run $i failed"; echo "$out_qbe" | tail -12; exit 1;
+  }
+  if echo "$out_qbe" | grep -q 'MEMORY LEAK DETECTED'; then
+    echo "FAIL leak_guard: leak reported on compile-qbe run $i"; echo "$out_qbe" | tail -12; exit 1;
+  fi
+done
 echo "leak_guard OK"
