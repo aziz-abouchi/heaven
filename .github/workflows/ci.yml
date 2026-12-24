@@ -56,6 +56,9 @@ jobs:
           HEAVEN_STRICT_QBE: "1"
         run: zig build -Dnetwork=false test
 
+      - name: MCP registry lifecycle and protocol contract
+        run: bash tests/mcp/registry_lifecycle.sh
+
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
         # passaient les tests Zig : seule cette suite les detecte. Bloquant.
