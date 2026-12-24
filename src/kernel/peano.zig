@@ -265,12 +265,8 @@ pub fn eval(pool: *TermPool, term_idx: u32) !u32 {
                                     // add(zero, n) → n
                                     return eval(pool, arg_idx);
                                 }
-                                // add(n, zero) → n (si le second argument est zero)
-                                const second_arg_nf = try eval(pool, arg_idx);
-                                const sa = pool.get(second_arg_nf);
-                                if (sa.tag == .nat_zero) {
-                                    return eval(pool, first_arg);
-                                }
+                                // No shortcut for add(n, zero): it is a theorem,
+                                // not a definitional reduction of this recursion.
                                 if (fa.tag == .nat_succ) {
                                     // add(succ(k), n) → succ(add(k, n))
                                     const k = @as(u32, @intCast(fa.payload));
@@ -618,9 +614,10 @@ fn checkIsType(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!void {
 /// - Nat, zero, succ, add, mul : primitifs du fragment arithmétique.
 /// - δ-règles add : add(zero,n)→n et add(succ k,n)→succ(add k,n)
 ///   sont DÉFINITIONNELS (c'est la sémantique de add) — sains.
-/// - add(n,zero)→n : FIAT. C'est le théorème add_zero érigé en règle
-///   de calcul. « x+0=x » passe le kernel parce qu'on le lui a dit.
-///   La vraie mesure du kernel : add_comm via nat_ind.
+/// - add(n,zero)→n : NOT a computation rule. This theorem must be
+///   derived from nat_ind; it is deliberately absent from eval().
+/// - nat_ind: eliminator for Nat. Its typing rule and universe behavior
+///   remain part of the trusted kernel audit.
 /// - nat_ind : éliminateur de Nat, typage vérifié (indices De Bruijn
 ///   audités 2026-09-28). Confiance standard (approche no-Inductive).
 /// - add_zero_right : RETIRÉ (2026-09-29). Dérivable (delta + nat_ind).
