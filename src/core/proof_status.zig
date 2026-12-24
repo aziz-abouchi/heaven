@@ -18,11 +18,10 @@ pub fn statusFromLegacy(v: bool) Status {
     return if (v) .legacy_unclassified else .proposed;
 }
 
+/// True only when the theorem has a proof term accepted by the kernel.
+/// Axioms, external trust and canonical equality are not kernel proofs.
 pub fn isProved(s: Status) bool {
-    return switch (s) {
-        .kernel_certified, .axiom, .canonically_equivalent, .trusted => true,
-        .proposed, .solved, .legacy_unclassified => false,
-    };
+    return s == .kernel_certified;
 }
 
 pub fn displayLabel(s: Status) []const u8 {
@@ -45,6 +44,16 @@ test "isCertified only for kernel_certified" {
     try std.testing.expect(!isCertified(.canonically_equivalent));
     try std.testing.expect(!isCertified(.trusted));
     try std.testing.expect(!isCertified(.legacy_unclassified));
+}
+
+test "isProved means kernel proof, not axiom or trust" {
+    try std.testing.expect(isProved(.kernel_certified));
+    try std.testing.expect(!isProved(.proposed));
+    try std.testing.expect(!isProved(.solved));
+    try std.testing.expect(!isProved(.axiom));
+    try std.testing.expect(!isProved(.canonically_equivalent));
+    try std.testing.expect(!isProved(.trusted));
+    try std.testing.expect(!isProved(.legacy_unclassified));
 }
 
 test "statusFromLegacy true -> legacy_unclassified" {
