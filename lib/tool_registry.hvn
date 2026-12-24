@@ -68,6 +68,8 @@ registry_builtin _ =
   TLCons
     (Tool "echo" "Echoes text" 0 0 0)
     (TLCons
+      (Tool "heaven_prove" "Kernel tactics or semantic equality" 0 0 1)
+      (TLCons
       (Tool "time_now" "Unix timestamp seconds" 0 1 0)
       (TLCons
         (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0)
@@ -95,9 +97,7 @@ registry_builtin _ =
                               (Tool "mlcpd_equiv" "MLCPD structural equivalence" 0 0 1)
                               (TLCons
                                 (Tool "egraph_query" "Query EGraph saturation" 0 0 1)
-                                (TLCons
-                                  (Tool "heaven_prove" "Kernel tactics or semantic equality" 0 0 1)
-                                  TLNil)))))))))))))))
+                                TLNil))))))))))))))
 
 registry_count TLNil = 0
 registry_count (TLCons t rest) = (+ 1 (registry_count rest))
