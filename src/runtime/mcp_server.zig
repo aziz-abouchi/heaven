@@ -2,18 +2,8 @@
 // Expose les capacités du noyau Heaven via Model Context Protocol
 // Compatible avec Claude Desktop et tout client MCP
 //
-// Outils exposés:
-//   - heaven_eval: Évaluer une expression Heaven
-//   - heaven_derive: Dérivée symbolique
-//   - heaven_integrate: Intégrale symbolique
-//   - heaven_solve: Résolution d'équations
-//   - heaven_expand: Développement algébrique
-//   - heaven_simplify: Simplification vérifiée par construction
-//   - heaven_prove: Vérification de preuve
-//   - heaven_theorems: Liste des théorèmes
-//   - mlcpd_parse: Parser du code via MLCPD universal schema
-//   - mlcpd_to_heaven: Convertir AST MLCPD → Expr IR
-//   - egraph_query: Requêter l'EGraph saturé
+// Les noms, schémas et états exposables viennent de lib/tool_registry.hvn.
+// Le dispatch des implémentations reste propre à ce transport Zig.
 
 const std = @import("std");
 const mcp_label = @import("mcp_label.zig");
@@ -43,17 +33,10 @@ pub const JsonRpcRequest = struct {
     params: ?std.json.Value = null,
 };
 
-pub const McpTool = struct {
-    name: []const u8,
-    description: []const u8,
-    input_schema: []const u8, // JSON Schema string
-};
-
 pub const McpServer = struct {
     allocator: Allocator,
     heaven: ?*heaven_expr_mod.Heaven,
-    tools: []const McpTool,
-    /// Cache de la sérialisation JSON du registre 16 tools
+    /// Cache de la sérialisation JSON des outils exposables du registre (16 déclarés)
     /// (`lib/tool_registry.hvn`). Rempli au premier `tools/list`
     /// (700ms), réutilisé ensuite. Libéré dans `deinit`. Session 46.
     registry_json_cache: ?[]u8 = null,
@@ -62,7 +45,6 @@ pub const McpServer = struct {
         return .{
             .allocator = allocator,
             .heaven = null,
-            .tools = &mcp_tools,
         };
     }
 
@@ -229,7 +211,7 @@ pub const McpServer = struct {
         return try self.allocator.dupe(u8, body);
     }
 
-    /// Charge (ou récupère du cache) le JSON du registre 16 tools.
+    /// Charge (ou récupère du cache) le JSON exposable du registre.
     /// `heaven.eval("(TR.registry_to_json 0)")` retourne la string quotée
     /// `"{"tools":[...]}"` — on strippe les quotes externes. Les quotes
     /// internes sont bruts (pas échappés) et sont corrects pour JSON.
@@ -257,9 +239,41 @@ pub const McpServer = struct {
         return self.formatResponse(id, json);
     }
 
+    fn formatToolError(self: *McpServer, id: ?std.json.Value, message: []const u8) ![]const u8 {
+        const escaped = try escapeJson(self.allocator, message);
+        defer self.allocator.free(escaped);
+        const result = try std.fmt.allocPrint(
+            self.allocator,
+            "{{\"content\":[{{\"type\":\"text\",\"text\":\"{s}\"}}],\"isError\":true}}",
+            .{escaped},
+        );
+        defer self.allocator.free(result);
+        return self.formatResponse(id, result);
+    }
+
     fn callTool(self: *McpServer, id: ?std.json.Value, name: []const u8, args: ?std.json.Value) ![]const u8 {
         self.ensureHeaven();
         var h = self.heaven.?;
+
+        // Admission is decided by the Heaven registry, never by a second
+        // Zig allow-list. Restrict the identifier alphabet before embedding
+        // it in a Heaven expression to prevent expression injection.
+        if (!isSafeToolName(name)) {
+            return self.formatToolError(id, "invalid tool name");
+        }
+        const admission_expr = try std.fmt.allocPrint(self.allocator, "(TR.dispatchable_for \"{s}\")", .{name});
+        defer self.allocator.free(admission_expr);
+        const admission_raw = h.eval(admission_expr) catch {
+            return self.formatToolError(id, "tool registry unavailable");
+        };
+        defer self.allocator.free(admission_raw);
+        var admission = std.mem.trim(u8, admission_raw, " \t\r\n");
+        if (admission.len >= 2 and admission[0] == '"' and admission[admission.len - 1] == '"') {
+            admission = admission[1 .. admission.len - 1];
+        }
+        if (!std.mem.eql(u8, admission, "true")) {
+            return self.formatToolError(id, "tool is unknown or disabled");
+        }
 
         const result_text = blk: {
             // 5 tools Heaven (kind=0 dans le registre) : dispatch via
@@ -414,14 +428,26 @@ pub const McpServer = struct {
         const escaped = try escapeJson(self.allocator, result_text);
         defer self.allocator.free(escaped);
 
+        const is_error = std.mem.startsWith(u8, result_text, "error:") or
+                        std.mem.startsWith(u8, result_text, "{\"error\":");
         const content = try std.fmt.allocPrint(self.allocator,
-            \\{{"content":[{{"type":"text","text":"{s}"}}]}}
-        , .{escaped});
+            \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":{s}}}
+        , .{ escaped, if (is_error) "true" else "false" });
         defer self.allocator.free(content);
 
         return self.formatResponse(id, content);
     }
 };
+
+fn isSafeToolName(name: []const u8) bool {
+    if (name.len == 0) return false;
+    for (name) |c| {
+        if (!((c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_')) {
+            return false;
+        }
+    }
+    return true;
+}
 
 fn getArgString(args: ?std.json.Value, key: []const u8) ?[]const u8 {
     const a = args orelse return null;
@@ -504,54 +530,3 @@ fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
     return buf.toOwnedSlice(allocator);
 }
 
-// ═══════════════════════════════════════════════════════════
-// Tool Definitions
-// ═══════════════════════════════════════════════════════════
-
-const mcp_tools = [_]McpTool{
-    .{
-        .name = "heaven_eval",
-        .description = "Evaluate a Heaven expression (arithmetic, symbolic, function calls)",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\",\"description\":\"Heaven expression to evaluate\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_derive",
-        .description = "Compute symbolic derivative of an expression",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_integrate",
-        .description = "WARNING EXPERIMENTAL: currently returns incorrect formulas (e.g. x^2 -> x^2*x instead of x^3/3). Do NOT use for verification. See docs/spec/_integrate_bug.md.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_solve",
-        .description = "WARNING EXPERIMENTAL: returns incorrect results (e.g. x+1=0 -> 'tout x'). Do NOT use for verification. See docs/spec/_tool_audit_2026-11-09.md.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_simplify",
-        .description = "Simplify expression using verified rewrite rules and EGraph",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_theorems",
-        .description = "SUSPECT (audit 2026-11-09): returns the literal 'theorems' string, not the actual list. Do NOT use.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{}}",
-    },
-    .{
-        .name = "mlcpd_parse",
-        .description = "Parse code using MLCPD universal AST schema (supports C, C++, Go, Java, JS, Python, Ruby, Scala, TS, C#)",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"json\":{\"type\":\"string\",\"description\":\"MLCPD JSON data\"}},\"required\":[\"json\"]}",
-    },
-    .{
-        .name = "mlcpd_equiv",
-        .description = "Check structural equivalence of two MLCPD JSON files via EGraph canonization. Returns true if both normalize to the same canonical form.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"json1\":{\"type\":\"string\",\"description\":\"First MLCPD JSON\"},\"json2\":{\"type\":\"string\",\"description\":\"Second MLCPD JSON\"}},\"required\":[\"json1\",\"json2\"]}",
-    },
-    .{
-        .name = "heaven_prove",
-        .description = "Verify equality via two methods: (1) kernel: 'prove NAME by { tactics }' on registered theorems, using simplification/induction; (2) semantic: 'a == b' comparing evaluated results. See _heaven_prove_kernel_bug.md (fixed 2026-11-10).",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}",
-    },
-};
