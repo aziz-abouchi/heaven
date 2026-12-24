@@ -165,6 +165,7 @@ echo "[FORGE] TCC présent."
 # Le tarball officiel est mis en cache dans vendor/cache/ pour
 # éviter un re-téléchargement si vendor/qbe-<version>/ est supprimé.
 QBE_VERSION="1.3"
+QBE_SHA256="d587905d620dc5e1d2bfa7c2cc642b9b837aa89a3188c6e37b53d756cf66e320"
 QBE_DIR="$VENDOR_DIR/qbe-$QBE_VERSION"
 QBE_TARBALL_URL="https://c9x.me/compile/release/qbe-$QBE_VERSION.tar.xz"
 # Fallback mirror (c9x.me was unreachable 2026-11-16, Debian/Ubuntu carries
@@ -193,6 +194,14 @@ if [ ! -d "$QBE_DIR" ]; then
                 exit 1
             fi
         fi
+        # Integrity: reject a modified or substituted upstream archive.
+        actual_qbe_sha=$(hash256 "$QBE_TARBALL_CACHE")
+        if [ "$actual_qbe_sha" != "$QBE_SHA256" ]; then
+            echo "[FORGE] ERROR: QBE SHA256 mismatch (expected $QBE_SHA256, got $actual_qbe_sha)" >&2
+            rm -f "$QBE_TARBALL_CACHE"
+            exit 1
+        fi
+
         # Sanity: tarball must extract and contain qbe-<ver>/
         if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
             echo "[FORGE] ERROR: downloaded tarball does not contain qbe-$QBE_VERSION/"
