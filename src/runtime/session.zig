@@ -214,7 +214,7 @@ test "load_legacy_verified_false_maps_to_proposed" {
     try std.testing.expect(!proof_status.isProved(thm.status));
 }
 
-test "load_new_status_kernel_certified" {
+test "load_new_status_kernel_certified_is_downgraded_without_certificate" {
     try writeTestSessionFile(
         "{\n  \"axioms\": [],\n  \"theorems\": [\n    {\"name\": \"x\", \"statement\": \"s\", \"verified\": true, \"status\": \"kernel_certified\"}\n  ]\n}\n"
     );
@@ -225,8 +225,8 @@ test "load_new_status_kernel_certified" {
     var proofs = ProofEnv.init(alloc);
     try loadFrom(&proofs, alloc, TEST_SESSION_PATH);
     const thm = proofs.theorems.get("x") orelse return error.TestUnexpectedResult;
-    try std.testing.expectEqual(Status.kernel_certified, thm.status);
-    try std.testing.expect(proof_status.isProved(thm.status));
+    try std.testing.expectEqual(Status.legacy_unclassified, thm.status);
+    try std.testing.expect(!proof_status.isProved(thm.status));
 }
 
 test "load_unknown_status_falls_back_to_legacy_unclassified" {
