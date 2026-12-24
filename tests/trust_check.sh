@@ -85,7 +85,9 @@ for axiom in ('"Nat"', '"zero"', '"succ"', '"add"', '"mul"', '"nat_ind"', '"eq_r
         errors.append(f"Peano trust signature missing {axiom}")
 if "second_arg_nf" in peano or "if (sa.tag == .nat_zero)" in peano:
     errors.append("Peano add-right-zero shortcut must remain absent")
-if "No shortcut for add(n, zero)" not in peano:
+if "const second_nf = try eval(pool, arg_idx);" in peano:
+    errors.append("Peano mul-right-zero shortcut must remain absent")
+if "No shortcut for add(n, zero)" not in peano or "No shortcut for mul(n, zero)" not in peano:
     errors.append("Peano add-right-zero non-computation invariant is undocumented")
 
 kernel_tests = (
@@ -122,7 +124,7 @@ if "if (term.payload >= pool.symbols.items.len) return false;" not in peano:
     errors.append("kernel verifier must validate reference symbol IDs")
 if "try checkIsType(pool, ctx, expected_type);" not in peano:
     errors.append("kernel checker must reject ill-formed expected types")
-if "mkAddZeroRightProof" not in peano or 'test "add(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano:
+if "mkAddZeroRightProof" not in peano or 'test "add(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano or "mkMulZeroRightProof" not in peano or 'test "mul(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano:
     errors.append("add right-zero must be derived and tested as a proof term")
 
 if "zig build -Dnetwork=false test" not in ci:
