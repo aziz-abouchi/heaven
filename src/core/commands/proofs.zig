@@ -41,15 +41,15 @@ fn proofResult(cmds: anytype, target: []const u8, ok: bool, method: []const u8) 
     const label = proof_status.displayLabel(thm.status);
     var buf: [192]u8 = undefined;
     const msg = switch (thm.status) {
-        .kernel_certified => try std.fmt.bufPrint(&buf, "✓ [{s}] {s} proved by kernel ({s})", .{ target, label, method }),
-        .canonically_equivalent => try std.fmt.bufPrint(&buf, "✓ [{s}] {s} canonical equivalence only; not kernel-certified ({s})", .{ target, label, method }),
-        .solved => try std.fmt.bufPrint(&buf, "✓ [{s}] {s} calculation completed; not kernel-certified ({s})", .{ target, label, method }),
+        .kernel_certified => try std.fmt.bufPrint(&buf, "✓ [{s}] {s} kernel-certified via {s}", .{ target, label, method }),
+        .canonically_equivalent => try std.fmt.bufPrint(&buf, "✓ [{s}] {s} canonical equivalence via {s} (not kernel-certified)", .{ target, label, method }),
+        .solved => try std.fmt.bufPrint(&buf, "✓ [{s}] {s} calculation completed via {s} (not kernel-certified)", .{ target, label, method }),
         .axiom => try std.fmt.bufPrint(&buf, "⚠ [{s}] {s} is an assumption, not a proof", .{ target, label }),
         .trusted => try std.fmt.bufPrint(&buf, "⚠ [{s}] {s} relies on external trust, not a kernel proof", .{ target, label }),
         .proposed, .legacy_unclassified => if (ok)
             try std.fmt.bufPrint(&buf, "⚠ [{s}] result accepted operationally but not certified ({s})", .{ target, method })
         else
-            try std.fmt.bufPrint(&buf, "✗ [{s}] proof failed ({s})", .{ target, method }),
+            try std.fmt.bufPrint(&buf, "✗ [{s}] proof failed via {s}", .{ target, method }),
     };
     return try cmds.allocator.dupe(u8, msg);
 }
