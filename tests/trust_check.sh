@@ -118,6 +118,12 @@ if "symbol_id: u32" not in peano or "name_hash: u64" in peano[peano.find("pub co
     errors.append("axiom identity must use exact interned symbol IDs, not hashes")
 if 'test "axiom identities use exact interned names, not hashes"' not in peano:
     errors.append("kernel must test exact symbol identity")
+if "if (term.payload >= pool.symbols.items.len) return false;" not in peano:
+    errors.append("kernel verifier must validate reference symbol IDs")
+if "try checkIsType(pool, ctx, expected_type);" not in peano:
+    errors.append("kernel checker must reject ill-formed expected types")
+if "mkAddZeroRightProof" not in peano or 'test "add(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano:
+    errors.append("add right-zero must be derived and tested as a proof term")
 
 if "zig build -Dnetwork=false test" not in ci:
     errors.append("CI does not run the Zig unit-test step")
