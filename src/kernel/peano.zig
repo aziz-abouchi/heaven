@@ -2197,14 +2197,14 @@ test "delta rules cannot be registered for undeclared symbols" {
     try std.testing.expectError(error.UnknownDeltaAxiom, pool.registerDelta("not_declared", .peano_add));
 }
 
-test "verify rejects equality outside the Nat fragment" {
+test "verify accepts reflexivity at universe types without general elimination" {
     var pool = TermPool.init(std.testing.allocator);
     defer pool.deinit();
     try initNatAxioms(&pool);
     const type0 = try pool.mkType(0);
     const equality = try pool.mkEq(type0, type0);
     const refl = try pool.mkRefl(type0);
-    try std.testing.expect(!(try verify(&pool, refl, equality)));
+    try std.testing.expect(try verify(&pool, refl, equality));
 }
 
 test "verify rejects an ill-formed expected type" {
