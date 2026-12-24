@@ -82,40 +82,10 @@ fn intToPeano(pool: *TermPool, v: i64) anyerror!u32 {
     return term;
 }
 
-/// Déclare tous les symboles libres d'une expression comme axiomes
-/// `name : Nat` dans le pool kernel. Requis par infer (l.436) : une
-/// ref non déclarée → InvalidAxiom → verify échoue. Idempotent.
-/// Version pragmatique : tout symbole libre est un Nat (cohérent
-/// avec l'arithmétique du langage) — à raffiner quand le pont
-/// connaîtra les types Heaven.
-pub fn declareFreeSymbols(store: *const Store, pool: *TermPool, id: Id) !void {
-    const node = store.get(id);
-    switch (node.tag) {
-        .sym => {
-            const name = store.interner.resolve(node.payload);
-            const hash = std.hash.Wyhash.hash(0, name);
-            if (pool.lookupAxiom(hash) == null) {
-                const nat_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "Nat"));
-                _ = try pool.declareAxiom(name, nat_ref);
-            }
-        },
-        .apply => {
-            const args = node.span_a.slice(store.pool.items);
-            const args_slice: []const Id = if (args.len > 0 and args[0] == node.payload)
-                args[1..]
-            else
-                args;
-            for (args_slice) |arg| try declareFreeSymbols(store, pool, arg);
-        },
-        .lit => {},
-        else => {},
-    }
-}
-
 // ═══ Test : le pont en isolation ═══
 const testing = std.testing;
 
-test "exprToTerm — x + 0 → add(x, zero), verify refl" {
+test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const allocator = testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
@@ -135,9 +105,10 @@ test "exprToTerm — x + 0 → add(x, zero), verify refl" {
     const expected = try pool.mkApp(try pool.mkApp(add_ref, x_ref), try pool.mkZero());
     try testing.expectEqual(expected, term);
 
-    // Preuve complète : Eq(add(x,zero), x) par refl — passe par
-    // la δ-règle add(n, zero) → n dans la conversion
+    // The bridge must not invent an axiom x : Nat. An undeclared
+    // reference is rejected by the kernel, even when the equation looks
+    // arithmetically plausible.
     const eq_type = try pool.mkEq(term, x_ref);
     const refl = try pool.mkRefl(x_ref);
-    try testing.expect(try peano.verify(&pool, refl, eq_type));
+    try testing.expect(!(try peano.verify(&pool, refl, eq_type)));
 }
