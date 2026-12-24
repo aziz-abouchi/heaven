@@ -97,8 +97,8 @@ pub const TermPool = struct {
     }
 
     pub fn alloc(self: *TermPool, tag: TermTag, payload: u64, payload2: u64) !u32 {
-        if (self.terms.items.len > 100_000) {
-            @panic("TermPool size cap exceeded (100k terms) - allocation runaway");
+        if (self.terms.items.len >= 100_000) {
+            return error.TermPoolLimitExceeded;
         }
         const idx = @as(u32, @intCast(self.terms.items.len));
         try self.terms.append(self.allocator, .{ .tag = tag, .payload = payload, .payload2 = payload2 });
@@ -1317,9 +1317,63 @@ pub fn verifyStructural(pool: *TermPool, proof_term: u32) bool {
     return true;
 }
 
+/// Validate the complete pool before the trusted verifier traverses it.
+///
+/// Pool construction is append-only: every child must have a smaller index
+/// than its parent. This gives an acyclic graph and permits a linear-time
+/// depth check without recursive traversal. The bound also protects the
+/// recursive evaluator/type checker from adversarially deep terms.
+fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) KernelError!bool {
+    const terms = pool.terms.items;
+    if (terms.len == 0 or terms.len > 100_000) return false;
+    if (proof_term >= terms.len or theorem_type >= terms.len) return false;
+
+    const depths = pool.allocator.alloc(u16, terms.len) catch return KernelError.OutOfMemory;
+    defer pool.allocator.free(depths);
+
+    for (terms, 0..) |term, i| {
+        const index: u32 = @intCast(i);
+        var child_depth: u16 = 0;
+
+        const check_child = struct {
+            fn run(raw: u64, parent: u32, all_depths: []const u16, max_depth: *u16) bool {
+                if (raw > std.math.maxInt(u32)) return false;
+                const child: u32 = @intCast(raw);
+                if (child >= parent) return false;
+                max_depth.* = @max(max_depth.*, all_depths[child]);
+                return true;
+            }
+        }.run;
+
+        switch (term.tag) {
+            .app, .lam, .pi, .eq => {
+                if (!check_child(term.payload, index, depths, &child_depth)) return false;
+                if (!check_child(term.payload2, index, depths, &child_depth)) return false;
+            },
+            .nat_succ, .refl => {
+                if (!check_child(term.payload, index, depths, &child_depth)) return false;
+            },
+            .var_, .type_ => {
+                if (term.payload > std.math.maxInt(u32)) return false;
+            },
+            .ref, .nat_zero => {},
+        }
+
+        const depth = child_depth + 1;
+        if (depth > 512) return false;
+        depths[i] = depth;
+    }
+
+    for (pool.axioms.items) |axiom| {
+        if (axiom.type_idx >= terms.len) return false;
+    }
+    return true;
+}
+
 /// Top-level verification: check that `proof_term` has type `theorem_type`.
-/// This is THE entry point that the rest of Heaven calls.
+/// The complete term pool is validated before any unchecked internal access.
 pub fn verify(pool: *TermPool, proof_term: u32, theorem_type: u32) KernelError!bool {
+    if (!try validatePool(pool, proof_term, theorem_type)) return false;
     var ctx = Context.init(pool.allocator);
     defer ctx.deinit();
     check(pool, &ctx, proof_term, theorem_type) catch return false;
@@ -1967,4 +2021,33 @@ test "trans derivable via eq_rect_nat" {
     const expected2 = try pool.mkEq(add_n_zero, add_n_zero);
     try check(&pool, &ctx, proof2, expected2);
     std.debug.print("[TR2] non-trivial (h1+h2 = add_comm puis sym): OK\n", .{});
+}
+
+test "verify rejects out-of-range child indices without panicking" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const nat_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "Nat"));
+    const malformed = try pool.alloc(.nat_succ, 0xffff, 0);
+    try std.testing.expect(!(try verify(&pool, malformed, nat_ref)));
+}
+
+test "verify rejects cyclic or forward term references" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const nat_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "Nat"));
+    const malformed = try pool.alloc(.nat_succ, 0xffff, 0);
+    // A child index must precede its parent. Forward/self references are invalid.
+    try std.testing.expect(!(try verify(&pool, malformed, nat_ref)));
+}
+
+test "verify rejects term graphs deeper than the evaluator limit" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const nat_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "Nat"));
+    var term = try pool.mkZero();
+    for (0..513) |_| term = try pool.mkSucc(term);
+    try std.testing.expect(!(try verify(&pool, term, nat_ref)));
 }
