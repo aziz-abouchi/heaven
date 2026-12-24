@@ -129,6 +129,13 @@ registry_find_by_name name =
 
 registry_has name = (R.result_is_ok (registry_find_by_name name))
 
+-- Public admission predicate consumed by the Zig MCP transport.
+-- Unknown names and declared-but-disabled tools are not callable.
+dispatchable_for name =
+  if registry_has name then
+    if lifecycle_for name == "disabled" then false else true
+  else false
+
 -- ── Sérialisation JSON (Session 46, pour MCP tools/list) ──
 -- Le registre est la source de vérité. Cette section produit
 -- {"tools":[{...},...]} consommable directement par un serveur MCP.
