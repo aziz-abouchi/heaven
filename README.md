@@ -44,9 +44,9 @@ lorsqu'elles ne sont pas déjà présentes.
 Le dépôt fournit [`examples/fib.hvn`](examples/fib.hvn) :
 
 ```heaven
-fn fib(n) = (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2))))
+fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
 
-(fib 25)
+fib 25
 ```
 
 Exécuter le programme avec les deux moteurs disponibles :
@@ -168,6 +168,27 @@ les fixtures et le script `tests/diff/run.sh`.
   historiques à relire avec leur date.
 - [Spécifications](docs/spec/) : contrats et limites par sous-système.
 - [Exemples](examples/) : petits programmes et parcours reproductibles.
+
+## Priorités de conception : infix, Green & Fast
+
+La syntaxe de surface Heaven est **infixe par défaut** : les opérateurs
+s'écrivent entre leurs opérandes et la précédence doit rendre les expressions
+mathématiques lisibles. Les appels de fonctions restent sous la forme
+fonctionnelle concise (`f x` ou `f (x + 1)`). Les formes préfixées et S-expr
+restent utiles pour les représentations internes, l'interopérabilité et
+certains outils, mais elles ne définissent pas le style recommandé pour le
+code Heaven écrit par les utilisateurs.
+
+**Green & Fast** est le second axe transversal : réduire les allocations,
+copies, dépendances et travaux inutiles ; viser des compilations courtes,
+des binaires sobres et une exécution efficace. Ces objectifs sont des critères
+d'arbitrage et de mesure, pas des performances garanties par simple déclaration.
+Les optimisations doivent préserver la sémantique et être justifiées par des
+mesures reproductibles.
+
+La spécification de ces priorités et leurs garde-fous est dans
+[`docs/spec/_style_infix.md`](docs/spec/_style_infix.md) et
+[`docs/spec/_green_fast.md`](docs/spec/_green_fast.md).
 
 ## Direction du projet
 
