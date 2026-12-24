@@ -624,7 +624,10 @@ fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
             const lhs_sort = try infer(pool, ctx, lhs_type);
             const lhs_sort_nf = eval(pool, lhs_sort) catch return KernelError.NotAType;
             if (pool.get(lhs_sort_nf).tag != .type_) return KernelError.NotAType;
-            return lhs_sort;
+            // Eq A x y : A's universe. `lhs_type` is Type(i), while
+            // `lhs_sort` is Type(i+1); returning the latter is an off-by-one
+            // universe error that makes every Nat equality ill-typed.
+            return lhs_type;
         },
 
         .refl => {
