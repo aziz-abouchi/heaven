@@ -1319,3 +1319,25 @@ Les pistes π-calcul/MPST et Cubical HoTT constituent des horizons de recherche.
 - **π-calcul (canaux mobiles)** : à partir de MPST. Support actuel : runtime acteurs (`mpst.zig`, 31 tests déclarés) ; vérification de conformité dans `elab.zig` non raccordée. Aucun composant π-calcul dans `src/`.
 - **Cubical HoTT** : conditions cumulatives (soundness, CIC consolidé, `Path` natif avec sémantique effective). Façade existante `lib/hott/path.hvn` = rank-1 symbolique, ne compte pas comme prérequis.
 
+
+
+## MCP — fiabilisation du registre (décembre 2026)
+
+- [x] Définir les états stable / experimental / disabled dans la
+  source de vérité Heaven.
+- [x] Filtrer les outils désactivés de tools/list.
+- [x] Refuser les outils désactivés et inconnus avant le dispatch Zig.
+- [x] Exposer lifecycle, dispatchabilité et validation dans _meta
+  namespacé ; conserver les annotations MCP standard pour leurs seuls
+  hints normatifs.
+- [x] Signaler les erreurs d'outil via isError: true et tester la
+  continuité du serveur après un refus.
+- [ ] Valider exhaustivement chaque inputSchema contre le parseur réel.
+- [ ] Couvrir les chemins succès/arguments invalides/échec de chacun des
+  outils exposés.
+- [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée
+  et testée contre le registre.
+
+La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé.
+Le booléen validated décrit l'existence d'un test MCP bloquant, pas une
+preuve de correction générale.
