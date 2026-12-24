@@ -225,7 +225,7 @@ tiers :
   données hostiles ;
 - verify rejette désormais les graphes de termes de profondeur supérieure à
   512, les références enfants qui ne pointent pas vers un nœud antérieur et
-  les niveaux d'univers supérieurs à 1024.
+  les termes `Type(u)` dont le successeur de niveau dépasserait 1024.
   Les opérations directes de réduction, substitution et conversion doivent
   encore recevoir des budgets de fuel et des limites cohérentes ;
 - les erreurs de validation doivent rester des rejets contrôlés, jamais des
