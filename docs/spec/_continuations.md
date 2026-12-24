@@ -1,7 +1,7 @@
 # Continuations — conception
 
 **Date** : 2026-09-29
-**Statut** : analyse + décision. Aucune implémentation.
+**Statut** : prototype partiel livré ; intégration complète à l'évaluateur et préemption effective non démontrées. Voir [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) pour la cible et les critères d'acceptation.
 **But** : débloquer `handle-rec` et le scheduler préemptif (C3).
 
 ## Constat
@@ -263,9 +263,7 @@ Modifications dans `src/core/engine_expr.zig` :
 **Non-régression** : 4/4 + 13/13 + **3/3** (scheduler) + 18/18
 = **38/38**.
 
-**Bénéfice** : un seul mécanisme de suspension dans tout le noyau.
-`_continuations.md` Option B (delimited continuations style OCaml 5)
-est maintenant **opérationnel pour handle_rec et le scheduler**.
+**Portée réelle** : `pending_capture` unifie les signaux de suspension de `handle_rec` et du scheduler coopératif. Cela ne prouve pas encore une capture/reprise exacte de toute la pile de l'évaluateur ni une préemption CPU-bound sans yield. Voir la spécification runtime liée en tête du document.
 
 **Suite** : 3a-3c (magics @capture/@throw, débloque préemptif C3).
 
