@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Fail-closed guardrails for the repository's GitHub Actions workflow."""
+from pathlib import Path
+import re
+import sys
+
+path = Path(".github/workflows/ci.yml")
+text = path.read_text(encoding="utf-8")
+errors: list[str] = []
+
+if not re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\s*$", text):
+    errors.append("workflow must grant only explicit contents: read by default")
+if re.search(r"(?m)^\s+(?:contents|actions|checks|deployments|packages|pull-requests):\s*write\s*$", text):
+    errors.append("workflow grants a write permission")
+if "pull_request_target:" in text:
+    errors.append("pull_request_target is forbidden for workflows that execute PR code")
+if not re.search(r"(?m)^concurrency:\s*\n(?:.*\n){0,3}\s+cancel-in-progress:\s*true\s*$", text):
+    errors.append("workflow must cancel superseded runs")
+jobs = re.findall(r"(?ms)^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text)
+if not jobs:
+    errors.append("no jobs found")
+for name, body in jobs:
+    if not re.search(r"(?m)^    timeout-minutes:\s*[1-9][0-9]*\s*$", body):
+        errors.append(f"job {name} has no bounded timeout")
+
+if errors:
+    for error in errors:
+        print(f"SECURITY POLICY FAIL: {error}", file=sys.stderr)
+    raise SystemExit(1)
+print("CI security policy OK")
