@@ -194,20 +194,18 @@ if [ ! -d "$QBE_DIR" ]; then
                 exit 1
             fi
         fi
-        # Integrity: reject a modified or substituted upstream archive.
-        actual_qbe_sha=$(hash256 "$QBE_TARBALL_CACHE")
-        if [ "$actual_qbe_sha" != "$QBE_SHA256" ]; then
-            echo "[FORGE] ERROR: QBE SHA256 mismatch (expected $QBE_SHA256, got $actual_qbe_sha)" >&2
-            rm -f "$QBE_TARBALL_CACHE"
-            exit 1
-        fi
-
-        # Sanity: tarball must extract and contain qbe-<ver>/
-        if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
-            echo "[FORGE] ERROR: downloaded tarball does not contain qbe-$QBE_VERSION/"
-            rm -f "$QBE_TARBALL_CACHE"
-            exit 1
-        fi
+    fi
+    # Verify both freshly downloaded and pre-existing cached archives.
+    actual_qbe_sha=$(hash256 "$QBE_TARBALL_CACHE")
+    if [ "$actual_qbe_sha" != "$QBE_SHA256" ]; then
+        echo "[FORGE] ERROR: QBE SHA256 mismatch (expected $QBE_SHA256, got $actual_qbe_sha)" >&2
+        rm -f "$QBE_TARBALL_CACHE"
+        exit 1
+    fi
+    if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
+        echo "[FORGE] ERROR: QBE archive has unexpected contents"
+        rm -f "$QBE_TARBALL_CACHE"
+        exit 1
     fi
     # Verifier que c'est bien un tarball (et pas une page d'erreur).
     if ! file "$QBE_TARBALL_CACHE" | grep -q "XZ compressed"; then
