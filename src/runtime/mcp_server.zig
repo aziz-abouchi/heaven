@@ -403,9 +403,13 @@ pub const McpServer = struct {
                             if (he.eval(rhs_str)) |rhs_val| {
                                 defer self.allocator.free(rhs_val);
                                 const eq = std.mem.eql(u8, lhs_val, rhs_val);
+                                const lhs_json = try escapeJson(self.allocator, lhs_val);
+                                defer self.allocator.free(lhs_json);
+                                const rhs_json = try escapeJson(self.allocator, rhs_val);
+                                defer self.allocator.free(rhs_json);
                                 break :blk try std.fmt.allocPrint(self.allocator,
-                                    "{{\"proved\":{s},\"method\":\"semantic\",\"lhs\":\"{s}\",\"rhs\":\"{s}\"}}",
-                                    .{ if (eq) "true" else "false", lhs_val, rhs_val });
+                                    "{{\"proved\":false,\"accepted\":{s},\"method\":\"semantic\",\"certified\":false,\"certificate\":null,\"lhs\":\"{s}\",\"rhs\":\"{s}\"}}",
+                                    .{ if (eq) "true" else "false", lhs_json, rhs_json });
                             } else |_| {}
                         } else |_| {}
                     }
