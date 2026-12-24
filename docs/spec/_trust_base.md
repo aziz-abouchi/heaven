@@ -40,8 +40,9 @@ par conversion.
 
 Le langage de termes comprend notamment variables De Bruijn, application,
 lambda, produit dépendant, univers, références, naturels Peano, égalité et
-réflexivité. L'égalité et son élimination sont actuellement restreintes au
-fragment Nat ; les égalités sur des types arbitraires sont rejetées. `check`
+réflexivité. La formation de `Eq A x y` et `refl` est universe-polymorphe ; l'élimination
+par `eq_rect_nat` reste actuellement restreinte au fragment `Nat`. Il ne
+s'agit pas d'un éliminateur général pour tous les types. `check`
 vérifie aussi que le type attendu est lui-même bien formé. Ce n'est pas un CIC
 complet, ni un noyau HoTT cubique.
 
