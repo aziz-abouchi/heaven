@@ -91,7 +91,7 @@ fn loadFrom(proofs: *ProofEnv, allocator: Allocator, path: []const u8) !void {
         } else if (in_theorems) {
             const status: Status = blk: {
                 if (extractField(trimmed, "status")) |raw| {
-                    break :blk parseStatus(raw) orelse .legacy_unclassified;
+                    break :blk proof_status.statusFromSession(parseStatus(raw) orelse .legacy_unclassified);
                 }
                 if (std.mem.indexOf(u8, trimmed, "\"verified\": true") != null) {
                     break :blk .legacy_unclassified;
@@ -165,8 +165,23 @@ test "save_load_roundtrip_theorem" {
     try loadFrom(&proofs2, alloc, TEST_SESSION_PATH);
 
     const thm = proofs2.theorems.get("t1") orelse return error.TestUnexpectedResult;
-    try std.testing.expectEqual(Status.kernel_certified, thm.status);
-    try std.testing.expect(proof_status.isProved(thm.status));
+    try std.testing.expectEqual(Status.legacy_unclassified, thm.status);
+    try std.testing.expect(!proof_status.isProved(thm.status));
+}
+
+test "session cannot restore kernel_certified without a certificate" {
+    try writeTestSessionFile(
+        "{\n  \"axioms\": [],\n  \"theorems\": [\n    {\"name\": \"forged\", \"statement\": \"0 = 1\", \"status\": \"kernel_certified\", \"verified\": true}\n  ]\n}\n"
+    );
+    defer cleanupTestSession();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+    var proofs = ProofEnv.init(alloc);
+    try loadFrom(&proofs, alloc, TEST_SESSION_PATH);
+    const thm = proofs.theorems.get("forged") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(Status.legacy_unclassified, thm.status);
+    try std.testing.expect(!proof_status.isProved(thm.status));
 }
 
 test "load_legacy_verified_true_maps_to_legacy_unclassified" {
