@@ -3249,7 +3249,7 @@ const id = try self.qualifyCtorPattern(parsed);
         if (proved) {
             return std.fmt.allocPrint(
                 self.allocator,
-                "✓ [{s}] '{s}' proved via skill\n{s}",
+                "✓ [{s}] '{s}' tactics completed via skill (not kernel-certified)\n{s}",
                 .{ name, thm_name, report },
             );
         }
@@ -5523,7 +5523,8 @@ test "module v0 — theorem aliasé sous M.name" {
 
     const proof_res = try heaven.eval("prove M.t_mod by { simplify }");
     defer allocator.free(proof_res);
-    try std.testing.expect(std.mem.indexOf(u8, proof_res, "proved") != null);
+    try std.testing.expect(std.mem.indexOf(u8, proof_res, "tactics completed") != null);
+    try std.testing.expect(std.mem.indexOf(u8, proof_res, "not kernel-certified") != null);
 }
 
 test "module v0 — sans module, pas d'alias" {
