@@ -105,6 +105,10 @@ Le type unique est src/core/proof_status.zig :
 Invariants :
 
 - seul kernel_certified donne [PROVED] ;
+- depuis la fermeture de verifyByInduction, aucun chemin public de preuve ne
+  produit actuellement un nouveau kernel_certified ; le noyau Peano reste
+  appelable et testable directement, mais son résultat n'est pas encore lié
+  de bout en bout à un théorème .hvn ;
 - isCertified et isProved sont vrais uniquement pour kernel_certified ;
 - un axiome n'est pas une preuve ;
 - une équivalence canonique n'est pas une certification indépendante ;
