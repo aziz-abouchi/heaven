@@ -52,6 +52,11 @@
 - [Chapitre 30 — Conclusion : un langage qui tend](30-conclusion.md)
 - [Chapitre 31 — SICP, quarante ans plus tard](31-sicp.md)
 
+## Guides et parcours de recherche
+
+- [Guide comparatif des lignées](../../LEARNING_GUIDE.md) — Haskell, Erlang/OTP, Idris 2, Lys, Rattle/AnTT et Cubical Agda.
+- [Chapitre cible 37 — HoTT et Cubical Agda](37-hott-cubical-agda.md) — manuscrit de travail, non compté dans les chapitres publiés de cette bêta.
+
 ## Annexes
 
 - [Outline du livre v2](OUTLINE.md)
