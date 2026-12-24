@@ -103,6 +103,7 @@ pub const TermPool = struct {
     /// are rejected rather than silently shadowing the previous type.
     pub fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
         if (type_idx >= self.terms.items.len) return error.InvalidAxiomType;
+        if (!try validatePool(self, type_idx, type_idx)) return error.InvalidAxiomType;
         var ctx = Context.init(self.allocator);
         defer ctx.deinit();
         checkIsType(self, &ctx, type_idx) catch return error.InvalidAxiomType;
