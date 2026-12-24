@@ -136,10 +136,10 @@ Removed `verified: bool` from all core and runtime structs (`Theorem` in
 `status: Status` is now the single source of truth across the entire codebase
 (`0` remaining `.verified` / `verified:` references in `src/`).
 
-- Added `proof_status.isProved(status)` helper and unit tests.
-- `session.zig`: derives `"verified"` on JSON save via `isProved(thm.status)` for
-  backward compatibility and migrates legacy `"verified": true` to
-  `legacy_unclassified` on load.
+- `isCertified` and `isProved` are strict: only `kernel_certified` returns true.
+- `session.zig` retains `verified` as a compatibility projection, now true only
+  for `kernel_certified`; legacy `verified:true` without a status migrates to
+  `legacy_unclassified`.
 - `wasm_entry.zig`: `heavenTheorems` updated to use `displayLabel(e.status)`.
 - Verified: `zig build test`, `doctest.py --check` (151/151), `false_theorems.sh`,
   and `mcp_soundness.sh` all green.
