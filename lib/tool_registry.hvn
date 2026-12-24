@@ -35,7 +35,36 @@ schema_for "mlcpd_parse" = "{\"type\":\"object\",\"properties\":{\"json\":{\"typ
 schema_for "mlcpd_equiv" = "{\"type\":\"object\",\"properties\":{\"json1\":{\"type\":\"string\"},\"json2\":{\"type\":\"string\"}},\"required\":[\"json1\",\"json2\"]}"
 schema_for "egraph_query" = "{\"type\":\"object\",\"properties\":{\"expr\":{\"type\":\"string\"}},\"required\":[\"expr\"]}"
 schema_for "heaven_prove" = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}"
-schema_for _ = "{\"type\":\"object\"}"
+schema_for _ = "{\\"type\\":\\"object\\"}"
+
+-- Lifecycle is distinct from declaration, dispatchability and validation.
+-- "stable" is a maintainer maturity label, not a proof of correctness.
+-- "experimental" tools remain callable but must be treated as provisional.
+-- "disabled" tools are declared for traceability but are neither listed nor callable.
+lifecycle_for "heaven_integrate" = "experimental"
+lifecycle_for "heaven_solve" = "experimental"
+lifecycle_for "heaven_prove" = "experimental"
+lifecycle_for "mlcpd_parse" = "experimental"
+lifecycle_for "mlcpd_equiv" = "experimental"
+lifecycle_for "heaven_expand" = "disabled"
+lifecycle_for "egraph_query" = "disabled"
+lifecycle_for _ = "stable"
+
+tool_dispatchable (Tool n d p e k) =
+  if lifecycle_for n == "disabled" then false else true
+
+-- Validation means a blocking MCP end-to-end discriminator exists.
+-- This is intentionally narrower than "stable" or "dispatchable".
+validated_for "echo" = true
+validated_for "time_now" = true
+validated_for "time_ms" = true
+validated_for "fs_read" = true
+validated_for "count_chars" = true
+validated_for "heaven_prove" = true
+validated_for _ = false
+
+bool_json true = "true"
+bool_json false = "false"
 
 -- 16 tools = 5 heaven + 11 native.
 -- Convention : perms (0 = pure, 1 = read, 5 = exec), effect (0 = pure,
@@ -113,17 +142,29 @@ tool_to_json (Tool n d p e k) =
   "{" + qstr "name" + ":" + qstr n + "," +
         qstr "description" + ":" + qstr d + "," +
         qstr "kind" + ":" + n2s k + "," +
-        qstr "inputSchema" + ":" + (schema_for n) +
-  "}"
+        qstr "inputSchema" + ":" + (schema_for n) + "," +
+        qstr "_meta" + ":{"
+          + qstr "io.heaven/tool-lifecycle" + ":{"
+          + qstr "lifecycle" + ":" + qstr (lifecycle_for n) + ","
+          + qstr "dispatchable" + ":" + (bool_json (tool_dispatchable (Tool n d p e k))) + ","
+          + qstr "validated" + ":" + (bool_json (validated_for n))
+          + "}}}"
 
-is_empty_list TLNil = true
-is_empty_list _ = false
+tool_is_exposed (Tool n d p e k) =
+  if lifecycle_for n == "disabled" then false else true
+
+has_exposed TLNil = false
+has_exposed (TLCons t rest) =
+  if tool_is_exposed t then true else has_exposed rest
 
 tool_list_json TLNil = ""
 tool_list_json (TLCons t rest) =
-  (tool_to_json t) +
-  (if (is_empty_list rest) then "" else ",") +
-  (tool_list_json rest)
+  if tool_is_exposed t then
+    (tool_to_json t) +
+    (if (has_exposed rest) then "," else "") +
+    (tool_list_json rest)
+  else
+    tool_list_json rest
 
 -- Point d'entrée : "{"tools":[tool0,...,tool15]}"
 registry_to_json _ = "{" + qstr "tools" + ":[" + (tool_list_json (registry_builtin 0)) + "]}"
