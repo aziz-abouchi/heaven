@@ -17,6 +17,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Conventions et style
 
+- `_green_fast.md` — principes Green & Fast : coûts mesurables, sobriété mémoire/CPU et garde-fous de performance.
 - `_style_infix.md` — politique infixe par défaut (opérateurs,
   branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
 - `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison

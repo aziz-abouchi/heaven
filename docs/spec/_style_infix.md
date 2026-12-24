@@ -5,8 +5,11 @@
 
 ## Regle
 
-Dans tout code Heaven nouveau (specs, book, stdlib, core,
-roadmap), **l'infixe est la forme par defaut**.
+Dans tout code Heaven nouveau destiné à être lu ou écrit comme code source
+(specs, livres, exemples, stdlib et programmes), **l'infixe est la forme par
+défaut**. Les formes préfixées historiques restent acceptées lorsqu'elles
+sont nécessaires à la compatibilité ; elles ne doivent pas être recopiées
+comme style recommandé.
 
 ## Formes infixes preferes
 
@@ -65,12 +68,19 @@ Forme valide :
 
     find n = if (n == 0) then (R.Ok 1) else (R.Err "no")
 
-## Application immediate
+## Application et migration
 
-- **Book chapitres 19-23** : a reviser (utiliser infixe partout).
-- **Specs recentes** : a reviser.
-- **Core/stdlib** : garder prefixe (compat, tests existants).
-- **Nouveau code** : infixe.
+- **Nouveau code, exemples, documentation et bibliothèques** : infixe.
+- **Code historique** : migration progressive, avec tests de non-régression.
+- **Core IR, AST, S-expr et formats d'échange** : leur structure interne
+  peut rester arborescente/préfixée ; cela ne dicte pas la syntaxe de surface.
+- **Outils de diagnostic et dumps canoniques** : conserver le format explicite
+  choisi par leur contrat, sans le présenter comme style source recommandé.
+
+La priorité infixe ne justifie pas de contourner le parseur réel ni d'introduire
+une seconde grammaire ad hoc. Toute extension de syntaxe doit définir sa
+précédence, son associativité, ses interactions avec l'application et ses
+rejets ambigus, puis ajouter des tests positifs et négatifs.
 
 ## Reference
 
