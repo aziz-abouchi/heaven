@@ -1,5 +1,14 @@
 name: CI
 
+# CI jobs execute repository-controlled code. Never grant write access to
+# repository contents, packages, deployments, or pull requests by default.
+permissions:
+  contents: read
+
+concurrency:
+  group: heaven-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -14,6 +23,7 @@ env:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -113,6 +123,7 @@ jobs:
         run: python3 scripts/status_gen.py --check
   vfs-manifest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
