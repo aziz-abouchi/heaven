@@ -666,10 +666,10 @@ pub fn initNatAxioms(pool: *TermPool) !void {
     const nat_to_nat_to_nat = try pool.mkPi(nat_ref, try pool.mkPi(nat_ref, nat_ref));
     _ = try pool.declareAxiom("add", nat_to_nat_to_nat);
     try pool.registerDelta("add", .peano_add);
-    try pool.registerDelta("mul", .peano_mul);
 
     // mul : Nat → Nat → Nat
     _ = try pool.declareAxiom("mul", nat_to_nat_to_nat);
+    try pool.registerDelta("mul", .peano_mul);
 
     // ═══ nat_ind : Π(P:Nat→Type). P(zero) → (Πk:Nat. P(k)→P(succ k)) → Πn:Nat. P(n) ═══
     // De Bruijn levels (0 = innermost binder):
@@ -744,7 +744,7 @@ pub fn initNatAxioms(pool: *TermPool) !void {
 pub fn mkAddSuccRightProof(pool: *TermPool, n: u32, m: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
 
     const P_body = try pool.mkPi(nat_ref,
         try pool.mkEq(
@@ -777,7 +777,7 @@ pub fn mkAddSuccRightProof(pool: *TermPool, n: u32, m: u32) !u32 {
 pub fn mkAddAssocProof(pool: *TermPool, a: u32, b: u32, c: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
 
     // P = La. Pi b c. Eq(add (add a b) c, add a (add b c))
     const P_body = try pool.mkPi(nat_ref,
@@ -830,7 +830,7 @@ pub fn mkAddAssocProof(pool: *TermPool, a: u32, b: u32, c: u32) !u32 {
 pub fn mkCongAddRProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const eq_rect_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "eq_rect_nat"));
+    const eq_rect_ref = try pool.mkRef("eq_rect_nat");
 
     // Sous [c] : var(0)=c. a, b, h shiftes +1.
     const a_sh = try shift(pool, a, 0, 1);
@@ -868,7 +868,7 @@ pub fn mkCongAddRProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
 pub fn mkCongAddLProof(pool: *TermPool, b: u32, c: u32, h: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const eq_rect_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "eq_rect_nat"));
+    const eq_rect_ref = try pool.mkRef("eq_rect_nat");
 
     // Sous [a] : var(0) = a. b, c, h shiftes +1.
     const b_sh = try shift(pool, b, 0, 1);
@@ -907,7 +907,7 @@ pub fn mkCongAddLProof(pool: *TermPool, b: u32, c: u32, h: u32) !u32 {
 /// Construction : eq_rect_nat(Lx. Eq(a, x), b, c, h2, h1).
 pub fn mkTransProof(pool: *TermPool, a: u32, b: u32, c: u32, h1: u32, h2: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
-    const eq_rect_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "eq_rect_nat"));
+    const eq_rect_ref = try pool.mkRef("eq_rect_nat");
 
     // P = Lx. Eq(a, x) -- sous le Lx, a est shift +1.
     const a_sh = try shift(pool, a, 0, 1);
@@ -929,7 +929,7 @@ pub fn mkTransProof(pool: *TermPool, a: u32, b: u32, c: u32, h1: u32, h2: u32) !
 /// Construction : eq_rect_nat(Lx. Eq(x, a), a, b, h, refl(a)).
 pub fn mkSymProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
-    const eq_rect_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "eq_rect_nat"));
+    const eq_rect_ref = try pool.mkRef("eq_rect_nat");
 
     // P = Lx. Eq(x, a) -- sous le Lx, a est shift +1.
     const a_sh = try shift(pool, a, 0, 1);
@@ -954,7 +954,7 @@ pub fn mkSymProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
 /// Construction : eq_rect_nat(Lx. Eq(succ a, succ x), a, b, h, refl(succ a))
 pub fn mkCongSuccProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
-    const eq_rect_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "eq_rect_nat"));
+    const eq_rect_ref = try pool.mkRef("eq_rect_nat");
 
     // P = Lx. Eq(succ a, succ x)
     // Sous Lx : var(0)=x. a doit etre shifte +1.
@@ -981,7 +981,7 @@ pub fn mkCongSuccProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
 pub fn mkAddCommProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
 
     // P = Ln. Pi m. Eq(add n m, add m n)
     const P_body = try pool.mkPi(nat_ref,
@@ -1024,7 +1024,7 @@ pub fn mkAddCommProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
 pub fn mkMulZeroRightProof(pool: *TermPool, n: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const mul_ref = try pool.mkRef("mul");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
     const zero = try pool.mkZero();
 
     // P = Ln. Eq(mul n zero, zero)
@@ -1056,7 +1056,7 @@ pub fn mkDistribProof(pool: *TermPool, a_arg: u32, b_arg: u32, c_arg: u32) !u32 
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
     const mul_ref = try pool.mkRef("mul");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
 
     // P = Lb. Pi a. Pi c. Eq(mul a (add b c), add (mul a b) (mul a c))
     // Sous Lb : var(0)=b
@@ -1174,7 +1174,7 @@ pub fn mkMulCommProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const mul_ref = try pool.mkRef("mul");
     const add_ref = try pool.mkRef("add");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
 
     // P = Ln. Pi m. Eq(mul n m, mul m n)
     const P_body = try pool.mkPi(nat_ref,
@@ -1243,7 +1243,7 @@ pub fn mkMulSuccRightProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
     const mul_ref = try pool.mkRef("mul");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
 
     // P = Ln. Pi m. Eq(mul n (succ m), add (mul n m) n)
     const P_body = try pool.mkPi(nat_ref,
@@ -1334,7 +1334,7 @@ pub fn verifyStructural(pool: *TermPool, proof_term: u32) bool {
     if (ni.tag != .ref) return false;
 
     // Vérifier que c'est bien nat_ind
-    const expected_hash = std.hash.Wyhash.hash(0, "nat_ind");
+    const expected_hash = "nat_ind";
     if (ni.payload != expected_hash) return false;
 
     return true;
@@ -1588,7 +1588,7 @@ test "add_zero_right derivable (delta + nat_ind)" {
 
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
     const zero = try pool.mkZero();
 
     // P = Lm n. Eq(add n zero, n)
@@ -1644,7 +1644,7 @@ test "mul_zero_right derivable via nat_ind" {
 
     const nat_ref = try pool.mkRef("Nat");
     const mul_ref = try pool.mkRef("mul");
-    const nat_ind_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "nat_ind"));
+    const nat_ind_ref = try pool.mkRef("nat_ind");
     const zero = try pool.mkZero();
 
     // P = Lm n. Eq(mul n zero, zero)
@@ -1854,7 +1854,7 @@ test "eq_rect_nat sanity" {
     try initNatAxioms(&pool);
 
     const nat_ref = try pool.mkRef("Nat");
-    const eq_rect_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "eq_rect_nat"));
+    const eq_rect_ref = try pool.mkRef("eq_rect_nat");
     const zero = try pool.mkZero();
     const rfl = try pool.mkRefl(zero);
 
