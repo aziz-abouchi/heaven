@@ -254,9 +254,40 @@ pub const McpServer = struct {
         return self.formatResponse(id, json);
     }
 
+    fn formatToolError(self: *McpServer, id: ?std.json.Value, message: []const u8) ![]const u8 {
+        const escaped = try escapeJson(self.allocator, message);
+        defer self.allocator.free(escaped);
+        const result = try std.fmt.allocPrint(
+            self.allocator,
+            "{{\"content\":[{{\"type\":\"text\",\"text\":\"{s}\"}}],\"isError\":true}}",
+            .{escaped},
+        );
+        defer self.allocator.free(result);
+        return self.formatResponse(id, result);
+    }
+
     fn callTool(self: *McpServer, id: ?std.json.Value, name: []const u8, args: ?std.json.Value) ![]const u8 {
         self.ensureHeaven();
         var h = self.heaven.?;
+
+        // Registry-driven admission. Validate the identifier alphabet before
+        // embedding it in an evaluator expression.
+        if (!isSafeToolName(name)) {
+            return self.formatToolError(id, "invalid tool name");
+        }
+        const admission_expr = try std.fmt.allocPrint(self.allocator, "(TR.dispatchable_for \"{s}\")", .{name});
+        defer self.allocator.free(admission_expr);
+        const admission_raw = h.eval(admission_expr) catch {
+            return self.formatToolError(id, "tool registry unavailable");
+        };
+        defer self.allocator.free(admission_raw);
+        var admission = std.mem.trim(u8, admission_raw, " \t\r\n");
+        if (admission.len >= 2 and admission[0] == '"' and admission[admission.len - 1] == '"') {
+            admission = admission[1 .. admission.len - 1];
+        }
+        if (!std.mem.eql(u8, admission, "true")) {
+            return self.formatToolError(id, "tool is unknown or disabled");
+        }
 
         const result_text = blk: {
             // 5 tools Heaven (kind=0 dans le registre) : dispatch via
@@ -411,14 +442,26 @@ pub const McpServer = struct {
         const escaped = try escapeJson(self.allocator, result_text);
         defer self.allocator.free(escaped);
 
+        const is_error = std.mem.startsWith(u8, result_text, "error:") or
+                        std.mem.startsWith(u8, result_text, "{\\"error\\":");
         const content = try std.fmt.allocPrint(self.allocator,
-            \\{{"content":[{{"type":"text","text":"{s}"}}]}}
-        , .{escaped});
+            \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":{s}}}
+        , .{ escaped, if (is_error) "true" else "false" });
         defer self.allocator.free(content);
 
         return self.formatResponse(id, content);
     }
 };
+
+fn isSafeToolName(name: []const u8) bool {
+    if (name.len == 0) return false;
+    for (name) |ch| {
+        if (!((ch >= 'a' and ch <= 'z') or (ch >= '0' and ch <= '9') or ch == '_')) {
+            return false;
+        }
+    }
+    return true;
+}
 
 fn getArgString(args: ?std.json.Value, key: []const u8) ?[]const u8 {
     const a = args orelse return null;
