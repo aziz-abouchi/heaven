@@ -15,8 +15,8 @@ Chaque affirmation porte un statut : **lu** (dans le code ou un document du dép
 
 | Élément | Où | Statut réel | Statut |
 |---|---|---|---|
-| `theorem nom : énoncé` | `core/prelude.hvn` | énoncés arithmétiques prouvés par `verifyBySimplify` / `verifyByInduction` via `kernel_bridge` | lu |
-| Noyau (6 primitives, `peano.zig`) | `src/kernel/` | vérifie `Eq<lhs,rhs>` de Peano ; `elab` et noyau ne se parlent que par `kernel_bridge` | lu (`_proof.md`) |
+| `theorem nom : énoncé` | `core/prelude.hvn` | `verifyBySimplify` / `verifyByRewrite` classent une convergence canonique ; `verifyByInduction` est désactivé fail-closed ; aucun chemin public ne lie actuellement un théorème `.hvn` à un terme Peano certifié | lu, voir `_trust_base.md` |
+| Noyau Peano | `src/kernel/peano.zig` | vérifie `proof_term : theorem_type` dans son fragment, sous les axiomes et règles de réduction déclarés ; `kernel_bridge` est un adaptateur partiel non relié de bout en bout au chemin `.hvn` | lu, voir `_trust_base.md` |
 | Statuts de preuve | `_proof_soundness.md`, `_trust_base.md` | 7 statuts (`proposed`, `solved`, `axiom`, `canonically_equivalent`, `trusted`, `kernel_certified`, `legacy_unclassified`) ; seul `kernel_certified` autorise `[PROVED]` ; `isProved` est strict | lu, contrôlé par trust_check.sh |
 | `core/std/quickcheck.hvn` | stdlib | `next`, `gen_int`, `gen_bool`, `gen_range lo hi seed`, `check prop gen n` ; graine fixe 1 ; **pas de réduction, pas de valeur fautive rapportée** | lu |
 | Annotations `cost` | `_resources_analysis.md` §3 | proposition (`cost T <= …`), `cost-run` mesure T, A, D | lu |
