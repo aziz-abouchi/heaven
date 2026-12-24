@@ -2076,3 +2076,25 @@ test "verify rejects term graphs deeper than the evaluator limit" {
     for (0..513) |_| term = try pool.mkSucc(term);
     try std.testing.expect(!(try verify(&pool, term, nat_ref)));
 }
+
+test "axiom identities use exact interned names, not hashes" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+
+    const type0 = try pool.mkType(0);
+    const type1 = try pool.mkType(1);
+    const alpha_id = try pool.declareAxiom("alpha", type0);
+    const beta_id = try pool.internSymbol("beta");
+    try std.testing.expect(alpha_id != beta_id);
+    try std.testing.expectEqual(@as(?u32, type0), pool.lookupAxiom(alpha_id));
+    try std.testing.expectEqual(@as(?u32, null), pool.lookupAxiom(beta_id));
+
+    try std.testing.expectError(error.DuplicateAxiom, pool.declareAxiom("alpha", type1));
+    try std.testing.expectEqual(alpha_id, try pool.declareAxiom("alpha", type0));
+}
+
+test "delta rules cannot be registered for undeclared symbols" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try std.testing.expectError(error.UnknownDeltaAxiom, pool.registerDelta("not_declared", .peano_add));
+}
