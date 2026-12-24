@@ -1422,7 +1422,10 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
             .var_, .type_ => {
                 if (term.payload > std.math.maxInt(u32)) return false;
             },
-            .ref => if (term.payload > std.math.maxInt(u32)) return false,
+            .ref => {
+                if (term.payload > std.math.maxInt(u32)) return false;
+                if (term.payload >= pool.symbols.items.len) return false;
+            },
             .nat_zero => {},
         }
 
@@ -1433,6 +1436,7 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
 
     for (pool.axioms.items) |axiom| {
         if (axiom.type_idx >= terms.len) return false;
+        if (axiom.symbol_id >= pool.symbols.items.len) return false;
     }
     return true;
 }
@@ -2177,4 +2181,13 @@ test "add(n, zero) is proved by nat_ind without a reduction shortcut" {
         two,
     );
     try std.testing.expect(try verify(&pool, proof, theorem_type));
+}
+
+test "verify rejects references to unknown symbol IDs" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const nat_ref = try pool.mkRef("Nat");
+    const unknown_ref = try pool.alloc(.ref, 0xffff, 0);
+    try std.testing.expect(!(try verify(&pool, unknown_ref, nat_ref)));
 }
