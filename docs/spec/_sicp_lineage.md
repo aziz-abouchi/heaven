@@ -51,9 +51,12 @@ SICP enseigne l'état mutable local, Heaven force la discipline
 SICP : `eval` et `apply` mutuellement récursifs, `analyze` pour la
 compilation (exercice 4.1), `amb` pour le non-déterminisme.
 Heaven : même architecture dans `src/core/heaven_expr.zig` (`eval`),
-`src/core/engine_expr.zig` (`evalMagic`). QTT erasure joue le rôle
-de `analyze` (élagage à la compilation). `amb` est remplacé par les
-**effets algébriques** (`perform` + `handle_rec`).
+`src/core/engine_expr.zig` (`evalMagic`). L'effacement QTT et `analyze` sont deux mécanismes distincts : le premier
+concerne les informations de quantité et leur effacement, le second
+prépare un évaluateur spécialisé. Leur rapprochement est une piste de
+comparaison, pas une équivalence. `amb` est rapproché des **effets
+algébriques** (`perform` + handlers), sans prétendre à une identité de
+sémantique.
 
 ## Chapitre 5 — Machines à registres, compilation
 
