@@ -1888,14 +1888,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // budget 0 -> aucun progres possible, retour vide.
         if (budget == 0) return try store.unitLit();
 
-        // HEAVEN:A3A-RESET : reprendre les taches preemptees au
-        // cycle precedent. Conversion unique AVANT la boucle : sinon
-        // la tache re-preemptee serait immediatement re-eligible,
-        // -> livelock.
-        for (engine.scheduler.tasks.items) |*t| {
-            if (t.state == .preempted) t.state = .ready;
-        }
-
+        // Une tache .preempted n'est runnable que si elle possede
+        // une continuation reprenable. Le runtime actuel n'en fournit
+        // pas encore : ne jamais la redemarrer depuis body_fn ici.
         // Deadline : eviter hang si une task loop infiniment.
         // budget = budget total (pas par task). Chaque iteration
         // consomme 1 du budget total.
@@ -1936,19 +1931,19 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                             task.current_state = @intCast(cap.new_state);
                             task.state = .ready;
                         } else {
-                            // Inattendu : perform/resume ne devraient
-                            // pas fuiter jusqu'ici. Reset + requeue.
+                            // Une capture non-yield n'est pas reprise ici.
+                            // Redemarrer body_fn rejouerait potentiellement
+                            // des effets deja observes : annuler plutot que
+                            // simuler une preemption sans continuation.
                             releasePendingCapture(engine);
-                            task.state = .ready;
+                            task.state = .cancelled;
                         }
                     } else {
-                        // HEAVEN:A3A-PREEMPT : budget epuise sans yield.
-                        // .preempted (au lieu de .blocked, terminal) :
-                        // la tache sera reprise au prochain schedule.
-                        // Modele redemarrable : la tache repart du debut
-                        // (current_state inchange), mais elle n'est plus
-                        // perdue.
-                        task.state = .preempted;
+                        // Budget epuise sans continuation reprenable.
+                        // .preempted est reserve a la vraie reprise exacte ;
+                        // annuler est plus sur que rejouer body_fn au prochain
+                        // schedule et dupliquer des effets de bord.
+                        task.state = .cancelled;
                     }
                 },
             }
