@@ -411,18 +411,18 @@ pub fn cmdProof(self: *Shell, input: []const u8) void {
     if (std.mem.eql(u8, method, "eval")) {
         const ok = self.proofs.verifyByEval(name, &self.heaven.engine, &self.heaven.store) catch false;
         if (ok) {
-            platform.debug.print("  \xe2\x9c\x93 {s} proved by evaluation\n", .{name});
+            platform.debug.print("  \xe2\x9c\x93 {s} evaluation succeeded (not kernel-certified)\n", .{name});
             session_lib.save(self.proofs, self.allocator) catch {};
         } else {
-            platform.debug.print("  \xe2\x9c\x97 {s} NOT proved by evaluation\n", .{name});
+            platform.debug.print("  \xe2\x9c\x97 {s} evaluation did not establish equality\n", .{name});
         }
     } else if (std.mem.eql(u8, method, "simplify")) {
         const ok = self.proofs.verifyBySimplify(name, self.heaven) catch false;
         if (ok) {
-            platform.debug.print("  \xe2\x9c\x93 {s} proved by simplification\n", .{name});
+            platform.debug.print("  \xe2\x9c\x93 {s} equality established by simplification (not kernel-certified)\n", .{name});
             session_lib.save(self.proofs, self.allocator) catch {};
         } else {
-            platform.debug.print("  \xe2\x9c\x97 {s} NOT proved by simplification\n", .{name});
+            platform.debug.print("  \xe2\x9c\x97 {s} simplification did not establish equality\n", .{name});
         }
     } else if (std.mem.eql(u8, method, "induction")) {
         const var_name = tokens.next() orelse "n";
