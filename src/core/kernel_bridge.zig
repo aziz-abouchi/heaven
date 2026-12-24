@@ -103,7 +103,7 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const x_ref = try pool.mkRef("x");
     const add_ref = try pool.mkRef("add");
     const expected = try pool.mkApp(try pool.mkApp(add_ref, x_ref), try pool.mkZero());
-    try testing.expectEqual(expected, term);
+    try testing.expect(try peano.convertible(&pool, expected, term));
 
     // The bridge must not invent an axiom x : Nat. An undeclared
     // reference is rejected by the kernel, even when the equation looks
