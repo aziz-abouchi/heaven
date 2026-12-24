@@ -106,6 +106,9 @@ jobs:
       - name: Proof soundness discriminator (blocking)
         run: bash tests/proofs/false_theorems.sh
 
+      - name: MCP registry predicates (blocking)
+        run: ./zig-out/bin/heaven test tests/mcp/registry_export.hvn
+
       - name: MCP soundness discriminator (blocking)
         run: bash tests/proofs/mcp_soundness.sh
 
