@@ -47,7 +47,7 @@ fn proofResult(cmds: anytype, target: []const u8, ok: bool, method: []const u8) 
         .axiom => try std.fmt.bufPrint(&buf, "⚠ [{s}] {s} is an assumption, not a proof", .{ target, label }),
         .trusted => try std.fmt.bufPrint(&buf, "⚠ [{s}] {s} relies on external trust, not a kernel proof", .{ target, label }),
         .proposed, .legacy_unclassified => if (ok)
-            try std.fmt.bufPrint(&buf, "⚠ [{s}] result accepted operationally but not certified ({s})", .{ target, method })
+            try std.fmt.bufPrint(&buf, "⚠ [{s}] operational result via {s} (not kernel-certified)", .{ target, method })
         else
             try std.fmt.bufPrint(&buf, "✗ [{s}] proof failed via {s}", .{ target, method }),
     };
