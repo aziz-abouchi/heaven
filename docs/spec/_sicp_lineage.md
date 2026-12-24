@@ -1,9 +1,10 @@
-# SICP lineage — Heaven as a post-SICP language (2026-11-09)
+# SICP lineage — Heaven as a post-SICP language
+
+> Mise à jour éditoriale : 2026-12-24. Cette table décrit des filiations et des analogies pédagogiques, pas des équivalences sémantiques ni une couverture complète des chapitres SICP.
 
 **Statut** : document de référence.
 **Question** : quelle est la dette réelle de Heaven envers SICP ?
-**Réponse courte** : chaque chapitre de SICP a un équivalent Heaven,
-mais l'implémentation diverge là où SICP enseignait en Scheme non-typé.
+**Réponse courte** : plusieurs idées de SICP ont des correspondances dans Heaven ; ces correspondances sont partielles et divergent là où SICP enseignait en Scheme non-typé.
 
 ## Vue d'ensemble
 
@@ -19,7 +20,7 @@ mais l'implémentation diverge là où SICP enseignait en Scheme non-typé.
 
 SICP : `(define (square x) (* x x))`, composition, higher-order.
 Heaven : identique, mais avec **types inférés** (HM) et
-**multiplicités QTT** (linear, erased, many).
+annotations de multiplicité de surface (linear, erased, many), dont la portée réelle doit être vérifiée dans `docs/STATUS.md` et ne doit pas être assimilée à une QTT complète.
 
     -- SICP
     (define (square x) (* x x))
