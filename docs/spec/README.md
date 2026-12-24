@@ -57,6 +57,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_continuations.md`](./_continuations.md) — historique du prototype prompts/continuations ; lire avec la nouvelle spécification pour distinguer les prototypes partiels de la préemption effective.
 - [`_memory.md`](./_memory.md) — état de la couche mémoire, QTT et Perceus/FBIP ; la vérification dépendante complète reste à implémenter.
 
+## Base de confiance et garanties
+
+- [`_trust_base.md`](./_trust_base.md) — périmètre réel du noyau Peano, hypothèses axiomatiques, statuts de preuve, limites G1-G4 et contrôles CI. Le script `tests/trust_check.sh` vérifie la cohérence structurelle, pas la soundness mathématique.
+
 ## Compilation certifiée
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
