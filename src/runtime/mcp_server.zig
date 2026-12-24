@@ -374,10 +374,17 @@ pub const McpServer = struct {
                         // Ok("✗ …") sur échec. Un '✗' ne doit PAS être
                         // traduit en proved:true (faux positif — bug 2026-11-10).
                         const trimmed = std.mem.trim(u8, result, " \t\r\n");
-                        const is_ok = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
+                        const accepted = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
+                        const kernel_proved = accepted and std.mem.indexOf(u8, trimmed, "[PROVED]") != null;
                         break :blk try std.fmt.allocPrint(self.allocator,
-                            "{{\"proved\":{s},\"method\":\"{s}\",\"certified\":false,\"certificate\":\"{s}\"}}",
-                            .{ if (is_ok) "true" else "false", mcp_label.labelFromEvalProve(trimmed), result });
+                            "{{\"proved\":{s},\"accepted\":{s},\"method\":\"{s}\",\"certified\":{s},\"certificate\":null,\"message\":\"{s}\"}}",
+                            .{
+                                if (kernel_proved) "true" else "false",
+                                if (accepted) "true" else "false",
+                                mcp_label.labelFromEvalProve(trimmed),
+                                if (kernel_proved) "true" else "false",
+                                result,
+                            });
                     } else |_| {}
                 }
 
