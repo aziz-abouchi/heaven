@@ -20,6 +20,7 @@ def read(path):
 
 trust = read("docs/spec/_trust_base.md")
 status = read("src/core/proof_status.zig")
+session = read("src/runtime/session.zig")
 proof_core = read("src/core/proof_core.zig")
 bridge = read("src/core/kernel_bridge.zig")
 peano = read("src/kernel/peano.zig")
@@ -37,6 +38,11 @@ else:
     actual = re.findall(r"^\s*([a-z_]+)\s*,?\s*$", enum_match.group(1), re.M)
     if actual != expected:
         errors.append(f"proof status set/order differs: {actual}")
+
+if "statusFromSession" not in status or "proof_status.statusFromSession" not in session:
+    errors.append("session loading must downgrade positive statuses without a persisted certificate")
+if "session cannot restore kernel_certified without a certificate" not in session:
+    errors.append("session must test forged kernel_certified metadata")
 
 for fn in ("isCertified", "isProved"):
     match = re.search(rf"pub fn {fn}\(s: Status\) bool\s*\{{([^}}]*)\}}", status, re.S)
