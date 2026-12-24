@@ -375,7 +375,7 @@ pub const McpServer = struct {
                         // traduit en proved:true (faux positif — bug 2026-11-10).
                         const trimmed = std.mem.trim(u8, result, " \t\r\n");
                         const accepted = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
-                        const kernel_proved = accepted and std.mem.indexOf(u8, trimmed, "[PROVED]") != null;
+                        const kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]");
                         const method_raw = mcp_label.labelFromEvalProve(trimmed);
                         const method_json = try escapeJson(self.allocator, method_raw);
                         defer self.allocator.free(method_json);
