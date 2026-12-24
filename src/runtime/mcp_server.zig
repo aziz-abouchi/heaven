@@ -593,3 +593,11 @@ test "MCP nested Heaven literal preserves JSON backslash escapes" {
     try writeHeavenStringContent(buf.writer(allocator), "{\"text\":\"line\\nend\"}");
     try std.testing.expectEqualStrings("{\\\"text\\\":\\\"line\\\\nend\\\"}", buf.items);
 }
+
+
+test "MCP JSON response escapes control bytes" {
+    const allocator = std.testing.allocator;
+    const escaped = try escapeJson(allocator, "a\x01b");
+    defer allocator.free(escaped);
+    try std.testing.expectEqualStrings("a\\u0001b", escaped);
+}
