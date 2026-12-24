@@ -1,4 +1,4 @@
-# Changelog du langage et des livres
+# Changelog du langage
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
