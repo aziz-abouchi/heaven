@@ -15,7 +15,7 @@ concurrency:
 jobs:
   differential-fuzz:
     name: Differential fuzzing (AST / MIR / QBE)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       HEAVEN_NO_LEAK_CHECK: "1"
