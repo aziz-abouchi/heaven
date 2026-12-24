@@ -26,6 +26,8 @@ for path in workflow_paths:
         errors.append(f"{path}: explicit contents: read permission required")
     if "pull_request_target:" in text:
         errors.append(f"{path}: pull_request_target is forbidden")
+if "runs-on: ubuntu-latest" in text:
+        errors.append(f"{path}: runner image must be pinned to an explicit Ubuntu release")
     if not re.search(r"(?m)^concurrency:\s*$", text):
         errors.append(f"{path}: concurrency policy required")
 
@@ -62,6 +64,8 @@ if zig_sha not in ci or "sha256sum --check -" not in ci:
 deploy = Path(".github/workflows/deploy.yml").read_text(encoding="utf-8")
 if zig_sha not in deploy or "sha256sum --check -" not in deploy:
     errors.append("Deploy: Zig toolchain archive must be SHA256-verified")
+if "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b" not in deploy:
+    errors.append("Deploy: mdBook archive must be SHA256-pinned")
 build = Path("build.sh").read_text(encoding="utf-8")
 if "QBE_SHA256=\"d587905d620dc5e1d2bfa7c2cc642b9b837aa89a3188c6e37b53d756cf66e320\"" not in build:
     errors.append("Build: QBE 1.3 archive must have a pinned SHA256")
