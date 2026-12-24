@@ -51,15 +51,23 @@ def run_engines(src, tmp, only=None):
     open(f, "w").write(src)
     want = lambda m: only is None or m in only
     res = {}
-    # L'AST rend sa valeur sur stdout et ses diagnostics sur stderr (comme run.sh : 2>&1).
+    # Le chemin AST historique peut écrire la valeur sur stderr selon le backend
+    # d'affichage. Conserver la capture combinée (stdout + stderr) évite de
+    # transformer une valeur valide en AST_SYM simplement parce que le flux diffère.
     rc, out, err = sh([H, "run", f], 30)
-    res["ast"] = ("crash", "rc=%d" % rc) if (rc >= 124 or rc < 0) else ("val", clean(out + "\n" + err))
+    ast_output = clean(out + "\n" + err)
+    if rc >= 124 or rc < 0:
+        res["ast"] = ("crash", "rc=%d" % rc)
+    elif rc != 0:
+        res["ast"] = ("rej", ast_output)
+    else:
+        res["ast"] = ("val", ast_output)
     if want("mir"):
         rc, out, err = sh([H, "run-mir", f], 60)
         if rc >= 124 or rc < 0:
             res["mir"] = ("crash", "rc=%d" % rc)
-        elif rc != 0 and not clean(out):
-            res["mir"] = ("rej", "")
+        elif rc != 0:
+            res["mir"] = ("rej", clean(err or out))
         else:
             res["mir"] = ("val", clean(out))
     if want("qbe"):
@@ -93,12 +101,13 @@ def classify(res):
         return "CRASH"
     vals = {k: t for k, (s, t) in res.items() if s == "val" and INT.match(t)}
     ast_int = "ast" in vals
+    ast_nonvalue = res.get("ast", (None,))[0] == "val" and not ast_int
     others = {k: v for k, v in vals.items() if k != "ast"}
     if len(set(vals.values())) > 1:
-        if not ast_int and len(set(others.values())) == 1:
+        if ast_nonvalue and len(set(others.values())) == 1:
             return "AST_SYM"
         return "DIVERGE"
-    if not ast_int and others:
+    if ast_nonvalue and others:
         return "AST_SYM"
     if not vals:
         return "REJECT" if any(s == "rej" for s, _ in res.values()) else "GEN_BAD"
