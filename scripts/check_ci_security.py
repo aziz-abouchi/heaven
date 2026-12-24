@@ -17,7 +17,7 @@ if "WASMTIME_VERSION: v52.0.1" not in text:
     errors.append("Wasmtime must be pinned to the reviewed v52.0.1 release")
 if 'bash -s -- --version "$WASMTIME_VERSION"' not in text:
     errors.append("Wasmtime installer must receive the pinned version")
-if '"$HOME/.wasmtime/bin/wasmtime" --version | grep -F "$WASMTIME_VERSION"' not in text:
+if '"$HOME/.wasmtime/bin/wasmtime" --version | grep -F "${WASMTIME_VERSION#v}"' not in text:
     errors.append("Wasmtime installation must verify the installed version")
 if not re.search(r"(?m)^concurrency:\s*\n(?:.*\n){0,3}\s+cancel-in-progress:\s*true\s*$", text):
     errors.append("workflow must cancel superseded runs")
