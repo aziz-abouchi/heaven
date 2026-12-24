@@ -2151,7 +2151,7 @@ test "verify rejects term graphs deeper than the evaluator limit" {
     try initNatAxioms(&pool);
     const nat_ref = try pool.mkRef("Nat");
     var term = try pool.mkZero();
-    for (0..@as(usize, MAX_TERM_DEPTH) + 1) |_| term = try pool.mkSucc(term);
+    for (0..(@as(usize, MAX_TERM_DEPTH) + 1)) |_| term = try pool.mkSucc(term);
     try std.testing.expect(!(try verify(&pool, term, nat_ref)));
 }
 
