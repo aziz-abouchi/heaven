@@ -133,6 +133,13 @@ testé, non encore branché sur le Core (Phase 3 : SMT-LIB).
 
 ---
 
+## Démarrer et compiler son premier programme
+
+Le guide pratique est dans [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md),
+avec un premier exemple compilable dans [`examples/fib.hvn`](examples/fib.hvn).
+Il distingue l'interpréteur AST, l'interpréteur MIR et la compilation native QBE,
+et documente les limites actuelles du backend.
+
 ## Quickstart
 
 Depuis un clone frais, `vendor/` est vide (gitignore). Le bootstrap
