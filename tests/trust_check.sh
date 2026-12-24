@@ -118,6 +118,10 @@ if "fn validatePool(" not in peano or "validatePool(pool, proof_term, theorem_ty
     errors.append("kernel verify must validate term pool before unchecked traversal")
 if "validatePool(self, type_idx, type_idx)" not in peano or "checkIsType(self, &ctx, type_idx)" not in peano:
     errors.append("axiom declarations must reject ill-formed type terms")
+if "for (pool.axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
+    errors.append("verify must revalidate the declared axiom signature")
+if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
+    errors.append("delta reductions must be bound to their designated constants")
 if "@panic(\"TermPool size cap exceeded" in peano:
     errors.append("TermPool exhaustion must be a recoverable error, not a panic")
 if "symbol_id: u32" not in peano or "name_hash: u64" in peano[peano.find("pub const AxiomEntry"):peano.find("pub const DeltaScheme")]:
