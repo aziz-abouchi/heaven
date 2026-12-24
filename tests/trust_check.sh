@@ -102,6 +102,23 @@ for path in kernel_tests:
     if f"test_step.dependOn(&b.addRunArtifact({target}).step);" not in build:
         errors.append(f"build.zig test step does not run {target}")
 
+for path, target in (
+    ("src/kernel/peano.zig", "test_kernel_peano"),
+    ("src/core/kernel_bridge.zig", "test_kernel_bridge"),
+):
+    read(path)
+    if f"b.path(\"{path}\")" not in build:
+        errors.append(f"build.zig does not define test target for {path}")
+    if f"test_step.dependOn(&b.addRunArtifact({target}).step);" not in build:
+        errors.append(f"build.zig test step does not run {target}")
+
+if "fn validatePool(" not in peano or "validatePool(pool, proof_term, theorem_type)" not in peano:
+    errors.append("kernel verify must validate term pool before unchecked traversal")
+if "symbol_id: u32" not in peano or "name_hash: u64" in peano[peano.find("pub const AxiomEntry"):peano.find("pub const DeltaScheme")]:
+    errors.append("axiom identity must use exact interned symbol IDs, not hashes")
+if 'test "axiom identities use exact interned names, not hashes"' not in peano:
+    errors.append("kernel must test exact symbol identity")
+
 if "zig build -Dnetwork=false test" not in ci:
     errors.append("CI does not run the Zig unit-test step")
 if "b.path(\"src/runtime/session.zig\")" not in build or "test_step.dependOn(&b.addRunArtifact(test_session).step);" not in build:
