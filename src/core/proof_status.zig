@@ -18,6 +18,15 @@ pub fn statusFromLegacy(v: bool) Status {
     return if (v) .legacy_unclassified else .proposed;
 }
 
+/// Session files contain status metadata but no replayable proof certificate.
+/// Never restore a positive claim as trusted state from an editable file.
+pub fn statusFromSession(s: Status) Status {
+    return switch (s) {
+        .proposed => .proposed,
+        .solved, .axiom, .canonically_equivalent, .trusted, .kernel_certified, .legacy_unclassified => .legacy_unclassified,
+    };
+}
+
 /// True only when the theorem has a proof term accepted by the kernel.
 /// Axioms, external trust and canonical equality are not kernel proofs.
 pub fn isProved(s: Status) bool {
@@ -71,4 +80,14 @@ test "displayLabel kernel -> PROVED" {
 test "displayLabel legacy -> LEGACY not PROVED" {
     try std.testing.expectEqualStrings("[LEGACY]", displayLabel(.legacy_unclassified));
     try std.testing.expect(!std.mem.eql(u8, displayLabel(.legacy_unclassified), "[PROVED]"));
+}
+
+test "session status cannot restore an unverified positive claim" {
+    try std.testing.expectEqual(Status.proposed, statusFromSession(.proposed));
+    try std.testing.expectEqual(Status.legacy_unclassified, statusFromSession(.solved));
+    try std.testing.expectEqual(Status.legacy_unclassified, statusFromSession(.axiom));
+    try std.testing.expectEqual(Status.legacy_unclassified, statusFromSession(.canonically_equivalent));
+    try std.testing.expectEqual(Status.legacy_unclassified, statusFromSession(.trusted));
+    try std.testing.expectEqual(Status.legacy_unclassified, statusFromSession(.kernel_certified));
+    try std.testing.expectEqual(Status.legacy_unclassified, statusFromSession(.legacy_unclassified));
 }
