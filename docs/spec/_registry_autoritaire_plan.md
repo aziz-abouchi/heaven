@@ -142,3 +142,10 @@ de chaque JSON Schema contre le parseur réel, couverture de tous les
 cas d'échec, et retrait des if-chains de dispatch Zig au profit d'une
 table d'implémentations explicitement vérifiable. B7 ne clôt donc pas
 l'issue #7.
+
+
+La table statique McpTool/mcp_tools a été supprimée de
+src/runtime/mcp_server.zig : les noms, descriptions et schémas annoncés
+ne sont plus dupliqués dans le transport Zig. Le dispatch des fonctions
+reste une table de branches Zig, ce qui est un sujet distinct à traiter
+après l'admission centralisée.
