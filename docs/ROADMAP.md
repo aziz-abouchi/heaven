@@ -1323,3 +1323,14 @@ Les pistes π-calcul/MPST et Cubical HoTT constituent des horizons de recherche.
 - **π-calcul (canaux mobiles)** : à partir de MPST. Support actuel : runtime acteurs (`mpst.zig`, 31 tests déclarés) ; vérification de conformité dans `elab.zig` non raccordée. Aucun composant π-calcul dans `src/`.
 - **Cubical HoTT** : conditions cumulatives (soundness, CIC consolidé, `Path` natif avec sémantique effective). Façade existante `lib/hott/path.hvn` = rank-1 symbolique, ne compte pas comme prérequis.
 
+
+
+## Indépendance vis-à-vis de Zig (cap long terme, cadré 2026-12-24)
+
+Zig est le langage d'implémentation et de bootstrap actuel, pas une dépendance constitutive de Heaven. L'auto-hébergement et l'indépendance vis-à-vis de Zig sont deux jalons distincts : un compilateur Heaven qui émet du Zig reste dépendant de Zig.
+
+La trajectoire est découpée en Z0-Z5 : inventaire et gel des contrats ; pipeline compilateur implémenté en Heaven ; backend Heaven (QBE d'abord, QBE restant une dépendance externe non-Zig) ; fixed point Stage 0 Zig → Stage 1 Heaven → Stage 2 Heaven ; bootstrap/distribution testés dans un environnement sans Zig ; puis retrait ou archivage du bootstrap Zig.
+
+Le critère de sortie n'est pas simplement « le compilateur se compile lui-même » : une CI sans installation de Zig doit construire, tester et utiliser le compilateur et les runtimes pour une matrice de plateformes déclarée. Les dépendances restantes (QBE, linker, assembleur, SDK, libc ou shims système) doivent être explicites. Aucun engagement de suppression immédiate de Zig.
+
+Voir docs/spec/_zig_independence_roadmap.md pour les phases, contrats, critères de validation et distinctions entre auto-hébergement, point fixe et indépendance.
