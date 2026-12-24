@@ -109,3 +109,36 @@ Test d'équivalence `invoke_MCP ≡ invoke_UTCP ≡ invoke_Heaven`.
   `heaven_solve`, `heaven_theorems`).
 - `lib/mcp/server.hvn` n'est toujours pas lancé par une commande
   (`heaven mcp2` à créer ? Ou déprécier ?).
+
+
+## B7 — Cycle de vie et admission (décembre 2026)
+
+Le registre conserve les 16 déclarations, mais chaque outil possède
+désormais une classification dérivée du nom :
+
+- stable : exposé et appelable ; maturité revendiquée par le mainteneur,
+  pas garantie formelle ;
+- experimental : exposé et appelable, avec avertissement machine-readable ;
+- disabled : déclaré uniquement pour audit, filtré de tools/list et
+  refusé par tools/call.
+
+Le champ MCP _meta["io.heaven/tool-lifecycle"] contient trois
+indicateurs indépendants : lifecycle, dispatchable, validated.
+Le dernier indique uniquement l'existence d'un discriminateur MCP
+bloquant dans CI. Il ne signifie ni preuve formelle, ni couverture
+exhaustive, ni garantie sémantique.
+
+Le serveur Zig appelle TR.dispatchable_for avant le dispatch. Le nom
+de tool est validé lexicalement avant d'être incorporé dans l'expression
+Heaven, afin d'éviter l'injection dans le mini-interpréteur. Les erreurs
+de refus et les échecs reconnus sont sérialisés avec isError: true.
+
+Tests ajoutés : export du registre (états, filtrage, admission) et
+scénario MCP multi-requêtes (tools/list, outils désactivés, nom inconnu,
+argument requis manquant, appel valide, continuité du serveur).
+
+**Reste ouvert :** audit exhaustif des 14 outils exposables, validation
+de chaque JSON Schema contre le parseur réel, couverture de tous les
+cas d'échec, et retrait des if-chains de dispatch Zig au profit d'une
+table d'implémentations explicitement vérifiable. B7 ne clôt donc pas
+l'issue #7.
