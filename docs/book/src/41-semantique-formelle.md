@@ -62,9 +62,27 @@ tenir la promesse HoTT. Roadmap technique.
 
 *Encadré narratif + liste formelle.*
 
-Ce qu'on prouve : soundness du kernel, canonicité, normalisation.
-Ce qu'on ne prouve pas : soundness du runtime (`expr.zig`), du bridge
-C, des I/O. Ce qu'on spécifie mais non implémente : Path, univalence.
+**État réel au 2026-12-25 — ne pas confondre cible et garantie livrée.**
+Le noyau Peano (`src/kernel/peano.zig`) possède un vérificateur de termes
+et une suite de tests ; son implémentation Zig n'est pas formellement
+vérifiée. La formation de `Eq A x y` et `refl` est universe-polymorphe,
+mais l'élimination disponible (`eq_rect_nat`) reste limitée à `Nat`.
+La signature Peano, les axiomes admis et les règles de réduction font partie
+du TCB. Le pont Core → Peano ne couvre qu'un sous-ensemble et ne lie pas
+encore chaque théorème `.hvn` au type vérifié.
+
+Le prototype `verifyByInduction` a été désactivé : il vérifiait un terme
+fixe de commutativité au lieu de construire une preuve pour le théorème
+courant et ne déchargeait pas correctement l'hypothèse d'induction. Il ne
+peut donc attribuer aucun statut certifié. Seul un terme accepté par le
+noyau pour son type exact peut recevoir `kernel_certified` ; les tests
+structurels et différentiels ne prouvent pas la soundness du noyau.
+
+Ce qui reste une cible : soundness démontrée du noyau, canonicité,
+normalisation, `Path`, univalence et HIT. Le runtime (`expr.zig`), le
+bridge C, les I/O, MIR, QBE et WASM ne sont pas certifiés par ce noyau.
+Voir `docs/spec/_trust_base.md` pour le TCB, les hypothèses et les niveaux
+d'évidence.
 
 ---
 
