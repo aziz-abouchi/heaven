@@ -1,3 +1,7 @@
+# Roadmap technique et specs
+
+> La feuille de route produit (versions, utilisateurs, promesses et critères de sortie) est désormais séparée dans [`PRODUCT_ROADMAP.md`](PRODUCT_ROADMAP.md). Le parcours pédagogique et les lignées de référence sont décrits dans [`LEARNING_GUIDE.md`](LEARNING_GUIDE.md). Ce document conserve les chantiers techniques détaillés et leur historique ; ses entrées datées ne constituent pas automatiquement l'état courant.
+
 ## Jalon Reseau (Oct 2026)
 - [x] Primitives reseau (@net_*)
 - [x] Serveur HTTP 1-shot
