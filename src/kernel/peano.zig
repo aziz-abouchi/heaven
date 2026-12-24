@@ -81,7 +81,7 @@ pub const TermPool = struct {
 
     /// Intern a symbol by exact byte equality. References never use hashes
     /// as logical identities, so a hash collision cannot alias two axioms.
-    pub fn internSymbol(self: *TermPool, name: []const u8) !u32 {
+    fn internSymbol(self: *TermPool, name: []const u8) !u32 {
         for (self.symbols.items, 0..) |existing, i| {
             if (std.mem.eql(u8, existing, name)) return @intCast(i);
         }
@@ -93,7 +93,7 @@ pub const TermPool = struct {
         return id;
     }
 
-    pub fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
+    fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
         const allowed = switch (scheme) {
             .peano_add => std.mem.eql(u8, name, "add"),
             .peano_mul => std.mem.eql(u8, name, "mul"),
@@ -106,7 +106,7 @@ pub const TermPool = struct {
 
     /// Declare an axiom under an exact interned name. Conflicting redeclarations
     /// are rejected rather than silently shadowing the previous type.
-    pub fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
+    fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
         if (type_idx >= self.terms.items.len) return error.InvalidAxiomType;
         if (!try validatePool(self, type_idx, type_idx)) return error.InvalidAxiomType;
         var ctx = Context.init(self.allocator);
@@ -125,14 +125,14 @@ pub const TermPool = struct {
     }
 
     /// Resolve an axiom by its collision-free interned symbol identity.
-    pub fn lookupAxiom(self: *const TermPool, symbol_id: u32) ?u32 {
+    fn lookupAxiom(self: *const TermPool, symbol_id: u32) ?u32 {
         for (self.axioms.items) |axiom| {
             if (axiom.symbol_id == symbol_id) return axiom.type_idx;
         }
         return null;
     }
 
-    pub fn alloc(self: *TermPool, tag: TermTag, payload: u64, payload2: u64) !u32 {
+    fn alloc(self: *TermPool, tag: TermTag, payload: u64, payload2: u64) !u32 {
         if (self.terms.items.len >= 100_000) {
             return error.TermPoolLimitExceeded;
         }
@@ -141,7 +141,7 @@ pub const TermPool = struct {
         return idx;
     }
 
-    pub fn get(self: *const TermPool, idx: u32) Term {
+    fn get(self: *const TermPool, idx: u32) Term {
         return self.terms.items[idx];
     }
 
@@ -254,7 +254,7 @@ pub const Context = struct {
 
 /// Evaluate a term to weak head normal form.
 /// Returns a NEW term index in the pool (never mutates existing terms).
-pub fn eval(pool: *TermPool, term_idx: u32) !u32 {
+fn eval(pool: *TermPool, term_idx: u32) !u32 {
     const t = pool.get(term_idx);
     switch (t.tag) {
         .var_, .type_, .ref, .nat_zero, .refl => return term_idx, // Already WHNF
@@ -440,7 +440,7 @@ fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
 // ═══════════════════════════════════════════════════════════
 
 /// Check if two terms are convertible (equal after reduction + α-equivalence).
-pub fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
+fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
     return structuralEq(pool, a, b);
 }
 
@@ -487,7 +487,7 @@ fn structuralEq(pool: *TermPool, a: u32, b: u32) bool {
 // TYPE INFERENCE & CHECKING
 // ═══════════════════════════════════════════════════════════
 
-pub fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
+fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
     const t = pool.get(term_idx);
 
     switch (t.tag) {
@@ -629,7 +629,7 @@ pub fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
 // ═══════════════════════════════════════════════════════════
 
 /// Check that term has the expected type (up to conversion).
-pub fn check(pool: *TermPool, ctx: *Context, term_idx: u32, expected_type: u32) KernelError!void {
+fn check(pool: *TermPool, ctx: *Context, term_idx: u32, expected_type: u32) KernelError!void {
     // A caller may not supply an ill-formed expected type as an oracle.
     try checkIsType(pool, ctx, expected_type);
     const inferred = try infer(pool, ctx, term_idx);
@@ -1360,7 +1360,7 @@ pub fn mkMulSuccRightProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
 /// Vérification structurelle : valide qu'un terme de preuve par induction
 /// est bien formé (bonne arité de nat_ind, base et step présents).
 /// C'est une étape intermédiaire avant le typage complet de nat_ind.
-pub fn verifyStructural(pool: *TermPool, proof_term: u32) bool {
+fn verifyStructural(pool: *TermPool, proof_term: u32) bool {
     const t = pool.get(proof_term);
     // Attendu : app(app(app(nat_ind, P), base), step)
     if (t.tag != .app) return false;
