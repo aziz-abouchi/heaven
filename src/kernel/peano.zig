@@ -310,7 +310,7 @@ fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
                                 const fa = pool.get(first_arg_nf);
                                 if (fa.tag == .nat_zero) {
                                     // add(zero, n) → n
-                                    return eval(pool, arg_idx);
+                                    return evalAtDepth(pool, arg_idx, depth + 1);
                                 }
                                 // No shortcut for add(n, zero): it is a theorem,
                                 // not a definitional reduction of this recursion.
@@ -332,7 +332,7 @@ fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
                                     const add_ref = try pool.mkRef("add");
                                     const mul_k_n = try pool.mkApp(try pool.mkApp(mul_ref, k), arg_idx);
                                     const add_n_mul_kn = try pool.mkApp(try pool.mkApp(add_ref, arg_idx), mul_k_n);
-                                    return eval(pool, add_n_mul_kn);
+                                    return evalAtDepth(pool, add_n_mul_kn, depth + 1);
                                 }
                                 // No shortcut for mul(n, zero): derive it by induction.
                             },
@@ -346,7 +346,7 @@ fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
             if (func.tag == .lam) {
                 const body = @as(u32, @intCast(func.payload2));
                 const substituted = try subst(pool, body, 0, arg_idx);
-                return eval(pool, substituted); // Continue reducing
+                return evalAtDepth(pool, substituted, depth + 1); // Continue reducing
             }
 
             // Not a lambda → stuck application
