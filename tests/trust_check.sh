@@ -24,6 +24,7 @@ session = read("src/runtime/session.zig")
 proof_core = read("src/core/proof_core.zig")
 commands = read("src/core/commands/proofs.zig")
 mcp_server = read("src/runtime/mcp_server.zig")
+heaven_expr = read("src/core/heaven_expr.zig")
 wasm_entry = read("src/vessel/wasm_entry.zig")
 bridge = read("src/core/kernel_bridge.zig")
 peano = read("src/kernel/peano.zig")
@@ -53,6 +54,8 @@ if "canonical equivalence via" not in commands or "proved (" in commands:
     errors.append("CLI proof output must not call canonical equality a proof")
 if 'kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]")' not in mcp_server:
     errors.append("MCP proved=true must require the explicit [PROVED] kernel status")
+if '"✓ [PROOF_STATUS:solved] [{s}] tactics completed' not in heaven_expr:
+    errors.append("tactics-block success must carry a non-certified machine status before the user theorem name")
 if r'\"accepted\":{s}' not in mcp_server or r'\"certificate\":null' not in mcp_server:
     errors.append("MCP must distinguish operational acceptance and must not fabricate certificates")
 if r'\"proved\":false' not in mcp_server:
