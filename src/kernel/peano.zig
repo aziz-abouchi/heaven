@@ -2037,7 +2037,8 @@ test "verify rejects cyclic or forward term references" {
     defer pool.deinit();
     try initNatAxioms(&pool);
     const nat_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "Nat"));
-    const malformed = try pool.alloc(.nat_succ, 0xffff, 0);
+    // pool.len() is the index that alloc will assign, so this is a self-cycle.
+    const malformed = try pool.alloc(.nat_succ, pool.len(), 0);
     // A child index must precede its parent. Forward/self references are invalid.
     try std.testing.expect(!(try verify(&pool, malformed, nat_ref)));
 }
