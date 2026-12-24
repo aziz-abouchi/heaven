@@ -17,7 +17,7 @@ Chaque affirmation porte un statut : **lu** (dans le code ou un document du dép
 |---|---|---|---|
 | `theorem nom : énoncé` | `core/prelude.hvn` | énoncés arithmétiques prouvés par `verifyBySimplify` / `verifyByInduction` via `kernel_bridge` | lu |
 | Noyau (6 primitives, `peano.zig`) | `src/kernel/` | vérifie `Eq<lhs,rhs>` de Peano ; `elab` et noyau ne se parlent que par `kernel_bridge` | lu (`_proof.md`) |
-| Statuts de preuve | `_proof_soundness.md` | décision : `proposed, solved, axiom, canonically_equivalent, kernel_certified` ; **seul `kernel_certified` autorise `[PROVED]`** ; phases 0-2 faites, enum (phase 3) à l'état « à faire » d'après ce document | lu |
+| Statuts de preuve | `_proof_soundness.md` | décision : `proposed, solved, axiom, canonically_equivalent, kernel_certified` ; **seul `kernel_certified` autorise `[PROVED]`** ; enum à 7 statuts livré ; seul `kernel_certified` autorise `[PROVED]` | lu |
 | `core/std/quickcheck.hvn` | stdlib | `next`, `gen_int`, `gen_bool`, `gen_range lo hi seed`, `check prop gen n` ; graine fixe 1 ; **pas de réduction, pas de valeur fautive rapportée** | lu |
 | Annotations `cost` | `_resources_analysis.md` §3 | proposition (`cost T <= …`), `cost-run` mesure T, A, D | lu |
 | Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, non exploité par le MIR | lu |
