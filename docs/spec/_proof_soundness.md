@@ -95,3 +95,27 @@ and strips the `prove ` prefix before delegating to `cmds.evalProve`.
 `tests/proofs/mcp_soundness.sh` now asserts both `proved:true` on `good1`
 and `proved:false` on `bad1` while preserving `method != "kernel"` and
 `certified:false`.
+
+
+## Rectification de l'état réel au 2026-12-24
+
+Les phases de migration des statuts sont livrées : src/core/proof_status.zig
+contient sept statuts, seul kernel_certified affiche [PROVED], et
+session.zig conserve verified uniquement comme projection de compatibilité.
+Le booléen verified ne doit jamais être utilisé seul comme preuve.
+
+### Défaut de liaison découvert dans verifyByInduction
+
+L'implémentation construisait un proof term Peano fixe pour add_comm, puis
+attribuait kernel_certified si le contrôle symbolique de la déclaration
+courante (base et étape), le contrôle structurel et le typage de ce terme
+fixe réussissaient. Le type contrôlé par le noyau n'était donc pas
+nécessairement le type du théorème courant. Le contrôle symbolique ne
+réparait pas cette absence de liaison.
+
+Décision du 2026-12-24 : fermeture fail-closed. verifyByInduction conserve
+au plus le statut solved et retourne false. Le statut kernel_certified ne
+sera rétabli qu'après construction d'un terme à partir de thm.lhs/thm.rhs,
+liaison du type source au type noyau, et tests adversariaux positifs/négatifs.
+
+Voir docs/spec/_trust_base.md pour le périmètre et les hypothèses détaillées.
