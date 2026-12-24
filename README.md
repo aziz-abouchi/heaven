@@ -118,12 +118,13 @@ la comparaison différentielle, mais ne démontrent pas à eux seuls leur
 Les valeurs ci-dessous sont maintenues par `scripts/docgen.py`. Ne pas les
 modifier manuellement : exécuter `python3 scripts/docgen.py` après un build
 et des suites de tests réussis, ou `python3 scripts/docgen.py --check`
-pour vérifier leur fraîcheur.
+pour vérifier leur fraîcheur. Les commandes de test ci-dessus reprennent
+les profils sans réseau et ReleaseFast utilisés par la CI.
 
 ```sh
-zig build test
-zig build test-regression
-zig build test-files
+zig build -Dnetwork=false test
+zig build -Dnetwork=false test-regression
+zig build -Doptimize=ReleaseFast -Dnetwork=false test-files
 python3 scripts/docgen.py --check
 ```
 
