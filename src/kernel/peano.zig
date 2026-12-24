@@ -594,16 +594,21 @@ pub fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
 
             const lhs_type = try infer(pool, ctx, lhs);
             const rhs_type = try infer(pool, ctx, rhs);
+            const nat_type = pool.mkRef("Nat") catch return KernelError.OutOfMemory;
 
-            if (!try convertible(pool, lhs_type, rhs_type)) {
-                return KernelError.TypeMismatch;
-            }
+            // This kernel fragment currently implements equality elimination
+            // only for Nat (eq_rect_nat). Do not silently admit equality at
+            // arbitrary universes while assigning every Eq the type Type(0).
+            if (!try convertible(pool, lhs_type, nat_type)) return KernelError.NotAType;
+            if (!try convertible(pool, rhs_type, nat_type)) return KernelError.TypeMismatch;
             return pool.mkType(0) catch return KernelError.OutOfMemory;
         },
 
         .refl => {
             const val = @as(u32, @intCast(t.payload));
-            _ = try infer(pool, ctx, val);
+            const val_type = try infer(pool, ctx, val);
+            const nat_type = pool.mkRef("Nat") catch return KernelError.OutOfMemory;
+            if (!try convertible(pool, val_type, nat_type)) return KernelError.NotAType;
             return pool.mkEq(val, val) catch return KernelError.OutOfMemory;
         },
     }
@@ -615,6 +620,8 @@ pub fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
 
 /// Check that term has the expected type (up to conversion).
 pub fn check(pool: *TermPool, ctx: *Context, term_idx: u32, expected_type: u32) KernelError!void {
+    // A caller may not supply an ill-formed expected type as an oracle.
+    try checkIsType(pool, ctx, expected_type);
     const inferred = try infer(pool, ctx, term_idx);
     const ok = try convertible(pool, inferred, expected_type);
     if (!ok) return KernelError.TypeMismatch;
