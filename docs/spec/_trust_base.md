@@ -110,6 +110,10 @@ Invariants :
 - une équivalence canonique n'est pas une certification indépendante ;
 - une ancienne valeur verified:true sans statut est migrée vers
   legacy_unclassified, jamais vers kernel_certified.
+- les statuts positifs relus depuis .heaven_session.json sont rétrogradés à
+  legacy_unclassified, car la session ne stocke aucun certificat à revérifier ;
+  seul proposed est restauré comme état neutre. Un statut écrit dans un fichier
+  modifiable ne peut pas créer une preuve.
 
 Le champ JSON historique verified est une projection de compatibilité,
 pas une source d'autorité. Le statut explicite fait foi.
