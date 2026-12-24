@@ -199,3 +199,18 @@ encore chaque schéma JSON contre chaque parseur d'arguments, ni chaque
 outil annoncé sur tous ses chemins de succès et d'échec. validated
 reste donc volontairement conservateur. L'acceptance criteria complète
 de l'issue #7 demeure ouverte.
+
+
+### Matrice de cycle de vie portée par le registre
+
+| État | Outils |
+|---|---|
+| stable | echo, time_now, time_ms, fs_read, count_chars, heaven_eval, heaven_derive, heaven_simplify, heaven_theorems |
+| experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
+| disabled | heaven_expand, egraph_query |
+
+À ce stade, seul heaven_prove porte validated=true, car le workflow
+bloquant exécute tests/proofs/mcp_soundness.sh. Les autres outils restent
+validated=false jusqu'à l'ajout d'un discriminateur MCP bloquant adapté.
+Ce statut ne signifie pas que les outils sont incorrects : il signifie
+que la couverture de validation requise n'est pas encore présente.
