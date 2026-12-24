@@ -40,7 +40,10 @@ par conversion.
 
 Le langage de termes comprend notamment variables De Bruijn, application,
 lambda, produit dépendant, univers, références, naturels Peano, égalité et
-réflexivité. Il ne constitue pas un CIC complet, ni un noyau HoTT cubique.
+réflexivité. L'égalité et son élimination sont actuellement restreintes au
+fragment Nat ; les égalités sur des types arbitraires sont rejetées. `check`
+vérifie aussi que le type attendu est lui-même bien formé. Ce n'est pas un CIC
+complet, ni un noyau HoTT cubique.
 
 La signature installée par initNatAxioms admet explicitement :
 
@@ -54,8 +57,10 @@ de réduction de add et mul sont également du code de confiance. Pour add,
 seules les règles récursives sur le premier argument sont définitionnelles :
 add(0, n) -> n et add(succ(k), n) -> succ(add(k, n)). La règle
 add(n, 0) -> n a été retirée le 2026-12-24 : elle est un théorème à dériver,
-pas une règle de calcul. Sa dérivabilité par induction reste à valider dans
-le noyau sans cette réduction supplémentaire.
+pas une règle de calcul. Un constructeur `mkAddZeroRightProof` construit maintenant le candidat par
+`nat_ind` et `eq_rect_nat`, avec un test direct de vérification sur un terme
+concret. Ce test établit le comportement du code sur ce cas, pas la correction
+formelle de l'implémentation du noyau.
 
 ### 2.2 Pont Core vers Peano
 
