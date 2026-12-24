@@ -27,7 +27,7 @@ pub fn exprToTerm(store: *const Store, pool: *TermPool, id: Id) anyerror!u32 {
         },
         .sym => {
             const name = store.interner.resolve(node.payload);
-            return pool.mkRef(std.hash.Wyhash.hash(0, name));
+            return pool.mkRef(name);
         },
         .apply => {
             const args = node.span_a.slice(store.pool.items);
@@ -69,7 +69,7 @@ fn opToRef(pool: *TermPool, op: []const u8) ?u32 {
         "mul"
     else
         return null; // pas une binop kernel
-    return pool.mkRef(std.hash.Wyhash.hash(0, name)) catch null; // OOM → null (rare, acceptable)
+    return pool.mkRef(name) catch null; // OOM → null
 }
 
 fn intToPeano(pool: *TermPool, v: i64) anyerror!u32 {
@@ -100,8 +100,8 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     try peano.initNatAxioms(&pool);
 
     const term = try exprToTerm(&store, &pool, applied);
-    const x_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "x"));
-    const add_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "add"));
+    const x_ref = try pool.mkRef("x");
+    const add_ref = try pool.mkRef("add");
     const expected = try pool.mkApp(try pool.mkApp(add_ref, x_ref), try pool.mkZero());
     try testing.expectEqual(expected, term);
 
