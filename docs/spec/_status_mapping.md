@@ -108,26 +108,18 @@ button that actually calls heavenTheorems.
 
 ### D.3 -- site/repl proof display NOT a status reader
 
-repl-frame.html:157 shows `data.result` from a prove action
-(`✓ [name] proved (method)`). This is proofResult output, not the
-theorem's persistent status. Phase D does not need to touch it:
-verifyBy* already returns the method name, and the format is honest
-(it names what ran, not what is certified). No change.
+repl-frame.html:157 shows `data.result` from a prove action. The result
+now carries the explicit status label: `[EQ] canonical equivalence via
+<method> (not kernel-certified)`, `[SOLVED]` for calculation, or `[PROVED]`
+only for a kernel-certified theorem. It is display output, not a status
+reader. The persistent theorem status remains authoritative.
 
 ### D -- remaining work before Phase E
 
-Only formatAll (shell) is bridged. Session.save/load still uses
-verified:bool AND status (B3 dual-field). Phase E (retrait verified)
-will need:
-
-1. session.zig: drop `verified` from save JSON, keep only status
-2. session.zig load: migrate old JSON (verified:true -> legacy_unclassified)
-3. 5 tests in session.zig that read thm.verified -> switch to status checks
-4. proof_core.zig:269 `if (thm.verified) thm.status = ...` -> status only
-5. Independent test: old .heaven_session.json with verified:true only,
-   load, verify status == legacy_unclassified and verified is gone
-
-Estimated: 1.5-2h with migration tests. Session dedicated.
+This historical checklist was superseded by the Phase E implementation below.
+The session still emits `verified` only as a compatibility projection; it is
+not authoritative and positive statuses loaded without a proof certificate
+are downgraded to `legacy_unclassified`.
 
 ## Phase E status (2026-11-17) -- DONE (5f05a37)
 
