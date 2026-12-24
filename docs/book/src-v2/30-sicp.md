@@ -93,8 +93,8 @@ test "prolog_socrate": (@prolog_query test_mortel socrate) == 1
 propagation), Prolog gère la **résolution SLD** (règles, clauses).
 SICP ch. 4.4 fait les deux dans un seul `query`. Heaven les a séparés
 pour deux raisons : Kanren est plus expressif sur les contraintes
-(unification, propagation), Prolog est plus rapide sur les bases de
-faits simples (SLD, cut possible).
+(unification, propagation), Prolog expose ici un moteur SLD plus restreint. Aucune supériorité de
+performance n'est revendiquée sans benchmark comparatif.
 
 > **Capot.** Les deux implémentations sont **incomplètes** : pas de cut
 > dans Prolog, pas de négation, pas de SLD général. Une règle
