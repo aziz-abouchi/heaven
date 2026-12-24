@@ -62,6 +62,10 @@
 
 - [Changelog du langage](./CHANGELOG.md)
 
+## Interludes techniques
+
+- [Cycle de vie du registre MCP](mcp-registry-interlude.md) — distinction entre déclaration d'outil, exposition et cycle de vie.
+
 ## Guides complémentaires
 
 - [Parcours pédagogique et lignées de référence](../../LEARNING_GUIDE.md)
