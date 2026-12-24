@@ -1333,3 +1333,24 @@ La trajectoire est découpée en Z0-Z5 : inventaire et gel des contrats ; pipeli
 Le critère de sortie n'est pas simplement « le compilateur se compile lui-même » : une CI sans installation de Zig doit construire, tester et utiliser le compilateur et les runtimes pour une matrice de plateformes déclarée. Les dépendances restantes (QBE, linker, assembleur, SDK, libc ou shims système) doivent être explicites. Aucun engagement de suppression immédiate de Zig.
 
 Voir docs/spec/_zig_independence_roadmap.md pour les phases, contrats, critères de validation et distinctions entre auto-hébergement, point fixe et indépendance.
+
+
+## Runtime — préemption par continuation et propriété QTT (2026-12-24)
+
+**Décision de cible** : multitâche préemptif aux safepoints, avec continuations one-shot qui possèdent explicitement l'état suspendu. La cible complète n'est pas implémentée.
+
+État constaté dans le code :
+- `src/runtime/scheduler/scheduler.zig` sélectionne des tâches prêtes selon une politique ; il ne capture ni ne reprend à lui seul l'état d'exécution.
+- `src/runtime/scheduler/task.zig` expose les états `blocked` et `preempted`, mais l'état exécutable reste représenté par des identifiants opaques.
+- `src/core/continuation.zig` fournit des prompts et des structures de capture symbolique ; le branchement sûr sur tout l'évaluateur et le cycle de vie mémoire reste à achever.
+- `engine_expr` possède un signal de suspension et un chemin coopératif. L'épuisement du budget sans continuation reprenable annule désormais la tâche au lieu de la redémarrer depuis son entrée.
+- Le `DependentChecker` de `src/core/types.zig` est un stub : QTT ne peut pas encore être invoqué comme garantie de sûreté mémoire.
+
+Ordre obligatoire :
+1. P1 : état machine explicite de l'évaluateur et reprise sans rejouer les effets.
+2. P2 : scheduler local avec états `ready/running/blocked/preempted`, réveil sans perte et équité.
+3. P3 : vérification réelle des multiplicités QTT et transfert/drop linéaire à travers capture, reprise, annulation et erreur.
+4. P4 : safepoints MIR cohérents dans l'interpréteur, QBE et WASM, puis tests différentiels.
+5. P5 : workers parallèles et work stealing seulement après stabilisation des invariants précédents.
+
+**Green & Fast** : frames compactes, segments réutilisables, chemin chaud sans allocation, handles stables, pas de GC à balayage. Les budgets CPU/temps/mémoire/énergie restent des données du cost model runtime, distinctes des multiplicités QTT. Voir `docs/spec/_preemptive_continuations_qtt.md`.
