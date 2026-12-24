@@ -49,10 +49,13 @@ La signature installée par initNatAxioms admet explicitement :
 - eq_rect_nat, l'éliminateur d'égalité restreint à Nat.
 
 Ces constantes et leurs types font partie de la base de confiance. Les règles
-de réduction de add et mul sont également du code de confiance. En
-particulier, la réduction add(n, zero) -> n est une règle de calcul admise
-par l'implémentation, et non un théorème dérivé dans le noyau. Elle doit être
-traitée comme une hypothèse sémantique explicite.
+de réduction de add et mul sont également du code de confiance. Les constantes et leurs types font partie de la base de confiance. Les règles
+de réduction de add et mul sont également du code de confiance. Pour add,
+seules les règles récursives sur le premier argument sont définitionnelles :
+add(0, n) -> n et add(succ(k), n) -> succ(add(k, n)). La règle
+add(n, 0) -> n a été retirée le 2026-12-24 : elle est un théorème à dériver,
+pas une règle de calcul. Sa dérivabilité par induction reste à valider dans
+le noyau sans cette réduction supplémentaire.
 
 ### 2.2 Pont Core vers Peano
 
@@ -62,9 +65,9 @@ src/core/kernel_bridge.zig traduit un sous-ensemble de Store :
 - symboles ;
 - applications, dont les opérateurs arithmétiques pris en charge.
 
-Les autres formes sont rejetées. Les symboles libres sont déclarés de type
-Nat par convention. Cette convention est une hypothèse du pont, pas une
-inférence des types Heaven.
+Les autres formes sont rejetées. Les symboles sont traduits en références
+nommées, mais ne sont pas déclarés implicitement comme axiomes. Une référence
+absente de la signature explicite doit être rejetée par le noyau.
 
 Le pont possède des tests isolés. Il n'est pas actuellement la preuve que
 chaque théorème source passé au noyau correspond au type vérifié par celui-ci.
