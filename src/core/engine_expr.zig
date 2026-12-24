@@ -562,6 +562,9 @@ pub const Engine = struct {
     }
 
     pub fn deinit(self: *Engine) void {
+        // Une continuation en attente possede ses frames/Env : la liberer
+        // avant de detruire les autres structures de l'Engine.
+        releasePendingCapture(self);
 
         // Cleanup thunks (D12)
         var _thunk_it = self.thunks.iterator();
