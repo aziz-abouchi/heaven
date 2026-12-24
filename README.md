@@ -257,6 +257,8 @@ lit le MIR et émet son langage cible sans connaître Heaven.
 
 ## Documentation
 
+- `docs/PRODUCT_ROADMAP.md` — feuille de route produit Heaven / River, jalons et critères de sortie.
+- `docs/LEARNING_GUIDE.md` — parcours comparatif Haskell, Erlang/OTP, Idris 2, Lys, Rattle/AnTT et Cubical Agda.
 - docs/book/ — livre v1 : chapitres et annexes (voir `docs/book/src/SUMMARY.md`) : démarrage, types,
 pattern matching, récursion, ordre supérieur, effets, streams, preuves,
 monde réel, sous le capot, modules, knowledge.
