@@ -208,6 +208,8 @@ pub const KernelError = error{
     InvalidAxiom,
     UniverseLimitExceeded,
     ReductionDepthExceeded,
+    TermPoolLimitExceeded,
+    SymbolTableLimitExceeded,
     OutOfMemory,
 };
 
