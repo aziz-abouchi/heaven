@@ -185,7 +185,7 @@ test "prove by simplify" {
     _ = try ctx.cmds.eval("theorem add_zero : x + 0 = x");
     const result = try ctx.cmds.eval("prove add_zero by simplify");
 
-    try testing.expect(std.mem.indexOf(u8, result, "proved") != null or std.mem.indexOf(u8, result, "failed") != null);
+    try testing.expect(std.mem.indexOf(u8, result, "canonical equivalence") != null or std.mem.indexOf(u8, result, "kernel-certified") != null or std.mem.indexOf(u8, result, "failed") != null);
 }
 
 test "theorems lists theorems" {
