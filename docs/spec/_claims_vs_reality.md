@@ -14,7 +14,7 @@
 
 | # | Affirmation (livre/spec) | Réalité (code/tests) | Statut |
 |---|---|---|---|
-| 1 | HoTT cubique natif (Path, HIT, univalence) | Kernel gère `refl`/`eq` Peano seulement (`kernel.zig`, ~780 l.) | ❌ Spec |
+| 1 | HoTT cubique natif (Path, HIT, univalence) | `src/kernel/peano.zig` contient 2 194 lignes au relevé du 2026-12-24 (implémentation, constructeurs de preuves et tests) ; fragment Peano seulement, pas HoTT cubique. Le fichier est trop monolithique pour constituer un petit TCB. | ❌ Spec |
 | 2 | TCB CIC complet (quotients, proof irrelevance, Prop imprédicatif) | Prop imprédicatif : 0 %. Proof irrelevance : 0 %. Quotients : prototype isolé | ❌ Partiel |
 | 3 | QTT zero-GC (Perceus) | Surface de multiplicité locale (`linear`, `erased`, `many`) partiellement vérifiée ; `many` reste non contraint. Pas de QTT complet, pas de propagation générale des multiplicités au typechecker/Core, ni de Perceus/FBIP intégré aux backends. | ⚠️ Fragment expérimental |
 | 4 | Holes + refine interactif (`:hole`, `:refine`) | `@hole` sentinelle `-1`, `refine_tdd` = identité déguisée. Vrai AST refine : 5 % | ⚠️ Prototype |
@@ -921,3 +921,24 @@ Cette validation porte sur le corpus différentiel courant. Elle ne prouve
 pas la couverture de toutes les formes de motifs du langage, ni
 l'équivalence générale des moteurs. La profondeur supérieure à 8 niveaux
 de constructeurs reste hors du sous-ensemble accepté.
+
+## Audit de confiance du noyau (mise à jour 2026-12-24)
+
+- Le nombre d'environ 780 lignes attribué au noyau était faux : le fichier
+  `src/kernel/peano.zig` compte 2 194 lignes à ce relevé, tests et
+  constructeurs de preuves compris. Le comptage ne mesure pas à lui seul le
+  TCB logique, mais l'écart documentaire est corrigé.
+- Les tests directs de `peano.zig` et `kernel_bridge.zig` sont ajoutés au
+  graphe `zig build test` dans la PR #33 ; avant son intégration et une CI
+  verte, ne pas les présenter comme actifs sur `main`.
+- La règle de réduction non définitionnelle `add(n, 0) -> n` est retirée
+  dans cette branche. Le candidat `mkAddZeroRightProof` tente de dériver
+  l'égalité par induction et doit être validé par les tests du noyau.
+- Les références utilisent des identifiants internés par égalité exacte,
+  plutôt que des hashes comme identité logique. Le pont n'invente plus
+  d'axiomes `x : Nat` pour les symboles libres.
+- `verify` prévalide le pool, les références et la profondeur avant
+  d'appeler les accès internes. Les API directes `eval`, `infer` et
+  `get` restent à auditer avant exposition à des données hostiles.
+
+PR de travail : https://github.com/aziz-abouchi/heaven/pull/33.
