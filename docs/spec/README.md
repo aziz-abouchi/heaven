@@ -17,6 +17,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Conventions et style
 
+- `_green_fast.md` — principes Green & Fast : coûts mesurables, sobriété mémoire/CPU et garde-fous de performance.
 - `_style_infix.md` — politique infixe par défaut (opérateurs,
   branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
 - `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison
@@ -55,6 +56,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) — cible de multitâche préemptif aux safepoints, reprise par continuation one-shot et transfert de propriété QTT. Décision d'architecture et plan, non implémentés de bout en bout.
 - `_continuations.md` — historique du prototype prompts/continuations ; lire avec la nouvelle spécification pour distinguer les prototypes partiels de la préemption effective.
 - `_memory.md` — état de la couche mémoire, QTT et Perceus/FBIP ; la vérification dépendante complète reste à implémenter.
+
 
 ## Compilation certifiée
 
