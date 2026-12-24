@@ -94,6 +94,11 @@ pub const TermPool = struct {
     }
 
     pub fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
+        const allowed = switch (scheme) {
+            .peano_add => std.mem.eql(u8, name, "add"),
+            .peano_mul => std.mem.eql(u8, name, "mul"),
+        };
+        if (!allowed) return error.InvalidDeltaBinding;
         const symbol_id = try self.internSymbol(name);
         if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         try self.delta_schemes.put(self.allocator, symbol_id, scheme);
@@ -1439,9 +1444,25 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
         depths[i] = depth;
     }
 
-    for (pool.axioms.items) |axiom| {
+    for (pool.axioms.items, 0..) |axiom, i| {
         if (axiom.type_idx >= terms.len) return false;
         if (axiom.symbol_id >= pool.symbols.items.len) return false;
+        for (pool.axioms.items[i + 1 ..]) |later| {
+            if (axiom.symbol_id == later.symbol_id) return false;
+        }
+    }
+
+    var delta_it = pool.delta_schemes.iterator();
+    while (delta_it.next()) |entry| {
+        const symbol_id = entry.key_ptr.*;
+        if (symbol_id >= pool.symbols.items.len) return false;
+        if (pool.lookupAxiom(symbol_id) == null) return false;
+        const name = pool.symbols.items[symbol_id];
+        const binding_ok = switch (entry.value_ptr.*) {
+            .peano_add => std.mem.eql(u8, name, "add"),
+            .peano_mul => std.mem.eql(u8, name, "mul"),
+        };
+        if (!binding_ok) return false;
     }
     return true;
 }
@@ -1452,6 +1473,9 @@ pub fn verify(pool: *TermPool, proof_term: u32, theorem_type: u32) KernelError!b
     if (!try validatePool(pool, proof_term, theorem_type)) return false;
     var ctx = Context.init(pool.allocator);
     defer ctx.deinit();
+    for (pool.axioms.items) |axiom| {
+        checkIsType(pool, &ctx, axiom.type_idx) catch return false;
+    }
     check(pool, &ctx, proof_term, theorem_type) catch return false;
     return true;
 }
