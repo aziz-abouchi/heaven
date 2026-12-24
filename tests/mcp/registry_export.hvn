@@ -42,3 +42,14 @@ test "schema_heaven_eval_expr": contains (TR.schema_for "heaven_eval") "expressi
 test "schema_derive_variable": contains (TR.schema_for "heaven_derive") "variable" == true
 test "schema_prove_statement": contains (TR.schema_for "heaven_prove") "statement" == true
 test "schema_default": contains (TR.schema_for "bogus_tool") "type" == true
+
+-- Lifecycle and admission are explicit and independent of declaration.
+test "disabled_expand_not_listed": contains json_str "heaven_expand" == false
+test "disabled_egraph_not_listed": contains json_str "egraph_query" == false
+test "lifecycle_metadata_exported": contains json_str "io.heaven/tool-lifecycle" == true
+test "experimental_lifecycle_exported": contains json_str "experimental" == true
+test "disabled_not_dispatchable": TR.dispatchable_for "heaven_expand" == false
+test "unknown_not_dispatchable": TR.dispatchable_for "not_a_tool" == false
+test "experimental_remains_dispatchable": TR.dispatchable_for "heaven_integrate" == true
+test "echo_validated": TR.validated_for "echo" == true
+test "mlcpd_equiv_not_validated": TR.validated_for "mlcpd_equiv" == false
