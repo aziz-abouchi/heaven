@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # false_theorems.sh -- soundness discriminator for the proof system.
-# Exit 0 if all false theorems are rejected AND all true theorems are accepted.
+# Exit 0 if false equalities are rejected and true equalities are only labelled canonical equivalence.
+# This suite does not call those results kernel proofs.
 # Exit 1 otherwise (regression in soundness).
 
 set -u
@@ -46,24 +47,21 @@ fi
 FAILS=0
 
 for name in f_plus1 f_2p2 f_sq f_0_1 f_rev f_mul; do
-  if echo "$OUTPUT" | grep -q "proved (simplify)" | grep -q "\\[$name\\]"; then
-    :
-  fi
-  if echo "$OUTPUT" | grep -E "prove $name by simplify" | grep -q "proved"; then
-    echo "FAIL: false theorem $name was PROVED (soundness bug)"
+  if echo "$OUTPUT" | grep -F "[$name] [EQ] canonical equivalence" >/dev/null; then
+    echo "FAIL: false theorem $name was accepted as canonically equivalent"
     FAILS=$((FAILS + 1))
   fi
 done
 
 for name in t_zero t_2p2 t_mul1 t_00; do
-  if ! echo "$OUTPUT" | grep -E "prove $name by simplify" | grep -q "proved"; then
-    echo "FAIL: true theorem $name was NOT proved (regression)"
+  if ! echo "$OUTPUT" | grep -F "[$name] [EQ] canonical equivalence" >/dev/null; then
+    echo "FAIL: true theorem $name did not reach canonical equivalence (not a kernel proof)"
     FAILS=$((FAILS + 1))
   fi
 done
 
 if [ "$FAILS" -eq 0 ]; then
-  echo "OK: 6 false rejected, 4 true accepted"
+  echo "OK: 6 false rejected, 4 true accepted as canonical equivalence only"
   exit 0
 else
   echo "FAIL: $FAILS soundness violations"
