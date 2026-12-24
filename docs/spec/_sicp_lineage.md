@@ -93,7 +93,7 @@ un lecteur qui vient de SICP, la transition est :
 4. Comprendre que `analyze` devient QTT erasure + EGraph rewrite
 
 Voir aussi :
-- `docs/book/src-v2/31-sicp.md`
+- `docs/book/src-v2/30-sicp.md`
 - `docs/book/src-v2/28-eval.md`
 - `docs/spec/_runtime_gaps.md`
 - `docs/spec/_h1_qualified_sym.md`
