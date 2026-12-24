@@ -13,6 +13,10 @@ if re.search(r"(?m)^\s+(?:contents|actions|checks|deployments|packages|pull-requ
     errors.append("workflow grants a write permission")
 if "pull_request_target:" in text:
     errors.append("pull_request_target is forbidden for workflows that execute PR code")
+if not re.search(r"(?m)^  WASMTIME_VERSION:\s*v[0-9]+\\.[0-9]+\\.[0-9]+\\s*$", text):
+    errors.append("Wasmtime must be pinned to an explicit release version")
+if not re.search(r"bash -s -- --version \\"\\$WASMTIME_VERSION\\"", text) or "wasmtime/bin/wasmtime\" --version | grep -F \"$WASMTIME_VERSION\"" not in text:
+    errors.append("Wasmtime installer must receive and verify the pinned version")
 if not re.search(r"(?m)^concurrency:\s*\n(?:.*\n){0,3}\s+cancel-in-progress:\s*true\s*$", text):
     errors.append("workflow must cancel superseded runs")
 
