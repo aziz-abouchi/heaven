@@ -169,3 +169,48 @@ Trois options (à décider) :
 - B1b b2de0ec : cadré 3-5 sessions, critère AST
 
 État final : 16/16 tools listables+callables, 12 stables.
+
+
+## Mise à jour 2026-12-24 — registre de cycle de vie (PR #)
+
+Le registre expose désormais quatre dimensions distinctes, sans les
+confondre :
+
+| Dimension | Source | Sens |
+|---|---|---|
+| Déclaré | registry_builtin | Le nom et le schéma existent dans le registre. |
+| Exposé | lifecycle_for + sérialisation | stable et experimental apparaissent dans tools/list ; disabled est filtré. |
+| Appelable | dispatchable_for | Admission explicite du registre, vérifiée avant tout dispatch Zig. |
+| Validé | validated_for | Un discriminateur MCP bloquant existe ; ce booléen ne prouve pas l'exactitude générale. |
+
+Le champ namespacé _meta["io.heaven/tool-lifecycle"] transporte
+lifecycle, dispatchable et validated. Les états experimental
+restent appelables, mais leur caractère provisoire est visible par le
+client. heaven_expand et egraph_query restent déclarés pour
+traçabilité, mais ne sont ni listés ni appelables.
+
+Le serveur renvoie isError: true pour les outils inconnus/désactivés,
+les arguments requis manquants et les erreurs d'exécution reconnues.
+Un appel refusé ne doit pas arrêter la boucle JSON-RPC.
+
+**Portée de cette étape :** le cycle de vie et le refus sont couverts par
+des tests du registre et un test MCP de bout en bout. Cela ne valide pas
+encore chaque schéma JSON contre chaque parseur d'arguments, ni chaque
+outil annoncé sur tous ses chemins de succès et d'échec. validated
+reste donc volontairement conservateur. L'acceptance criteria complète
+de l'issue #7 demeure ouverte.
+
+
+### Matrice de cycle de vie portée par le registre
+
+| État | Outils |
+|---|---|
+| stable | echo, time_now, time_ms, fs_read, count_chars, heaven_eval, heaven_derive, heaven_simplify, heaven_theorems |
+| experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
+| disabled | heaven_expand, egraph_query |
+
+À ce stade, seul heaven_prove porte validated=true, car le workflow
+bloquant exécute tests/proofs/mcp_soundness.sh. Les autres outils restent
+validated=false jusqu'à l'ajout d'un discriminateur MCP bloquant adapté.
+Ce statut ne signifie pas que les outils sont incorrects : il signifie
+que la couverture de validation requise n'est pas encore présente.
