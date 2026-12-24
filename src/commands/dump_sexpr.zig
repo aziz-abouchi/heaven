@@ -99,7 +99,7 @@ pub fn runDumpSexpr(
             return error.UnsupportedDeclaration;
         }
 
-        const is_explicit_sexpr = trimmed[0] == '"' or
+        const is_explicit_sexpr = trimmed[0] == '"' or trimmed[0] == ')' or
             (trimmed[0] == '(' and !std.mem.startsWith(u8, trimmed, "(λ"));
         if (is_explicit_sexpr and !hasBalancedSExprDelimiters(trimmed)) {
             std.debug.print(
