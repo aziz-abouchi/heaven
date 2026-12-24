@@ -51,6 +51,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
+## Sécurité
+
+- [`../security/SECURITY_MODEL.md`](../security/SECURITY_MODEL.md) — modèle de menace, défense en profondeur, CI/supply chain, sandbox, gestion des vulnérabilités et résilience zero-day. Cadre proposé ; les contrôles sont explicitement distingués de l'état implémenté.
+
 ## Compilation certifiée
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
