@@ -562,6 +562,9 @@ pub const Engine = struct {
     }
 
     pub fn deinit(self: *Engine) void {
+        // Une continuation en attente possede ses frames/Env : la liberer
+        // avant de detruire les autres structures de l'Engine.
+        releasePendingCapture(self);
 
         // Cleanup thunks (D12)
         var _thunk_it = self.thunks.iterator();
@@ -1180,8 +1183,6 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
             .kind = fk,
             .args_left = args_left,
         });
-        // A3B2E : la Frame possede une ref, relachee au pop.
-        env.ref();
     }
     defer if (capture_on) {
         // A3B2E : la Frame relache sa ref sur l'Env.

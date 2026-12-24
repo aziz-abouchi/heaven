@@ -162,10 +162,16 @@ pub const CaptureStack = struct {
     }
 
     pub fn deinit(self: *CaptureStack) void {
+        // La pile possede une reference par frame encore presente.
+        for (self.items.items) |frame| frame.env.unref();
         self.items.deinit(self.allocator);
     }
 
+    /// Ajoute une frame et acquiert sa reference Env.
+    /// pop transfere cette reference a l'appelant, qui doit la liberer.
     pub fn push(self: *CaptureStack, frame: Frame) !void {
+        frame.env.ref();
+        errdefer frame.env.unref();
         try self.items.append(self.allocator, frame);
     }
 
@@ -249,15 +255,17 @@ pub fn captureCont(
 /// Apres throwCont, stack.depth() == idx_prompt + k.depth().
 pub fn throwCont(stack: *CaptureStack, k: *const Continuation) !void {
     const idx = stack.findPrompt(k.target) orelse return error.PromptNotFound;
-    // Tronquer jusqu'au prompt (exclu : on garde les frames
-    // strictement en dessous).
+    // Reserver avant de detruire l'ancien segment : en cas d'OOM,
+    // la pile source reste intacte.
+    try stack.items.ensureTotalCapacity(stack.allocator, idx + k.frames.len);
+
+    // Les frames du prompt cible et au-dessus quittent la pile :
+    // liberer leurs references avant de tronquer le segment.
+    for (stack.items.items[idx..]) |frame| frame.env.unref();
     stack.items.shrinkRetainingCapacity(idx);
-    // Re-empiler les frames de k.
-    for (k.frames) |frame| {
-        // A3B2E : la pile prend une ref, elle la relachera au pop.
-        frame.env.ref();
-        try stack.push(frame);
-    }
+
+    // push acquiert une reference pour chaque frame restauree.
+    for (k.frames) |frame| try stack.push(frame);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -421,4 +429,48 @@ test "A3B1 : Frame porte id" {
     const f = cs.pop() orelse unreachable;
     try std.testing.expectEqual(@as(u64, 42), f.id);
     try std.testing.expectEqual(@as(u32, 1), f.position);
+    f.env.unref();
+}
+
+
+test "CaptureStack owns Env references across push, pop and deinit" {
+    const allocator = std.testing.allocator;
+    const env = try expr.Env.create(allocator);
+    defer env.unref();
+
+    var stack = CaptureStack.init(allocator);
+    try stack.push(.{ .prompt = 1, .position = 0, .env = env });
+    try std.testing.expectEqual(@as(u32, 2), env.refs);
+
+    const popped = stack.pop().?;
+    try std.testing.expectEqual(@as(u32, 2), env.refs);
+    popped.env.unref();
+    try std.testing.expectEqual(@as(u32, 1), env.refs);
+
+    try stack.push(.{ .prompt = 1, .position = 1, .env = env });
+    try std.testing.expectEqual(@as(u32, 2), env.refs);
+    stack.deinit();
+    try std.testing.expectEqual(@as(u32, 1), env.refs);
+}
+
+test "throwCont releases discarded frames and owns restored frames" {
+    const allocator = std.testing.allocator;
+    const env = try expr.Env.create(allocator);
+    defer env.unref();
+
+    var stack = CaptureStack.init(allocator);
+    defer stack.deinit();
+
+    try stack.push(.{ .prompt = 7, .position = 0, .env = env });
+    try stack.push(.{ .prompt = 7, .position = 1, .env = env });
+    var k = try captureCont(&stack, 7, allocator);
+    defer k.deinit();
+    try std.testing.expectEqual(@as(u32, 5), env.refs);
+
+    try stack.push(.{ .prompt = 7, .position = 2, .env = env });
+    try std.testing.expectEqual(@as(u32, 6), env.refs);
+
+    try throwCont(&stack, &k);
+    try std.testing.expectEqual(@as(u32, 5), env.refs);
+    try std.testing.expectEqual(@as(u32, 2), stack.depth());
 }
