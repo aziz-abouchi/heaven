@@ -1,10 +1,10 @@
 #!/bin/bash
 # tests.sh — lance tous les tests/*.hvn + smoke des backends.
 #
-# HEAVEN_NO_LEAK_CHECK=1 par defaut : depuis 2026-10-02, un bug
-# intermittent fait paniquer le DebugAllocator pendant certains tests
-# (assert 'double-mapped pages'). page_allocator passe 20/20.
-# Pour retrouver le check complet :
+# Mode rapide par défaut pour la suite complète. Le GPA est toujours
+# testé explicitement par tests/leak_guard.sh ; retain_metadata=false
+# a supprimé le panic DebugAllocator historique.
+# Pour exécuter toute la suite avec le GPA :
 #     HEAVEN_NO_LEAK_CHECK=0 bash tests.sh
 NO_LEAK="${HEAVEN_NO_LEAK_CHECK:-1}"
 export HEAVEN_NO_LEAK_CHECK="$NO_LEAK"

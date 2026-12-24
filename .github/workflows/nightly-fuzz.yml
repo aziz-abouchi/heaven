@@ -15,7 +15,7 @@ concurrency:
 jobs:
   differential-fuzz:
     name: Differential fuzzing (AST / MIR / QBE)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       HEAVEN_NO_LEAK_CHECK: "1"
@@ -24,10 +24,10 @@ jobs:
       FUZZ_SHRINK_MAX: "3"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
 
       - name: Install Zig
-        uses: mlugg/setup-zig@v2
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
         with:
           version: 0.15.2
           use-cache: true
@@ -65,7 +65,7 @@ jobs:
 
       - name: Upload counterexamples and logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: heaven-nightly-fuzz-${{ github.run_number }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/heaven-nightly-fuzz/

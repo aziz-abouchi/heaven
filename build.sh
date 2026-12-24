@@ -4,10 +4,10 @@ set -e
 export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
 
-# Desactive le leak check DebugAllocator pendant les tests : depuis
-# 2026-10-02, un bug intermittent y fait paniquer le DebugAllocator
-# (assert 'double-mapped pages'). page_allocator passe 20/20.
-# Pour retrouver le check complet : HEAVEN_NO_LEAK_CHECK=0 bash build.sh
+# Mode rapide par défaut pour le build complet. Le GPA reste disponible :
+# retain_metadata=false a supprimé le panic DebugAllocator reproduit en 2026.
+# tests/leak_guard.sh exerce explicitement le GPA, y compris le reproducer QBE.
+# Pour lancer tout le build avec le contrôle GPA : HEAVEN_NO_LEAK_CHECK=0 bash build.sh
 export HEAVEN_NO_LEAK_CHECK="${HEAVEN_NO_LEAK_CHECK:-1}"
 
 ROOT_DIR=$(pwd)
@@ -165,6 +165,7 @@ echo "[FORGE] TCC présent."
 # Le tarball officiel est mis en cache dans vendor/cache/ pour
 # éviter un re-téléchargement si vendor/qbe-<version>/ est supprimé.
 QBE_VERSION="1.3"
+QBE_SHA256="d587905d620dc5e1d2bfa7c2cc642b9b837aa89a3188c6e37b53d756cf66e320"
 QBE_DIR="$VENDOR_DIR/qbe-$QBE_VERSION"
 QBE_TARBALL_URL="https://c9x.me/compile/release/qbe-$QBE_VERSION.tar.xz"
 # Fallback mirror (c9x.me was unreachable 2026-11-16, Debian/Ubuntu carries
@@ -193,12 +194,18 @@ if [ ! -d "$QBE_DIR" ]; then
                 exit 1
             fi
         fi
-        # Sanity: tarball must extract and contain qbe-<ver>/
-        if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
-            echo "[FORGE] ERROR: downloaded tarball does not contain qbe-$QBE_VERSION/"
-            rm -f "$QBE_TARBALL_CACHE"
-            exit 1
-        fi
+    fi
+    # Verify both freshly downloaded and pre-existing cached archives.
+    actual_qbe_sha=$(hash256 "$QBE_TARBALL_CACHE")
+    if [ "$actual_qbe_sha" != "$QBE_SHA256" ]; then
+        echo "[FORGE] ERROR: QBE SHA256 mismatch (expected $QBE_SHA256, got $actual_qbe_sha)" >&2
+        rm -f "$QBE_TARBALL_CACHE"
+        exit 1
+    fi
+    if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
+        echo "[FORGE] ERROR: QBE archive has unexpected contents"
+        rm -f "$QBE_TARBALL_CACHE"
+        exit 1
     fi
     # Verifier que c'est bien un tarball (et pas une page d'erreur).
     if ! file "$QBE_TARBALL_CACHE" | grep -q "XZ compressed"; then

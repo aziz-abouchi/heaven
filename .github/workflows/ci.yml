@@ -1,5 +1,14 @@
 name: CI
 
+# CI jobs execute repository-controlled code. Never grant write access to
+# repository contents, packages, deployments, or pull requests by default.
+permissions:
+  contents: read
+
+concurrency:
+  group: heaven-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -9,30 +18,34 @@ on:
 
 env:
   ZIG_VERSION: 0.15.2
+  ZIG_SHA256: 02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
+  WASMTIME_VERSION: v52.0.1
   HEAVEN_NO_LEAK_CHECK: "1"
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Enforce CI security policy
+        run: python3 scripts/check_ci_security.py
 
       - name: Cache Zig build artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
           path: |
             .zig-cache
             ~/.cache/zig
-          key: ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon') }}-${{ hashFiles('src/**/*.zig') }}
-          restore-keys: |
-            ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon') }}-
-            ${{ runner.os }}-zig-
+          key: ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}
 
       - name: Install Zig
         run: |
           cd /tmp
           curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum --check -
           tar -xf zig.tar.xz
           sudo mv "zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
@@ -43,10 +56,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libtree-sitter-dev tcc
 
-      - name: Install wasmtime
+      - name: Install pinned Wasmtime
+        shell: bash
         run: |
-          curl https://wasmtime.dev/install.sh -sSf | bash
-          echo "$HOME/.wasmtime/bin" >> $GITHUB_PATH
+          set -euo pipefail
+          curl -fsSL https://wasmtime.dev/install.sh | bash -s -- --version "$WASMTIME_VERSION"
+          echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
+          "$HOME/.wasmtime/bin/wasmtime" --version | grep -F "${WASMTIME_VERSION#v}"
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
@@ -112,10 +128,11 @@ jobs:
       - name: Check STATUS.md freshness (status_gen --check)
         run: python3 scripts/status_gen.py --check
   vfs-manifest:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
 
       - name: No .bak files tracked
         run: |
