@@ -25,12 +25,10 @@ pub const TermTag = peano.TermTag;
 pub const Context = peano.Context;
 pub const KernelError = peano.KernelError;
 
-pub const eval = peano.eval;
-pub const infer = peano.infer;
-pub const check = peano.check;
-pub const convertible = peano.convertible;
+// Only the checked verifier is exposed through the façade. Raw eval,
+// inference, conversion and structural-shape checks remain implementation
+// details and must not be used as certificate acceptance APIs.
 pub const verify = peano.verify;
-pub const verifyStructural = peano.verifyStructural;
 pub const initNatAxioms = peano.initNatAxioms;
 
 // ─── API CIC (nouvelle génération) ───
