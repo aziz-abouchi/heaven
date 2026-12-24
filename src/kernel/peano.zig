@@ -313,8 +313,7 @@ pub fn eval(pool: *TermPool, term_idx: u32) !u32 {
                                     const add_n_mul_kn = try pool.mkApp(try pool.mkApp(add_ref, arg_idx), mul_k_n);
                                     return eval(pool, add_n_mul_kn);
                                 }
-                                const second_nf = try eval(pool, arg_idx);
-                                if (pool.get(second_nf).tag == .nat_zero) return pool.mkZero();
+                                // No shortcut for mul(n, zero): derive it by induction.
                             },
                             // autres schémas à venir
                         }
