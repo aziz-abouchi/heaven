@@ -35,8 +35,12 @@ figé.
 
 ## Jalons produit
 
-Les versions sont des portes de sortie : elles ne sont déclarées que lorsque
-les critères d'acceptation sont démontrés par des tests reproductibles.
+Les jalons 0.1 à 1.0 ci-dessous sont des **jalons produit proposés**, pas des
+versions SemVer déjà publiées ni des tags Git. Le dépôt possède déjà des mentions
+historiques de `0.1.0` ; avant toute publication, il faudra réconcilier ces
+nombres avec une politique de versionnement explicite. Les jalons ne sont
+franchis que lorsque les critères d'acceptation sont démontrés par des tests
+reproductibles.
 
 ### 0.1 — Heaven Foundation
 
