@@ -42,5 +42,8 @@ prove good1 by simplify"
 probe "false_theorem" "false" "false" "theorem bad1 : x + 1 = x
 prove bad1 by simplify"
 
+probe "semantic_true" "false" "true" "2 == 2"
+probe "semantic_false" "false" "false" "2 == 3"
+
 if [ "$FAILS" -eq 0 ]; then echo "OK: all invariants hold"; exit 0; fi
 echo "FAIL: $FAILS violations"; exit 1
