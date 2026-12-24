@@ -452,7 +452,7 @@ fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
 // ═══════════════════════════════════════════════════════════
 
 /// Check if two terms are convertible (equal after reduction + α-equivalence).
-fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
+pub fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
     return structuralEq(pool, a, b);
 }
 
