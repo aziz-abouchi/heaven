@@ -45,6 +45,7 @@ expect_output wildcard '_' '_'
 expect_output string '"a\\b"' '"a\\b"'
 
 expect_failure malformed '('
+expect_failure unmatched-closer ')'
 expect_failure unsupported-declaration 'fn not_core x = x'
 
 printf '42\n(\n' > "$TMP/partial.hvn"
