@@ -1,88 +1,95 @@
-# Crash HTTP en Debug (2026-10-27)
+# Crash HTTP en Debug (2026-10-27, réévalué le 2026-12-24)
 
-## Symptôme
+## Symptôme historique
 
 Serveur HTTP Heaven natif (`core/http_server.hvn` + `http_serve`).
-- ReleaseFast : 200 OK sur `/repl.html` (38261 o) et `/heaven.wasm`
-  (584755 o, sha256 identique), `Content-Type: application/wasm`.
-- Debug : crash après ~10-15 requêtes consécutives, panic dans
+
+- ReleaseFast : réponses 200 OK sur `/repl.html` et `/heaven.wasm`.
+- Debug : après plusieurs requêtes, panic dans
   `std.heap.debug_allocator.alloc` :
-  `assert(!gop.found_existing); // This would mean the kernel
-  double-mapped pages.`
+  `assert(!gop.found_existing); // This would mean the kernel double-mapped pages.`
 
-## Diagnostic
+## Diagnostic et niveau de preuve
 
-Ce n'est **pas un leak**. L'interner fait déjà du hash-consing
-(`src/core/expr.zig:301`, `if (self.map.get(s)) |id| return id`).
-Les strings répétées (`"HTTP/1.1 "`, `"Content-Type: "`,
-`"application/wasm"`) sont partagées.
+Ce panic n'est pas, à lui seul, une preuve de fuite, de heap overflow,
+de double-free ou de use-after-free. Il indique que le DebugAllocator
+a détecté une incohérence dans ses métadonnées de pages. La première
+analyse avait attribué cela à une possible corruption mémoire, mais
+cette hypothèse n'a pas été démontrée comme cause racine.
 
-`!gop.found_existing` signifie : l'allocateur Debug a reçu une page
-du noyau qu'il croit déjà posséder. C'est la signature d'un **heap
-overflow** (écriture hors buffer) ou d'un **double-free**, pas d'une
-croissance mémoire.
+### Expérience contrôlée du 2026-11-25
 
-Même classe que les bugs fuzzer (Debug-only, ReleaseFast OK).
-Déclencheur : charge (plusieurs requêtes HTTP → plusieurs évals
-profondes → corruption détectée à l'allocation suivante, souvent
-`interner.intern` appelé par `string_concat`).
+Sur le reproducer `compile-qbe tests/diff/02-fib.hvn`, 20 lancers
+donnaient 13 à 17 échecs avec `retain_metadata=true`, contre 0/20
+avec `retain_metadata=false`, y compris sans ASLR.
 
-## Cause probable
+Le code courant conserve `retain_metadata=false`. C'est une
+mitigation expérimentale ciblant l'assertion observée. Elle ne prouve
+pas l'absence de tous les défauts mémoire possibles. Le GPA conserve
+le contrôle des fuites ; seul le diagnostic de rétention des gros
+blocs libérés est réduit.
 
-Patterns Zig bas niveau dans le moteur :
-- `store.pool` growable (`std.ArrayListUnmanaged`) → slices
-  `span_a` / `spanSliceConst` peuvent devenir dangling si le pool
-  realloue pendant qu'une slice est tenue. Documenté au ch. 18
-  ("le pool et l'invariant critique") du livre.
-- `tco_spine_buf`, `tco_args_buf`, `capture_stack` : buffers
-  fixes réutilisés entre évals.
-- Interner long-vivant (par design) mais couplé aux évals
-  qui peuvent le stresser.
+## Surfaces d'audit mémoire
 
-## 3 niveaux de fix (band-aid → QTT)
+Les composants suivants restent des surfaces pertinentes à examiner,
+mais aucun n'a été établi comme origine de ce panic :
 
-### Niveau 1 — Arena par requête HTTP (band-aid, ~40 lignes Zig)
-Dans `handle_one_client` (ou son équivalent Zig), créer une
-`ArenaAllocator` adossée au GPA, y diriger les allocations
-éphémères (response, parsing, caps locales), `arena.deinit()` à la
-fin. L'interner reste long-vivant. **Masque le symptôme** mais ne
-fixe pas la cause racine (dangling slices dans le pool).
+- `store.pool` growable (`std.ArrayListUnmanaged`) et durée de vie
+  des slices `span_a` / `spanSliceConst` ;
+- `tco_spine_buf`, `tco_args_buf`, `capture_stack` ;
+- interner long-vivant et buffers temporaires d'évaluation.
 
-### Niveau 2 — Arena par éval (band-aid, ~50 lignes)
-`Heaven.eval` crée une arène, y dirige les allocations
-intermédiaires (strings concat, env temporaires), la libère à la
-fin. Toute la sémantique "expression pure = tout disparaît" est
-préservée. **Réduit la surface** mais ne supprime pas les slices
-dangling (elles peuvent encore vivre dans l'arène d'un éval parent).
+Ils doivent être couverts par tests de propriété, fuzzing, invariants
+de durée de vie et outils mémoire indépendants.
 
-### Niveau 3 — QTT (fix réel, multi-sessions, D19)
-`linear` / `erased` / `many` vérifiés statiquement.
-- `store.pool` devient linéaire : chaque `apply` consomme ses args,
-  le pool ne peut plus être réalloué sous une slice tenue.
-- Drop-reuse / FBIP : `map` sur liste linéaire = zéro allocation.
-- Plus besoin d'arena : on sait exactement quand chaque octet meurt.
+## Options architecturales
 
-C'est **la réponse architecturale** au "Heaven doit gérer sa mémoire
-plus finement que Zig". Voir `docs/spec/_memory.md` ch. 26.
+### Niveau 1 — Arena par requête HTTP
 
-## Workaround (vérifié 2026-10-27)
+Une arène pour les allocations éphémères d'une requête peut réduire
+la durée de vie et le nombre de libérations individuelles. Elle ne
+corrige pas une slice dangling qui s'échappe de son arène.
 
-En Debug, le serveur HTTP fonctionne avec `HEAVEN_NO_LEAK_CHECK=1`
-(10/10 requêtes, sha wasm identique). Cette variable désactive le
-`DebugAllocator` leak-check et évite le panic `!gop.found_existing`.
+### Niveau 2 — Arena par évaluation
 
-- Serveur en **Debug** : `HEAVEN_NO_LEAK_CHECK=1 ./zig-out/bin/heaven ...`
-- Serveur en **ReleaseFast** : pas besoin (fonctionne nativement)
-- Le bug reste latent : c'est un **double-free/UAF** quelque part,
-  pas un leak. Le panic se déplace avec l'ordre d'allocation.
-- Valgrind sur le serveur : non concluant (serveur trop lent à
-  démarrer, SIGTERM avant la 1ère requête). À relancer avec timeout
-  long (≥120s) ou `heaptrack` via nix-shell.
+Une arène par évaluation peut simplifier le nettoyage des temporaires.
+Elle n'est sûre que si aucune référence vers ces temporaires ne
+survit à l'évaluation.
 
-## Recommandation
+### Niveau 3 — Propriété vérifiée et QTT
 
-Pour débloquer le serveur en Debug rapidement : **Niveau 1 (arena
-par requête)**. Pour fixer durablement : **Niveau 3 (QTT)**.
+Un checker QTT réellement implémenté pourrait imposer des règles de
+transfert et de consommation des ressources. Cela renforcerait les
+garanties de durée de vie, mais ne constitue pas un correctif démontré
+pour l'assertion DebugAllocator décrite ici. Le checker dépendant
+actuel ne permet pas encore de revendiquer ces garanties.
 
-Entre les deux : traquer le heap overflow avec valgrind/heaptrack
-(une session), puis décider. Mais QTT reste la cible.
+## État du contrôle mémoire au 2026-12-24
+
+- `retain_metadata=false` est le paramètre qui a supprimé le panic
+  dans l'expérience ciblée.
+- `HEAVEN_NO_LEAK_CHECK=1` sélectionne `page_allocator` et désactive
+  le contrôle de fuite GPA pour les processus CLI concernés.
+- Le code interprétait historiquement toute présence de la variable,
+  y compris la valeur `0`, comme une désactivation du GPA. PR #31
+  corrige cette sémantique et ajoute des tests.
+- `tests/leak_guard.sh` est étendu pour vérifier les valeurs `0` et
+  `1`, puis répéter 20 fois le reproducer `compile-qbe` avec GPA actif.
+- Les workflows/build scripts utilisent encore le mode rapide par
+  défaut. Le contrôle complet doit être exécuté sur une campagne
+  dédiée avant de changer ce défaut global.
+
+## Prochaines vérifications
+
+1. Faire passer les 20 reproductions `compile-qbe` avec GPA actif.
+2. Ajouter un scénario de requêtes HTTP répétées sous GPA, sans
+   confondre ce test avec la reproduction CLI.
+3. Exécuter ASan/Valgrind ou un outil mémoire équivalent sur une
+   reproduction minimale et conserver le rapport.
+4. Si une corruption mémoire est observée, minimiser le cas puis
+   isoler l'invariant de propriété fautif avant de proposer une arène.
+5. Garder la vérification QTT comme chantier de garanties à long terme,
+   pas comme explication rétroactive du panic.
+
+Ne pas qualifier ce problème de double-free/UAF tant qu'une preuve
+indépendante ne l'établit pas.
