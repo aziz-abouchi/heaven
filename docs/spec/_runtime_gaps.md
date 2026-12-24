@@ -1063,8 +1063,10 @@ critique runtime (98/98 intact). Session dédiée nécessaire.
 ## Renommage 16-effects → 17-effects — FAIT (2026-11-06, session 10)
 
 **Fait (commit `0c86c4b`)** : 17 fichiers renommés `git mv`, H1 mis à jour,
-SUMMARY réécrit (`16-optiques` reste 16, `17-effects` à `30-conclusion`),
-`mdbook build` OK.
+SUMMARY réécrit (`16-optiques` reste 16, `17-effects` à `31-conclusion`).
+La réorganisation éditoriale du 2026-12-24 place SICP en chapitre 30 et la
+conclusion en chapitre 31 ; les numéros de chapitre ne changent pas le code.
+`mdbook build` OK à la date de cette note historique.
 
 **Fait (commit suivant)** : 7 refs externes patchées (`_effects.md`,
 `_handle_rec_status.md`, `_runtime_gaps.md`, `24-reseau.md`, `STATUS.md`).
