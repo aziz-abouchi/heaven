@@ -59,3 +59,15 @@ pub const Scheduler = struct {
         return best;
     }
 };
+
+
+test "scheduler does not select a preempted task without explicit requeue" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .state = .preempted });
+    try std.testing.expect(scheduler.next() == null);
+
+    try scheduler.add(.{ .id = 2, .state = .ready });
+    try std.testing.expectEqual(@as(TaskId, 2), scheduler.next().?.id);
+}

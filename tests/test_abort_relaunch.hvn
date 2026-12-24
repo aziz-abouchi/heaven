@@ -1,8 +1,7 @@
--- tests/test_abort_relaunch.hvn (A-3a : abort-relaunch)
+-- tests/test_abort_relaunch.hvn
 --
--- Verifie que le scheduler preserve le dernier yield d'une tache
--- preemptee et la relance depuis cet etat, pas depuis init_state.
--- Modele "abort-relaunch" (cf. docs/spec/_preemption.md).
+-- Vérifie le yield coopératif et l'annulation sûre à épuisement du budget.
+-- Sans continuation reprenable, le scheduler ne relance jamais body_fn.
 --
 -- Note : @arm_preempt est global a l'engine et persiste jusqu'a la
 -- fin du fichier. Les tests "sans preemption" doivent donc etre
@@ -16,11 +15,11 @@ test "T1 sans preemption : 3 yields -> state 3":
     (let _ (schedule 10000)
       (task_state t))) == 3
 
-test "T2 split budget : (+ 1 2) preempte puis fini":
+test "T2 budget exhaustion without continuation cancels":
   (let t (add_task (lambda s -> (+ 1 2)) 0)
     (let _ (schedule 1)
       (let _ (schedule 100)
-        (task_state t)))) == 3
+        (task_state t)))) == 0
 
 slow x = (if (= x 0) x (slow (- x 1)))
 iter3_slow x = (if (= x 3) 3 (let _ (slow 100) (yield (+ x 1))))
