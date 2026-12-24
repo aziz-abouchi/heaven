@@ -2,7 +2,7 @@
 
 > Registre des affirmations du livre / de la spec confrontées au code
 > réel. But : éviter de confondre la **vision cible** avec l'**état du
-> binaire**. Mis à jour au 2026-12-10. Les statuts historiques non revalidés restent explicitement à confirmer.
+> binaire**. Mis à jour au 2026-12-24. Les statuts historiques non revalidés restent explicitement à confirmer.
 
 ## Statut du binaire
 
@@ -32,6 +32,7 @@
 | 16 | Magics d'algebre symbolique (expand, integrate, solve) | OK `b615f69` : vtable + backend + shell, runtime verifie (x^3/3, 2, -2) | OK |
 | 17 | Interpréteur MIR (`run-mir`, tests différentiels) | `run-mir` exécute le MIR via `src/core/mir/interp.zig`. `run` conserve son interpréteur AST distinct. `tests/diff` compare les résultats de chemins séparés ; au 2026-12-11, 68/68 fixtures validées sur QBE, MIR et Wasmtime ; l'interpréteur AST de référence ne présente aucun échec. Ce résultat porte sur le corpus et ne démontre ni l'identité des chemins ni l'équivalence générale du langage. | ⚠️ Comparaison différentielle |
 
+| 18 | CLI `heaven dump-sexpr` | Commande restaurée pour les expressions Core représentables via `sexpr_dump.formatId` ; bufferise avant écriture et n'émet rien sur rejet parse/format ; rejette les déclarations non prises en charge ; `--diag` différé. Smoke CI en attente. | ⚠️ Sous-ensemble expressions |
 ## Ce qui **est** vrai (livré et testé)
 
 - Solidité des preuves & statut explicite : enum `Status` à 7 valeurs (`[PROVED]`, `[SOLVED]`, `[EQ]`, `[AXIOM]`, `[TRUSTED]`, `[LEGACY]`, `[ ]`), `verified:bool` supprimé (`5f05a37`), discriminateurs `false_theorems.sh` + `mcp_soundness.sh` (avec `heaven_prove` multi-ligne `d123b96`) bloquants en CI

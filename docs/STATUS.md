@@ -59,6 +59,7 @@ Légende :
 | `λx y z. body` | ✅ | commit 4e606c1 | multi-params nus |
 | `module X` | ⚠️ | `heaven_expr.zig::current_module` | v0 : theorem aliasé, fn/let à venir |
 | `import "path" as Name` | ✅ | `heaven_expr.zig::evalImport` | fn/let/theorem aliasés sous `Name.x` |
+| CLI `heaven dump-sexpr` | ⚠️ | `src/commands/dump_sexpr.zig` + `tests/dump_sexpr_cli.sh` (CI en attente) | Sous-ensemble d'expressions Core ; déclarations et `--diag` refusés explicitement |
 
 ## Types
 

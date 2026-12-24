@@ -112,6 +112,12 @@
           "tier": "stable",
           "proof": "`heaven_expr.zig::evalImport`",
           "limit": "fn/let/theorem aliasés sous `Name.x`"
+        },
+        {
+          "name": "CLI `heaven dump-sexpr`",
+          "tier": "partiel",
+          "proof": "`src/commands/dump_sexpr.zig` + `tests/dump_sexpr_cli.sh` (CI en attente)",
+          "limit": "Sous-ensemble d'expressions Core ; déclarations et `--diag` refusés explicitement"
         }
       ]
     },

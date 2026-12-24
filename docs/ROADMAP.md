@@ -60,7 +60,7 @@ point fixe et par une CI QBE.
 | B2 | `heaven_eval.hvn` execute `core/test_suite.hvn` | suite complete passee par l'evaluateur Heaven |
 | B3 | MIR et emission QBE en Heaven (le plus gros) | sortie identique au backend Zig |
 | B4 | Point fixe : etape 0 (Zig) compile etape 1 (Heaven), qui se compile elle-meme | etape 1 = etape 2, byte-for-byte. **Jalon final**, pas tache isolee. |
-| B0 | Dump S-expr canonique cote Zig (`heaven parse --dump-sexpr` ou equivalent) | reference AST stable pour B1b et B3. **Prerequis commun**, ~1h. |
+| B0 | Dump S-expression canonique via `heaven dump-sexpr <file>` | CLI restaurée sur le sous-ensemble d'expressions Core ; sortie atomique et rejets explicites. Déclarations et `--diag` restent hors périmètre ; smoke CI en attente. |
 
 **Ordre total** : A1→A4 (3-5 sessions), B0→B4 (6-10 sessions avec B1=3-5).
 Volume **9-15 sessions**, plus que les 6-9 initialement annonces.
@@ -72,8 +72,7 @@ Volume **9-15 sessions**, plus que les 6-9 initialement annonces.
   Core Zig)→B2→B1. Preuve de capacité (QBE byte-identique) plus
   tot, parseur de surface en dernier.
 
-Le dump S-expr canonique (**B0**) est commun aux deux voies. A
-faire en priorité, quelle que soit la décision.
+Le dump S-expression canonique (**B0**) est commun aux deux voies. La commande est restaurée pour les expressions Core représentables ; B0.2 et B0.3 restent à fermer avant de revendiquer le contrat complet. Voir `docs/spec/_b0_validation.md`.
 
 ### Parallele semantique
 

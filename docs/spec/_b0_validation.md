@@ -1,12 +1,14 @@
 # Validation B0 : Contrat Self-Hosting
 
-**Date** : 2026-12-09  
-**Statut** : ✅ B0.1a et B0.1b VALIDÉS
+**Date** : 2026-12-24  
+**Statut** : B0.1a rétabli pour le sous-ensemble d'expressions Core ; B0.1b borné aux formes représentables ; B0.3 différé. Validation CI de la restauration en attente.
 
 ## B0.1a — S-expr canonique (expressions pures)
 ✅ **Validé**  
 - `src/core/sexpr_dump.zig` couvre les tags de base.
-- CLI `heaven dump-sexpr` opérationnelle.
+- CLI `heaven dump-sexpr <file>` rétablie : sortie S-expression canonique via `sexpr_dump.formatId`, pas `formatInfix`.
+- La commande prépare la sortie complète avant écriture : un rejet de parsing ou de formatage n'émet aucune sortie partielle. Une erreur d'E/S pendant l'écriture reste non transactionnelle.
+- `--diag` est explicitement refusé tant que le format diagnostic n'est pas réimplémenté.
 - Round-trip stable.
 
 ## B0.1b — Déclarations avec patterns complexes (wildcards)
@@ -22,11 +24,13 @@
 - B0.3 : Dump diagnostic (spans, IDs).
 - B3 : Preuves progressives (MIR/QBE équivalent).
 
-## B0.1c — `test "..."`, `import`, et erreurs explicites
-✅ **Validé**  
-- `parseExpression` gère nativement `test "..."`, `import`, `data`, et les équations.
-- Les statements non reconnus déclenchent une erreur explicite `# ERROR parse: ...` (pas d'omission silencieuse).
-- Le contrat B0 de "complétude sémantique sans omission" est respecté.
+## B0.1c — Déclarations hors sous-ensemble
+
+⚠️ **Rejet explicite, pas de sérialisation des déclarations.**
+- La commande CLI ne prétend pas sérialiser les déclarations `fn`, `data`, `import`, `test`, `let`, `theorem`, `class`, `instance`, `sig` ou `module`.
+- Ces formes sont refusées avec le chemin du fichier et le numéro du statement.
+- Aucun résultat partiel n'est écrit sur stdout.
+- Leur prise en charge nécessitera un format Core de module/déclarations, distinct du dump d'expressions.
 
 ## B0.2 — Audit de complétude sémantique
 ✅ **Validé avec réserves documentées**
@@ -52,11 +56,11 @@
 - **Recommandation** : Ce comportement est acceptable pour B0.2 (pas d'omission silencieuse), mais pourrait être amélioré dans une future itération du parseur.
 
 ### Conclusion B0.2
-Le contrat de "complétude sémantique" est respecté : aucune information n'est perdue. Les structures complexes (closures, ordre d'application, constructeurs, types) sont préservées. Les limites du parseur sur certains patterns `let` sont documentées mais ne violent pas le contrat B0.
+Audit historique avec réserves. Les formes effectivement construites dans le Store peuvent être sérialisées si elles appartiennent au sous-ensemble du formateur. En revanche, un parseur qui rabat une forme inconnue sur un symbole ne garantit pas la conservation de sa sémantique. La complétude sémantique générale n'est donc pas revendiquée.
 
 ## B0.3 — Dump diagnostic (spans, IDs)
-✅ **Validé**  
-- Ajout du flag `--diag` à la commande `heaven dump-sexpr`.
-- Affiche pour chaque statement : `[ID:{d} Tag:{s} SpanA:{d}..{d} SpanB:{d}..{d}]` suivi de la forme S-expr canonique.
-- Outil non normatif, dédié au debug et à l'audit interne (ex: détection des nodes parsés comme symboles bruts avec SpanA=0..0).
-- **PHASE B0 OFFICIELLEMENT TERMINÉE.**
+
+⏸️ **Différé.**
+- Le flag `--diag` est reconnu par le dispatcher mais explicitement refusé par la commande.
+- Aucun format de diagnostic n'est actuellement promis.
+- La phase B0 ne doit pas être déclarée entièrement terminée tant que B0.2 et B0.3 ne sont pas validés.
