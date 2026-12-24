@@ -207,6 +207,7 @@ pub const KernelError = error{
     UnboundVariable,
     InvalidAxiom,
     UniverseLimitExceeded,
+    ReductionDepthExceeded,
     OutOfMemory,
 };
 
@@ -259,19 +260,24 @@ pub const Context = struct {
 /// Evaluate a term to weak head normal form.
 /// Returns a NEW term index in the pool (never mutates existing terms).
 fn eval(pool: *TermPool, term_idx: u32) !u32 {
+    return evalAtDepth(pool, term_idx, 0);
+}
+
+fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
+    if (depth > MAX_TERM_DEPTH) return error.ReductionDepthExceeded;
     const t = pool.get(term_idx);
     switch (t.tag) {
         .var_, .type_, .ref, .nat_zero, .refl => return term_idx, // Already WHNF
 
         .nat_succ => {
-            const inner = try eval(pool, @as(u32, @intCast(t.payload)));
+            const inner = try evalAtDepth(pool, @as(u32, @intCast(t.payload)), depth + 1);
             if (inner == t.payload) return term_idx;
             return pool.mkSucc(inner);
         },
 
         .eq => {
-            const lhs = try eval(pool, @as(u32, @intCast(t.payload)));
-            const rhs = try eval(pool, @as(u32, @intCast(t.payload2)));
+            const lhs = try evalAtDepth(pool, @as(u32, @intCast(t.payload)), depth + 1);
+            const rhs = try evalAtDepth(pool, @as(u32, @intCast(t.payload2)), depth + 1);
             if (lhs == t.payload and rhs == t.payload2) return term_idx;
             return pool.mkEq(lhs, rhs);
         },
@@ -279,14 +285,14 @@ fn eval(pool: *TermPool, term_idx: u32) !u32 {
         .lam => return term_idx, // Lambda is already WHNF
 
         .pi => {
-            const ty = try eval(pool, @as(u32, @intCast(t.payload)));
-            const body = try eval(pool, @as(u32, @intCast(t.payload2)));
+            const ty = try evalAtDepth(pool, @as(u32, @intCast(t.payload)), depth + 1);
+            const body = try evalAtDepth(pool, @as(u32, @intCast(t.payload2)), depth + 1);
             if (ty == t.payload and body == t.payload2) return term_idx;
             return pool.mkPi(ty, body);
         },
 
         .app => {
-            const func_whnf = try eval(pool, @as(u32, @intCast(t.payload)));
+            const func_whnf = try evalAtDepth(pool, @as(u32, @intCast(t.payload)), depth + 1);
             const arg_idx = @as(u32, @intCast(t.payload2));
             const func = pool.get(func_whnf);
 
@@ -300,7 +306,7 @@ fn eval(pool: *TermPool, term_idx: u32) !u32 {
                     if (pool.delta_schemes.get(@intCast(inner_func.payload))) |scheme| {
                         switch (scheme) {
                             .peano_add => {
-                                const first_arg_nf = try eval(pool, first_arg);
+                                const first_arg_nf = try evalAtDepth(pool, first_arg, depth + 1);
                                 const fa = pool.get(first_arg_nf);
                                 if (fa.tag == .nat_zero) {
                                     // add(zero, n) → n
@@ -312,12 +318,12 @@ fn eval(pool: *TermPool, term_idx: u32) !u32 {
                                     // add(succ(k), n) → succ(add(k, n))
                                     const k = @as(u32, @intCast(fa.payload));
                                     const add_k_n = try pool.mkApp(try pool.mkApp(try pool.mkRef("add"), k), arg_idx);
-                                    const reduced = try eval(pool, add_k_n);
+                                    const reduced = try evalAtDepth(pool, add_k_n, depth + 1);
                                     return pool.mkSucc(reduced);
                                 }
                             },
                             .peano_mul => {
-                                const x_nf = try eval(pool, first_arg);
+                                const x_nf = try evalAtDepth(pool, first_arg, depth + 1);
                                 const xa = pool.get(x_nf);
                                 if (xa.tag == .nat_zero) return pool.mkZero();
                                 if (xa.tag == .nat_succ) {
@@ -2261,4 +2267,12 @@ test "verify rejects universe levels beyond the kernel bound" {
     const excessive_type = try pool.mkType(MAX_UNIVERSE_LEVEL);
     const proof = try pool.mkRefl(try pool.mkZero());
     try std.testing.expect(!(try verify(&pool, proof, excessive_type)));
+}
+
+test "evaluator rejects excessive reduction depth" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    var term = try pool.mkZero();
+    for (0..(@as(usize, MAX_TERM_DEPTH) + 1)) |_| term = try pool.mkSucc(term);
+    try std.testing.expectError(error.ReductionDepthExceeded, eval(&pool, term));
 }
