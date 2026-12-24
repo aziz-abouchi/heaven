@@ -57,4 +57,7 @@ test "mlcpd_equiv_not_validated": TR.validated_for "mlcpd_equiv" == false
 
 test "registry_count_is_16": TR.registry_count (TR.registry_builtin 0) == 16
 test "registry_has_prove": TR.registry_has "heaven_prove" == true
+test "proof_tool_dispatchable": TR.dispatchable_for "heaven_prove" == true
+test "stable_tool_dispatchable": TR.dispatchable_for "heaven_eval" == true
+test "disabled_proof_not_dispatchable": TR.dispatchable_for "egraph_query" == false
 test "registry_prove_in_json": contains json_str "heaven_prove" == true
