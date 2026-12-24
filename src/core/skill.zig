@@ -1,6 +1,5 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const ProofEnv = @import("proof").ProofEnv;
 const expr = @import("expr");
 const platform = @import("platform");
 
@@ -18,7 +17,7 @@ const BUILTIN_SKILLS = [_]Skill{
 };
 
 pub const ApplyResult = struct {
-    proved: bool,
+    goals_solved: bool,
     tactics_run: u32,
     tactic_log: []const u8,
 };
@@ -71,7 +70,7 @@ pub const SkillRegistry = struct {
         heaven: anytype,
     ) !ApplyResult {
         const skill = self.get(skill_name) orelse {
-            return ApplyResult{ .proved = false, .tactics_run = 0, .tactic_log = "skill not found" };
+            return ApplyResult{ .goals_solved = false, .tactics_run = 0, .tactic_log = "skill not found" };
         };
 
         // Substitution {var}
@@ -94,14 +93,14 @@ pub const SkillRegistry = struct {
         const report = try session.applyLine(buf.items);
         defer allocator.free(report);
 
-        const proved = try session.finish();
+        const goals_solved = try session.finish();
         // tactics_run : compte les `;` + 1 (approximation)
         var count: u32 = 1;
         for (skill.body) |c| if (c == ';') {
             count += 1;
         };
         return ApplyResult{
-            .proved = proved,
+            .goals_solved = goals_solved,
             .tactics_run = count,
             .tactic_log = report,
         };
