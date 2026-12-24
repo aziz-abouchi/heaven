@@ -161,6 +161,10 @@ if "try checkIsType(pool, ctx, expected_type);" not in peano:
     errors.append("kernel checker must reject ill-formed expected types")
 if "MAX_UNIVERSE_LEVEL: u32 = 1024" not in peano or "UniverseLimitExceeded" not in peano:
     errors.append("kernel universe successor must be bounded")
+if "term.payload > MAX_TERM_DEPTH" not in peano:
+    errors.append("kernel must bound De Bruijn indices before shifting or lookup")
+if "fn evalAtDepth(" not in peano or "error.ReductionDepthExceeded" not in peano:
+    errors.append("kernel evaluator must have a reduction depth guard")
 if "mkAddZeroRightProof" not in peano or 'test "add(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano or "mkMulZeroRightProof" not in peano or 'test "mul(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano:
     errors.append("add right-zero must be derived and tested as a proof term")
 
