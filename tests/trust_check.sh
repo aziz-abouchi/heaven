@@ -39,6 +39,10 @@ else:
     if actual != expected:
         errors.append(f"proof status set/order differs: {actual}")
 
+for proof_status in expected:
+    if proof_status not in trust:
+        errors.append(f"trust base does not document proof status: {proof_status}")
+
 if "statusFromSession" not in status or "proof_status.statusFromSession" not in session:
     errors.append("session loading must downgrade positive statuses without a persisted certificate")
 if "session cannot restore kernel_certified without a certificate" not in session:
