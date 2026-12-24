@@ -359,117 +359,17 @@ pub const ProofCore = struct {
     }
 
     pub fn verifyByInduction(self: *ProofCore, name: []const u8, variable: []const u8, heaven: anytype, store: *Store) !bool {
+        _ = variable;
+        _ = heaven;
+        _ = store;
         const thm = self.theorems.getPtr(name) orelse return false;
-        const var_sym = store.interner.lookup(variable) orelse return error.UnknownVariable;
-        const old_binding = heaven.env.get(var_sym);
 
-        // Ne PAS normaliser thm.lhs/rhs : la règle KB `x + 0 = x` a été
-        // enregistrée avec lit(0) ; normaliser le théorème casserait le
-        // match (pattern (+ x lit(0)) vs expr (+ sym("zero") ...)).
-        // On garde lit(0), et intToPeano(0) = sym("zero") :
-        // après substitution, (+ sym("zero") lit(0)) matche (+ x lit(0))
-        // car x lie sym("zero") et lit(0) est identique.
-
-        // Collecter les variables libres (autres que la variable d'induction)
-        var free_vars = std.StringHashMapUnmanaged(void){};
-        defer free_vars.deinit(self.allocator);
-        try collectFreeVars(store, thm.lhs, variable, &free_vars, self.allocator);
-        try collectFreeVars(store, thm.rhs, variable, &free_vars, self.allocator);
-
-        // Lier les variables libres à succ(zero) pour base case
-        var fv_it = free_vars.keyIterator();
-        while (fv_it.next()) |fv_name| {
-            if (store.interner.lookup(fv_name.*)) |fv_sym| {
-                try heaven.env.put(fv_sym, try intToPeano(store, 1));
-            }
-        }
-
-        // Base case : variable = zero
-        // Substitution SYMBOLIQUE (comme le step, cf. infra) — sinon
-        // `evaluate` échoue sur `zero + 0` (sym + lit), garde `apply(+, [x, 0])`,
-        // puis `simplifyRec` la réécrit via la règle KB `x + 0 = x` en `sym(x)`.
-        // Résultat : base_lhs = x au lieu de zero, base_ok = false.
-        const zero_id = try intToPeano(store, 0);
-        try heaven.env.put(var_sym, zero_id);
-        const base_lhs_subst = try substituteVar(store, self.allocator, thm.lhs, var_sym, zero_id);
-        const base_rhs_subst = try substituteVar(store, self.allocator, thm.rhs, var_sym, zero_id);
-        heaven.engine.fuel = 100000;
-        var base_lhs_eval = base_lhs_subst;
-        var base_rhs_eval = base_rhs_subst;
-        var prev_lhs: Id = undefined;
-        var prev_rhs: Id = undefined;
-        var iterations: u32 = 0;
-        while (iterations < 20) : (iterations += 1) {
-            prev_lhs = base_lhs_eval;
-            prev_rhs = base_rhs_eval;
-            base_lhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, base_lhs_eval, 0) catch base_lhs_eval;
-            base_rhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, base_rhs_eval, 0) catch base_rhs_eval;
-            if (base_lhs_eval == prev_lhs and base_rhs_eval == prev_rhs) break;
-        }
-        // Utiliser rewriteViaPipeline (EGraph + basic) au lieu de
-        // simplifyRec : simplifyRec utilise exprPatternMatch qui ne
-        // reconnaît que `?x` comme variable, tandis que le pipeline
-        // EGraph fait de l'unification réelle (sym comme variable libre).
-        // C'est le pipeline qui fait marcher `rewrite` et `simplify`.
-        const base_lhs_raw = rewriteViaPipeline(heaven, base_lhs_eval) catch base_lhs_eval;
-        const base_rhs_raw = rewriteViaPipeline(heaven, base_rhs_eval) catch base_rhs_eval;
-
-        // Normaliser Add/Mul/Zero/Succ → add/mul/zero/succ avant canonicalisation
-        const base_lhs_norm = try normalizeNatNames(store, self.allocator, base_lhs_raw);
-        const base_rhs_norm = try normalizeNatNames(store, self.allocator, base_rhs_raw);
-
-        const base_lhs = try canon.canonicalize(store, self.allocator, base_lhs_norm);
-        const base_rhs = try canon.canonicalize(store, self.allocator, base_rhs_norm);
-        const base_ok = try canon.canonEqStr(store, base_lhs, base_rhs, self.allocator);
-        if (!base_ok) {
-            if (old_binding) |ob| heaven.env.put(var_sym, ob) catch {};
-            return false;
-        }
-
-        // ═══ Inductive step SYMBOLIQUE ═══
-        // Substituer n → succ(k) dans le théorème, puis réduire avec IH
-        //const k_sym = store.interner.lookup("k") orelse try store.interner.intern("k");
-        const succ_k = try store.call("succ", &.{try store.sym("k")});
-
-        // Substitution symbolique : remplacer var_sym par succ(k) dans lhs et rhs
-        const step_lhs_subst = try substituteVar(store, self.allocator, thm.lhs, var_sym, succ_k);
-        const step_rhs_subst = try substituteVar(store, self.allocator, thm.rhs, var_sym, succ_k);
-
-
-        // Réduire avec les règles de la KB
-        heaven.engine.fuel = 100000;
-        var step_lhs_eval = step_lhs_subst;
-        var step_rhs_eval = step_rhs_subst;
-        var step_prev_lhs: Id = undefined;
-        var step_prev_rhs: Id = undefined;
-        var step_iters: u32 = 0;
-        while (step_iters < 30) : (step_iters += 1) {
-            step_prev_lhs = step_lhs_eval;
-            step_prev_rhs = step_rhs_eval;
-            step_lhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, step_lhs_eval, 0) catch step_lhs_eval;
-            step_rhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, step_rhs_eval, 0) catch step_rhs_eval;
-            if (step_lhs_eval == step_prev_lhs and step_rhs_eval == step_prev_rhs) break;
-        }
-        const step_lhs_raw = rewriteViaPipeline(heaven, step_lhs_eval) catch step_lhs_eval;
-        const step_rhs_raw = rewriteViaPipeline(heaven, step_rhs_eval) catch step_rhs_eval;
-
-        // Normaliser et canonicaliser
-        const step_lhs_norm = try normalizeNatNames(store, self.allocator, step_lhs_raw);
-        const step_rhs_norm = try normalizeNatNames(store, self.allocator, step_rhs_raw);
-        const step_lhs_canon = try canon.canonicalize(store, self.allocator, step_lhs_norm);
-        const step_rhs_canon = try canon.canonicalize(store, self.allocator, step_rhs_norm);
-        const step_ok = try canon.canonEqStr(store, step_lhs_canon, step_rhs_canon, self.allocator);
-
-        // Restaurer l'environnement
-        if (old_binding) |ob| heaven.env.put(var_sym, ob) catch {};
-
-        // IMPORTANT: the prototype above checks the source statement's
-        // base/step by symbolic rewriting, but the Peano proof term currently
-        // used by this path is hard-coded for add_comm. It is not constructed
-        // from thm.lhs/thm.rhs. Therefore its kernel verdict cannot certify
-        // this theorem. Fail closed until a theorem-specific Expr -> Term
-        // translation and proof-term binding are implemented.
-        thm.status = if (step_ok) .solved else .proposed;
+        // Fail closed. The former prototype checked base/step by symbolic
+        // rewriting but built a fixed Peano proof for add_comm, not for this
+        // theorem. It also did not discharge the induction-hypothesis
+        // obligation. Keeping the implementation inert avoids mutating the
+        // evaluator environment while no theorem-specific proof exists.
+        thm.status = .proposed;
         return false;
     }
 
