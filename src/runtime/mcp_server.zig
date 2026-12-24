@@ -211,7 +211,8 @@ pub const McpServer = struct {
         var escaped = std.ArrayListUnmanaged(u8){};
         defer escaped.deinit(self.allocator);
         for (buf.items) |c| {
-            if (c == '"') try escaped.append(self.allocator, '\\');
+            // The JSON body is nested inside a Heaven string literal.
+            if (c == '\\' or c == '"') try escaped.append(self.allocator, '\\');
             try escaped.append(self.allocator, c);
         }
 
@@ -436,6 +437,30 @@ fn getArgString(args: ?std.json.Value, key: []const u8) ?[]const u8 {
 /// `std.json.Value` : null, bool, integer, float, number_string,
 /// string, array, object. Utilisée par `callHeavenTool` (Session 46,
 /// B3) pour passer les args à `TT.run_tool` via `heaven.eval`.
+fn writeJsonString(w: anytype, value: []const u8) !void {
+    const hex = "0123456789abcdef";
+    try w.writeByte('"');
+    for (value) |c| {
+        switch (c) {
+            '"' => try w.writeAll("\\\""),
+            '\\' => try w.writeAll("\\\\"),
+            '\n' => try w.writeAll("\\n"),
+            '\r' => try w.writeAll("\\r"),
+            '\t' => try w.writeAll("\\t"),
+            else => {
+                if (c < 0x20) {
+                    try w.writeAll("\\u00");
+                    try w.writeByte(hex[c >> 4]);
+                    try w.writeByte(hex[c & 0x0f]);
+                } else {
+                    try w.writeByte(c);
+                }
+            },
+        }
+    }
+    try w.writeByte('"');
+}
+
 fn writeJsonValue(w: anytype, v: std.json.Value) !void {
     switch (v) {
         .null => try w.writeAll("null"),
@@ -443,20 +468,7 @@ fn writeJsonValue(w: anytype, v: std.json.Value) !void {
         .integer => |i| try w.print("{d}", .{i}),
         .float => |f| try w.print("{d}", .{f}),
         .number_string => |s| try w.writeAll(s),
-        .string => |s| {
-            try w.writeByte('"');
-            for (s) |c| {
-                switch (c) {
-                    '"' => try w.writeAll("\\\""),
-                    '\\' => try w.writeAll("\\\\"),
-                    '\n' => try w.writeAll("\\n"),
-                    '\r' => try w.writeAll("\\r"),
-                    '\t' => try w.writeAll("\\t"),
-                    else => try w.writeByte(c),
-                }
-            }
-            try w.writeByte('"');
-        },
+        .string => |s| try writeJsonString(w, s),
         .array => |arr| {
             try w.writeByte('[');
             for (arr.items, 0..) |item, i| {
@@ -472,14 +484,7 @@ fn writeJsonValue(w: anytype, v: std.json.Value) !void {
             while (it.next()) |entry| {
                 if (!first) try w.writeByte(',');
                 first = false;
-                try w.writeByte('"');
-                for (entry.key_ptr.*) |c| {
-                    switch (c) {
-                        '"' => try w.writeAll("\\\""),
-                        '\\' => try w.writeAll("\\\\"),
-                        else => try w.writeByte(c),
-                    }
-                }
+                try writeJsonString(w, entry.key_ptr.*);
                 try w.writeAll("\":");
                 try writeJsonValue(w, entry.value_ptr.*);
             }
