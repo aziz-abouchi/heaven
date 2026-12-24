@@ -126,6 +126,8 @@ pour le runtime).
 
 ## 3. HoTT cible (roadmap Layer 2, non implémenté)
 
+> La trajectoire cible a été précisée dans [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md). La présente section reste un schéma historique simplifié ; elle ne constitue pas une spécification suffisante pour implémenter Path, transport, composition, Glue ou HITs.
+
 Spécification **aspirationnelle**. À documenter en chapitre 41 §41.6–41.9,
 avec la liste exacte de ce qu'il faudra ajouter au kernel pour tenir la
 promesse HoTT.

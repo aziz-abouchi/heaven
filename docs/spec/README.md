@@ -44,6 +44,12 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_integrate_bug.md` — ancien défaut de `Heaven.integrate`, résolu le 2026-11-26 (commit `b615f69`).
 - `_sexpr_escape_bug.md` — ancien défaut de `parseSExpr`, corrigé (commit `66b8b25`).
 
+## Fondements du noyau et HoTT
+
+- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — trajectoire proposée du noyau CIC vers une théorie des types dépendants cubique, univalence computationnelle, HITs et intégration QTT. Proposition non implémentée.
+- [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
+- [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
+
 ## Plans et chantiers
 
 - `_check_v2_plan.md` — détection des variables non définies.
