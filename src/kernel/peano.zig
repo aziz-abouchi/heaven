@@ -978,6 +978,37 @@ pub fn mkCongSuccProof(pool: *TermPool, a: u32, b: u32, h: u32) !u32 {
 
 /// Construit un proof term pour add_comm :
 ///   Pi n m. Eq(add n m, add m n)
+/// Prove add(n, zero) = n by induction. This is intentionally a proof
+/// term, not a reduction rule in eval().
+pub fn mkAddZeroRightProof(pool: *TermPool, n: u32) !u32 {
+    const nat_ref = try pool.mkRef("Nat");
+    const add_ref = try pool.mkRef("add");
+    const nat_ind_ref = try pool.mkRef("nat_ind");
+    const zero = try pool.mkZero();
+
+    // P(n) = Eq(add(n, zero), n)
+    const P = try pool.mkLam(nat_ref,
+        try pool.mkEq(
+            try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), zero),
+            try pool.mkVar(0)));
+
+    // Base: add(zero, zero) reduces definitionally to zero.
+    const base = try pool.mkRefl(zero);
+
+    // Step under [ih, k]: add(succ(k), zero) reduces to succ(add(k,zero)).
+    const add_k_zero = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(1)), zero);
+    const k = try pool.mkVar(1);
+    const ih = try pool.mkVar(0);
+    const step_inner = try mkCongSuccProof(pool, add_k_zero, k, ih);
+    const ih_type = try pool.mkApp(P, k);
+    const step = try pool.mkLam(nat_ref, try pool.mkLam(ih_type, step_inner));
+
+    const proof = try pool.mkApp(
+        try pool.mkApp(try pool.mkApp(nat_ind_ref, P), base),
+        step);
+    return pool.mkApp(proof, n);
+}
+
 pub fn mkAddCommProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
@@ -990,8 +1021,13 @@ pub fn mkAddCommProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
             try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), try pool.mkVar(1))));
     const P = try pool.mkLam(nat_ref, P_body);
 
-    // base = Lm. refl(m)
-    const base = try pool.mkLam(nat_ref, try pool.mkRefl(try pool.mkVar(0)));
+    // Base: add(0,m) reduces to m; symmetry of the inductively
+    // derived add(m,0)=m supplies the other direction.
+    const zero = try pool.mkZero();
+    const add_m_zero = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), zero);
+    const add_m_zero_proof = try mkAddZeroRightProof(pool, try pool.mkVar(0));
+    const base_inner = try mkSymProof(pool, add_m_zero, try pool.mkVar(0), add_m_zero_proof);
+    const base = try pool.mkLam(nat_ref, base_inner);
 
     // step = Lk. Lih:P(k). Lm. trans(...)
     // Sous Lk,Lih,Lm : var(0)=m, var(1)=ih, var(2)=k
