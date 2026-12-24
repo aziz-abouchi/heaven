@@ -139,7 +139,8 @@ Removed `verified: bool` from all core and runtime structs (`Theorem` in
 - `isCertified` and `isProved` are strict: only `kernel_certified` returns true.
 - `session.zig` retains `verified` as a compatibility projection, now true only
   for `kernel_certified`; legacy `verified:true` without a status migrates to
-  `legacy_unclassified`.
+  `legacy_unclassified`. Any positive status loaded from a session is also
+  downgraded to `legacy_unclassified`, because no proof certificate is stored.
 - `wasm_entry.zig`: `heavenTheorems` updated to use `displayLabel(e.status)`.
 - Verified: `zig build test`, `doctest.py --check` (151/151), `false_theorems.sh`,
   and `mcp_soundness.sh` all green.
