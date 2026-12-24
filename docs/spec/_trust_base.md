@@ -224,7 +224,8 @@ tiers :
   directs à eval/infer/get ne constituent pas encore une API sûre pour des
   données hostiles ;
 - verify rejette désormais les graphes de termes de profondeur supérieure à
-  512 et les références enfants qui ne pointent pas vers un nœud antérieur.
+  512, les références enfants qui ne pointent pas vers un nœud antérieur et
+  les niveaux d'univers supérieurs à 1024.
   Les opérations directes de réduction, substitution et conversion doivent
   encore recevoir des budgets de fuel et des limites cohérentes ;
 - les erreurs de validation doivent rester des rejets contrôlés, jamais des
