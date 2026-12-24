@@ -15,6 +15,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const MAX_TERM_COUNT: usize = 100_000;
 const MAX_TERM_DEPTH: u16 = 512;
+const MAX_UNIVERSE_LEVEL: u32 = 1024;
 const platform = @import("platform");
 
 // ═══════════════════════════════════════════════════════════
@@ -205,6 +206,7 @@ pub const KernelError = error{
     TypeMismatch,
     UnboundVariable,
     InvalidAxiom,
+    UniverseLimitExceeded,
     OutOfMemory,
 };
 
@@ -495,6 +497,7 @@ fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
     switch (t.tag) {
         .type_ => {
             const u = @as(u32, @intCast(t.payload));
+            if (u >= MAX_UNIVERSE_LEVEL) return KernelError.UniverseLimitExceeded;
             return pool.mkType(u + 1) catch return KernelError.OutOfMemory;
         },
 
@@ -1431,8 +1434,11 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
             .nat_succ, .refl => {
                 if (!check_child(term.payload, index, depths, &child_depth)) return false;
             },
-            .var_, .type_ => {
+            .var_ => {
                 if (term.payload > std.math.maxInt(u32)) return false;
+            },
+            .type_ => {
+                if (term.payload > MAX_UNIVERSE_LEVEL) return false;
             },
             .ref => {
                 if (term.payload > std.math.maxInt(u32)) return false;
@@ -2246,4 +2252,13 @@ test "axiom registry rejects terms that are not types" {
     try initNatAxioms(&pool);
     const zero = try pool.mkZero();
     try std.testing.expectError(error.InvalidAxiomType, pool.declareAxiom("bad_axiom", zero));
+}
+
+test "verify rejects universe levels beyond the kernel bound" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const excessive_type = try pool.mkType(MAX_UNIVERSE_LEVEL + 1);
+    const proof = try pool.mkRefl(try pool.mkZero());
+    try std.testing.expect(!(try verify(&pool, proof, excessive_type)));
 }
