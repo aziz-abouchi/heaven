@@ -13,6 +13,12 @@ if re.search(r"(?m)^\s+(?:contents|actions|checks|deployments|packages|pull-requ
     errors.append("workflow grants a write permission")
 if "pull_request_target:" in text:
     errors.append("pull_request_target is forbidden for workflows that execute PR code")
+if "actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a" not in text:
+    errors.append("checkout action must be pinned to the reviewed immutable commit")
+if "actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7" not in text:
+    errors.append("cache action must be pinned to the reviewed immutable commit")
+if re.search(r"(?m)^\\s+uses:\\s+[^ ]+@(v[0-9]+|main|master)\\s*$", text):
+    errors.append("mutable GitHub Action reference detected")
 if "WASMTIME_VERSION: v52.0.1" not in text:
     errors.append("Wasmtime must be pinned to the reviewed v52.0.1 release")
 if 'bash -s -- --version "$WASMTIME_VERSION"' not in text:
