@@ -13,6 +13,8 @@
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const MAX_TERM_COUNT: usize = 100_000;
+const MAX_TERM_DEPTH: u16 = 512;
 const platform = @import("platform");
 
 // ═══════════════════════════════════════════════════════════
@@ -85,7 +87,7 @@ pub const TermPool = struct {
         for (self.symbols.items, 0..) |existing, i| {
             if (std.mem.eql(u8, existing, name)) return @intCast(i);
         }
-        if (self.symbols.items.len >= 100_000) return error.SymbolTableLimitExceeded;
+        if (self.symbols.items.len >= MAX_TERM_COUNT) return error.SymbolTableLimitExceeded;
         const owned = try self.allocator.dupe(u8, name);
         errdefer self.allocator.free(owned);
         const id: u32 = @intCast(self.symbols.items.len);
@@ -133,7 +135,7 @@ pub const TermPool = struct {
     }
 
     fn alloc(self: *TermPool, tag: TermTag, payload: u64, payload2: u64) !u32 {
-        if (self.terms.items.len >= 100_000) {
+        if (self.terms.items.len >= MAX_TERM_COUNT) {
             return error.TermPoolLimitExceeded;
         }
         const idx = @as(u32, @intCast(self.terms.items.len));
@@ -1401,7 +1403,7 @@ fn verifyStructural(pool: *TermPool, proof_term: u32) bool {
 /// recursive evaluator/type checker from adversarially deep terms.
 fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) KernelError!bool {
     const terms = pool.terms.items;
-    if (terms.len == 0 or terms.len > 100_000) return false;
+    if (terms.len == 0 or terms.len > MAX_TERM_COUNT) return false;
     if (proof_term >= terms.len or theorem_type >= terms.len) return false;
 
     const depths = pool.allocator.alloc(u16, terms.len) catch return KernelError.OutOfMemory;
@@ -1440,7 +1442,7 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
         }
 
         const depth = child_depth + 1;
-        if (depth > 512) return false;
+        if (depth > MAX_TERM_DEPTH) return false;
         depths[i] = depth;
     }
 
@@ -2149,7 +2151,7 @@ test "verify rejects term graphs deeper than the evaluator limit" {
     try initNatAxioms(&pool);
     const nat_ref = try pool.mkRef("Nat");
     var term = try pool.mkZero();
-    for (0..513) |_| term = try pool.mkSucc(term);
+    for (0..@as(usize, MAX_TERM_DEPTH) + 1) |_| term = try pool.mkSucc(term);
     try std.testing.expect(!(try verify(&pool, term, nat_ref)));
 }
 
