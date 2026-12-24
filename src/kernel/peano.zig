@@ -2190,3 +2190,20 @@ test "verify rejects references to unknown symbol IDs" {
     const unknown_ref = try pool.alloc(.ref, 0xffff, 0);
     try std.testing.expect(!(try verify(&pool, unknown_ref, nat_ref)));
 }
+
+test "mul(n, zero) is proved by nat_ind without a reduction shortcut" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+
+    const mul_ref = try pool.mkRef("mul");
+    const zero = try pool.mkZero();
+    const one = try pool.mkSucc(zero);
+    const two = try pool.mkSucc(one);
+    const proof = try mkMulZeroRightProof(&pool, two);
+    const theorem_type = try pool.mkEq(
+        try pool.mkApp(try pool.mkApp(mul_ref, two), zero),
+        zero,
+    );
+    try std.testing.expect(try verify(&pool, proof, theorem_type));
+}
