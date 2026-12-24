@@ -8,7 +8,7 @@
 //! Design principles:
 //! - No dependencies on engine_expr, heaven_expr, or any evaluation logic
 //! - Owns its own Term representation (independent from Store/Expr)
-//! - ≤500 lines of actual logic
+//! - Current implementation is larger than the intended minimal TCB; do not claim a 500-line kernel.
 //! - Every public function is documented with its typing rule
 
 const std = @import("std");
