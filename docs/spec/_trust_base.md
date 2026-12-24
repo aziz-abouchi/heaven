@@ -185,7 +185,28 @@ Pour G2, le TCB s'étend au frontend, à l'élaboration, au Store/Core, au MIR,
 aux transformations, aux backends, à l'ABI et au runtime. Aucun certificat
 indépendant ne réduit encore ce périmètre.
 
-## 8. Conditions de progression
+## 8. Risques TCB à auditer avant d'accepter des certificats non fiables
+
+Le code actuel fait apparaître plusieurs points qui doivent être traités avant
+d'exposer directement le noyau à des termes ou certificats fournis par un
+tiers :
+
+- les références d'axiomes sont indexées par un hash Wyhash 64 bits dans
+  AxiomEntry ; la résolution logique ne doit pas dépendre d'une hypothèse de
+  non-collision sur un hash non cryptographique ;
+- TermPool.get accède au pool par index sans validation locale de borne ;
+  chaque index d'un terme externe devra être validé avant toute lecture ;
+- les opérations récursives de réduction, substitution et conversion doivent
+  avoir des limites de profondeur, de taille et de fuel explicites pour éviter
+  les débordements de pile et les dénis de service ;
+- les erreurs de validation doivent rester des rejets contrôlés, jamais des
+  panics ou des accès mémoire hors limites.
+
+Ces constats sont des points d'audit identifiés dans le code, pas l'affirmation
+qu'une exploitation distante existe aujourd'hui. Le noyau n'est pas encore
+une frontière d'exécution sécurisée pour certificats arbitraires.
+
+## 9. Conditions de progression
 
 Avant d'étendre [PROVED] :
 
@@ -201,7 +222,7 @@ Avant de revendiquer G2, définir une sémantique source/Core/MIR et des
 certificats de préservation par transformation. Les tests différentiels
 restent nécessaires, mais ne remplacent pas ces certificats.
 
-## 9. Règle éditoriale
+## 10. Règle éditoriale
 
 Les livres, le README, les spécifications et les pages de statut doivent
 reprendre les mêmes distinctions. Toute nouvelle capacité de preuve doit
