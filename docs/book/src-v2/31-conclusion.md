@@ -1,183 +1,106 @@
 # Chapitre 31 — Conclusion : un langage qui tend
 
-> **Piège d'entrée.** Vous avez lu 28 chapitres, vous avez vu Heaven écrire des
-> preuves, compiler du natif, parler HTTP, superviser des acteurs, exécuter du
-> QTT. Vous pourriez croire que le langage est **fini**. Il ne l'est pas.
-> Ce chapitre est une **carte de l'état réel** : ce qui tourne, ce qui est
-> cible, et pourquoi le langage **tend** vers quelque chose de précis.
+> Ce chapitre clôt le parcours. Il ne prétend pas figer l'état du dépôt dans une table de tests rapidement périmée : les statuts évoluent plus vite qu'un livre. Pour les faits vérifiables à la date de votre lecture, la source de référence est `docs/STATUS.md`, complétée par les spécifications et les tests.
 
-## 1. Où en est Heaven aujourd'hui (2026-11-05)
+## 1. Ce que le parcours a construit
 
-Heaven est un langage expérimental, **pas** un langage de production. Ce qui
-suit n'est pas un jugement, c'est un constat.
+Le livre a suivi quatre mouvements.
 
-### Ce qui tourne vraiment
+1. **Entrer dans le langage.** Les chapitres 1 à 7 présentent la syntaxe, l'exécution, les fonctions, la récursion et les modules.
+2. **Comprendre les abstractions.** Les chapitres 8 à 16 passent des types et structures aux streams, schémas de récursion, catégories et optiques.
+3. **Construire des systèmes.** Les chapitres 17 à 28b abordent effets, handlers, erreurs, outils, acteurs, supervision, concurrence, protocoles, réseau, interface Web, self-hosting, interprétation et calcul symbolique.
+4. **Relier ressources, histoire et direction.** Le chapitre 29 examine les multiplicités et les limites de QTT ; le chapitre 30 met Heaven en perspective avec SICP ; ce chapitre conclut le parcours.
 
-| Couche | État | Test |
-|---|---|---|
-| Noyau (6 primitives, CIC) | ✅ stable | 168 tests `.hvn` |
-| Types dépendants de surface | ✅ stable | `Vec n`, `head` |
-| Preuves + tactiques | ✅ stable | `simplify`, `induction` |
-| Compilation native (QBE) | ✅ stable | `fib(25)` en 1,15 ms |
-| Compilation WASM | ⚠️ environnement | wasmtime casse sur Guix |
-| CI (`.hvn` + Zig) | ✅ PROJET SAIN | `check_all.sh` |
-| Acteurs (`handle_rec`) | ✅ stable | 5 msgs = 15 |
-| `heaven check` syntax + arity | ✅ stable | CI-verrouillé |
-| Curryfication | ✅ stable | 5/6 cas réels |
+Cette progression est pédagogique. Elle ne signifie pas que chaque abstraction présentée possède déjà une implémentation complète, une garantie formelle ou un niveau de maturité identique.
 
-### Ce qui est partiel
+## 2. Trois ambitions, trois niveaux de preuve
 
-| Couche | Limitation | Chapitre |
-|---|---|---|
-| QTT (multiplicités) | enforced (parse + erasure runtime) | ch. 29 |
-| LSP / MCP | briques testées, **intégration manuelle** | ch. 26 |
-| Selfhost | 15 + 96 l. de preuves de concept, **pas un compilateur** | ch. 27 |
-| Curryfication | edge case `(((f a) b) c)` | ch. 18 |
+### 2.1 Un langage dont les affirmations sont contrôlables
 
-### Ce qui est cible (non commencé)
+Heaven cherche à rapprocher programmation, types et preuves. Cela impose une distinction stricte entre :
 
-| Cible | Effort | Chapitre |
-|---|---|---|
-| Selfhost complet (full-file) | ~2 sessions | ch. 27 |
-| QTT érasure runtime | ~2 sessions | ch. 29 |
-| QTT drop-reuse | ~3 sessions | ch. 29 |
-| HoTT / Cubical | RFC à faire | ch. 41 (squelette) |
-| Essaim / distribution | pas commencé | — |
-| DB / LLM natif | pas commencé | — |
+- une syntaxe acceptée par le parseur ;
+- une propriété vérifiée par le typechecker ;
+- un terme accepté par le noyau de preuve ;
+- une transformation validée indépendamment ;
+- un résultat seulement couvert par des tests.
 
-## 2. Pourquoi ces cibles ? (le fil rouge)
+Ces niveaux ne sont pas interchangeables. La présence d'une syntaxe de type dépendant ne suffit pas à établir un calcul dépendant complet. Une bibliothèque de preuves symboliques ne suffit pas à établir une théorie cubique. Un test de régression ne constitue pas une preuve de soundness.
 
-Heaven n'est pas un langage généraliste. Il a **trois ambitions** qui
-déterminent ses cibles :
+Le chantier de fondations doit donc consolider le noyau, ses règles de conversion et son vérificateur avant d'étendre les prétentions théoriques. La cible Cubical HoTT est exposée séparément au chapitre 37 et dans la feuille de route du noyau ; elle n'est pas une fonctionnalité livrée par la seule présence d'une façade `Path`.
 
-### Ambition 1 — La preuve est un citoyen de première classe
+### 2.2 Un langage qui interagit avec le monde
 
-Ch. 8 (types), ch. 9 (typeclasses), ch. 41 (sémantique formelle). L'objectif :
-écrire `theorem f : ...` et `prove f by simplify` **dans le même fichier** que
-le code. Pas de Coq séparé, pas de Lean séparé. Un seul outil.
+Les chapitres 17 à 25 montrent comment Heaven aborde les effets, les processus, les protocoles, le réseau et les interfaces. Ils forment une trajectoire d'ingénierie, pas une équivalence avec Erlang/OTP, le BEAM ou un environnement Web de production.
 
-**Conséquence** : QTT est nécessaire (prouver sans coût runtime), HoTT est la
-cible (prouver l'égalité), la sémantique formelle est la garantie (que `simplify`
-fait ce qu'il dit).
+Il faut distinguer concurrence coopérative, préemption, parallélisme matériel et distribution. De même, un protocole décrit ou partiellement vérifié ne garantit pas à lui seul la résilience d'un service. Les garanties doivent être associées à des contrats, des tests de panne et des limites explicites.
 
-### Ambition 2 — Le langage parle au monde
+### 2.3 Un compilateur qui apprend à se construire lui-même
 
-Ch. 19-24 (acteurs, OTP, MPST, HTTP, Hab). L'objectif : un langage fonctionnel
-**utilisable** pour du Web, du réseau, des systèmes distribués. Pas un jouet
-théorique.
+Les chapitres 26 à 28 étudient les outils, les premières étapes de self-hosting et l'évaluateur métacirculaire. Ces éléments constituent des preuves de faisabilité ciblées. Ils ne signifient pas que le compilateur complet est auto-hébergé, qu'il a atteint un point fixe reproductible ou qu'il peut être construit sans Zig.
 
-**Conséquence** : LSP/MCP (ch. 26), stdlib réseau, acteurs préemptifs. Ce sont
-des chantiers d'ingénierie, pas de théorie.
+Le chemin vers le self-hosting doit être jalonné : représentation Core canonique, reconstruction du MIR, émission backend, comparaison différentielle, puis seulement bootstrap reproductible. L'indépendance vis-à-vis de Zig est un objectif distinct, avec ses propres critères d'acceptation.
 
-### Ambition 3 — Le langage s'écrit lui-même (un jour)
+## 3. Comment lire l'état réel du projet
 
-Ch. 26 (selfhost), ch. 28 (eval). L'objectif : que Heaven soit **auto-suffisant**
-à terme. Pas urgent, mais structurant : chaque décision de design (6 primitives,
-AST minimal, `handle_rec` one-shot) prépare ce jour.
+Les chapitres sont des explications, pas le registre d'état faisant autorité. Pour vérifier une affirmation :
 
-**Conséquence** : les choix de conception sont **conservateurs** là où il faut
-(minimalisme du noyau), **ambitieux** là où c'est possible (QTT, HoTT). Le
-selfhost est la contrainte qui empêche le langage de dériver.
+- **Fonctionnalités et limites actuelles** : `docs/STATUS.md` et `docs/spec/_runtime_gaps.md`.
+- **Contrats d'architecture** : les spécifications dans `docs/spec/` et les décisions dans `docs/DECISIONS.md`.
+- **Comportement reproductible** : les tests du dépôt et les workflows CI associés.
+- **Parcours d'installation et première compilation** : `docs/GETTING_STARTED.md` et `examples/fib.hvn`.
+- **Objectifs produit** : `docs/PRODUCT_ROADMAP.md`. Les versions qui y figurent sont des jalons proposés, pas des versions SemVer déjà publiées.
 
-## 3. Où aller maintenant
+Un statut « stable » doit être soutenu par une implémentation et des tests. « Partiel » doit nommer la frontière connue. « Roadmap » ne doit jamais être reformulé au présent. Une illustration décrit un concept ; elle ne prouve pas qu'il existe dans le compilateur.
 
-Trois chemins, selon votre profil :
+## 4. Où poursuivre le travail
 
-### Si vous êtes curieux (lecteur littéraire)
+### Pour développer avec Heaven
 
-Vous avez fini le livre. **Utilisez Heaven** sur un petit projet : un serveur
-HTTP statique (ch. 24), un composant Hab (ch. 25), un acteur supervisé
-(ch. 19-20). Vous verrez ce qui marche et ce qui ne marche pas.
+Commencez par le guide de démarrage, construisez le dépôt depuis un clone propre, puis exécutez les exemples. Modifiez un programme simple et comparez les chemins AST, MIR et backend lorsque le sous-ensemble le permet. Les différences entre interpréteurs et backends sont des informations utiles, pas des détails à masquer.
 
-**Lisez** `docs/spec/_runtime_gaps.md` (940 l.) — c'est la carte honnête de
-l'état du runtime. Plus utile que n'importe quel tutoriel.
+### Pour contribuer au compilateur
 
-### Si vous êtes développeur (contributeur potentiel)
+Choisissez une frontière mesurable : parsing, Core, lowering, MIR, backend ou outillage. Pour chaque changement, définissez avant l'implémentation :
 
-**Choisissez un chantier** dans `PROMPT_CONTINUITE.md`. Les priorités actuelles :
+1. le contrat qui doit rester vrai ;
+2. un test positif ;
+3. un test négatif ou un cas de rejet ;
+4. les consommateurs affectés ;
+5. la preuve de validation réellement obtenue.
 
-1. **Selfhost complet** (~2 sessions) — débloquer full-file (bug `data_ctors`)
-2. **QTT érasure + drop-reuse** (~5 sessions) — optimisation runtime
-3. **Partie IV du livre** (`29-...`) — LSP/MCP, selfhost, QTT, HoTT
+Les optimisations et transformations devront progressivement être accompagnées de validation indépendante. L'architecture de compilation certifiée est décrite comme une proposition dans l'interlude technique : elle ne doit pas être présentée comme déjà opérationnelle.
 
-Chaque chantier a un diagnostic précis dans `_runtime_gaps.md`. Pas d'inconnu
-majeur — juste du travail.
+### Pour la recherche en fondements
 
-### Si vous êtes chercheur (théoricien)
+La priorité est la cohérence du noyau dépendant. Ensuite seulement viennent les chemins natifs, le transport, les opérations cubiques, Glue, l'univalence computationnelle et les types inductifs supérieurs. Le chapitre 37 utilise Cubical Agda comme référence pédagogique ; il ne prétend pas que Heaven possède déjà ces constructions.
 
-**HoTT / Cubical** est le vrai sujet ouvert. `docs/book/src/41-semantique-formelle.md`
-est un squelette (8 sections, `[À VÉRIFIER]`). La direction : HoTT pour
-l'égalité, QTT pour la mémoire, CIC pour le noyau. C'est un projet de recherche,
-pas d'ingénierie.
+## 5. Ce que signifie « tendre »
 
-## 4. Capot : ce que le livre n'a pas montré
+Heaven ne se définit pas par une liste toujours plus longue de fonctionnalités. Son ambition est de faire converger plusieurs exigences qui se contraignent mutuellement :
 
-Ce livre est honnête, mais il ne peut pas tout couvrir. Ce qui manque :
+- une représentation intermédiaire assez petite pour être inspectée ;
+- des sémantiques explicites plutôt que des conversions silencieuses ;
+- des abstractions qui n'effacent pas les coûts et les ressources ;
+- des transformations contrôlables, avec des garanties proportionnées aux preuves disponibles ;
+- un runtime utile sans confondre prototype local et système distribué ;
+- un chemin de bootstrap vérifiable plutôt qu'une déclaration prématurée d'auto-hébergement.
 
-- **La sémantique formelle complète** (ch. 41, squelette). Le CIC, HoTT, la
-  normalisation forte : ce sont des sujets de recherche, pas des chapitres.
-- **Les performances comparées** (ch. 12 pour bigint, ch. 30 pour QBE). Le
-  langage est rapide, mais les benchmarks ne sont pas systématiques.
-- **L'écosystème** : LSP, MCP, bibliothèques tierces. Voir `_cli.md` et le
-  repo pour l'état réel.
-- **Les pièges** : `G-pieges.md` (639 l.) est l'annexe indispensable. Lisez-la
-  avant d'écrire du code de production.
+C'est cette cohérence qui donnera sa valeur au langage. Une fonctionnalité absente mais clairement délimitée est préférable à une promesse ambiguë ; une garantie modeste et vérifiée vaut mieux qu'un adjectif ambitieux.
 
-**Rappel** : ce livre décrit Heaven **tel qu'il est testé**, pas tel qu'il est
-rêvé. Les sections « cible » sont clairement marquées. Si vous lisez un chapitre
-sans section « cible », c'est que le sujet est stable.
+## Exercices de clôture
 
-## Exercices
-
-### Ex. 1 — Faire le tour du projet (guidé)
-
-Clonez le repo, lancez `bash check_all.sh`. Combien de tests verts ? Combien
-de WARN ? Lisez `PROMPT_CONTINUITE.md` (295 l.) — c'est l'état du projet en une
-page.
-
-**Question** : quel chantier vous intéresse le plus ? Pourquoi ?
-
-### Ex. 2 — Écrire un petit programme (libre)
-
-Choisissez un des chapitres récents (23 HTTP, 24 Hab, 19-20 acteurs) et
-reproduisez l'exemple chez vous. Vous allez probablement heurter un mur.
-
-**Question** : est-ce que ce mur est documenté dans `_runtime_gaps.md` ? Si oui,
-vous avez lu la bonne doc. Si non, vous avez trouvé un nouveau bug — documentez-le.
-
-### Ex. 3 — Lire un chapitre « cible » (libre)
-
-Choisissez un chapitre qui a une section « cible » (17 curry, 26 selfhost,
-28 QTT). Lisez le chapitre, puis lisez la section correspondante dans
-`_runtime_gaps.md`.
-
-**Question** : est-ce que le livre et la spec disent la même chose ? Si non,
-laquelle est la plus honnête ?
+1. **Choisir une affirmation.** Prenez une phrase du livre et classez-la : syntaxe, implémentation, test, preuve ou objectif.
+2. **Remonter la chaîne.** Retrouvez le fichier source, le test et, si elle existe, la spécification qui justifient cette affirmation.
+3. **Trouver une frontière.** Identifiez ce que le compilateur refuse ou ne sait pas encore compiler, puis proposez un test qui rendrait cette limite explicite.
+4. **Réviser une promesse.** Réécrivez une affirmation trop large pour qu'elle décrive exactement le sous-ensemble validé.
 
 ---
 
 ## Au revoir
 
-Vous avez lu 29 chapitres, environ 10 700 lignes. Vous savez maintenant :
+Vous avez parcouru les fonctions, les types, les abstractions, les effets, les systèmes, les compilateurs et les fondements. Vous avez aussi rencontré une règle essentielle de l'ingénierie des langages : le vocabulaire d'une théorie, la syntaxe d'un langage et les garanties d'une implémentation sont trois choses différentes.
 
-- Heaven est un langage **expérimental** (pas de production).
-- Le noyau est stable (6 primitives, CIC, preuves, compilation native).
-- Les outils (LSP, MCP) sont en Heaven pur, testés par briques.
-- Le selfhost est une **direction**, pas un acquis.
-- La mémoire (QTT) est une **spécification**, pas un vérificateur.
-- Les pièges sont documentés dans `G-pieges.md` — lisez-la.
+Heaven est un projet expérimental en construction. Son ambition n'est pas encore son résultat. La progression se mesurera à la précision des contrats, à la qualité des contre-exemples, à la reproductibilité des builds et à la réduction de ce qui doit être cru sans être vérifié.
 
-Heaven n'est pas fini, et c'est le sujet du livre. Ce n'est pas un langage de
-production, c'est un **laboratoire**. Chaque chapitre a montré quelque chose
-qui marche, quelque chose qui est cible, et parfois quelque chose qui ne
-marche pas encore.
-
-**La vraie question** n'est pas « est-ce que Heaven est prêt ? », mais « est-ce
-que Heaven **tend** vers quelque chose d'intéressant ? ». La réponse, après
-29 chapitres, est oui : vers un langage où les preuves sont des citoyens de
-première classe, où le runtime est prévisible, et où l'auto-hébergement est
-possible.
-
-Le reste, c'est du travail. Beaucoup de travail.
-
-*— Fin du livre v2, 2026-11-05*
+*— Fin du livre v2, édition éditoriale du 2026-12-24*
