@@ -13,12 +13,12 @@ if not workflow_paths:
     errors.append("no active workflow YAML files found")
 
 expected_actions = {
-    "actions/checkout": "08c6903cd8c0fde910a37f88322edcfb5dd907a8",
-    "actions/cache": "668228422ae6a00e4ad889ee87cd7109ec5666a7",
-    "actions/upload-pages-artifact": "56afc609e74202658d3ffba0e8f6dda462b719fa",
-    "actions/deploy-pages": "d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e",
+    "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "actions/cache": "55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+    "actions/upload-pages-artifact": "184611a949513b20f61dfa428290541c8711cfdf",
+    "actions/deploy-pages": "368f82528645a54fb793d4d04e342629a3f51346",
     "mlugg/setup-zig": "d1434d08867e3ee9daa34448df10607b98908d29",
-    "actions/upload-artifact": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+    "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 }
 
 all_text = ""
