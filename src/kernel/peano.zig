@@ -102,6 +102,11 @@ pub const TermPool = struct {
     /// Declare an axiom under an exact interned name. Conflicting redeclarations
     /// are rejected rather than silently shadowing the previous type.
     pub fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
+        if (type_idx >= self.terms.items.len) return error.InvalidAxiomType;
+        var ctx = Context.init(self.allocator);
+        defer ctx.deinit();
+        checkIsType(self, &ctx, type_idx) catch return error.InvalidAxiomType;
+
         const symbol_id = try self.internSymbol(name);
         for (self.axioms.items) |axiom| {
             if (axiom.symbol_id == symbol_id) {
@@ -2206,4 +2211,12 @@ test "mul(n, zero) is proved by nat_ind without a reduction shortcut" {
         zero,
     );
     try std.testing.expect(try verify(&pool, proof, theorem_type));
+}
+
+test "axiom registry rejects terms that are not types" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const zero = try pool.mkZero();
+    try std.testing.expectError(error.InvalidAxiomType, pool.declareAxiom("bad_axiom", zero));
 }
