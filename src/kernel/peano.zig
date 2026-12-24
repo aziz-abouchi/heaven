@@ -281,8 +281,8 @@ pub fn eval(pool: *TermPool, term_idx: u32) !u32 {
             if (func.tag == .app) {
                 const inner_func = pool.get(@as(u32, @intCast(func.payload)));
                 const first_arg = @as(u32, @intCast(func.payload2));
-                if (inner_func.tag == .ref) {
-                    if (inner_func.payload <= std.math.maxInt(u32)) if (pool.delta_schemes.get(@intCast(inner_func.payload))) |scheme| {
+                if (inner_func.tag == .ref and inner_func.payload <= std.math.maxInt(u32)) {
+                    if (pool.delta_schemes.get(@intCast(inner_func.payload))) |scheme| {
                         switch (scheme) {
                             .peano_add => {
                                 const first_arg_nf = try eval(pool, first_arg);
