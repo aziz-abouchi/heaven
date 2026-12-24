@@ -22,6 +22,8 @@ trust = read("docs/spec/_trust_base.md")
 status = read("src/core/proof_status.zig")
 session = read("src/runtime/session.zig")
 proof_core = read("src/core/proof_core.zig")
+commands = read("src/core/commands/proofs.zig")
+mcp_server = read("src/runtime/mcp_server.zig")
 bridge = read("src/core/kernel_bridge.zig")
 peano = read("src/kernel/peano.zig")
 build = read("build.zig")
@@ -45,6 +47,14 @@ for proof_status in expected:
 
 if "statusFromSession" not in status or "proof_status.statusFromSession" not in session:
     errors.append("session loading must downgrade positive statuses without a persisted certificate")
+if "canonical equivalence via" not in commands or "proved (" in commands:
+    errors.append("CLI proof output must not call canonical equality a proof")
+if 'kernel_proved = accepted and std.mem.indexOf(u8, trimmed, "[PROVED]") != null' not in mcp_server:
+    errors.append("MCP proved=true must require the explicit [PROVED] kernel status")
+if '"accepted":{s}' not in mcp_server or '"certificate":null' not in mcp_server:
+    errors.append("MCP must distinguish operational acceptance and must not fabricate certificates")
+if '"proved":false' not in mcp_server:
+    errors.append("semantic equality must never be reported as a kernel proof")
 if "session cannot restore kernel_certified without a certificate" not in session:
     errors.append("session must test forged kernel_certified metadata")
 
