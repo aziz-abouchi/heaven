@@ -1438,7 +1438,7 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
                 if (term.payload > std.math.maxInt(u32)) return false;
             },
             .type_ => {
-                if (term.payload > MAX_UNIVERSE_LEVEL) return false;
+                if (term.payload >= MAX_UNIVERSE_LEVEL) return false;
             },
             .ref => {
                 if (term.payload > std.math.maxInt(u32)) return false;
@@ -2258,7 +2258,7 @@ test "verify rejects universe levels beyond the kernel bound" {
     var pool = TermPool.init(std.testing.allocator);
     defer pool.deinit();
     try initNatAxioms(&pool);
-    const excessive_type = try pool.mkType(MAX_UNIVERSE_LEVEL + 1);
+    const excessive_type = try pool.mkType(MAX_UNIVERSE_LEVEL);
     const proof = try pool.mkRefl(try pool.mkZero());
     try std.testing.expect(!(try verify(&pool, proof, excessive_type)));
 }
