@@ -2161,3 +2161,20 @@ test "verify rejects an ill-formed expected type" {
     const refl = try pool.mkRefl(zero);
     try std.testing.expect(!(try verify(&pool, refl, unbound_type)));
 }
+
+test "add(n, zero) is proved by nat_ind without a reduction shortcut" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+
+    const add_ref = try pool.mkRef("add");
+    const zero = try pool.mkZero();
+    const one = try pool.mkSucc(zero);
+    const two = try pool.mkSucc(one);
+    const proof = try mkAddZeroRightProof(&pool, two);
+    const theorem_type = try pool.mkEq(
+        try pool.mkApp(try pool.mkApp(add_ref, two), zero),
+        two,
+    );
+    try std.testing.expect(try verify(&pool, proof, theorem_type));
+}
