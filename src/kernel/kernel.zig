@@ -2,11 +2,12 @@
 // Heaven Kernel — point d'entrée canonique
 //
 // Deux représentations cohabitent :
-//   • peano.zig  : pool d'indices u32, Nat/Eq natifs — moteur
-//                  historique de `prove by induction`, iso-morphique
-//                  avec expr.zig (Store) → pont Expr ↔ Term trivial.
-//   • ast.zig & co : CIC à pointeurs, quotients complets, Eq/refl
-//                  typés — cible d'unification à long terme.
+//   • peano.zig  : prototype de noyau Nat/Eq à indices u32, vérifiable
+//                  isolément. Aucun chemin complet .hvn → terme → certificat
+//                  n'est actuellement actif.
+//   • ast.zig & co : prototypes CIC expérimentaux ; les quotients, la
+//                  proof irrelevance et l'intégration frontend ne sont pas
+//                  complets et ne constituent pas le noyau de confiance.
 //
 // API de façade : importer `kernel` et ne rien voir d'autre.
 // ═══════════════════════════════════════════════════════════
