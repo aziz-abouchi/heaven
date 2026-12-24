@@ -4,10 +4,10 @@ set -e
 export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
 
-# Desactive le leak check DebugAllocator pendant les tests : depuis
-# 2026-10-02, un bug intermittent y fait paniquer le DebugAllocator
-# (assert 'double-mapped pages'). page_allocator passe 20/20.
-# Pour retrouver le check complet : HEAVEN_NO_LEAK_CHECK=0 bash build.sh
+# Mode rapide par défaut pour le build complet. Le GPA reste disponible :
+# retain_metadata=false a supprimé le panic DebugAllocator reproduit en 2026.
+# tests/leak_guard.sh exerce explicitement le GPA, y compris le reproducer QBE.
+# Pour lancer tout le build avec le contrôle GPA : HEAVEN_NO_LEAK_CHECK=0 bash build.sh
 export HEAVEN_NO_LEAK_CHECK="${HEAVEN_NO_LEAK_CHECK:-1}"
 
 ROOT_DIR=$(pwd)
