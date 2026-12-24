@@ -39,7 +39,7 @@ pub const Term = struct {
     /// - app: index into term pool (first arg), second arg stored separately
     /// - lam/pi: type index, body index
     /// - type_: universe level (u32)
-    /// - ref: name hash (u64)
+    /// - ref: interned symbol id (u32)
     /// - nat_succ: argument index
     /// - eq: lhs index, rhs index
     payload: u64,
@@ -50,8 +50,8 @@ pub const Term = struct {
 /// Pool-based term storage (arena-style, no individual frees)
 /// Signature globale : noms des axiomes/définitions autorisés et leurs types
 pub const AxiomEntry = struct {
-    name_hash: u64,
-    type_idx: u32, // Index du type dans le pool (construit lors de l'init)
+    symbol_id: u32,
+    type_idx: u32,
 };
 
 pub const DeltaScheme = enum {
@@ -63,35 +63,60 @@ pub const DeltaScheme = enum {
 pub const TermPool = struct {
     terms: std.ArrayListUnmanaged(Term),
     axioms: std.ArrayListUnmanaged(AxiomEntry),
-    delta_schemes: std.AutoHashMapUnmanaged(u64, DeltaScheme), // name_hash → scheme
+    delta_schemes: std.AutoHashMapUnmanaged(u32, DeltaScheme), // interned symbol id → scheme
+    symbols: std.ArrayListUnmanaged([]const u8),
     allocator: Allocator,
 
     pub fn init(allocator: Allocator) TermPool {
-        return .{ .terms = .{}, .axioms = .{}, .delta_schemes = .{}, .allocator = allocator };
+        return .{ .terms = .{}, .axioms = .{}, .delta_schemes = .{}, .symbols = .{}, .allocator = allocator };
     }
 
     pub fn deinit(self: *TermPool) void {
         self.terms.deinit(self.allocator);
         self.axioms.deinit(self.allocator);
         self.delta_schemes.deinit(self.allocator);
+        for (self.symbols.items) |name| self.allocator.free(name);
+        self.symbols.deinit(self.allocator);
+    }
+
+    /// Intern a symbol by exact byte equality. References never use hashes
+    /// as logical identities, so a hash collision cannot alias two axioms.
+    pub fn internSymbol(self: *TermPool, name: []const u8) !u32 {
+        for (self.symbols.items, 0..) |existing, i| {
+            if (std.mem.eql(u8, existing, name)) return @intCast(i);
+        }
+        if (self.symbols.items.len >= 100_000) return error.SymbolTableLimitExceeded;
+        const owned = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned);
+        const id: u32 = @intCast(self.symbols.items.len);
+        try self.symbols.append(self.allocator, owned);
+        return id;
     }
 
     pub fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
-        const hash = std.hash.Wyhash.hash(0, name);
-        try self.delta_schemes.put(self.allocator, hash, scheme);
+        const symbol_id = try self.internSymbol(name);
+        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
+        try self.delta_schemes.put(self.allocator, symbol_id, scheme);
     }
 
-    /// Déclarer un axiome avec son type. Retourne le hash du nom.
-    pub fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u64 {
-        const h = std.hash.Wyhash.hash(0, name);
-        try self.axioms.append(self.allocator, .{ .name_hash = h, .type_idx = type_idx });
-        return h;
+    /// Declare an axiom under an exact interned name. Conflicting redeclarations
+    /// are rejected rather than silently shadowing the previous type.
+    pub fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
+        const symbol_id = try self.internSymbol(name);
+        for (self.axioms.items) |axiom| {
+            if (axiom.symbol_id == symbol_id) {
+                if (axiom.type_idx == type_idx) return symbol_id;
+                return error.DuplicateAxiom;
+            }
+        }
+        try self.axioms.append(self.allocator, .{ .symbol_id = symbol_id, .type_idx = type_idx });
+        return symbol_id;
     }
 
-    /// Rechercher un axiome par son hash. Retourne null si non trouvé.
-    pub fn lookupAxiom(self: *const TermPool, name_hash: u64) ?u32 {
-        for (self.axioms.items) |ax| {
-            if (ax.name_hash == name_hash) return ax.type_idx;
+    /// Resolve an axiom by its collision-free interned symbol identity.
+    pub fn lookupAxiom(self: *const TermPool, symbol_id: u32) ?u32 {
+        for (self.axioms.items) |axiom| {
+            if (axiom.symbol_id == symbol_id) return axiom.type_idx;
         }
         return null;
     }
@@ -135,8 +160,9 @@ pub const TermPool = struct {
         return self.alloc(.type_, level, 0);
     }
 
-    pub fn mkRef(self: *TermPool, name_hash: u64) !u32 {
-        return self.alloc(.ref, name_hash, 0);
+    pub fn mkRef(self: *TermPool, name: []const u8) !u32 {
+        const symbol_id = try self.internSymbol(name);
+        return self.alloc(.ref, symbol_id, 0);
     }
 
     pub fn mkZero(self: *TermPool) !u32 {
@@ -256,7 +282,7 @@ pub fn eval(pool: *TermPool, term_idx: u32) !u32 {
                 const inner_func = pool.get(@as(u32, @intCast(func.payload)));
                 const first_arg = @as(u32, @intCast(func.payload2));
                 if (inner_func.tag == .ref) {
-                    if (pool.delta_schemes.get(inner_func.payload)) |scheme| {
+                    if (inner_func.payload <= std.math.maxInt(u32)) if (pool.delta_schemes.get(@intCast(inner_func.payload))) |scheme| {
                         switch (scheme) {
                             .peano_add => {
                                 const first_arg_nf = try eval(pool, first_arg);
@@ -473,8 +499,8 @@ pub fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
         },
 
         .ref => {
-            const name_hash = t.payload;
-            if (pool.lookupAxiom(name_hash)) |type_idx| {
+            if (t.payload > std.math.maxInt(u32)) return KernelError.InvalidAxiom;
+            if (pool.lookupAxiom(@intCast(t.payload))) |type_idx| {
                 return type_idx;
             }
             return KernelError.InvalidAxiom;
@@ -1356,7 +1382,8 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
             .var_, .type_ => {
                 if (term.payload > std.math.maxInt(u32)) return false;
             },
-            .ref, .nat_zero => {},
+            .ref => if (term.payload > std.math.maxInt(u32)) return false,
+            .nat_zero => {},
         }
 
         const depth = child_depth + 1;
