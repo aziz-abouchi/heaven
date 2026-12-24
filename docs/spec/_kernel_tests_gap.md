@@ -1,40 +1,31 @@
 <!-- HEAVEN:kernel-tests-gap -->
-# Dette : tests kernel non câblés au `zig build test`
+# Tests du noyau : état corrigé
 
-**Constat 2026-10-19.**
+**Mise à jour : 2026-12-24.** Le constat historique du 2026-10-19 est
+périmé. Les quatre cibles kernel sont maintenant déclarées dans build.zig
+et rattachées à test_step :
 
-`src/kernel/` contient 4 fichiers de test. 3 sont maintenant câblés au CI (test_pi, test_quotient, test_transform). test_proof_irrelevance reste hors CI. :
-- `test_pi.zig` (38 l.)
-- `test_proof_irrelevance.zig` (49 l.)
-- `test_quotient.zig` (28 l.) — **2/2 verts en isolation**
-- `test_transform.zig` (42 l.)
+- src/kernel/test_pi.zig → test_kernel_pi ;
+- src/kernel/test_proof_irrelevance.zig → test_kernel_proof_irrelevance ;
+- src/kernel/test_quotient.zig → test_kernel_quotient ;
+- src/kernel/test_transform.zig → test_kernel_transform.
 
-Aucun n'a de `b.addTest(...)` dans `build.zig`. Ils ne tournent
-**jamais en CI**. `zig build test` n'inclut que les tests des
-modules câblés (expr, engine, canon, abi, egraph, etc.).
+La cible src/core/proof_status.zig est également construite et exécutée par
+zig build test.
 
-## Vérification manuelle
+La CI exécute zig build -Dnetwork=false test. Par conséquent, ces tests
+sont inclus dans le job de tests unitaires standard. Il ne faut plus
+affirmer que test_proof_irrelevance est hors CI.
 
-    zig test src/kernel/test_quotient.zig   # 2/2 OK
-    zig test src/kernel/test_pi.zig          # à vérifier
-    zig test src/kernel/test_proof_irrelevance.zig  # à vérifier
-    zig test src/kernel/test_transform.zig   # à vérifier
+## Ce que cela établit et n'établit pas
 
-## Risque
+- Un test câblé et vert établit que son cas de test passe sur le commit testé.
+- Il ne prouve pas la correction générale du typechecker, de la conversion,
+  du noyau Peano ni des règles axiomatiques.
+- Les tests du sous-système CIC (ast.zig, typechecker.zig, conversion.zig)
+  ne signifient pas que ce sous-système est relié au chemin de preuve .hvn.
+- Les tests du noyau Peano ne certifient pas le frontend, les backends,
+  QBE, WASM ou MIR.
 
-Câbler les 4 d'un coup en CI peut révéler des tests KO depuis
-des semaines. À faire en session dédiée, test par test, avec
-rollback si l'un est cassé.
-
-## Impact quotients
-
-`test_quotient.zig` passe en isolation (2/2). Le noyau quotients
-(`ast.quot`, `typechecker.infer`, `conversion.lift`) est
-**fonctionnel**. Il n'est pas exposé à Heaven pur (`.hvn`), mais
-le noyau Zig est là.
-
-## Prochaines étapes
-
-1. **Session kernel-tests** : câbler un par un, vérifier verts.
-2. **Session quotients-expose** : exposer `Quot`/`class`/`lift`
-   en `.hvn` (parser + elaborator + tests).
+Voir docs/spec/_trust_base.md pour le périmètre exact et les hypothèses du
+Trusted Computing Base.
