@@ -1354,3 +1354,17 @@ Ordre obligatoire :
 5. P5 : workers parallèles et work stealing seulement après stabilisation des invariants précédents.
 
 **Green & Fast** : frames compactes, segments réutilisables, chemin chaud sans allocation, handles stables, pas de GC à balayage. Les budgets CPU/temps/mémoire/énergie restent des données du cost model runtime, distinctes des multiplicités QTT. Voir `docs/spec/_preemptive_continuations_qtt.md`.
+
+
+## MCP — fiabilisation du registre (décembre 2026)
+
+- [x] Définir les états stable / experimental / disabled dans la source de vérité Heaven.
+- [x] Filtrer les outils désactivés de tools/list.
+- [x] Refuser les outils désactivés et inconnus avant le dispatch Zig.
+- [x] Exposer lifecycle, dispatchabilité et validation dans _meta namespacé.
+- [x] Signaler les erreurs d'outil via isError: true et tester la continuité du serveur après un refus.
+- [ ] Valider exhaustivement chaque inputSchema contre le parseur réel.
+- [ ] Couvrir les chemins succès/arguments invalides/échec de chacun des outils exposés.
+- [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
+
+La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
