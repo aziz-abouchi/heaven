@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Structural consistency checks for the documented Heaven trust boundary.
+# This script does not prove the soundness of the kernel or the truth of claims.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+python3 - <<'PY'
+from pathlib import Path
+import re
+import sys
+
+errors = []
+
+def read(path):
+    p = Path(path)
+    if not p.is_file():
+        errors.append(f"missing required file: {path}")
+        return ""
+    return p.read_text(encoding="utf-8")
+
+trust = read("docs/spec/_trust_base.md")
+status = read("src/core/proof_status.zig")
+proof_core = read("src/core/proof_core.zig")
+bridge = read("src/core/kernel_bridge.zig")
+peano = read("src/kernel/peano.zig")
+build = read("build.zig")
+ci = read(".github/workflows/ci.yml")
+
+expected = [
+    "proposed", "solved", "axiom", "canonically_equivalent",
+    "trusted", "kernel_certified", "legacy_unclassified",
+]
+enum_match = re.search(r"pub const Status = enum\s*\{([^}]*)\}", status, re.S)
+if not enum_match:
+    errors.append("proof_status.Status enum not found")
+else:
+    actual = re.findall(r"^\s*([a-z_]+)\s*,?\s*$", enum_match.group(1), re.M)
+    if actual != expected:
+        errors.append(f"proof status set/order differs: {actual}")
+
+for fn in ("isCertified", "isProved"):
+    match = re.search(rf"pub fn {fn}\(s: Status\) bool\s*\{{([^}}]*)\}}", status, re.S)
+    if not match or not re.search(r"return\s+s\s*==\s*\.kernel_certified\s*;", match.group(1)):
+        errors.append(f"{fn} must be true only for kernel_certified")
+
+labels = re.findall(r"\.([a-z_]+)\s*=>\s*\"([^\"]+)\"", status)
+proved_labels = [name for name, label in labels if label == "[PROVED]"]
+if proved_labels != ["kernel_certified"]:
+    errors.append(f"only kernel_certified may display [PROVED], found {proved_labels}")
+
+start = proof_core.find("pub fn verifyByInduction")
+end = proof_core.find("pub fn verifyByRewrite", start)
+if start < 0 or end < 0:
+    errors.append("verifyByInduction boundary not found")
+else:
+    induction = proof_core[start:end]
+    if re.search(r"thm\.status\s*=.*\.kernel_certified", induction):
+        errors.append("verifyByInduction must not certify a proof term not bound to its source theorem")
+    if "thm.status = if (step_ok) .solved else .proposed;" not in induction:
+        errors.append("verifyByInduction fail-closed status assignment changed")
+    if "return false;" not in induction:
+        errors.append("verifyByInduction must not return an uncertified success")
+
+if "error.UnsupportedExprTag" not in bridge:
+    errors.append("kernel bridge must reject unsupported Core tags")
+if "declareAxiom(name, nat_ref)" not in bridge:
+    errors.append("kernel bridge's free-symbol Nat assumption changed; review trust model")
+
+for axiom in ('"Nat"', '"zero"', '"succ"', '"add"', '"mul"', '"nat_ind"', '"eq_rect_nat"'):
+    if f"declareAxiom({axiom}" not in peano:
+        errors.append(f"Peano trust signature missing {axiom}")
+if "if (sa.tag == .nat_zero)" not in peano:
+    errors.append("Peano add(n, zero) reduction rule changed; review trust model")
+
+kernel_tests = (
+    "src/kernel/test_pi.zig",
+    "src/kernel/test_proof_irrelevance.zig",
+    "src/kernel/test_quotient.zig",
+    "src/kernel/test_transform.zig",
+)
+for path in kernel_tests:
+    read(path)
+    target = Path(path).stem.replace("test_", "test_kernel_")
+    if f"b.path(\"{path}\")" not in build:
+        errors.append(f"build.zig does not define test target for {path}")
+    if f"test_step.dependOn(&b.addRunArtifact({target}).step);" not in build:
+        errors.append(f"build.zig test step does not run {target}")
+
+if "zig build -Dnetwork=false test" not in ci:
+    errors.append("CI does not run the Zig unit-test step")
+for path in ("tests/proofs/false_theorems.sh", "tests/proofs/mcp_soundness.sh"):
+    read(path)
+    if f"bash {path}" not in ci:
+        errors.append(f"CI does not execute {path}")
+
+for phrase in ("G1.", "G2.", "G3.", "G4.", "kernel_certified", "TCB"):
+    if phrase not in trust:
+        errors.append(f"trust base document missing required section/term: {phrase}")
+
+if errors:
+    for error in errors:
+        print(f"FAIL: {error}", file=sys.stderr)
+    sys.exit(1)
+
+print("OK: trust-base paths, proof-status invariants, fail-closed induction,")
+print("    kernel test wiring, CI proof gates and documented guarantees agree.")
+print("NOTE: this is a consistency check, not a proof of kernel soundness.")
+PY
