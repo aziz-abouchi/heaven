@@ -24,6 +24,7 @@ session = read("src/runtime/session.zig")
 proof_core = read("src/core/proof_core.zig")
 commands = read("src/core/commands/proofs.zig")
 mcp_server = read("src/runtime/mcp_server.zig")
+wasm_entry = read("src/vessel/wasm_entry.zig")
 bridge = read("src/core/kernel_bridge.zig")
 peano = read("src/kernel/peano.zig")
 build = read("build.zig")
@@ -55,6 +56,13 @@ if r'\"accepted\":{s}' not in mcp_server or r'\"certificate\":null' not in mcp_s
     errors.append("MCP must distinguish operational acceptance and must not fabricate certificates")
 if r'\"proved\":false' not in mcp_server:
     errors.append("semantic equality must never be reported as a kernel proof")
+wasm_proof_start = wasm_entry.find("export fn heavenProof")
+wasm_proof_end = wasm_entry.find("// DEAD CODE:", wasm_proof_start)
+wasm_proof = wasm_entry[wasm_proof_start:wasm_proof_end]
+if wasm_proof_start < 0 or wasm_proof_end < 0 or "proved" in wasm_proof:
+    errors.append("WASM finite checks must not be labelled proved")
+if "11 finite samples passed; this is not a proof" not in wasm_proof:
+    errors.append("WASM induction mode must disclose its finite sample limit")
 if "session cannot restore kernel_certified without a certificate" not in session:
     errors.append("session must test forged kernel_certified metadata")
 
