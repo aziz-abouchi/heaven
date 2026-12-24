@@ -12,6 +12,7 @@
 > - LYSE : https://learnyousomeerlang.com/content
 > - PLFA : https://plfa.github.io
 > - Idris2 : https://idris2.readthedocs.io/en/latest/tutorial
+> - Cubical Agda : https://agda.readthedocs.io/en/stable/language/cubical.html
 > - SICP : https://mitpress.mit.edu/sites/default/files/sicp/full-text/book/book.html
 >
 > **Public** : littéraires, philosophes, mathématiciens, curieux.
@@ -80,7 +81,7 @@
 | 34 | Vec, Fin — taille indexée | PLFA 14, Idris2 5 | (absent) | **nouveau** |
 | 35 | Lambda-calcul typé | PLFA 10-12 | (absent) | **nouveau** |
 | 36 | HKT — types d'ordre supérieur | LYAH 8, PLFA | 20-hkt | refonte |
-| 37 | HoTT — chemins et univalence | HoTT Book, PLFA | 22-hott | refonte |
+| 37 | HoTT et Cubical Agda — chemins, transport, composition, Glue et univalence | HoTT Book, Cubical Agda, PLFA | 22-hott | refonte + parcours cubical explicite ; implémentation Heaven = horizon de recherche |
 | 38 | QTT — linéarité et multiplicités | Idris2, QTT papers | 26-qtt | refonte + vrai QTT |
 | 39 | Sémantique formelle de Heaven | Pony, CompCert | 41-semantique-formelle | **promu** |
 
