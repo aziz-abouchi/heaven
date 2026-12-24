@@ -75,7 +75,9 @@ Heaven via des tools déclarés en Heaven.
 Total : **213 lignes de Heaven**. Deux tests : `tests/test_mcp.hvn` (protocol)
 et `tests/test_mcp_tools.hvn` (tools individuels).
 
-## 3bis. Ce que `heaven mcp` expose vraiment (audit 2026-11-09)
+## 3bis. Instantané historique du MCP (audit 2026-11-09)
+
+> Cette table décrit l'état observé en novembre 2026. Elle est conservée pour l'historique ; la section 3ter ci-dessous est la référence actuelle pour le cycle de vie, l'exposition et l'admission des outils.
 
 > **Note d'audit (mise à jour 2026-11-10).** Le serveur MCP par
 > défaut — celui que lance la commande `heaven mcp` — utilise
@@ -209,3 +211,55 @@ protocole.
    est normal. Le jour où le compilateur sera en Heaven, l'appel deviendra direct.
 5. **Ce qui est testé** est le protocole (framing, dispatch). **Ce qui ne l'est
    pas** est l'intégration VS Code ou LLM réel.
+
+
+## 3ter. Cycle de vie du registre (mise à jour 2026-12-24)
+
+La liste d'outils ne doit pas être interprétée comme une liste de capacités
+toutes équivalentes. Heaven sépare désormais quatre questions :
+
+1. **Déclaré** : l'outil existe dans le registre autoritaire.
+2. **Exposé** : il apparaît dans la réponse MCP tools/list.
+3. **Appelable** : le registre autorise explicitement le dispatch.
+4. **Validé** : un test MCP bloquant existe pour une partie définie de son
+   comportement. Cela ne constitue pas une preuve formelle de correction.
+
+![Cycle de vie du registre MCP](images/26-tool-lifecycle.svg)
+
+Les états sont :
+
+| État | Déclaré | Exposé | Appelable |
+|---|---:|---:|---:|
+| stable | oui | oui | oui |
+| experimental | oui | oui | oui |
+| disabled | oui | non | non |
+
+Le serveur Zig consulte le prédicat d'admission du registre avant tout
+dispatch. Un nom inconnu ou désactivé reçoit un résultat MCP avec
+isError=true. Les erreurs d'arguments requis et les échecs d'exécution
+reconnus sont également signalés comme erreurs, sans arrêter la boucle
+JSON-RPC.
+
+Le statut détaillé est transporté dans _meta["io.heaven/tool-lifecycle"].
+Il contient lifecycle, dispatchable et validated. Ce sont des métadonnées
+Heaven namespacées, distinctes des annotations MCP standard, qui restent
+réservées aux hints de comportement définis par le protocole.
+
+**Limite actuelle :** le statut validated est conservateur et ne signifie
+pas que tous les schémas ont été comparés aux parseurs réels ni que tous
+les outils ont une couverture exhaustive succès/échec. Ce travail reste
+une étape séparée de la fiabilisation MCP.
+
+
+### Matrice actuelle
+
+| État | Outils |
+|---|---|
+| stable | echo, time_now, time_ms, fs_read, count_chars, heaven_eval, heaven_derive, heaven_simplify, heaven_theorems |
+| experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
+| disabled | heaven_expand, egraph_query |
+
+Seul heaven_prove est actuellement marqué validated=true, car son
+discriminateur MCP est exécuté par la CI. Pour les autres outils,
+validated=false signifie « preuve de test MCP bloquante insuffisante »,
+et non « résultat faux ».
