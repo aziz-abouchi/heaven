@@ -32,6 +32,7 @@ jobs:
         run: |
           cd /tmp
           curl -fsSL "https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz" -o zig.tar.xz
+          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  zig.tar.xz" | sha256sum --check -
           tar -xf zig.tar.xz
           sudo mv "zig-x86_64-linux-0.15.2" /opt/zig
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
