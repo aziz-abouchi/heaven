@@ -18,6 +18,7 @@ on:
 
 env:
   ZIG_VERSION: 0.15.2
+  ZIG_SHA256: 02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
   WASMTIME_VERSION: v52.0.1
   HEAVEN_NO_LEAK_CHECK: "1"
 
@@ -44,6 +45,7 @@ jobs:
         run: |
           cd /tmp
           curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum --check -
           tar -xf zig.tar.xz
           sudo mv "zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
