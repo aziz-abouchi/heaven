@@ -35,7 +35,7 @@ schema_for "mlcpd_parse" = "{\"type\":\"object\",\"properties\":{\"json\":{\"typ
 schema_for "mlcpd_equiv" = "{\"type\":\"object\",\"properties\":{\"json1\":{\"type\":\"string\"},\"json2\":{\"type\":\"string\"}},\"required\":[\"json1\",\"json2\"]}"
 schema_for "egraph_query" = "{\"type\":\"object\",\"properties\":{\"expr\":{\"type\":\"string\"}},\"required\":[\"expr\"]}"
 schema_for "heaven_prove" = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}"
-schema_for _ = "{\\"type\\":\\"object\\"}"
+schema_for _ = "{\"type\":\"object\"}"
 
 -- Lifecycle is distinct from declaration, dispatchability and validation.
 -- "stable" is a maintainer maturity label, not a proof of correctness.
