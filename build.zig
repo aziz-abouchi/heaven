@@ -1090,6 +1090,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "proof_core", .module = proof_core_mod },
             .{ .name = "proof_helpers", .module = proof_helpers_mod },
+            .{ .name = "proof_status", .module = proof_status_mod },
         },
     });
 
