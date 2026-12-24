@@ -209,3 +209,41 @@ protocole.
    est normal. Le jour où le compilateur sera en Heaven, l'appel deviendra direct.
 5. **Ce qui est testé** est le protocole (framing, dispatch). **Ce qui ne l'est
    pas** est l'intégration VS Code ou LLM réel.
+
+
+## 3ter. Cycle de vie du registre (mise à jour 2026-12-24)
+
+La liste d'outils ne doit pas être interprétée comme une liste de capacités
+toutes équivalentes. Heaven sépare désormais quatre questions :
+
+1. **Déclaré** : l'outil existe dans le registre autoritaire.
+2. **Exposé** : il apparaît dans la réponse MCP tools/list.
+3. **Appelable** : le registre autorise explicitement le dispatch.
+4. **Validé** : un test MCP bloquant existe pour une partie définie de son
+   comportement. Cela ne constitue pas une preuve formelle de correction.
+
+![Cycle de vie du registre MCP](images/26-tool-lifecycle.svg)
+
+Les états sont :
+
+| État | Déclaré | Exposé | Appelable |
+|---|---:|---:|---:|
+| stable | oui | oui | oui |
+| experimental | oui | oui | oui |
+| disabled | oui | non | non |
+
+Le serveur Zig consulte le prédicat d'admission du registre avant tout
+dispatch. Un nom inconnu ou désactivé reçoit un résultat MCP avec
+isError=true. Les erreurs d'arguments requis et les échecs d'exécution
+reconnus sont également signalés comme erreurs, sans arrêter la boucle
+JSON-RPC.
+
+Le statut détaillé est transporté dans _meta["io.heaven/tool-lifecycle"].
+Il contient lifecycle, dispatchable et validated. Ce sont des métadonnées
+Heaven namespacées, distinctes des annotations MCP standard, qui restent
+réservées aux hints de comportement définis par le protocole.
+
+**Limite actuelle :** le statut validated est conservateur et ne signifie
+pas que tous les schémas ont été comparés aux parseurs réels ni que tous
+les outils ont une couverture exhaustive succès/échec. Ce travail reste
+une étape séparée de la fiabilisation MCP.
