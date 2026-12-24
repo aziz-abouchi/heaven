@@ -4,8 +4,7 @@ from pathlib import Path
 import re
 import sys
 
-path = Path(".github/workflows/ci.yml")
-text = path.read_text(encoding="utf-8")
+text = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
 errors: list[str] = []
 
 if not re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\s*$", text):
@@ -16,7 +15,9 @@ if "pull_request_target:" in text:
     errors.append("pull_request_target is forbidden for workflows that execute PR code")
 if not re.search(r"(?m)^concurrency:\s*\n(?:.*\n){0,3}\s+cancel-in-progress:\s*true\s*$", text):
     errors.append("workflow must cancel superseded runs")
-jobs = re.findall(r"(?ms)^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", text)
+
+job_section = text.split("jobs:", 1)[1] if "jobs:" in text else ""
+jobs = re.findall(r"(?ms)^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", job_section)
 if not jobs:
     errors.append("no jobs found")
 for name, body in jobs:
