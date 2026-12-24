@@ -100,6 +100,8 @@ for path in kernel_tests:
 
 if "zig build -Dnetwork=false test" not in ci:
     errors.append("CI does not run the Zig unit-test step")
+if "b.path(\"src/runtime/session.zig\")" not in build or "test_step.dependOn(&b.addRunArtifact(test_session).step);" not in build:
+    errors.append("build.zig test step must execute session migration/security tests")
 for path in ("tests/proofs/false_theorems.sh", "tests/proofs/mcp_soundness.sh"):
     read(path)
     if f"bash {path}" not in ci:
