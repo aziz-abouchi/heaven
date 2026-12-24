@@ -9,9 +9,6 @@ const canon = @import("canon");
 const platform = @import("platform");
 const engine_expr = @import("engine_expr");
 
-const kernel = @import("kernel");
-const kernel_bridge = @import("kernel_bridge");
-
 pub const ProofTerm = union(enum) {
     refl: u32,
     sym: *const ProofTerm,
