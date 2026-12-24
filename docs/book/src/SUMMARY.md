@@ -1,9 +1,7 @@
 # Summary
 
-> **Heaven v0.1.0** — État au 2026-10-30. **142/142 tests verts**. La grille
-> « Versions » en fin de page liste le binaire actuel + la roadmap. Voir
-> `docs/spec/_claims_vs_reality.md` pour l'écart livre/réalité, et l'annexe G
-> pour les 22 pièges runtime (indispensable pour lire le code).
+> **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-24.
+> Les nombres de tests et les statuts évoluent avec le dépôt : consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` plutôt que les anciennes photographies de cette édition. L'annexe G conserve les pièges runtime documentés.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
 
@@ -58,6 +56,7 @@
 - [Self-hosting — de Zig à Heaven](39-selfhosting.md)
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
+- [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
 
 ---
 
