@@ -1,25 +1,27 @@
-# Learn You Some Heaven for Great Good
+# Learn You Some Heaven — édition v1
 
-Tutoriel progressif pour Heaven, inspiré de
-[Learn You a Haskell](https://learnyouahaskell.github.io),
-[Learn You Some Erlang](https://learnyousomeerlang.com) et
-[Structure and Interpretation of Computer Programs](https://mitpress.mit.edu/sites/default/files/sicp/full-text/book/book.html).
+Édition publiée et conservée comme référence historique pendant que le livre v2 évolue.
 
-## Table des matières
+## Navigation
 
-1. [Starting Out](01-starting-out.md)
-2. [Believe the Type](02-believe-the-type.md)
-3. [Syntax in Functions](03-syntax-in-functions.md)
-4. [Hello, Recursion!](04-recursion.md)
-5. [Higher-Order Functions](05-higher-order.md)
-6. [Effects](06-effects.md)
-7. [Streams](07-streams.md)
-8. [Proofs and Theorems](08-proofs.md)
-9. [Real World](09-real-world.md)
-10. [Under the Hood](10-under-the-hood.md)
+La table des matières canonique est [src/SUMMARY.md](src/SUMMARY.md). Elle répertorie les chapitres, annexes, guides et interludes. Cette page ne maintient volontairement pas une seconde liste manuelle des chapitres, afin d'éviter les divergences.
 
-## Prérequis
+- [Livre v1 publié](https://aziz-abouchi.github.io/heaven/)
+- [Livre v2 bêta](https://aziz-abouchi.github.io/heaven/v2/)
+- [Guide de démarrage du compilateur](../GETTING_STARTED.md)
+- [État des fonctionnalités](../STATUS.md)
 
-- Heaven installé (`zig build`)
-- Un terminal ouvert sur `heaven repl`
-- Un peu de curiosité
+## Construire localement
+
+Depuis la racine du dépôt :
+
+```sh
+cd docs/book
+mdbook build
+```
+
+Le livre v1 utilise `src/`. Le livre v2 possède sa propre configuration dans `docs/book-v2/` et utilise `../book/src-v2/`.
+
+## Convention éditoriale
+
+Les statuts d'implémentation ne sont pas déduits du texte pédagogique : ils doivent être vérifiés dans `docs/STATUS.md`, les spécifications et les tests. Les dates d'un changelog indiquent la date de l'événement documenté, pas la date de dernière modification du fichier.
