@@ -35,3 +35,12 @@ Toute métrique basée dessus était fausse.
 | Total estimé | ~120-150 o | ~2.6 KB |
 
 Théoriquement 15-20× plus léger, non vérifié (range absent).
+
+
+## MCP — cycle de vie du registre
+
+Le serveur MCP ne doit pas confondre outil déclaré, outil exposé, outil
+appelable et outil validé. Le registre Heaven porte maintenant cette
+distinction. Voir l'[interlude sur le cycle de vie MCP](mcp-registry-interlude.md)
+pour la matrice des seize déclarations, les états stables/expérimentaux/
+désactivés et les limites de validation.

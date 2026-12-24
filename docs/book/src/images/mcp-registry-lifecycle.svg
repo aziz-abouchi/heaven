@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-labelledby="title desc">
+  <title id="title">Heaven MCP tool lifecycle</title>
+  <desc id="desc">Declared tools are classified as stable, experimental or disabled. Stable and experimental tools are exposed and callable. Disabled tools remain declared but are not exposed or callable. Validation is independent evidence.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+    <style>
+      .box{fill:#f8fafc;stroke:#64748b;stroke-width:2;rx:14}
+      .stable{fill:#ecfdf5;stroke:#059669;stroke-width:2;rx:14}
+      .experimental{fill:#fffbeb;stroke:#d97706;stroke-width:2;rx:14}
+      .disabled{fill:#fef2f2;stroke:#dc2626;stroke-width:2;rx:14}
+      .evidence{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:14}
+      .h{font:600 20px system-ui,sans-serif;fill:#0f172a}
+      .p{font:15px system-ui,sans-serif;fill:#334155}
+      .small{font:13px system-ui,sans-serif;fill:#475569}
+      .arrow{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="30" y="185" width="190" height="110" class="box"/>
+  <text x="125" y="225" text-anchor="middle" class="h">Déclaré</text>
+  <text x="125" y="253" text-anchor="middle" class="p">registre Heaven</text>
+  <text x="125" y="276" text-anchor="middle" class="small">nom + schéma + kind</text>
+  <path d="M220 240 H290" class="arrow"/>
+  <rect x="300" y="185" width="210" height="110" class="box"/>
+  <text x="405" y="225" text-anchor="middle" class="h">Cycle de vie</text>
+  <text x="405" y="253" text-anchor="middle" class="p">stable / experimental</text>
+  <text x="405" y="276" text-anchor="middle" class="small">ou disabled</text>
+  <path d="M510 215 H585" class="arrow"/>
+  <path d="M510 265 H585" class="arrow"/>
+  <rect x="595" y="125" width="220" height="100" class="stable"/>
+  <text x="705" y="164" text-anchor="middle" class="h">Exposé</text>
+  <text x="705" y="191" text-anchor="middle" class="p">tools/list</text>
+  <rect x="595" y="260" width="220" height="100" class="disabled"/>
+  <text x="705" y="299" text-anchor="middle" class="h">Non exposé</text>
+  <text x="705" y="326" text-anchor="middle" class="p">disabled, conservé pour audit</text>
+  <path d="M815 175 H885" class="arrow"/>
+  <rect x="895" y="125" width="195" height="100" class="stable"/>
+  <text x="992" y="164" text-anchor="middle" class="h">Appelable</text>
+  <text x="992" y="191" text-anchor="middle" class="p">admission du registre</text>
+  <path d="M992 225 V290" class="arrow"/>
+  <rect x="895" y="300" width="195" height="100" class="evidence"/>
+  <text x="992" y="339" text-anchor="middle" class="h">Validé ?</text>
+  <text x="992" y="366" text-anchor="middle" class="p">preuve de test CI</text>
+  <rect x="300" y="405" width="515" height="75" class="experimental"/>
+  <text x="557" y="436" text-anchor="middle" class="h">Experimental reste appelable</text>
+  <text x="557" y="460" text-anchor="middle" class="p">mais le client reçoit explicitement son statut provisoire</text>
+  <path d="M405 295 V405" class="arrow"/>
+  <text x="30" y="45" class="h">Quatre propriétés indépendantes</text>
+  <text x="30" y="75" class="p">La présence dans le registre ne suffit pas à autoriser l'appel ni à revendiquer une validation.</text>
+</svg>

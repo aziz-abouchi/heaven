@@ -1,9 +1,7 @@
 # Summary
 
-> **Heaven v0.1.0** — État au 2026-10-30. **142/142 tests verts**. La grille
-> « Versions » en fin de page liste le binaire actuel + la roadmap. Voir
-> `docs/spec/_claims_vs_reality.md` pour l'écart livre/réalité, et l'annexe G
-> pour les 22 pièges runtime (indispensable pour lire le code).
+> **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-24.
+> Les nombres de tests et les statuts évoluent avec le dépôt : consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` plutôt que les anciennes photographies de cette édition. L'annexe G conserve les pièges runtime documentés.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
 
@@ -58,10 +56,19 @@
 - [Self-hosting — de Zig à Heaven](39-selfhosting.md)
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
+- [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
 
 ---
 
 - [Changelog du langage](./CHANGELOG.md)
+
+## Interludes techniques
+
+- [Cycle de vie du registre MCP](mcp-registry-interlude.md) — distinction entre déclaration d'outil, exposition et cycle de vie.
+
+## Guides complémentaires
+
+- [Parcours pédagogique et lignées de référence](../../LEARNING_GUIDE.md)
 
 ## Annexes
 
@@ -76,23 +83,11 @@
 
 ---
 
-## Versions
+## Statut éditorial des versions
 
-| Version | Contenu | Statut |
-|---|---|---|
-| **0.1.0** | **Binaire actuel. OTP + TDD + Hab MVU + optics v1 + heaven build bundler. 56+ tests verts.** | **ACTUEL** |
-| 0.0.1 | Parser, eval, types de base (avant le binaire actuel) | historique |
-| 0.2 | Types dépendants, kernel, proofs | roadmap |
-| 0.3 | HKT V1a, optics, fantasy_land, MPST V0.5 | roadmap |
-| 0.4 | stdlib net (IP/TCP/UDP/DNS/HTTP), TLS FFI, effects, QTT parse | roadmap |
-| 0.5 | lib/syscall/, lib/time, lib/random, lib/json_rpc, lib/lsp/ | roadmap |
-| 0.6 | OS Phase 1B, HoTT Path facade, QTT facade, grammar HIT | roadmap |
-| 0.6.1 | HTTP natif --http-serve, @arm_preempt multi-mode | roadmap |
-| 0.7 | E1 parseur infixe complet, backend C en `.hvn` (E2), `--meta` (E3) | prochain |
-| 0.8 | WASM/WASI/JS backends `.hvn`, bootstrap 500 lignes | à planifier |
-| 1.0 | HoTT/Cubical, QTT runtime enforced, auto-hébergement complet | vision |
+Les mentions de versions 0.x et 1.0 dans les notes historiques décrivent des jalons envisagés ou des instantanés anciens. Elles ne constituent pas une déclaration de version SemVer actuellement publiée. Pour les fonctionnalités disponibles, utiliser `docs/STATUS.md` ; pour les jalons produits proposés, utiliser `docs/PRODUCT_ROADMAP.md`.
 
-> **Partie I** = découverte narrative (littéraires bienvenus).
-> **Partie II** = ce qui marche aujourd'hui dans l'écosystème `.hvn`.
-> **Partie III** = théorie et abstraction (math dense, à lire après la pratique).
-> **Partie IV** = référence technique du compilateur.
+> **Partie I** : découverte et prise en main.
+> **Partie II** : théorie, abstraction et architecture interne.
+> **Partie III** : pratique, runtime et écosystème.
+> **Annexes** : référence, glossaire, pièges et spécifications.

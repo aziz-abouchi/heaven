@@ -1,10 +1,10 @@
-# Chapitre 31 — SICP, quarante ans plus tard
+# Chapitre 30 — SICP, quarante ans plus tard
 
 > **Piège d'entrée.** Structure and Interpretation of Computer Programs
 > (Abelson & Sussman, 1985) a posé trois idées qui ont l'air d'exercices
 > de style, et qui sont en réalité des **choix architecturaux** : la
 > dérivation symbolique, les machines à registres avec contrôle explicite,
-> et la programmation logique. Heaven implémente les trois. Le livre v2
+> et la programmation logique. Heaven possède des implémentations expérimentales des trois, chacune avec un périmètre et des limites propres. Le livre v2
 > ne les avait pas racontées. C'est l'objet de ce chapitre.
 
 ## 1. Dérivation symbolique : `derive`
@@ -93,8 +93,8 @@ test "prolog_socrate": (@prolog_query test_mortel socrate) == 1
 propagation), Prolog gère la **résolution SLD** (règles, clauses).
 SICP ch. 4.4 fait les deux dans un seul `query`. Heaven les a séparés
 pour deux raisons : Kanren est plus expressif sur les contraintes
-(unification, propagation), Prolog est plus rapide sur les bases de
-faits simples (SLD, cut possible).
+(unification, propagation), Prolog expose ici un moteur SLD plus restreint. Aucune supériorité de
+performance n'est revendiquée sans benchmark comparatif.
 
 > **Capot.** Les deux implémentations sont **incomplètes** : pas de cut
 > dans Prolog, pas de négation, pas de SLD général. Une règle
@@ -154,19 +154,20 @@ jump, branch, ret, phi, load, store, alloc, load_at, store_at,
 call_user, extern_call
 ```
 
-C'est **exactement** l'`explicit-control evaluator` de SICP : registres
+C'est un **analogue conceptuel** de l'`explicit-control evaluator` de SICP : registres
 numérotés (`Reg`), comparaisons, sauts, appels. La différence est que
 Heaven le fait en Zig pour le compilateur (`mir.zig`) et en Heaven pour
 l'évaluateur métacirculaire (`heaven_eval.hvn`, `VRecClosure`).
 
-Les mêmes instructions servent deux backends (`bench/run.sh`) :
+Le MIR alimente deux backends (`bench/run.sh`) dans le sous-ensemble pris en charge :
 
 - **QBE** (`mir_qbe.zig`) → binaire natif (x86-64, ARM, RISC-V)
 - **WASM** (`mir_wat.zig`) → WebAssembly
 
 `bench/progs/` contient six programmes (`arith`, `count_down`, `fib`,
-`loop`, `mutual`, `triple`) qui passent par les trois backends
-(interpréteur, QBE, WASM) avec le même résultat. Le chapitre 30
+`loop`, `mutual`, `triple`) qui sont utilisés dans le corpus de comparaison entre
+interpréteur, QBE et WASM. Cette couverture finie ne garantit pas l'équivalence
+pour tous les programmes Heaven. Le chapitre 31
 (conclusion) renvoie à ces tests.
 
 > **Capot.** MIR est un **sous-ensemble**. Pas de GC, pas de closure
@@ -182,8 +183,9 @@ chapitre ne les répète pas :
 
 - **Delay / force / streams** (SICP ch. 3.5) : chapitre 11 (`11-streams.md`).
   `SNil | SCons a (Stream a)` est l'équivalent de `(cons-stream a b)`.
-- **Effets / CPS explicite** (SICP ch. 4.3, amb) : chapitre 17
-  (`17-handlers.md`). `perform` + `handle_rec` est un CPS délimité.
+- **Effets / CPS explicite** (SICP ch. 4.3, amb) : chapitres 17 et 18
+  (`17-effects.md`, `18-handlers.md`). `perform` et les handlers sont
+  présentés avec leurs limites effectives.
 - **Évaluateur métacirculaire** (SICP ch. 4.1) : chapitre 28
   (`28-eval.md`). `heaven_eval.hvn` est un `eval` Scheme-like en Heaven.
 

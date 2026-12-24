@@ -1,3 +1,7 @@
+# Changelog du langage
+
+> Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
+
 ## 2026-12-11 — Motifs imbriqués récursifs en MIR
 
 - ✅ `desugarClauses` accepte les motifs de constructeurs imbriqués récursivement, jusqu'à 8 niveaux.
@@ -7,8 +11,6 @@
 - ✅ Test différentiel `65-deep-nested-pattern.hvn` ; régression `38-nested-ctor3`.
 - ✅ Validation différentielle : 70/70 sur QBE, MIR et WASM/Wasmtime ; aucun échec de l'interpréteur AST.
 - ✅ Plusieurs branches de dispatch évaluent désormais via `Engine.eval()` plutôt que d'appeler directement l'évaluateur récursif.
-
-## 2026-11-06 (vendredi, suite) — 5 modules std (41 tests)
 
 ## 2026-12-07
 
@@ -42,6 +44,8 @@
 - 176 tests .hvn verts (vs 171 avant)
 
 ---
+
+## 2026-11-06 (vendredi, suite) — 5 modules std (41 tests)
 
 ## 2026-11-06 (vendredi) — Selfhost : read_file fixé + TCO
 
@@ -351,6 +355,15 @@ G.33 @argv fn user, G.34 @strcmp fn user
 - `std_loader.zig:57` utilise `readFileAlloc` (PAS `@embedFile`).
 - Modifier un `.hvn` → 0 rebuild Zig. Gain 30 min/session × 20 sessions.
 
+## 2026-10-27 — proto2 corrigé
+
+- `core/test_suite.hvn` : `proto2_run_drains` et
+  `proto2_two_procs_run` **passent** (98/98). Cause racine : `run()`
+  construisait `new_env` (state/msg) mais évaluait le body du handler
+  avec `engine.env` (global) → `UnboundVariable` masqué par
+  `catch id` dans `interpForAssert`. Fix : swap `engine.env` autour
+  de `evalWithBudget`. Commit `8c64a31`.
+
 ## 2026-10-26 (session préemption + selfparse)
 
 ### Préemption WASI (Option A)
@@ -375,14 +388,6 @@ G.33 @argv fn user, G.34 @strcmp fn user
 - Magic symétrique de `@arm_preempt`. Reset `preempt_armed` et
   `last_preempt_ms`.
 
-### proto2 corrigé le 2026-10-27
-- `core/test_suite.hvn` : `proto2_run_drains` et
-  `proto2_two_procs_run` **passent** (98/98). Cause racine : `run()`
-  construisait `new_env` (state/msg) mais évaluait le body du handler
-  avec `engine.env` (global) → `UnboundVariable` masqué par
-  `catch id` dans `interpForAssert`. Fix : swap `engine.env` autour
-  de `evalWithBudget`. Commit `8c64a31`.
-
 ## 0.6 — 2026-10-24
 
 **Emancipation : parseur infixe en `.hvn` (E1.1).**
@@ -402,6 +407,23 @@ G.33 @argv fn user, G.34 @strcmp fn user
 - `docs/spec/_cascade_if_bug.md` : cascade `if` > 5-6 niveaux crash
   le parser (3 cas : `eval_sym`, `is_cmp`, cycle E1.2).
 - Nettoyage : 8 `.bak` supprimes, `/tmp` vide.
+
+## 2026-10-24 (emancipation + E1.1)
+
+### Livre
+- `lib/parse/infix.hvn` (E1.1) : parseur infixe minimal, 12 tests.
+- `lib/qtt/linear.hvn` : facade QTT (0/1/w), 8 tests.
+- `lib/hott/path.hvn` : facade Path rank-1, 14 tests.
+- Grammar tree-sitter : `path_constructor` (HIT HoTT).
+- `lib/syscall/linux_x86_64.hvn` : constantes litterales, `write_str`.
+
+### Decision
+- Surface = infixe uniquement, S-Expr = interne.
+- Pipeline : .hvn infixe -> HP.lex -> AST S-Expr -> heaven_eval.
+- `docs/spec/_emancipation_roadmap.md` : 10 phases (E1->E10).
+
+### Bloque
+- E1.2 (if/then/else) : cycle parse_atom/parse_if. Audit 8 blocs.
 
 ## 0.5 — 2026-10-21
 
@@ -431,23 +453,6 @@ G.33 @argv fn user, G.34 @strcmp fn user
 ---
 
 # Changements récents
-
-## 2026-10-24 (emancipation + E1.1)
-
-### Livre
-- `lib/parse/infix.hvn` (E1.1) : parseur infixe minimal, 12 tests.
-- `lib/qtt/linear.hvn` : facade QTT (0/1/w), 8 tests.
-- `lib/hott/path.hvn` : facade Path rank-1, 14 tests.
-- Grammar tree-sitter : `path_constructor` (HIT HoTT).
-- `lib/syscall/linux_x86_64.hvn` : constantes litterales, `write_str`.
-
-### Decision
-- Surface = infixe uniquement, S-Expr = interne.
-- Pipeline : .hvn infixe -> HP.lex -> AST S-Expr -> heaven_eval.
-- `docs/spec/_emancipation_roadmap.md` : 10 phases (E1->E10).
-
-### Bloque
-- E1.2 (if/then/else) : cycle parse_atom/parse_if. Audit 8 blocs.
 
 ## 2026-10-21 (session OS Phase 1B + diagnostics Zig)
 
@@ -663,6 +668,11 @@ ReleaseFast `--run-tests` = 0 fail. Debug = 0. wasm×2 = 0.
   ReleaseFast `--run-tests` = 0 fail, wasm32-freestanding = 0,
   wasm32-wasi = 0.
 
+## 2026-10-16 — Session marathon
+
+Voir `docs/CHANGELOG_SESSION_2026-10-16.md` pour le détail complet
+(10 chantiers, dettes tracées).
+
 ## 2026-10-15 (soir) -- Self-hosting : TCP, UDP, bitstrings P3
 
 ### Decisions
@@ -841,6 +851,14 @@ shadowing silencieux.
 - `if` multi-ligne avec `let-in` necessite des helpers nommes.
 - Documente dans `docs/spec/_syntax_gaps.md`.
 
+## 2026-10-08 — D8 3a-3-c-b : Scheduler coopératif
+
+- 4 magics : `add_task`, `schedule`, `yield`, `task_state`.
+- Scheduler round-robin avec budget par tâche.
+- Modèle redémarrable (pas de reprise exacte, cf Voie B).
+- 3 tests dans `test_scheduler.hvn`.
+- Nouveau chapitre `14-concurrency.md`.
+
 ## 2026-10-07
 
 Session fondatrice : **8 decisions structurantes**, ~42 tests nouveaux.
@@ -886,14 +904,6 @@ Session fondatrice : **8 decisions structurantes**, ~42 tests nouveaux.
 
 - `test_stream_lazy.hvn` (8), `test_io_stream.hvn` (4),
   `test_bigint.hvn` (14), smoke 16.
-
-### D8 3a-3-c-b -- Scheduler coopératif (2026-10-08)
-
-- 4 magics : `add_task`, `schedule`, `yield`, `task_state`.
-- Scheduler round-robin avec budget par tâche.
-- Modèle redémarrable (pas de reprise exacte, cf Voie B).
-- 3 tests dans `test_scheduler.hvn`.
-- Nouveau chapitre `14-concurrency.md`.
 
 ## 2026-10-05
 
@@ -1298,11 +1308,6 @@ antéchronologique.
 - `docs/capabilities.md` : design capabilities (WASI / Cap'n Proto).
 - `docs/ROADMAP.md` : #units, #codegen-targets, #egraph-viz.
 
-## 2026-10-16 — Session marathon
-
-Voir `docs/CHANGELOG_SESSION_2026-10-16.md` pour le détail complet
-(10 chantiers, dettes tracées).
-
 ## 2026-09-22 et avant
 
 Voir `git log` pour l'historique détaillé. Les features suivantes
@@ -1314,22 +1319,9 @@ sont déjà intégrées dans les chapitres :
 - QTT (`let linear/erased/many x = ... in ...`) — mention dans le
   book, à enrichir.
 
-## [Non publié] — 2026-12-03
+## Notes non publiées — hors chronologie des livraisons
 
-### Ajouté
-- Annexes H — Limitations connues (Gardes et Récursivité)
-- Annexes I — Spécifications MIR (Motifs imbriqués)
-- Test 43 — Fonction multi-clauses avec signature explicite et paramètre nommé
-- Liaison des paramètres nommés dans le bloc optimisé MIR (`desugarClauses`)
-
-### Résolu
-- ✅ Gardes dans les clauses — paramètres nommés visibles dans le bloc optimisé
-- ✅ Fonctions multi-clauses avec signature explicite : paramètres maintenant liés dans tout le bloc
-- Test 22-guards réactivé (plus de fichier .skip)
-
-### Documentation
-- SUMMARY.md : ajout des annexes H et I
-## [Non publié] — 2026-12-17
+### 2026-12-17
 
 ### Réseau et cycle de vie
 - Contrat de propriété explicite pour les payloads des files réseau :
@@ -1350,3 +1342,19 @@ sont déjà intégrées dans les chapitres :
 - Mise à jour des chapitres réseau v1 et v2.
 - Ajout d'une illustration du transfert de propriété des messages.
 - Validation native : `zig build` ; tests : 542 réussis, 1 ignoré.
+
+### 2026-12-03
+
+### Ajouté
+- Annexes H — Limitations connues (Gardes et Récursivité)
+- Annexes I — Spécifications MIR (Motifs imbriqués)
+- Test 43 — Fonction multi-clauses avec signature explicite et paramètre nommé
+- Liaison des paramètres nommés dans le bloc optimisé MIR (`desugarClauses`)
+
+### Résolu
+- ✅ Gardes dans les clauses — paramètres nommés visibles dans le bloc optimisé
+- ✅ Fonctions multi-clauses avec signature explicite : paramètres maintenant liés dans tout le bloc
+- Test 22-guards réactivé (plus de fichier .skip)
+
+### Documentation
+- SUMMARY.md : ajout des annexes H et I

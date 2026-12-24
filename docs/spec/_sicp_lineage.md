@@ -1,9 +1,10 @@
-# SICP lineage — Heaven as a post-SICP language (2026-11-09)
+# SICP lineage — Heaven as a post-SICP language
+
+> Mise à jour éditoriale : 2026-12-24. Cette table décrit des filiations et des analogies pédagogiques, pas des équivalences sémantiques ni une couverture complète des chapitres SICP.
 
 **Statut** : document de référence.
 **Question** : quelle est la dette réelle de Heaven envers SICP ?
-**Réponse courte** : chaque chapitre de SICP a un équivalent Heaven,
-mais l'implémentation diverge là où SICP enseignait en Scheme non-typé.
+**Réponse courte** : plusieurs idées de SICP ont des correspondances dans Heaven ; ces correspondances sont partielles et divergent là où SICP enseignait en Scheme non-typé.
 
 ## Vue d'ensemble
 
@@ -19,7 +20,7 @@ mais l'implémentation diverge là où SICP enseignait en Scheme non-typé.
 
 SICP : `(define (square x) (* x x))`, composition, higher-order.
 Heaven : identique, mais avec **types inférés** (HM) et
-**multiplicités QTT** (linear, erased, many).
+annotations de multiplicité de surface (linear, erased, many), dont la portée réelle doit être vérifiée dans `docs/STATUS.md` et ne doit pas être assimilée à une QTT complète.
 
     -- SICP
     (define (square x) (* x x))
@@ -50,9 +51,12 @@ SICP enseigne l'état mutable local, Heaven force la discipline
 SICP : `eval` et `apply` mutuellement récursifs, `analyze` pour la
 compilation (exercice 4.1), `amb` pour le non-déterminisme.
 Heaven : même architecture dans `src/core/heaven_expr.zig` (`eval`),
-`src/core/engine_expr.zig` (`evalMagic`). QTT erasure joue le rôle
-de `analyze` (élagage à la compilation). `amb` est remplacé par les
-**effets algébriques** (`perform` + `handle_rec`).
+`src/core/engine_expr.zig` (`evalMagic`). L'effacement QTT et `analyze` sont deux mécanismes distincts : le premier
+concerne les informations de quantité et leur effacement, le second
+prépare un évaluateur spécialisé. Leur rapprochement est une piste de
+comparaison, pas une équivalence. `amb` est rapproché des **effets
+algébriques** (`perform` + handlers), sans prétendre à une identité de
+sémantique.
 
 ## Chapitre 5 — Machines à registres, compilation
 
@@ -93,7 +97,7 @@ un lecteur qui vient de SICP, la transition est :
 4. Comprendre que `analyze` devient QTT erasure + EGraph rewrite
 
 Voir aussi :
-- `docs/book/src-v2/31-sicp.md`
+- `docs/book/src-v2/30-sicp.md`
 - `docs/book/src-v2/28-eval.md`
 - `docs/spec/_runtime_gaps.md`
 - `docs/spec/_h1_qualified_sym.md`

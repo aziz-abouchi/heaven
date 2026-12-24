@@ -147,3 +147,67 @@ La voie Cubical Type Theory explorée dans ce chapitre reste exploratoire et dé
 
 Voir aussi le chapitre 41 (section 41.7) pour la mécanisation Cubical Agda.
 
+
+## 5. Cubical Agda : rendre les chemins computationnels
+
+La référence pédagogique principale pour cette voie est **Cubical Agda**.
+Son mode cubical ne se limite pas à ajouter un constructeur d'égalité :
+il fournit un intervalle `I`, des types de chemins `Path` et `PathP`,
+le transport généralisé `transp`, la composition homogène `hcomp`,
+les types `Glue` et les types inductifs supérieurs. Ces opérations donnent
+un contenu computationnel à l'univalence.
+
+Le point de départ est un intervalle avec deux extrémités :
+
+    i0 : I
+    i1 : I
+
+Un chemin `p : Path x y` décrit une famille indexée par cet intervalle,
+avec `p i0 = x` et `p i1 = y`. Un chemin dépendant `PathP` autorise
+le type lui-même à varier le long de l'intervalle.
+
+![Chemins et transport cubiques](images/cubical-agda-paths.svg)
+
+### Transport dans une famille
+
+Si `A : I → Type` est une famille de types, le transport déplace un
+élément de la fibre initiale vers la fibre finale :
+
+    transp : (A : I → Set ℓ) → I → A i0 → A i1
+
+Le paramètre de face indique où la famille est déjà constante. Le cas
+`i1` calcule comme identité lorsque la condition de bord est satisfaite.
+Ce détail est fondamental : le transport cubique n'est pas un simple
+cast non vérifié.
+
+### Composition et univalence
+
+`hcomp` complète le transport en composant des faces partielles d'un cube.
+Les types `Glue` permettent de construire le contenu computationnel de
+l'univalence : une équivalence de types induit un chemin entre ces types.
+Les HITs ajoutent des constructeurs de chemins et de chemins entre chemins,
+par exemple pour définir le cercle et le tore.
+
+### Ce que Heaven peut revendiquer
+
+Il faut séparer trois niveaux :
+
+- **Référence formalisée** : les exemples Cubical Agda compilent dans Agda
+  avec `--cubical` et la bibliothèque `agda/cubical`.
+- **Façade Heaven** : `lib/hott/path.hvn` est une représentation symbolique
+  rank-1 ; elle ne fournit ni intervalle cubique, ni transport dépendant
+  natif, ni composition de Kan, ni Glue.
+- **Recherche Heaven** : une intégration réelle exige un modèle de chemins,
+  les règles de calcul de transport/composition, une stratégie pour Glue/HITs
+  et une preuve de soundness du noyau. Ce n'est pas une fonctionnalité livrée.
+
+Le tutoriel ne doit donc jamais traduire mécaniquement une définition Agda
+en une expression Heaven en laissant entendre que les deux systèmes ont la
+même sémantique.
+
+**Exercice** : définir dans Cubical Agda la symétrie et la composition des
+chemins, puis expliquer quelles opérations du noyau Heaven seraient
+nécessaires pour en donner une sémantique comparable.
+
+Référence normative de la partie Agda : [Cubical mode](https://agda.readthedocs.io/en/stable/language/cubical.html)
+et bibliothèque [agda/cubical](https://github.com/agda/cubical).
