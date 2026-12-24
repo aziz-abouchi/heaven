@@ -57,10 +57,13 @@ de réduction de add et mul sont également du code de confiance. Pour add,
 seules les règles récursives sur le premier argument sont définitionnelles :
 add(0, n) -> n et add(succ(k), n) -> succ(add(k, n)). La règle
 add(n, 0) -> n a été retirée le 2026-12-24 : elle est un théorème à dériver,
-pas une règle de calcul. Un constructeur `mkAddZeroRightProof` construit maintenant le candidat par
-`nat_ind` et `eq_rect_nat`, avec un test direct de vérification sur un terme
-concret. Ce test établit le comportement du code sur ce cas, pas la correction
-formelle de l'implémentation du noyau.
+pas une règle de calcul. De même, mul(n, 0) -> 0 n'est pas une règle
+primitive de réduction : elle doit être dérivée à partir de la récursion de
+mul et de add. Les constructeurs `mkAddZeroRightProof` et `mkMulZeroRightProof` produisent
+maintenant des candidats par `nat_ind` et `eq_rect_nat`/les règles récursives,
+avec des tests directs sur des termes concrets. Ces tests établissent le
+comportement du code sur ces cas, pas la correction formelle de l'implémentation
+du noyau.
 
 ### 2.2 Pont Core vers Peano
 
