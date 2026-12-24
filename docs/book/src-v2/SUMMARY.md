@@ -1,11 +1,9 @@
 # Summary
 
-> **⚠ BÊTA** — Ce livre est en cours d'écriture. Il remplace progressivement
-> le livre v1. Les sections « cible » sont marquées comme telles.
+> **⚠ BÊTA publiée** — édition accessible sous https://aziz-abouchi.github.io/heaven/v2/, encore en cours d'enrichissement. Elle remplace progressivement le livre v1, qui reste consultable.
 >
-> **Heaven v0.1.0** — État documentaire au 2026-12-18. **33 chapitres v2**, ~10 750 lignes.
-> Voir `docs/spec/_runtime_gaps.md` pour l'état réel du runtime, et
-> l'annexe G (en bas de ce sommaire) pour les pièges.
+> **État éditorial : 2026-12-24.** Le sommaire contient **36 chapitres**. Le manuscrit cible 37 et l'interlude technique sont listés séparément et ne sont pas inclus dans ce décompte.
+> Pour l'état réel du runtime, consulter `docs/STATUS.md` et `docs/spec/_runtime_gaps.md` ; l'annexe G recense les pièges historiques.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
 
@@ -30,7 +28,7 @@
 - [Chapitre 15 — Catégories : la structure derrière tout](15-categories.md)
 - [Chapitre 16 — Optiques : lire et écrire en profondeur](16-optiques.md)
 
-## Partie III — Systèmes, preuves et runtime
+## Partie III — Systèmes et runtime
 
 - [Chapitre 17 — Effets algébriques](17-effects.md) <!-- conflit numérotation, cf. note haut -->
 - [Chapitre 18 — Plusieurs handlers, un abandon](18-handlers.md)
@@ -48,9 +46,15 @@
 - [Chapitre 27 — Selfhost : la preuve de concept, pas le compilateur](27-selfhost.md)
 - [Chapitre 28 — `heaven_eval` : un interpréteur en 96 lignes](28-eval.md)
 - [Chapitre 28b — Algèbre symbolique : expand, integrate, solve](28b-magics.md)
+## Partie IV — Mémoire, lignées et synthèse
+
 - [Chapitre 29 — Mémoire : multiplicités et état réel de QTT](29-memoire.md)
-- [Chapitre 30 — Conclusion : un langage qui tend](30-conclusion.md)
-- [Chapitre 31 — SICP, quarante ans plus tard](31-sicp.md)
+- [Chapitre 30 — SICP, quarante ans plus tard](30-sicp.md)
+- [Chapitre 31 — Conclusion : un langage qui tend](31-conclusion.md)
+
+## Interlude technique
+
+- [Compilation certifiée et validation indépendante](interlude-compilation-certifiee.md) — proposition d'architecture, pas encore implémentée.
 
 ## Guides et parcours de recherche
 
