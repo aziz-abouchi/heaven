@@ -11,7 +11,7 @@ const peano = kernel.peano;
 const TermPool = peano.TermPool;
 
 /// Traduit une expression Core (6 primitives) en Term kernel Peano.
-/// Périmètre : lit(int) [→ Peano], sym [→ ref par hash de nom],
+/// Périmètre : lit(int) [→ Peano], sym [→ ref par identité internée exacte],
 /// apply binop arithmétique [+ → add (δ-règles), * → mul],
 /// apply générique [curryfié].
 /// bind/lambda/relation : error.UnsupportedExprTag.
