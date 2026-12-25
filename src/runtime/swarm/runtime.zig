@@ -138,6 +138,17 @@ pub const SwarmRuntime = struct {
         return null;
     }
 
+    /// Broadcast a resolved result using the canonical versioned wire format.
+    /// The caller still owns worker scheduling and result lifecycle.
+    pub fn broadcastResult(self: *SwarmRuntime, result: *const proto.SwarmResult) !void {
+        const payload = try proto.encodeResult(self.allocator, result);
+        defer self.allocator.free(payload);
+        for (net.known_peers.items) |peer| {
+            if (peer.address.getPort() == self.self_port) continue;
+            net.sendTo(peer.address, payload) catch continue;
+        }
+    }
+
     /// Recevoir un résultat d'un autre Bob
     pub fn receiveResult(self: *SwarmRuntime, result: proto.SwarmResult) void {
         // Vérifier si on attend ce résultat
