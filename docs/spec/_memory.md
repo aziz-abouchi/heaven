@@ -1,7 +1,7 @@
 # Mémoire — conception
 
-**Date** : 2026-10-13
-**Statut** : P0 livré (couche Heaven), vision bootstrap à implémenter.
+**Date** : 2026-12-25
+**Statut** : wrappers Heaven P0 livrés ; DataStack MIR, région QBE et bump WASM intégrés ; contrat commun et ownership statique encore partiels.
 **But** : formaliser la gestion mémoire de Heaven dans la lignée QTT
 + Perceus/FBIP, et tracer le chemin de la couche actuelle vers le
 bootstrap complet.
@@ -17,11 +17,12 @@ pas un leak). Détail : `docs/spec/_http_debug_crash.md`.
   masque le symptôme, ne fixe pas les slices dangling du pool.
 - **Niveau 2** — Arena par éval (band-aid, ~50 lignes) :
   réduit la surface, préserve "expression pure = tout disparaît".
-- **Niveau 3** — QTT (fix réel, multi-sessions, D19) :
-  `linear`/`erased`/`many` vérifiés statiquement, `store.pool`
-  linéaire (plus de réallocation sous slice tenue), drop-reuse / FBIP.
+- **Niveau 3** — objectif long terme, non livré : QTT vérifiée,
+  ownership et durées de vie prouvés, `store.pool` stable, drop-reuse / FBIP.
+  Les quantités sont conservées dans le Core pour les signatures prises
+  en charge, mais leur enforcement n'est pas encore implémenté.
 
-C'est le Niveau 3 qui répond à l'exigence "Heaven gère sa mémoire
+C'est cette cible qui répond à l'exigence "Heaven gère sa mémoire
 plus finement que Zig" : le langage cesse d'emprunter les patterns
 Zig bas niveau (interner long-vivant, ArrayListUnmanaged growable,
 slices brutes) et utilise ses propres multiplicités.
@@ -93,25 +94,29 @@ pas son modèle d'allocation.
 
 ### Statut d'implémentation, sans embellissement
 
-- **Livré dans cette tranche** : src/runtime/memory/data_stack.zig, une
-  structure bornée, sans allocateur interne, avec alignement, mark/rewind,
-  reset, mesure du pic et erreurs de dépassement.
-- **Intégré au MIR interprété** : Machine réserve une région de données
-  bornée via le page allocator de la plateforme ; les instructions MIR alloc,
-  __raw_alloc, chaînes et argv utilisent ce data stack. La région est libérée
-  en une fois à la fin de l'exécution. Taille par défaut : 16 MiB, configurable
-  par Options.max_data_bytes.
+- **Interpréteur MIR — livré, PR #44 fusionnée** : `DataStack` borné,
+  réservation via le page allocator, alignement configurable, adresses stables,
+  `mark/rewind/reset`, mesure du pic et erreurs de dépassement. Capacité par
+  défaut : 16 MiB, configurable par `Options.max_data_bytes`.
+- **QBE natif — livré, PR #45 fusionnée** : région BSS statique de 16 MiB,
+  bump-pointer aligné sur 16 octets, contrôles de taille négative, overflow et
+  capacité ; `raw_free` est un no-op. L'épuisement termine explicitement par
+  `hlt` dans le profil freestanding. La région est globale au processus et
+  non thread-safe.
+- **WASM — livré, PR #46 fusionnée** : bump-pointer `$__bump` dans la mémoire
+  linéaire, curseur `$region_top`, alignement 8 octets, calculs contrôlés et
+  croissance par `memory.grow`. `raw_free` est un no-op. La région est monotone
+  à l'échelle de l'instance ; aucun reset par acteur/tâche n'est encore fourni.
 - **Non livré** : rewind automatique par portée, analyse d'échappement,
-  placement statique du nombre de data stacks, segments de croissance,
-  QTT réellement vérifié pour l'ownership mémoire, intégration acteurs et
-  continuations.
-- **Non migré** : QBE émet encore malloc pour alloc ; le backend WASM utilise
-  encore son pointeur global heap_ptr. Ces deux chemins doivent être remplacés
-  par des régions équivalentes avant de revendiquer le contrat sans heap sur
-  les binaires compilés.
-- **Dette existante** : Env utilise un compteur de références ; il ne doit
-  pas devenir le modèle d'ownership de Heaven. Il sera remplacé après audit des
-  captures, thunks et continuations, pas par une suppression aveugle du compteur.
+  placement statique du nombre de régions, propriété par tâche/acteur,
+  transferts de régions, intégration aux continuations et enforcement QTT
+  pour l'ownership mémoire.
+- **Dette existante** : `Env` utilise encore un compteur de références.
+  Il ne doit pas devenir le modèle d'ownership de Heaven ; sa suppression
+  attend l'audit des captures, thunks et continuations.
+- **Important** : les trois backends utilisent des bump allocators, mais pas
+  le même allocateur physique. Ils doivent converger sur un contrat commun,
+  pas sur une implémentation unique.
 
 ### Propriétés du data stack V0
 
@@ -249,24 +254,26 @@ Ce qui est **livré** :
 
 Ce qui **reste à faire** :
 
-- migrer `http.hvn`, `fs.hvn`, `net.hvn`, `json.hvn` vers la
-  couche `memory.hvn`,
-- exposer `engine.memory` (arène Zig contrôlée par Heaven) pour
-  que `raw_alloc` pointe dedans,
-- ajouter un magic `@mem_stats` pour le monitoring,
+- relier `core/std/memory.hvn` au contrat de régions commun, sans faire
+  de `raw_alloc` un accès implicite à une région globale,
+- exposer des snapshots structurés des régions (`used`, `capacity`, `peak`,
+  propriétaire, génération) via l'API d'observabilité Hab,
+- ajouter un magic ou provider `@mem_stats` avec portée explicitement identifiée,
 - QTT temps/énergie (hors scope actuel),
 - auto-hébergement complet (phase E en cours).
 
-## Premier consommateur cible — Vessel
+## Consommateurs actuels et intégration future
 
-**Vessel** (ancien serveur web, IDE, monitoring) est un vestige
-en cours de remplacement par la stack HTTP Heaven-native. Il
-utilise actuellement beaucoup d'allocations éphémères (E-Graph
-viewer, monitoring process, ressources).
+Les trois régions ont déjà des consommateurs distincts : l'interpréteur MIR,
+le backend QBE et le backend WASM. Elles ne constituent pas encore un contrat
+unique de runtime. Le CAS/E-Graph, le serveur HTTP Heaven et le Workbench Hab
+sont des consommateurs prioritaires pour les régions temporaires et les
+snapshots bornés.
 
-C'est le **premier client réel** de `memory.hvn` + `Arena` :
-une arène par requête HTTP, libérée en bloc à la fin de la
-requête.
+La migration ne doit pas créer une arène globale par requête sans preuve de
+non-échappement. Chaque région devra être associée à un propriétaire réel
+(exécution, tâche, acteur, session ou passe de compilation) et à une durée de
+vie vérifiable.
 
 ## Dettes identifiées
 
