@@ -11,6 +11,12 @@
       → wat2wasm → .wasm
       → wasmtime → exécution
 
+## Allocation mémoire — région bump (2026-12-25)
+
+Le module WASM utilise sa mémoire linéaire comme support physique. Le curseur `$region_top` est initialisé après les segments de chaînes ; `$__bump` aligne sur 8 octets, effectue les calculs en `i64`, rejette les tailles négatives, contrôle l'overflow wasm32 et appelle `memory.grow` si la réservation dépasse les pages courantes. Un échec de croissance provoque un trap explicite. `__raw_free` est un no-op : la région est monotone à l'échelle de l'instance WASM.
+
+Il ne s'agit pas d'un GC ni d'un heap d'objets généraliste. La mémoire linéaire reste une mémoire adressable ; les régions logiques et leurs propriétaires doivent encore être introduits pour les tâches/acteurs et les continuations. Voir `docs/spec/_memory_regions.md`.
+
 ## État vérifié (2026-12-11)
 
 Le corpus `tests/diff` passe intégralement avec Wasmtime :

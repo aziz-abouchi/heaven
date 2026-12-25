@@ -1,7 +1,7 @@
 # Régions mémoire — contrat commun des backends
 
 **Date** : 2026-12-25  
-**Statut** : contrat d'architecture ; premières implémentations en validation.  
+**Statut** : contrat d'architecture ; trois implémentations bump intégrées (MIR, QBE, WASM), convergence des durées de vie encore à construire.  
 **Décision** : Heaven n'a ni GC traçant ni heap généraliste d'objets pour les valeurs du langage.
 
 Ce document distingue le modèle sémantique commun de ses réalisations physiques. Une région n'est pas un nouvel allocateur concurrent : c'est une durée de vie et un domaine de propriété, servis par un mécanisme de réservation propre à chaque cible.
