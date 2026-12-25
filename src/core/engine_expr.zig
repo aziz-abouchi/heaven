@@ -1440,7 +1440,7 @@ return try evalMagic(store, env, engine, op_name, args, depth);
 }
 
 pub fn isMagicSymbol(name: []const u8) bool {
-    const magics = .{ "+", "-", "*", "/", "%", "&", "|", "!", "=", "!=", "<", ">", "<=", ">=", ">>>", "if", "seq", "block", "tuple", "add", "sub", "mul", "div", "mod", "and", "or", "eq", "neq", "lt", "gt", "le", "ge", "raw_syscall", "raw_syscall6", "delay", "force", "string_ptr", "raw_alloc", "raw_free", "target_os", "let", "peek_byte", "poke_byte", "memset", "string_length", "string_concat", "int_to_string", "str_eq", "int_eq", "handle_rec", "__handle_rec_k", "add_task", "schedule", "yield", "task_state", "mpst_trace", "peek_int64", "poke_int64", "string_of_bytes", "string_find_byte", "string_find_bytes", "@budget_left", "@class_count", "@instance_count", "@resolve_instance", "@dispatch_instance", "band", "bor", "shl", "shr", "unit", "Unit", "@prompt_depth", "@prompt_current", "@prompt", "@throw", "@net_listen", "@net_accept", "@net_read", "@net_write", "@net_close", "@net_socket", "@net_connect", "@net_socket_udp", "@net_sendto", "@net_recvfrom", "@net_set_timeout", "@net_http_respond", "@fs_read", "@egraph_snapshot", "cap_acquire", "@go", "@store_node_count", "@store_node_tag", "@store_node_payload", "@store_node_aux", "@store_interner_resolve", "@char_string", "@arm_preempt", "@disarm_preempt", "@set_fuel", "@exiting", "@clear_thunks", "@store_stats", "@spawn", "@broadcast", "@runtime_stats", "@process_count", "@process_mem", "@sleep_ms", "@tls_connect", "@tls_read", "@tls_write", "@tls_close", "@hole", "@is_hole", "@assert_no_hole", "integrate", "solve", "expand" };
+    const magics = .{ "+", "-", "*", "/", "%", "&", "|", "!", "=", "!=", "<", ">", "<=", ">=", ">>>", "if", "seq", "block", "tuple", "add", "sub", "mul", "div", "mod", "and", "or", "eq", "neq", "lt", "gt", "le", "ge", "raw_syscall", "raw_syscall6", "delay", "force", "string_ptr", "raw_alloc", "raw_free", "target_os", "let", "peek_byte", "poke_byte", "memset", "string_length", "string_concat", "int_to_string", "str_eq", "int_eq", "handle_rec", "__handle_rec_k", "add_task", "schedule", "yield", "task_state", "mpst_trace", "peek_int64", "poke_int64", "string_of_bytes", "string_find_byte", "string_find_bytes", "@budget_left", "@class_count", "@instance_count", "@resolve_instance", "@dispatch_instance", "band", "bor", "shl", "shr", "unit", "Unit", "@prompt_depth", "@prompt_current", "@prompt", "@throw", "@net_listen", "@net_accept", "@net_read", "@net_write", "@net_close", "@net_socket", "@net_connect", "@net_socket_udp", "@net_sendto", "@net_recvfrom", "@net_set_timeout", "@net_http_respond", "@fs_read", "@egraph_snapshot", "@egraph_arm", "cap_acquire", "@go", "@store_node_count", "@store_node_tag", "@store_node_payload", "@store_node_aux", "@store_interner_resolve", "@char_string", "@arm_preempt", "@disarm_preempt", "@set_fuel", "@exiting", "@clear_thunks", "@store_stats", "@spawn", "@broadcast", "@runtime_stats", "@process_count", "@process_mem", "@sleep_ms", "@tls_connect", "@tls_read", "@tls_write", "@tls_close", "@hole", "@is_hole", "@assert_no_hole", "integrate", "solve", "expand" };
     inline for (magics) |m| {
         if (std.mem.eql(u8, name, m)) return true;
     }
@@ -3391,6 +3391,20 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         return try store.lit(.{ .int = @intCast(id) });
     }
 
+    if (std.mem.eql(u8, op, "@egraph_arm")) {
+        // @egraph_arm cap -> Unit ; demande une capture one-shot au prochain CAS.
+        if (args_snap.len != 1) return error.ArityMismatch;
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int) return error.TypeError;
+        const cap_id: u32 = @intCast(cap_lit.int);
+        try checkCap(engine, cap_id, .egraph_snapshot, "");
+        engine.capture_egraph_snapshot = true;
+        return try store.unitLit();
+    }
+
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
         // @egraph_snapshot cap -> dernier snapshot JSON du vrai CAS E-Graph.
         if (args_snap.len != 1) return error.ArityMismatch;
@@ -3402,9 +3416,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cap_id: u32 = @intCast(cap_lit.int);
         try checkCap(engine, cap_id, .egraph_snapshot, "");
 
-        // Lecture du snapshot = abonnement one-shot à la prochaine saturation.
-        // SimplifyEngine désarme après capture ; le prochain poll réarme.
-        engine.capture_egraph_snapshot = true;
+        // Lecture seule : @egraph_arm ou cap_acquire arme explicitement la capture.
         if (engine.last_egraph_snapshot) |snapshot| return snapshot;
         if (engine.egraph_waiting_snapshot) |snapshot| return snapshot;
         const waiting_json = "{\"schema_version\":1,\"status\":\"waiting\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
