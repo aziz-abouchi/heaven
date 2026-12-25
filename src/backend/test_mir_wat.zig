@@ -365,7 +365,7 @@ test "wat — non-terminal if inside break expression" {
     try std.testing.expect(out_wat.len > 0);
 }
 
-test "wat — heap : alloc, store_at et load_at (offsets 0 et 8)" {
+test "wat — region : alloc, store_at et load_at (offsets 0 et 8)" {
     const alloc = std.testing.allocator;
     var mf = MirFunction.init(alloc);
     defer mf.deinit();
@@ -392,10 +392,10 @@ test "wat — heap : alloc, store_at et load_at (offsets 0 et 8)" {
     defer alloc.free(out);
 
     try std.testing.expect(has(out, "(memory (export \"memory\") 1)"));
-    try std.testing.expect(has(out, "$heap_ptr"));
+    try std.testing.expect(has(out, "$region_top"));
     // Invariant MIR : pointeur de tas >= 4096 (sinon ADT n-aire mal filtre).
     try std.testing.expect(wat.heap_base >= 4096);
-    try std.testing.expect(has(out, "(global $heap_ptr (mut i32) (i32.const 4096))"));
+    try std.testing.expect(has(out, "(global $region_top (mut i32) (i32.const 4096))"));
     try std.testing.expect(has(out, "i64.store"));
     try std.testing.expect(has(out, "i64.load"));
 
@@ -467,8 +467,8 @@ test "wat — chaines : segments de donnees, tas apres les donnees, strcmp en WA
     try std.testing.expect(has(out, "(i64.const 4096)"));
     try std.testing.expect(has(out, "(i64.const 4099)"));
     try std.testing.expect(!has(out, "const_str not yet"));
-    // Le tas demarre apres les donnees (4103 arrondi a 8 = 4104), >= 4096.
-    try std.testing.expect(has(out, "(global $heap_ptr (mut i32) (i32.const 4104))"));
+    // La région démarre après les données (4103 arrondi a 8 = 4104), >= 4096.
+    try std.testing.expect(has(out, "(global $region_top (mut i32) (i32.const 4104))"));
     try std.testing.expect(has(out, "$__strcmp"));
 }
 
@@ -499,7 +499,7 @@ test "wat — every MIR allocation goes through the checked region allocator" {
     try std.testing.expect(has(out, "(call $__bump (i64.const 70000))"));
     try std.testing.expect(has(out, "(call $__bump (i64.const 0))"));
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, out, "(global.set $region_top"));
-    try std.testing.expect(!has(out, "$heap_ptr"));
+    try std.testing.expect(!has(out, "$region_top"));
     try std.testing.expect(!has(out, "(global.set $region_top (i32.add"));
 
     // The WAT parser/runtime validates the emitted instruction sequence.
