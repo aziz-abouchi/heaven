@@ -172,3 +172,31 @@ test "scheduler preserves strict priority while rotating ties" {
     try std.testing.expectEqual(@as(TaskId, 1), third.id);
 }
 
+test "scheduler FIFO preserves insertion order" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    scheduler.policy = .fifo;
+
+    try scheduler.add(.{ .id = 1, .state = .ready });
+    try scheduler.add(.{ .id = 2, .state = .ready });
+
+    const first_index = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 1), scheduler.taskAt(first_index).?.id);
+    scheduler.taskAt(first_index).?.state = .running;
+
+    const second_index = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 2), scheduler.taskAt(second_index).?.id);
+}
+
+test "energy-aware policy remains an explicit FIFO fallback" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    scheduler.policy = .energy_aware;
+
+    try scheduler.add(.{ .id = 1, .state = .ready });
+    try scheduler.add(.{ .id = 2, .state = .ready });
+
+    const selected_index = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 1), scheduler.taskAt(selected_index).?.id);
+}
+
