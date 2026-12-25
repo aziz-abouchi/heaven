@@ -1,6 +1,6 @@
 # Heaven — Statut des fonctionnalités
 
-Dernière mise à jour : 2026-12-24
+Dernière mise à jour : 2026-12-25
 
 Ce document est **genere** depuis `docs/status.json` par
 `scripts/status_gen.py`. Ne pas editer a la main.
@@ -15,6 +15,7 @@ Légende :
 
 ## Progrès récents
 
+- **2026-12-25** : Consolidation runtime et backends : signatures typées/quantifiées préservées dans Core (`aa8be39`), `DataStack` MIR borné (`4957927`), région bump QBE (`6c1ed17`) et durcissement de la région WASM (`653b557`). Mailboxes d'acteurs bornées en nombre et en octets (`ecca1b2`). Machine d'évaluation R1 à petits pas avec reprise du sous-ensemble arithmétique/conditionnel et comparaisons partielles (`77d3eb3` et évolutions associées). Pont navigateur Hab durci, copie servie synchronisée et documentation des limites (`6563fc6` à `2118eff`). La CI du dernier HEAD doit encore confirmer l'ensemble.
 - **2026-11-30** : Magics d'algèbre symbolique `expand` / `integrate` / `solve` (commit `b615f69`), spec `_magics.md`, chapitre 28b + tuto + SVG (commit `20ac653`). Plan Leibniz-MIR `_leibniz_mir_plan.md` (commit `e8d9ff5`) : MIR chemin unique acté P1→P6. **P1 livré** (`3eef653` : `src/commands/mir_lower.zig` unique). **run-mir livré** (`2682109` : `src/core/mir/interp.zig`). Parser tree-sitter enrichi (`593f851`). Gap `let` MIR tracé (`b4d5eb9`, `_mir_let_gap.md`). `heaven --eval-file` documenté. Baseline : build=0, test=0, 3 magics runtime verts, run-mir OK.
 - **2026-11-05** : P1c runtime — `heaven check` **syntax + arity CI-verrouilles** (`7addadd` → `c521867`, 5 faux diagnostics leves). `buildEqDecl` construit lambda+bind, `assign` dispatche, arity via `app_expr`+`simple_expr`+`msg_pool`. Curryfication **deja fonctionnelle** (edge case `(((f a) b) c)` documente). Book v2 : `SUMMARY.md` + `G-pieges.md` + 5 SVG manquants. `check_all.sh` §7b + 3 tests regression (`tests/hvn-check/`). PROJET SAIN.
 - **2026-11-04** : Book v2 — Partie III bouclee (12/12), 3 chapitres (`17-handlers` 234 l., `23-reseau` 328 l., `24-hab` 275 l.), 28 chapitres ~10 137 l. au total.
