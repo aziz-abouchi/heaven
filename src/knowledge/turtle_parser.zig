@@ -332,10 +332,13 @@ pub const TurtleParser = struct {
                 const val = try self.allocator.dupe(u8, lit.value);
                 errdefer self.allocator.free(val);
                 const lang = if (lit.lang) |l| try self.allocator.dupe(u8, l) else null;
+                errdefer if (lang) |l| self.allocator.free(l);
+                const datatype_iri = if (lit.datatype_iri) |iri| try self.allocator.dupe(u8, iri) else null;
                 return Term{ .literal = .{
                     .value = val,
                     .datatype = lit.datatype,
                     .lang = lang,
+                    .datatype_iri = datatype_iri,
                 } };
             },
         }
