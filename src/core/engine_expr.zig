@@ -4074,6 +4074,47 @@ test "arithmetic step machine pauses and resumes nested applications" {
     try std.testing.expectEqual(@as(i64, 6), store.lits.items[result_node.aux].int);
 }
 
+test "arithmetic step machine agrees with the reference evaluator" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const plus = try store.sym("+");
+
+    const inner_args = [_]Id{ two, three };
+    const inner = try store.apply(plus, &inner_args);
+    const outer_args = [_]Id{ one, inner };
+    const root = try store.apply(plus, &outer_args);
+
+    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = ArithmeticStepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 64) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(ArithmeticStepState.completed, state);
+
+    const machine_id = machine.value().?;
+    const reference_id = try engine.eval(root);
+    const machine_node = store.get(machine_id);
+    const reference_node = store.get(reference_id);
+    try std.testing.expectEqual(.lit, machine_node.tag);
+    try std.testing.expectEqual(.lit, reference_node.tag);
+    try std.testing.expectEqualDeep(
+        store.lits.items[machine_node.aux],
+        store.lits.items[reference_node.aux],
+    );
+}
+
 test "arithmetic step machine failure is terminal and preserves the error" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
