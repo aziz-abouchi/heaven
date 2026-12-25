@@ -231,7 +231,7 @@ Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
 | Debug console | journaux réellement transmis par le runtime navigateur | pas-à-pas, breakpoints, pile d'appels et inspection des variables |
 | Profilage | `src/core/profiler.zig` mesure partiellement le processus natif | API Hab, séries temporelles, HostSnapshot et attribution fine |
 
-Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capture one-shot à l'abonnement puis la réarme après chaque lecture ; il diffuse le dernier snapshot de saturation terminée via BroadcastChannel, en lisant directement le pointeur et la longueur du snapshot dans la mémoire WASM plutôt que le buffer de sortie texte de 8 KiB. Le panneau Observatory affiche les cardinalités présentes dans ce snapshot et laisse les mesures
+Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capture one-shot à l'abonnement puis appelle `@egraph_arm` avant chaque commande ; il diffuse le dernier snapshot de saturation terminée via BroadcastChannel, en lisant directement le pointeur et la longueur du snapshot dans la mémoire WASM plutôt que le buffer de sortie texte de 8 KiB. Le panneau Observatory affiche les cardinalités présentes dans ce snapshot et laisse les mesures
 CPU/RSS indisponibles lorsqu'aucune API ne les fournit. Les événements
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
 ils ne représentent pas un compteur global du runtime.
