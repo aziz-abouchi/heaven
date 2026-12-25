@@ -307,7 +307,13 @@
         if (!len || len !== wasm.getRuntimeStatsLen()) return;
         const stats = JSON.parse(readWasmString(ptr, len));
         if (!stats || typeof stats !== 'object' ||
-            !Number.isFinite(stats.processes) || !Number.isFinite(stats.process_mem)) return;
+            !Number.isFinite(stats.processes) || !Number.isFinite(stats.process_mem) ||
+            !Number.isFinite(stats.store_nodes) || !Number.isFinite(stats.store_nodes_capacity) ||
+            !Number.isFinite(stats.store_literals) || !Number.isFinite(stats.store_literals_capacity) ||
+            !Number.isFinite(stats.store_pool) || !Number.isFinite(stats.store_pool_capacity) ||
+            !Number.isFinite(stats.store_interner_map) || !Number.isFinite(stats.store_interner_map_capacity) ||
+            !Number.isFinite(stats.store_used_buffer_bytes) || !Number.isFinite(stats.store_reserved_buffer_bytes) ||
+            !Number.isFinite(stats.store_interned_string_bytes)) return;
         egraphChannel.postMessage({
           type: 'runtime_stats',
           source: 'browser-wasm',
