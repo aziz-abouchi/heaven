@@ -263,16 +263,22 @@ d'une **préemption best-effort** :
   ou l'horloge après 10 ms en WASI) et lève `error.SuspendRequested`.
 - `(@disarm_preempt 0)` désactive la préemption (symétrique,
   réversible).
-- Une tâche préemptée passe `.preempted` (distinct de `.blocked`) et
-  est **relancée depuis son dernier `yield`** au prochain `schedule`
-  — pas depuis `init_state`. C'est le modèle *abort-relaunch*.
-- Validé sur native (SIGALRM + horloge) et WASI (`wasmtime`, fallback
-  horloge ; `hasClock()` est `true` pour `wasm32-wasi`).
+- Le timer/fuel peut interrompre l'évaluation à un safepoint en levant
+  `error.SuspendRequested`. Cette interruption ne capture pas à elle seule
+  une continuation exécutable.
+- Dans `schedule`, seul un `pending_capture` de type `yield_task`
+  permet de sauvegarder le nouvel état et de remettre la tâche en
+  `.ready`. C'est le `yield` explicite, donc une suspension coopérative.
+- Si le budget expire sans continuation reprenable, la tâche passe à
+  `.cancelled`. Elle n'est ni relancée depuis `current_state`, ni
+  remise automatiquement dans la file.
+- `.preempted` est réservé à une future continuation réellement
+  reprenable. Le scheduler courant ne l'utilise pas pour simuler une reprise.
 
-Limitation assumée : si le calcul entre deux `yield` dépasse le budget
-par itération, la tâche est ré-exécutée en boucle sans progresser.
-La reprise exacte demanderait des continuations (A-3b, cf.
-`docs/spec/_capture_eval.md`).
+La validation native/WASI porte sur l'interruption aux safepoints, pas
+sur une préemption reprenable, le progrès concurrent garanti ou la
+reprise exacte. Pour la cible et ses critères, voir
+`docs/spec/_preemptive_continuations_qtt.md`.
 
 ### Modes de préemption (2026-10-27)
 
@@ -289,8 +295,8 @@ courante ; si zéro, `SuspendRequested`. C'est **la seule voie
 portable** pour WASI, wasm-freestanding, iOS, Android.
 
 **`.timer`** : `setitimer`/`SIGALRM` à 10 ms en natif Linux, no-op
-sur wasm (garde comptime). Donne une vraie préemption entre deux
-safepoints, mais dépend de l'OS.
+sur wasm (garde comptime). Déclenche une interruption best-effort aux safepoints sur les plateformes
+compatibles ; sans continuation reprenable, le scheduler annule la tâche.
 
 **Régression connue** : `(@arm_preempt 0)` (ancienne forme) retourne
 désormais `error.TypeError`, car l'argument doit être une string.
