@@ -201,17 +201,17 @@ tiré de `27-hab.md` §6 (« Contraintes connues ») et des 9 tests :
 | Router par `Lens(RouteState, Child)` | ✅ | `router_basic` |
 | Propriétés router (dispatch pur) | ✅ | `router_quickcheck` |
 | Mocks I/O (render, router) | ✅ | `render_smocker`, `router_smocker` |
-| **Runtime navigateur** | ⚠️ cible | §4 de `27-hab`, à vérifier |
+| **Runtime navigateur WASM** | ⚠️ prototype exécutable restreint | §8 ci-dessous ; pont et prélude testés manuellement, pas de suite DOM automatisée |
 | **Supervision OTP-like** | ⚠️ vision | `31-hab-mvu.md` §« Vision — supervision » |
 | **HKT complet** | ⚠️ partiel | voir §5 capot |
 
 **Règle de lecture** : les 9 tests couvrent la **logique** MVU
-(update, render, dispatch). Ils ne couvrent **pas** le pont
-navigateur — c'est-à-dire le code qui prend le HTML produit et le
-pose dans le DOM. Ce pont est en JavaScript, hors du périmètre
-Heaven, et donc hors du périmètre des tests. Si vous cherchez à
-debugger un composant Hab qui « ne s'affiche pas », vérifiez d'abord
-le pont JS, pas `update`.
+(update, render, dispatch), pas l'intégration navigateur. Un prototype
+WASM exécutable existe désormais, mais il ne parcourt pas encore
+l'arbre Hab : il monte un cas compteur très restreint. Le pont JavaScript
+n'a pas encore de suite DOM automatisée. Pour diagnostiquer un composant
+qui ne s'affiche pas, distinguez donc les tests MVU, le pont WASM/JS
+et le rendu DOM réel.
 
 ## Exercices
 
