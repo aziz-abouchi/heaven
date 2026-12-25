@@ -642,3 +642,86 @@ test "MIR — multi-clause zero-arity choisit la première clause sans garde" {
     // La fonction appelée doit bien avoir été précompilée.
     try std.testing.expect(mf.fn_defs.contains(key_sym));
 }
+
+
+test "MIR validator accepts a structurally valid single-block function" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const block = try mf.newBlock();
+    const value = mf.newReg();
+    try mf.blocks.items[block].instrs.append(alloc, .{
+        .const_int = .{ .dest = value, .value = 42 },
+    });
+    mf.blocks.items[block].terminator = .{ .ret = value };
+
+    try mir.mir_validate.validate(&mf);
+}
+
+test "MIR validator rejects an out-of-range CFG target" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    mf.blocks.items[entry].terminator = .{ .jump = 7 };
+
+    try std.testing.expectError(error.InvalidBlock, mir.mir_validate.validate(&mf));
+}
+
+test "MIR validator rejects out-of-range register operands" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .add = .{ .dest = dest, .lhs = 99, .rhs = 99 },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    try std.testing.expectError(error.InvalidRegister, mir.mir_validate.validate(&mf));
+}
+
+test "MIR validator rejects duplicate instruction definitions" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const dest = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = dest, .value = 1 },
+    });
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = dest, .value = 2 },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = dest };
+
+    try std.testing.expectError(error.DuplicateDefinition, mir.mir_validate.validate(&mf));
+}
+
+test "MIR validator rejects phi inputs from non-predecessors" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const merge = try mf.newBlock();
+    const unrelated = try mf.newBlock();
+    const value = mf.newReg();
+
+    mf.blocks.items[entry].terminator = .{ .jump = merge };
+    mf.blocks.items[unrelated].terminator = .{ .ret = value };
+    try mf.blocks.items[merge].instrs.append(alloc, .{
+        .phi = .{
+            .dest = mf.newReg(),
+            .incoming = try alloc.dupe(mir.PhiEntry, &.{.{ .value = value, .block = unrelated }}),
+        },
+    });
+    mf.blocks.items[merge].terminator = .{ .ret = value };
+
+    try std.testing.expectError(error.PhiFromNonPredecessor, mir.mir_validate.validate(&mf));
+}

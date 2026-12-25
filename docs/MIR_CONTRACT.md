@@ -197,3 +197,40 @@ Validation du changement : test de conservation du fuel entre deux appels
 à `evaluateExpr`, `zig build test`, `zig build test-mir-soundness` et
 corpus différentiel complet (68 fixtures, sans échec ni skip sur MIR,
 QBE et WASM ; aucun échec de l'interpréteur AST).
+
+
+## 11. Validateur structurel indépendant (V0)
+
+`src/core/mir/validate.zig` expose `validate(function)`, sans exécuter ni
+modifier le MIR. Il vérifie actuellement :
+
+- fonction et blocs présents ;
+- cibles des terminateurs et des entrées `phi` dans les bornes ;
+- registres opérandes et résultats dans `0..next_value` ;
+- définitions d'instructions uniques (les registres de paramètres peuvent
+  rester sans définition explicite dans le corps) ;
+- absence de terminateur dans la liste des instructions ;
+- `phi` placés avant les instructions ordinaires, avec une seule entrée
+  au plus par bloc prédécesseur et uniquement depuis un prédécesseur réel ;
+
+Les indices de constantes string ne sont pas contrôlés ici : après lifting,
+une fonction enfant peut référencer le pool de la fonction racine.
+
+Les `phi` à zéro ou une entrée restent acceptés : le compilateur produit
+explicitement ces formes dégénérées (§4). Le validateur ne demande donc pas
+encore une couverture exhaustive des prédécesseurs.
+
+**Ce que V0 ne prouve pas :** dominance des définitions, absence d'usage
+avant définition, validité des arités/cibles d'appels, typage, sûreté mémoire,
+sémantique des opérations, équivalence entre MIR et AST/QBE/WASM, ni
+préservation des transformations. Il s'agit d'un filtre structurel
+indépendant, pas d'un validateur de preuve ni d'un certificat de compilation.
+
+Les tests ciblés couvrent un bloc valide, cible CFG hors bornes, registre
+hors bornes, double définition et entrée `phi` depuis un non-prédécesseur.
+
+V0 est opt-in : aucun producteur, interprète ou backend ne l'appelle encore
+implicitement. Son adoption dans le pipeline attend la validation du corpus
+réel et l'extension des invariants SSA.
+La validation CI de cette tranche doit être rattachée au SHA exact de la
+branche dédiée.
