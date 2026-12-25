@@ -27,17 +27,17 @@
   <div class="grid">
     <div class="metric">
       <h3>EGraph Classes</h3>
-      <div class="value" id="egraph-classes">0</div>
+      <div class="value" id="egraph-classes">—</div>
       <div class="sub">Unique equivalence classes</div>
     </div>
     <div class="metric">
       <h3>Store Nodes</h3>
-      <div class="value" id="store-nodes">0</div>
+      <div class="value" id="store-nodes">—</div>
       <div class="sub">Total AST nodes</div>
     </div>
     <div class="metric">
       <h3>Messages Processed</h3>
-      <div class="value" id="messages-count">0</div>
+      <div class="value" id="messages-count">—</div>
       <div class="sub">Since startup</div>
     </div>
   </div>
@@ -58,83 +58,107 @@
   
   <script>
     const metrics = {
-      egraph_classes: 0,
-      store_nodes: 0,
-      messages_count: 0,
-      messages_by_type: {
-        egraph_sync: 0,
-        work_steal_request: 0,
-        work_steal_response: 0,
-        proof_request: 0,
-        proof_result: 0
-      }
+      egraph_classes: null,
+      store_nodes: null,
+      messages_count: null,
+      messages_by_type: null
     };
-    
-    // Écouter les métriques depuis les REPLs WASM
-    const metricsChannel = new BroadcastChannel('heaven-metrics');
-    metricsChannel.onmessage = (event) => {
-      if (event.data && typeof event.data === 'object') {
-        Object.assign(metrics, event.data);
-        updateDisplay();
-      }
+    const metricElements = {
+      egraph_classes: document.getElementById('egraph-classes'),
+      store_nodes: document.getElementById('store-nodes'),
+      messages_count: document.getElementById('messages-count')
     };
-    
+    const statusEl = document.getElementById('status');
+    let hasTelemetry = false;
+
+    function isCounter(value) {
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+    }
+
+    function acceptMetrics(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+      let accepted = false;
+
+      for (const key of Object.keys(metricElements)) {
+        if (isCounter(data[key])) {
+          metrics[key] = data[key];
+          accepted = true;
+        }
+      }
+
+      if (data.messages_by_type &&
+          typeof data.messages_by_type === 'object' &&
+          !Array.isArray(data.messages_by_type)) {
+        const next = {};
+        for (const [key, value] of Object.entries(data.messages_by_type).slice(0, 32)) {
+          if (isCounter(value)) next[key] = value;
+        }
+        metrics.messages_by_type = next;
+        accepted = true;
+      }
+      return accepted;
+    }
+
     function updateDisplay() {
-      document.getElementById('status').textContent = 'Connected • Last update: ' + new Date().toLocaleTimeString();
-      document.getElementById('status').style.color = '#00ff41';
-      
-      document.getElementById('egraph-classes').textContent = metrics.egraph_classes;
-      document.getElementById('store-nodes').textContent = metrics.store_nodes;
-      document.getElementById('messages-count').textContent = metrics.messages_count;
-      
+      for (const key of Object.keys(metricElements)) {
+        metricElements[key].textContent = metrics[key] === null ? '—' : String(metrics[key]);
+      }
+      statusEl.textContent = hasTelemetry
+        ? 'Telemetry received • Last update: ' + new Date().toLocaleTimeString()
+        : 'Waiting for telemetry';
+      statusEl.style.color = hasTelemetry ? '#00ff41' : '#ffae00';
       drawChart();
     }
-    
+
     function drawChart() {
       const canvas = document.getElementById('chart');
       const ctx = canvas.getContext('2d');
-      
       ctx.fillStyle = '#001100';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      const types = Object.keys(metrics.messages_by_type);
-      const values = types.map(t => metrics.messages_by_type[t]);
-      const max = Math.max(...values, 1);
-      
-      const barWidth = canvas.width / types.length;
+
+      const entries = metrics.messages_by_type ? Object.entries(metrics.messages_by_type) : [];
+      if (entries.length === 0) {
+        ctx.fillStyle = '#888';
+        ctx.font = '14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('No message telemetry received', canvas.width / 2, canvas.height / 2);
+        return;
+      }
+
+      const max = Math.max(...entries.map(([, value]) => value), 1);
+      const barWidth = canvas.width / entries.length;
       const chartHeight = canvas.height - 50;
-      
-      types.forEach((type, i) => {
-        const value = values[i];
+
+      entries.forEach(([type, value], i) => {
         const barHeight = (value / max) * chartHeight;
-        
-        // Bar
         ctx.fillStyle = '#00ff41';
-        ctx.fillRect(i * barWidth + 20, canvas.height - barHeight - 30, barWidth - 40, barHeight);
-        
-        // Value on top
+        ctx.fillRect(i * barWidth + 20, canvas.height - barHeight - 30, Math.max(0, barWidth - 40), barHeight);
+
         ctx.fillStyle = '#fff';
         ctx.font = '12px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(value.toString(), i * barWidth + barWidth / 2, canvas.height - barHeight - 35);
-        
-        // Label
+        ctx.fillText(String(value), i * barWidth + barWidth / 2, canvas.height - barHeight - 35);
+
         ctx.fillStyle = '#00ff41';
         ctx.font = '10px monospace';
         ctx.fillText(type.replace('_', ' '), i * barWidth + barWidth / 2, canvas.height - 10);
       });
     }
-    
-    // Initial draw
+
+    if (typeof BroadcastChannel === 'function') {
+      const metricsChannel = new BroadcastChannel('heaven-metrics');
+      metricsChannel.onmessage = (event) => {
+        if (acceptMetrics(event.data)) {
+          hasTelemetry = true;
+          updateDisplay();
+        }
+      };
+    } else {
+      statusEl.textContent = 'BroadcastChannel unavailable';
+      statusEl.style.color = '#ff4444';
+    }
+
     updateDisplay();
-    
-    // Fallback : si pas de BroadcastChannel, afficher un message
-    setTimeout(() => {
-      if (metrics.messages_count === 0) {
-        document.getElementById('status').textContent = 'Waiting for REPL instances... Open /repl in another tab';
-        document.getElementById('status').style.color = '#ffae00';
-      }
-    }, 2000);
   </script>
 </body>
 </html>
