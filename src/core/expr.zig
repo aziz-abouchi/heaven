@@ -614,6 +614,24 @@ pub const StoreStats = struct {
     reserved_buffer_bytes: usize,
 };
 
+pub const Quantity = enum(u8) {
+    unspecified,
+    zero,
+    one,
+    omega,
+    linear,
+    erased,
+};
+
+/// Signature logique d'une fonction attachée à l'identité de son lambda Core.
+/// Les Id de types désignent des termes dans le même Store : aucune représentation
+/// machine ni convention ABI n'est introduite à ce niveau.
+pub const FunctionSignature = struct {
+    param_types: []const ?Id,
+    quantities: []const Quantity,
+    return_type: ?Id,
+};
+
 pub const Store = struct {
     allocator: Allocator,
     nodes: std.ArrayListUnmanaged(Node),
