@@ -138,12 +138,12 @@ for path, target in (
 
 if "fn validatePool(" not in peano or "validatePool(pool, proof_term, theorem_type)" not in peano:
     errors.append("kernel verify must validate term pool before unchecked traversal")
-for unsafe_api in ("pub const eval = peano.eval", "pub const infer = peano.infer", "pub const check = peano.check", "pub const convertible = peano.convertible", "pub const verifyStructural = peano.verifyStructural"):
+for unsafe_api in ("pub const peano =", "pub const eval = peano.eval", "pub const infer = peano.infer", "pub const check = peano.check", "pub const convertible = peano.convertible", "pub const verifyStructural = peano.verifyStructural"):
     if unsafe_api in kernel_facade:
         errors.append(f"unchecked kernel API leaked through façade: {unsafe_api}")
 if "pub const verify = peano.verify" not in kernel_facade:
     errors.append("checked verify entry point missing from kernel façade")
-for internal_api in ("pub fn eval(", "pub fn infer(", "pub fn check(", "pub fn get(", "pub fn alloc("):
+for internal_api in ("pub fn eval(", "pub fn infer(", "pub fn check(", "pub fn convertible(", "pub fn verifyStructural(", "pub fn get(", "pub fn alloc("):
     if internal_api in peano:
         errors.append(f"unchecked kernel primitive must remain internal: {internal_api}")
 if "validatePool(self, type_idx, type_idx)" not in peano or "checkIsType(self, &ctx, type_idx)" not in peano:
