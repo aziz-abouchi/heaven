@@ -265,8 +265,9 @@ programme ni une borne de latence.
   d'une tâche.
 - Les **systèmes autopoïétiques** (Luhmann, 1984) se reproduisent
   par leurs propres opérations.
-- En V0 : pas de reprise exacte ni de préemption avec reprise ;
-  la sélection par priorité est présente, mais les politiques avancées restent à faire.
+- En V0 : pas de reprise exacte ni de préemption avec reprise ; FIFO,
+  priorité et EDF sont implémentés à leur niveau actuel. L'ordonnancement
+  énergétique et le placement multi-cœur restent à construire.
 - `.preempted` est réservé à une future continuation reprenable ;
   le scheduler courant n'effectue pas d'abort-relaunch.
 
