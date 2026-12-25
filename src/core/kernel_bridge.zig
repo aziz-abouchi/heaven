@@ -6,10 +6,30 @@ const expr = @import("expr");
 const kernel = @import("kernel");
 const Store = expr.Store;
 const Id = expr.Id;
+const Node = expr.Node;
+const Span = expr.Span;
 const TermPool = kernel.TermPool;
 
 const MAX_BRIDGE_DEPTH: u16 = 512;
 const MAX_BRIDGE_NODES: u32 = 100_000;
+
+fn getNodeChecked(store: *const Store, id: Id) anyerror!Node {
+    if (@as(usize, id) >= store.nodes.items.len) return error.InvalidExprId;
+    return store.nodes.items[id];
+}
+
+fn getSymbolChecked(store: *const Store, id: u32) anyerror![]const u8 {
+    if (@as(usize, id) >= store.interner.list.items.len) return error.InvalidSymbolId;
+    return store.interner.resolve(id);
+}
+
+fn spanSliceChecked(store: *const Store, span: Span) anyerror![]const Id {
+    const start: usize = @intCast(span.start);
+    const length: usize = @intCast(span.len);
+    if (start > store.pool.items.len or length > store.pool.items.len - start)
+        return error.InvalidExprSpan;
+    return store.pool.items[start .. start + length];
+}
 
 /// Traduit une expression Core (6 primitives) en Term kernel Peano.
 /// Périmètre : lit(int) [→ Peano], sym [→ ref par identité internée exacte],
@@ -25,9 +45,10 @@ fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, r
     if (depth > MAX_BRIDGE_DEPTH) return error.BridgeDepthExceeded;
     if (remaining.* == 0) return error.BridgeFuelExceeded;
     remaining.* -= 1;
-    const node = store.get(id);
+    const node = try getNodeChecked(store, id);
     switch (node.tag) {
         .lit => {
+            if (@as(usize, node.aux) >= store.lits.items.len) return error.InvalidLiteralId;
             const lit = store.lits.items[node.aux];
             return switch (lit) {
                 .int => |v| intToPeano(pool, v, remaining),
@@ -35,11 +56,11 @@ fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, r
             };
         },
         .sym => {
-            const name = store.interner.resolve(node.payload);
+            const name = try getSymbolChecked(store, node.payload);
             return pool.mkRef(name);
         },
         .apply => {
-            const args = node.span_a.slice(store.pool.items);
+            const args = try spanSliceChecked(store, node.span_a);
             // Convention span_a : [0] = func_id. Sécurité : si [0] ≠
             // payload, traiter tout span_a comme args.
             const args_slice: []const Id = if (args.len > 0 and args[0] == node.payload)
@@ -49,9 +70,9 @@ fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, r
 
             // Binop arithmétique → refs kernel (add : δ-règles actives)
             if (args_slice.len == 2) {
-                const func_node = store.get(node.payload);
+                const func_node = try getNodeChecked(store, node.payload);
                 if (func_node.tag == .sym) {
-                    const op = store.interner.resolve(func_node.payload);
+                    const op = try getSymbolChecked(store, func_node.payload);
                     if (opToRef(pool, op)) |ref| {
                         const l = try exprToTermBounded(store, pool, args_slice[0], depth + 1, remaining);
                         const r = try exprToTermBounded(store, pool, args_slice[1], depth + 1, remaining);
@@ -98,6 +119,47 @@ fn intToPeano(pool: *TermPool, v: i64, remaining: *u32) anyerror!u32 {
 
 // ═══ Test : le pont en isolation ═══
 const testing = std.testing;
+
+test "Core bridge rejects invalid node, literal, symbol and span indices" {
+    const allocator = testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var pool = try TermPool.init(allocator);
+    defer pool.deinit();
+
+    var remaining = MAX_BRIDGE_NODES;
+    try testing.expectError(error.InvalidExprId, exprToTermBounded(&store, pool, 99, 0, &remaining));
+
+    const bad_lit = try store.addNode(.{
+        .tag = .lit,
+        .payload = 0,
+        .aux = 99,
+        .span_a = Span.EMPTY,
+        .span_b = Span.EMPTY,
+    });
+    remaining = MAX_BRIDGE_NODES;
+    try testing.expectError(error.InvalidLiteralId, exprToTermBounded(&store, pool, bad_lit, 0, &remaining));
+
+    const bad_sym = try store.addNode(.{
+        .tag = .sym,
+        .payload = 99,
+        .aux = 0,
+        .span_a = Span.EMPTY,
+        .span_b = Span.EMPTY,
+    });
+    remaining = MAX_BRIDGE_NODES;
+    try testing.expectError(error.InvalidSymbolId, exprToTermBounded(&store, pool, bad_sym, 0, &remaining));
+
+    const bad_span = try store.addNode(.{
+        .tag = .apply,
+        .payload = 0,
+        .aux = 0,
+        .span_a = .{ .start = 99, .len = 1 },
+        .span_b = Span.EMPTY,
+    });
+    remaining = MAX_BRIDGE_NODES;
+    try testing.expectError(error.InvalidExprSpan, exprToTermBounded(&store, pool, bad_span, 0, &remaining));
+}
 
 test "Core bridge rejects excessive recursion depth" {
     var store = Store.init(testing.allocator);
