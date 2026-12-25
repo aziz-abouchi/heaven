@@ -56,19 +56,18 @@ pub fn precompileUserFns(self: *MirFunction) !void {
 
         if (fn_def_user.ctor_arity != null) continue;
         if (fn_def_user.num_clauses == 0) continue;
-        if (fn_def_user.num_clauses > 1) {
+        const first_clause = fn_def_user.clauses[0];
+        // Les fonctions multi-clauses et les clauses uniques gardées
+        // passent par le même désucrage : motifs + garde + corps.
+        // multiClauseEligible vérifie l'arité et chaque motif avant
+        // toute émission MIR ; une garde n'est jamais ignorée.
+        if (fn_def_user.num_clauses > 1 or first_clause.guard != null) {
             if (!self.multiClauseEligible(&fn_def_user)) continue;
             try eligible.append(self.allocator, name_str);
             continue;
         }
 
-        const clause = fn_def_user.clauses[0];
-
-        // Soundness : MIR ne compile pas les gardes. Compiler une
-        // clause gardée sans appliquer sa garde produit une réponse
-        // fausse à l'exécution. Exclure tant que MIR ne sait pas les
-        // traiter ; l'interpréteur prend le relais.
-        if (clause.guard != null) continue;
+        const clause = first_clause;
 
         var all_syms = true;
         for (0..clause.num_patterns) |i| {
@@ -239,6 +238,7 @@ fn needsDesugar(store: *Store, def: *const engine_mod.FunctionDef) bool {
     if (def.num_clauses == 0) return false;
     if (def.num_clauses > 1) return true;
     const c = def.clauses[0];
+    if (c.guard != null) return true;
     for (c.patterns[0..c.num_patterns]) |p| {
         if (store.get(p).tag != .sym) return true;
     }
