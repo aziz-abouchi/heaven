@@ -13,6 +13,70 @@ pub const ConvertError = error{
 
 const XSD = "http://www.w3.org/2001/XMLSchema#";
 
+const assertion = @import("assertion");
+const knowledge_store = @import("knowledge_store");
+
+/// Parse and import one Turtle document into the owning KnowledgeStore.
+/// Blank nodes remain explicitly unsupported until document-scoped identity
+/// is represented by the Knowledge resource model.
+pub fn importTurtle(
+    allocator: std.mem.Allocator,
+    destination: *knowledge_store.Store,
+    document: []const u8,
+    source_id: []const u8,
+    revision: ?[]const u8,
+) ![]usize {
+    const parsed = try turtle.parseTurtle(allocator, document);
+    defer {
+        for (parsed) |item| item.deinit(allocator);
+        allocator.free(parsed);
+    }
+
+    const assertions = try allocator.alloc(assertion.Assertion, parsed.len);
+    defer allocator.free(assertions);
+
+    for (parsed, 0..) |item, index| {
+        assertions[index] = .{
+            .triple = try convert(item),
+            .status = .imported,
+            .provenance = .{
+                .source = .rdf,
+                .source_id = source_id,
+                .revision = revision,
+            },
+        };
+    }
+
+    return destination.addOwnedBatch(assertions);
+}
+
+test "Turtle document imports as owned assertions with RDF provenance" {
+    const allocator = std.testing.allocator;
+    var destination = knowledge_store.Store.init(allocator);
+    defer destination.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\ex:alice ex:name "Alice" .
+        \\ex:alice ex:age "42"^^<https://example.test/types/Age> .
+    ;
+    const indices = try importTurtle(allocator, &destination, document, "people.ttl", "rev-2");
+    defer allocator.free(indices);
+
+    try std.testing.expectEqual(@as(usize, 2), destination.count());
+    const first = destination.get(indices[0]) orelse return error.TestExpectedEqual;
+    try std.testing.expectEqual(assertion.Status.imported, first.status);
+    try std.testing.expectEqual(assertion.SourceKind.rdf, first.provenance.source);
+    try std.testing.expectEqualStrings("people.ttl", first.provenance.source_id.?);
+    try std.testing.expectEqualStrings("rev-2", first.provenance.revision.?);
+    const second = destination.get(indices[1]) orelse return error.TestExpectedEqual;
+    try std.testing.expectEqualStrings(
+        "https://example.test/types/Age",
+        second.triple.object.literal.datatype.?,
+    );
+}
+
+
 fn convertTerm(term: turtle.Term, position: enum { subject, predicate, object }) ConvertError!triple.Node {
     return switch (term) {
         .iri => |iri| .{ .resource = .{ .uri = iri } },
