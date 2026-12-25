@@ -7,7 +7,9 @@ const triple = @import("triple");
 /// rester vivant tant que le Triple converti est utilisé.
 pub const ConvertError = error{
     BlankNodeScopeNotRepresentable,
+    BlankNodeAsPredicate,
     CustomDatatypeNotPreserved,
+    InvalidSourceId,
     LiteralAsPredicate,
 };
 
@@ -111,11 +113,14 @@ fn convertTermInDocument(
     revision: ?[]const u8,
 ) ConvertError!triple.Node {
     return switch (term) {
-        .blank_node => |label| .{ .resource = .{ .blank = .{
-            .source_id = source_id,
-            .revision = revision,
-            .label = label,
-        } } },
+        .blank_node => |label| blk: {
+            if (position == .predicate) return error.BlankNodeAsPredicate;
+            break :blk .{ .resource = .{ .blank = .{
+                .source_id = source_id,
+                .revision = revision,
+                .label = label,
+            } } };
+        },
         else => try convertTerm(term, position),
     };
 }
@@ -127,6 +132,7 @@ pub fn convertInDocument(
     source_id: []const u8,
     revision: ?[]const u8,
 ) ConvertError!triple.Triple {
+    if (source_id.len == 0) return error.InvalidSourceId;
     return .{
         .subject = try convertTermInDocument(value.subject, .subject, source_id, revision),
         .predicate = try convertTermInDocument(value.predicate, .predicate, source_id, revision),
@@ -237,4 +243,45 @@ test "blank nodes retain identity within a document and differ across scopes" {
     defer allocator.free(other_revision);
     const revised_document = destination.get(other_revision[0]) orelse return error.TestExpectedEqual;
     try std.testing.expect(!same_scope.triple.subject.eql(revised_document.triple.subject));
+}
+
+
+test "document-scoped conversion rejects blank-node predicates" {
+    const source = turtle.Triple{
+        .subject = .{ .iri = "https://example.test/alice" },
+        .predicate = .{ .blank_node = "not-an-iri" },
+        .object = .{ .literal = .{ .value = "Alice", .datatype = .string } },
+    };
+    try std.testing.expectError(
+        error.BlankNodeAsPredicate,
+        convertInDocument(source, "people.ttl", "rev-1"),
+    );
+}
+
+test "document-scoped conversion rejects an empty source identifier" {
+    const source = turtle.Triple{
+        .subject = .{ .blank_node = "node1" },
+        .predicate = .{ .iri = "https://example.test/name" },
+        .object = .{ .literal = .{ .value = "Alice", .datatype = .string } },
+    };
+    try std.testing.expectError(
+        error.InvalidSourceId,
+        convertInDocument(source, "", "rev-1"),
+    );
+}
+
+test "failed Turtle import with empty source identifier leaves store unchanged" {
+    const allocator = std.testing.allocator;
+    var destination = knowledge_store.Store.init(allocator);
+    defer destination.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\ex:alice ex:name "Alice" .
+    ;
+    try std.testing.expectError(
+        error.InvalidSourceId,
+        importTurtle(allocator, &destination, document, "", "rev-1"),
+    );
+    try std.testing.expectEqual(@as(usize, 0), destination.count());
 }
