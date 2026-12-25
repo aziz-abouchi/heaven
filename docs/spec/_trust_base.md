@@ -220,11 +220,11 @@ tiers :
   par égalité exacte des noms ; les hashes ne déterminent plus l'identité
   logique. Les identifiants et la table de symboles sont validés avant
   vérification ;
-- TermPool.get reste un accès bas niveau non borné. L'entrée verify valide
-  maintenant l'ensemble du pool, ses références enfants, les indices d'axiomes
-  et une profondeur maximale avant d'appeler le vérificateur. Les appels
-  directs à eval/infer/get ne constituent pas encore une API sûre pour des
-  données hostiles ;
+- `TermPool.get`, `eval`, `infer` et les primitives de conversion sont des
+  opérations internes non exposées par la façade publique. L'unique entrée
+  d'acceptation est `verify`, qui valide l'ensemble du pool, ses références
+  enfants, les identifiants de symboles, la signature et une profondeur maximale
+  avant d'appeler le vérificateur ;
 - verify rejette désormais les graphes de termes de profondeur supérieure à
   512, les références enfants qui ne pointent pas vers un nœud antérieur et
   les termes `Type(u)` dont le successeur de niveau dépasserait 1024, les
