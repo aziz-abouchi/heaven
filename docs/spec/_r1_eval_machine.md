@@ -100,7 +100,7 @@ La machine ne doit pas appeler récursivement le même évaluateur pour les sous
 
 - `if` et comparaisons pures : prototype partiel déjà présent, avec évaluation de la seule branche sélectionnée.
 - `seq` et `block` : frame explicite commune pour les séquences n-aires non vides. Les expressions sont évaluées strictement de gauche à droite ; chaque résultat intermédiaire est abandonné et le dernier devient le résultat. Les enfants sont copiés dans une tranche possédée par la frame, indépendante de la croissance de `Store.pool`. La reprise conserve l'index courant et ne rejoue pas les expressions déjà terminées.
-- `let` / `.bind` : une frame explicite évalue la valeur dans l'environnement parent, clone l'environnement, installe le binding dans le clone, puis évalue le corps. La frame conserve parent et enfant ; la sortie restaure le parent et libère l'enfant. Les symboles liés sont résolus depuis l'environnement courant. Les scopes imbriqués masquant le même symbole sont testés. Les bindings sans corps renvoient la valeur sans modifier l'environnement. Les constructeurs et appels de fonctions/clauses restent à migrer.
+- `let` (forme S-expression) et `.bind` (forme Core) : une frame explicite évalue la valeur dans l'environnement parent, clone l'environnement, installe le binding dans le clone, puis évalue le corps. La frame conserve parent et enfant ; la sortie restaure le parent et libère l'enfant. Les symboles liés sont résolus depuis l'environnement courant. Les scopes imbriqués masquant le même symbole sont testés. La forme S-expression exige un binder symbole et trois arguments ; les holes restent non pris en charge. Les bindings Core sans corps renvoient la valeur sans modifier l'environnement. Les constructeurs et appels de fonctions/clauses restent à migrer.
 
 ### R1.3 — effets et nettoyage
 
@@ -225,14 +225,15 @@ R1 n'est terminé que lorsque l'application, les formes de contrôle nécessaire
 
 ## 5.4 — Environnements lexicaux possédés (R1.2 partiel)
 
-Le prototype accepte maintenant les nœuds Core `.bind` et les symboles liés, uniquement lorsqu'il est initialisé avec `R1StepMachine.initWithEnv`.
+Le prototype accepte maintenant les nœuds Core `.bind`, la forme S-expression `let` et les symboles liés, uniquement lorsqu'il est initialisé avec `R1StepMachine.initWithEnv`.
 
 - La machine retient une référence à l'environnement racine pendant toute sa durée de vie.
 - À l'entrée d'un `.bind` avec corps, la valeur est évaluée dans l'environnement parent. Après validation de cette valeur, un clone indépendant est créé et le binding est installé dans ce clone.
 - Le corps s'exécute avec le clone comme environnement courant. La frame conserve les pointeurs parent/enfant ; à la sortie, le parent est restauré avant que la référence de l'enfant soit libérée.
 - Les frames imbriquées suivent le même protocole. Un binding interne peut masquer un nom sans modifier le binding du scope externe.
 - Un `.bind` sans corps retourne sa valeur et ne crée pas de scope observable.
+- La forme S-expression `let` réutilise la même frame et clone l'environnement avant de poser le nom. Elle préserve donc un éventuel binding homonyme du caller, contrairement au handler historique qui supprimait le nom à la sortie. Le sous-ensemble actuel refuse les binders qui ne sont pas des symboles.
 - Si l'environnement est absent ou si une forme dépasse le sous-ensemble supporté, la machine retourne `unsupported`. Une erreur d'allocation est terminale et ne laisse pas de binding partiellement installé.
-- Le test de régression suspend après installation du scope intérieur, vérifie les deux valeurs de `x`, reprend, contrôle le résultat et vérifie que l'environnement racine n'a pas changé.
+- Les tests de régression couvrent les scopes Core imbriqués avec shadowing et suspension, ainsi que `let` S-expression sur un nom déjà présent dans l'environnement racine. Ils vérifient les résultats et l'absence de mutation de l'environnement caller.
 
 **Limites :** `Env.clone` copie la table de bindings, pas les objets référencés par les `Id`. La machine reste liée au Store et au même allocator ; les références d'environnement ne sont pas atomiques et ne peuvent pas encore être partagées entre workers. Cette tranche ne rend pas les closures générales, `letrec`, les appels utilisateur, les effets ou la mutation arbitraire reprenables. Elle établit seulement l'isolation et la durée de vie nécessaires à la prochaine tranche.
