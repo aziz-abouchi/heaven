@@ -130,3 +130,49 @@ Une fois les formes nécessaires migrées, raccorder `evalWithBudget` et le sche
 ## 8. Critère de sortie R1
 
 R1 n'est terminé que lorsque l'application, les formes de contrôle nécessaires, les appels et les effets traversés par le chemin supporté peuvent suspendre puis reprendre avec leurs tests de non-rejeu verts. La simple existence d'une pile de frames, d'un `Continuation` copié ou d'un flag `capturing` ne satisfait pas ce critère.
+
+## 5.1 — Contraintes vérifiées dans l'implémentation actuelle
+
+Inspection de `src/core/expr.zig` et `src/core/engine_expr.zig` sur `main` (2026-12-25).
+
+### Store et durée de vie des données
+
+- `Store.nodes`, `Store.pool`, `Store.lits` et l'interner sont des buffers append-only pendant l'évaluation normale, mais leurs allocations peuvent être déplacées lors d'une croissance.
+- Un `Id` reste l'identifiant logique d'un nœud ; un pointeur vers un `Node`, une slice de `pool.items` ou un pointeur vers un buffer ne constitue pas un état de continuation stable.
+- `Store.applyArgs` et `spanSliceConst` renvoient des vues sur `pool.items`. La machine doit copier les enfants d'une expression dans une frame possédée avant toute transition susceptible d'ajouter des nœuds ou des spans.
+- Les `Id` seuls ne suffisent pas à rendre une continuation autonome : elle reste liée à la durée de vie du `Store` et de son interner. R1 est local à un Store vivant ; le détachement et la migration inter-Store sont hors périmètre.
+
+### Environnements
+
+- `Env.ref/unref` est un comptage de références non atomique ; `Env.put/delete` modifie directement la table partagée.
+- Le comptage de références garantit la durée de vie, pas l'immuabilité ni l'isolation logique.
+- Le chemin `.bind` évalue la valeur, modifie l'environnement courant, évalue le corps, puis restaure l'ancien binding avec un `defer`. Une suspension entre la mutation et la restauration ne peut pas laisser cet environnement partagé dans cet état.
+- Une frame reprenable doit donc posséder un environnement isolé pour les scopes mutables. Pour le premier sous-ensemble pur, on peut conserver une référence à l'environnement sans le modifier ; dès que `.bind` entre dans le périmètre, il faut une frontière d'environnement clonée ou persistante, avec restauration explicite portée par la machine.
+
+### Sémantiques d'application observées
+
+- L'application d'une lambda non symbolique évalue l'opérateur, puis l'argument, substitue le paramètre dans le corps et peut reconstruire une application pour les arguments excédentaires.
+- Les fonctions utilisateur passent par `Engine.evalFunction`, qui évalue ses arguments avant de créer son environnement de clause ; gardes, patterns et TCO sont ensuite traités dans cette fonction.
+- `if` n'évalue que la condition et la branche choisie ; `seq/block` évaluent séquentiellement ; `tuple` construit un résultat après évaluation de chaque élément.
+- Les magics sont hétérogènes : certaines évaluent leurs arguments elles-mêmes, certaines mutent Engine/Store ou interagissent avec le système. Leur simple présence sous un nœud `.apply` ne permet pas de les traiter comme une application stricte ordinaire.
+
+### Première tranche retenue
+
+R1.1 commence par un interpréteur de transitions privé, sans changer le chemin par défaut :
+
+1. Expressions feuilles littérales.
+2. Applications dont l'opérateur est un symbole reconnu comme opérateur arithmétique pur.
+3. Arguments limités au même sous-ensemble, évalués strictement de gauche à droite.
+4. Résultat calculé avec les primitives arithmétiques existantes, sans reproduire leurs règles de calcul.
+5. Suspension autorisée uniquement entre deux arguments ; les valeurs déjà produites sont stockées dans la frame.
+6. Tout nœud hors sous-ensemble retourne un résultat explicite « non pris en charge » afin que le pilote de test puisse utiliser l'évaluateur historique depuis le début. Aucun fallback récursif ne doit être présenté comme une continuation.
+
+Cette première tranche n'est pas encore une continuation universelle. Elle sert à valider le cycle frame → résultat enfant → progression → suspension → reprise, avec un cas observable et sans effet externe. Les tests différentiels doivent comparer les deux évaluateurs sur les mêmes expressions prises en charge. Le test de non-rejeu utilisera ensuite un opérateur de test instrumenté, avant d'autoriser des magics à effets.
+
+### Préconditions avant extension
+
+- Un contrat d'isolation des environnements, testé sur allocation échouée et annulation.
+- Un stockage possédé des listes d'enfants, sans alias de `pool.items`.
+- Une séparation entre opération pure et opération à effets, avec point de commit explicite pour chaque effet.
+- Une politique explicite de fallback : une évaluation non prise en charge recommence uniquement avant le premier effet observable ; après un effet, le fallback est interdit.
+
