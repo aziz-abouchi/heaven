@@ -160,6 +160,10 @@ if "const TermPoolState = struct" not in peano or "pub const AxiomEntry" in pean
     errors.append("kernel signature and reduction state must remain opaque to callers")
 if "pub const TermPool = opaque" not in peano or "pub fn init(allocator: Allocator) !*TermPool" not in peano:
     errors.append("TermPool must expose only an opaque, fallibly allocated state")
+if "pub fn declareAxiom(" in peano or "pub fn registerDelta(" in peano:
+    errors.append("callers must not be able to declare arbitrary axioms or reduction rules")
+if "pub fn initNatAxioms(" not in peano:
+    errors.append("the only public Peano signature initializer must remain explicit")
 if "for (pool.innerConst().axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
     errors.append("verify must revalidate the declared axiom signature")
 if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
