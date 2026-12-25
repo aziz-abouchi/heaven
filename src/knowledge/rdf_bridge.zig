@@ -7,6 +7,7 @@ const triple = @import("triple");
 /// rester vivant tant que le Triple converti est utilisé.
 pub const ConvertError = error{
     BlankNodeScopeNotRepresentable,
+    CustomDatatypeNotPreserved,
     LiteralAsPredicate,
 };
 
@@ -65,7 +66,7 @@ test "IRI and language literal conversion preserves lexical data" {
     try std.testing.expect(converted.subject.eql(.{ .resource = .{ .uri = "https://example.test/alice" } }));
     try std.testing.expect(converted.object.eql(.{ .literal = .{
         .lexical = "Alice",
-        .datatype = XSD ++ "string",
+        .datatype = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString",
         .language = "fr",
     } }));
 }
