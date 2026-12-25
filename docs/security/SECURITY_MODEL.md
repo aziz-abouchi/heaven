@@ -210,4 +210,4 @@ this is a mitigation rather than a memory-stability guarantee. spanSliceConst
 returns borrowed views into pool.items; retaining them across a mutating
 operation can cause use-after-reallocation. snapshotArgs protects selected
 paths only. A complete borrow-lifetime audit and explicit capacity/error
-semantics are required before claiming Store memory safety.
+semantics are required before claiming Store memory safety. Tracking: https://github.com/aziz-abouchi/heaven/issues/38.
