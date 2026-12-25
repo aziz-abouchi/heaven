@@ -85,7 +85,7 @@
         "TripleStore blank-node scope is instance-local; KnowledgeStore premise references are still snapshot-relative indices, not persistent IDs.",
         "No general RDF export/round-trip or full RDF 1.1 conformance."
       ],
-      "next": "Define a persistent snapshot/assertion reference contract and add cross-store query/import-export differential tests before selecting a canonical store."
+      "next": "Define persistent assertion-record identity separately from content and derivation identity; then add cross-store query/import-export differential tests before selecting a canonical store."
     },
     {
       "id": "knowledge.heaven_ontology",
