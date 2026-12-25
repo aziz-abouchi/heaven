@@ -245,9 +245,9 @@
     }
 
     // Snapshot du véritable E-Graph du moteur WASM, partagé avec les panneaux
-    // Workbench via BroadcastChannel. Le jeton cap_acquire est actuellement
-    // un stub (42), pas une frontière de sécurité ; il sert seulement à armer
-    // l'observation avant chaque commande utilisateur.
+    // Workbench via BroadcastChannel. cap_acquire fournit un handle Engine
+    // vérifié par checkCap ; l'acquisition reste toutefois self-service et
+    // ne constitue pas une frontière de sécurité contre du code Heaven.
     let egraphCapId = null;
 
     function dispatchRaw(source) {
@@ -276,7 +276,7 @@
         }
         if (egraphCapId !== null) dispatchRaw('(@egraph_arm ' + egraphCapId + ')');
       } catch (error) {
-        console.warn('[EGraph] capture gate unavailable:', error);
+        console.warn('[EGraph] capture handle unavailable:', error);
       }
     }
 
