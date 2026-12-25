@@ -1,0 +1,132 @@
+# R1 — Machine d'évaluation explicite
+
+**Date** : 2026-12-25  
+**Statut** : décision d'architecture ; migration du moteur non commencée.  
+**Portée** : remplacer progressivement les activations récursives Zig de `Engine.evaluate` par un état d'exécution possédé, suspendable et reprenable.
+
+Ce document complète `_runtime_execution_audit.md`. Il remplace les anciennes hypothèses de reprise par simple capture de pile décrites dans `_capture_eval.md` et `_a3b_resume_strategy.md`.
+
+## 1. Invariant fondamental
+
+Une continuation n'est pas une copie de la pile logique. C'est un état suffisant pour calculer le prochain pas sémantique sans réexécuter un pas déjà validé.
+
+La capture de `CaptureStack` actuelle ne satisfait pas cet invariant :
+
+- `Frame` mémorise `id`, `env`, `kind`, `args_done_len` et `args_left` ;
+- elle ne mémorise pas les valeurs des arguments déjà évalués ;
+- `evaluate` reste récursif : après propagation de `SuspendRequested`, les activations Zig qui auraient consommé le résultat ont disparu ;
+- restaurer ces frames ne restaure donc pas les continuations de retour de ces activations ;
+- `engine.capturing` reste désactivé par défaut et n'a pas de site d'activation dans le chemin courant.
+
+Les frames symboliques restent utiles pour l'introspection et l'analyse. Elles ne doivent pas être présentées comme une continuation exécutable.
+
+## 2. Contrat de la machine
+
+Le futur moteur possède explicitement :
+
+- le `Store` et l'`Engine` associés à l'évaluation ;
+- une pile de frames de contrôle ;
+- un emplacement de résultat (la valeur du dernier pas terminé) ;
+- l'environnement courant, conservé par ownership/refcount ;
+- le prompt et le contexte de handlers applicables ;
+- l'état des ressources et des opérations à nettoyer ;
+- le statut de l'évaluation.
+
+Le contrat observable est :
+
+```zig
+pub const StepOutcome = union(enum) {
+    running,
+    completed: expr.Id,
+    suspended: Suspension,
+    failed: EvalError,
+    cancelled: CancelReason,
+};
+```
+
+Ce fragment est un contrat conceptuel, pas du code compilable à intégrer tel quel. Une suspension doit porter l'état de machine possédé ; elle ne doit pas exposer une adresse de pile native.
+
+Une frame n'est dépilée qu'après validation de son résultat. Un résultat enfant est remis à la frame parent par l'emplacement de résultat, puis la frame parent avance sa phase. Aucun argument ni effet déjà validé ne peut être rejoué.
+
+## 3. Frames de contrôle V1
+
+La première migration couvre l'application et ses arguments. Les variantes suivantes sont nécessaires pour converger vers l'évaluateur complet :
+
+| Frame | État persistant minimal |
+|---|---|
+| `apply` | opérateur résolu, liste d'arguments, index du prochain argument, valeurs déjà calculées, environnement, phase de dispatch |
+| `if` | condition terminée, branche sélectionnée, expression de branche restante |
+| `let` / liaison | valeur terminée, environnement enfant possédé, corps restant |
+| appel de fonction | fonction, clause retenue, arguments liés, progression des gardes, corps |
+| constructeur / tuple | constructeur, index, valeurs déjà calculées |
+| séquence | index de l'expression courante et résultat précédent |
+| handler d'effet | prompt, handler, opération, continuation de retour et état du handler |
+| bracket / local / catch | ressource acquise, phase, action de sortie, chemin de nettoyage |
+
+Les expressions et les `Id` du Store peuvent être conservés comme indices tant que le Store reste le même et que ces indices restent valides. Une continuation détachée du Store devra ultérieurement posséder ou référencer explicitement le Store ; elle ne pourra pas supposer que l'indice suffit.
+
+## 4. Architecture d'exécution
+
+La machine avance par petits pas :
+
+1. Lire la frame au sommet.
+2. Effectuer une seule transition locale qui ne perd pas d'état.
+3. Si une sous-expression est nécessaire, empiler sa frame.
+4. Si une valeur est produite, la déposer dans le slot de résultat.
+5. Au prochain pas, la frame parent consomme ce résultat et avance son état.
+6. Renvoyer `completed` lorsque la racine est terminée, ou `suspended` en conservant la machine intacte.
+
+La machine ne doit pas appeler récursivement le même évaluateur pour les sous-expressions qu'elle prétend rendre reprenables. Sinon la pile native reste le véritable stockage de la continuation.
+
+## 5. Migration incrémentale
+
+### R1.0 — contrat et instrumentation
+
+- Garder l'évaluateur récursif existant comme oracle différentiel.
+- Définir les transitions et la propriété des frames.
+- Inventorier les chemins de dispatch réellement utilisés, sans réécrire les magics en bloc.
+- Ne pas activer `Engine.capturing` comme substitut à la machine.
+
+### R1.1 — vertical slice `apply`
+
+- Implémenter une frame d'application et le slot de résultat.
+- Évaluer opérateur puis arguments dans le même ordre que le moteur existant.
+- Stocker chaque valeur avant de passer à l'argument suivant.
+- Autoriser une suspension entre deux arguments.
+- Reprendre au prochain argument sans rejouer les précédents.
+- Comparer le résultat final à l'évaluateur historique.
+
+### R1.2 — contrôle et appels
+
+Migrer successivement `if`, `let`, séquence, constructeurs et appels de fonctions/clauses. Chaque forme doit avoir des tests de progression et de reprise avant de devenir le chemin par défaut.
+
+### R1.3 — effets et nettoyage
+
+Intégrer prompts, `perform`, `resume`, `bracket`, `local` et `catch`. Vérifier les prompts imbriqués, le one-shot, l'annulation et le nettoyage exactement une fois.
+
+### R1.4 — convergence
+
+Une fois les formes nécessaires migrées, raccorder `evalWithBudget` et le scheduler au contrat de suspension. `yield state` reste un mécanisme distinct jusqu'à ce qu'une conversion explicite vers la même machine soit testée.
+
+## 6. Tests bloquants
+
+- Différentiel : même résultat et même erreur que l'évaluateur historique sur le corpus.
+- Effet non idempotent dans le premier argument : une suspension dans le deuxième argument ne rejoue jamais le premier.
+- Plusieurs arguments : suspension à chaque frontière possible, reprise jusqu'à completion.
+- Ordre d'évaluation conservé.
+- Allocation échouée pendant empilement : machine et ownership cohérents.
+- Annulation : libération de chaque environnement/ressource exactement une fois.
+- Prompts imbriqués : une capture ne traverse pas le prompt extérieur.
+- One-shot : une continuation consommée ne peut pas être reprise une deuxième fois.
+
+## 7. Décisions et non-objectifs
+
+- **Frames explicites, pas CPS intégral** : préserver les appels directs hors du chemin migré, limiter les changements et mesurer le coût.
+- **Pas de scheduler préemptif dans ce lot** : le scheduler ne doit recevoir qu'une suspension possédant un état réellement reprenable.
+- **Pas de distribution** : une machine locale dépend encore du Store et des ressources du processus.
+- **Pas de promesse de sûreté QTT** : l'ownership runtime doit être démontré indépendamment du checker dépendant encore incomplet.
+- **Pas de réévaluation d'arguments impurs** : la pureté supposée n'est pas une stratégie de reprise.
+
+## 8. Critère de sortie R1
+
+R1 n'est terminé que lorsque l'application, les formes de contrôle nécessaires, les appels et les effets traversés par le chemin supporté peuvent suspendre puis reprendre avec leurs tests de non-rejeu verts. La simple existence d'une pile de frames, d'un `Continuation` copié ou d'un flag `capturing` ne satisfait pas ce critère.
