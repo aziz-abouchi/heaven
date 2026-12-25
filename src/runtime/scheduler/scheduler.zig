@@ -40,7 +40,9 @@ pub const Scheduler = struct {
         self.now_ns = next_time;
     }
 
-    pub fn next(self: *Scheduler) ?*Task {
+    /// Returns the selected task's stable array index, not a pointer.
+    /// Task entries are append-only, so the index survives append reallocations.
+    pub fn next(self: *Scheduler) ?usize {
         const items = self.tasks.items;
         if (items.len == 0) return null;
 
@@ -76,7 +78,13 @@ pub const Scheduler = struct {
 
         const selected = best_index orelse return null;
         self.cursor = (selected + 1) % items.len;
-        return &self.tasks.items[selected];
+        return selected;
+    }
+
+    /// Reacquires a task pointer after any operation that may append tasks.
+    pub fn taskAt(self: *Scheduler, index: usize) ?*Task {
+        if (index >= self.tasks.items.len) return null;
+        return &self.tasks.items[index];
     }
 };
 
@@ -89,7 +97,8 @@ test "scheduler does not select a preempted task without explicit requeue" {
     try std.testing.expect(scheduler.next() == null);
 
     try scheduler.add(.{ .id = 2, .state = .ready });
-    try std.testing.expectEqual(@as(TaskId, 2), scheduler.next().?.id);
+    const selected = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 2), scheduler.taskAt(selected).?.id);
 }
 
 
@@ -122,7 +131,8 @@ test "scheduler rotates equal-priority ready tasks" {
     try scheduler.add(.{ .id = 3, .priority = 128, .state = .ready });
 
     for ([_]TaskId{ 1, 2, 3, 1, 2, 3 }) |expected| {
-        const selected = scheduler.next().?;
+        const selected_index = scheduler.next().?;
+        const selected = scheduler.taskAt(selected_index).?;
         try std.testing.expectEqual(expected, selected.id);
         // Model the scheduler's running → explicit yield → ready transition.
         selected.state = .running;
@@ -138,15 +148,18 @@ test "scheduler preserves strict priority while rotating ties" {
     try scheduler.add(.{ .id = 2, .priority = 10, .state = .ready });
     try scheduler.add(.{ .id = 3, .priority = 10, .state = .ready });
 
-    const first = scheduler.next().?;
+    const first_index = scheduler.next().?;
+    const first = scheduler.taskAt(first_index).?;
     try std.testing.expectEqual(@as(TaskId, 2), first.id);
     first.state = .running;
 
-    const second = scheduler.next().?;
+    const second_index = scheduler.next().?;
+    const second = scheduler.taskAt(second_index).?;
     try std.testing.expectEqual(@as(TaskId, 3), second.id);
     second.state = .running;
 
-    const third = scheduler.next().?;
+    const third_index = scheduler.next().?;
+    const third = scheduler.taskAt(third_index).?;
     try std.testing.expectEqual(@as(TaskId, 1), third.id);
 }
 
