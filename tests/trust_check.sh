@@ -239,6 +239,8 @@ for phrase in ("G1.", "G2.", "G3.", "G4.", "kernel_certified", "TCB"):
 for phrase in ("Dette mémoire connue : Store/Core", "Store.init", "spanSliceConst", "snapshotArgs", "priorité S0"):
     if phrase not in trust:
         errors.append(f"trust base must disclose the unresolved Store memory-safety debt: {phrase}")
+if "issues/38" not in trust:
+    errors.append("S0 Store slice lifetime debt must have a tracked remediation issue")
 
 if errors:
     for error in errors:
