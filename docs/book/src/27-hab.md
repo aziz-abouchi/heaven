@@ -173,8 +173,10 @@ toutes le même niveau de maturité :
 
 - **IDE** : éditeur navigateur, REPL WASM et actions Run/Prove/Save/Load ;
   l'intégration projet/LSP reste incomplète.
-- **E-Graph** : `/api/egraph` expose un snapshot JSON réel. Le panneau
-  Observatory affiche ses nombres de classes, nœuds et fusions.
+- **E-Graph** : `/api/egraph` expose le dernier snapshot versionné d'une
+  saturation CAS réelle ; `@egraph_snapshot` n'est plus une fixture codée
+  en dur. La capture est activée par la capability `egraph:snapshot` ;
+  avant le premier calcul, le statut est `waiting`.
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
