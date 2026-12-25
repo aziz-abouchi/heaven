@@ -87,6 +87,24 @@ pub const Store = struct {
         return self.assertions.items.len - 1;
     }
 
+    /// Deep-copy a batch atomically. If any field allocation fails, every
+    /// assertion appended by this call is released and the Store is unchanged.
+    pub fn addOwnedBatch(self: *Store, values: []const assertion.Assertion) ![]usize {
+        const start = self.assertions.items.len;
+        try self.assertions.ensureTotalCapacity(self.allocator, start + values.len);
+        errdefer {
+            for (self.assertions.items[start..]) |*item| deinitOwned(item, self.allocator);
+            self.assertions.items.len = start;
+        }
+
+        const indices = try self.allocator.alloc(usize, values.len);
+        errdefer self.allocator.free(indices);
+        for (values, 0..) |value, offset| {
+            indices[offset] = try self.addOwned(value);
+        }
+        return indices;
+    }
+
     pub fn count(self: *const Store) usize {
         return self.assertions.items.len;
     }
@@ -217,4 +235,37 @@ test "addOwned copies triple and provenance buffers" {
     try std.testing.expectEqualStrings("Alice", stored.triple.object.literal.lexical);
     try std.testing.expectEqualStrings("dataset-7", stored.provenance.source_id.?);
     try std.testing.expectEqualStrings("rev-3", stored.provenance.revision.?);
+}
+
+test "addOwnedBatch appends all assertions and returns stable insertion indices" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const values = [_]assertion.Assertion{
+        .{
+            .triple = .{
+                .subject = .{ .resource = .{ .uri = "urn:alice" } },
+                .predicate = .{ .resource = .{ .uri = "urn:name" } },
+                .object = .{ .literal = .{ .lexical = "Alice" } },
+            },
+            .status = .imported,
+            .provenance = .{ .source = .rdf, .source_id = "doc-1" },
+        },
+        .{
+            .triple = .{
+                .subject = .{ .resource = .{ .uri = "urn:bob" } },
+                .predicate = .{ .resource = .{ .uri = "urn:name" } },
+                .object = .{ .literal = .{ .lexical = "Bob" } },
+            },
+            .status = .imported,
+            .provenance = .{ .source = .rdf, .source_id = "doc-1" },
+        },
+    };
+    const indices = try store.addOwnedBatch(&values);
+    defer allocator.free(indices);
+
+    try std.testing.expectEqual(@as(usize, 2), store.count());
+    try std.testing.expectEqual(@as(usize, 0), indices[0]);
+    try std.testing.expectEqual(@as(usize, 1), indices[1]);
 }
