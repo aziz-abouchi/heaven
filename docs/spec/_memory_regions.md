@@ -37,7 +37,7 @@ Invariants :
 État au 25 décembre 2026 :
 
 - WASM : implémentation existante renforcée dans [PR #46](https://github.com/aziz-abouchi/heaven/pull/46), centralisation et contrôles de débordement.
-- QBE : implémentation proposée dans [PR #45](https://github.com/aziz-abouchi/heaven/pull/45), validation CI requise.
+- QBE : région BSS de 16 MiB fusionnée via [PR #45](https://github.com/aziz-abouchi/heaven/pull/45) après CI verte sur le HEAD exact.
 - Interpréteur : `DataStack` intégré dans [PR #44](https://github.com/aziz-abouchi/heaven/pull/44), fusionnée après CI verte.
 
 Les trois mécanismes ne sont pas encore interchangeables au niveau du runtime. En particulier, QBE est actuellement une région de processus et ne permet pas encore une allocation concurrente sûre par acteur.
