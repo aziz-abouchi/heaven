@@ -304,3 +304,22 @@ La capacité initiale du buffer est un paramètre à mesurer :
 une réservation fixe réduit les réallocations possibles, mais réserve
 aussi de la mémoire pour les petites sorties. Elle ne constitue pas
 une mesure directe du nombre d'allocations.
+
+
+## Collecteur JSON/CSV — mesures physiques
+
+`bench/metrics.py` collecte maintenant, pour chaque backend, les champs
+physiques optionnels déjà émis par le CLI :
+
+- `rss_peak_kb` : RSS maximal observé au niveau du processus enfant ;
+- `energy_available`, `energy_total_uj`, `energy_per_run_uj` : RAPL, avec
+  disponibilité explicitement distincte d'une énergie nulle ;
+- `temperature_available`, `temp_start_c`, `temp_end_c`, `temp_delta_c` :
+  températures thermiques lorsque le capteur fournit une lecture non nulle.
+
+Une métrique absente ou inaccessible reste `null`/indisponible ; le collecteur
+ne la remplace pas par zéro. Les tests unitaires du parseur sont exécutés dans
+la CI. Le nombre d'allocations, les octets alloués et les instructions CPU ne
+sont toujours pas mesurés par ce collecteur. Le RSS n'est pas un substitut à
+ces métriques : il inclut le runtime, les bibliothèques et les autres coûts du
+processus.
