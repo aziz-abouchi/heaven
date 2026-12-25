@@ -341,7 +341,9 @@ mock qui accumule dans une liste.
 - `core/proof_state.zig` : `Goal`, `Hypothesis`, `ProofState` + `pp`.
 - `core/tactics.zig` : `Tactic` union, `applyTactic`, `parseTacticsBlock`.
 - Tactiques v1 : `simplify`, `reflexivity`, `exact`, `induction`,
-  `seq`, `try`, `repeat`.
+  `seq`, `try`, `repeat`. La tactique `induction` sait créer les sous-buts,
+  mais la route monolithique `verifyByInduction` reste désactivée et aucune
+  certification kernel n'est revendiquée.
 - Routage `prove t by { ... }` dans `heaven_expr.zig::evalProve`.
 - 3 tests : `t_tactics_simplify`, `t_tactics_seq`, `t_tactics_try`.
 
