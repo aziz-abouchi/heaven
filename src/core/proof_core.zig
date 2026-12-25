@@ -37,6 +37,29 @@ pub const Theorem = struct {
     status: Status = .proposed,
 };
 
+fn resetAttemptStatus(thm: *Theorem) void {
+    switch (thm.status) {
+        .axiom, .trusted => {},
+        else => thm.status = .proposed,
+    }
+}
+
+test "failed proof attempts cannot retain stale positive status" {
+    var thm = Theorem{
+        .name = "t",
+        .statement = "1 = 2",
+        .lhs = 0,
+        .rhs = 1,
+        .proof = null,
+        .status = .canonically_equivalent,
+    };
+    resetAttemptStatus(&thm);
+    try std.testing.expectEqual(proof_status.Status.proposed, thm.status);
+    thm.status = .axiom;
+    resetAttemptStatus(&thm);
+    try std.testing.expectEqual(proof_status.Status.axiom, thm.status);
+}
+
 pub const ProofCore = struct {
     allocator: Allocator,
     theorems: std.StringHashMapUnmanaged(Theorem),
@@ -123,6 +146,7 @@ pub const ProofCore = struct {
 
     pub fn verifyByEval(self: *ProofCore, name: []const u8, engine: *engine_expr.Engine, env: *engine_expr.Env, store: *Store) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
 
         // ── GARDE DE SOUNDNESS ──────────────────────────────────────
         // Preuve par évaluation : expressions closes UNIQUEMENT.
@@ -170,6 +194,7 @@ pub const ProofCore = struct {
 
     pub fn verifyBySimplify(self: *ProofCore, name: []const u8, heaven: anytype) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
 
         // ── Voie STRUCTURELLE (canonique) ─────────────────────────────
         // Pipeline Id PUR sur les composants (store, math, simplify_eng) :
@@ -375,6 +400,7 @@ pub const ProofCore = struct {
 
     pub fn verifyByRewrite(self: *ProofCore, name: []const u8, heaven: anytype) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
         const lhs = thm.lhs;
         const rhs = thm.rhs;
 
