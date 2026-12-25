@@ -148,7 +148,9 @@ for internal_api in ("pub fn eval(", "pub fn infer(", "pub fn check(", "pub fn c
         errors.append(f"unchecked kernel primitive must remain internal: {internal_api}")
 if "validatePool(self, type_idx, type_idx)" not in peano or "checkIsType(self, &ctx, type_idx)" not in peano:
     errors.append("axiom declarations must reject ill-formed type terms")
-if "for (pool.axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
+if "const TermPoolState = struct" not in peano or "pub const AxiomEntry" in peano or "pub const DeltaScheme" in peano:
+    errors.append("kernel signature and reduction state must remain opaque to callers")
+if "for (pool.state.axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
     errors.append("verify must revalidate the declared axiom signature")
 if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
     errors.append("delta reductions must be bound to their designated constants")
