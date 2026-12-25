@@ -3930,7 +3930,7 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 const R1StepState = enum { running, completed, unsupported, failed };
 
 const R1StepFrame = struct {
-    kind: enum { binary, comparison, conditional, sequence, binding },
+    kind: enum { binary, comparison, conditional, sequence, binding, tuple },
     phase: enum { arguments, condition, branch, sequence, binding_value, binding_body } = .arguments,
     op: BinOp = .add,
     cmp_op: CmpOp = .eq,
@@ -3947,6 +3947,9 @@ const R1StepFrame = struct {
     binding_has_body: bool = false,
     parent_env: ?*Env = null,
     child_env: ?*Env = null,
+    tuple_args: ?[]Id = null,
+    tuple_values: ?[]Id = null,
+    tuple_index: usize = 0,
 };
 
 const R1StepMachine = struct {
@@ -3983,6 +3986,8 @@ const R1StepMachine = struct {
         for (self.frames.items) |frame| {
             if (frame.sequence_args) |items| self.allocator.free(items);
             if (frame.child_env) |child| child.unref();
+            if (frame.tuple_args) |items| self.allocator.free(items);
+            if (frame.tuple_values) |items| self.allocator.free(items);
         }
         self.frames.deinit(self.allocator);
         if (self.root_env) |root| root.unref();
@@ -3992,6 +3997,8 @@ const R1StepMachine = struct {
     fn popFrame(self: *R1StepMachine) void {
         const frame = self.frames.pop().?;
         if (frame.sequence_args) |items| self.allocator.free(items);
+        if (frame.tuple_args) |items| self.allocator.free(items);
+        if (frame.tuple_values) |items| self.allocator.free(items);
         if (frame.kind == .binding) {
             if (frame.child_env) |child| {
                 self.current_env = frame.parent_env;
@@ -4024,6 +4031,31 @@ const R1StepMachine = struct {
                 }
                 // Preserve the last child's result while removing the frame.
                 self.popFrame();
+                return self.state;
+            }
+
+            if (frame.kind == .tuple) {
+                const tuple_args = frame.tuple_args orelse unreachable;
+                const tuple_values = frame.tuple_values orelse unreachable;
+                tuple_values[frame.tuple_index] = completed_value;
+                frame.tuple_index += 1;
+                if (frame.tuple_index < tuple_args.len) {
+                    self.current = tuple_args[frame.tuple_index];
+                    self.result = null;
+                    return self.state;
+                }
+                const tuple_sym = self.store.sym("tuple") catch {
+                    self.failure = error.OutOfMemory;
+                    self.state = .failed;
+                    return self.state;
+                };
+                const tuple_value = self.store.apply(tuple_sym, tuple_values) catch {
+                    self.failure = error.OutOfMemory;
+                    self.state = .failed;
+                    return self.state;
+                };
+                self.popFrame();
+                self.result = tuple_value;
                 return self.state;
             }
 
@@ -4113,7 +4145,7 @@ const R1StepMachine = struct {
                         frame.values[1],
                         frame.cmp_op,
                     ),
-                    .conditional, .sequence, .binding => unreachable,
+                    .conditional, .sequence, .binding, .tuple => unreachable,
                 };
                 break :blk evaluated catch |err| {
                     self.failure = err;
@@ -4174,6 +4206,34 @@ const R1StepMachine = struct {
                     return self.state;
                 }
                 const name = self.store.interner.resolve(op_node.payload);
+
+                if (std.mem.eql(u8, name, "tuple")) {
+                    const tuple_args = try self.allocator.dupe(Id, children[1..]);
+                    if (tuple_args.len == 0) {
+                        self.allocator.free(tuple_args);
+                        const tuple_sym = self.store.sym("tuple") catch {
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        self.result = self.store.apply(tuple_sym, &.{}) catch {
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        return self.state;
+                    }
+                    errdefer self.allocator.free(tuple_args);
+                    const tuple_values = try self.allocator.alloc(Id, tuple_args.len);
+                    errdefer self.allocator.free(tuple_values);
+                    try self.frames.append(self.allocator, .{
+                        .kind = .tuple,
+                        .tuple_args = tuple_args,
+                        .tuple_values = tuple_values,
+                    });
+                    self.current = tuple_args[0];
+                    return self.state;
+                }
 
                 if (std.mem.eql(u8, name, "let")) {
                     if (children.len != 4) {
