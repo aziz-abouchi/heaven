@@ -89,3 +89,15 @@ l'induction opère.
 
 Non prioritaire : `simplify` et `rewrite` couvrent la majorité des
 cas d'usage.
+
+
+## Rectification au 2026-12-24
+
+Le schéma historique ci-dessus ne décrit pas entièrement le chemin exécuté.
+kernel_bridge.zig est un pont partiel et ses tests isolés ne prouvent pas
+que chaque énoncé source est lié au type soumis au noyau. verifyByInduction
+construisait un proof term fixe pour add_comm, indépendamment du théorème
+courant. Ce chemin a été fermé par défaut : il ne peut plus attribuer
+kernel_certified ni retourner une réussite certifiée. Voir
+_trust_base.md pour le périmètre, les axiomes admis et les conditions de
+réactivation.
