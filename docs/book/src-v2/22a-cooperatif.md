@@ -89,8 +89,9 @@ Trois primitives suffisent :
 - **`add_task body init_state`** — crée une tâche, retourne un
   `task_id` (entier).
 - **`schedule budget`** — lance le scheduler. Chaque tâche s'exécute
-  avec un budget de `budget` réductions. Quand le budget est épuisé,
-  la tâche est remise en queue.
+  avec un budget de `budget` réductions. Un `yield` explicite
+  sauvegarde son nouvel état et la remet en queue ; un budget épuisé
+  sans continuation reprenable annule la tâche.
 - **`yield new_state`** — dans le corps d'une tâche, cède la main
   avec un nouvel état.
 - **`task_state id`** — lit l'état courant d'une tâche.
@@ -138,7 +139,10 @@ dérivé du précédent. Le scheduler de Heaven suit cette intuition.
 
 ![Le yield comme cession](images/13-yield.svg)
 
-Voici un exemple plus intéressant : deux tâches qui alternent :
+Voici deux tâches qui cèdent explicitement la main. Le scheduler
+effectue un scan circulaire des tâches prêtes : après une sélection,
+le prochain scan commence après cette tâche. Avec la politique par
+défaut et des priorités égales, les tâches progressent en alternance.
 
     heaven> b1 s = (if (eq s 3) 99 (yield (s + 1)))
     ✓ clause enregistrée pour 'b1'
@@ -156,119 +160,84 @@ Voici un exemple plus intéressant : deux tâches qui alternent :
     heaven> main unit
     198
 
-Résultat : `99 + 99 = 198`. Les deux tâches ont progressé en
-alternance : `t1` un cran, `t2` un cran, `t1` un cran, etc. Chacune
-s'est arrêtée à son propre cas de base (3 pour `t1`, 5 pour `t2`).
+Résultat : `99 + 99 = 198`. Chaque `yield` réinscrit la tâche
+avec son nouvel état. La sélection circulaire évite qu'une tâche
+de même priorité monopolise la première position. Une priorité
+strictement supérieure reste prioritaire : la rotation garantit
+l'équité entre tâches de même rang, pas entre toutes les priorités.
 
-Le scheduler ne connaît rien du **sens** des tâches. Il ne sait pas
-que `b1` compte jusqu'à 3 et `b2` jusqu'à 5. Il applique une règle
-mécanique : *prendre la prochaine tâche prête, l'exécuter un moment,
-la remettre en queue*. La sémantique émerge de l'interaction — pas
-d'un contrôle central.
+Le scheduler ne connaît rien du **sens** des tâches. Il applique
+une règle de sélection et laisse chaque tâche exprimer sa progression
+par son état et ses `yield`.
 
-C'est exactement ce que le sociologue et économiste **Friedrich
-Hayek** (1899-1992) appelait l'**ordre spontané** : un système
-complexe peut émerger de règles locales simples, sans plan
-centralisé. Le scheduler est un tel ordre.
+## 5. Suspension coopérative et budget
 
-## 5. Le modèle redémarrable
+Le scheduler courant distingue deux événements :
 
-Un point technique important : le scheduler de Heaven V0 est
-**redémarrable**. Quand le budget d'une tâche est épuisé, la tâche
-n'est **pas** reprise exactement là où elle s'était arrêtée — elle
-repart de son dernier état cédé — `current_state`, qui vaut `init_state` tant qu'aucun `yield` n'a eu lieu — en rejouant les étapes déjà effectuées.
+- **`yield` explicite** : le moteur produit un `pending_capture`
+  de type `yield_task`. Le scheduler sauvegarde le nouvel état dans
+  `current_state` et remet la tâche en `.ready`. L'exécution reprend
+  au prochain appel du handler à partir de cet état.
+- **Budget épuisé sans continuation reprenable** : `evalWithBudget`
+  retourne une suspension sans `yield_task`. Le scheduler annule la
+  tâche (`.cancelled`) au lieu de rejouer `body_fn`.
 
-C'est une **limitation** du modèle — mais depuis A-3a (2026-10-14),
-une tâche suspendue par budget insuffisant n'est plus **perdue** :
-elle passe `.preempted` (distinct de `.blocked`, terminal) et sera
-reprise au prochain `schedule`. Le redémarrage est le mécanisme de
-reprise actuel.
-
-La reprise **exacte** (repartir au point précis de suspension)
-demanderait des **continuations délimitées** (D8), qui capturent la
-pile entière au moment de la suspension. A-2 a posé le hook de
-capture conditionnel dans `evaluate` ; A-3b utilisera ce hook pour
-la reprise exacte. Chantier de 2-3 sessions, documenté dans
-`docs/spec/_capture_eval.md`.
-
-Pourquoi c'est acceptable ? Parce que les tâches d'un calcul pur
-sont **déterministes** : rejouer les étapes donne le même résultat.
-Tant qu'on ne fait pas d'effets de bord (écrire un fichier, envoyer
-un message), le redémarrage est transparent.
-
-Cette distinction recoupe une question philosophique classique : la
-**persistance de l'identité**. Qu'est-ce qui fait qu'une tâche
-reprise est la même que la tâche suspendue ? Le philosophe Derek
-Parfit (1942-2024), dans *Reasons and Persons* (1984), soutient que
-l'identité personnelle n'est pas une substance mais une **continuité
-psychologique**. Un calcul qui reprend à partir du même état est
-**le même calcul** — même s'il est réexécuté.
+L'état `.preempted` est réservé à une future continuation réellement
+reprenable. Il n'est pas réinséré automatiquement dans la file.
+La reprise exacte nécessite une machine d'évaluation qui conserve le
+point de reprise, les valeurs déjà évaluées, l'environnement et la
+propriété des ressources. Voir
+`docs/spec/_preemptive_continuations_qtt.md` et
+`docs/spec/_r1_eval_machine.md`.
 
 ## 6. Ce qui reste fragile en V0
 
-Le scheduler coopératif est **livré**, mais minimal. Ce qui marche :
+Le scheduler coopératif est livré, mais minimal. Ce qui marche :
 
-- `add_task`, `schedule`, `yield`, `task_state` (4 magics).
-- Tâches sans `yield` (exécution directe).
-- Tâches avec `yield` multiple (état intermédiaire).
-- Tâches entrelacées (alternance coopérative).
+- `add_task`, `schedule`, `yield`, `task_state`.
+- Tâches qui terminent sans `yield`.
+- Tâches qui cèdent explicitement plusieurs fois leur état.
+- Rotation circulaire des tâches de même rang de priorité.
 
-Ce qui **ne marche pas encore** :
+Ce qui ne marche pas encore :
 
-- **Reprise exacte** — les tâches redémarrent au lieu de reprendre
-  (A-3a : `.preempted` retriable, mais redémarrage complet).
-  Acceptable pour du calcul pur, pas pour des effets.
-- **Priorités** — la structure `Policy` (`.priority`, `.edf`)
-  existe, mais n'est pas utilisée par `schedule`.
-- **Intégration avec les acteurs** — `spawn`/`tell`/`recv`
-  (chapitre 9) et le scheduler sont deux modèles qui coexistent
-  sans se parler.
-- **Préemption** — pas d'interruption automatique. Une tâche qui ne
-  cède jamais bloque tout. Contournement coopératif depuis 2026-10 :
-  `(@budget_left)` permet à une tâche de `yield` quand son budget
-  est épuisé (`tests/test_preemptive_coop.hvn` 4/4).
+- **Reprise exacte après interruption** : non implémentée. Un budget
+  épuisé sans continuation reprenable annule la tâche.
+- **Préemption avec progrès garanti** : non implémentée. L'interruption
+  aux safepoints ne suffit pas à reprendre la tâche.
+- **Politiques avancées** : les garanties temporelles et énergétiques
+  restent à construire.
+- **Intégration complète avec les acteurs** : `spawn`/`tell`/`recv`
+  et les tâches du scheduler ne forment pas encore un système unifié.
 
-Le modèle coopératif est un **choix philosophique** : on préfère la
-simplicité de raisonnement à la robustesse automatique. Une tâche mal
-écrite casse le système — mais on peut **prouver** qu'une tâche
-coopérative se termine. C'est un compromis entre confiance et
-contrôle.
+La coopération reste explicite : une tâche qui doit progresser par
+étapes doit utiliser `yield`. La rotation des tâches de même priorité
+améliore l'équité de sélection, mais ne prouve ni la terminaison d'un
+programme ni une borne de latence.
 
-Le sociologue allemand **Niklas Luhmann** (1927-1998) aurait reconnu
-ce modèle. Dans *Systèmes sociaux* (1984), il décrit les systèmes
-sociaux comme des ensembles d'opérations qui **se reproduisent**
-par elles-mêmes : chaque communication en engendre une autre, sans
-plan central. Le scheduler coopératif est un tel système — chaque
-`yield` produit la prochaine étape, sans qu'une intelligence centrale
-ne supervise.
-
-> **Sous le capot** — Le scheduler coopératif est un **tourniquet**.
+> **Sous le capot** — Le scheduler utilise des entrées de tâches,
+> pas des continuations générales.
 >
-> Implémentation simplifiée (`core/continuation.zig`, `_concurrency.md` C1) :
+> Chaque entrée contient notamment `body_fn`, `current_state`,
+> `pending_state`, une priorité et un état. `schedule` appelle le
+> handler avec `current_state` sous `evalWithBudget`.
 >
-> 1. Une **file** de tâches prêtes (FIFO).
-> 2. Chaque tâche a une **continuation** — une closure qui capture
->    l'état courant (`let`, variables liées, position dans le code).
-> 3. Le scheduler `pop` la première, exécute jusqu'au prochain `yield`
->    (ou terminaison), capture la continuation, `push` en queue.
+> - Sur `yield_task`, le scheduler consomme la capture, met à jour
+>   `current_state` et remet la tâche en `.ready`.
+> - Sur terminaison, il marque la tâche `.finished`.
+> - Sur épuisement du budget sans continuation reprenable, il marque
+>   la tâche `.cancelled`.
 >
-> **Ce que ça implique** :
-> - **Pas de stack partagée** entre tâches. Chaque continuation est
->   une closure indépendante, avec son propre environnement capturé.
-> - **Pas de préemption** : si une tâche n'appelle pas `yield`, elle
->   n'est jamais interrompue. (C'est le contrat du coopératif.)
-> - **Déterminisme** : l'ordre d'exécution est exactement l'ordre
->   d'insertion dans la file, `yield` par `yield`. Deux exécutions
->   du même programme donnent le même entrelacement.
+> `Scheduler.next` effectue un scan circulaire et applique la politique
+> configurée. Avec des priorités égales, le curseur évite qu'une tâche
+> soit toujours sélectionnée en premier. Cela ne capture pas la pile
+> native, les variables locales arbitraires ou les effets en cours.
 >
-> **Ce qui n'existe pas en V0** :
-> - Priorités (toutes les tâches sont égales).
-> - Préemption par timer (voir 21b).
-> - Multi-cœur (voir 21c, roadmap).
+> **Ce qui n'existe pas encore** :
+> - Continuation générale reprenable après interruption.
+> - Garanties de latence et scheduler préemptif complet.
+> - Politiques énergétiques opérationnelles et multi-cœur.
 >
-> Le scheduler fait ~80 lignes dans `continuation.zig` — c'est
-> minuscule. La puissance vient de la **discipline**, pas du code.
-
 ## Ce qu'on a appris
 
 - **Concurrence** ≠ **parallélisme** (Rob Pike, 2012). La première
@@ -277,18 +246,18 @@ ne supervise.
   la main explicitement (`yield`).
 - Quatre magics suffisent : `add_task`, `schedule`, `yield`,
   `task_state`.
-- Le modèle est **redémarrable** : les tâches repartent de leur dernier
-  `yield` (ou de `init_state` si aucun yield n'a eu lieu) après un budget épuisé.
+- Un `yield` explicite sauvegarde un nouvel état ; un budget épuisé
+  sans continuation reprenable annule la tâche.
 - Le **calcul par étapes** (Kleene, 1936) est un état, pas un bloc.
 - L'**ordre spontané** (Hayek) émerge de règles locales.
 - La **continuité psychologique** (Parfit, 1984) éclaire la reprise
   d'une tâche.
 - Les **systèmes autopoïétiques** (Luhmann, 1984) se reproduisent
   par leurs propres opérations.
-- En V0 : pas de reprise exacte, pas de priorité, pas de
-  préemption. Chantiers documentés.
-- A-3a : les tâches préemptées par budget sont **retriables**
-  (`.preempted`), plus perdues. Redémarrage, pas reprise exacte.
+- En V0 : pas de reprise exacte ni de préemption avec reprise ;
+  la sélection par priorité est présente, mais les politiques avancées restent à faire.
+- `.preempted` est réservé à une future continuation reprenable ;
+  le scheduler courant n'effectue pas d'abort-relaunch.
 
 Wittgenstein aurait vu dans la tâche coopérative une illustration
 de son « jeu de langage » : chaque tâche joue son jeu, en respectant
