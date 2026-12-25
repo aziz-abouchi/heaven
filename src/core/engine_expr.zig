@@ -451,6 +451,9 @@ pub const Engine = struct {
     allocator: std.mem.Allocator,
     store: *Store,
     env: *Env,
+    /// Dernier snapshot JSON du véritable E-Graph produit par le CAS.
+    /// Id dans le Store pour être lu par @egraph_snapshot sans recopier le graphe.
+    last_egraph_snapshot: ?Id = null,
     fns: std.StringHashMapUnmanaged(FunctionDef) = .{},
     macros: std.AutoHashMapUnmanaged(expr.Sym, struct {
         params_span: expr.Span,
@@ -3386,14 +3389,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
-        // @egraph_snapshot cap -> String (JSON)
+        // @egraph_snapshot cap -> dernier snapshot JSON du vrai CAS E-Graph.
         if (args_snap.len != 1) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
-        
-        // TODO: Connecter au vrai engine.egraph quand le champ sera ajouté à Engine
-        const json = "{\"classes\":[{\"id\":0,\"nodes\":[1]}],\"nodes\":[{\"id\":1,\"tag\":\"sym\",\"name\":\"heaven_in_heaven\"}],\"merges\":[]}";
-        const sym = try store.interner.intern(json);
-        return try store.lit(.{ .str = sym });
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_id: u32 = @intCast(store.lits.items[cap_node.aux].int);
+        try checkCap(engine, cap_id, .egraph_snapshot, "");
+
+        return engine.last_egraph_snapshot orelse error.NotSupported;
     }
 
 
