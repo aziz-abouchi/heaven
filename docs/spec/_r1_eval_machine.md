@@ -1,7 +1,7 @@
 # R1 — Machine d'évaluation explicite
 
 **Date** : 2026-12-25  
-**Statut** : décision d'architecture ; migration du moteur non commencée.  
+**Statut** : prototype R1.1 intégré au module de l'évaluateur ; R1.2 partiel (comparaisons et conditionnelles) ; migration du chemin principal non commencée.  
 **Portée** : remplacer progressivement les activations récursives Zig de `Engine.evaluate` par un état d'exécution possédé, suspendable et reprenable.
 
 Ce document complète `_runtime_execution_audit.md`. Il remplace les anciennes hypothèses de reprise par simple capture de pile décrites dans `_capture_eval.md` et `_a3b_resume_strategy.md`.
@@ -206,10 +206,10 @@ Six tests sont présents dans le même module :
 - la division conserve la sémantique de `evalBinary` ;
 - l'état reste attaché à la durée de vie du `Store` ;
 - le compteur de feuilles est une instrumentation interne au prototype : il prouve l'absence de rejeu de feuilles dans ce parcours arithmétique pur, pas l'absence de rejeu d'un effet externe ;
-- la conditionnelle n'accepte encore qu'une condition déjà représentable dans le sous-ensemble supporté ; les comparaisons, appels et variables ne sont pas migrés ;
+- les comparaisons pures sont prises en charge dans les conditions (R1.2 partiel), mais les appels, variables, gardes, effets et constructeurs généraux ne sont pas encore migrés ;
 - ni préemption automatique, ni scheduler, ni capture de continuation utilisateur ne sont branchés.
 
-Le prototype doit passer la CI Zig avant toute extension ou intégration au chemin principal.
+Le prototype doit rester séparé de `Engine.eval` tant que le sous-ensemble n'est pas étendu et que les tests différentiels ne couvrent pas les nouvelles formes. La CI verte du commit qui l'introduit valide le prototype, pas son intégration au chemin principal.
 
 
 ## 5.3 — Comparaisons pures dans les conditions (R1.2 partiel)
