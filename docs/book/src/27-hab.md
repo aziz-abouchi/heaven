@@ -173,8 +173,8 @@ toutes le même niveau de maturité :
 
 - **IDE** : `/hab/ide` compose éditeur, REPL WASM, console Debug et Observatory ;
   intégration LSP, diagnostics structurés et composition sans iframes restent à faire.
-- **E-Graph** : le REPL WASM arme la capture one-shot à l'abonnement de
-  l'Observatory, la réarme après chaque lecture et diffuse le dernier snapshot via
+- **E-Graph** : le REPL WASM arme la capture à l'abonnement puis appelle `@egraph_arm`
+  avant chaque commande ; `@egraph_snapshot` est en lecture seule ; il diffuse le dernier snapshot via
   `BroadcastChannel('heaven-egraph')`. `/api/egraph` reste le fallback natif.
   Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
   borne chaque snapshot après sérialisation, pas le buffer temporaire ;
