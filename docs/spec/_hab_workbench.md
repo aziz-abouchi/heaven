@@ -144,14 +144,14 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Critère : aucune vue ne dépend d'un layout Zig interne ou d'un BroadcastChannel ad hoc.
 
 ### H3 — E-Graph Studio
-- [première intégration] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet au panneau qui affiche les cardinalités.
-- Ajouter le renderer interactif du graphe, la sélection de classes, la provenance des règles/preuves, les révisions et les différences temporelles.
-- Visualiser classes, nœuds, unions, règles et évolution de saturation.
-- Sélection d'une classe → inspection des expressions et provenance.
+- [première vue interactive] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet à l'Observatory.
+- Le panneau rend un graphe biparti réel classes ↔ nœuds membres ; filtre par identifiant/tag/symbole, sélection d'une classe, liste des membres et des preuves de fusion dont les extrémités appartiennent à cette classe.
+- Le rendu est borné à 60 classes et 120 nœuds membres visibles ; il n'invente aucune arête d'opérande absente du snapshot.
+- Restent à faire : relations d'opérandes, noms des règles et provenance formelle, révisions/temps, comparaison temporelle et interaction complète avec l'extracteur.
 - Critère : le graphe affiché correspond à une révision réelle, avec gestion des snapshots obsolètes.
 
 ### H4 — Runtime Observatory
-- [partiel] Les cardinalités E-Graph sont affichées depuis une API réelle ; les événements de preuve sont locaux au navigateur.
+- [partiel] L'Observatory affiche les cardinalités et une vue de membership classes/nœuds issue du snapshot réel ; les événements de preuve restent locaux au navigateur.
 - Ajouter le `HostSnapshot` Linux, puis les snapshots processus et acteurs.
 - Distinguer host/process/actor/task/node dans le modèle.
 - Visualiser les nœuds, processus, mailboxes, tâches, ressources et événements de supervision.
