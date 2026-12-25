@@ -58,9 +58,11 @@ Deux résolutions, dans cet ordre :
 2. Sinon fallback `engine.evalFunction` — fonctions définies par
    équations qui ne sont pas compilées dans le sous-ensemble MIR.
    Le précompilateur accepte notamment les clauses multiples de même
-   arité et les clauses uniques gardées, si leurs motifs passent
-   `multiClauseEligible`. `desugarClauses` abaisse alors motifs, champs,
-   gardes et corps en conservant l'ordre des clauses. Les formes non
+   arité et les clauses uniques gardées avec paramètres. `needsDesugar`
+   envoie ces dernières dans `desugarClauses`, qui abaisse motifs, champs,
+   gardes et corps en conservant l'ordre des clauses. Les gardes sur une
+   clause unique sans paramètre restent exclues du parcours atteignable,
+   car le chemin zéro-argument ne doit pas ignorer leur condition. Les formes non
    éligibles restent hors de `fn_defs` ; un backend doit les rejeter
    explicitement (`error.UnsupportedCall`), jamais effectuer de repli
    silencieux.
@@ -81,8 +83,9 @@ les clauses à zéro argument hors du chemin dédié restent hors de ce support.
 Le désucrage utilise actuellement une chaîne de conditions Core ordonnées ;
 un arbre de décision partagé reste un chantier d'optimisation distinct.
 
-La fixture `tests/diff/82-single-guard.hvn` couvre la précompilation d'une
-fonction à clause unique gardée ; son résultat CI reste à confirmer.
+Les fixtures `tests/diff/82-single-guard.hvn` et
+`tests/diff/83-single-guard-multi-param.hvn` couvrent les clauses uniques
+gardées avec un et plusieurs paramètres.
 
 ## 6bis. Closures échappantes : `fn_ref` / `call_indirect` (C1, 2026-12-08)
 
