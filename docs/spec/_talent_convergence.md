@@ -250,4 +250,12 @@ Une première tranche K1/K2 minimale existe désormais dans le code :
 - `src/core/capabilities.zig` expose des descripteurs statiques des capacités existantes. Il ne contient pas encore de dispatch ni d'adaptateur exécutable.
 - Les tests de contrat sont inclus depuis `src/tests.zig`.
 
-Cette tranche ne réalise donc pas encore le routage Agent → CAS. Le prochain consommateur doit être déterministe et sans LLM : intention structurée de simplification, validation, invocation du CAS existant, résultat avec provenance. Le pont Turtle/Knowledge viendra ensuite, car il doit préserver les statuts et sources des assertions.
+Le premier consommateur Agent → CAS est maintenant câblé dans `evalAsk` :
+
+1. `Agent.interpret` tente un parseur déterministe limité aux demandes explicites de simplification en français/anglais ;
+2. le parseur produit une intention typée et un artefact `proposed/heuristic` ;
+3. le routeur consulte le descripteur `cas.simplify.v1` ;
+4. la commande appelle `Commands.simplify`, donc le CAS existant, sans LLM ;
+5. les demandes non reconnues conservent le chemin de suggestion existant.
+
+Un test d'intégration `ask Peux-tu simplifier x + 0 ?` a été ajouté à `commands_full_test.zig`. La grammaire est volontairement étroite : elle ne prétend pas comprendre le langage naturel général. Le niveau de maturité ne sera relevé qu'après validation CI. Le pont Turtle/Knowledge reste la prochaine intégration, avec préservation des sources et statuts d'assertions.
