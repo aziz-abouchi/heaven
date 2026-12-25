@@ -262,6 +262,7 @@ pub const KernelError = error{
     UniverseLimitExceeded,
     ReductionDepthExceeded,
     ReductionFuelExceeded,
+    InvalidShift,
     TermPoolLimitExceeded,
     SymbolTableLimitExceeded,
     InvalidSymbolName,
@@ -469,8 +470,9 @@ fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
         .var_ => {
             const idx = @as(u32, @intCast(t.payload));
             if (idx >= cutoff) {
-                const new_idx = @as(u32, @intCast(@as(i64, @intCast(idx)) + delta));
-                return pool.mkVar(new_idx);
+                const shifted = @as(i64, @intCast(idx)) + delta;
+                if (shifted < 0 or shifted > MAX_TERM_DEPTH) return error.InvalidShift;
+                return pool.mkVar(@intCast(shifted));
             }
             return expr;
         },
@@ -2369,6 +2371,13 @@ test "equality over Nat has type Type0" {
     const expected = try pool.mkType(0);
     try std.testing.expect(try convertible(pool, eq_type, expected));
     try checkIsType(pool, &ctx, eq);
+}
+
+test "shift rejects negative De Bruijn indices without trapping" {
+    const pool = try TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    const variable = try pool.mkVar(0);
+    try std.testing.expectError(error.InvalidShift, shift(pool, variable, 0, -1));
 }
 
 test "reduction evaluator fails closed when shared fuel is exhausted" {
