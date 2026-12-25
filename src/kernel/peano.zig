@@ -619,15 +619,14 @@ fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
             const rhs_type = try infer(pool, ctx, rhs);
             if (!try convertible(pool, lhs_type, rhs_type)) return KernelError.TypeMismatch;
 
-            // Eq A x y lives in the same universe as A. Infer the sort of A
-            // instead of hard-coding Type(0) or restricting equality to Nat.
+            // Eq A x y inhabits the sort of A. If A : Type(i), then
+            // Eq A x y : Type(i). Here lhs_type is A, and lhs_sort is
+            // infer(A) = Type(i). Returning lhs_type would return A itself
+            // (for Nat, the Nat constant), not a universe.
             const lhs_sort = try infer(pool, ctx, lhs_type);
             const lhs_sort_nf = eval(pool, lhs_sort) catch return KernelError.NotAType;
             if (pool.get(lhs_sort_nf).tag != .type_) return KernelError.NotAType;
-            // Eq A x y : A's universe. `lhs_type` is Type(i), while
-            // `lhs_sort` is Type(i+1); returning the latter is an off-by-one
-            // universe error that makes every Nat equality ill-typed.
-            return lhs_type;
+            return lhs_sort;
         },
 
         .refl => {
@@ -2292,4 +2291,20 @@ test "verify rejects excessive De Bruijn indices" {
     const bad_var = try pool.mkVar(std.math.maxInt(u32));
     const nat_ref = try pool.mkRef("Nat");
     try std.testing.expect(!(try verify(&pool, bad_var, nat_ref)));
+}
+
+test "equality over Nat has type Type0" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    var ctx = Context.init(std.testing.allocator);
+    defer ctx.deinit();
+
+    const nat_ref = try pool.mkRef("Nat");
+    const zero = try pool.mkZero();
+    const eq = try pool.mkEq(zero, zero);
+    const eq_type = try infer(&pool, &ctx, eq);
+    const expected = try pool.mkType(0);
+    try std.testing.expect(try convertible(&pool, eq_type, expected));
+    try checkIsType(&pool, &ctx, eq);
 }
