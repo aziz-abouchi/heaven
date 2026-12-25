@@ -181,6 +181,56 @@ test "precompileUserFns — motif constructeur present dans fn_defs" {
     try std.testing.expect(mf.fn_defs.contains(key_sym));
 }
 
+test "precompileUserFns — profondeur des motifs bornee pendant l'analyse" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    // Constructeur unaire de test. Chaque couche ajoute exactement un niveau
+    // de constructeur au motif.
+    const ctor_sym = try store.interner.intern("Deep");
+    const ctor_name = store.interner.resolve(ctor_sym);
+    const ctor_def = engine_expr.FunctionDef{
+        .clauses = undefined,
+        .num_clauses = 0,
+        .ctor_arity = 1,
+        .ctor_tag = 0,
+    };
+    try engine.fns.put(alloc, ctor_name, ctor_def);
+
+    const ctor = try store.sym("Deep");
+    const leaf = try store.sym("x");
+
+    var accepted = leaf;
+    for (0..8) |_| accepted = try store.apply(ctor, &.{accepted});
+    var accepted_def = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
+    try accepted_def.addClause(&.{accepted}, try store.int(8), null);
+    const accepted_sym = try store.interner.intern("f_depth_eight");
+    try engine.fns.put(alloc, store.interner.resolve(accepted_sym), accepted_def);
+
+    // Une profondeur hostile doit être rejetée par le sous-ensemble MIR sans
+    // parcourir récursivement les milliers de nœuds du motif.
+    var too_deep = leaf;
+    for (0..4096) |_| too_deep = try store.apply(ctor, &.{too_deep});
+    var rejected_def = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
+    try rejected_def.addClause(&.{too_deep}, try store.int(9), null);
+    const rejected_sym = try store.interner.intern("f_depth_hostile");
+    try engine.fns.put(alloc, store.interner.resolve(rejected_sym), rejected_def);
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    mf.engine = &engine;
+    try mf.precompileUserFns();
+
+    try std.testing.expect(mf.fn_defs.contains(accepted_sym));
+    try std.testing.expect(!mf.fn_defs.contains(rejected_sym));
+}
+
+
 test "precompileUserFns — multi-clause avec garde compilee (gardes + motifs combines)" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
