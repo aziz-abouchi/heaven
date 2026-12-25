@@ -7,7 +7,6 @@ const triple = @import("triple");
 /// rester vivant tant que le Triple converti est utilisé.
 pub const ConvertError = error{
     BlankNodeScopeNotRepresentable,
-    CustomDatatypeNotPreserved,
     LiteralAsPredicate,
 };
 
@@ -19,7 +18,11 @@ fn convertTerm(term: turtle.Term, position: enum { subject, predicate, object })
         .blank_node => error.BlankNodeScopeNotRepresentable,
         .literal => |lit| blk: {
             if (position != .object) return error.LiteralAsPredicate;
-            const datatype: ?[]const u8 = switch (lit.datatype) {
+            const datatype: ?[]const u8 = if (lit.lang != null)
+                "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
+            else if (lit.datatype_iri) |iri|
+                iri
+            else switch (lit.datatype) {
                 .string => XSD ++ "string",
                 .integer => XSD ++ "integer",
                 .decimal => XSD ++ "decimal",
@@ -76,11 +79,33 @@ test "blank node conversion is rejected rather than losing document scope" {
     try std.testing.expectError(error.BlankNodeScopeNotRepresentable, convert(source));
 }
 
-test "custom datatype conversion is rejected when parser has discarded its IRI" {
+test "custom datatype IRI is preserved by conversion" {
     const source = turtle.Triple{
         .subject = .{ .iri = "https://example.test/alice" },
         .predicate = .{ .iri = "https://example.test/age" },
-        .object = .{ .literal = .{ .value = "42", .datatype = .custom } },
+        .object = .{ .literal = .{
+            .value = "42",
+            .datatype = .custom,
+            .datatype_iri = "https://example.test/types/age",
+        } },
     };
-    try std.testing.expectError(error.CustomDatatypeNotPreserved, convert(source));
+    const converted = try convert(source);
+    try std.testing.expect(converted.object.eql(.{ .literal = .{
+        .lexical = "42",
+        .datatype = "https://example.test/types/age",
+    } }));
+}
+
+test "language literal maps to rdf langString" {
+    const source = turtle.Triple{
+        .subject = .{ .iri = "https://example.test/alice" },
+        .predicate = .{ .iri = "https://example.test/name" },
+        .object = .{ .literal = .{ .value = "Alice", .datatype = .string, .lang = "fr" } },
+    };
+    const converted = try convert(source);
+    try std.testing.expect(converted.object.eql(.{ .literal = .{
+        .lexical = "Alice",
+        .datatype = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString",
+        .language = "fr",
+    } }));
 }
