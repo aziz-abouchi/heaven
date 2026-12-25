@@ -487,7 +487,7 @@ test "wat — every MIR allocation goes through the checked region allocator" {
     try mf.blocks.items[entry].instrs.append(alloc, .{
         .alloc = .{ .dest = empty, .size = 0 },
     });
-    mf.blocks.items[entry].terminator = .{ .ret = ptr };
+    mf.blocks.items[entry].terminator = .{ .ret = empty };
 
     const out = try wat.emitWat(alloc, &mf);
     defer alloc.free(out);
@@ -503,5 +503,5 @@ test "wat — every MIR allocation goes through the checked region allocator" {
 
     // The WAT parser/runtime validates the emitted instruction sequence.
     const value = try runWasmtime(alloc, out);
-    try std.testing.expectEqual(@as(i64, 4096), value);
+    try std.testing.expectEqual(@as(i64, 74096), value);
 }
