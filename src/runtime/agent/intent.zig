@@ -80,7 +80,10 @@ fn isWordByte(byte: u8) bool {
 fn trimExpression(raw: []const u8) []const u8 {
     var value = std.mem.trim(u8, raw, " \t\r\n:=,");
     while (value.len > 0 and (value[value.len - 1] == '?' or value[value.len - 1] == '!' or value[value.len - 1] == '.')) {
-        value = std.mem.trimEnd(u8, value[0 .. value.len - 1], " \t\r\n");
+        value = value[0 .. value.len - 1];
+        while (value.len > 0 and (value[value.len - 1] == ' ' or value[value.len - 1] == '\t' or value[value.len - 1] == '\r' or value[value.len - 1] == '\n')) {
+            value = value[0 .. value.len - 1];
+        }
     }
     return value;
 }
