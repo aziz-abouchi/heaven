@@ -3901,6 +3901,426 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
     });
 }
 
+
+/// Machine de transitions expérimentale pour les applications arithmétiques pures.
+///
+/// Le pilote appelle step() avec son propre quantum. L'état (frame stack,
+/// enfant courant et résultat en attente) survit entre les appels. Cette
+/// machine n'appelle jamais evaluate(): une expression hors sous-ensemble
+/// est signalée comme unsupported, sans fallback récursif ni effet caché.
+const R1StepState = enum { running, completed, unsupported, failed };
+
+const R1StepFrame = struct {
+    kind: enum { binary, comparison, conditional },
+    phase: enum { arguments, condition, branch } = .arguments,
+    op: BinOp = .add,
+    cmp_op: CmpOp = .eq,
+    // Binary frames use args[0..2]; conditional frames use
+    // args[0] as condition and args[1..3] as branches.
+    args: [3]Id = undefined,
+    values: [2]Id = undefined,
+    next: u2 = 0,
+};
+
+const R1StepMachine = struct {
+    allocator: std.mem.Allocator,
+    store: *Store,
+    frames: std.ArrayListUnmanaged(R1StepFrame) = .{},
+    current: Id,
+    result: ?Id = null,
+    state: R1StepState = .running,
+    failure: ?EvalError = null,
+    // Instrumentation du prototype privé : compte les feuilles réellement
+    // consommées afin que les tests détectent un rejeu après suspension.
+    leaf_evaluations: usize = 0,
+
+    fn init(allocator: std.mem.Allocator, store: *Store, root: Id) R1StepMachine {
+        return .{ .allocator = allocator, .store = store, .current = root };
+    }
+
+    fn deinit(self: *R1StepMachine) void {
+        self.frames.deinit(self.allocator);
+        self.* = undefined;
+    }
+
+    /// Effectue au plus une transition de contrôle. L'appelant peut suspendre
+    /// entre deux appels sans perdre les valeurs déjà calculées.
+    fn step(self: *R1StepMachine) EvalError!R1StepState {
+        if (self.state != .running) return self.state;
+
+        if (self.result) |completed_value| {
+            if (self.frames.items.len == 0) {
+                self.state = .completed;
+                return self.state;
+            }
+
+            const top_index = self.frames.items.len - 1;
+            const frame = &self.frames.items[top_index];
+
+            if (frame.kind == .conditional) {
+                switch (frame.phase) {
+                    .condition => {
+                        const condition_node = self.store.get(completed_value);
+                        if (condition_node.tag != .lit or
+                            self.store.lits.items[condition_node.aux] != .boolean)
+                        {
+                            self.failure = error.TypeError;
+                            self.state = .failed;
+                            return self.state;
+                        }
+                        const condition = self.store.lits.items[condition_node.aux].boolean;
+                        frame.phase = .branch;
+                        self.current = frame.args[if (condition) 1 else 2];
+                        self.result = null;
+                        return self.state;
+                    },
+                    .branch => {
+                        _ = self.frames.pop();
+                        return self.state;
+                    },
+                    .arguments => unreachable,
+                }
+            }
+
+            frame.values[frame.next] = completed_value;
+            frame.next += 1;
+            self.result = null;
+
+            if (frame.next < 2) {
+                self.current = frame.args[frame.next];
+                return self.state;
+            }
+
+            const combined = blk: {
+                const evaluated = switch (frame.kind) {
+                    .binary => evalBinary(
+                        self.store,
+                        frame.values[0],
+                        frame.values[1],
+                        frame.op,
+                    ),
+                    .comparison => evalCmp(
+                        self.store,
+                        frame.values[0],
+                        frame.values[1],
+                        frame.cmp_op,
+                    ),
+                    .conditional => unreachable,
+                };
+                break :blk evaluated catch |err| {
+                    self.failure = err;
+                    self.state = .failed;
+                    return self.state;
+                };
+            };
+            _ = self.frames.pop();
+            self.result = combined;
+            return self.state;
+        }
+
+        const node = self.store.get(self.current);
+        switch (node.tag) {
+            .lit => {
+                self.leaf_evaluations += 1;
+                self.result = self.current;
+                return self.state;
+            },
+            .apply => {
+                const children = self.store.spanSliceConst(node.span_a);
+                const op_node = self.store.get(node.payload);
+                if (op_node.tag != .sym) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+                const name = self.store.interner.resolve(op_node.payload);
+
+                if (std.mem.eql(u8, name, "if")) {
+                    if (children.len != 4) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    try self.frames.append(self.allocator, .{
+                        .kind = .conditional,
+                        .phase = .condition,
+                        .args = .{ children[1], children[2], children[3] },
+                    });
+                    self.current = children[1];
+                    return self.state;
+                }
+
+                if (children.len != 3) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+                const op: ?BinOp = if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "add"))
+                    .add
+                else if (std.mem.eql(u8, name, "-") or std.mem.eql(u8, name, "sub"))
+                    .sub
+                else if (std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "mul"))
+                    .mul
+                else if (std.mem.eql(u8, name, "/") or std.mem.eql(u8, name, "div"))
+                    .div
+                else
+                    null;
+
+                if (op) |binary_op| {
+                    try self.frames.append(self.allocator, .{
+                        .kind = .binary,
+                        .op = binary_op,
+                        .args = .{ children[1], children[2], undefined },
+                    });
+                } else {
+                    const cmp_op: ?CmpOp = if (std.mem.eql(u8, name, "=") or std.mem.eql(u8, name, "eq"))
+                        .eq
+                    else if (std.mem.eql(u8, name, "!=") or std.mem.eql(u8, name, "neq"))
+                        .neq
+                    else if (std.mem.eql(u8, name, "<") or std.mem.eql(u8, name, "lt"))
+                        .lt
+                    else if (std.mem.eql(u8, name, ">") or std.mem.eql(u8, name, "gt"))
+                        .gt
+                    else if (std.mem.eql(u8, name, "<=") or std.mem.eql(u8, name, "le"))
+                        .le
+                    else if (std.mem.eql(u8, name, ">=") or std.mem.eql(u8, name, "ge"))
+                        .ge
+                    else
+                        null;
+                    const comparison = cmp_op orelse {
+                        self.state = .unsupported;
+                        return self.state;
+                    };
+                    try self.frames.append(self.allocator, .{
+                        .kind = .comparison,
+                        .cmp_op = comparison,
+                        .args = .{ children[1], children[2], undefined },
+                    });
+                }
+                self.current = children[1];
+                return self.state;
+            },
+            else => {
+                self.state = .unsupported;
+                return self.state;
+            },
+        }
+    }
+
+    fn value(self: *const R1StepMachine) ?Id {
+        if (self.state != .completed) return null;
+        return self.result;
+    }
+
+    fn failureReason(self: *const R1StepMachine) ?EvalError {
+        if (self.state != .failed) return null;
+        return self.failure;
+    }
+};
+
+test "arithmetic step machine pauses and resumes nested applications" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const plus = try store.sym("+");
+
+    const inner_args = [_]Id{ two, three };
+    const inner = try store.apply(plus, &inner_args);
+    const outer_args = [_]Id{ one, inner };
+    const root = try store.apply(plus, &outer_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    // La première transition empile l'application, la deuxième évalue
+    // son premier littéral, la troisième transfère ce résultat dans la frame
+    // parente et avance sur le second argument. On suspend à cette frontière.
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(@as(Id, one), machine.frames.items[0].values[0]);
+    try std.testing.expectEqual(@as(u2, 1), machine.frames.items[0].next);
+    try std.testing.expect(machine.result == null);
+    try std.testing.expectEqual(@as(usize, 1), machine.leaf_evaluations);
+
+    // Reprise sur la même machine : le premier argument n'est pas réévalué.
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    // Trois feuilles distinctes ont été consommées : 1, 2 et 3.
+    // Un rejeu du premier argument ferait passer ce compteur à 4.
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+
+    const result_id = machine.value().?;
+    const result_node = store.get(result_id);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 6), store.lits.items[result_node.aux].int);
+}
+
+test "R1 step machine evaluates only the selected conditional branch" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const condition = try store.boolean(false);
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const plus = try store.sym("+");
+    const if_sym = try store.sym("if");
+    const spawn = try store.sym("@spawn");
+
+    const unselected_args = [_]Id{ one, two };
+    const unselected = try store.apply(spawn, &unselected_args);
+    const selected_args = [_]Id{ one, two };
+    const selected = try store.apply(plus, &selected_args);
+    const if_args = [_]Id{ condition, unselected, selected };
+    const root = try store.apply(if_sym, &if_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+
+    const result_id = machine.value().?;
+    const result_node = store.get(result_id);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 3), store.lits.items[result_node.aux].int);
+}
+
+test "R1 comparison frames can drive a conditional without evaluating the other branch" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const seven = try store.int(7);
+    const less = try store.sym("<");
+    const if_sym = try store.sym("if");
+    const spawn = try store.sym("@spawn");
+
+    const comparison_args = [_]Id{ one, two };
+    const condition = try store.apply(less, &comparison_args);
+    const unselected_args = [_]Id{ one, two };
+    const unselected = try store.apply(spawn, &unselected_args);
+    const if_args = [_]Id{ condition, seven, unselected };
+    const root = try store.apply(if_sym, &if_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 7), store.lits.items[result_node.aux].int);
+}
+
+test "arithmetic step machine agrees with the reference evaluator" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const plus = try store.sym("+");
+
+    const inner_args = [_]Id{ two, three };
+    const inner = try store.apply(plus, &inner_args);
+    const outer_args = [_]Id{ one, inner };
+    const root = try store.apply(plus, &outer_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 64) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+
+    const machine_id = machine.value().?;
+    const reference_id = try engine.eval(root);
+    const machine_node = store.get(machine_id);
+    const reference_node = store.get(reference_id);
+    try std.testing.expectEqual(.lit, machine_node.tag);
+    try std.testing.expectEqual(.lit, reference_node.tag);
+    try std.testing.expectEqualDeep(
+        store.lits.items[machine_node.aux],
+        store.lits.items[reference_node.aux],
+    );
+}
+
+test "arithmetic step machine failure is terminal and preserves the error" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const zero = try store.int(0);
+    const div = try store.sym("/");
+    const args = [_]Id{ one, zero };
+    const root = try store.apply(div, &args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // push frame
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // evaluate 1
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // store 1
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // evaluate 0
+    try std.testing.expectEqual(R1StepState.failed, try machine.step()); // division fails
+
+    try std.testing.expectEqual(@as(?EvalError, error.DivisionByzero), machine.failureReason());
+    try std.testing.expect(machine.value() == null);
+
+    // Repeated polling after failure is idempotent and cannot index values[2].
+    try std.testing.expectEqual(R1StepState.failed, try machine.step());
+    try std.testing.expectEqual(@as(?EvalError, error.DivisionByzero), machine.failureReason());
+    try std.testing.expectEqual(@as(usize, 1), machine.frames.items.len);
+    try std.testing.expectEqual(@as(u2, 2), machine.frames.items[0].next);
+}
+
+test "arithmetic step machine rejects non arithmetic applications without fallback" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const effect = try store.sym("@spawn");
+    const args = [_]Id{ one, two };
+    const root = try store.apply(effect, &args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    try std.testing.expectEqual(R1StepState.unsupported, try machine.step());
+    try std.testing.expect(machine.value() == null);
+}
+
 fn evalUnary(store: *Store, a: Id, op: enum { not }) EvalError!Id {
     _ = op;
     const na = store.get(a);

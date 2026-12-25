@@ -176,3 +176,46 @@ Cette première tranche n'est pas encore une continuation universelle. Elle sert
 - Une séparation entre opération pure et opération à effets, avec point de commit explicite pour chaque effet.
 - Une politique explicite de fallback : une évaluation non prise en charge recommence uniquement avant le premier effet observable ; après un effet, le fallback est interdit.
 
+## 5.2 — Premier prototype exécutable R1.1
+
+Branche de travail : `r1/arithmetic-step-machine`.
+
+Le prototype `R1StepMachine` dans `src/core/engine_expr.zig` matérialise le contrat de petits pas sur un sous-ensemble volontairement restreint :
+
+- littéraux ;
+- applications binaires imbriquées des opérateurs `+`, `-`, `*`, `/` (et leurs noms Core `add/sub/mul/div`) ;
+- conditionnelles `if` encodées comme `apply(sym("if"), [condition, then, else])`, avec condition booléenne ;
+- évaluation stricte de gauche à droite pour les arguments arithmétiques ; seule la branche sélectionnée d'un `if` est évaluée ;
+- pile de frames possédées, chaque frame stockant les deux `Id`, les valeurs calculées et l'indice du prochain argument ;
+- aucun appel à `evaluate()` depuis la machine ;
+- états terminaux explicites `completed`, `unsupported` ou `failed` ; une erreur de `evalBinary` est mémorisée et toute reprise ultérieure retourne `failed` sans retenter le calcul.
+
+Le pilote contrôle le quantum en appelant `step()` autant de fois qu'autorisé, puis conserve la machine pour la reprise. La valeur d'un argument déjà terminé reste dans la frame parente ; la reprise passe au prochain argument au lieu de recommencer l'expression.
+
+Six tests sont présents dans le même module :
+1. suspension volontaire après l'évaluation du premier littéral d'une expression arithmétique imbriquée, puis reprise jusqu'au résultat 6 ;
+2. rejet explicite d'une application non arithmétique, sans fallback vers l'évaluateur récursif ;
+3. comparaison différentielle entre la machine et `Engine.eval` sur une expression imbriquée ;
+4. échec terminal sur division par zéro, conservation de l'erreur et appels répétés à `step()` sans nouvelle transition ;
+5. comptage des feuilles consommées : le compteur vaut 1 au point de suspension puis 3 à la fin, ce qui détecte un rejeu du premier littéral ;
+6. conditionnelle dont la branche non sélectionnée contient volontairement une opération non prise en charge : le résultat termine correctement et le compteur confirme que seule la condition et la branche sélectionnée ont été évaluées.
+
+**Limites connues du prototype :**
+- ce n'est pas encore le chemin par défaut de `Engine.eval` ;
+- seuls les littéraux, les applications arithmétiques binaires et les conditionnelles à condition booléenne sont pris en charge ;
+- la division conserve la sémantique de `evalBinary` ;
+- l'état reste attaché à la durée de vie du `Store` ;
+- le compteur de feuilles est une instrumentation interne au prototype : il prouve l'absence de rejeu de feuilles dans ce parcours arithmétique pur, pas l'absence de rejeu d'un effet externe ;
+- la conditionnelle n'accepte encore qu'une condition déjà représentable dans le sous-ensemble supporté ; les comparaisons, appels et variables ne sont pas migrés ;
+- ni préemption automatique, ni scheduler, ni capture de continuation utilisateur ne sont branchés.
+
+Le prototype doit passer la CI Zig avant toute extension ou intégration au chemin principal.
+
+
+## 5.3 — Comparaisons pures dans les conditions (R1.2 partiel)
+
+La machine sait maintenant évaluer les six opérateurs de comparaison déjà définis par l'évaluateur (=, !=, <, >, <=, >=, ainsi que leurs alias nommés), avec des frames distinctes des opérations arithmétiques. Le résultat booléen peut alimenter une frame if, qui ne lance que la branche sélectionnée.
+
+Le test de progression utilise une condition 1 < 2, sélectionne la valeur 7 et place volontairement @spawn dans la branche non sélectionnée. La machine termine, produit 7 et ne consomme que les trois feuilles attendues (1, 2 et 7).
+
+**Limites :** les comparaisons ne rendent pas les appels, variables, gardes, effets ou constructeurs généraux reprenables. Les opérandes doivent eux-mêmes appartenir au sous-ensemble de la machine. Les comparaisons délèguent à evalCmp pour conserver les règles existantes ; aucun nouveau moteur de comparaison n'est introduit.
