@@ -71,7 +71,7 @@ pub const Reasoner = struct {
 
                     const premises = try self.allocator.alloc(usize, reverse_path.items.len + 1);
                     premises[0] = start.assertion_index;
-                    for (reverse_path.items, 0..) |premise, index| {
+                    for (reverse_path.items, 0..) |_, index| {
                         premises[index + 1] = reverse_path.items[reverse_path.items.len - 1 - index];
                     }
 
