@@ -100,7 +100,6 @@ pub const Reasoner = struct {
                         },
                     }) catch |err| {
                         self.allocator.free(premise_refs);
-                        self.allocator.free(premises);
                         return err;
                     };
                 }
