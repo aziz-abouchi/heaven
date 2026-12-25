@@ -1573,10 +1573,26 @@ pub fn cmdProfile(self: *Shell, input: []const u8) void {
 
     platform.debug.print("═══ Profile ═══\n", .{});
     platform.debug.print("  Résultat   : {s}\n", .{result_str});
-    platform.debug.print("  Temps Réel : {d:.3} ms\n", .{@as(f64, @floatFromInt(metrics.wall_time_ns)) / 1_000_000.0});
-    platform.debug.print("  Temps CPU  : {d:.3} ms\n", .{@as(f64, @floatFromInt(metrics.cpu_time_ns)) / 1_000_000.0});
-    platform.debug.print("  Énergie    : {d:.3} J\n", .{metrics.energy_joules});
-    platform.debug.print("  Mémoire    : {d} KB\n", .{metrics.memory_peak_kb});
+    if (metrics.wall_time_ns) |ns| {
+        platform.debug.print("  Temps Réel : {d:.3} ms\n", .{@as(f64, @floatFromInt(ns)) / 1_000_000.0});
+    } else {
+        platform.debug.print("  Temps Réel : indisponible\n", .{});
+    }
+    if (metrics.cpu_time_ns) |ns| {
+        platform.debug.print("  Temps CPU  : {d:.3} ms\n", .{@as(f64, @floatFromInt(ns)) / 1_000_000.0});
+    } else {
+        platform.debug.print("  Temps CPU  : indisponible\n", .{});
+    }
+    if (metrics.energy_joules) |joules| {
+        platform.debug.print("  Énergie    : {d:.3} J\n", .{joules});
+    } else {
+        platform.debug.print("  Énergie    : indisponible\n", .{});
+    }
+    if (metrics.memory_peak_bytes) |bytes| {
+        platform.debug.print("  Mémoire    : {d} KB\n", .{bytes / 1024});
+    } else {
+        platform.debug.print("  Mémoire    : indisponible\n", .{});
+    }
     platform.debug.print("═══════════════\n", .{});
 }
 
