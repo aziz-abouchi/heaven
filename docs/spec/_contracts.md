@@ -93,8 +93,9 @@ développement. Les tests de contrat de `tests/` s'exécutent avec `--contracts`
 ### 3.3 Mode prove
 
 L'obligation générée pour `ensures E` de `f x = body` est
-`∀ x. requires(x) → E[result := body](x)`. Pour la récursion structurelle, une induction sur
-l'argument de décroissance. Le noyau ne sait aujourd'hui vérifier que des égalités de Peano
+`∀ x. requires(x) → E[result := body](x)`. Pour la récursion structurelle, l'obligation
+visée utilise une induction sur l'argument de décroissance. Cette stratégie reste une cible :
+`verifyByInduction` est désactivé et ne certifie pas ces contrats. Le noyau ne sait aujourd'hui vérifier que des égalités de Peano
 (`_proof.md`) : **tant que cela reste vrai, seuls les contrats de la forme `result = <terme>`
 sur `Nat` sont prouvables**. Tous les autres restent `testé`. Étendre le noyau est hors périmètre
 de cette spec (§10).
