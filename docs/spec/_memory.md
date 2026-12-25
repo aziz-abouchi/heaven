@@ -101,14 +101,23 @@ pas son modèle d'allocation.
   __raw_alloc, chaînes et argv utilisent ce data stack. La région est libérée
   en une fois à la fin de l'exécution. Taille par défaut : 16 MiB, configurable
   par Options.max_data_bytes.
+- **Backends compilés** : QBE utilise désormais une région BSS statique de
+  16 MiB, bump-pointer aligné à 16 octets, sans `malloc`/`free` par objet.
+  WASM possédait déjà une région bump dans sa mémoire linéaire, alignée à
+  8 octets, avec `memory.grow` à la demande. Ces régions sont globales au
+  processus/à l'instance, pas encore par tâche ou acteur ; `raw_free` est
+  un no-op dans les deux backends.
+- **Réserve sur l'interpréteur MIR** : `DataStack` n'alloue pas lui-même,
+  mais `Machine.init` réserve son backing storage via
+  `std.heap.page_allocator.alloc` (16 MiB par défaut). Il n'y a pas
+  d'allocation d'objet individuelle dans le DataStack, mais le support
+  physique est encore obtenu par l'allocateur de pages Zig.
 - **Non livré** : rewind automatique par portée, analyse d'échappement,
   placement statique du nombre de data stacks, segments de croissance,
   QTT réellement vérifié pour l'ownership mémoire, intégration acteurs et
-  continuations.
-- **Non migré** : QBE émet encore malloc pour alloc ; le backend WASM utilise
-  encore son pointeur global heap_ptr. Ces deux chemins doivent être remplacés
-  par des régions équivalentes avant de revendiquer le contrat sans heap sur
-  les binaires compilés.
+  continuations. La réservation du DataStack doit encore être déplacée
+  derrière un fournisseur de pages/régions explicite pour satisfaire
+  strictement la cible sans allocateur généraliste.
 - **Dette existante** : Env utilise un compteur de références ; il ne doit
   pas devenir le modèle d'ownership de Heaven. Il sera remplacé après audit des
   captures, thunks et continuations, pas par une suppression aveugle du compteur.
