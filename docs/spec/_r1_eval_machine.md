@@ -191,9 +191,11 @@ Le prototype `ArithmeticStepMachine` dans `src/core/engine_expr.zig` matérialis
 
 Le pilote contrôle le quantum en appelant `step()` autant de fois qu'autorisé, puis conserve la machine pour la reprise. La valeur d'un argument déjà terminé reste dans la frame parente ; la reprise passe au prochain argument au lieu de recommencer l'expression.
 
-Deux tests ont été ajoutés dans le même module :
+Quatre tests sont présents dans le même module :
 1. suspension volontaire après l'évaluation du premier littéral d'une expression arithmétique imbriquée, puis reprise jusqu'au résultat 6 ;
-2. rejet explicite d'une application non arithmétique, sans fallback vers l'évaluateur récursif.
+2. rejet explicite d'une application non arithmétique, sans fallback vers l'évaluateur récursif ;
+3. comparaison différentielle entre la machine et `Engine.eval` sur une expression imbriquée ;
+4. échec terminal sur division par zéro, conservation de l'erreur et appels répétés à `step()` sans nouvelle transition.
 
 **Limites connues du prototype :**
 - ce n'est pas encore le chemin par défaut de `Engine.eval` ;
