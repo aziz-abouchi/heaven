@@ -50,7 +50,7 @@ pub fn exportToJson(eg: *EGraph, allocator: Allocator) ![]u8 {
     }
 
     const writer = buffer.writer(allocator);
-    try writer.writeAll("{\\"schema_version\\":1,\\"classes\\":[");
+    try writer.writeAll("{\\"schema_version\\":1,\\"status\\":\\"ready\\",\\"classes\\":[");
 
     var first_class = true;
     for (eg.classes.items, 0..) |class, class_id| {
