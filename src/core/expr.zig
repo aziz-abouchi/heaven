@@ -630,6 +630,9 @@ pub const StoreStats = struct {
     interner_map_len: usize,
     interner_map_capacity: usize,
     interned_string_bytes: usize,
+    function_signatures_len: usize,
+    function_signatures_capacity: usize,
+    function_params_len: usize,
     used_buffer_bytes: usize,
     reserved_buffer_bytes: usize,
 };
@@ -814,6 +817,14 @@ pub const Store = struct {
         const pool_used = self.pool.items.len * @sizeOf(Id);
         const lits_used = self.lits.items.len * @sizeOf(Lit);
         const symbols_used = self.interner.list.items.len * @sizeOf([]const u8);
+        const signatures_used = self.function_signatures.items.len * @sizeOf(FunctionSignature);
+        const signatures_reserved = self.function_signatures.capacity * @sizeOf(FunctionSignature);
+        var function_params_len: usize = 0;
+        var function_params_bytes: usize = 0;
+        for (self.function_signatures.items) |signature| {
+            function_params_len += signature.params.len;
+            function_params_bytes += signature.params.len * @sizeOf(FunctionParamSignature);
+        }
 
         const nodes_reserved = self.nodes.capacity * @sizeOf(Node);
         const pool_reserved = self.pool.capacity * @sizeOf(Id);
@@ -832,8 +843,13 @@ pub const Store = struct {
             .interner_map_len = self.interner.map.count(),
             .interner_map_capacity = self.interner.map.capacity(),
             .interned_string_bytes = string_bytes,
-            .used_buffer_bytes = nodes_used + pool_used + lits_used + symbols_used,
-            .reserved_buffer_bytes = nodes_reserved + pool_reserved + lits_reserved + symbols_reserved,
+            .function_signatures_len = self.function_signatures.items.len,
+            .function_signatures_capacity = self.function_signatures.capacity,
+            .function_params_len = function_params_len,
+            .used_buffer_bytes = nodes_used + pool_used + lits_used + symbols_used +
+                signatures_used + function_params_bytes,
+            .reserved_buffer_bytes = nodes_reserved + pool_reserved + lits_reserved +
+                symbols_reserved + signatures_reserved + function_params_bytes,
         };
     }
 
@@ -3330,7 +3346,9 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
         after.nodes_len * @sizeOf(Node) +
             after.pool_len * @sizeOf(Id) +
             after.lits_len * @sizeOf(Lit) +
-            after.symbols_len * @sizeOf([]const u8),
+            after.symbols_len * @sizeOf([]const u8) +
+            after.function_signatures_len * @sizeOf(FunctionSignature) +
+            after.function_params_len * @sizeOf(FunctionParamSignature),
         after.used_buffer_bytes,
     );
     try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
