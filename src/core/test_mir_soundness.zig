@@ -81,6 +81,10 @@ test "precompileUserFns — clause gardée exclue de fn_defs (soundness)" {
 
         const name_sym = store.interner.lookup("f_guarded").?;
         try std.testing.expect(mf.fn_defs.contains(name_sym));
+        // Le blocage conditionnel est réellement présent dans le MIR :
+        // la garde ne sert pas uniquement à autoriser l'éligibilité.
+        const compiled = mf.fn_defs.get(name_sym).?;
+        try std.testing.expect(compiled.fn_mir.blocks.items.len > 1);
     }
 }
 
