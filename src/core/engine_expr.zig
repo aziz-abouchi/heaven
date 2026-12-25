@@ -4040,7 +4040,7 @@ const R1StepMachine = struct {
                         frame.values[1],
                         frame.cmp_op,
                     ),
-                    .conditional => unreachable,
+                    .conditional, .sequence => unreachable,
                 };
                 break :blk evaluated catch |err| {
                     self.failure = err;
