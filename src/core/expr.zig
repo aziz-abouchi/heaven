@@ -634,6 +634,16 @@ pub const StoreStats = struct {
     reserved_buffer_bytes: usize,
 };
 
+fn optionalTypeEql(store: *const Store, a: ?Id, b: ?Id) bool {
+    return switch (a) {
+        null => b == null,
+        |left| switch (b) {
+            null => false,
+            |right| structuralEql(store, left, right),
+        },
+    };
+}
+
 pub const Store = struct {
     allocator: Allocator,
     nodes: std.ArrayListUnmanaged(Node),
@@ -971,10 +981,12 @@ pub const Store = struct {
         const name_sym = try self.interner.intern(name);
         for (self.function_signatures.items) |*existing| {
             if (existing.name != name_sym) continue;
-            if (existing.params.len != params.len or existing.return_type != return_type)
+            if (existing.params.len != params.len or
+                !optionalTypeEql(self, existing.return_type, return_type))
                 return error.SignatureConflict;
             for (existing.params, params) |a, b| {
-                if (a.name != b.name or a.quantity != b.quantity or a.ty != b.ty)
+                if (a.name != b.name or a.quantity != b.quantity or
+                    !optionalTypeEql(self, a.ty, b.ty))
                     return error.SignatureConflict;
             }
             return;
