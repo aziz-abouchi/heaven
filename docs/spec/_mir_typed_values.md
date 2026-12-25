@@ -55,7 +55,21 @@ Aucun changement de layout global ni compactage des objets n'est implicite dans 
 | `isStaticString` | `compile.zig:2036` | « cette expression est une chaîne » : littéral, `string_concat`, `int_to_string`, `string_of_bytes`, `string_substring` | lu |
 | Politique stricte de `=` | `compile.zig:1326` | refus si aucun opérande n'est un scalaire connu ni une chaîne ; échappatoire `HEAVEN_EQ_AS_INT=1` ; magiques `int_eq`, `str_eq` | lu |
 | Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, **non lu** par le MIR | lu (`engine_expr.zig:168-176`) |
-| Types des paramètres | HIR : `FunctionParam.ty` | parsés, jetés avant le moteur | lu (`_representation_model.md` §2) |
+| Types/quantités des paramètres | HIR `FunctionParam.ty/quantity` → `Store.FunctionSignature` | conservés dans le Core ; le TypeChecker exploite les signatures complètement typées ; quantité stockée mais non vérifiée | implémenté dans cette tranche M0a |
+
+### M0a — signatures de fonctions conservées dans le Core
+
+Le HIR ne jette plus les annotations de fonction au passage vers le Core :
+`Store.FunctionSignature` conserve le symbole de fonction, les symboles
+des paramètres, leur quantité éventuelle, leurs types et le type de retour.
+Le `TypeChecker` reconstruit un Π pour les signatures entièrement typées ;
+un appel avec un argument incompatible est rejeté.
+
+Ce jalon ne prétend pas avoir achevé M0 : la signature n'est pas encore
+transmise au MIR, les quantités ne sont pas encore vérifiées par analyse
+d'usage et l'érasure n'est pas générée. Les signatures partiellement typées
+restent de type inconnu pour éviter une inférence trompeuse. Les annotations
+que le chemin de fallback ne peut pas conserver sont rejetées explicitement.
 
 Le MIR sait donc déjà *localement* ce qu'est une valeur dans quatre cas (littéral, opération,
 champ typé, primitive de chaîne). Il l'ignore dès qu'une valeur traverse un appel de fonction
