@@ -36,3 +36,7 @@ node tag children        = (pair tag children)
 tree_tag  (pair t _)     = t
 tree_payload (pair _ p)  = p
 is_leaf (pair t _)       = (t == "leaf")
+tree_is_nil nil             = true
+tree_is_nil (cons _ _)      = false
+tree_head (cons x _)        = x
+tree_tail (cons _ rest)     = rest
