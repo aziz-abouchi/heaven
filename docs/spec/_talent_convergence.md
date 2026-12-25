@@ -310,3 +310,12 @@ Le TripleStore conserve encore des termes du parseur Turtle, distincts des nœud
 TripleStore.addTurtle préfixe maintenant chaque label blank node par un identifiant de document monotone propre à l'instance du store. Les labels restent identiques à l'intérieur d'un import, mais deux imports indépendants sont standardisés apart. Le préfixe est appliqué avant la réservation et le transfert ; si une allocation ou la réservation échoue, le store reste inchangé et les termes temporaires sont libérés.
 
 Cette portée est locale à la durée de vie de l'instance TripleStore. Elle ne constitue pas un identifiant persistant de dataset et ne remplace pas l'identité explicite (source_id, revision, label) du KnowledgeStore. Le test importe deux fois le même document et vérifie à la fois la cohérence interne de chaque portée et leur distinction.
+
+
+### K3.7 — références de prémisses adressées par snapshot
+
+Les indices seuls de prémisses (premise_ids) restent présents pour compatibilité, mais ils ne suffisent pas à identifier durablement leur contexte. Le KnowledgeStore expose désormais un snapshotId() déterministe calculé sur l'ordre complet des assertions et leurs données sémantiques et de provenance. Le digest 128 bits utilise deux Wyhash indépendants : il sert à identifier un snapshot et à détecter qu'un store a changé, mais ne constitue ni une preuve cryptographique ni un mécanisme d'authenticité.
+
+PremiseRef associe ce snapshot ID à l'index d'une assertion. Les inférences RDFS émettent maintenant les deux formes : indices historiques et références adressées. Store.resolvePremise ne résout une référence que si le store courant possède exactement le snapshot indiqué et si l'index existe. Après mutation, l'ancien store ne satisfait plus la référence ; le consommateur doit conserver ou recharger le snapshot correspondant. Les références ne remplacent pas la conservation des snapshots et ne sont pas des preuves formelles.
+
+La copie profonde du KnowledgeStore inclut les références de prémisses. Les tests couvrent la stabilité du digest entre stores identiques, sa variation lorsqu'une provenance change, l'invalidation après mutation, la résolution exacte et la propriété mémoire des références.
