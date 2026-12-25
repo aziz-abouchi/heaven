@@ -320,18 +320,16 @@ test "qbe — transitif : éligible appelle exclu → UnsupportedCall" {
         try fd.addClause(&.{n_id}, f_body, null);
         try engine.fns.put(alloc, key, fd);
     }
-    // g : 1 clause avec garde → exclue du precompilateur MIR
+    // g : arités mixtes → exclue du précompilateur MIR
     {
         const n_id = try store.sym("n");
         const g_body = try store.int(1);
-        const guard = try store.int(1);
         const key_sym = try store.interner.intern("g");
         const key = store.interner.resolve(key_sym);
         var fd = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-        // Une garde, meme trivialement vraie, rend cette fonction ineligible
-        // pour le precompilateur MIR actuel.
+        // Des arités mixtes restent hors du sous-ensemble MIR.
         try fd.addClause(&.{n_id}, g_body, null);
-        fd.setLastGuard(guard);
+        try fd.addClause(&.{ n_id, n_id }, g_body, null);
         try engine.fns.put(alloc, key, fd);
     }
 
