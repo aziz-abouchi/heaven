@@ -176,7 +176,7 @@ toutes le même niveau de maturité :
 - **E-Graph** : `/api/egraph` expose le dernier snapshot versionné d'une
   saturation CAS réelle ; `@egraph_snapshot` n'est plus une fixture codée
   en dur. La capture est activée par la capability `egraph:snapshot` ;
-  avant le premier calcul, le statut est `waiting`.
+  avant le premier calcul, le statut est `waiting`. Le seuil de 2 MiB limite le snapshot conservé après sérialisation, pas encore le buffer temporaire d'export.
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
