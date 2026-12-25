@@ -191,18 +191,19 @@ Le prototype `ArithmeticStepMachine` dans `src/core/engine_expr.zig` matérialis
 
 Le pilote contrôle le quantum en appelant `step()` autant de fois qu'autorisé, puis conserve la machine pour la reprise. La valeur d'un argument déjà terminé reste dans la frame parente ; la reprise passe au prochain argument au lieu de recommencer l'expression.
 
-Quatre tests sont présents dans le même module :
+Cinq tests sont présents dans le même module :
 1. suspension volontaire après l'évaluation du premier littéral d'une expression arithmétique imbriquée, puis reprise jusqu'au résultat 6 ;
 2. rejet explicite d'une application non arithmétique, sans fallback vers l'évaluateur récursif ;
 3. comparaison différentielle entre la machine et `Engine.eval` sur une expression imbriquée ;
-4. échec terminal sur division par zéro, conservation de l'erreur et appels répétés à `step()` sans nouvelle transition.
+4. échec terminal sur division par zéro, conservation de l'erreur et appels répétés à `step()` sans nouvelle transition ;
+5. comptage des feuilles consommées : le compteur vaut 1 au point de suspension puis 3 à la fin (les trois littéraux de l'expression), ce qui détecte un rejeu du premier littéral.
 
 **Limites connues du prototype :**
 - ce n'est pas encore le chemin par défaut de `Engine.eval` ;
 - seuls les littéraux et les applications arithmétiques binaires sont pris en charge ;
 - la division conserve la sémantique de `evalBinary` ;
 - l'état reste attaché à la durée de vie du `Store` ;
-- le test prouve la conservation d'un résultat pur, pas encore l'absence de rejeu d'un effet instrumenté ;
+- le compteur de feuilles est une instrumentation interne au prototype : il prouve l'absence de rejeu de feuilles dans ce parcours arithmétique pur, pas l'absence de rejeu d'un effet externe ;
 - ni préemption automatique, ni scheduler, ni capture de continuation utilisateur ne sont branchés.
 
 Le prototype doit passer la CI Zig avant toute extension ou intégration au chemin principal.
