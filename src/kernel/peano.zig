@@ -262,11 +262,11 @@ pub const Context = struct {
     }
 
     pub fn deinit(self: *Context) void {
-        self.entries.deinit(self.inner().allocator); // Nécessite de passer self.inner().allocator
+        self.entries.deinit(self.allocator);
     }
 
     pub fn push(self: *Context, name_hash: u64, type_idx: u32) !void {
-        try self.entries.append(self.inner().allocator, .{ .name_hash = name_hash, .type_idx = type_idx });
+        try self.entries.append(self.allocator, .{ .name_hash = name_hash, .type_idx = type_idx });
     }
 
     pub fn pop(self: *Context) void {
