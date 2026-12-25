@@ -398,12 +398,12 @@ pub fn cmdProof(self: *Shell, input: []const u8) void {
     self.heaven.ensureInit();
     var tokens = std.mem.tokenizeScalar(u8, input, ' ');
     const name = tokens.next() orelse {
-        platform.debug.print("  Usage: :proof <name> by [eval|simplify|induction <var>]\n", .{});
+        platform.debug.print("  Usage: :proof <name> by [eval|simplify] (induction désactivé)\n", .{});
         return;
     };
     const by = tokens.next();
     if (by == null or !std.mem.eql(u8, by.?, "by")) {
-        platform.debug.print("  Usage: :proof {s} by [eval|simplify|induction <var>]\n", .{name});
+        platform.debug.print("  Usage: :proof {s} by [eval|simplify] (induction désactivé)\n", .{name});
         return;
     }
     const method = tokens.next() orelse "eval";
@@ -425,20 +425,10 @@ pub fn cmdProof(self: *Shell, input: []const u8) void {
             platform.debug.print("  \xe2\x9c\x97 {s} simplification did not establish equality\n", .{name});
         }
     } else if (std.mem.eql(u8, method, "induction")) {
-        const var_name = tokens.next() orelse "n";
-        const ok = self.heaven.proof_core.verifyByInduction(name, var_name, self.heaven, &self.heaven.store) catch |err| {
-            platform.debug.print("  [ERROR] verifyByInduction failed: {s}\n", .{@errorName(err)});
-            return;
-        };
-        if (ok) {
-            platform.debug.print("  \xe2\x9c\x93 {s} induction completed (not kernel-certified) on {s}\n", .{ name, var_name });
-            // thm.status already set by verifyByInduction
-            session_lib.save(self.proofs, self.allocator) catch {};
-        } else {
-            platform.debug.print("  \xe2\x9c\x97 {s} induction did not establish the theorem on {s}\n", .{ name, var_name });
-        }
+        platform.debug.print("  [DISABLED] verifyByInduction does not construct a proof term for the exact goal.\n", .{});
+        return;
     } else {
-        platform.debug.print("  Unknown method: {s}. Try: eval, simplify, induction\n", .{method});
+        platform.debug.print("  Unknown method: {s}. Try: eval, simplify\n", .{method});
     }
 }
 
