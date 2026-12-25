@@ -51,11 +51,13 @@ pub const SwarmRuntime = struct {
 
     /// Créer et broadcaster une tâche au swarm
     pub fn broadcastTask(self: *SwarmRuntime, kind: proto.TaskKind, expression: []const u8) !u64 {
-        const task = proto.SwarmTask.init(kind, self.self_port, expression);
+        const task = try proto.SwarmTask.initChecked(kind, self.self_port, expression);
         try self.pending_tasks.append(self.allocator, task);
 
-        // Broadcast via UDP à tous les peers
-        const payload = std.mem.asBytes(&task);
+        // Encode a canonical, versioned payload. Never transmit the
+        // in-memory Zig representation of SwarmTask.
+        const payload = try proto.encodeTask(self.allocator, &task);
+        defer self.allocator.free(payload);
         for (net.known_peers.items) |peer| {
             if (peer.address.getPort() == self.self_port) continue;
             net.sendTo(peer.address, payload) catch continue;
@@ -116,7 +118,7 @@ pub const SwarmRuntime = struct {
 
         if (result_str) |res| {
             // platform.dbg("[SWARM] ✓ Résolu: {s} → {s}\n", .{ expr, res });
-            const sr = proto.SwarmResult.init(task.id, self.self_port, res, 1.0);
+            const sr = proto.SwarmResult.initChecked(task.id, self.self_port, res, 1.0) catch return null;
 
             // Log
             self.task_log.append(self.allocator, .{
@@ -134,6 +136,17 @@ pub const SwarmRuntime = struct {
 
         // platform.dbg("[SWARM] ✗ Pas résolu: {s}\n", .{expr});
         return null;
+    }
+
+    /// Broadcast a resolved result using the canonical versioned wire format.
+    /// The caller still owns worker scheduling and result lifecycle.
+    pub fn broadcastResult(self: *SwarmRuntime, result: *const proto.SwarmResult) !void {
+        const payload = try proto.encodeResult(self.allocator, result);
+        defer self.allocator.free(payload);
+        for (net.known_peers.items) |peer| {
+            if (peer.address.getPort() == self.self_port) continue;
+            net.sendTo(peer.address, payload) catch continue;
+        }
     }
 
     /// Recevoir un résultat d'un autre Bob
