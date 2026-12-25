@@ -471,7 +471,7 @@ fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
             const idx = @as(u32, @intCast(t.payload));
             if (idx >= cutoff) {
                 const shifted = @as(i64, @intCast(idx)) + delta;
-                if (shifted < 0 or shifted > MAX_TERM_DEPTH) return error.InvalidShift;
+                if (shifted < 0 or shifted > @as(i64, MAX_TERM_DEPTH)) return error.InvalidShift;
                 return pool.mkVar(@intCast(shifted));
             }
             return expr;
