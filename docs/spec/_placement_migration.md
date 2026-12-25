@@ -543,3 +543,22 @@ L'audit du graphe d'appels révèle que le prototype n'est pas encore un service
 6. Ajouter déduplication et idempotence avant les retries. Les claims/leases ne viennent qu'après cette boucle minimale.
 
 Le service doit être utilisable sans scheduler distribué : un worker local peut traiter une tâche pure, mais l'ordonnanceur et les acteurs ne doivent pas partager des files non synchronisées.
+
+
+### Mise à jour du gate D0 — codec HWSM v1 (2026-12-25)
+
+Le codec est maintenant implémenté dans la PR #73 (validation CI en cours) :
+
+- enveloppe HWSM distincte, version 1, type de message, longueur exacte et
+  ordre little-endian fixé ;
+- encodeurs/décodeurs de tâches et résultats, validation des enums, longueurs
+  bornées, confiance finie et rejet des préfixes tronqués ;
+- golden bytes et tests round-trip/rejets ;
+- émission des tâches via `encodeTask`, réception via `decodeTask`/
+  `decodeResult`, et API `broadcastResult`.
+
+La migration de l'ABI brute vers HWSM est donc couverte par le code de la PR,
+mais le gate D0 ne sera clos qu'après CI verte et intégration. MatrixSync reste
+le transport UDP externe. Le worker Swarm et ses files ne sont toujours pas
+initialisés par le runtime shell ; le chemin d'exécution distante reste
+inactif jusqu'au gate D1.
