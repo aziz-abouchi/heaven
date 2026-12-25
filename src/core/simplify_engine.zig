@@ -10,6 +10,7 @@ const transform_mod = @import("transform");
 const pattern_mod = @import("pattern");
 const egraph_mod = @import("egraph");
 const egraph_rewriter_mod = @import("egraph_rewriter");
+const egraph_viz = @import("egraph_viz");
 const canon_mod = @import("canon");
 const platform = @import("platform");
 const types = @import("types");
@@ -262,6 +263,18 @@ pub const SimplifyEngine = struct {
         defer rewriter.deinit();
 
         const merges = try rewriter.saturate(10000);
+        // Capture uniquement après activation explicite de la capability
+        // observability ; le snapshot décrit la dernière saturation terminée.
+        if (self.engine.capture_egraph_snapshot) {
+            const json = try egraph_viz.exportToJson(&egraph, self.allocator);
+            defer self.allocator.free(json);
+            const snapshot_json = if (json.len <= 2 * 1024 * 1024)
+                json
+            else
+                "{\\"schema_version\\":1,\\"status\\":\\"too_large\\",\\"classes\\":[],\\"nodes\\":[],\\"merges\\":[]}";
+            const snapshot_sym = try self.store.interner.intern(snapshot_json);
+            self.engine.last_egraph_snapshot = try self.store.lit(.{ .str = snapshot_sym });
+        }
         if (log_saturation) platform.dbg("[EGraph] saturation: {} merges\n", .{merges});
 
         const extracted = if (type_env) |tenv| blk: {
