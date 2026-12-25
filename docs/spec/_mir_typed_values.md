@@ -1,7 +1,7 @@
 # MIR typé — donner un type aux valeurs pour que l'égalité, `cstr` et les génériques soient corrects
 
 **Date** : 2026-12-22
-**Statut** : **proposition, à valider par l'auteur.** Aucun changement de code dans ce document.
+**Statut** : **décision d'architecture retenue ; implémentation à réaliser.** Le MIR ne doit plus utiliser i64 comme représentation universelle. La conception s'inspire notamment de Lys (lys-lang/lys) pour la séparation entre type logique et représentation native, sans reprendre son couplage direct au backend WebAssembly.
 **But** : supprimer la cause commune des problèmes de correction du MIR (valeurs `i64` sans
 nature) sans refonte, par étapes dont chacune est mesurable.
 **Liens** : `_representation_model.md` (audit A0, F7, D1/D2), `_mir_rejections.md`,
@@ -9,6 +9,39 @@ nature) sans refonte, par étapes dont chacune est mesurable.
 
 Chaque affirmation porte un statut : **lu** (dans le code), **mesuré**, **calculé**, **non mesuré**.
 
+## Décision d'architecture : MIR typé, non centré sur i64
+
+La décision est de faire du MIR une représentation SSA typée, indépendante des largeurs et conventions d'un backend.
+
+Trois informations doivent rester distinctes et disponibles jusqu'au lowering backend :
+
+1. **Type logique** : Int, Bool, String, Float, Vector a n, Tree, type fonction, etc. C'est le sens de la valeur, issu de l'élaboration et du système de types.
+2. **Classe de représentation** : entier signé/non signé de largeur déterminée, booléen, flottant, pointeur/référence, agrégat, fonction, valeur opaque ou représentation composite. Elle est choisie par une passe de représentation à partir du type logique et du profil de cible.
+3. **Layout** : taille, alignement, offsets, tag/discriminant, stratégie d'indirection et convention d'appel. Il relève d'une politique de layout et de la cible, pas de la sémantique du type.
+
+Reg reste un identifiant SSA compact (u32) ; il ne signifie ni i64 ni aucun type machine. Chaque définition et chaque paramètre de bloc portent un type logique et une information de représentation vérifiable. Les instructions doivent avoir des signatures typées : par exemple i32.add n'est pas l'addition universelle, mais une opération dont les opérandes et le résultat sont cohérents avec la classe entière choisie.
+
+i64 reste disponible pour un vrai entier 64 bits, un mot de représentation explicitement requis ou une ABI qui le demande. Il cesse d'être le conteneur par défaut des booléens, chaînes, pointeurs, constructeurs et résultats de fonctions.
+
+### Ce que Heaven reprend de Lys
+
+Lys montre l'intérêt de faire porter aux types une représentation de bas niveau explicite (son %stack associe un type à une classe native et à une taille), et de définir une grande partie des types et opérations dans le langage plutôt que de multiplier les cas codés en dur dans le compilateur. Son compilateur garde une surface de codegen volontairement réduite et laisse les opérateurs et abstractions se construire au niveau du langage.
+
+Heaven reprend ces principes, mais ne doit pas recopier le mécanisme %wasm comme représentation centrale : Heaven vise plusieurs backends. Le contrat MIR reste target-independent ; les profils QBE, WebAssembly et interpréteur traduisent ensuite les classes de représentation vers leurs propres types et ABI. Les opérations natives spécifiques à une cible restent confinées à des frontières explicites.
+
+### Conséquence sur l'ordre des chantiers
+
+Le travail sur un Decision Plan partagé et ses optimisations reste subordonné à la migration du modèle de valeurs. Il pourra consommer des valeurs et projections typées, mais ne doit pas figer une représentation i64.
+
+Ordre retenu :
+- **M0** : préserver les types logiques, paramètres, retours et quantités QTT du HIR jusqu'à l'entrée MIR ;
+- **M1** : introduire une table de types MIR et des classes de représentation indépendantes des backends ;
+- **M2** : typer registres, constantes, opérations, blocs/phi, appels et accès mémoire ; ajouter un vérificateur MIR ;
+- **M3** : adapter l'interpréteur, QBE et WASM avec des conversions explicites aux frontières d'ABI ;
+- **M4** : activer les représentations étroites (i1, i8, i16, i32, f32, f64, ptr/ref, agrégats) au cas par cas, avec tests différentiels et benchmarks ;
+- **M5** : reprendre le pattern dispatch et le Decision Plan sur cette base typée.
+
+Aucun changement de layout global ni compactage des objets n'est implicite dans M0-M3. Le typage des valeurs et le choix de leur layout sont deux migrations séparées.
 ## 0. Ce qui existe déjà
 
 | Élément | Où | Rôle | Statut |
