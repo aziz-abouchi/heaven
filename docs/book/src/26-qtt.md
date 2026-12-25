@@ -295,8 +295,7 @@ plus faible qu'une vérification QTT complète :
 
 Le DataStack borné de l'interpréteur MIR est désormais fusionné
 (région de 16 MiB par défaut, alignement, adresses stables et marks).
-Les régions QBE et WASM font l'objet de chantiers séparés et ne sont
-pas déclarées intégrées tant que leur CI n'est pas verte.
+Les régions QBE et WASM sont désormais fusionnées après CI verte (PR #45 et #46). Elles restent des régions monotones à durée de vie processus/instance, non un modèle de propriété multi-scopes.
 
 Voir `docs/spec/_qtt_fn_design.md`, `docs/spec/_memory_regions.md`
 et le chapitre 29 du livre v2.
