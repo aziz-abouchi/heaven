@@ -41,11 +41,26 @@ fn proofResult(cmds: anytype, target: []const u8, ok: bool, method: []const u8) 
     const label = proof_status.displayLabel(thm.status);
     var buf: [192]u8 = undefined;
     const msg = switch (thm.status) {
-        .kernel_certified => try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:kernel_certified] [{s}] {s} kernel-certified via {s}", .{ target, label, method }),
-        .canonically_equivalent => try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:canonically_equivalent] [{s}] {s} canonical equivalence via {s} (not kernel-certified)", .{ target, label, method }),
-        .solved => try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:solved] [{s}] {s} calculation completed via {s} (not kernel-certified)", .{ target, label, method }),
-        .axiom => try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:axiom] [{s}] {s} is an assumption, not a proof", .{ target, label }),
-        .trusted => try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:trusted] [{s}] {s} relies on external trust, not a kernel proof", .{ target, label }),
+        .kernel_certified => if (ok)
+            try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:kernel_certified] [{s}] {s} kernel-certified via {s}", .{ target, label, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .canonically_equivalent => if (ok)
+            try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:canonically_equivalent] [{s}] {s} canonical equivalence via {s} (not kernel-certified)", .{ target, label, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .solved => if (ok)
+            try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:solved] [{s}] {s} calculation completed via {s} (not kernel-certified)", .{ target, label, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .axiom => if (ok)
+            try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:axiom] [{s}] {s} is an assumption, not a proof", .{ target, label })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .trusted => if (ok)
+            try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:trusted] [{s}] {s} relies on external trust, not a kernel proof", .{ target, label })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
         .proposed, .legacy_unclassified => if (ok)
             try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:unclassified] [{s}] operational result via {s} (not kernel-certified)", .{ target, method })
         else
