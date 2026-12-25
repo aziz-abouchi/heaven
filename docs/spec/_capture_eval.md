@@ -1,8 +1,12 @@
+# Capture dans evaluate : plan historique
+
+> Ce document décrit le plan initial de 2026-10-14. Il est conservé pour l'historique, mais sa proposition de push/pop autour de l'évaluateur récursif ne permet pas de reprendre une activation Zig après unwind. La décision actuelle est dans [`_r1_eval_machine.md`](./_r1_eval_machine.md).
+
 # Capture dans evaluate : plan de branchement
 
 **Date** : 2026-10-14
 **Statut** : analyse pre-vol. Implementation a planifier.
-**But** : documenter le branchement de CaptureStack dans
+**But historique** : documenter le branchement de CaptureStack dans
 evaluate, pour la preemption native (A / 3a-3b).
 
 ## Probleme
@@ -33,7 +37,7 @@ un objet Continuation sur SuspendRequested. throwCont restaure.
 
 ## Decision proposee
 
-Wrapper conditionnel dans evaluate :
+Proposition historique, insuffisante pour la reprise exacte :
 
     if (engine.capturing) {
         try engine.capture_stack.push(.{
@@ -69,7 +73,7 @@ specialisation `CaptureStack.init(std.testing.allocator)` fuit
 dans le binaire ReleaseFast. Tests retires (commit bbaa798).
 Tests d'integration `.hvn` couvrent la fonction.
 
-**A-3b (prochain)** : reprise exacte via `captureCont`.
+**A-3b (historique)** : la reprise exacte via `captureCont` n'a pas été obtenue par le simple branchement de la pile symbolique.
 Effort 2-3 sessions. Voir les 4 obstacles chiffres ci-dessus.
 
 ## Status 2026-10-26
@@ -80,8 +84,5 @@ Effort 2-3 sessions. Voir les 4 obstacles chiffres ci-dessus.
   préemptée (`.preempted`) garde son `current_state` (dernier yield)
   et est relancée depuis cet état au prochain `schedule`. Test :
   `tests/test_abort_relaunch.hvn`.
-- **A-3b** (reprise exacte, capture + restauration de pile) :
-  toujours en attente. Design dans ce document. Débloque la
-  reprise sans replay et lève la limitation « stall si calcul >
-  budget par itération ».
+- **A-3b** (reprise exacte) : non implémenté. La capture/restauration de frames symboliques ne restaure pas les continuations de retour natives. Voir `_r1_eval_machine.md`.
 
