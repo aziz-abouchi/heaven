@@ -2062,6 +2062,26 @@ pub fn build(b: *std.Build) void {
         },
     }) });
     const test_step = b.step("test", "Run all tests");
+    // Swarm runtime ownership tests need the real network/protocol dependency
+    // graph. Keep this native-only: the UDP transport is not a WASM target.
+    if (target.query.cpu_arch != .wasm32) {
+        const test_swarm_runtime = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/runtime/swarm/runtime.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "protocol", .module = protocol_mod },
+                    .{ .name = "task", .module = task_mod },
+                    .{ .name = "matrix_lib", .module = matrix_mod },
+                    .{ .name = "egraph", .module = egraph_mod },
+                    .{ .name = "prolog", .module = prolog_mod },
+                    .{ .name = "platform", .module = platform_mod },
+                },
+            }),
+        });
+        test_step.dependOn(&b.addRunArtifact(test_swarm_runtime).step);
+    }
     // Tests du serveur TCP de signalisation avec l'abstraction plateforme réelle.
     if (target.query.cpu_arch != .wasm32) {
         const test_signaling_tcp = b.addTest(.{
