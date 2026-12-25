@@ -99,8 +99,8 @@ La machine ne doit pas appeler récursivement le même évaluateur pour les sous
 ### R1.2 — contrôle et appels
 
 - `if` et comparaisons pures : prototype partiel déjà présent, avec évaluation de la seule branche sélectionnée.
-- `seq` à deux expressions : frame explicite ajoutée dans le prototype ; la première expression est consommée puis abandonnée, et la seconde devient le résultat. Le test suspend à la frontière entre les deux sans rejouer la première.
-- `let`, `block`, constructeurs et appels de fonctions/clauses restent à migrer. `let` attend le contrat d'isolation des environnements décrit plus bas.
+- `seq` et `block` : frame explicite commune pour les séquences n-aires non vides. Les expressions sont évaluées strictement de gauche à droite ; chaque résultat intermédiaire est abandonné et le dernier devient le résultat. Les enfants sont copiés dans une tranche possédée par la frame, indépendante de la croissance de `Store.pool`. La reprise conserve l'index courant et ne rejoue pas les expressions déjà terminées.
+- `let`, constructeurs et appels de fonctions/clauses restent à migrer. `let` attend le contrat d'isolation des environnements décrit plus bas.
 
 ### R1.3 — effets et nettoyage
 
