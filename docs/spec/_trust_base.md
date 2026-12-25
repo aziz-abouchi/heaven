@@ -223,15 +223,16 @@ tiers :
   vérification ;
 - `TermPool.get`, `eval`, `infer` et les primitives de conversion sont des
   opérations internes non exposées par la façade publique. L'unique entrée
-  d'acceptation est `verify`, qui valide l'ensemble du pool, ses références
-  enfants, les identifiants de symboles, la signature et une profondeur maximale
-  avant d'appeler le vérificateur ;
-- verify rejette désormais les graphes de termes de profondeur supérieure à
-  512, les références enfants qui ne pointent pas vers un nœud antérieur et
-  les termes `Type(u)` dont le successeur de niveau dépasserait 1024, les
-  indices De Bruijn au-delà de 512 et les réductions récursives au-delà de 512.
-  Les opérations directes de réduction, substitution et conversion doivent
-  encore recevoir des budgets de fuel et des limites cohérentes ;
+  d'acceptation est `verify`, qui valide l'ensemble du pool, ses références,
+  la signature et les règles de réduction avant le contrôle de type ;
+- les réductions, substitutions, conversions et inférences consomment un
+  budget partagé de 1 000 000 pas par vérification. L'épuisement du fuel est
+  un rejet contrôlé, comme le dépassement de profondeur ;
+- verify rejette les graphes de termes de profondeur supérieure à 512, les
+  références enfants qui ne pointent pas vers un nœud antérieur, les termes
+  `Type(u)` dont le successeur dépasserait 1024 et les indices De Bruijn
+  au-delà de 512. Ces limites réduisent le déni de service, sans constituer
+  une preuve formelle de complexité bornée pour toute entrée ;
 - les erreurs de validation doivent rester des rejets contrôlés, jamais des
   panics ou des accès mémoire hors limites.
 
