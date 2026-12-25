@@ -265,25 +265,25 @@
     function armEGraphCapture() {
       if (!wasm) return;
       try {
-        const raw = dispatchRaw('(cap_acquire "egraph:snapshot")');
-        const capId = Number.parseInt(dispatchContent(raw), 10);
-        if (Number.isSafeInteger(capId) && capId > 0) egraphCapId = capId;
+        if (egraphCapId === null) {
+          const raw = dispatchRaw('(cap_acquire "egraph:snapshot")');
+          const capId = Number.parseInt(dispatchContent(raw), 10);
+          if (Number.isSafeInteger(capId) && capId > 0) egraphCapId = capId;
+        }
+        if (egraphCapId !== null) dispatchRaw('(@egraph_arm ' + egraphCapId + ')');
       } catch (error) {
         console.warn('[EGraph] capture capability unavailable:', error);
       }
     }
 
     function publishEGraphSnapshot() {
-      if (!wasm || !egraphChannel || egraphSubscribers.size === 0 || egraphCapId === null) return;
+      if (!wasm || !egraphChannel || egraphSubscribers.size === 0) return;
       try {
-        const raw = dispatchRaw('(@egraph_snapshot ' + egraphCapId + ')');
-        const encoded = dispatchContent(raw);
-        let decoded = encoded;
-        try { decoded = JSON.parse(encoded); } catch (_) {}
-        let snapshot = decoded;
-        if (typeof decoded === 'string') {
-          try { snapshot = JSON.parse(decoded); } catch (_) { return; }
-        }
+        const ptr = wasm.getEGraphSnapshotPtr();
+        const len = wasm.getEGraphSnapshotLen();
+        const snapshot = len > 0
+          ? JSON.parse(readWasmString(ptr, len))
+          : { schema_version: 1, status: 'waiting', classes: [], nodes: [], merges: [] };
         if (!snapshot || typeof snapshot !== 'object' || snapshot.schema_version !== 1) return;
         egraphChannel.postMessage({
           type: 'snapshot',
@@ -461,6 +461,7 @@
         addLine('✗ WASM not loaded', 'error');
         return;
       }
+      if (egraphSubscribers.size > 0) armEGraphCapture();
       try {
         const encoder = new TextEncoder();
         const bytes = encoder.encode(line);
