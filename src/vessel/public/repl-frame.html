@@ -444,7 +444,6 @@
         addLine('✗ WASM not loaded', 'error');
         return;
       }
-      armEGraphCapture();
       try {
         const encoder = new TextEncoder();
         const bytes = encoder.encode(line);
