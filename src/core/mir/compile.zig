@@ -57,11 +57,10 @@ pub fn precompileUserFns(self: *MirFunction) !void {
         if (fn_def_user.ctor_arity != null) continue;
         if (fn_def_user.num_clauses == 0) continue;
         const first_clause = fn_def_user.clauses[0];
-        // Les fonctions multi-clauses et les clauses uniques gardées
-        // passent par le même désucrage : motifs + garde + corps.
-        // multiClauseEligible vérifie l'arité et chaque motif avant
-        // toute émission MIR ; une garde n'est jamais ignorée.
-        if (fn_def_user.num_clauses > 1 or first_clause.guard != null) {
+        // Les fonctions multi-clauses passent par le désucrage commun.
+        // Une clause unique gardée reste éligible sur le chemin direct :
+        // needsDesugar l'abaisse avec sa garde, sans l'ignorer.
+        if (fn_def_user.num_clauses > 1) {
             if (!self.multiClauseEligible(&fn_def_user)) continue;
             try eligible.append(self.allocator, name_str);
             continue;
@@ -272,7 +271,10 @@ fn reachableEligible(self: *MirFunction, fd: *const engine_mod.FunctionDef) bool
     const store = self.store orelse return false;
     const clause = fd.clauses[0];
 
-    if (clause.guard != null) return false;
+    // Le chemin atteignable sait désucrer une garde avec paramètres.
+    // Les clauses gardées sans paramètre restent exclues ici : le chemin
+    // zéro-argument sélectionne une clause nue et ne doit pas perdre la garde.
+    if (clause.guard != null and clause.num_patterns == 0) return false;
     if (clause.num_patterns == 0) return true;
 
     for (0..clause.num_patterns) |i| {
