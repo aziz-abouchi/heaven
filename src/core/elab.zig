@@ -999,6 +999,29 @@ pub const TypeChecker = struct {
         return self.substVar(type_b, param_name, arg);
     }
 
+    fn inferFunctionSignatureType(
+        self: *TypeChecker,
+        signature: *const expr.FunctionSignature,
+    ) anyerror!Id {
+        const return_type = signature.return_type orelse return self.getTypeUnknown();
+        for (signature.params) |param| {
+            if (param.ty == null) return self.getTypeUnknown();
+        }
+
+        var function_type = return_type;
+        var i = signature.params.len;
+        while (i > 0) {
+            i -= 1;
+            const param = signature.params[i];
+            function_type = try self.store.pi(
+                self.store.interner.resolve(param.name),
+                param.ty.?,
+                function_type,
+            );
+        }
+        return function_type;
+    }
+
     /// Infer the type of an expression: Γ ⊢ e : τ
     pub fn inferType(self: *TypeChecker, ctx: *const TypingContext, id: Id) anyerror!Id {
         if (id >= self.store.len()) return error.InvalidId;
@@ -1028,11 +1051,11 @@ pub const TypeChecker = struct {
                 const name = self.store.interner.resolve(node.payload);
                 if (std.mem.eql(u8, name, "Type")) return try self.getUniverse(1);
                 if (std.mem.eql(u8, name, "Prop")) return try self.getUniverse(0);
-                if (ctx.lookup(name)) |ty| {
-                    return ty;
-                } else {
-                    return error.UnboundVariable;
+                if (ctx.lookup(name)) |ty| return ty;
+                if (self.store.functionSignature(node.payload)) |signature| {
+                    return try self.inferFunctionSignatureType(signature);
                 }
+                return error.UnboundVariable;
             },
             .apply => {
                 return try self.inferApply(ctx, id);
