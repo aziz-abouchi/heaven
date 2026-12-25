@@ -34,8 +34,9 @@ pub fn parse(prompt: []const u8) ?Intent {
         .{ .text = "simplify", .language = .english },
     };
     for (markers) |marker| {
-        if (findWordIgnoreCase(prompt, marker.text)) |end| {
-            const expression = trimExpression(prompt[end..]);
+        if (findWordIgnoreCase(prompt, marker.text)) |match| {
+            if (!allowedPrefix(prompt[0..match.start])) continue;
+            const expression = trimExpression(prompt[match.end..]);
             if (expression.len == 0) return null;
             return .{ .operation = .simplify, .language = marker.language, .expression = expression };
         }
@@ -43,18 +44,33 @@ pub fn parse(prompt: []const u8) ?Intent {
     return null;
 }
 
-fn findWordIgnoreCase(input: []const u8, word: []const u8) ?usize {
+const WordMatch = struct { start: usize, end: usize };
+
+fn findWordIgnoreCase(input: []const u8, word: []const u8) ?WordMatch {
     var offset: usize = 0;
     while (offset + word.len <= input.len) {
         if (std.ascii.eqlIgnoreCase(input[offset .. offset + word.len], word)) {
             const before_ok = offset == 0 or !isWordByte(input[offset - 1]);
             const after = offset + word.len;
             const after_ok = after == input.len or !isWordByte(input[after]);
-            if (before_ok and after_ok) return after;
+            if (before_ok and after_ok) return .{ .start = offset, .end = after };
         }
         offset += 1;
     }
     return null;
+}
+
+fn allowedPrefix(raw: []const u8) bool {
+    const prefix = std.mem.trim(u8, raw, " \t\r\n,");
+    if (prefix.len == 0) return true;
+    const allowed = [_][]const u8{
+        "peux-tu", "peux tu", "pourrais-tu", "pourrais tu",
+        "please", "can you", "could you",
+    };
+    for (allowed) |candidate| {
+        if (std.ascii.eqlIgnoreCase(prefix, candidate)) return true;
+    }
+    return false;
 }
 
 fn isWordByte(byte: u8) bool {
