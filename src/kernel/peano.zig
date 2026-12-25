@@ -452,7 +452,7 @@ fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
 // ═══════════════════════════════════════════════════════════
 
 /// Check if two terms are convertible (equal after reduction + α-equivalence).
-pub fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
+fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
     return structuralEq(pool, a, b);
 }
 
@@ -1379,42 +1379,6 @@ pub fn mkMulSuccRightProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
         try pool.mkApp(try pool.mkApp(nat_ind_ref, P), base), step);
 
     return pool.mkApp(try pool.mkApp(proof_term, n), m_arg);
-}
-
-/// Vérification structurelle : valide qu'un terme de preuve par induction
-/// est bien formé (bonne arité de nat_ind, base et step présents).
-/// C'est une étape intermédiaire avant le typage complet de nat_ind.
-fn verifyStructural(pool: *TermPool, proof_term: u32) bool {
-    const t = pool.get(proof_term);
-    // Attendu : app(app(app(nat_ind, P), base), step)
-    if (t.tag != .app) return false;
-
-    const outer_func = @as(u32, @intCast(t.payload));
-    const step_arg = @as(u32, @intCast(t.payload2));
-    _ = step_arg; // step doit exister
-
-    const of = pool.get(outer_func);
-    if (of.tag != .app) return false;
-
-    const mid_func = @as(u32, @intCast(of.payload));
-    const base_arg = @as(u32, @intCast(of.payload2));
-    _ = base_arg; // base doit exister
-
-    const mf = pool.get(mid_func);
-    if (mf.tag != .app) return false;
-
-    const nat_ind_idx = @as(u32, @intCast(mf.payload));
-    const pred_arg = @as(u32, @intCast(mf.payload2));
-    _ = pred_arg; // prédicat P doit exister
-
-    const ni = pool.get(nat_ind_idx);
-    if (ni.tag != .ref) return false;
-
-    // Vérifier que c'est bien nat_ind
-    const expected_hash = "nat_ind";
-    if (ni.payload != expected_hash) return false;
-
-    return true;
 }
 
 /// Validate the complete pool before the trusted verifier traverses it.
