@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "registry_status": "initial_audit",
+  "assessed_against": "main@4b93bf37f3800785ab381b1c9ee809727be476e4",
+  "maturity_scale": {
+    "T0": "mentioned_or_planned",
+    "T1": "represented",
+    "T2": "executable_in_isolation",
+    "T3": "integrated_through_explicit_contract",
+    "T4": "independently_verified",
+    "T5": "used_to_build_verify_or_optimize_heaven_itself"
+  },
+  "rules": [
+    "Maturity is scoped to the listed capability, not inherited by its whole domain.",
+    "A source file or specification alone does not establish an executable capability.",
+    "Tests, consumers, and limitations must be recorded before raising maturity.",
+    "tested, inferred, and certified are distinct epistemic states."
+  ],
+  "capabilities": [
+    {
+      "id": "cas.symbolic",
+      "domain": "symbolic_math",
+      "maturity": "T2",
+      "components": [
+        "src/core/math.zig",
+        "src/core/commands/cas.zig",
+        "src/core/simplify_engine.zig",
+        "src/core/matrix_bridge.zig"
+      ],
+      "scope": "Partial symbolic operations: simplify, derive, integrate, solve, expand, plot.",
+      "gaps": [
+        "Operation domains and assumptions are not yet exposed through one capability contract.",
+        "Several operations reject unsupported forms; not a general Wolfram-class CAS."
+      ],
+      "next": "Expose a versioned capability descriptor and structured result for existing operations."
+    },
+    {
+      "id": "rewrite.egraph",
+      "domain": "equational_reasoning",
+      "maturity": "T2",
+      "components": [
+        "src/inference/eqsat/egraph.zig",
+        "src/inference/eqsat/egraph_viz.zig",
+        "src/core/egraph_rewriter.zig",
+        "src/logic/egraph_rewrite.zig"
+      ],
+      "scope": "E-graph/equality-saturation and rewriting components exist.",
+      "gaps": [
+        "Do not treat e-graph equivalence as a kernel-checked proof by default.",
+        "Rule assumptions, provenance, and downstream consumers need per-rule audit."
+      ],
+      "next": "Record rule IDs, assumptions, and extraction provenance; verify certificates independently."
+    },
+    {
+      "id": "knowledge.store",
+      "domain": "knowledge",
+      "maturity": "T2",
+      "components": [
+        "src/knowledge/store.zig",
+        "src/knowledge/assertion.zig",
+        "src/knowledge/resource.zig"
+      ],
+      "scope": "KnowledgeStore with assertion metadata and provenance/status concepts.",
+      "gaps": [
+        "Relationship with TripleStore must be made explicit.",
+        "Query and mutation consumers need inventory."
+      ],
+      "next": "Specify adapter contract and compare semantics before selecting a canonical store."
+    },
+    {
+      "id": "knowledge.rdf",
+      "domain": "knowledge",
+      "maturity": "T2",
+      "components": [
+        "src/knowledge/triple_store.zig",
+        "src/knowledge/triple.zig",
+        "src/knowledge/turtle_parser.zig",
+        "src/knowledge/rdfs.zig"
+      ],
+      "scope": "Triple representation, Turtle parsing and partial RDFS reasoning.",
+      "gaps": [
+        "Partial grammar and reasoning coverage.",
+        "Round-trip and cross-store equivalence coverage to be established."
+      ],
+      "next": "Build deterministic Turtle corpus and test provenance-preserving import/export."
+    },
+    {
+      "id": "knowledge.heaven_ontology",
+      "domain": "knowledge",
+      "maturity": "T1",
+      "components": [
+        "stdlib/ontology.hvn",
+        "lib/web/ontology.hvn"
+      ],
+      "scope": "Heaven-level ontology/triple API representation.",
+      "gaps": [
+        "Interop with Zig KnowledgeStore and TripleStore not established."
+      ],
+      "next": "Add explicit adapter only after semantics and consumers are compared."
+    },
+    {
+      "id": "agent.intent",
+      "domain": "natural_language",
+      "maturity": "T2",
+      "components": [
+        "src/runtime/agent/agent.zig",
+        "src/runtime/agent/llm.zig"
+      ],
+      "scope": "Keyword heuristics, canned suggestions and optional browser-side Ollama bridge.",
+      "gaps": [
+        "No general natural-language understanding.",
+        "Output is command-like text, not typed intent.",
+        "LLM is not an internal model and must not be trusted as an executor."
+      ],
+      "next": "Add structured intent proposals, deterministic validation, and no-LLM tests."
+    },
+    {
+      "id": "proof.compilation",
+      "domain": "proof",
+      "maturity": "T1",
+      "components": [
+        "docs/spec/_proof_carrying_compilation.md"
+      ],
+      "scope": "Proof-carrying compilation architecture documented.",
+      "gaps": [
+        "End-to-end certificate production and independent validation are not established by this document."
+      ],
+      "next": "Implement the smallest MIR structural validator and mutation tests."
+    },
+    {
+      "id": "types.qtt",
+      "domain": "type_system",
+      "maturity": "T1",
+      "components": [
+        "docs/spec/_qtt_fn_design.md",
+        "docs/spec/_preemptive_continuations_qtt.md"
+      ],
+      "scope": "Design decisions and partial QTT work exist.",
+      "gaps": [
+        "End-to-end resource ownership and continuation capture guarantees remain incomplete."
+      ],
+      "next": "Connect QTT multiplicity to concrete ownership and continuation invariants."
+    },
+    {
+      "id": "types.hott",
+      "domain": "type_system",
+      "maturity": "T0",
+      "components": [
+        "docs/spec/_hott.md",
+        "docs/spec/_cubical_foundations_roadmap.md"
+      ],
+      "scope": "Research and roadmap.",
+      "gaps": [
+        "No complete cubical kernel or computational univalence established."
+      ],
+      "next": "Keep as research until a minimal kernel fragment and checker are implemented."
+    },
+    {
+      "id": "protocol.mpst",
+      "domain": "protocols",
+      "maturity": "T0",
+      "components": [
+        "docs/spec/_mpst_plan.md",
+        "docs/spec/_mpst_v2_plan.md"
+      ],
+      "scope": "Design plans.",
+      "gaps": [
+        "No end-to-end typed protocol execution established."
+      ],
+      "next": "Choose a minimal protocol fragment with actor/mailbox consumer."
+    },
+    {
+      "id": "runtime.effects_continuations",
+      "domain": "runtime",
+      "maturity": "T1",
+      "components": [
+        "docs/spec/_effects.md",
+        "docs/spec/_continuations.md",
+        "docs/spec/_runtime_execution_audit.md"
+      ],
+      "scope": "Prototypes, contracts and audit documents exist.",
+      "gaps": [
+        "Scoped handlers, resumable continuations, scheduling, preemption and distribution are not integrated end-to-end."
+      ],
+      "next": "Follow R0-R8 and gate each integration on no-replay and ownership tests."
+    }
+  ]
+}
