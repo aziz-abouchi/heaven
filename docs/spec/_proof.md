@@ -13,7 +13,7 @@ occupent **trois couches distinctes** :
 | **Frontend** | `core/elab.zig` (1678 l.) | Élabore `.hvn` → Core Store. Vérifie Π bien formé, `Eq<lhs,rhs>`. N'utilise pas le kernel. |
 | **Store** | `core/proof.zig` (181 l.) | Axiomes Peano niveau Store : `rewritePeano`, `proveByInduction`. |
 | **Pont** | `core/kernel_bridge.zig` (143 l.) | Traduit `Id` (Store) ↔ `u32` (TermPool). |
-| **Orchestration** | `core/proof_core.zig` (628 l.) | `verifyBySimplify`, `verifyByInduction`, etc. Appelle kernel via bridge. |
+| **Orchestration** | `core/proof_core.zig` | Gère les statuts et méthodes ; eval/simplify restent canoniques, seule une preuve exacte acceptée par le kernel peut devenir `kernel_certified`. |
 | **Helpers** | `core/proof_helpers.zig` (170 l.) | Extraction `Eq<lhs,rhs>` d'un statement, copie entre Stores. |
 | **État tactique** | `core/proof_state.zig` (134 l.) | `ProofState`, `Goal`. Isolé, ne dépend que de `expr`. |
 | **Kernel** | `kernel/peano.zig` (853 l.) | CIC minimaliste : `TermPool`, `eval`, `infer`, `check`, `verify`. |
