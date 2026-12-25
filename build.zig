@@ -595,6 +595,12 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const data_stack_mod = b.createModule(.{
+        .root_source_file = b.path("src/runtime/memory/data_stack.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const mir_mod = b.createModule(.{
         .root_source_file = b.path("src/core/mir.zig"),
         .target = target,
@@ -603,6 +609,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "expr", .module = expr_mod },
             .{ .name = "engine_expr", .module = engine_expr_mod },
             .{ .name = "platform", .module = platform_mod },
+            .{ .name = "data_stack", .module = data_stack_mod },
         },
     });
 
