@@ -44,6 +44,8 @@
     <div class="metric-row"><span class="metric-label">E-Graph nodes</span><span class="metric-value" id="pm-nodes">—</span></div>
     <div class="metric-row"><span class="metric-label">Merge proofs</span><span class="metric-value" id="pm-merges">—</span></div>
     <div class="metric-row"><span class="metric-label">WASM linear memory</span><span class="metric-value" id="pm-mem">—</span></div>
+    <div class="metric-row"><span class="metric-label">WASM Engine.Process records</span><span class="metric-value" id="pm-procs">—</span></div>
+    <div class="metric-row"><span class="metric-label">Estimated Engine.Process storage</span><span class="metric-value" id="pm-proc-mem">—</span></div>
     <div class="metric-row"><span class="metric-label">Messages observed in this tab</span><span class="metric-value" id="pm-msgs">0</span></div>
     <div class="metric-row"><span class="metric-label">Host/process CPU and RSS</span><span class="metric-value">unavailable</span></div>
     <p class="muted" id="pm-source">No snapshot received yet. A dash means unavailable, not zero.</p>
@@ -312,7 +314,18 @@
       });
       egraphChannel.onmessage = (event) => {
         const data = event.data;
-        if (!data || data.type !== 'snapshot' || !data.snapshot) return;
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'runtime_stats' && data.stats) {
+          const stats = data.stats;
+          if (Number.isFinite(stats.processes) && Number.isFinite(stats.process_mem)) {
+            byId('pm-procs').textContent = String(stats.processes);
+            byId('pm-proc-mem').textContent = (stats.process_mem / 1024).toFixed(1) + ' KiB (estimated)';
+            sourceEl.textContent = 'WASM process-model snapshot · ' +
+              new Date(data.timestamp_ms || Date.now()).toLocaleTimeString();
+          }
+          return;
+        }
+        if (data.type !== 'snapshot' || !data.snapshot) return;
         try {
           browserSnapshotReceived = true;
           lastBrowserSyncAt = Date.now();
