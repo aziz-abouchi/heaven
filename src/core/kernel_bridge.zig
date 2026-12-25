@@ -3,15 +3,12 @@
 // Iso-morphisme pools : Id (Store) ↔ u32 (TermPool).
 const std = @import("std");
 const expr = @import("expr");
-const kernel = @import("kernel");
-
 const Store = expr.Store;
 const Id = expr.Id;
-const peano = kernel.peano;
-const TermPool = peano.TermPool;
+const TermPool = kernel.TermPool;
 
 /// Traduit une expression Core (6 primitives) en Term kernel Peano.
-/// Périmètre : lit(int) [→ Peano], sym [→ ref par hash de nom],
+/// Périmètre : lit(int) [→ Peano], sym [→ ref par identité internée exacte],
 /// apply binop arithmétique [+ → add (δ-règles), * → mul],
 /// apply générique [curryfié].
 /// bind/lambda/relation : error.UnsupportedExprTag.
@@ -27,7 +24,7 @@ pub fn exprToTerm(store: *const Store, pool: *TermPool, id: Id) anyerror!u32 {
         },
         .sym => {
             const name = store.interner.resolve(node.payload);
-            return pool.mkRef(std.hash.Wyhash.hash(0, name));
+            return pool.mkRef(name);
         },
         .apply => {
             const args = node.span_a.slice(store.pool.items);
@@ -69,7 +66,7 @@ fn opToRef(pool: *TermPool, op: []const u8) ?u32 {
         "mul"
     else
         return null; // pas une binop kernel
-    return pool.mkRef(std.hash.Wyhash.hash(0, name)) catch null; // OOM → null (rare, acceptable)
+    return pool.mkRef(name) catch null; // OOM → null
 }
 
 fn intToPeano(pool: *TermPool, v: i64) anyerror!u32 {
@@ -82,62 +79,39 @@ fn intToPeano(pool: *TermPool, v: i64) anyerror!u32 {
     return term;
 }
 
-/// Déclare tous les symboles libres d'une expression comme axiomes
-/// `name : Nat` dans le pool kernel. Requis par infer (l.436) : une
-/// ref non déclarée → InvalidAxiom → verify échoue. Idempotent.
-/// Version pragmatique : tout symbole libre est un Nat (cohérent
-/// avec l'arithmétique du langage) — à raffiner quand le pont
-/// connaîtra les types Heaven.
-pub fn declareFreeSymbols(store: *const Store, pool: *TermPool, id: Id) !void {
-    const node = store.get(id);
-    switch (node.tag) {
-        .sym => {
-            const name = store.interner.resolve(node.payload);
-            const hash = std.hash.Wyhash.hash(0, name);
-            if (pool.lookupAxiom(hash) == null) {
-                const nat_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "Nat"));
-                _ = try pool.declareAxiom(name, nat_ref);
-            }
-        },
-        .apply => {
-            const args = node.span_a.slice(store.pool.items);
-            const args_slice: []const Id = if (args.len > 0 and args[0] == node.payload)
-                args[1..]
-            else
-                args;
-            for (args_slice) |arg| try declareFreeSymbols(store, pool, arg);
-        },
-        .lit => {},
-        else => {},
-    }
-}
-
 // ═══ Test : le pont en isolation ═══
 const testing = std.testing;
 
-test "exprToTerm — x + 0 → add(x, zero), verify refl" {
+test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const allocator = testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
 
-    const x = try store.sym("x");
+    const one = try store.int(1);
     const zero = try store.int(0);
     const plus = try store.sym("+");
-    const applied = try store.apply(plus, &.{ x, zero }); // apply écrit [func, x, zero] lui-même
+    const applied = try store.apply(plus, &.{ one, zero });
 
     var pool = TermPool.init(allocator);
     defer pool.deinit();
-    try peano.initNatAxioms(&pool);
+    try kernel.initNatAxioms(&pool);
 
     const term = try exprToTerm(&store, &pool, applied);
-    const x_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "x"));
-    const add_ref = try pool.mkRef(std.hash.Wyhash.hash(0, "add"));
-    const expected = try pool.mkApp(try pool.mkApp(add_ref, x_ref), try pool.mkZero());
-    try testing.expectEqual(expected, term);
+    const one_term = try pool.mkSucc(try pool.mkZero());
+    const add_ref = try pool.mkRef("add");
+    const expected = try pool.mkApp(try pool.mkApp(add_ref, one_term), try pool.mkZero());
+    const equality = try pool.mkEq(term, expected);
+    const reflexivity = try pool.mkRefl(expected);
+    try testing.expect(try kernel.verify(&pool, reflexivity, equality));
 
-    // Preuve complète : Eq(add(x,zero), x) par refl — passe par
-    // la δ-règle add(n, zero) → n dans la conversion
-    const eq_type = try pool.mkEq(term, x_ref);
-    const refl = try pool.mkRefl(x_ref);
-    try testing.expect(try peano.verify(&pool, refl, eq_type));
+    // The bridge must not invent an axiom x : Nat. An undeclared
+    // reference is rejected by the kernel, even when the equation looks
+    // arithmetically plausible.
+    const x = try store.sym("x");
+    const x_applied = try store.apply(plus, &.{ x, zero });
+    const x_term = try exprToTerm(&store, &pool, x_applied);
+    const x_ref = try pool.mkRef("x");
+    const x_equality = try pool.mkEq(x_term, x_ref);
+    const x_refl = try pool.mkRefl(x_ref);
+    try testing.expect(!(try peano.verify(&pool, x_refl, x_equality)));
 }
