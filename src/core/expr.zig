@@ -3282,3 +3282,23 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
     );
     try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
 }
+
+
+test "Core Store retains logical function signatures" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const body = try store.int(42);
+    const lambda_id = try store.lambda(&.{"value"}, body);
+    const int_type = try store.sym("Int");
+    const param_types = [_]?Id{int_type};
+    const quantities = [_]Quantity{.linear};
+    const return_type = try store.sym("Int");
+
+    try store.registerFunctionSignature(lambda_id, &param_types, &quantities, return_type);
+    const signature = store.functionSignature(lambda_id).?;
+    try std.testing.expectEqual(@as(usize, 1), signature.param_types.len);
+    try std.testing.expectEqual(int_type, signature.param_types[0].?);
+    try std.testing.expectEqual(Quantity.linear, signature.quantities[0]);
+    try std.testing.expectEqual(return_type, signature.return_type.?);
+}
