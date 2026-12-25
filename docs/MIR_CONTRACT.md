@@ -214,7 +214,7 @@ modifier le MIR. Il vérifie actuellement :
   au plus par bloc prédécesseur et uniquement depuis un prédécesseur réel ;
 - indices des constantes string dans `str_pool`.
 
-Les `phi` à zéro ou une entrée restent acceptés : le compilateur produit
+Les indices de constantes string ne sont pas contrôlés ici : après lifting,\nune fonction enfant peut référencer le pool de la fonction racine.\n\nLes `phi` à zéro ou une entrée restent acceptés : le compilateur produit
 explicitement ces formes dégénérées (§4). Le validateur ne demande donc pas
 encore une couverture exhaustive des prédécesseurs.
 
