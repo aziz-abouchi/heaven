@@ -3,7 +3,6 @@
 // Iso-morphisme pools : Id (Store) ↔ u32 (TermPool).
 const std = @import("std");
 const expr = @import("expr");
-const kernel = @import("kernel");
 const peano = @import("../kernel/peano.zig");
 
 const Store = expr.Store;
