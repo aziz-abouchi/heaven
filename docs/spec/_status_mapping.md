@@ -63,13 +63,13 @@ sont locaux. Le mapping peut recuperer l info perdue par le bool :
 
 ## Decisions Phase A
 
-D1 (wasm_entry.zig:628) : induction finie 0..11 = test, pas preuve.
-Statut propose : solved. Alternative canonically_equivalent rejetee (boucle
-0..11 est approximation, pas equivalence prouvee).
+D1 (wasm_entry.zig:628) : 11 valeurs échantillonnées (0..10) = test borné,
+pas preuve mathématique. Statut retenu : diagnostic/partial, jamais
+kernel_certified ; l'étiquette historique « solved » est abandonnée.
 
-D2 (wasm_entry.zig:602) : swap syntaxique a-b vs b-a -> commutativite.
-Pas une convergence canonique, une regle ad-hoc non documentee.
-Statut propose : solved, commentaire ad-hoc a revoir.
+D2 (ancien chemin wasm_entry.zig:602) : l'heuristique de permutation textuelle
+a-b / b-a a été retirée. Elle acceptait à tort la soustraction comme
+commutative ; aucune preuve de commutativité n'est produite.
 
 ## Phase A terminee quand
 
