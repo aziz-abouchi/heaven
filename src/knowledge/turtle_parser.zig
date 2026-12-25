@@ -22,6 +22,7 @@ pub const Term = union(enum) {
         value: []const u8,
         datatype: Datatype,
         lang: ?[]const u8 = null, // @en, @fr, etc.
+        datatype_iri: ?[]const u8 = null,
         
         pub const Datatype = enum {
             string,
@@ -39,6 +40,7 @@ pub const Term = union(enum) {
             .literal => |lit| {
                 allocator.free(lit.value);
                 if (lit.lang) |l| allocator.free(l);
+                if (lit.datatype_iri) |iri| allocator.free(iri);
             },
         }
     }
@@ -443,12 +445,30 @@ pub const TurtleParser = struct {
         var datatype = Term.Literal.Datatype.string;
         var lang: ?[]const u8 = null;
         
-        if (p < input.len and input[p] == '^') {
-            // ^^datatype
+        var datatype_iri: ?[]const u8 = null;
+        if (p + 1 < input.len and input[p] == '^' and input[p + 1] == '^') {
             p += 2;
-            // TODO: parser datatype custom
-            datatype = .custom;
-            while (p < input.len and !isWhitespace(input[p]) and input[p] != '.') p += 1;
+            if (p >= input.len) return ParseError.InvalidTerm;
+            const iri_start: usize = if (input[p] == '<') p + 1 else p;
+            if (input[p] == '<') {
+                p += 1;
+                while (p < input.len and input[p] != '>') p += 1;
+                if (p >= input.len) return ParseError.UnterminatedIri;
+                datatype_iri = try self.allocator.dupe(u8, input[iri_start..p]);
+                p += 1;
+            } else {
+                while (p < input.len and !isWhitespace(input[p]) and input[p] != '.' and input[p] != ';' and input[p] != ',') p += 1;
+                const token = input[iri_start..p];
+                if (std.mem.indexOfScalar(u8, token, ':')) |colon| {
+                    const prefix = token[0..colon];
+                    const local = token[colon + 1 ..];
+                    const base = self.prefixes.get(prefix) orelse return ParseError.MissingPrefix;
+                    datatype_iri = try std.mem.concat(self.allocator, u8, &.{ base, local });
+                } else {
+                    datatype_iri = try self.allocator.dupe(u8, token);
+                }
+            }
+            datatype = detectDatatypeIri(datatype_iri.?);
         } else if (p < input.len and input[p] == '@') {
             // @lang
             p += 1;
@@ -465,6 +485,7 @@ pub const TurtleParser = struct {
             .value = value,
             .datatype = datatype,
             .lang = lang,
+            .datatype_iri = datatype_iri,
         } };
     }
     
@@ -501,6 +522,15 @@ pub const TurtleParser = struct {
 
 fn isWhitespace(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\n' or c == '\r';
+}
+
+fn detectDatatypeIri(iri: []const u8) Term.Literal.Datatype {
+    const xsd = "http://www.w3.org/2001/XMLSchema#";
+    if (std.mem.eql(u8, iri, xsd ++ "string")) return .string;
+    if (std.mem.eql(u8, iri, xsd ++ "integer") or std.mem.eql(u8, iri, xsd ++ "int") or std.mem.eql(u8, iri, xsd ++ "long")) return .integer;
+    if (std.mem.eql(u8, iri, xsd ++ "decimal") or std.mem.eql(u8, iri, xsd ++ "double") or std.mem.eql(u8, iri, xsd ++ "float")) return .decimal;
+    if (std.mem.eql(u8, iri, xsd ++ "boolean")) return .boolean;
+    return .custom;
 }
 
 fn detectDatatype(value: []const u8) Term.Literal.Datatype {
