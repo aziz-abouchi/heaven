@@ -19,16 +19,16 @@ Statuts : **mesuré** (`bench/representation/results.md`), **lu** (code, avec ch
 
 ## 2. Objets
 
-| Objet | Disposition (mots) | Utile | Natif (glibc `malloc`) | WASM (*bump*) | Interp. MIR (arène) |
+| Objet | Disposition (mots) | Utile | Natif QBE (data region) | WASM (data region) | Interp. MIR (data stack) |
 |---|---|---:|---:|---:|---:|
 | entier, booléen, unité, constructeur nullaire | immédiat | 0 | 0 | 0 | 0 |
-| `cons` / `pair` | `[h, t]`, **sans tag** | 16 o | **32 o** (mesuré 32,1) | 16 o (calculé) | 16 o (calculé ; 2,00 mots par `cost-run`) |
-| constructeur n-aire, n champs | `[tag, f1…fn]` | 8(n+1) o | n=3 : **48 o** (mesuré 48,0) | 32 o (calculé) | n=3 : **32,1 o** (mesuré) |
+| `cons` / `pair` | `[h, t]`, **sans tag** | 16 o | 16 o (région bump, sans en-tête) | 16 o (calculé) | 16 o (calculé ; 2,00 mots par `cost-run`) |
+| constructeur n-aire, n champs | `[tag, f1…fn]` | 8(n+1) o | n=3 : 32 o (région bump) | 32 o (calculé) | n=3 : 32 o (mesuré) |
 | fermeture à k captures | `[fidx, arity, ncaps, c1…ck]` | 24 + 8k o | voir §3 | idem utile | idem utile |
 | chaîne littérale | octets + NUL, en données statiques | 0 de tas | 0 | 0 | 0 |
-| résultat de `string_concat` | `malloc(capacité)`, copie octet par octet, NUL final | len + 1 | arrondi §3 | arrondi 8 | — |
-| résultat de `int_to_string` | `malloc(32)` (lu, `mir_qbe.zig:345`) | ≤ 21 o | **48 o** (calculé) | — | — |
-| `raw_alloc n` | `malloc(n)` / *bump* arrondi à 8 | n | arrondi §3 | arrondi 8 | arène |
+| résultat de `string_concat` | copie octet par octet, NUL final | len + 1 | data region, alignement 16 | data region, alignement 8 | data stack, alignement 1 |
+| résultat de `int_to_string` | buffer de 32 octets | ≤ 21 o | data region, 32 o réservés | — | — |
+| `raw_alloc n` | bump-pointer borné | n | data region, alignement 16 | data region, alignement 8 | data stack, alignement 16 |
 
 Le tag d'un constructeur n-aire est un mot entier. Aucun objet n'a d'en-tête de genre ni de
 longueur ; c'est ce qui rend l'égalité structurelle et `string_length` impossibles sans type
