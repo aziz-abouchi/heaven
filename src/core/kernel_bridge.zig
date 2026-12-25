@@ -3,11 +3,9 @@
 // Iso-morphisme pools : Id (Store) ↔ u32 (TermPool).
 const std = @import("std");
 const expr = @import("expr");
-const peano = @import("../kernel/peano.zig");
-
 const Store = expr.Store;
 const Id = expr.Id;
-const TermPool = peano.TermPool;
+const TermPool = kernel.TermPool;
 
 /// Traduit une expression Core (6 primitives) en Term kernel Peano.
 /// Périmètre : lit(int) [→ Peano], sym [→ ref par identité internée exacte],
@@ -96,7 +94,7 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
 
     var pool = TermPool.init(allocator);
     defer pool.deinit();
-    try peano.initNatAxioms(&pool);
+    try kernel.initNatAxioms(&pool);
 
     const term = try exprToTerm(&store, &pool, applied);
     const one_term = try pool.mkSucc(try pool.mkZero());
@@ -104,7 +102,7 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const expected = try pool.mkApp(try pool.mkApp(add_ref, one_term), try pool.mkZero());
     const equality = try pool.mkEq(term, expected);
     const reflexivity = try pool.mkRefl(expected);
-    try testing.expect(try peano.verify(&pool, reflexivity, equality));
+    try testing.expect(try kernel.verify(&pool, reflexivity, equality));
 
     // The bridge must not invent an axiom x : Nat. An undeclared
     // reference is rejected by the kernel, even when the equation looks
