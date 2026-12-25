@@ -626,3 +626,21 @@ test "custom datatype IRI is retained from prefixed Turtle syntax" {
     try std.testing.expectEqual(Term.Literal.Datatype.custom, triples[0].object.literal.datatype);
     try std.testing.expectEqualStrings("https://example.test/Age", triples[0].object.literal.datatype_iri.?);
 }
+
+test "cloning a literal preserves its explicit custom datatype IRI" {
+    var parser = TurtleParser.init(std.testing.allocator);
+    defer parser.deinit();
+
+    const original = Term{ .literal = .{
+        .value = "42",
+        .datatype = .custom,
+        .datatype_iri = "https://example.test/types/age",
+    } };
+    const cloned = try parser.cloneTerm(original);
+    defer cloned.deinit(std.testing.allocator);
+
+    try std.testing.expectEqualStrings(
+        "https://example.test/types/age",
+        cloned.literal.datatype_iri.?,
+    );
+}
