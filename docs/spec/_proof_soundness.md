@@ -26,7 +26,7 @@ Seul `kernel_certified` autorise un affichage public [PROVED].
 
 P0 soundness. Precede MIR multi-clauses. Voir _claims_vs_reality.md Update 5.
 
-## Etat Phase 2 (2026-11-16)
+## État Phase 2 historique (2026-11-16, remplacé le 2026-12-24)
 
 - Phase 2 complete: b323c41 (initial, incomplete) then 96962dc (correction).
 - `verifyByInduction` returns `final_verified` (init false, set inside `if(step_ok)`), no stale value.
@@ -35,7 +35,7 @@ P0 soundness. Precede MIR multi-clauses. Voir _claims_vs_reality.md Update 5.
 - Behavior: unchanged for CLI (induction unreachable via --run-test). Corrected for MCP (no stale proof from prior simplify).
 - Phase 1b (MCP discriminator) still pending: the fix is verified by reading, not by test.
 
-## Etat Phase 1b (2026-11-16)
+## État Phase 1b historique (2026-11-16, remplacé par le test bloquant ultérieur)
 
 - 915b273: mcp_server.zig:381 method derived from labelFromEvalProve, certified:false, 11 tests unitaires.
 - kernel banni des 2 branches (proved (kernel) et via kernel).
