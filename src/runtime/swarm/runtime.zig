@@ -52,12 +52,11 @@ pub const SwarmRuntime = struct {
     /// Créer et broadcaster une tâche au swarm
     pub fn broadcastTask(self: *SwarmRuntime, kind: proto.TaskKind, expression: []const u8) !u64 {
         const task = try proto.SwarmTask.initChecked(kind, self.self_port, expression);
-        try self.pending_tasks.append(self.allocator, task);
-
-        // Encode a canonical, versioned payload. Never transmit the
-        // in-memory Zig representation of SwarmTask.
+        // Encode before mutating pending_tasks: an allocation failure must
+        // not leave a task recorded as pending when it was never published.
         const payload = try proto.encodeTask(self.allocator, &task);
         defer self.allocator.free(payload);
+        try self.pending_tasks.append(self.allocator, task);
         for (net.known_peers.items) |peer| {
             if (peer.address.getPort() == self.self_port) continue;
             net.sendTo(peer.address, payload) catch continue;
