@@ -9,11 +9,11 @@ secrets, or production workloads.
 Please do not publish exploit details, weaponized inputs, credentials, or
 private data in a public issue or pull request.
 
-1. If GitHub's **Security → Report a vulnerability** option is enabled for this
-   repository, use it to create a private report.
-2. If private reporting is unavailable, open a minimal public issue titled
-   **Private security contact requested**. Do not include exploit details.
-   The maintainers can then arrange a private channel.
+1. Use GitHub's **Security → Report a vulnerability** option to create a
+   private report.
+2. If private reporting is unavailable, contact the maintainer privately
+   through GitHub before sharing technical details. Do not publish a public
+   issue, exploit, or proof-of-concept while the report is being triaged.
 
 A useful report includes the affected commit or release, component and
 configuration, impact, a minimal reproduction, and any relevant logs with
