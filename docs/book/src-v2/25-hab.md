@@ -226,7 +226,7 @@ Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
 |---|---|---|
 | IDE | `/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug et Observatory | intégration LSP complète, diagnostics structurés, cycle projet unifié et composition native sans iframes |
 | E-Graph | snapshot réel de la dernière saturation CAS ; graphe biparti classes ↔ nœuds membres, filtre, sélection et liste des preuves de fusion | arêtes d'opérandes, provenance formelle des règles, révisions et historique temporel |
-| Runtime Observatory | cardinalités et membership graph E-Graph ; `Engine.formatRuntimeStats`, exposé par un buffer WASM statique, donne le nombre d'`Engine.Process` et une estimation de leur stockage | snapshots versionnés des acteurs, tâches, processus et nœuds ; CPU/RSS hôte et métriques attribuées |
+| Runtime Observatory | cardinalités et membership graph E-Graph ; `Engine.formatRuntimeStats`, exposé par un buffer WASM statique, donne le nombre d'`Engine.Process` et une estimation de leur stockage, ainsi que les compteurs/capacités des buffers Core Store et les octets de chaînes internées | snapshots versionnés des acteurs, tâches, processus et nœuds ; CPU/RSS hôte et métriques attribuées |
 | Dashboard Store | endpoint historique Vessel `/telemetry` : nœuds, symboles, estimation de taille | schéma versionné et exposition depuis le serveur HTTP Heaven pur |
 | Debug console | journaux réellement transmis par le runtime navigateur | pas-à-pas, breakpoints, pile d'appels et inspection des variables |
 | Profilage | `src/core/profiler.zig` mesure partiellement le processus natif | API Hab, séries temporelles, HostSnapshot et attribution fine |
