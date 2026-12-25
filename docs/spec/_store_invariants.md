@@ -53,13 +53,18 @@ et `reserveSpan` peut réallouer ce buffer.
 
 Règles d'implémentation :
 
-- Jusqu'à 8 arguments : snapshot sur pile.
-- En mode debug : snapshot systématique, avec validation des IDs sur
-  une copie mutable.
-- En ReleaseFast, au-delà de 8 arguments : détection du chevauchement
-  entre la slice `args` et la mémoire utilisée de `pool.items`.
-- Si les plages se chevauchent : snapshot sur le heap avant réservation.
-- Si les plages ne se chevauchent pas : copie directe après réservation.
+- En mode debug : snapshot systématique (pile jusqu'à 8 arguments,
+  heap au-delà), avec validation des IDs sur une copie mutable.
+- En ReleaseFast : détection du chevauchement entre `args` et la mémoire
+  utilisée de `pool.items`, quelle que soit l'arité.
+- Si les plages ne se chevauchent pas : aucun snapshot intermédiaire ;
+  `reserveSpan` est suivi d'une copie directe depuis la slice externe.
+- Si les plages se chevauchent : snapshot sur pile jusqu'à 8 arguments,
+  heap au-delà, avant toute réservation susceptible de réallouer le pool.
+
+Le chemin ReleaseFast courant ne copie donc pas les petites slices externes
+sur la pile par défaut. La copie de protection est conditionnelle à un alias
+réel du pool ; les invariants de sûreté restent identiques.
 
 Les snapshots doivent préserver les données sans modifier la slice
 fournie par l'appelant.
@@ -71,3 +76,13 @@ Tests associés dans `src/core/expr.zig` :
 
 Cette protection évite une lecture après réallocation et conserve un
 chemin rapide pour les grandes slices externes.
+
+
+## Chemin rapide ReleaseFast — 2026-12-25
+
+La détection d'alias est désormais commune à toutes les arités. Les slices
+externes sont copiées directement après réservation, sans snapshot préalable.
+Les slices qui chevauchent `pool.items` restent protégées avant la réservation.
+Cela retire le memcpy systématique des applications courtes et préserve le
+comportement sûr lorsque le pool grandit. Le mode debug conserve son snapshot
+systématique pour les diagnostics.
