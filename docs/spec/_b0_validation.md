@@ -107,3 +107,18 @@ Les expressions de ces champs réutilisent le formateur Core canonique. Les cham
 Un dump qui ne contient que `Engine.fns` est insuffisant : il perd l'identité du type parent, les paramètres, l'ordre déclaré des constructeurs et certains types de champs. Inversement, reconstruire uniquement `TypeRegistry` ne suffit pas à recréer les clauses, gardes et corps. B3.1 doit reconstruire les deux vues depuis une représentation de module unique, puis vérifier leur cohérence avant de produire le MIR.
 
 **Tests requis avant fermeture de B0.1b :** multi-clauses avec gardes, redéfinition `fn`, constructeurs 0/n-aires, paramètres typés et non typés, alias/namespace, champs typés, ordre stable, rejet de chaque forme non prise en charge et round-trip dump → reconstruction → dump.
+
+
+## B0.1b.1 — Sérialiseur de déclarations Core (2026-12-25)
+
+Le premier sérialiseur de module est implémenté dans `src/core/module_dump.zig`.
+
+- L'enveloppe porte le nom de module et la version de format `1`.
+- Les noms de types et de fonctions sont triés pour la reproductibilité.
+- L'ordre des constructeurs et l'ordre des clauses sont conservés, car ils sont sémantiques.
+- Les motifs, gardes, types de retour, corps, paramètres et types de champs réutilisent le S-expression Core canonique de `sexpr_dump.formatId`.
+- Les options absentes sont écrites explicitement comme `none`, les valeurs présentes comme `(some ...)`.
+- Les métadonnées runtime des constructeurs (tag, nombre de constructeurs n-aires, représentation tagless et classifications des champs) sont incluses et vérifiées contre le registre des types.
+- Une expression non représentable ou des métadonnées incohérentes font échouer le dump ; aucune clause ou déclaration n'est omise silencieusement.
+
+**Portée actuelle :** le writer et son test déterministe sont présents, et `zig build test` les inclut. Le CLI `dump-sexpr` continue volontairement de refuser les déclarations. Le parseur de cette enveloppe, la reconstruction des registres, le round-trip module et le branchement CLI restent à faire. B0.1b n'est donc pas fermé et aucun bootstrap Stage 1 n'est revendiqué.
