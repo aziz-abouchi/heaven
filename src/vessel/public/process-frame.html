@@ -61,12 +61,25 @@
             !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.merges)) {
           throw new Error('schema E-Graph inattendu');
         }
+        if (snapshot.status !== 'ready') {
+          setUnavailable(['pm-egraph', 'pm-nodes', 'pm-merges']);
+          statusEl.textContent = snapshot.status === 'waiting'
+            ? 'En attente d’une saturation CAS'
+            : snapshot.status === 'too_large'
+              ? 'Snapshot supérieur à 2 MiB'
+              : 'Snapshot non disponible';
+          statusEl.style.color = '#ffae00';
+          sourceEl.textContent = snapshot.status === 'waiting'
+            ? 'Aucune saturation E-Graph terminée depuis l’activation de l’observatoire. Lancez une opération CAS.'
+            : 'Le snapshot n’est pas exploitable dans sa forme courante.';
+          return;
+        }
         byId('pm-egraph').textContent = String(snapshot.classes.length);
         byId('pm-nodes').textContent = String(snapshot.nodes.length);
         byId('pm-merges').textContent = String(snapshot.merges.length);
         statusEl.textContent = 'E-Graph connecté';
         statusEl.style.color = '#00ff41';
-        sourceEl.textContent = 'Source : GET /api/egraph · snapshot réel du moteur · ' +
+        sourceEl.textContent = 'Source : GET /api/egraph · dernière saturation réelle du moteur · ' +
           new Date().toLocaleTimeString();
       } catch (error) {
         setUnavailable(['pm-egraph', 'pm-nodes', 'pm-merges']);
