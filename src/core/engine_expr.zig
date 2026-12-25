@@ -3402,7 +3402,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         if (engine.last_egraph_snapshot) |snapshot| return snapshot;
         if (engine.egraph_waiting_snapshot) |snapshot| return snapshot;
-        const waiting_json = "{\\"schema_version\\":1,\\"status\\":\\"waiting\\",\\"classes\\":[],\\"nodes\\":[],\\"merges\\":[]}";
+        const waiting_json = "{\"schema_version\":1,\"status\":\"waiting\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
         const waiting_sym = try store.interner.intern(waiting_json);
         const waiting_id = try store.lit(.{ .str = waiting_sym });
         engine.egraph_waiting_snapshot = waiting_id;
