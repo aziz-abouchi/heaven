@@ -45,6 +45,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 ### Processus et nœuds
 
 - `src/vessel/public/process-frame.html` écoute des BroadcastChannels navigateur et affiche des compteurs WASM et des événements de preuve.
+- Le panneau processus initialise les compteurs à indisponible (`—`), valide les compteurs reçus avant affichage et ne présente pas le nombre de pairs comme nul : le flux actuel ne publie pas cette mesure.
 - Les événements de preuve du panneau processus sont désormais construits avec les API DOM et `textContent` : les données de `BroadcastChannel` restent non fiables et ne sont jamais interprétées comme du HTML.
 - Le dashboard affiche une valeur indisponible (`—`) tant qu'aucune mesure valide n'a été reçue. Son flux reste `BroadcastChannel` uniquement : il n'interroge pas encore `/telemetry`, et l'absence de message n'est pas assimilée à zéro.
 - Ces compteurs ne constituent pas une télémétrie système complète, ni un inventaire autoritaire des acteurs/nœuds.
