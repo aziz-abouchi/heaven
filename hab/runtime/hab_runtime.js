@@ -112,18 +112,20 @@ window.hab = (function () {
   }
 
   let preludeLoaded = false;
+  const preludeInstalled = new Set();
   function ensurePrelude() {
     if (preludeLoaded) return;
     let ok = 0, fail = 0;
     for (const line of PRELUDE) {
+      if (preludeInstalled.has(line)) { ok++; continue; }
       // "name = value" → defineH(name, value)
       const eq = line.indexOf(' = ');
       if (eq < 0) { fail++; continue; }
       const name = line.slice(0, eq).trim();
       const value = line.slice(eq + 3).trim();
       const r = defineH(name, value);
-      if (r.startsWith('error')) { fail++; console.error('[hab] def FAILED:', line.slice(0,60), '→', r); }
-      else { ok++; }
+      if (/^error\\b/i.test(r.trim())) { fail++; console.error('[hab] def FAILED:', line.slice(0,60), '→', r); }
+      else { ok++; preludeInstalled.add(line); }
     }
     console.log('[hab] prelude:', ok, 'defs ok,', fail, 'failed');
     if (fail !== 0) {
