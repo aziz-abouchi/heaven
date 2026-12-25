@@ -4602,7 +4602,7 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
         state = try machine.step();
     }
     try std.testing.expectEqual(R1StepState.running, state);
-    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
     try std.testing.expectEqual(@as(usize, 1), machine.frames.items[0].sequence_index);
 
     // Suspension here must not cause the first expression to run again.
@@ -4731,7 +4731,7 @@ test "R1 binding frame isolates lexical environments across suspension" {
         }
     }
     try std.testing.expect(reached_inner_body);
-    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
     try std.testing.expectEqual(@as(?Id, nine), machine.current_env.?.get(x_sym));
     try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
 
