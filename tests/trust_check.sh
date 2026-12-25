@@ -78,6 +78,8 @@ for fn in ("isCertified", "isProved"):
     match = re.search(rf"pub fn {fn}\(s: Status\) bool\s*\{{([^}}]*)\}}", status, re.S)
     if not match or not re.search(r"return\s+s\s*==\s*\.kernel_certified\s*;", match.group(1)):
         errors.append(f"{fn} must be true only for kernel_certified")
+if re.search(r"\.status\s*=\s*\.kernel_certified", proof_core):
+    errors.append("ProofCore must not self-certify without a kernel-accepted source-bound term")
 
 labels = re.findall(r"\.([a-z_]+)\s*=>\s*\"([^\"]+)\"", status)
 proved_labels = [name for name, label in labels if label == "[PROVED]"]
