@@ -1,140 +1,79 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>Heaven Swarm Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heaven · Observability</title>
   <style>
-    body { background: #0a0a0a; color: #00ff41; font-family: monospace; padding: 20px; margin: 0; }
-    h1 { color: #00ff41; font-size: 20px; margin-bottom: 20px; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px; }
-    .metric { background: #111; padding: 15px; border: 1px solid #333; border-radius: 4px; }
-    .metric h3 { margin: 0 0 10px 0; color: #00ff41; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-    .metric .value { font-size: 32px; font-weight: bold; color: #fff; }
-    .metric .sub { font-size: 11px; color: #666; margin-top: 4px; }
-    canvas { background: #001100; border: 1px solid #00ff41; border-radius: 4px; display: block; margin-top: 10px; }
-    .chart-container { background: #111; padding: 15px; border: 1px solid #333; border-radius: 4px; }
-    .chart-container h3 { margin: 0 0 10px 0; color: #00ff41; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-    .nav { margin-top: 20px; border-top: 1px solid #333; padding-top: 15px; display: flex; gap: 20px; }
-    .nav a { color: #00ff41; text-decoration: none; text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
-    .nav a:hover { color: #fff; }
-    #status { color: #666; font-size: 11px; }
+    body { background:#0a0a0a; color:#e0e0e0; font-family:monospace; padding:20px; margin:0; }
+    h1 { color:#00ff41; font-size:20px; margin-bottom:8px; }
+    #status { color:#aaa; font-size:12px; margin-bottom:18px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px; }
+    .metric { background:#111; padding:15px; border:1px solid #333; border-radius:4px; }
+    .metric h2 { margin:0 0 10px; color:#00ff41; font-size:12px; text-transform:uppercase; letter-spacing:1px; }
+    .value { font-size:28px; font-weight:bold; color:#fff; overflow-wrap:anywhere; }
+    .sub { font-size:11px; color:#777; margin-top:5px; line-height:1.4; }
+    .notice { border-left:3px solid #ffae00; background:#17130a; color:#d5c18b; padding:10px 12px; font-size:12px; line-height:1.5; }
+    .nav { margin-top:20px; border-top:1px solid #333; padding-top:15px; display:flex; flex-wrap:wrap; gap:20px; }
+    .nav a { color:#00ff41; text-decoration:none; text-transform:uppercase; letter-spacing:1px; font-size:12px; }
+    .nav a:hover { color:#fff; }
   </style>
 </head>
 <body>
-  <h1>🌌 HEAVEN SWARM DASHBOARD</h1>
-  <div id="status">Connecting...</div>
-  
+  <h1>HEAVEN OBSERVABILITY</h1>
+  <div id="status" role="status" aria-live="polite">Connexion au snapshot du Store…</div>
   <div class="grid">
-    <div class="metric">
-      <h3>EGraph Classes</h3>
-      <div class="value" id="egraph-classes">0</div>
-      <div class="sub">Unique equivalence classes</div>
-    </div>
-    <div class="metric">
-      <h3>Store Nodes</h3>
-      <div class="value" id="store-nodes">0</div>
-      <div class="sub">Total AST nodes</div>
-    </div>
-    <div class="metric">
-      <h3>Messages Processed</h3>
-      <div class="value" id="messages-count">0</div>
-      <div class="sub">Since startup</div>
-    </div>
+    <section class="metric"><h2>Store nodes</h2><div class="value" id="node-count">—</div><div class="sub">Nœuds du Store Core, pas processus OS</div></section>
+    <section class="metric"><h2>Symbols</h2><div class="value" id="symbol-count">—</div><div class="sub">Symboles internés dans le Store</div></section>
+    <section class="metric"><h2>Approx. Store bytes</h2><div class="value" id="approx-bytes">—</div><div class="sub">Estimation structurelle fournie par le snapshot</div></section>
+    <section class="metric"><h2>Hash-map load</h2><div class="value" id="hash-load">—</div><div class="sub">Indicateur estimé du snapshot historique</div></section>
   </div>
-  
-  <div class="chart-container">
-    <h3>Messages par Type</h3>
-    <canvas id="chart" width="900" height="300"></canvas>
+  <div class="notice">
+    Cette page interroge le endpoint historique <code>/telemetry</code>.
+    Son JSON n'est pas encore versionné. CPU hôte, RSS courant, allocations,
+    énergie attribuée au processus, acteurs, tâches et réseau ne sont pas
+    exposés par ce endpoint. Un tiret signifie « indisponible », jamais zéro.
   </div>
-  
-  <div class="nav">
-      <a href="/">VISION</a>
-      <a href="/repl">REPL</a>
-      <a href="/dashboard" style="color: #fff; font-weight: bold;">DASHBOARD</a>
-      <a href="/ide">IDE</a>
-      <a href="/docs">DOCS</a>
-      <a href="/telemetry">API JSON</a>
-  </div>
-  
+  <nav class="nav">
+    <a href="/">Vision</a><a href="/repl">REPL</a><a href="/dashboard">Observability</a>
+    <a href="/ide">IDE</a><a href="/docs">Docs</a><a href="/telemetry">Snapshot JSON</a>
+  </nav>
   <script>
-    const metrics = {
-      egraph_classes: 0,
-      store_nodes: 0,
-      messages_count: 0,
-      messages_by_type: {
-        egraph_sync: 0,
-        work_steal_request: 0,
-        work_steal_response: 0,
-        proof_request: 0,
-        proof_result: 0
-      }
+    const fields = {
+      nodes: document.getElementById('node-count'),
+      symbols: document.getElementById('symbol-count'),
+      bytes: document.getElementById('approx-bytes'),
+      load: document.getElementById('hash-load'),
+      status: document.getElementById('status')
     };
-    
-    // Écouter les métriques depuis les REPLs WASM
-    const metricsChannel = new BroadcastChannel('heaven-metrics');
-    metricsChannel.onmessage = (event) => {
-      if (event.data && typeof event.data === 'object') {
-        Object.assign(metrics, event.data);
-        updateDisplay();
+    const number = (value) => Number.isSafeInteger(value) && value >= 0
+      ? value.toLocaleString() : '—';
+
+    async function refresh() {
+      try {
+        const response = await fetch('/telemetry', { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const snapshot = await response.json();
+        if (!snapshot || !snapshot.stats) throw new Error('snapshot sans stats');
+        const stats = snapshot.stats;
+        fields.nodes.textContent = number(stats.node_count);
+        fields.symbols.textContent = number(stats.symbol_count);
+        fields.bytes.textContent = number(stats.approx_bytes);
+        fields.load.textContent = Number.isFinite(stats.hash_map_load)
+          ? stats.hash_map_load.toFixed(4) : '—';
+        fields.status.textContent = 'Snapshot reçu · ' + new Date().toLocaleTimeString() +
+          ' · source : Store Core · schéma historique non versionné';
+        fields.status.style.color = '#00ff41';
+      } catch (error) {
+        for (const key of ['nodes', 'symbols', 'bytes', 'load']) fields[key].textContent = '—';
+        fields.status.textContent = 'Snapshot indisponible : ' +
+          (error && error.message ? error.message : String(error));
+        fields.status.style.color = '#ffae00';
       }
-    };
-    
-    function updateDisplay() {
-      document.getElementById('status').textContent = 'Connected • Last update: ' + new Date().toLocaleTimeString();
-      document.getElementById('status').style.color = '#00ff41';
-      
-      document.getElementById('egraph-classes').textContent = metrics.egraph_classes;
-      document.getElementById('store-nodes').textContent = metrics.store_nodes;
-      document.getElementById('messages-count').textContent = metrics.messages_count;
-      
-      drawChart();
     }
-    
-    function drawChart() {
-      const canvas = document.getElementById('chart');
-      const ctx = canvas.getContext('2d');
-      
-      ctx.fillStyle = '#001100';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      const types = Object.keys(metrics.messages_by_type);
-      const values = types.map(t => metrics.messages_by_type[t]);
-      const max = Math.max(...values, 1);
-      
-      const barWidth = canvas.width / types.length;
-      const chartHeight = canvas.height - 50;
-      
-      types.forEach((type, i) => {
-        const value = values[i];
-        const barHeight = (value / max) * chartHeight;
-        
-        // Bar
-        ctx.fillStyle = '#00ff41';
-        ctx.fillRect(i * barWidth + 20, canvas.height - barHeight - 30, barWidth - 40, barHeight);
-        
-        // Value on top
-        ctx.fillStyle = '#fff';
-        ctx.font = '12px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(value.toString(), i * barWidth + barWidth / 2, canvas.height - barHeight - 35);
-        
-        // Label
-        ctx.fillStyle = '#00ff41';
-        ctx.font = '10px monospace';
-        ctx.fillText(type.replace('_', ' '), i * barWidth + barWidth / 2, canvas.height - 10);
-      });
-    }
-    
-    // Initial draw
-    updateDisplay();
-    
-    // Fallback : si pas de BroadcastChannel, afficher un message
-    setTimeout(() => {
-      if (metrics.messages_count === 0) {
-        document.getElementById('status').textContent = 'Waiting for REPL instances... Open /repl in another tab';
-        document.getElementById('status').style.color = '#ffae00';
-      }
-    }, 2000);
+
+    refresh();
+    window.setInterval(refresh, 3000);
   </script>
 </body>
 </html>

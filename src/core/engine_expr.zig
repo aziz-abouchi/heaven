@@ -451,6 +451,11 @@ pub const Engine = struct {
     allocator: std.mem.Allocator,
     store: *Store,
     env: *Env,
+    /// Dernier snapshot JSON du véritable E-Graph produit par le CAS.
+    /// Id dans le Store pour être lu par @egraph_snapshot sans recopier le graphe.
+    last_egraph_snapshot: ?Id = null,
+    egraph_waiting_snapshot: ?Id = null,
+    capture_egraph_snapshot: bool = false,
     fns: std.StringHashMapUnmanaged(FunctionDef) = .{},
     macros: std.AutoHashMapUnmanaged(expr.Sym, struct {
         params_span: expr.Span,
@@ -3369,6 +3374,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             }
         }
         const kind = parseCapKind(kind_s) orelse return error.InvalidInput;
+        if (kind == .egraph_snapshot) engine.capture_egraph_snapshot = true;
         // Idempotent : meme (kind, resource) -> meme id (2026-10-27).
         var key_buf: [512]u8 = undefined;
         const key = std.fmt.bufPrint(&key_buf, "{d}:{s}", .{ @intFromEnum(kind), resource }) catch return error.InvalidInput;
@@ -3386,14 +3392,23 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
-        // @egraph_snapshot cap -> String (JSON)
+        // @egraph_snapshot cap -> dernier snapshot JSON du vrai CAS E-Graph.
         if (args_snap.len != 1) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
-        
-        // TODO: Connecter au vrai engine.egraph quand le champ sera ajouté à Engine
-        const json = "{\"classes\":[{\"id\":0,\"nodes\":[1]}],\"nodes\":[{\"id\":1,\"tag\":\"sym\",\"name\":\"heaven_in_heaven\"}],\"merges\":[]}";
-        const sym = try store.interner.intern(json);
-        return try store.lit(.{ .str = sym });
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int) return error.TypeError;
+        const cap_id: u32 = @intCast(cap_lit.int);
+        try checkCap(engine, cap_id, .egraph_snapshot, "");
+
+        if (engine.last_egraph_snapshot) |snapshot| return snapshot;
+        if (engine.egraph_waiting_snapshot) |snapshot| return snapshot;
+        const waiting_json = "{\"schema_version\":1,\"status\":\"waiting\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
+        const waiting_sym = try store.interner.intern(waiting_json);
+        const waiting_id = try store.lit(.{ .str = waiting_sym });
+        engine.egraph_waiting_snapshot = waiting_id;
+        return waiting_id;
     }
 
 
@@ -5103,3 +5118,33 @@ test "register - TooManyClauses propagates from addClause" {
     try std.testing.expectError(error.TooManyClauses, reg.register("f", &.{}, 0));
 }
 
+
+
+test "E-Graph snapshot API requires capability and reports waiting honestly" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const scope_sym = try store.interner.intern("egraph:snapshot");
+    const scope = try store.lit(.{ .str = scope_sym });
+    const acquire = try store.sym("cap_acquire");
+    const acquire_call = try store.apply(acquire, &.{scope});
+    const cap = try engine.eval(acquire_call);
+    try std.testing.expect(engine.capture_egraph_snapshot);
+
+    const snapshot_fn = try store.sym("@egraph_snapshot");
+    const snapshot_call = try store.apply(snapshot_fn, &.{cap});
+    const snapshot = try engine.eval(snapshot_call);
+    const snapshot_node = store.get(snapshot);
+    try std.testing.expectEqual(Tag.lit, snapshot_node.tag);
+    const snapshot_lit = store.lits.items[snapshot_node.aux];
+    if (snapshot_lit != .str) return error.SnapshotIsNotString;
+    const json = store.interner.resolve(snapshot_lit.str);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"status\":\"waiting\"") != null);
+}

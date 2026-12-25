@@ -28,6 +28,22 @@ l'arbre avec une algèbre par constructeur.
 - `tests/hab/render_quickcheck.hvn` (3/3) : terminaison, identité leaf
 - `tests/hab/render_smocker.hvn` (2/2) : ordre LIFO
 
+## Limites de sécurité et d'intégration
+
+Le renderer actuel concatène les chaînes du nœud et de ses enfants.
+Il ne constitue pas encore un renderer HTML sûr : l'échappement du
+texte, la validation des noms de tags et des attributs, ainsi que la
+gestion des propriétés et événements DOM ne sont pas garanties par
+cette fonction. Ne pas injecter directement des données non fiables
+dans `html_render`.
+
+Le runtime navigateur Hab consomme désormais récursivement le sous-ensemble
+pris en charge et crée les éléments avec `document.createElement` ; les
+feuilles sont insérées par `createTextNode`, sans interprétation HTML.
+Les tags sont allowlistés. Les attributs, propriétés et événements
+arbitraires ne sont pas encore pris en charge. Le raccordement complet
+passe par les lots H1/H5 de `docs/spec/_hab_workbench.md`.
+
 ## Pièges
 
 - λ 2-params ne parse pas (G.1)

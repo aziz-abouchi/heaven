@@ -18,7 +18,7 @@
         cmp_lt, cmp_eq,
         jump, branch, ret, phi,
         load, store,
-        alloc, load_at, store_at,   -- heap (2026-10-30)
+        alloc, load_at, store_at,   -- région bump (2026-12-25)
         call_user, extern_call,
     }
 
@@ -55,6 +55,22 @@ constructeurs imbriqué sur trois niveaux.
   bibliothèques standard.
 - `range` et les benchmarks qui en dépendent doivent être vérifiés
   séparément.
+
+## Région mémoire native — état (2026-12-25)
+
+La PR #45 est fusionnée après CI verte. Le backend QBE remplace les
+allocations d'objets individuelles par une région BSS statique de
+16 MiB, alignée sur 16 octets. `$__bump` contrôle les tailles
+négatives, les débordements et la capacité avant d'avancer le curseur.
+`__raw_free` est un no-op ; la région vit jusqu'à la fin du processus.
+En cas d'épuisement, le backend émet `hlt`, terminateur dépendant de
+la cible, sans appeler `abort` ni `malloc/free`.
+
+Cette région n'est pas encore sûre pour des allocations concurrentes
+d'acteurs : son curseur est global au processus. Elle n'est pas remise
+à zéro par fonction, tâche, continuation ou acteur. La limite de 16 MiB
+est fixe. Les benchmarks mémoire doivent être refaits sur les programmes
+qui allouent ; la CI valide la correction du chemin, pas ses performances.
 
 ## Référence
 

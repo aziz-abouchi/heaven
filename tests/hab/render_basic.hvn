@@ -13,3 +13,16 @@ test "render_div_child":
 test "render_nested":
   (html_render (node "div" (cons (node "p" (cons (leaf "hi") nil)) nil)))
     == "<div><p>hi</p></div>"
+
+
+test "tree_is_nil_empty": (tree_is_nil nil) == true
+
+test "tree_is_nil_nonempty":
+  (tree_is_nil (cons (leaf "x") nil)) == false
+
+test "tree_head_nested":
+  (tree_tag (tree_head (tree_payload
+    (node "div" (cons (node "span" nil) nil))))) == "span"
+
+test "tree_tail_empty":
+  (tree_is_nil (tree_tail (cons (leaf "x") nil))) == true
