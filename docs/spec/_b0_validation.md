@@ -122,3 +122,22 @@ Le premier sérialiseur de module est implémenté dans `src/core/module_dump.zi
 - Une expression non représentable ou des métadonnées incohérentes font échouer le dump ; aucune clause ou déclaration n'est omise silencieusement.
 
 **Portée actuelle :** le writer et son test déterministe sont présents, et `zig build test` les inclut. Le CLI `dump-sexpr` continue volontairement de refuser les déclarations. Le parseur de cette enveloppe, la reconstruction des registres, le round-trip module et le branchement CLI restent à faire. B0.1b n'est donc pas fermé et aucun bootstrap Stage 1 n'est revendiqué.
+
+## B0.1d — Writer d'interchange des modules Core (2026-12-25)
+
+🟡 **Writer déterministe implémenté ; reader et round-trip complets non implémentés.**
+
+Depuis le commit d'intégration `c5c2a2b`, `src/core/module_dump.zig` expose `formatModule` et sérialise une enveloppe versionnée `(module <nom> 1 ...)` contenant les déclarations de types et de fonctions.
+
+- Les noms de types et de fonctions sont triés pour stabiliser la sortie.
+- L'ordre des constructeurs et des clauses est conservé, car il porte une sémantique.
+- Les paramètres, types de champs, patterns, gardes, types de retour et corps sont formatés par le dumper S-expression canonique du Store.
+- Les métadonnées runtime des constructeurs sont émises : tag optionnel, arité n-aire, représentation tagless et catégories de champs.
+- Les incohérences connues sont rejetées : nombre de clauses/patterns hors capacité, arité des types de champs incohérente, définition runtime du constructeur absente ou incompatible.
+- Un test vérifie la déterminisme et la conservation de l'ordre des constructeurs et clauses ; le test est intégré à `zig build test`.
+
+**Ce que ce livrable ne fait pas :** il ne parse pas encore cette enveloppe, ne reconstruit ni `Engine.fns` ni `TypeRegistry`, ne garantit pas un round-trip, ne préserve pas encore une identité de module/alias indépendante du contexte et n'active pas le self-hosting des déclarations. La CLI `dump-sexpr` continue donc de rejeter les déclarations hors de son sous-ensemble ; ce writer est une API distincte, pas une extension implicite de cette commande.
+
+### Prochain gate B0.1e — Reader et reconstruction contrôlée
+
+Le reader devra être construit sur un AST S-expression validé, avec limites explicites de profondeur, longueur et nombre de déclarations. Il devra reconstruire d'abord un Store temporaire, puis les registres dans un ordre transactionnel : aucun état partiel ne doit être publié si le parsing, la validation ou l'allocation échoue. Les tests de sortie devront couvrir le round-trip, les clauses multi-patterns, les gardes/types optionnels, les types paramétrés, les constructeurs et leurs métadonnées, les noms qualifiés, les entrées tronquées/malformées et les versions inconnues. Le round-trip sera revendiqué seulement pour les formes que le reader sait reconstruire sans perte.
