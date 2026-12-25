@@ -677,7 +677,7 @@ pub const Store = struct {
         self.interner.deinit();
     }
 
-    /// Enregistre une signature logique sur le lambda racine d'une déclaration.
+    /// Enregistre une signature logique sur l'expression racine d'une déclaration.
     /// Les slices sont copiées : leur durée de vie est celle du Store.
     pub fn registerFunctionSignature(
         self: *Store,
@@ -686,7 +686,7 @@ pub const Store = struct {
         quantities: []const Quantity,
         return_type: ?Id,
     ) !void {
-        if (lambda_id >= self.nodes.items.len or self.nodes.items[lambda_id].tag != .lambda)
+        if (lambda_id >= self.nodes.items.len)
             return error.InvalidFunctionSignatureTarget;
         if (param_types.len != quantities.len)
             return error.InvalidFunctionSignatureArity;
