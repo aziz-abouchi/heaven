@@ -145,6 +145,8 @@ pub const TermPool = opaque {
     fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
         if (type_idx >= self.inner().terms.items.len) return error.InvalidAxiomType;
         if (!try validatePool(self, type_idx, type_idx)) return error.InvalidAxiomType;
+        const owns_budget = beginBudget(self);
+        defer endBudget(self, owns_budget);
         var ctx = Context.init(self.inner().allocator);
         defer ctx.deinit();
         checkIsType(self, &ctx, type_idx) catch return error.InvalidAxiomType;
@@ -314,10 +316,13 @@ pub const Context = struct {
 /// Evaluate a term to weak head normal form.
 /// Returns a NEW term index in the pool (never mutates existing terms).
 fn eval(pool: *TermPool, term_idx: u32) !u32 {
+    const owns_budget = beginBudget(pool);
+    defer endBudget(pool, owns_budget);
     return evalAtDepth(pool, term_idx, 0);
 }
 
 fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
+    try consumeFuel(pool);
     if (depth > MAX_TERM_DEPTH) return error.ReductionDepthExceeded;
     const t = pool.get(term_idx);
     switch (t.tag) {
@@ -414,6 +419,7 @@ fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
 /// Substitute term `replacement` for De Bruijn index `target` in `expr`.
 /// Shifts free variables appropriately.
 fn subst(pool: *TermPool, expr: u32, target: u32, replacement: u32) !u32 {
+    try consumeFuel(pool);
     const t = pool.get(expr);
     switch (t.tag) {
         .var_ => {
@@ -456,6 +462,7 @@ fn subst(pool: *TermPool, expr: u32, target: u32, replacement: u32) !u32 {
 
 /// Shift all free De Bruijn indices >= cutoff by delta.
 fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
+    try consumeFuel(pool);
     const t = pool.get(expr);
     switch (t.tag) {
         .var_ => {
@@ -504,17 +511,20 @@ fn shift(pool: *TermPool, expr: u32, cutoff: u32, delta: i32) !u32 {
 // ═══════════════════════════════════════════════════════════
 
 /// Check if two terms are convertible (equal after reduction + α-equivalence).
-fn convertible(pool: *TermPool, a: u32, b: u32) !bool {
-    return structuralEq(pool, a, b);
+fn convertible(pool: *TermPool, a: u32, b: u32) KernelError!bool {
+    const owns_budget = beginBudget(pool);
+    defer endBudget(pool, owns_budget);
+    return try structuralEq(pool, a, b);
 }
 
 /// Structural equality on normalized terms (α-equivalence via De Bruijn).
 /// Reduces sub-terms before comparison to handle δ-rules inside Eq, App, etc.
-fn structuralEq(pool: *TermPool, a: u32, b: u32) bool {
+fn structuralEq(pool: *TermPool, a: u32, b: u32) KernelError!bool {
+    try consumeFuel(pool);
     if (a == b) return true;
     // Reduce both sides before comparing
-    const a_nf = eval(pool, a) catch return false;
-    const b_nf = eval(pool, b) catch return false;
+    const a_nf = try eval(pool, a);
+    const b_nf = try eval(pool, b);
     if (a_nf == b_nf) return true;
     const ta = pool.get(a_nf);
     const tb = pool.get(b_nf);
@@ -526,23 +536,23 @@ fn structuralEq(pool: *TermPool, a: u32, b: u32) bool {
         .ref => return ta.payload == tb.payload,
         .nat_zero => return true,
         .app => {
-            return structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload))) and
-                structuralEq(pool, @as(u32, @intCast(ta.payload2)), @as(u32, @intCast(tb.payload2)));
+            return (try structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)))) and
+                (try structuralEq(pool, @as(u32, @intCast(ta.payload2)), @as(u32, @intCast(tb.payload2))));
         },
         .lam, .pi => {
             // Types must be equal, bodies must be equal (De Bruijn handles α)
-            return structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload))) and
-                structuralEq(pool, @as(u32, @intCast(ta.payload2)), @as(u32, @intCast(tb.payload2)));
+            return (try structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)))) and
+                (try structuralEq(pool, @as(u32, @intCast(ta.payload2)), @as(u32, @intCast(tb.payload2))));
         },
         .nat_succ => {
-            return structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)));
+            return try structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)));
         },
         .eq => {
-            return structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload))) and
-                structuralEq(pool, @as(u32, @intCast(ta.payload2)), @as(u32, @intCast(tb.payload2)));
+            return (try structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)))) and
+                (try structuralEq(pool, @as(u32, @intCast(ta.payload2)), @as(u32, @intCast(tb.payload2))));
         },
         .refl => {
-            return structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)));
+            return try structuralEq(pool, @as(u32, @intCast(ta.payload)), @as(u32, @intCast(tb.payload)));
         },
     }
 }
@@ -552,6 +562,9 @@ fn structuralEq(pool: *TermPool, a: u32, b: u32) bool {
 // ═══════════════════════════════════════════════════════════
 
 fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
+    const owns_budget = beginBudget(pool);
+    defer endBudget(pool, owns_budget);
+    try consumeFuel(pool);
     const t = pool.get(term_idx);
 
     switch (t.tag) {
@@ -698,6 +711,8 @@ fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
 
 /// Check that term has the expected type (up to conversion).
 fn check(pool: *TermPool, ctx: *Context, term_idx: u32, expected_type: u32) KernelError!void {
+    const owns_budget = beginBudget(pool);
+    defer endBudget(pool, owns_budget);
     // A caller may not supply an ill-formed expected type as an oracle.
     try checkIsType(pool, ctx, expected_type);
     const inferred = try infer(pool, ctx, term_idx);
@@ -707,6 +722,8 @@ fn check(pool: *TermPool, ctx: *Context, term_idx: u32, expected_type: u32) Kern
 
 /// Verify that a term is a type (i.e., its type is some Type(i)).
 fn checkIsType(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!void {
+    const owns_budget = beginBudget(pool);
+    defer endBudget(pool, owns_budget);
     const ty = try infer(pool, ctx, term_idx);
     const ty_nf = try eval(pool, ty);
     const t = pool.get(ty_nf);
@@ -1523,6 +1540,8 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
 /// The complete term pool is validated before any unchecked internal access.
 pub fn verify(pool: *TermPool, proof_term: u32, theorem_type: u32) KernelError!bool {
     if (!try validatePool(pool, proof_term, theorem_type)) return false;
+    const owns_budget = beginBudget(pool);
+    defer endBudget(pool, owns_budget);
     var ctx = Context.init(pool.inner().allocator);
     defer ctx.deinit();
     for (pool.inner().axioms.items) |axiom| {
