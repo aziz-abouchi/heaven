@@ -2067,7 +2067,7 @@ pub fn build(b: *std.Build) void {
     if (target.query.cpu_arch != .wasm32) {
         const test_swarm_runtime = b.addTest(.{
             .root_module = b.createModule(.{
-                .root_source_file = b.path("src/runtime/swarm/runtime.zig"),
+                .root_source_file = b.path("src/swarm_runtime_test.zig"),
                 .target = target,
                 .optimize = optimize,
                 .imports = &.{
