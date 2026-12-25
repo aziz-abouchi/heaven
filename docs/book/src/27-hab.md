@@ -187,6 +187,10 @@ toutes le même niveau de maturité :
   borne chaque snapshot après sérialisation, pas le buffer temporaire ;
   chaque capture ajoute un littéral au Store append-only, sans récupération
   des anciens snapshots pour le moment.
+- **Process model WASM** : le REPL publie `@runtime_stats` à l'abonnement et
+  après chaque commande. L'Observatory affiche le nombre d'`Engine.Process`
+  et une estimation de la capacité des mailboxes/traces/liens ; ce n'est ni
+  un RSS réel ni une mesure CPU, et ce n'est pas rafraîchi sur le heartbeat.
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
