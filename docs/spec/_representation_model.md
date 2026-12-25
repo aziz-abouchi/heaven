@@ -1,7 +1,7 @@
 # Modèle de représentation — type logique, représentation MIR, layout mémoire
 
 **Date** : 2026-12-16
-**Statut** : **audit A0 + proposition, à valider par l'auteur.** Aucun changement de code.
+**Statut** : audit de représentation et des chemins mémoire intégrés (2026-12-25). Les mécanismes régionaux sont en place sur MIR/QBE/WASM ; ownership et durées de vie restent incomplets.
 **Lien** : `_memory_layout.md` (layouts et coûts mesurés), `bench/representation/`
 (mesures reproductibles), `_resources_analysis.md` (modèle de coût A/T/D).
 
@@ -34,12 +34,14 @@ Règles de travail :
 | **MIR** (`mir/types.zig`) | `Reg` = `u32` indexant un `i64` (lu) | `i64` valant 0/1, produit par `cmp_lt`/`cmp_eq` (lu) | `i64` = adresse d'octets NUL-terminés, `const_str` (lu) | `alloc 16`, champs aux offsets 0 et 8, **sans tag** (lu) | `alloc 8·(n+1)`, tag à l'offset 0 (lu) | `fn_ref` = indice dans `ftab` ; fermeture = `[fidx, arity, ncaps, caps…]` (lu, `DESIGN_CLOSURES_THUNKS.md`) |
 | **QBE** (`backend/mir_qbe.zig`) | `l` (64 bits) partout (lu) | `csltl`/`ceql` donnent un `w`, puis `extsw` vers `l`, puis `jnz` (lu) | adresse `l`, `$str_N` en données ; `strlen` à chaque `string_length` (lu) | région statique 16 MiB, bump aligné 16 octets | région statique 16 MiB, bump aligné 16 octets, `loadl`/`storel` | `$__ftab` de `l` ; `call` indirect (lu) |
 | **WASM** (`backend/mir_wat.zig`) | `i64` ; paramètres et résultats `i64` (lu) | `i64` 0/1 | adresse **32 bits** dans un `i64` (`i32.wrap_i64`) (lu) | allocateur *bump* 8 o, sans en-tête, jamais libéré (lu) | idem | table de fonctions |
-| **Interp. MIR** (`mir/interp.zig`) | `regs: []i64` par trame (lu) | `i64` 0/1 | pointeur réel dans un `i64` ; `cstr` suppose « entier > 4096 = pointeur » (lu) | arène de la machine, libérée à la fin (lu) | idem | `ftab` d'`MirFunction` |
+| **Interp. MIR** (`mir/interp.zig`) | `regs: []i64` par trame (lu) | `i64` 0/1 | pointeur réel dans un `i64` ; `cstr` suppose « entier > 4096 = pointeur » (lu) | `DataStack` borné de 16 MiB par défaut ; backing réservé via `std.heap.page_allocator` à l'initialisation, libéré à la fin | idem | `ftab` d'`MirFunction` |
 | **Runtime Zig** (`src/runtime`) | non audité en A0 : hors chemin d'exécution MIR (acteurs, ordonnanceur ; `Task` porte des `u64`) | | | | | |
 
 Tailles des structures du compilateur (**mesuré**, `@sizeOf`, Zig 0.15.2) :
 `expr.Node` 28 o, `expr.Lit` 16 o, `expr.Span` 8 o, `mir.Instr` 32 o (union à étiquette, certaines
 variantes portent une tranche), `mir.BasicBlock` 40 o, `mir.PhiEntry` 8 o, `mir.Reg` 4 o.
+WASM possède déjà un allocateur bump : `region_top`/`__bump`, alignement 8, calculs de bornes en `i64`, croissance par pages via `memory.grow`; `__raw_free` est no-op. QBE utilise sa région BSS statique de 16 MiB, alignement 16, avec `__bump`; l'interpréteur utilise le `DataStack` borné. Aucun de ces trois mécanismes ne constitue encore une région isolée par acteur/tâche ni une preuve de non-échappement.
+
 Le MIR n'a **aucune opération flottante** : `Lit.float` est rejeté par `compileExpr`
 (`UnsupportedLiteral`, `compile.zig:1046`).
 
@@ -81,7 +83,7 @@ un effet de cache.
 | # | Constat | Statut |
 |---|---|---|
 | **F1** | Tout est `i64`. Un booléen occupe 8 o dans un registre, dans un champ ou dans un tableau écrit par `poke_int64` ; un stockage 1 o existe déjà par `poke_byte` mais seulement pour les tampons, pas pour les champs de constructeurs. | lu + mesuré |
-| **F2** | Le backend QBE n'alloue plus chaque objet avec `malloc` : il utilise une région statique BSS de 16 MiB, bump-pointer aligné 16 octets, avec arrêt par le terminateur `hlt` au dépassement (piège dépendant de la cible). `raw_free` est un no-op ; la région est restituée à la fin du processus. WASM garde son bump-pointer en mémoire linéaire. L'interpréteur utilise désormais le DataStack borné de la PR #44 fusionnée. | code lu (`mir_qbe.zig`, `mir_wat.zig`) |
+| **F2** | Le backend QBE n'alloue plus chaque objet avec `malloc` : il utilise une région statique BSS de 16 MiB, bump-pointer aligné 16 octets, avec arrêt par le terminateur `hlt` au dépassement (piège dépendant de la cible). `raw_free` est un no-op ; la région est restituée à la fin du processus. WASM conserve son bump-pointer en mémoire linéaire (déjà présent avant cette migration). L'interpréteur utilise désormais le DataStack borné de la PR #44 fusionnée, dont le backing est réservé via le page allocator Zig. | code lu (`mir_qbe.zig`, `mir_wat.zig`) |
 | **F3** | Une fonction à clauses `nil`/`cons` récursive terminale **n'est pas transformée en boucle** en natif : la distribution génère un repli `abort()`, donc l'appel traverse deux jointures `phi` avant le `ret`. Sur 1 M éléments, le programme plante (SIGSEGV, pile de 8 Mo) ; 400 000 passent. Le même programme écrit avec `head`/`tail` et `if` est une boucle et passe à 1 M. | mesuré (`list_ints` avec clauses) + lu (SSA) |
 | **F4** | Une chaîne est une suite d'octets NUL-terminée **sans longueur** : `string_length` est un `strlen` à chaque appel (11 µs pour 1 MiB en natif ; proportionnalité à la longueur lue dans le code, un seul point de mesure). Pas de chaîne UTF-8 structurée, pas de tranche (`substring` copie). | mesuré (1 point) + lu |
 | **F5** | L'interpréteur MIR n'élimine pas l'appel terminal sous un `if` : `D` vaut environ N pour une boucle de N itérations (1002 pour N = 1000, `cost-run`), à environ 170 o de trame par itération. Ses chiffres mémoire par élément mesurent donc la pile, pas la valeur. | mesuré |
