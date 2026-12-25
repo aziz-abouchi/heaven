@@ -832,16 +832,14 @@ pub fn initNatAxioms(pool: *TermPool) !void {
     //   Sous Pi h    : var(0)=h, var(1)=b, var(2)=a, var(3)=P
     //   Sous Pi pa   : var(0)=pa, var(1)=h, var(2)=b, var(3)=a, var(4)=P
     const nat_to_type2 = try pool.mkPi(nat_ref, type0);
-    // Sous [P,a,b,h] : P=var(3), a=var(2), b=var(1), h=var(0)
-    //   domaine de h : Eq(a,b) = Eq(var(2), var(1))
-    // Sous [P,a,b,h,pa] : domaine de pa = P(a) = app(var(3), var(2))
-    // Sous [P,a,b,h,pa] : P=var(4), a=var(3), b=var(2)
-    //   codomaine : P(b) = app(var(4), var(2))
+    // Le domaine de h est évalué avant d'introduire h : sous [P,a,b],
+    // a=var(1), b=var(0), donc Eq(a,b) = Eq(var(1),var(0)).
+    // Sous [P,a,b,h,pa] : P=var(4), b=var(2), donc P(b)=app(var(4),var(2)).
     const eq_rect_nat_type = try pool.mkPi(nat_to_type2,
         try pool.mkPi(nat_ref,
             try pool.mkPi(nat_ref,
                 try pool.mkPi(
-                    try pool.mkEq(try pool.mkVar(2), try pool.mkVar(1)),
+                    try pool.mkEq(try pool.mkVar(1), try pool.mkVar(0)),
                     try pool.mkPi(
                         try pool.mkApp(try pool.mkVar(3), try pool.mkVar(2)),
                         try pool.mkApp(try pool.mkVar(4), try pool.mkVar(2)))))));
