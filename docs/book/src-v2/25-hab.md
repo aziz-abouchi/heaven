@@ -294,6 +294,19 @@ teste cette propriété — vérifiez ce qu'il attend.)
 
 ---
 
+### Rendu navigateur sûr — état réel
+
+Le catamorphisme produit un arbre Hab (`leaf` / `node`). Le runtime
+`hab/runtime/hab_runtime.js` le parcourt récursivement : les feuilles
+deviennent des nœuds texte, les tags passent par une allowlist avant
+`createElement`, puis les enfants sont ajoutés par `appendChild`.
+Aucun `innerHTML` n'est utilisé. Chaque nœud est limité à 10 000 enfants ;
+seul le bouton possède actuellement un événement explicite. Les attributs
+et événements déclaratifs ne sont pas encore pris en charge. Ce renderer
+est une démo séparée du renderer de l'IDE.
+
+![Pipeline du renderer DOM sûr Hab](../src/images/27-hab-dom-render.svg)
+
 ## Ce qu'il faut retenir
 
 1. **Hab = MVU + optiques** — ni React, ni MVC. La différence est le
@@ -302,9 +315,9 @@ teste cette propriété — vérifiez ce qu'il attend.)
    nouveau modèle. Pas de mutation, pas d'état caché.
 3. **`dispatch_from` est une optique** — le parent sait ce qui change
    chez l'enfant via `Lens(Parent, Child)`.
-4. **Render = fold sur l'arbre** — pas de virtual DOM. Re-fold à
-   chaque update. Lent en théorie, suffisant en pratique, simple à
-   raisonner.
+4. **Render = fold sur l'arbre**, puis matérialisation DOM récursive
+   du sous-ensemble autorisé — pas de virtual DOM ni de `innerHTML`.
+   Les attributs et événements déclaratifs restent hors périmètre.
 5. **Ce qui est testé = la logique MVU** (9 tests). Ce qui n'est pas
    testé = le pont JS navigateur. Ne confondez pas les deux quand
    vous debuggez.
