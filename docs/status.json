@@ -1232,14 +1232,14 @@
         {
           "name": "Runtime navigateur Hab",
           "tier": "partiel",
-          "proof": "`/hab/ide` compose `ide.html` : editor-frame, repl-frame, debugger-frame, process-frame ; renderer DOM Hab récursif sur sous-ensemble sûr",
-          "limit": "composition encore par iframes/assets Vessel ; attributs/événements déclaratifs absents ; Debug = console de logs, pas debugger interactif"
+          "proof": "`hab/runtime/hab_runtime.js`, `hab/runtime/index.html` : évaluation des arbres `tree_*`, allowlist DOM, nœuds texte, démo événementielle",
+          "limit": "démo séparée, pas encore intégrée à `/hab/ide` ; attributs/événements déclaratifs et composants génériques incomplets"
         },
         {
           "name": "IDE navigateur",
           "tier": "partiel",
-          "proof": "Route `/hab/ide` expose l'IDE complet : éditeur, REPL WASM, console Debug et Runtime Observatory",
-          "limit": "composition iframe transitoire, pas encore une application Hab native unifiée"
+          "proof": "`/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug, process-frame Observatory et snapshots E-Graph via BroadcastChannel",
+          "limit": "composition iframe transitoire basée sur les assets Vessel, pas encore une application Hab native unifiée"
         },
         {
           "name": "E-Graph Observatory",
