@@ -160,7 +160,7 @@ depuis une string utilisateur, jamais d'evar dedans).
 | `prove by induction x` | ⏸️ | `verifyByInduction` désactivé | Ancien prototype invalidait le théorème demandé ; statut `proposed`, aucun effet de bord, aucune certification |
 | `prove by rewrite` | ⚠️ | `verifyByRewrite` | dépend de `canonEqStr` (appelle structuralEql, canon.zig:234) |
 | `prove t by { ... }` (tactics) | ✅ | `runTacticsBlock` | simplify/refl/exact/induction/rewrite/apply/seq/try/repeat |
-| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 40 tests | Fragment CIC minimal testé, non formellement vérifié ; `Eq`/`refl` polymorphes en univers, élimination `eq_rect_nat` limitée à `Nat`, signature et réductions dans le TCB |
+| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | Fragment CIC minimal testé, non formellement vérifié ; `Eq`/`refl` polymorphes en univers, élimination `eq_rect_nat` limitée à `Nat`, signature et réductions dans le TCB |
 | Types quotients | ⚠️ | `src/kernel/test_quotient.zig` | kernel prêt, exposition .hvn reste à faire |
 | Proof irrelevance | ⚠️ | `src/kernel/test_proof_irrelevance.zig` | kernel prêt, non exposé en .hvn |
 | Skills (`:skill`) | ✅ | `skill.zig` + `ProofSession` | refactor v2 : `body: []const u8` unifié |
@@ -294,7 +294,7 @@ Résultats de référence (`docs/spec/_bench.md`) :
 | `heaven --run-test <file>` | ✅ | runner multi-lignes (parens + braces) |
 | `heaven --run-tests <dir>` | ✅ | itère sur les `*.hvn` d'un dossier |
 | Sync `test_suite.hvn` natif ↔ WASM | ⚠️ | manuelle via `cp` |
-| Tests du noyau Peano | ⚠️ | 40 tests dans `src/kernel/peano.zig`, exécutés par `zig build test` |
+| Tests du noyau Peano | ⚠️ | 46 tests dans `src/kernel/peano.zig`, exécutés par `zig build test` |
 | EGraph tests | ✅ | 8 tests |
 
 ---
