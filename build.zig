@@ -2024,6 +2024,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "knowledge_store", .module = knowledge_store_mod },
                 .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
                 .{ .name = "rdf_bridge", .module = rdf_bridge_mod },
+                .{ .name = "triple_store", .module = triple_store_mod },
             },
         }),
     });
