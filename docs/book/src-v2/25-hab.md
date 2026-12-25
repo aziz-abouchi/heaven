@@ -213,6 +213,31 @@ n'a pas encore de suite DOM automatisée. Pour diagnostiquer un composant
 qui ne s'affiche pas, distinguez donc les tests MVU, le pont WASM/JS
 et le rendu DOM réel.
 
+## 7. État du runtime navigateur au 25 décembre 2026
+
+Le runtime navigateur n'est plus seulement une cible décrite : un prototype
+WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
+`src/vessel/public/hab/runtime/`. Les deux fichiers doivent rester
+identiques. Le prototype charge `heaven.wasm`, installe un prelude Hab
+et monte le composant compteur.
+
+Le pont vérifie les exports WASM attendus et les plages mémoire avant
+lecture/écriture. Il refuse les noms d'applications invalides, les tags
+hors liste autorisée et les résultats qui ne sont pas des entiers sûrs.
+Le prelude échoue explicitement si une définition ne peut pas être installée.
+
+**Limites :** ce prototype ne constitue pas un renderer générique de
+l'arbre Hab. Il n'effectue pas encore le parcours récursif des enfants,
+la gestion générale des attributs/événements, le diff ciblé, ni les tests
+DOM automatisés. Les contrôles du pont ne sont pas un sandbox complet
+du code Heaven. Les pages IDE/REPL/Dashboard restent partiellement
+déléguées à des iframes et des ponts JavaScript.
+
+Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
+critères d'acceptation. Le runtime doit être décrit selon ce qui est
+effectivement testé, sans confondre prototype exécutable et intégration
+complète du Workbench.
+
 ## Exercices
 
 ### Ex. 1 — Counter minimal (guidé)
@@ -273,29 +298,3 @@ teste cette propriété — vérifiez ce qu'il attend.)
 Le chapitre 25 (annexe ? ou ouverture vers la suite) reprend du
 service — le livre va maintenant vers les outils, l'écosystème, et
 les promesses à long terme (selfhost, HoTT, essaim).
-
-
-## 7. État du runtime navigateur au 25 décembre 2026
-
-Le runtime navigateur n'est plus seulement une cible décrite : un prototype
-WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
-`src/vessel/public/hab/runtime/`. Les deux fichiers doivent rester
-identiques. Le prototype charge `heaven.wasm`, installe un prelude Hab
-et monte le composant compteur.
-
-Le pont vérifie les exports WASM attendus et les plages mémoire avant
-lecture/écriture. Il refuse les noms d'applications invalides, les tags
-hors liste autorisée et les résultats qui ne sont pas des entiers sûrs.
-Le prelude échoue explicitement si une définition ne peut pas être installée.
-
-**Limites :** ce prototype ne constitue pas un renderer générique de
-l'arbre Hab. Il n'effectue pas encore le parcours récursif des enfants,
-la gestion générale des attributs/événements, le diff ciblé, ni les tests
-DOM automatisés. Les contrôles du pont ne sont pas un sandbox complet
-du code Heaven. Les pages IDE/REPL/Dashboard restent partiellement
-déléguées à des iframes et des ponts JavaScript.
-
-Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
-critères d'acceptation. Le runtime doit être décrit selon ce qui est
-effectivement testé, sans confondre prototype exécutable et intégration
-complète du Workbench.
