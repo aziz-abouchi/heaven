@@ -25,7 +25,21 @@ pub const Store = struct {
         return switch (node) {
             .resource => |resource| .{ .resource = switch (resource) {
                 .uri => |uri| .{ .uri = try allocator.dupe(u8, uri) },
-                .blank => |id| .{ .blank = id },
+                .blank => |id| blk: {
+                    const source_id = try allocator.dupe(u8, id.source_id);
+                    errdefer allocator.free(source_id);
+                    const revision = if (id.revision) |value|
+                        try allocator.dupe(u8, value)
+                    else
+                        null;
+                    errdefer if (revision) |value| allocator.free(value);
+                    const label = try allocator.dupe(u8, id.label);
+                    break :blk .{ .blank = .{
+                        .source_id = source_id,
+                        .revision = revision,
+                        .label = label,
+                    } };
+                },
             } },
             .literal => |literal| blk: {
                 const lexical = try allocator.dupe(u8, literal.lexical);
@@ -46,7 +60,11 @@ pub const Store = struct {
         switch (node) {
             .resource => |resource| switch (resource) {
                 .uri => |uri| allocator.free(uri),
-                .blank => {},
+                .blank => |id| {
+                    allocator.free(id.source_id);
+                    if (id.revision) |value| allocator.free(value);
+                    allocator.free(id.label);
+                },
             },
             .literal => |literal| {
                 allocator.free(literal.lexical);
