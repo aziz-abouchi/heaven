@@ -305,7 +305,7 @@ seul le bouton possède actuellement un événement explicite. Les attributs
 et événements déclaratifs ne sont pas encore pris en charge. Ce renderer
 est une démo séparée du renderer de l'IDE.
 
-![Pipeline du renderer DOM sûr Hab](../src/images/27-hab-dom-render.svg)
+![Pipeline du renderer DOM sûr Hab](images/27-hab-dom-render.svg)
 
 ## Ce qu'il faut retenir
 
