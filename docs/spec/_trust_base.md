@@ -53,12 +53,11 @@ La signature installée par initNatAxioms admet explicitement :
 - eq_rect_nat, l'éliminateur d'égalité restreint à Nat.
 
 Ces constantes et leurs types font partie de la base de confiance. Les règles
-de réduction de add et mul sont également du code de confiance. Les constantes et leurs types font partie de la base de confiance. `declareAxiom`
+de réduction de add et mul sont également du code de confiance. `declareAxiom`
 valide désormais que le type déclaré est lui-même bien formé avant d'ajouter
 l'entrée à la signature ; les types mal formés et les redéclarations
 conflictuelles sont rejetés. `verify` revalide les types de la signature et
-les liaisons des règles de réduction avant d'accepter un terme. Les règles
-de réduction de add et mul sont également du code de confiance. Pour add,
+les liaisons des règles de réduction avant d'accepter un terme. Pour add,
 seules les règles récursives sur le premier argument sont définitionnelles :
 add(0, n) -> n et add(succ(k), n) -> succ(add(k, n)). La règle
 add(n, 0) -> n a été retirée le 2026-12-24 : elle est un théorème à dériver,
