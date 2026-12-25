@@ -57,11 +57,13 @@ Deux résolutions, dans cet ordre :
    pas de call_user). **Compilable vers un backend.**
 2. Sinon fallback `engine.evalFunction` — fonctions définies par
    équations qui ne sont pas compilées dans le sous-ensemble MIR.
-   Certaines formes sont désormais compilables : notamment les fonctions
-   dont toutes les clauses sont sans paramètres, avec sélection de la
-   première clause sans garde. Les formes non éligibles restent hors de
-   `fn_defs` ; un backend doit les rejeter explicitement
-   (`error.UnsupportedCall`), jamais effectuer de repli silencieux.
+   Le précompilateur accepte notamment les clauses multiples de même
+   arité et les clauses uniques gardées, si leurs motifs passent
+   `multiClauseEligible`. `desugarClauses` abaisse alors motifs, champs,
+   gardes et corps en conservant l'ordre des clauses. Les formes non
+   éligibles restent hors de `fn_defs` ; un backend doit les rejeter
+   explicitement (`error.UnsupportedCall`), jamais effectuer de repli
+   silencieux.
 
 **Résolution des symboles nus** : les liaisons de l'`Env` ont priorité
 sur les fonctions globales homonymes. En l'absence de liaison, un symbole
@@ -72,9 +74,15 @@ Ce comportement est couvert par les tests de soundness MIR et la fixture
 `tests/diff/63-zero-arity-multiclause.hvn`.
 
 **Limite** : cette prise en charge ne rend pas toutes les formes de
-fonctions compilables. L'éligibilité des clauses à motifs et à gardes dépend
-des formes reconnues par `multiClauseEligible` et `desugarClauses` ;
-les définitions mélangeant plusieurs arités restent hors de ce support.
+fonctions compilables. L'éligibilité des motifs et gardes dépend des formes
+reconnues par `multiClauseEligible` et `desugarClauses` (motifs imbriqués
+limités à huit niveaux). Les définitions mélangeant plusieurs arités et
+les clauses à zéro argument hors du chemin dédié restent hors de ce support.
+Le désucrage utilise actuellement une chaîne de conditions Core ordonnées ;
+un arbre de décision partagé reste un chantier d'optimisation distinct.
+
+La fixture `tests/diff/82-single-guard.hvn` couvre la précompilation d'une
+fonction à clause unique gardée ; son résultat CI reste à confirmer.
 
 ## 6bis. Closures échappantes : `fn_ref` / `call_indirect` (C1, 2026-12-08)
 
