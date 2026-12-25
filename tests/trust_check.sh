@@ -105,6 +105,10 @@ if "declareFreeSymbols" in bridge or "declareAxiom(name" in bridge:
     errors.append("kernel bridge must not invent axioms for free source symbols")
 if "pool.mkRef(name)" not in bridge:
     errors.append("kernel bridge must preserve exact symbol names in references")
+if "peano." in bridge or "kernel.verify(pool," not in bridge:
+    errors.append("Core bridge must use only the checked public kernel facade")
+if "var pool = TermPool.init(" in peano or "var pool = TermPool.init(" in bridge:
+    errors.append("fallible opaque TermPool allocation must be handled")
 
 for axiom in ('"Nat"', '"zero"', '"succ"', '"add"', '"mul"', '"nat_ind"', '"eq_rect_nat"'):
     if f"declareAxiom({axiom}" not in peano:
