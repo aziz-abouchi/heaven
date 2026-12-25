@@ -16,6 +16,7 @@ pub const ElabError = error{
     OutOfMemory,
     NoSpaceLeft,
     TypeError,
+    UnsupportedFunctionAnnotations,
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
@@ -150,6 +151,19 @@ pub const Elaborator = struct {
     // ─── Déclarations ───
 
     fn elabFnDecl(self: *Elaborator, node: ts.TSNode) ElabError!Id {
+        if (field(node, "return_type") != null) return ElabError.UnsupportedFunctionAnnotations;
+        const params_node = field(node, "params") orelse return ElabError.MissingField;
+        var p: u32 = 0;
+        while (p < namedChildCount(params_node)) : (p += 1) {
+            const param_node = namedChild(params_node, p);
+            var child_index: u32 = 0;
+            while (child_index < ts.ts_node_child_count(param_node)) : (child_index += 1) {
+                const child_kind = kind(ts.ts_node_child(param_node, child_index));
+                if (std.mem.eql(u8, child_kind, "quantity") or std.mem.eql(u8, child_kind, ":")) {
+                    return ElabError.UnsupportedFunctionAnnotations;
+                }
+            }
+        }
         const name_node = field(node, "name") orelse return ElabError.MissingField;
         const name = self.text(name_node);
 
@@ -181,6 +195,7 @@ pub const Elaborator = struct {
     }
 
     fn elabEqDecl(self: *Elaborator, node: ts.TSNode) ElabError!Id {
+        if (field(node, "return_type") != null) return ElabError.UnsupportedFunctionAnnotations;
         const name_node = field(node, "name") orelse return ElabError.MissingField;
         const name = self.text(name_node);
         const n = namedChildCount(node);
