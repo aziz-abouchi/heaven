@@ -114,9 +114,11 @@ fn checkInstruction(
 
 /// Validate structural MIR invariants without executing or mutating the function.
 ///
-/// Parameter registers are allowed to have no instruction definition. Every
-/// instruction-defined register must be in range and have exactly one
-/// definition. This is intentionally weaker than a full SSA/dominance proof.
+/// Parameter registers are allowed to have no instruction definition. Since
+/// MirFunction does not carry its parameter list, V0 cannot distinguish a real
+/// parameter from another undefined in-range register. Every instruction-defined
+////// register must be in range and have exactly one definition. This is intentionally
+/// weaker than a full SSA/dominance proof.
 /// String-pool bounds are deliberately excluded: lifted functions can refer
 /// to the root function's pool after the compiler migrates their strings.
 pub fn validate(function: anytype) ValidationError!void {
