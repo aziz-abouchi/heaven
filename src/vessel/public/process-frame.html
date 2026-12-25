@@ -98,7 +98,7 @@
 
       const nodes = new Map(snapshot.nodes.map(node => [node.id, node]));
       const list = document.createElement('ul');
-      for (const nodeId of cls.nodes) {
+      for (const nodeId of cls.nodes.slice(0, 100)) {
         const node = nodes.get(nodeId);
         const item = document.createElement('li');
         item.textContent = node
@@ -107,6 +107,12 @@
         list.appendChild(item);
       }
       details.appendChild(list);
+      if (cls.nodes.length > 100) {
+        const note = document.createElement('p');
+        note.className = 'muted';
+        note.textContent = (cls.nodes.length - 100) + ' additional member node(s) omitted from this detail view.';
+        details.appendChild(note);
+      }
 
       const proofs = snapshot.merges.filter(proof =>
         nodeToClass.get(proof.lhs) === classId || nodeToClass.get(proof.rhs) === classId
