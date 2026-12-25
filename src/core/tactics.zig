@@ -1,6 +1,8 @@
 //! Tactics — tactiques composables.
 //!
-//! v1 : simplify, reflexivity, exact, induction, seq, try_, repeat.
+//! v1 : simplify, reflexivity, exact, induction (split de sous-buts), seq, try_, repeat.
+//! Attention : verifyByInduction monolithique est désactivé ; les sous-buts
+//! composables ne deviennent pas kernel_certified par ProofSession.finish.
 //! v1.5 : rewrite, apply, REPL interactif.
 //! v2 : unification vraie, cases, auto.
 
