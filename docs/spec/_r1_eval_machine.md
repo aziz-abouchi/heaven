@@ -100,7 +100,9 @@ La machine ne doit pas appeler récursivement le même évaluateur pour les sous
 
 - `if` et comparaisons pures : prototype partiel déjà présent, avec évaluation de la seule branche sélectionnée.
 - `seq` et `block` : frame explicite commune pour les séquences n-aires non vides. Les expressions sont évaluées strictement de gauche à droite ; chaque résultat intermédiaire est abandonné et le dernier devient le résultat. Les enfants sont copiés dans une tranche possédée par la frame, indépendante de la croissance de `Store.pool`. La reprise conserve l'index courant et ne rejoue pas les expressions déjà terminées.
-- `let` (forme S-expression) et `.bind` (forme Core) : une frame explicite évalue la valeur dans l'environnement parent, clone l'environnement, installe le binding dans le clone, puis évalue le corps. La frame conserve parent et enfant ; la sortie restaure le parent et libère l'enfant. Les symboles liés sont résolus depuis l'environnement courant. Les scopes imbriqués masquant le même symbole sont testés. La forme S-expression exige un binder symbole et trois arguments ; les holes restent non pris en charge. Les bindings Core sans corps renvoient la valeur sans modifier l'environnement. Les constructeurs et appels de fonctions/clauses restent à migrer.
+- `let` (forme S-expression) et `.bind` (forme Core) : une frame explicite évalue la valeur dans l'environnement parent, clone l'environnement, installe le binding dans le clone, puis évalue le corps. La frame conserve parent et enfant ; la sortie restaure le parent et libère l'enfant. Les symboles liés sont résolus depuis l'environnement courant. Les scopes imbriqués masquant le même symbole sont testés. La forme S-expression exige un binder symbole et trois arguments ; les holes restent non pris en charge. Les bindings Core sans corps renvoient la valeur sans modifier l'environnement.
+- `tuple` : frame n-aire possédant ses enfants et ses valeurs déjà évaluées ; construction seulement après évaluation de tous les éléments, dans l'ordre gauche-droite. La reprise ne rejoue pas les éléments précédents. Cela couvre le tuple builtin, pas les constructeurs ADT utilisateur.
+- Les constructeurs ADT utilisateur et appels de fonctions/clauses restent à migrer.
 
 ### R1.3 — effets et nettoyage
 
@@ -237,3 +239,10 @@ Le prototype accepte maintenant les nœuds Core `.bind`, la forme S-expression `
 - Les tests de régression couvrent les scopes Core imbriqués avec shadowing et suspension, ainsi que `let` S-expression sur un nom déjà présent dans l'environnement racine. Ils vérifient les résultats et l'absence de mutation de l'environnement caller.
 
 **Limites :** `Env.clone` copie la table de bindings, pas les objets référencés par les `Id`. La machine reste liée au Store et au même allocator ; les références d'environnement ne sont pas atomiques et ne peuvent pas encore être partagées entre workers. Cette tranche ne rend pas les closures générales, `letrec`, les appels utilisateur, les effets ou la mutation arbitraire reprenables. Elle établit seulement l'isolation et la durée de vie nécessaires à la prochaine tranche.
+
+
+## 5.5 — Construction de tuples reprenable (R1.2 partiel)
+
+Le builtin `tuple` possède maintenant une frame n-aire dédiée. Elle copie les `Id` des éléments, réserve un tableau possédé pour les valeurs calculées, puis avance strictement de gauche à droite. Le nœud tuple final n'est construit qu'une fois tous les éléments terminés. La suspension conserve l'index et les valeurs déjà produites ; `deinit` et `popFrame` libèrent les deux tableaux possédés. Le test suspend après le premier élément (lui-même une addition), reprend, vérifie le résultat et confirme que les quatre feuilles attendues n'ont été consommées qu'une fois.
+
+Cette frame ne traite pas encore les constructeurs ADT déclarés par `data`, leurs tags runtime, ni les appels de clauses. Elle ne modifie pas `Engine.eval`.
