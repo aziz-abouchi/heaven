@@ -102,8 +102,14 @@ s'arrête pas.
 > dans les tests bigint (`_bigint_d20_stack.md`).
 >
 > **La règle** : tout cas récursif doit soit décroître vers le cas
-> de base, soit s'arrêter sur une garde. Pour `fact`, la garde est
-> `fact n = if n <= 0 then 1 else n * fact (n - 1)`.
+> de base, soit s'arrêter sur une garde. En Heaven, exprime ce cas
+> directement comme une clause gardée :
+>
+>     fact n | n <= 0 = 1
+>     fact n = n * fact (n - 1)
+>
+> Quand une garde suffit, elle évite d'enfouir un `if` dans le corps
+> et laisse les cas visibles au niveau des équations.
 
 ## 3. Récursion structurelle
 
