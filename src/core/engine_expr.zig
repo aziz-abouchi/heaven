@@ -3402,6 +3402,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cap_id: u32 = @intCast(cap_lit.int);
         try checkCap(engine, cap_id, .egraph_snapshot, "");
 
+        // Lecture du snapshot = abonnement one-shot à la prochaine saturation.
+        // SimplifyEngine désarme après capture ; le prochain poll réarme.
+        engine.capture_egraph_snapshot = true;
         if (engine.last_egraph_snapshot) |snapshot| return snapshot;
         if (engine.egraph_waiting_snapshot) |snapshot| return snapshot;
         const waiting_json = "{\"schema_version\":1,\"status\":\"waiting\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
