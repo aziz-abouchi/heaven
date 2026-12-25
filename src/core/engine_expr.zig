@@ -3930,8 +3930,8 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 const R1StepState = enum { running, completed, unsupported, failed };
 
 const R1StepFrame = struct {
-    kind: enum { binary, comparison, conditional, sequence },
-    phase: enum { arguments, condition, branch, sequence } = .arguments,
+    kind: enum { binary, comparison, conditional, sequence, binding },
+    phase: enum { arguments, condition, branch, sequence, binding_value, binding_body } = .arguments,
     op: BinOp = .add,
     cmp_op: CmpOp = .eq,
     // Binary frames use args[0..2]; conditional frames use
@@ -3942,11 +3942,19 @@ const R1StepFrame = struct {
     /// Owned children for n-ary seq/block; independent of Store.pool growth.
     sequence_args: ?[]Id = null,
     sequence_index: usize = 0,
+    /// A bind frame owns its child environment until it is popped.
+    binding_symbol: Sym = 0,
+    binding_has_body: bool = false,
+    parent_env: ?*Env = null,
+    child_env: ?*Env = null,
 };
 
 const R1StepMachine = struct {
     allocator: std.mem.Allocator,
     store: *Store,
+    /// Borrowed for the machine lifetime; retained through root_env.
+    current_env: ?*Env = null,
+    root_env: ?*Env = null,
     frames: std.ArrayListUnmanaged(R1StepFrame) = .{},
     current: Id,
     result: ?Id = null,
@@ -3960,17 +3968,34 @@ const R1StepMachine = struct {
         return .{ .allocator = allocator, .store = store, .current = root };
     }
 
+    fn initWithEnv(allocator: std.mem.Allocator, store: *Store, root: Id, env: *Env) R1StepMachine {
+        env.ref();
+        return .{
+            .allocator = allocator,
+            .store = store,
+            .current_env = env,
+            .root_env = env,
+            .current = root,
+        };
+    }
+
     fn deinit(self: *R1StepMachine) void {
         for (self.frames.items) |frame| {
             if (frame.sequence_args) |items| self.allocator.free(items);
+            if (frame.child_env) |child| child.unref();
         }
         self.frames.deinit(self.allocator);
+        if (self.root_env) |root| root.unref();
         self.* = undefined;
     }
 
     fn popFrame(self: *R1StepMachine) void {
         const frame = self.frames.pop().?;
         if (frame.sequence_args) |items| self.allocator.free(items);
+        if (frame.kind == .binding) {
+            self.current_env = frame.parent_env;
+            if (frame.child_env) |child| child.unref();
+        }
     }
 
     /// Effectue au plus une transition de contrôle. L'appelant peut suspendre
@@ -3998,6 +4023,44 @@ const R1StepMachine = struct {
                 // Preserve the last child's result while removing the frame.
                 self.popFrame();
                 return self.state;
+            }
+
+            if (frame.kind == .binding) {
+                switch (frame.phase) {
+                    .binding_value => {
+                        if (!frame.binding_has_body) {
+                            self.popFrame();
+                            return self.state;
+                        }
+                        const parent_env = self.current_env orelse {
+                            self.state = .unsupported;
+                            return self.state;
+                        };
+                        const child_env = parent_env.clone(self.allocator) catch {
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        child_env.put(frame.binding_symbol, completed_value) catch {
+                            child_env.unref();
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        frame.parent_env = parent_env;
+                        frame.child_env = child_env;
+                        frame.phase = .binding_body;
+                        self.current_env = child_env;
+                        self.current = frame.args[1];
+                        self.result = null;
+                        return self.state;
+                    },
+                    .binding_body => {
+                        self.popFrame();
+                        return self.state;
+                    },
+                    else => unreachable,
+                }
             }
 
             if (frame.kind == .conditional) {
@@ -4048,7 +4111,7 @@ const R1StepMachine = struct {
                         frame.values[1],
                         frame.cmp_op,
                     ),
-                    .conditional, .sequence => unreachable,
+                    .conditional, .sequence, .binding => unreachable,
                 };
                 break :blk evaluated catch |err| {
                     self.failure = err;
@@ -4066,6 +4129,39 @@ const R1StepMachine = struct {
             .lit => {
                 self.leaf_evaluations += 1;
                 self.result = self.current;
+                return self.state;
+            },
+            .sym => {
+                const env = self.current_env orelse {
+                    self.state = .unsupported;
+                    return self.state;
+                };
+                const bound = env.get(node.payload) orelse {
+                    self.state = .unsupported;
+                    return self.state;
+                };
+                self.leaf_evaluations += 1;
+                self.result = bound;
+                return self.state;
+            },
+            .bind => {
+                const children = self.store.spanSliceConst(node.span_a);
+                if (children.len == 0) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+                if (children.len >= 2 and self.current_env == null) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+                try self.frames.append(self.allocator, .{
+                    .kind = .binding,
+                    .phase = .binding_value,
+                    .binding_symbol = node.payload,
+                    .binding_has_body = children.len >= 2,
+                    .args = .{ children[0], if (children.len >= 2) children[1] else undefined, undefined },
+                });
+                self.current = children[0];
                 return self.state;
             },
             .apply => {
@@ -4430,6 +4526,82 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
     const result_node = store.get(machine.value().?);
     try std.testing.expectEqual(.lit, result_node.tag);
     try std.testing.expectEqual(@as(i64, 4), store.lits.items[result_node.aux].int);
+}
+
+test "R1 binding frame isolates lexical environments across suspension" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x = try store.sym("x");
+    const plus = try store.sym("+");
+    const seven = try store.int(7);
+    const nine = try store.int(9);
+    const one = try store.int(1);
+
+    // Inner scope shadows x=7 with x=9, then returns 10. The outer
+    // expression adds its own x=7 and must therefore produce 17.
+    const inner_sum_args = [_]Id{ x, one };
+    const inner_sum = try store.apply(plus, &inner_sum_args);
+    const inner_span = try store.pushSpan(&.{ nine, inner_sum });
+    const inner_bind = try store.addNode(.{
+        .tag = .bind,
+        .payload = x_sym,
+        .aux = 0,
+        .span_a = inner_span,
+        .span_b = Span.EMPTY,
+    });
+    const outer_sum_args = [_]Id{ x, inner_bind };
+    const outer_sum = try store.apply(plus, &outer_sum_args);
+    const outer_span = try store.pushSpan(&.{ seven, outer_sum });
+    const root = try store.addNode(.{
+        .tag = .bind,
+        .payload = x_sym,
+        .aux = 0,
+        .span_a = outer_span,
+        .span_b = Span.EMPTY,
+    });
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+    const original = try store.int(100);
+    try env.put(x_sym, original);
+
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+
+    // Suspend once the inner environment is installed. Both binding values
+    // have been evaluated exactly once; resumption must start in the body.
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    var reached_inner_body = false;
+    while (state == .running and fuel < 48) : (fuel += 1) {
+        state = try machine.step();
+        if (machine.frames.items.len == 2 and
+            machine.frames.items[1].kind == .binding and
+            machine.frames.items[1].phase == .binding_body)
+        {
+            reached_inner_body = true;
+            break;
+        }
+    }
+    try std.testing.expect(reached_inner_body);
+    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+    try std.testing.expectEqual(@as(?Id, nine), machine.current_env.?.get(x_sym));
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+
+    fuel = 0;
+    while (state == .running and fuel < 64) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 5), machine.leaf_evaluations);
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 17), store.lits.items[result_node.aux].int);
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+    try std.testing.expect(machine.current_env.? == env);
 }
 
 test "R1 block frame resumes n-ary children without replay" {
