@@ -86,7 +86,7 @@ explicite reste coopératif et réinscrit la tâche avec son nouvel état.
 Voir `_preemption.md`, `_preemptive_continuations_qtt.md` et
 `_r1_eval_machine.md` pour le contrat et l'architecture actuels.
 
-## Status 2026-10-26
+## Status historique 2026-10-26 (remplacé le 2026-12-25)
 
 - **A-2** (hook `engine.capturing` + push/pop conditionnel) : livré
   (2026-10-14).
