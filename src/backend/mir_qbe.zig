@@ -156,45 +156,45 @@ pub fn emitQbeLoop(
     }
 
     const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
-    if (!no_libc) {
-        // Région de données statique bornée : aucune allocation d'objet via malloc.
-        try w.writeAll(
-            \\data $__heaven_data = align 16 { z 16777216 }
-            \\data $__heaven_data_top = { l 0 }
-            \\
-            \\function l $__bump(l %n) {
-            \\@start
-            \\    %zero =w ceql %n, 0
-            \\    jnz %zero, @one, @validate
-            \\@one
-            \\    %need =l copy 1
-            \\    jmp @check
-            \\@validate
-            \\    %need =l copy %n
-            \\@check
-            \\    %negative =w csltl %need, 0
-            \\    jnz %negative, @oom, @reserve
-            \\@reserve
-            \\    %old =l loadl $__heaven_data_top
-            \\    %plus =l add %old, 15
-            \\    %aligned =l and %plus, -16
-            \\    %end =l add %aligned, %need
-            \\    %wrapped =w csltl %end, %aligned
-            \\    %too_big =w csgtl %end, 16777216
-            \\    %bad =w or %wrapped, %too_big
-            \\    jnz %bad, @oom, @ok
-            \\@ok
-            \\    storel %end, $__heaven_data_top
-            \\    %base =l copy $__heaven_data
-            \\    %ptr =l add %base, %aligned
-            \\    ret %ptr
-            \\@oom
-            \\    call $abort()
-            \\    ret 0
-            \\}
-            \\
-        );
+    // Région statique commune aux profils libc et freestanding.
+    try w.writeAll(
+        \\data $__heaven_data = align 16 { z 16777216 }
+        \\data $__heaven_data_top = { l 0 }
+        \\
+        \\function l $__bump(l %n) {
+        \\@start
+        \\    %zero =w ceql %n, 0
+        \\    jnz %zero, @one, @validate
+        \\@one
+        \\    %need =l copy 1
+        \\    jmp @check
+        \\@validate
+        \\    %need =l copy %n
+        \\@check
+        \\    %negative =w csltl %need, 0
+        \\    jnz %negative, @oom, @reserve
+        \\@reserve
+        \\    %old =l loadl $__heaven_data_top
+        \\    %plus =l add %old, 15
+        \\    %aligned =l and %plus, -16
+        \\    %end =l add %aligned, %need
+        \\    %wrapped =w csltl %end, %aligned
+        \\    %too_big =w csgtl %end, 16777216
+        \\    %bad =w or %wrapped, %too_big
+        \\    jnz %bad, @oom, @ok
+        \\@ok
+        \\    storel %end, $__heaven_data_top
+        \\    %base =l copy $__heaven_data
+        \\    %ptr =l add %base, %aligned
+        \\    ret %ptr
+        \\@oom
+    );
+    if (no_libc) {
+        try w.writeAll("    hlt\\n");
+    } else {
+        try w.writeAll("    call $abort()\\n    ret 0\\n");
     }
+    try w.writeAll("}\\n\\n");
     // 2026-10-30 : data segments pour les strings litterales
     for (root.str_pool.items, 0..) |bytes, i| {
         try w.print("data $str_{d} = {{ ", .{i});
