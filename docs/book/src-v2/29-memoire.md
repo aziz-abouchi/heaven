@@ -26,18 +26,19 @@ permettre de raisonner sur les libérations et les réutilisations.
 Cette propriété est théorique : une annotation de multiplicité ne
 suffit pas, à elle seule, à libérer ou réutiliser une allocation.
 
-> **État réel (2026-12-08).** Dans le chemin concerné de
+> **État réel (2026-12-25).** Dans le chemin concerné de
 > `src/core/expr_parser.zig`, `countSymUses` contrôle localement
 > `linear` (`uses == 1`) et `erased` (`uses == 0`). `many` n'impose
-> aucune contrainte. Pour `erased`, la valeur est parsée puis le corps
-> est retourné sans évaluer cette valeur dans ce chemin.
+> aucune contrainte. Ce contrôle reste local à ce chemin.
 >
-> La grammaire des paramètres accepte `0`, `1`, `ω`, `linear` et
-> `erased`. L'AST/HIR conserve ces quantités et les annotations de
-> type (`c61cc4b`), mais `CoreLowerer` ne les propage pas au Core.
-> Le type-checker et les backends ne les appliquent donc pas comme
-> discipline QTT. Les autres chemins d'analyse et d'exécution ne
-> sont pas couverts par ces contrôles locaux.
+> La grammaire accepte `0`, `1`, `ω`, `linear` et `erased`.
+> Depuis la tranche M0a fusionnée dans le Core, `Store.FunctionSignature`
+> conserve les paramètres, leurs quantités/types et le type de retour.
+> Le TypeChecker reconstruit un type Π pour les signatures complètement
+> annotées et rejette un appel dont l'argument a un type incompatible.
+> Les quantités sont conservées, mais leur usage n'est pas encore vérifié.
+> Les signatures ne sont pas encore propagées au MIR ni à tous les chemins
+> historiques d'évaluation.
 
 ## 2. Les multiplicités : bindings et paramètres
 
@@ -79,8 +80,8 @@ valeur. `tests/qtt/erased_runtime.hvn` teste ce comportement.
 
 Cette observation est limitée à ce chemin. Elle ne prouve pas
 une élimination uniforme dans le REPL, le Core ou les backends.
-Les quantités des paramètres de fonction ne sont pas encore
-propagées au Core ni vérifiées par le type-checker.
+Les quantités des paramètres de fonction sont conservées au Core, mais
+ne sont pas encore vérifiées par une analyse d'usage globale.
 
 ## 4. Ownership linéaire : ce qui reste à construire
 
@@ -95,8 +96,7 @@ rejette les cas où leur nombre diffère de un dans le chemin concerné.
 Ce contrôle ne prouve pas qu'une ressource est correctement
 transférée, fermée ou libérée. Il ne couvre pas les usages à
 travers les appels et ne déclenche pas l'insertion automatique
-d'un `free`. Les quantités des paramètres ne sont pas encore
-vérifiées par le type-checker.
+d'un `free`. Les quantités des paramètres ne sont pas encore vérifiées par le type-checker.
 
 ## 5. Drop-reuse : réutilisation mémoire théorique
 
@@ -126,9 +126,10 @@ du code généré.
 | `let linear` | Contrôle syntaxique local : exactement un usage |
 | `let erased` | Contrôle syntaxique local : aucun usage ; valeur sautée dans le chemin concerné |
 | `let many` | Forme historique sans contrainte |
-| Quantités des paramètres | Syntaxe et métadonnées conservées dans AST/HIR |
-| Propagation des quantités au Core | Non implémentée |
-| Vérification QTT par le type-checker | Non implémentée |
+| Quantités des paramètres | Syntaxe et métadonnées conservées dans AST/HIR et Core Store |
+| Propagation des signatures au Core | Implémentée pour les déclarations prises en charge |
+| Vérification des types d'arguments | Implémentée pour les signatures complètement typées |
+| Vérification d'usage des quantités | Non implémentée |
 | Érasure uniforme dans tous les chemins | Non garantie |
 | Drop-reuse mémoire | Non implémenté |
 
@@ -172,7 +173,7 @@ Les étapes restantes sont notamment :
 |---|---|
 | Contrôle syntaxique des bindings | Partiel : `linear` et `erased` ; `many` sans contrainte |
 | Multiplicités dans le système de types | À intégrer |
-| Multiplicités sur les paramètres | Syntaxe et métadonnées AST/HIR implémentées ; vérification absente |
+| Multiplicités sur les paramètres | Conservées dans Core Store ; enforcement des usages absent |
 | Érasure cohérente dans tous les chemins | Incomplète |
 | Drop-reuse et exploitation mémoire | Non implémentés |
 
@@ -190,7 +191,7 @@ ou un nombre de sessions restant sans mesure technique vérifiable.
 3. Examiner `LinearChecker` dans `src/core/types.zig` et identifier ses appelants.
 4. Distinguer contrôle syntaxique, vérification de types et érasure runtime.
 
-## QTT sur les paramètres de fonction — état (2026-12-08)
+## QTT sur les paramètres de fonction — état (2026-12-25)
 
 La décision syntaxique du 10 novembre a depuis été partiellement
 implémentée. Le commit `c61cc4b` conserve les annotations de quantité
@@ -226,3 +227,23 @@ les backends ne les exploitent pas.
 La décision initiale est conservée comme historique dans
 `docs/spec/_qtt_fn_design.md`, mais ses exemples et son statut ont été
 révisés pour refléter l'implémentation actuelle.
+
+
+## Modèle de régions mémoire — état (2026-12-25)
+
+Heaven vise l'absence de GC traçant et de heap généraliste d'objets
+pour les valeurs du langage. Cela ne signifie pas que le compilateur
+bootstrap n'utilise aucune allocation hôte : les métadonnées Zig et
+les réservations de backing storage utilisent encore des allocateurs.
+
+Le DataStack de l'interpréteur MIR est désormais fusionné : région
+bornée de 16 MiB par défaut, réservations alignées, adresses stables,
+marks/rewind/reset et suivi du pic. Il s'agit d'une région par exécution,
+pas encore d'une inférence de régions multi-propriétaires à la Goose.
+
+Les régions QBE (BSS statique) et WASM (mémoire linéaire avec bump
+allocator préexistant) sont en cours de durcissement dans des PR
+distinctes. Elles ne doivent pas être décrites comme fusionnées ou
+interchangeables avant validation. Le contrat commun, les garanties
+et les limites sont décrits dans `docs/spec/_memory_regions.md`.
+
