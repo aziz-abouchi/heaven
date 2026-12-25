@@ -112,6 +112,15 @@ if "MAX_BRIDGE_DEPTH: u16 = 512" not in bridge or "MAX_BRIDGE_NODES: u32 = 100_0
 for guard in ("InvalidExprId", "InvalidLiteralId", "InvalidSymbolId", "InvalidExprSpan"):
     if guard not in bridge:
         errors.append(f"Core bridge must validate hostile Store input: {guard}")
+for checked_access in (
+    "getNodeChecked(store, id)",
+    "getSymbolChecked(store, node.payload)",
+    "spanSliceChecked(store, node.span_a)",
+):
+    if checked_access not in bridge:
+        errors.append(f"Core bridge must route Store access through checked helpers: {checked_access}")
+if "store.get(" in bridge or "span_a.slice(" in bridge:
+    errors.append("Core bridge must not use unchecked Store accessors")
 if 'test "Core bridge rejects invalid node, literal, symbol and span indices"' not in bridge:
     errors.append("Core bridge index validation must have negative regression tests")
 if 'test "Core bridge rejects excessive recursion depth"' not in bridge or 'test "Core bridge fuel bounds node traversal and Peano literal expansion"' not in bridge:
