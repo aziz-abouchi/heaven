@@ -156,11 +156,14 @@ if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
     errors.append("delta reductions must be bound to their designated constants")
 if "@panic(\"TermPool size cap exceeded" in peano:
     errors.append("TermPool exhaustion must be a recoverable error, not a panic")
-if "symbol_id: u32" not in peano or "name_hash: u64" in peano[peano.find("pub const AxiomEntry"):peano.find("pub const DeltaScheme")]:
+axiom_decl_start = peano.find("const AxiomEntry")
+axiom_decl_end = peano.find("const DeltaScheme")
+axiom_decl = peano[axiom_decl_start:axiom_decl_end] if axiom_decl_start >= 0 and axiom_decl_end > axiom_decl_start else ""
+if "symbol_id: u32" not in axiom_decl or "name_hash: u64" in axiom_decl:
     errors.append("axiom identity must use exact interned symbol IDs, not hashes")
 if 'test "axiom identities use exact interned names, not hashes"' not in peano:
     errors.append("kernel must test exact symbol identity")
-if "if (term.payload >= pool.symbols.items.len) return false;" not in peano:
+if "if (term.payload >= pool.state.symbols.items.len) return false;" not in peano:
     errors.append("kernel verifier must validate reference symbol IDs")
 if "MAX_SYMBOL_NAME_BYTES: usize = 256" not in peano or "name.len > MAX_SYMBOL_NAME_BYTES" not in peano:
     errors.append("kernel symbol names must have a bounded length")
