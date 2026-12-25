@@ -707,3 +707,35 @@ Ordre obligatoire :
 Critère de progression : chaque étape doit ajouter un fichier ou un programme réel que le compilateur Heaven peut reconstruire/compiler, avec un test différentiel contre la référence Zig. Une amélioration isolée du modèle de types ou du MIR sans consommateur sur ce chemin n'est pas prioritaire.
 
 Le typage MIR (dont les signatures logiques) sera repris lorsqu'un cas concret du chemin B3 exige de distinguer des valeurs — par exemple la comparaison générique de chaînes du défaut T16 — et que le type nécessaire peut être transporté depuis le frontend jusqu'au MIR utilisé par les backends. Le stockage de métadonnées non consommées ne constitue pas un jalon selfhost.
+
+
+---
+
+## État de convergence — 2026-12-25
+
+Cette section prévaut sur les estimations historiques précédentes lorsqu'elles divergent.
+
+### Bootstrap : ordre opérationnel
+
+1. **B0 expression dump** : sous-ensemble d'expressions validé ; B0.3 diagnostic reste différé.
+2. **B0.1b module interchange** : prochaine tranche. Le format doit représenter le post-state des fonctions/clauses et le registre des types/constructeurs. Voir `_b0_validation.md`, audit du 2026-12-25.
+3. **B3.1 reconstruction** : un lecteur Heaven reconstruit ces deux vues à partir du format versionné, avec validation des invariants et rejet explicite.
+4. **B3.2 MIR** : compiler le même corpus depuis la représentation reconstruite et comparer le MIR au frontend Zig.
+5. **B3.3 QBE/WASM** : comparer le comportement et les artefacts fonctionnels aux backends de référence.
+6. **B4 fixed point** : Stage 0 Zig → Stage 1 Heaven → Stage 2 Heaven, reproductibilité sur le périmètre déclaré.
+7. **Z4 Zig-absent** : seulement après un artefact Stage 2 utilisable, construire et tester dans un environnement sans Zig.
+
+Le parseur complet Heaven reste un jalon distinct : il n'est pas nécessaire de le faire précéder à tout prix par B3 si le chemin d'interchange Core Zig → Heaven fournit plus tôt une preuve end-to-end. En revanche, aucun résultat de parseur auto-hébergé ne doit être présenté comme un compilateur auto-hébergé.
+
+### Contrats de sortie
+
+- Chaque étape possède des fixtures positives et négatives versionnées.
+- Les différences de diagnostics sont comparées en plus des valeurs exécutées.
+- Les noms, l'ordre des clauses et l'ordre des constructeurs sont déterministes.
+- Les données non représentables sont rejetées ; pas de fallback vers un symbole ou une valeur par défaut silencieuse.
+- Stage 1/Stage 2 ne sont comparés byte-for-byte que lorsque l'artefact est déterministe ; sinon, comparer une forme normalisée et les comportements.
+- Zig independence signifie absence de Zig dans le chemin supporté déclaré, pas absence de QBE, linker, SDK ou libc.
+
+### Précondition d'exécution concurrente
+
+Le bootstrap et le runtime préemptif progressent en parallèle, mais le compilateur auto-hébergé ne doit pas introduire un scheduler différent. Les safepoints MIR, les continuations et les contrats de ressources doivent être définis au niveau sémantique commun, puis implémentés par les backends. La migration du runtime ne doit pas bloquer B0/B3 ; la distribution d'acteurs avec état reste postérieure à la stabilité de la reprise locale.

@@ -68,3 +68,42 @@ Le workflow `.github/workflows/ci.yml` exécute `tests/dump_sexpr_cli.sh` après
 - Le flag `--diag` est reconnu par le dispatcher mais explicitement refusé par la commande.
 - Aucun format de diagnostic n'est actuellement promis.
 - La phase B0 ne doit pas être déclarée entièrement terminée tant que B0.2 et B0.3 ne sont pas validés.
+
+
+## B0.2 — Audit post-state des déclarations (2026-12-25)
+
+L'inspection du chemin réel d'enregistrement précise les données qu'un interchange de module doit conserver. Ce complément remplace les anciennes questions ouvertes sur les champs de clauses et le registre des constructeurs ; il ne signifie pas que le dump de déclarations est implémenté.
+
+### Fonctions et clauses
+
+- `Engine.fns` est le registre runtime commun aux fonctions utilisateur et aux constructeurs.
+- `FunctionDef` contient jusqu'à 64 clauses ordonnées, `num_clauses`, et les métadonnées éventuelles d'un constructeur.
+- Chaque `FunctionClause` contient `patterns[8]`, `num_patterns`, `guard: ?Id`, `body: Id` et `return_type: ?Id`.
+- L'ordre des clauses est sémantique : le dump doit le préserver. Un tri des noms de fonctions est acceptable pour rendre l'enveloppe déterministe, mais jamais un tri des clauses.
+- Une définition `fn name(...)` peut remplacer les clauses existantes ; une équation ordinaire peut ajouter une clause. Le format doit représenter le post-state, pas seulement recopier le texte source.
+
+### Types de données et constructeurs
+
+- `Heaven.type_registry` est un `TypeRegistry` distinct du registre `Engine.fns`.
+- `TypeInfo` conserve le nom du type, ses paramètres `ParamInfo(name, ty: ?Id)` et ses `CtorInfo(name, arity, arg_types: []Id)`.
+- `evalDataDecl` enregistre aussi des métadonnées runtime : arités, parent du constructeur, tag selon l'ordre de déclaration, nombre de constructeurs n-aires, représentation tagless de certains constructeurs et classification des champs.
+- Les paramètres et types de champs référencent des `Id` du Store courant. Ils doivent être formatés ou rejetés explicitement ; ils ne sont pas des chaînes autonomes.
+- Les noms qualifiés et non qualifiés dépendent du mode strict et du module courant. Le protocole doit distinguer identité qualifiée et alias de résolution, sans fusionner deux constructeurs homonymes.
+
+### Enveloppe proposée pour B0.1b
+
+Le format de module doit être une enveloppe versionnée et ordonnée, indépendante des structures Zig :
+
+- `module` : nom/namespace et version du format ;
+- `type` : nom, paramètres typés, constructeurs dans leur ordre déclaré et types d'arguments ;
+- `function` : nom qualifié et clauses dans leur ordre d'évaluation ;
+- `clause` : motifs, garde optionnelle, type de retour optionnel et corps ;
+- métadonnées de représentation de constructeur uniquement lorsqu'elles ne peuvent pas être redérivées sans perte depuis `type`.
+
+Les expressions de ces champs réutilisent le formateur Core canonique. Les champs absents doivent être explicitement absents, pas remplacés par des valeurs par défaut ambiguës. Les formes non représentables restent rejetées avec le chemin et le numéro du statement ; aucun dump partiel n'est écrit.
+
+### Conséquence pour B3
+
+Un dump qui ne contient que `Engine.fns` est insuffisant : il perd l'identité du type parent, les paramètres, l'ordre déclaré des constructeurs et certains types de champs. Inversement, reconstruire uniquement `TypeRegistry` ne suffit pas à recréer les clauses, gardes et corps. B3.1 doit reconstruire les deux vues depuis une représentation de module unique, puis vérifier leur cohérence avant de produire le MIR.
+
+**Tests requis avant fermeture de B0.1b :** multi-clauses avec gardes, redéfinition `fn`, constructeurs 0/n-aires, paramètres typés et non typés, alias/namespace, champs typés, ordre stable, rejet de chaque forme non prise en charge et round-trip dump → reconstruction → dump.
