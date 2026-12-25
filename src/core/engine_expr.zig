@@ -5217,7 +5217,7 @@ test "runtime stats formatter is bounded and does not mutate the Store" {
     defer engine.deinit();
 
     const nodes_before = store.nodes.items.len;
-    var buffer: [256]u8 = undefined;
+    var buffer: [1024]u8 = undefined;
     const json = try engine.formatRuntimeStats(&buffer);
     try std.testing.expectEqualStrings(
         "{\"mem_kb\": 0, \"processes\": 0, \"process_mem\": 0, \"store_nodes\": 0, \"store_nodes_capacity\": 0, \"store_literals\": 0, \"store_literals_capacity\": 0, \"store_pool\": 0, \"store_pool_capacity\": 0, \"store_symbols\": 0, \"store_symbols_capacity\": 0, \"store_interner_map\": 0, \"store_interner_map_capacity\": 0, \"store_used_buffer_bytes\": 0, \"store_reserved_buffer_bytes\": 0, \"store_interned_string_bytes\": 0}",
