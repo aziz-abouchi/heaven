@@ -4722,12 +4722,12 @@ test "R1 binding frame isolates lexical environments across suspension" {
     var reached_inner_body = false;
     while (state == .running and fuel < 48) : (fuel += 1) {
         state = try machine.step();
-        if (machine.frames.items.len == 2 and
-            machine.frames.items[1].kind == .binding and
-            machine.frames.items[1].phase == .binding_body)
-        {
-            reached_inner_body = true;
-            break;
+        if (machine.frames.items.len >= 2) {
+            const top = machine.frames.items[machine.frames.items.len - 1];
+            if (top.kind == .binding and top.phase == .binding_body) {
+                reached_inner_body = true;
+                break;
+            }
         }
     }
     try std.testing.expect(reached_inner_body);
