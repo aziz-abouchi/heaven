@@ -2,7 +2,7 @@
 //! D4 batch 6b. Voir docs/DECISIONS.md (D4).
 
 const std = @import("std");
-const capabilities = @import("../capabilities.zig");
+const capabilities = @import("capabilities");
 const expr = @import("expr");
 const engine_expr = @import("engine_expr");
 const egraph_mod = @import("egraph");
