@@ -3397,7 +3397,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cap_node = store.get(cap_value);
         if (cap_node.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cap_node.aux].int);
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int) return error.TypeError;
+        const cap_id: u32 = @intCast(cap_lit.int);
         try checkCap(engine, cap_id, .egraph_snapshot, "");
 
         if (engine.last_egraph_snapshot) |snapshot| return snapshot;
