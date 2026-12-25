@@ -486,35 +486,23 @@ pub fn handleIncoming(allocator: std.mem.Allocator, matrix: *matrix_lib.Matrix, 
         .MatrixSync => |data| {
             const swarm_proto = @import("swarm/protocol_swarm.zig");
             const swarm_rt = @import("../runtime/swarm/runtime.zig");
-            // Detect SwarmTask/Result by bytesToValue and check magic field
-            if (data.len == @sizeOf(swarm_proto.SwarmTask)) {
-                const task = std.mem.bytesToValue(swarm_proto.SwarmTask, data[0..@sizeOf(swarm_proto.SwarmTask)]);
-                if (task.magic == 0x5441534B) {
-                    // platform.dbg("[SWARM] Task reçue: {s}\n", .{task.getExpr()});
-                    if (swarm_rt.global_inbox) |inbox| {
-                        inbox.append(allocator, task) catch {};
-                    }
-                    return;
+            // HWSM is a versioned Swarm envelope carried inside the
+            // existing MatrixSync transport. Malformed Swarm payloads are
+            // rejected here and must never fall through as matrix deltas.
+            if (data.len >= 4 and std.mem.eql(u8, data[0..4], "HWSM")) {
+                if (data.len < 6) return;
+                switch (data[5]) {
+                    1 => {
+                        const task = swarm_proto.decodeTask(data) catch return;
+                        if (swarm_rt.global_inbox) |inbox| try inbox.append(allocator, task);
+                    },
+                    2 => {
+                        const result = swarm_proto.decodeResult(data) catch return;
+                        if (swarm_rt.global_results) |results| try results.append(allocator, result);
+                    },
+                    else => return,
                 }
-            }
-            if (data.len == @sizeOf(swarm_proto.SwarmResult)) {
-                const result = std.mem.bytesToValue(swarm_proto.SwarmResult, data[0..@sizeOf(swarm_proto.SwarmResult)]);
-                if (result.magic == 0x52455355) {
-                    // platform.dbg("[SWARM] Résultat: {s} (de Bob:{d})\n", .{ result.getResult(), result.solver_port });
-                    if (swarm_rt.global_results) |results| {
-                        results.append(allocator, result) catch {};
-                    }
-                    return;
-                }
-            }
-            // Else: regular MatrixSync
-            if (false) {
-                // TASK
-                // platform.dbg("[SWARM] Task reçue\n", .{});
-                if (swarm_rt.global_inbox) |inbox| {
-                    const task = std.mem.bytesToValue(swarm_proto.SwarmTask, data[0..@sizeOf(swarm_proto.SwarmTask)]);
-                    inbox.append(allocator, task) catch {};
-                }
+                return;
             } else {
                 if (data.len > 100) {
                     // platform.dbg("[NET] Fusion massive reçue ({d} octets)\n", .{data.len});
