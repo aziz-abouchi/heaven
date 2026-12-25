@@ -3901,6 +3901,184 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
     });
 }
 
+
+/// Machine de transitions expérimentale pour les applications arithmétiques pures.
+///
+/// Le pilote appelle step() avec son propre quantum. L'état (frame stack,
+/// enfant courant et résultat en attente) survit entre les appels. Cette
+/// machine n'appelle jamais evaluate(): une expression hors sous-ensemble
+/// est signalée comme unsupported, sans fallback récursif ni effet caché.
+const ArithmeticStepState = enum { running, completed, unsupported };
+
+const ArithmeticFrame = struct {
+    op: BinOp,
+    args: [2]Id,
+    values: [2]Id = undefined,
+    next: u2 = 0,
+};
+
+const ArithmeticStepMachine = struct {
+    allocator: std.mem.Allocator,
+    store: *Store,
+    frames: std.ArrayListUnmanaged(ArithmeticFrame) = .{},
+    current: Id,
+    result: ?Id = null,
+    state: ArithmeticStepState = .running,
+
+    fn init(allocator: std.mem.Allocator, store: *Store, root: Id) ArithmeticStepMachine {
+        return .{ .allocator = allocator, .store = store, .current = root };
+    }
+
+    fn deinit(self: *ArithmeticStepMachine) void {
+        self.frames.deinit(self.allocator);
+        self.* = undefined;
+    }
+
+    /// Effectue au plus une transition de contrôle. L'appelant peut suspendre
+    /// entre deux appels sans perdre les valeurs déjà calculées.
+    fn step(self: *ArithmeticStepMachine) EvalError!ArithmeticStepState {
+        if (self.state != .running) return self.state;
+
+        if (self.result) |value| {
+            if (self.frames.items.len == 0) {
+                self.state = .completed;
+                return self.state;
+            }
+
+            const top_index = self.frames.items.len - 1;
+            const frame = &self.frames.items[top_index];
+            frame.values[frame.next] = value;
+            frame.next += 1;
+            self.result = null;
+
+            if (frame.next < 2) {
+                self.current = frame.args[frame.next];
+                return self.state;
+            }
+
+            const combined = try evalBinary(
+                self.store,
+                frame.values[0],
+                frame.values[1],
+                frame.op,
+            );
+            _ = self.frames.pop();
+            self.result = combined;
+            return self.state;
+        }
+
+        const node = self.store.get(self.current);
+        switch (node.tag) {
+            .lit => {
+                self.result = self.current;
+                return self.state;
+            },
+            .apply => {
+                const children = self.store.spanSliceConst(node.span_a);
+                if (children.len != 3) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+
+                const op_node = self.store.get(node.payload);
+                if (op_node.tag != .sym) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+
+                const name = self.store.interner.resolve(op_node.payload);
+                const op: BinOp = if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "add"))
+                    .add
+                else if (std.mem.eql(u8, name, "-") or std.mem.eql(u8, name, "sub"))
+                    .sub
+                else if (std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "mul"))
+                    .mul
+                else if (std.mem.eql(u8, name, "/") or std.mem.eql(u8, name, "div"))
+                    .div
+                else {
+                    self.state = .unsupported;
+                    return self.state;
+                };
+
+                // Copier les deux Id avant toute transition. Aucun alias de
+                // pool.items ne survit à cet appel.
+                try self.frames.append(self.allocator, .{
+                    .op = op,
+                    .args = .{ children[1], children[2] },
+                });
+                self.current = children[1];
+                return self.state;
+            },
+            else => {
+                self.state = .unsupported;
+                return self.state;
+            },
+        }
+    }
+
+    fn value(self: *const ArithmeticStepMachine) ?Id {
+        if (self.state != .completed) return null;
+        return self.result;
+    }
+};
+
+test "arithmetic step machine pauses and resumes nested applications" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const plus = try store.sym("+");
+
+    const inner_args = [_]Id{ two, three };
+    const inner = try store.apply(plus, &inner_args);
+    const outer_args = [_]Id{ one, inner };
+    const root = try store.apply(plus, &outer_args);
+
+    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    // Deux transitions découvrent les deux applications. La troisième
+    // évalue le premier littéral. On s'arrête volontairement ici.
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
+    try std.testing.expectEqual(@as(?Id, one), machine.result);
+
+    // Reprise sur la même machine : le premier argument n'est pas réévalué.
+    var state = ArithmeticStepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(ArithmeticStepState.completed, state);
+
+    const result_id = machine.value().?;
+    const result_node = store.get(result_id);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 6), store.lits.items[result_node.aux].int);
+}
+
+test "arithmetic step machine rejects non arithmetic applications without fallback" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const effect = try store.sym("@spawn");
+    const args = [_]Id{ one, two };
+    const root = try store.apply(effect, &args);
+
+    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    try std.testing.expectEqual(ArithmeticStepState.unsupported, try machine.step());
+    try std.testing.expect(machine.value() == null);
+}
+
 fn evalUnary(store: *Store, a: Id, op: enum { not }) EvalError!Id {
     _ = op;
     const na = store.get(a);
