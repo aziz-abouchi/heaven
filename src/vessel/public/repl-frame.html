@@ -117,8 +117,23 @@
 
     const swarmChannel = new BroadcastChannel('heaven-swarm');
     let egraphChannel = null;
+    const egraphSubscribers = new Set();
     try {
       egraphChannel = new BroadcastChannel('heaven-egraph');
+      egraphChannel.onmessage = (event) => {
+        const data = event.data;
+        if (!data || !data.client_id) return;
+        if (data.type === 'subscribe') {
+          const wasEmpty = egraphSubscribers.size === 0;
+          egraphSubscribers.add(data.client_id);
+          if (wasEmpty && wasm) {
+            armEGraphCapture();
+            publishEGraphSnapshot();
+          }
+        } else if (data.type === 'unsubscribe') {
+          egraphSubscribers.delete(data.client_id);
+        }
+      };
     } catch (error) {
       console.warn('[EGraph] BroadcastChannel unavailable:', error);
     }
@@ -259,7 +274,7 @@
     }
 
     function publishEGraphSnapshot() {
-      if (!wasm || !egraphChannel || egraphCapId === null) return;
+      if (!wasm || !egraphChannel || egraphSubscribers.size === 0 || egraphCapId === null) return;
       try {
         const raw = dispatchRaw('(@egraph_snapshot ' + egraphCapId + ')');
         const encoded = dispatchContent(raw);
@@ -371,8 +386,10 @@
         window._heavenVfsImports = window.HeavenVFS.makeVfsImports(() => memory);
         await window.HeavenVFS.vfsInit('.');
         wasm.init();
-        armEGraphCapture();
-        window.setInterval(publishEGraphSnapshot, 3000);
+        if (egraphSubscribers.size > 0) {
+          armEGraphCapture();
+          publishEGraphSnapshot();
+        }
         if (wasm.set_debug_logging) {
     wasm.set_debug_logging(false);
 }
