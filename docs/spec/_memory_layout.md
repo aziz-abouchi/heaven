@@ -1,8 +1,7 @@
 # Layout mémoire des valeurs Heaven
 
 **Date** : 2026-12-16
-**Statut** : **audit A0, à valider par l'auteur.** Décrit l'existant et chiffre des pistes ; rien
-n'est décidé ni implémenté. Contexte et décisions : `_representation_model.md`.
+**Statut** : audit du layout et des mécanismes régionaux existants (2026-12-25). Décrit les chemins réellement intégrés ; le contrat de durées de vie reste incomplet. Contexte et décisions : `_representation_model.md`.
 
 Statuts : **mesuré** (`bench/representation/results.md`), **lu** (code, avec chemin),
 **calculé** (arithmétique sur des mesures ou sur une formule vérifiée), **non mesuré**.
@@ -26,9 +25,13 @@ Statuts : **mesuré** (`bench/representation/results.md`), **lu** (code, avec ch
 | constructeur n-aire, n champs | `[tag, f1…fn]` | 8(n+1) o | n=3 : 32 o (région bump) | 32 o (calculé) | n=3 : 32 o (mesuré) |
 | fermeture à k captures | `[fidx, arity, ncaps, c1…ck]` | 24 + 8k o | voir §3 | idem utile | idem utile |
 | chaîne littérale | octets + NUL, en données statiques | 0 de tas | 0 | 0 | 0 |
-| résultat de `string_concat` | copie octet par octet, NUL final | len + 1 | data region, alignement 16 | data region, alignement 8 | data stack, alignement 1 |
+| résultat de `string_concat` | copie octet par octet, NUL final | len + 1 | data region, alignement 16 | région bump linéaire, alignement 8 | data stack, alignement 1 |
 | résultat de `int_to_string` | buffer de 32 octets | ≤ 21 o | data region, 32 o réservés | — | — |
-| `raw_alloc n` | bump-pointer borné | n | data region, alignement 16 | data region, alignement 8 | data stack, alignement 16 |
+| `raw_alloc n` | bump-pointer borné | n | data region, alignement 16 | région bump linéaire, alignement 8 | data stack, alignement 16 |
+
+Le bump WASM est déjà présent dans `src/backend/mir_wat.zig` : `region_top`, `__bump`, `__raw_alloc`, alignement 8 et croissance par pages via `memory.grow`. Il n'est pas à réimplémenter ; il reste à lui donner le contrat de région commun et des durées de vie explicites.
+
+Le DataStack MIR est borné et sans allocateur interne, mais `Machine.init` réserve actuellement son stockage par `std.heap.page_allocator.alloc`. Il s'agit d'une réservation de backing store, pas d'une allocation par objet ; elle reste toutefois une dépendance à un allocateur Zig qu'il faudra isoler derrière un fournisseur de pages/régions.
 
 Le tag d'un constructeur n-aire est un mot entier. Aucun objet n'a d'en-tête de genre ni de
 longueur ; c'est ce qui rend l'égalité structurelle et `string_length` impossibles sans type
@@ -89,7 +92,7 @@ Les gains sont des **bornes hautes calculées** sur les mesures ci-dessus. Aucun
 
 | # | Piste | Gain maximal | Touche le MIR ? | Risque | Expérience qui la valide |
 |---|---|---|---|---|---|
-| **C1** | Allocation native par région *bump* bornée, sans en-tête | `cons` 32 → 16 o ; nœud 48 → 32 o (gains de layout calculés, benchmark à refaire) | **implémenté** dans `mir_qbe.zig` | moyen | valider les programmes allouant, mesurer RSS/temps, vérifier le dépassement 16 MiB et comparer interpreter/QBE/WASM |
+| **C1** | Allocation native par région *bump* bornée, sans en-tête | `cons` 32 → 16 o ; nœud 48 → 32 o (gains de layout calculés, benchmark à refaire) | **implémenté** dans `mir_qbe.zig` ; WASM possède déjà son bump régional distinct | moyen | valider les programmes allouant, mesurer RSS/temps, vérifier le dépassement 16 MiB et comparer interpreter/QBE/WASM |
 | **C2** | Tableau de bits en bibliothèque Heaven (`band`, `shl`, `shr` existent dans le MIR) | drapeaux 1 o → 0,125 o (×8 de plus), soit 5 M drapeaux en 0,6 Mo | **non** | faible | `core/std/bitset.hvn`, même crible ; comparer au crible octet |
 | **C3** | Fusion comparaison + branchement dans le backend QBE | 4 à 5 instructions de moins par condition (F6) ; pas de gain mémoire | non | faible | mesurer `fib 32` natif avant / après |
 | **C4** | TCO à travers plusieurs jointures `phi` (F3) | supprime le plantage des fonctions à clauses sur 1 M éléments | non | moyen | `list_ints` version à clauses à 1 M |
