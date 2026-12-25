@@ -238,7 +238,7 @@ La décision initiale est conservée comme historique dans
 révisés pour refléter l'implémentation actuelle.
 
 
-## 9. Régions mémoire : état des backends (2026-12-25)
+## 9. Régions physiques et modèle de durée de vie (2026-12-25)
 
 Heaven ne vise ni GC traçant ni heap généraliste d'objets pour les valeurs du langage. Les allocations du compilateur bootstrap et le backing storage des régions utilisent encore des allocateurs hôtes ; ce n'est pas une garantie d'absence de toute réservation mémoire dynamique.
 
@@ -253,31 +253,3 @@ Trois implémentations bump sont maintenant intégrées :
 Les trois cibles partagent l'algorithme bump et doivent partager les invariants, mais pas nécessairement la même implémentation physique. La région QBE statique, la mémoire linéaire WASM et le DataStack MIR répondent à des contraintes différentes. Le contrat commun est décrit dans `docs/spec/_memory_regions.md`.
 
 **Ce qui reste à démontrer :** analyse d'échappement, réutilisation sûre des checkpoints, propriété par tâche/acteur, transferts de régions, capture par continuations et enforcement QTT. Les allocateurs actuels ne constituent pas encore une preuve d'ownership ou de durée de vie.
-
-
-## 9. Régions physiques : distinctes de QTT
-
-La propriété quantitative et le stockage sont deux analyses différentes.
-QTT contraint le nombre d'utilisations ; une région décrit le propriétaire
-et la durée de vie du stockage. Une annotation `linear` ne prouve donc
-pas qu'un pointeur peut être libéré, et un bump allocator ne prouve pas
-qu'une référence ne s'échappe pas.
-
-Au 25 décembre 2026, trois mécanismes bornés sont intégrés :
-
-| Cible | Mécanisme | Portée actuelle |
-|---|---|---|
-| Interpréteur MIR | `DataStack` adossé au page allocator | région d'une exécution, capacité par défaut 16 MiB |
-| QBE natif | région BSS de 16 MiB avec bump-pointer | durée de vie du processus, non atomique |
-| WASM | bump-pointer `$__bump` dans la mémoire linéaire | durée de vie de l'instance, croissance par pages |
-
-Ces mécanismes sont documentés dans `docs/spec/_memory_regions.md`.
-Ils n'établissent pas encore un contrat de durée de vie commun au niveau
-du langage : les régions par tâche, acteur et continuation, l'analyse
-d'échappement, le transfert de propriété et la convergence des mesures
-restent à construire.
-
-**Conséquence :** ne pas présenter le projet comme dépourvu de mécanisme
-d'allocation, ni comme disposant déjà d'un modèle mémoire sans GC
-entièrement prouvé. Les trois backends ont des réservations bornées ;
-la sûreté des durées de vie et leur interopérabilité restent des chantiers.
