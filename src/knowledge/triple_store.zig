@@ -141,7 +141,7 @@ fn scopeBlankNodeTerm(
 ) !void {
     switch (term.*) {
         .blank_node => |label| {
-            const scoped = try std.fmt.allocPrint(allocator, "store{d}:{s}", .{ document_id, label });
+            const scoped = try std.fmt.allocPrint(allocator, "store{d}__{s}", .{ document_id, label });
             allocator.free(label);
             term.* = .{ .blank_node = scoped };
         },
