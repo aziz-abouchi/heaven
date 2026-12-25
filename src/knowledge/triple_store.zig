@@ -42,13 +42,19 @@ pub const TripleStore = struct {
     /// Ajoute des triplets parsés depuis un document Turtle
     pub fn addTurtle(self: *TripleStore, input: []const u8) !usize {
         const new_triples = try turtle.parseTurtle(self.allocator, input);
-        defer self.allocator.free(new_triples);
-        
-        const added = new_triples.len;
-        for (new_triples) |triple| {
-            try self.triples.append(self.allocator, triple);
+        errdefer {
+            for (new_triples) |item| item.deinit(self.allocator);
+            self.allocator.free(new_triples);
         }
-        
+
+        // Reserve before transferring ownership. After this succeeds, appends
+        // cannot fail, so the import is all-or-nothing on allocation failure.
+        try self.triples.ensureTotalCapacity(self.allocator, self.triples.items.len + new_triples.len);
+        const added = new_triples.len;
+        for (new_triples) |item| {
+            self.triples.appendAssumeCapacity(item);
+        }
+        self.allocator.free(new_triples);
         return added;
     }
     
