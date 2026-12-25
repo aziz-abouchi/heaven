@@ -499,7 +499,6 @@ test "wat — every MIR allocation goes through the checked region allocator" {
     try std.testing.expect(has(out, "(call $__bump (i64.const 70000))"));
     try std.testing.expect(has(out, "(call $__bump (i64.const 0))"));
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, out, "(global.set $region_top"));
-    try std.testing.expect(!has(out, "$region_top"));
     try std.testing.expect(!has(out, "(global.set $region_top (i32.add"));
 
     // The WAT parser/runtime validates the emitted instruction sequence.
