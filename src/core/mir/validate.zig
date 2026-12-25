@@ -21,7 +21,6 @@ pub const ValidationError = error{
     PhiAfterInstruction,
     PhiFromNonPredecessor,
     DuplicatePhiPredecessor,
-    InvalidStringConstant,
 };
 
 fn checkReg(reg: Reg, register_count: usize) ValidationError!void {
@@ -54,13 +53,11 @@ fn checkInstruction(
     definitions: []bool,
     blocks: []const BasicBlock,
     current_block: usize,
-    string_count: usize,
 ) ValidationError!void {
     switch (instruction) {
         .const_int => |item| try define(definitions, item.dest),
         .const_str => |item| {
             try define(definitions, item.dest);
-            if (@as(usize, item.sym) >= string_count) return error.InvalidStringConstant;
         },
         .add => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
         .sub => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
@@ -120,6 +117,8 @@ fn checkInstruction(
 /// Parameter registers are allowed to have no instruction definition. Every
 /// instruction-defined register must be in range and have exactly one
 /// definition. This is intentionally weaker than a full SSA/dominance proof.
+/// String-pool bounds are deliberately excluded: lifted functions can refer
+/// to the root function's pool after the compiler migrates their strings.
 pub fn validate(function: anytype) ValidationError!void {
     const blocks = function.blocks.items;
     if (blocks.len == 0) return error.EmptyFunction;
@@ -143,7 +142,6 @@ pub fn validate(function: anytype) ValidationError!void {
                 definitions,
                 blocks,
                 block_index,
-                function.str_pool.items.len,
             );
         }
 
