@@ -22,7 +22,7 @@ Chaque affirmation porte un statut : **lu** (dans le code ou un document du dép
 | Annotations `cost` | `_resources_analysis.md` §3 | proposition (`cost T <= …`), `cost-run` mesure T, A, D | lu |
 | Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, non exploité par le MIR | lu |
 | Effets `perform` / `handle` | `_effects.md` | expérimental, sans capture de continuation | lu |
-| Capacités | `_capabilities_gap.md` | `cap_acquire` est un no-op qui rend 42 ; aucun contrôle réel | lu |
+| Capacités | `_capabilities_gap.md` | `cap_acquire` crée un handle Engine et `checkCap` vérifie plusieurs magics ; acquisition self-service, scope `any`, absence de linéarité/révocation et couverture incomplète empêchent d'en faire une frontière de sécurité | lu |
 | `requires` / `ensures` | — | **n'existe pas** dans le dépôt | lu (recherche textuelle) |
 
 ## 1. Principes
