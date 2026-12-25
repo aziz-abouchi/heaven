@@ -44,6 +44,29 @@ Le backend `mir_wat.zig` prend actuellement en charge :
 - Les 70 tests différentiels valident le corpus actuel ; ils ne
   constituent pas une preuve de couverture complète du langage.
 
+## Région mémoire WASM — mise à jour (2026-12-25)
+
+Le backend possédait déjà un bump allocator dans sa mémoire linéaire.
+La PR #46 ne crée donc pas un second allocateur : elle centralise
+désormais toutes les réservations dynamiques MIR dans `$__bump`,
+avec curseur `$region_top`.
+
+- alignement de 8 octets et normalisation des allocations de taille zéro ;
+- calculs de taille, d'adresse et de pages en i64 avant réduction en wasm32 ;
+- rejet des tailles négatives, débordements et adresses hors espace wasm32 ;
+- croissance par le nombre exact de pages nécessaires ;
+- trap explicite si `memory.grow` échoue ;
+- `__raw_free` reste un no-op : région monotone à durée de vie de l'instance.
+
+Un test Wasmtime franchit la première page mémoire (allocation de 70 000
+octets) et vérifie aussi l'allocation de taille zéro. La CI valide
+également les gardes de négativité, débordement et échec de croissance.
+
+Il n'existe pas de plafond fixe de 16 MiB côté WASM : la limite est
+l'espace d'adressage wasm32 et les limites de l'embedder. Cette région
+n'est pas réinitialisée par fonction, tâche, acteur ou continuation.
+Elle n'est pas encore une preuve de propriété/escape analysis.
+
 ## Travaux restants
 
 1. Étendre les tests et documenter les constructions qui restent
