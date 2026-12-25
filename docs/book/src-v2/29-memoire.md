@@ -69,6 +69,12 @@ Un résultat obtenu avec `heaven run` sur un binding `let` démontre le
 comportement de ce chemin d'exécution, pas l'application globale des
 multiplicités aux paramètres de fonction.
 
+La déclaration HIR conserve chaque paramètre sous la forme
+`FunctionParam` (nom, quantité optionnelle, type optionnel) ainsi que
+l'annotation du type de retour. `many` reste une forme de binding
+historique : elle n'est pas acceptée par la grammaire des quantités
+de paramètres.
+
 ## 3. Erasure : objectif et comportement actuel
 
 Dans une QTT complète, une expression de quantité zéro est
@@ -191,53 +197,6 @@ ou un nombre de sessions restant sans mesure technique vérifiable.
 > complète, l'érasure uniforme et l'exploitation mémoire restent
 > des objectifs.
 
-## Exercices
-
-1. Vérifier `countSymUses` dans `expr_parser.zig`.
-2. Comparer le comportement de `let erased` dans `heaven run` et dans le REPL.
-3. Examiner `LinearChecker` dans `src/core/types.zig` et identifier ses appelants.
-4. Distinguer contrôle syntaxique, vérification de types et érasure runtime.
-
-## QTT sur les paramètres de fonction — état (2026-12-25)
-
-La décision syntaxique du 10 novembre a depuis été partiellement
-implémentée. Après M0a (PR #48), les signatures prises en charge
-sont propagées du HIR au Core Store, où le TypeChecker exploite les
-signatures complètement typées.
-
-Exemple de syntaxe reconnue par la grammaire Tree-sitter :
-
-    fn quantities(0 a: Int, 1 b: Bool, ω c: Int,
-                  linear d: Int, erased e: Type) -> Int = 0
-
-Les quantités actuellement reconnues sont `0`, `1`, `ω`, `linear` et
-`erased`. `many` ne fait pas partie de cette règle de grammaire.
-
-Dans le HIR, chaque paramètre est représenté par `FunctionParam` :
-nom, quantité optionnelle et type optionnel. Le type de retour est
-également conservé sur les déclarations de fonction.
-
-**Limite essentielle :** la propagation au Core ne signifie pas que
-les quantités sont enforcees. Les signatures complètement annotées
-permettent de vérifier les types d'arguments, mais les usages 0/1/ω
-ne sont pas encore comptabilisés et le MIR ne transporte pas encore
-les signatures.
-
-| Étape | État |
-|---|---|
-| Syntaxe des quantités sur les paramètres | Implémentée dans Tree-sitter |
-| Conservation quantité/type dans le HIR | Implémentée |
-| Conservation de l'annotation de retour dans le HIR | Implémentée |
-| Propagation des signatures HIR → Core Store | Implémentée (M0a, PR #48) |
-| Vérification des types d'arguments | Partielle : signatures complètement annotées |
-| Enforcement des quantités 0/1/ω | À faire (M0b) |
-| Érasure des paramètres et exploitation MIR/backends | À faire |
-
-La décision initiale est conservée comme historique dans
-`docs/spec/_qtt_fn_design.md`, mais ses exemples et son statut ont été
-révisés pour refléter l'implémentation actuelle.
-
-
 ## 9. Régions physiques et modèle de durée de vie (2026-12-25)
 
 Heaven ne vise ni GC traçant ni heap généraliste d'objets pour les valeurs du langage. Les allocations du compilateur bootstrap et le backing storage des régions utilisent encore des allocateurs hôtes ; ce n'est pas une garantie d'absence de toute réservation mémoire dynamique.
@@ -253,3 +212,10 @@ Trois implémentations bump sont maintenant intégrées :
 Les trois cibles partagent l'algorithme bump et doivent partager les invariants, mais pas nécessairement la même implémentation physique. La région QBE statique, la mémoire linéaire WASM et le DataStack MIR répondent à des contraintes différentes. Le contrat commun est décrit dans `docs/spec/_memory_regions.md`.
 
 **Ce qui reste à démontrer :** analyse d'échappement, réutilisation sûre des checkpoints, propriété par tâche/acteur, transferts de régions, capture par continuations et enforcement QTT. Les allocateurs actuels ne constituent pas encore une preuve d'ownership ou de durée de vie.
+
+## Exercices
+
+1. Vérifier `countSymUses` dans `expr_parser.zig`.
+2. Comparer le comportement de `let erased` dans `heaven run` et dans le REPL.
+3. Examiner `LinearChecker` dans `src/core/types.zig` et identifier ses appelants.
+4. Distinguer contrôle syntaxique, vérification de types et érasure runtime.
