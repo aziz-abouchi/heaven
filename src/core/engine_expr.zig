@@ -4627,6 +4627,44 @@ test "R1 binding frame isolates lexical environments across suspension" {
     try std.testing.expect(machine.current_env.? == env);
 }
 
+test "R1 let magic uses an isolated lexical environment" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x = try store.sym("x");
+    const let_sym = try store.sym("let");
+    const plus = try store.sym("+");
+    const seven = try store.int(7);
+    const one = try store.int(1);
+    const body_args = [_]Id{ x, one };
+    const body = try store.apply(plus, &body_args);
+    const let_args = [_]Id{ x, seven, body };
+    const root = try store.apply(let_sym, &let_args);
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+    const original = try store.int(100);
+    try env.put(x_sym, original);
+
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 48) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 8), store.lits.items[result_node.aux].int);
+    // Unlike the historical mutating let handler, shadowing cannot delete
+    // or overwrite the caller's existing binding.
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+    try std.testing.expect(machine.current_env.? == env);
+}
+
 test "R1 block frame resumes n-ary children without replay" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
