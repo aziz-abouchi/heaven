@@ -519,3 +519,27 @@ Avant d'ajouter claims, ACK, placement ou migration, remplacer la représentatio
 Ce codec reste limité aux tâches Swarm sans état. Il ne constitue pas un protocole de processus/acteur. La distribution d'acteurs exige en plus PID avec génération, epochs/fencing, clôture sérialisable, capabilities, ordre de mailbox, reprise et supervision distante, après validation du runtime local.
 
 **Ordre de dépendance retenu :** codec Swarm → garanties de livraison/claims pour tâches pures → continuation locale reprenable → acteur local unifié → protocole de migration d'acteur. La décision de placement reste une fonction pure et testable indépendamment du transport.
+
+
+## 14. Audit du câblage d'exécution Swarm — 2026-12-25
+
+L'audit du graphe d'appels révèle que le prototype n'est pas encore un service distribué actif de bout en bout :
+
+- `src/runtime/shell/init.zig` construit un `SwarmRuntime` et le transmet aux commandes shell ; `broadcastTask` est donc accessible depuis les commandes.
+- `broadcastTask` ajoute la tâche à `pending_tasks` et tente une diffusion réseau.
+- `swarmWorkerLoop` existe dans `src/main.zig`, mais l'audit du fichier ne trouve aucun site qui démarre ce worker. `tryResolve` n'a pas d'autre appelant de runtime identifié.
+- `global_inbox` et `global_results` restent des pointeurs optionnels initialisés à `null` ; aucun site d'affectation n'a été trouvé. Le handler réseau abandonne donc les tâches/résultats reçus lorsque ces pointeurs sont nuls.
+- Le worker, s'il était démarré, lirait des listes partagées avec le thread réseau sans verrou ou contrat SPSC visible. Il ne faut pas simplement activer ce thread avant d'avoir défini la propriété et la synchronisation des files.
+
+**Conclusion :** l'initialisation du runtime dans le shell et la diffusion sortante existent, mais le chemin réception → exécution distante → retour résultat n'est pas câblé. Aucune exécution distribuée fonctionnelle ne doit être revendiquée à ce stade. Le codec D0 ne résout que la portabilité des messages, pas le cycle de vie du service ni la concurrence des files.
+
+### Gate D1 — Service Swarm explicite
+
+1. Remplacer les pointeurs globaux optionnels par un service possédé par le runtime shell, avec démarrage/arrêt explicites.
+2. Définir les files d'entrée/sortie et leur modèle de synchronisation (SPSC/MPSC ou mutex), puis attribuer chaque file à un propriétaire unique.
+3. Démarrer et joindre les workers depuis ce service ; ne pas lancer de thread détaché.
+4. Acheminer les messages réseau décodés vers la file d'entrée et les résultats vers la file de sortie.
+5. Ajouter un test loopback local, puis un test d'intégration à deux processus : publication, réception, résolution, réponse, corrélation et timeout.
+6. Ajouter déduplication et idempotence avant les retries. Les claims/leases ne viennent qu'après cette boucle minimale.
+
+Le service doit être utilisable sans scheduler distribué : un worker local peut traiter une tâche pure, mais l'ordonnanceur et les acteurs ne doivent pas partager des files non synchronisées.
