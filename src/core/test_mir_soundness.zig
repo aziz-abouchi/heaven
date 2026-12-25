@@ -61,7 +61,7 @@ test "precompileUserFns — clause gardée exclue de fn_defs (soundness)" {
         try std.testing.expect(mf.fn_defs.contains(name_sym));
     }
 
-    // ── Cas défaut : clause GARDÉE → doit être exclue ──
+    // ── Clause GARDÉE avec paramètre : précompilée via desugarClauses ──
     {
         const pat = try store.sym("n");
         const body = try store.int(2);
@@ -80,7 +80,7 @@ test "precompileUserFns — clause gardée exclue de fn_defs (soundness)" {
         try mf.precompileUserFns();
 
         const name_sym = store.interner.lookup("f_guarded").?;
-        try std.testing.expect(!mf.fn_defs.contains(name_sym));
+        try std.testing.expect(mf.fn_defs.contains(name_sym));
     }
 }
 
