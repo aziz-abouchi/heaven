@@ -245,8 +245,9 @@
     }
 
     // Snapshot du véritable E-Graph du moteur WASM, partagé avec les panneaux
-    // Workbench via BroadcastChannel. La capability est armée avant chaque
-    // commande utilisateur ; une saturation terminée produit un snapshot.
+    // Workbench via BroadcastChannel. Le jeton cap_acquire est actuellement
+    // un stub (42), pas une frontière de sécurité ; il sert seulement à armer
+    // l'observation avant chaque commande utilisateur.
     let egraphCapId = null;
 
     function dispatchRaw(source) {
@@ -275,7 +276,7 @@
         }
         if (egraphCapId !== null) dispatchRaw('(@egraph_arm ' + egraphCapId + ')');
       } catch (error) {
-        console.warn('[EGraph] capture capability unavailable:', error);
+        console.warn('[EGraph] capture gate unavailable:', error);
       }
     }
 
