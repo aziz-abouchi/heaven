@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "registry_status": "incremental_integration",
-  "assessed_against": "architecture/talent-convergence@7b570f714e0c74e36df0a015c4d130b9f6f129b8",
+  "assessed_against": "architecture/talent-convergence@a0ead43611216a1620f33bb6c3ed9e89a1a53263",
   "maturity_scale": {
     "T0": "mentioned_or_planned",
     "T1": "represented",
