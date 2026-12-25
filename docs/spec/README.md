@@ -25,6 +25,11 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
   Heaven (ce que Heaven ajoute / perd).
 
+## Convergence des talents
+
+- [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
+- [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
+
 ## Bugs actifs (documentés, non corrigés)
 - `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
   faux positifs sur fichiers valides. Contournement : `--run-test`.

@@ -1,6 +1,7 @@
 const resource = @import("resource");
 
 pub const KnowledgeId = resource.KnowledgeId;
+pub const BlankNodeId = resource.BlankNodeId;
 pub const Node = resource.Node;
 
 pub const Triple = struct {
