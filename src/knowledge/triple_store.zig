@@ -47,6 +47,15 @@ pub const TripleStore = struct {
             self.allocator.free(new_triples);
         }
 
+        // Blank-node labels are local to one parsed document. Namespace them
+        // before storing so independently loaded documents cannot alias.
+        if (self.next_document_id == std.math.maxInt(u64)) return error.DocumentIdOverflow;
+        for (new_triples) |*item| {
+            try scopeBlankNodeTerm(self.allocator, &item.subject, self.next_document_id);
+            try scopeBlankNodeTerm(self.allocator, &item.predicate, self.next_document_id);
+            try scopeBlankNodeTerm(self.allocator, &item.object, self.next_document_id);
+        }
+
         // Reserve before transferring ownership. After this succeeds, appends
         // cannot fail, so the import is all-or-nothing on allocation failure.
         try self.triples.ensureTotalCapacity(self.allocator, self.triples.items.len + new_triples.len);
@@ -55,6 +64,7 @@ pub const TripleStore = struct {
             self.triples.appendAssumeCapacity(item);
         }
         self.allocator.free(new_triples);
+        self.next_document_id += 1;
         return added;
     }
     
@@ -121,4 +131,41 @@ test "Turtle import transfers ownership and appends complete batches" {
     try std.testing.expectEqual(@as(usize, 2), store.count());
     try std.testing.expectEqual(@as(usize, 2), try store.addTurtle(document));
     try std.testing.expectEqual(@as(usize, 4), store.count());
+}
+
+
+fn scopeBlankNodeTerm(
+    allocator: std.mem.Allocator,
+    term: *turtle.Term,
+    document_id: u64,
+) !void {
+    switch (term.*) {
+        .blank_node => |label| {
+            const scoped = try std.fmt.allocPrint(allocator, "store{d}:{s}", .{ document_id, label });
+            allocator.free(label);
+            term.* = .{ .blank_node = scoped };
+        },
+        else => {},
+    }
+}
+
+test "TripleStore scopes blank nodes independently for each document import" {
+    const allocator = std.testing.allocator;
+    var store = TripleStore.init(allocator);
+    defer store.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\_:person ex:name "Anonymous" .
+        \\_:person ex:age "42" .
+    ;
+    try std.testing.expectEqual(@as(usize, 2), try store.addTurtle(document));
+    try std.testing.expectEqual(@as(usize, 2), try store.addTurtle(document));
+
+    const triples = store.getAll();
+    const first_scope = triples[0].subject.blank_node;
+    try std.testing.expectEqualStrings(first_scope, triples[1].subject.blank_node);
+    const second_scope = triples[2].subject.blank_node;
+    try std.testing.expectEqualStrings(second_scope, triples[3].subject.blank_node);
+    try std.testing.expect(!std.mem.eql(u8, first_scope, second_scope));
 }
