@@ -233,7 +233,7 @@ Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
 
 Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capture one-shot à l'abonnement puis appelle `@egraph_arm` avant chaque commande ; il diffuse le dernier snapshot de saturation terminée via BroadcastChannel, en lisant directement le pointeur et la longueur du snapshot dans la mémoire WASM plutôt que le buffer de sortie texte de 8 KiB. Le panneau Observatory affiche les cardinalités et une vue de membership classes/nœuds. Le rendu est borné à 60 classes et 120 nœuds membres, avec au plus 100 membres et 40 preuves dans le détail d'une classe ; il ne fabrique pas les arêtes d'opérandes, absentes du schéma actuel. Les statistiques `Engine.Process` sont rafraîchies à l'abonnement et après une commande ; l'estimation de stockage couvre les capacités des mailboxes/traces/liens, pas le RSS réel. Les mesures CPU/RSS hôte restent indisponibles. Les événements
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
-ils ne représentent pas un compteur global du runtime. Le jeton `cap_acquire("egraph:snapshot")` reste un stub qui retourne `42` : c'est un gate de capture, pas une autorisation sécurisée.
+ils ne représentent pas un compteur global du runtime. Le handle `cap_acquire("egraph:snapshot")` est vérifié par `checkCap`, mais l'acquisition self-service et le scope `any` empêchent d'en faire une frontière de sécurité.
 
 ![Vue Observatory du graphe E-Graph et des statistiques runtime](../src/images/27-hab-observatory.svg)
 
