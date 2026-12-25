@@ -130,13 +130,13 @@ pub const TermPool = opaque {
     }
 
     fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
-        const symbol_id = try self.internSymbol(name);
-        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         const allowed = switch (scheme) {
             .peano_add => std.mem.eql(u8, name, "add"),
             .peano_mul => std.mem.eql(u8, name, "mul"),
         };
         if (!allowed) return error.InvalidDeltaBinding;
+        const symbol_id = try self.internSymbol(name);
+        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         try self.inner().delta_schemes.put(self.inner().allocator, symbol_id, scheme);
     }
 
