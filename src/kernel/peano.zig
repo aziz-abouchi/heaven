@@ -1108,7 +1108,9 @@ pub fn mkAddZeroRightProof(pool: *TermPool, n: u32) !u32 {
     const k = try pool.mkVar(1);
     const ih = try pool.mkVar(0);
     const step_inner = try mkCongSuccProof(pool, add_k_zero, k, ih);
-    const ih_type = try pool.mkApp(P, k);
+    // The domain of the inner lambda is formed under [k] alone:
+    // k is var(0) there, not var(1) from the body context [k, ih].
+    const ih_type = try pool.mkApp(P, try pool.mkVar(0));
     const step = try pool.mkLam(nat_ref, try pool.mkLam(ih_type, step_inner));
 
     const proof = try pool.mkApp(
