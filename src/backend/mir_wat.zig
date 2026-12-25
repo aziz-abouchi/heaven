@@ -158,6 +158,7 @@ pub fn emitWatLoop(
         \\  (i64.const 0))
         \\
         \\(func $__str_of_bytes (param $p i64) (param $n i64) (result i64)
+        \\  (if (i64.lt_s (local.get $n) (i64.const 0)) (then (unreachable)))
         \\  (local $dst i32) (local $len i32) (local $i i32)
         \\  (local.set $dst (call $__bump (i64.add (local.get $n) (i64.const 1))))
         \\  (local.set $len (i32.wrap_i64 (local.get $n)))
@@ -500,7 +501,7 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
             try w.writeAll("    unreachable\n");
         },
         .alloc => |a| {
-            try w.print("(local.set $r{d} (i64.extend_i32_u (call $__bump (i64.const {d}))))\\n", .{ a.dest, a.size });
+            try w.print("(local.set $r{d} (i64.extend_i32_u (call $__bump (i64.const {d}))))\n", .{ a.dest, a.size });
         },
         .load_at => |l| {
             try w.print("(local.set $r{d} (i64.load (i32.add (i32.wrap_i64 (local.get $r{d})) (i32.const {d}))))\n", .{ l.dest, l.base, l.offset });
