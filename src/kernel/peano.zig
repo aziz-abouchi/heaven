@@ -72,12 +72,10 @@ const TermPoolState = struct {
     allocator: Allocator,
 };
 
-pub const TermPool = struct {
-    // Opaque pointer: callers cannot mutate the axiom signature, symbol table
-    // or reduction rules. Only the checked constructors and verify are public.
-    opaque_state: *anyopaque,
-
-    pub fn init(allocator: Allocator) !TermPool {
+pub const TermPool = opaque {
+    // The pointer is the private TermPoolState allocation itself. Callers
+    // cannot forge a pool value or mutate its signature/reduction internals.
+    pub fn init(allocator: Allocator) !*TermPool {
         const state = try allocator.create(TermPoolState);
         state.* = .{
             .terms = .{},
@@ -86,15 +84,15 @@ pub const TermPool = struct {
             .symbols = .{},
             .allocator = allocator,
         };
-        return .{ .opaque_state = state };
+        return @ptrCast(state);
     }
 
     fn inner(self: *TermPool) *TermPoolState {
-        return @ptrCast(@alignCast(self.opaque_state));
+        return @ptrCast(@alignCast(self));
     }
 
     fn innerConst(self: *const TermPool) *const TermPoolState {
-        return @ptrCast(@alignCast(self.opaque_state));
+        return @ptrCast(@alignCast(self));
     }
 
     pub fn deinit(self: *TermPool) void {
@@ -106,7 +104,6 @@ pub const TermPool = struct {
         state.symbols.deinit(state.allocator);
         const allocator = state.allocator;
         allocator.destroy(state);
-        self.opaque_state = undefined;
     }
 
     /// Intern a symbol by exact byte equality. References never use hashes
@@ -1515,7 +1512,7 @@ test "kernel sanity" {
 
     const type0 = try pool.mkType(0);
     const pi_id = try pool.mkPi(type0, type0);
-    const inferred = try infer(&pool, &ctx, pi_id);
+    const inferred = try infer(pool, &ctx, pi_id);
     const node = pool.inner().terms.items[inferred];
     try std.testing.expectEqual(@as(u64, 1), node.payload);
 }
@@ -1533,7 +1530,7 @@ test "Pi rule: Type(i) x Type(j) : Type(max(i,j)+1)" {
     // Π(Type(0), Type(0)) : Type(1)
     {
         const pi = try pool.mkPi(t0, t0);
-        const inferred = try infer(&pool, &ctx, pi);
+        const inferred = try infer(pool, &ctx, pi);
         const node = pool.inner().terms.items[inferred];
         try std.testing.expectEqual(TermTag.type_, node.tag);
         try std.testing.expectEqual(@as(u64, 1), node.payload);
@@ -1542,7 +1539,7 @@ test "Pi rule: Type(i) x Type(j) : Type(max(i,j)+1)" {
     // Π(Type(3), Type(7)) : Type(8) — pas Type(0)
     {
         const pi = try pool.mkPi(t3, t7);
-        const inferred = try infer(&pool, &ctx, pi);
+        const inferred = try infer(pool, &ctx, pi);
         const node = pool.inner().terms.items[inferred];
         try std.testing.expectEqual(TermTag.type_, node.tag);
         try std.testing.expectEqual(@as(u64, 8), node.payload);
@@ -1559,8 +1556,8 @@ test "refl: Eq(Type(0), Type(0)) accepted" {
     const refl_t0 = try pool.mkRefl(t0);
     const eq_t0_t0 = try pool.mkEq(t0, t0);
 
-    try check(&pool, &ctx, refl_t0, eq_t0_t0);
-    try std.testing.expect(try verify(&pool, refl_t0, eq_t0_t0));
+    try check(pool, &ctx, refl_t0, eq_t0_t0);
+    try std.testing.expect(try verify(pool, refl_t0, eq_t0_t0));
 }
 
 test "type mismatch: refl(Type(0)) rejected against Eq(Type(0), Type(1))" {
@@ -1576,9 +1573,9 @@ test "type mismatch: refl(Type(0)) rejected against Eq(Type(0), Type(1))" {
 
     try std.testing.expectError(
         KernelError.TypeMismatch,
-        check(&pool, &ctx, refl_t0, eq_t0_t1),
+        check(pool, &ctx, refl_t0, eq_t0_t1),
     );
-    try std.testing.expect(!try verify(&pool, refl_t0, eq_t0_t1));
+    try std.testing.expect(!try verify(pool, refl_t0, eq_t0_t1));
 }
 
 test "lam: λx:Type(0). x : Π(x:Type(0)). Type(0)" {
@@ -1590,7 +1587,7 @@ test "lam: λx:Type(0). x : Π(x:Type(0)). Type(0)" {
     const t0 = try pool.mkType(0);
     const v0 = try pool.mkVar(0);
     const lam = try pool.mkLam(t0, v0);
-    const inferred = try infer(&pool, &ctx, lam);
+    const inferred = try infer(pool, &ctx, lam);
     const node = pool.inner().terms.items[inferred];
     try std.testing.expectEqual(TermTag.pi, node.tag);
 }
@@ -1603,7 +1600,7 @@ test "impredicativity closed: Π(Type(0), Type(0)) is not Type(0)" {
 
     const t0 = try pool.mkType(0);
     const pi = try pool.mkPi(t0, t0);
-    const inferred = try infer(&pool, &ctx, pi);
+    const inferred = try infer(pool, &ctx, pi);
     const node = pool.inner().terms.items[inferred];
     try std.testing.expect(node.tag == .type_);
     try std.testing.expect(node.payload != 0); // doit être > 0
@@ -1617,7 +1614,7 @@ test "Eq : Type(0)" {
 
     const t0 = try pool.mkType(0);
     const eq = try pool.mkEq(t0, t0);
-    const inferred = try infer(&pool, &ctx, eq);
+    const inferred = try infer(pool, &ctx, eq);
     const node = pool.inner().terms.items[inferred];
     try std.testing.expectEqual(TermTag.type_, node.tag);
     // Eq(Type(0), Type(0)) lives in Type(1), not Type(0).
@@ -1635,7 +1632,7 @@ test "Kernel - Allocation et conversion élémentaire" {
     const type0 = try pool.mkType(0);
 
     // Vérification de la conversion Type(0) == Type(0)
-    const is_conv = try convertible(&pool, type0, type0);
+    const is_conv = try convertible(pool, type0, type0);
     try std.testing.expect(is_conv);
 }
 
@@ -1648,7 +1645,7 @@ test "Kernel - Inférence du type d'un Univers" {
 
     // Type(0) a pour type Type(1)
     const type0 = try pool.mkType(0);
-    const inferred_ty = try infer(&pool, &ctx, type0);
+    const inferred_ty = try infer(pool, &ctx, type0);
 
     const ty_obj = pool.get(inferred_ty);
     try std.testing.expectEqual(TermTag.type_, ty_obj.tag);
@@ -1665,22 +1662,22 @@ test "Kernel - Échec de typage (TypeMismatch)" {
     const type0 = try pool.mkType(0);
 
     // On s'attend à TypeMismatch si on vérifie Type(0) contre Type(0) alors qu'il vaut Type(1)
-    const result = check(&pool, &ctx, type0, type0);
+    const result = check(pool, &ctx, type0, type0);
     try std.testing.expectError(KernelError.TypeMismatch, result);
 }
 test "add_comm via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const zero = try pool.mkZero();
 
-    const proof = try mkAddCommProof(&pool, zero, zero);
+    const proof = try mkAddCommProof(pool, zero, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, zero), zero),
         try pool.mkApp(try pool.mkApp(add_ref, zero), zero));
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SANITY] add_comm: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1688,7 +1685,7 @@ test "add_comm via nat_ind" {
 test "add_zero_right derivable (delta + nat_ind)" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
@@ -1720,23 +1717,23 @@ test "add_zero_right derivable (delta + nat_ind)" {
             try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), zero),
             try pool.mkVar(0)));
 
-    const ok = try verify(&pool, proof_term, theorem_type);
+    const ok = try verify(pool, proof_term, theorem_type);
     std.debug.print("[SANITY] add_zero_right: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
 test "add_succ_right derivable via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const zero = try pool.mkZero();
 
-    const proof = try mkAddSuccRightProof(&pool, zero, zero);
+    const proof = try mkAddSuccRightProof(pool, zero, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, zero), try pool.mkSucc(zero)),
         try pool.mkSucc(try pool.mkApp(try pool.mkApp(add_ref, zero), zero)));
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SANITY] add_succ_right: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1744,7 +1741,7 @@ test "add_succ_right derivable via nat_ind" {
 test "mul_zero_right derivable via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const nat_ref = try pool.mkRef("Nat");
     const mul_ref = try pool.mkRef("mul");
@@ -1774,7 +1771,7 @@ test "mul_zero_right derivable via nat_ind" {
             try pool.mkApp(try pool.mkApp(mul_ref, try pool.mkVar(0)), zero),
             zero));
 
-    const ok = try verify(&pool, proof_term, theorem_type);
+    const ok = try verify(pool, proof_term, theorem_type);
     std.debug.print("[SANITY] mul_zero_right: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1783,7 +1780,7 @@ test "mul_zero_right derivable via nat_ind" {
 test "mul delta-reduction: 2*3 = 6" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const mul_ref = try pool.mkRef("mul");
     const zero = try pool.mkZero();
@@ -1794,9 +1791,9 @@ test "mul delta-reduction: 2*3 = 6" {
     const six = try pool.mkSucc(try pool.mkSucc(try pool.mkSucc(three)));
 
     const expr = try pool.mkApp(try pool.mkApp(mul_ref, two), three);
-    const result = try eval(&pool, expr);
-    const expected = try eval(&pool, six);
-    const ok = try convertible(&pool, result, expected);
+    const result = try eval(pool, expr);
+    const expected = try eval(pool, six);
+    const ok = try convertible(pool, result, expected);
     try std.testing.expect(ok);
 }
 
@@ -1804,7 +1801,7 @@ test "mul delta-reduction: 2*3 = 6" {
 test "add_assoc derivable via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const zero = try pool.mkZero();
@@ -1812,7 +1809,7 @@ test "add_assoc derivable via nat_ind" {
     // proof = mkAddAssocProof(zero, zero, zero)
     // -> Eq(add (add zero zero) zero, add zero (add zero zero))
     //    convertible a Eq(zero, zero) par delta
-    const proof = try mkAddAssocProof(&pool, zero, zero, zero);
+    const proof = try mkAddAssocProof(pool, zero, zero, zero);
 
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref,
@@ -1820,7 +1817,7 @@ test "add_assoc derivable via nat_ind" {
         try pool.mkApp(try pool.mkApp(add_ref, zero),
             try pool.mkApp(try pool.mkApp(add_ref, zero), zero)));
 
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SANITY] add_assoc: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1828,20 +1825,20 @@ test "add_assoc derivable via nat_ind" {
 test "mul_succ_right derivable via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const mul_ref = try pool.mkRef("mul");
     const zero = try pool.mkZero();
 
-    const proof = try mkMulSuccRightProof(&pool, zero, zero);
+    const proof = try mkMulSuccRightProof(pool, zero, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(mul_ref, zero), try pool.mkSucc(zero)),
         try pool.mkApp(try pool.mkApp(add_ref,
             try pool.mkApp(try pool.mkApp(mul_ref, zero), zero)),
             zero));
 
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SANITY] mul_succ_right: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1850,16 +1847,16 @@ test "mul_succ_right derivable via nat_ind" {
 test "mul_comm derivable via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const mul_ref = try pool.mkRef("mul");
     const zero = try pool.mkZero();
 
-    const proof = try mkMulCommProof(&pool, zero, zero);
+    const proof = try mkMulCommProof(pool, zero, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(mul_ref, zero), zero),
         try pool.mkApp(try pool.mkApp(mul_ref, zero), zero));
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SANITY] mul_comm: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1868,13 +1865,13 @@ test "mul_comm derivable via nat_ind" {
 test "distrib derivable via nat_ind" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const mul_ref = try pool.mkRef("mul");
     const zero = try pool.mkZero();
 
-    const proof = try mkDistribProof(&pool, zero, zero, zero);
+    const proof = try mkDistribProof(pool, zero, zero, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(mul_ref, zero),
             try pool.mkApp(try pool.mkApp(add_ref, zero), zero)),
@@ -1882,7 +1879,7 @@ test "distrib derivable via nat_ind" {
             try pool.mkApp(try pool.mkApp(mul_ref, zero), zero)),
             try pool.mkApp(try pool.mkApp(mul_ref, zero), zero)));
 
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SANITY] distrib: type_check={}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1891,7 +1888,7 @@ test "distrib derivable via nat_ind" {
 test "e2e proofs on concrete naturals" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const mul_ref = try pool.mkRef("mul");
@@ -1903,49 +1900,49 @@ test "e2e proofs on concrete naturals" {
 
     // 1. add_comm(2, 3) : Eq(add 2 3, add 3 2)
     {
-        const proof = try mkAddCommProof(&pool, two, three);
+        const proof = try mkAddCommProof(pool, two, three);
         const expected = try pool.mkEq(
             try pool.mkApp(try pool.mkApp(add_ref, two), three),
             try pool.mkApp(try pool.mkApp(add_ref, three), two));
-        const ok = try verify(&pool, proof, expected);
+        const ok = try verify(pool, proof, expected);
         std.debug.print("[E2E] add_comm(2,3): {}\n", .{ok});
         try std.testing.expect(ok);
     }
 
     // 2. mul_comm(2, 3) : Eq(mul 2 3, mul 3 2)
     {
-        const proof = try mkMulCommProof(&pool, two, three);
+        const proof = try mkMulCommProof(pool, two, three);
         const expected = try pool.mkEq(
             try pool.mkApp(try pool.mkApp(mul_ref, two), three),
             try pool.mkApp(try pool.mkApp(mul_ref, three), two));
-        const ok = try verify(&pool, proof, expected);
+        const ok = try verify(pool, proof, expected);
         std.debug.print("[E2E] mul_comm(2,3): {}\n", .{ok});
         try std.testing.expect(ok);
     }
 
     // 3. distrib(2, 3, 4) : Eq(mul 2 (add 3 4), add (mul 2 3) (mul 2 4))
     {
-        const proof = try mkDistribProof(&pool, two, three, four);
+        const proof = try mkDistribProof(pool, two, three, four);
         const expected = try pool.mkEq(
             try pool.mkApp(try pool.mkApp(mul_ref, two),
                 try pool.mkApp(try pool.mkApp(add_ref, three), four)),
             try pool.mkApp(try pool.mkApp(add_ref,
                 try pool.mkApp(try pool.mkApp(mul_ref, two), three)),
                 try pool.mkApp(try pool.mkApp(mul_ref, two), four)));
-        const ok = try verify(&pool, proof, expected);
+        const ok = try verify(pool, proof, expected);
         std.debug.print("[E2E] distrib(2,3,4): {}\n", .{ok});
         try std.testing.expect(ok);
     }
 
     // 4. add_assoc(2, 3, 4) : Eq(add (add 2 3) 4, add 2 (add 3 4))
     {
-        const proof = try mkAddAssocProof(&pool, two, three, four);
+        const proof = try mkAddAssocProof(pool, two, three, four);
         const expected = try pool.mkEq(
             try pool.mkApp(try pool.mkApp(add_ref,
                 try pool.mkApp(try pool.mkApp(add_ref, two), three)), four),
             try pool.mkApp(try pool.mkApp(add_ref, two),
                 try pool.mkApp(try pool.mkApp(add_ref, three), four)));
-        const ok = try verify(&pool, proof, expected);
+        const ok = try verify(pool, proof, expected);
         std.debug.print("[E2E] add_assoc(2,3,4): {}\n", .{ok});
         try std.testing.expect(ok);
     }
@@ -1955,7 +1952,7 @@ test "e2e proofs on concrete naturals" {
 test "eq_rect_nat sanity" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const nat_ref = try pool.mkRef("Nat");
     const eq_rect_ref = try pool.mkRef("eq_rect_nat");
@@ -1976,7 +1973,7 @@ test "eq_rect_nat sanity" {
         rfl);
 
     const expected = try pool.mkEq(zero, zero);
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[ER] eq_rect_nat zero: {}\n", .{ok});
     try std.testing.expect(ok);
 }
@@ -1985,15 +1982,15 @@ test "eq_rect_nat sanity" {
 test "cong_succ derivable via eq_rect_nat" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const zero = try pool.mkZero();
     const rfl = try pool.mkRefl(zero);
 
     // mkCongSuccProof(zero, zero, refl(zero)) : Eq(succ zero, succ zero)
-    const proof = try mkCongSuccProof(&pool, zero, zero, rfl);
+    const proof = try mkCongSuccProof(pool, zero, zero, rfl);
     const expected = try pool.mkEq(try pool.mkSucc(zero), try pool.mkSucc(zero));
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[CS-DER] cong_succ(zero,zero,rfl): {}\n", .{ok});
     try std.testing.expect(ok);
 
@@ -2004,9 +2001,9 @@ test "cong_succ derivable via eq_rect_nat" {
     try ctx.push(0, nat_ref);
     const v0 = try pool.mkVar(0);
     const rfl_v0 = try pool.mkRefl(v0);
-    const proof2 = try mkCongSuccProof(&pool, v0, v0, rfl_v0);
+    const proof2 = try mkCongSuccProof(pool, v0, v0, rfl_v0);
     const expected2 = try pool.mkEq(try pool.mkSucc(v0), try pool.mkSucc(v0));
-    try check(&pool, &ctx, proof2, expected2);
+    try check(pool, &ctx, proof2, expected2);
     std.debug.print("[CS-DER2] cong_succ(var0,var0,rfl v0): OK\n", .{});
 }
 
@@ -2014,19 +2011,19 @@ test "cong_succ derivable via eq_rect_nat" {
 test "cong_add_l derivable via eq_rect_nat" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const zero = try pool.mkZero();
     const rfl = try pool.mkRefl(zero);
 
     // mkCongAddLProof(zero, zero, refl zero) : Pi a. Eq(add a zero, add a zero)
-    const proof = try mkCongAddLProof(&pool, zero, zero, rfl);
+    const proof = try mkCongAddLProof(pool, zero, zero, rfl);
     const applied = try pool.mkApp(proof, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, zero), zero),
         try pool.mkApp(try pool.mkApp(add_ref, zero), zero));
-    const ok = try verify(&pool, applied, expected);
+    const ok = try verify(pool, applied, expected);
     std.debug.print("[CAL-DER] cong_add_l(0,0,rfl)(0): {}\n", .{ok});
     try std.testing.expect(ok);
 
@@ -2037,19 +2034,19 @@ test "cong_add_l derivable via eq_rect_nat" {
     try ctx.push(0, nat_ref);
     const v0 = try pool.mkVar(0);
     const rfl_v0 = try pool.mkRefl(v0);
-    const proof2 = try mkCongAddLProof(&pool, v0, v0, rfl_v0);
+    const proof2 = try mkCongAddLProof(pool, v0, v0, rfl_v0);
     const applied2 = try pool.mkApp(proof2, v0);
     const expected2 = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, v0), v0),
         try pool.mkApp(try pool.mkApp(add_ref, v0), v0));
-    try check(&pool, &ctx, applied2, expected2);
+    try check(pool, &ctx, applied2, expected2);
     std.debug.print("[CAL-DER2] cong_add_l non-close: OK\n", .{});
 }
 
 test "cong_add_r derivable via eq_rect_nat" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const nat_ref = try pool.mkRef("Nat");
@@ -2057,12 +2054,12 @@ test "cong_add_r derivable via eq_rect_nat" {
     const rfl = try pool.mkRefl(zero);
 
     // Clos
-    const proof = try mkCongAddRProof(&pool, zero, zero, rfl);
+    const proof = try mkCongAddRProof(pool, zero, zero, rfl);
     const applied = try pool.mkApp(proof, zero);
     const expected = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, zero), zero),
         try pool.mkApp(try pool.mkApp(add_ref, zero), zero));
-    const ok = try verify(&pool, applied, expected);
+    const ok = try verify(pool, applied, expected);
     std.debug.print("[CAR-DER] clos: {}\n", .{ok});
     try std.testing.expect(ok);
 
@@ -2072,12 +2069,12 @@ test "cong_add_r derivable via eq_rect_nat" {
     try ctx.push(0, nat_ref);
     const v0 = try pool.mkVar(0);
     const rfl_v0 = try pool.mkRefl(v0);
-    const proof2 = try mkCongAddRProof(&pool, v0, v0, rfl_v0);
+    const proof2 = try mkCongAddRProof(pool, v0, v0, rfl_v0);
     const applied2 = try pool.mkApp(proof2, v0);
     const expected2 = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, v0), v0),
         try pool.mkApp(try pool.mkApp(add_ref, v0), v0));
-    try check(&pool, &ctx, applied2, expected2);
+    try check(pool, &ctx, applied2, expected2);
     std.debug.print("[CAR-DER2] non-clos: OK\n", .{});
 }
 
@@ -2085,7 +2082,7 @@ test "cong_add_r derivable via eq_rect_nat" {
 test "sym derivable via eq_rect_nat" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
@@ -2093,9 +2090,9 @@ test "sym derivable via eq_rect_nat" {
     const rfl = try pool.mkRefl(zero);
 
     // Clos : sym(zero, zero, refl zero) : Eq(zero, zero)
-    const proof = try mkSymProof(&pool, zero, zero, rfl);
+    const proof = try mkSymProof(pool, zero, zero, rfl);
     const expected = try pool.mkEq(zero, zero);
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[SYM] clos: {}\n", .{ok});
     try std.testing.expect(ok);
 
@@ -2105,13 +2102,13 @@ test "sym derivable via eq_rect_nat" {
     defer ctx.deinit();
     try ctx.push(0, nat_ref);
     const n = try pool.mkVar(0);
-    const h = try mkAddCommProof(&pool, n, zero);
+    const h = try mkAddCommProof(pool, n, zero);
     const add_n_zero = try pool.mkApp(try pool.mkApp(add_ref, n), zero);
     const add_zero_n = try pool.mkApp(try pool.mkApp(add_ref, zero), n);
-    const proof2 = try mkSymProof(&pool, add_n_zero, add_zero_n, h);
+    const proof2 = try mkSymProof(pool, add_n_zero, add_zero_n, h);
     // Type attendu : Eq(add zero n, add n zero)
     const expected2 = try pool.mkEq(add_zero_n, add_n_zero);
-    try check(&pool, &ctx, proof2, expected2);
+    try check(pool, &ctx, proof2, expected2);
     std.debug.print("[SYM2] non-trivial (h = add_comm n 0): OK\n", .{});
 }
 
@@ -2119,7 +2116,7 @@ test "sym derivable via eq_rect_nat" {
 test "trans derivable via eq_rect_nat" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
@@ -2127,9 +2124,9 @@ test "trans derivable via eq_rect_nat" {
     const rfl = try pool.mkRefl(zero);
 
     // Clos : trans(zero, zero, zero, refl zero, refl zero) : Eq(zero, zero)
-    const proof = try mkTransProof(&pool, zero, zero, zero, rfl, rfl);
+    const proof = try mkTransProof(pool, zero, zero, zero, rfl, rfl);
     const expected = try pool.mkEq(zero, zero);
-    const ok = try verify(&pool, proof, expected);
+    const ok = try verify(pool, proof, expected);
     std.debug.print("[TR] clos: {}\n", .{ok});
     try std.testing.expect(ok);
 
@@ -2143,42 +2140,42 @@ test "trans derivable via eq_rect_nat" {
     const n = try pool.mkVar(0);
     const add_n_zero = try pool.mkApp(try pool.mkApp(add_ref, n), zero);
     const add_zero_n = try pool.mkApp(try pool.mkApp(add_ref, zero), n);
-    const h1 = try mkAddCommProof(&pool, n, zero);       // Eq(add n zero, add zero n)
-    const h2 = try mkSymProof(&pool, add_n_zero, add_zero_n, h1); // Eq(add zero n, add n zero)
-    const proof2 = try mkTransProof(&pool, add_n_zero, add_zero_n, add_n_zero, h1, h2);
+    const h1 = try mkAddCommProof(pool, n, zero);       // Eq(add n zero, add zero n)
+    const h2 = try mkSymProof(pool, add_n_zero, add_zero_n, h1); // Eq(add zero n, add n zero)
+    const proof2 = try mkTransProof(pool, add_n_zero, add_zero_n, add_n_zero, h1, h2);
     const expected2 = try pool.mkEq(add_n_zero, add_n_zero);
-    try check(&pool, &ctx, proof2, expected2);
+    try check(pool, &ctx, proof2, expected2);
     std.debug.print("[TR2] non-trivial (h1+h2 = add_comm puis sym): OK\n", .{});
 }
 
 test "verify rejects out-of-range child indices without panicking" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const nat_ref = try pool.mkRef("Nat");
     const malformed = try pool.alloc(.nat_succ, 0xffff, 0);
-    try std.testing.expect(!(try verify(&pool, malformed, nat_ref)));
+    try std.testing.expect(!(try verify(pool, malformed, nat_ref)));
 }
 
 test "verify rejects cyclic or forward term references" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const nat_ref = try pool.mkRef("Nat");
     // pool.len() is the index that alloc will assign, so this is a self-cycle.
     const malformed = try pool.alloc(.nat_succ, pool.len(), 0);
     // A child index must precede its parent. Forward/self references are invalid.
-    try std.testing.expect(!(try verify(&pool, malformed, nat_ref)));
+    try std.testing.expect(!(try verify(pool, malformed, nat_ref)));
 }
 
 test "verify rejects term graphs deeper than the evaluator limit" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const nat_ref = try pool.mkRef("Nat");
     var term = try pool.mkZero();
     for (0..(@as(usize, MAX_TERM_DEPTH) + 1)) |_| term = try pool.mkSucc(term);
-    try std.testing.expect(!(try verify(&pool, term, nat_ref)));
+    try std.testing.expect(!(try verify(pool, term, nat_ref)));
 }
 
 test "axiom identities use exact interned names, not hashes" {
@@ -2206,70 +2203,70 @@ test "delta rules cannot be registered for undeclared symbols" {
 test "verify accepts reflexivity at universe types without general elimination" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const type0 = try pool.mkType(0);
     const equality = try pool.mkEq(type0, type0);
     const refl = try pool.mkRefl(type0);
-    try std.testing.expect(try verify(&pool, refl, equality));
+    try std.testing.expect(try verify(pool, refl, equality));
 }
 
 test "verify rejects an ill-formed expected type" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const zero = try pool.mkZero();
     const unbound_type = try pool.mkVar(0);
     const refl = try pool.mkRefl(zero);
-    try std.testing.expect(!(try verify(&pool, refl, unbound_type)));
+    try std.testing.expect(!(try verify(pool, refl, unbound_type)));
 }
 
 test "add(n, zero) is proved by nat_ind without a reduction shortcut" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const add_ref = try pool.mkRef("add");
     const zero = try pool.mkZero();
     const one = try pool.mkSucc(zero);
     const two = try pool.mkSucc(one);
-    const proof = try mkAddZeroRightProof(&pool, two);
+    const proof = try mkAddZeroRightProof(pool, two);
     const theorem_type = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(add_ref, two), zero),
         two,
     );
-    try std.testing.expect(try verify(&pool, proof, theorem_type));
+    try std.testing.expect(try verify(pool, proof, theorem_type));
 }
 
 test "verify rejects references to unknown symbol IDs" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const nat_ref = try pool.mkRef("Nat");
     const unknown_ref = try pool.alloc(.ref, 0xffff, 0);
-    try std.testing.expect(!(try verify(&pool, unknown_ref, nat_ref)));
+    try std.testing.expect(!(try verify(pool, unknown_ref, nat_ref)));
 }
 
 test "mul(n, zero) is proved by nat_ind without a reduction shortcut" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
 
     const mul_ref = try pool.mkRef("mul");
     const zero = try pool.mkZero();
     const one = try pool.mkSucc(zero);
     const two = try pool.mkSucc(one);
-    const proof = try mkMulZeroRightProof(&pool, two);
+    const proof = try mkMulZeroRightProof(pool, two);
     const theorem_type = try pool.mkEq(
         try pool.mkApp(try pool.mkApp(mul_ref, two), zero),
         zero,
     );
-    try std.testing.expect(try verify(&pool, proof, theorem_type));
+    try std.testing.expect(try verify(pool, proof, theorem_type));
 }
 
 test "axiom registry rejects terms that are not types" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const zero = try pool.mkZero();
     try std.testing.expectError(error.InvalidAxiomType, pool.declareAxiom("bad_axiom", zero));
 }
@@ -2277,10 +2274,10 @@ test "axiom registry rejects terms that are not types" {
 test "verify rejects universe levels beyond the kernel bound" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const excessive_type = try pool.mkType(MAX_UNIVERSE_LEVEL);
     const proof = try pool.mkRefl(try pool.mkZero());
-    try std.testing.expect(!(try verify(&pool, proof, excessive_type)));
+    try std.testing.expect(!(try verify(pool, proof, excessive_type)));
 }
 
 test "evaluator rejects excessive reduction depth" {
@@ -2288,32 +2285,32 @@ test "evaluator rejects excessive reduction depth" {
     defer pool.deinit();
     var term = try pool.mkZero();
     for (0..(@as(usize, MAX_TERM_DEPTH) + 1)) |_| term = try pool.mkSucc(term);
-    try std.testing.expectError(error.ReductionDepthExceeded, eval(&pool, term));
+    try std.testing.expectError(error.ReductionDepthExceeded, eval(pool, term));
 }
 
 test "verify rejects excessive De Bruijn indices" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const bad_var = try pool.mkVar(std.math.maxInt(u32));
     const nat_ref = try pool.mkRef("Nat");
-    try std.testing.expect(!(try verify(&pool, bad_var, nat_ref)));
+    try std.testing.expect(!(try verify(pool, bad_var, nat_ref)));
 }
 
 test "equality over Nat has type Type0" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     var ctx = Context.init(std.testing.allocator);
     defer ctx.deinit();
 
     const nat_ref = try pool.mkRef("Nat");
     const zero = try pool.mkZero();
     const eq = try pool.mkEq(zero, zero);
-    const eq_type = try infer(&pool, &ctx, eq);
+    const eq_type = try infer(pool, &ctx, eq);
     const expected = try pool.mkType(0);
-    try std.testing.expect(try convertible(&pool, eq_type, expected));
-    try checkIsType(&pool, &ctx, eq);
+    try std.testing.expect(try convertible(pool, eq_type, expected));
+    try checkIsType(pool, &ctx, eq);
 }
 
 test "symbol table rejects empty and oversized names" {
@@ -2329,11 +2326,11 @@ test "symbol table rejects empty and oversized names" {
 test "verify rejects duplicate symbol identities injected into the pool" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
-    try initNatAxioms(&pool);
+    try initNatAxioms(pool);
     const zero = try pool.mkZero();
     const equality = try pool.mkEq(zero, zero);
     const proof = try pool.mkRefl(zero);
     const duplicate = try std.testing.allocator.dupe(u8, "Nat");
     try pool.inner().symbols.append(pool.inner().allocator, duplicate);
-    try std.testing.expect(!(try verify(&pool, proof, equality)));
+    try std.testing.expect(!(try verify(pool, proof, equality)));
 }
