@@ -231,7 +231,8 @@ tiers :
 - verify rejette les graphes de termes de profondeur supérieure à 512, les
   références enfants qui ne pointent pas vers un nœud antérieur, les termes
   `Type(u)` dont le successeur dépasserait 1024 et les indices De Bruijn
-  au-delà de 512. Ces limites réduisent le déni de service, sans constituer
+  au-delà de 512 et les décalages qui produiraient un indice négatif. Ces
+  limites réduisent le déni de service, sans constituer
   une preuve formelle de complexité bornée pour toute entrée ;
 - les erreurs de validation doivent rester des rejets contrôlés, jamais des
   panics ou des accès mémoire hors limites.
