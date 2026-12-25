@@ -235,6 +235,8 @@ Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble 
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
 ils ne représentent pas un compteur global du runtime.
 
+![Vue Observatory du graphe E-Graph et des statistiques runtime](../src/images/27-hab-observatory.svg)
+
 Le debugger historique simulait des pas d'exécution. Cette simulation
 a été retirée. Le panneau est désormais une console de logs ; il ne
 faut pas la présenter comme un debugger interactif.
