@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">Observatory Hab — E-Graph et statistiques runtime</title>
+  <desc id="desc">Après une saturation CAS, un snapshot borné est lu depuis la mémoire WASM et diffusé par BroadcastChannel. L'Observatory affiche un graphe biparti classes et nœuds membres ainsi que des statistiques Engine.Process et Store, sans prétendre mesurer le CPU ou le RSS.</desc>
+  <rect width="1280" height="760" rx="22" fill="#0b1018"/>
+  <text x="48" y="58" fill="#e8eef8" font-family="Inter,Arial,sans-serif" font-size="29" font-weight="700">Observatory Hab — E-Graph et runtime</text>
+  <text x="48" y="88" fill="#93a4ba" font-family="Inter,Arial,sans-serif" font-size="15">Snapshots du vrai CAS WASM · vue de membership · métriques bornées et explicitement partielles</text>
+
+  <rect x="42" y="120" width="1196" height="112" rx="14" fill="#151e2b" stroke="#334155" stroke-width="1.5"/>
+  <rect x="66" y="145" width="220" height="62" rx="9" fill="#1d3442" stroke="#3b8292"/>
+  <text x="176" y="170" text-anchor="middle" fill="#b8edf1" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700">CAS / E-Graph</text>
+  <text x="176" y="191" text-anchor="middle" fill="#a8bacd" font-family="ui-monospace,monospace" font-size="12">saturation terminée</text>
+  <path d="M292 176 H342" stroke="#6b8aa8" stroke-width="2.5"/>
+  <path d="M333 168 L344 176 L333 184" fill="none" stroke="#6b8aa8" stroke-width="2.5"/>
+  <rect x="352" y="145" width="248" height="62" rx="9" fill="#1c2b43" stroke="#5477b8"/>
+  <text x="476" y="170" text-anchor="middle" fill="#d4e2ff" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700">Snapshot JSON v1</text>
+  <text x="476" y="191" text-anchor="middle" fill="#a8bacd" font-family="ui-monospace,monospace" font-size="12">≤ 2 MiB sérialisés</text>
+  <path d="M606 176 H656" stroke="#6b8aa8" stroke-width="2.5"/>
+  <path d="M647 168 L658 176 L647 184" fill="none" stroke="#6b8aa8" stroke-width="2.5"/>
+  <rect x="666" y="145" width="242" height="62" rx="9" fill="#1c2b43" stroke="#5477b8"/>
+  <text x="787" y="170" text-anchor="middle" fill="#d4e2ff" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700">WASM mémoire linéaire</text>
+  <text x="787" y="191" text-anchor="middle" fill="#a8bacd" font-family="ui-monospace,monospace" font-size="12">getEGraphSnapshotPtr/Len</text>
+  <path d="M914 176 H964" stroke="#6b8aa8" stroke-width="2.5"/>
+  <path d="M955 168 L966 176 L955 184" fill="none" stroke="#6b8aa8" stroke-width="2.5"/>
+  <rect x="974" y="145" width="238" height="62" rx="9" fill="#173329" stroke="#3f8a68"/>
+  <text x="1093" y="170" text-anchor="middle" fill="#c6f4d8" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700">BroadcastChannel</text>
+  <text x="1093" y="191" text-anchor="middle" fill="#a8bacd" font-family="ui-monospace,monospace" font-size="12">heaven-egraph</text>
+
+  <rect x="42" y="258" width="770" height="438" rx="16" fill="#111a26" stroke="#334155" stroke-width="1.5"/>
+  <text x="68" y="294" fill="#e8eef8" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="700">E-Graph — membership classes ↔ nœuds</text>
+  <rect x="68" y="312" width="718" height="42" rx="8" fill="#0b121c" stroke="#29384b"/>
+  <text x="88" y="338" fill="#91a4ba" font-family="Inter,Arial,sans-serif" font-size="13">Filtre sur les classes et expressions</text>
+  <rect x="68" y="376" width="218" height="276" rx="10" fill="#0d1722" stroke="#27384c"/>
+  <text x="88" y="405" fill="#7dd3a6" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700">CLASSES</text>
+  <rect x="88" y="424" width="176" height="56" rx="8" fill="#173b2a" stroke="#4aa878" stroke-width="2"/>
+  <text x="176" y="447" text-anchor="middle" fill="#d1fae5" font-family="ui-monospace,monospace" font-size="14">EClass #12</text>
+  <text x="176" y="466" text-anchor="middle" fill="#a7e5c1" font-family="Inter,Arial,sans-serif" font-size="12">sélectionnée</text>
+  <rect x="88" y="500" width="176" height="48" rx="8" fill="#17283a" stroke="#4d6c91"/>
+  <text x="176" y="529" text-anchor="middle" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="14">EClass #18</text>
+  <rect x="88" y="565" width="176" height="48" rx="8" fill="#17283a" stroke="#4d6c91"/>
+  <text x="176" y="594" text-anchor="middle" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="14">EClass #24</text>
+
+  <rect x="568" y="376" width="218" height="276" rx="10" fill="#0d1722" stroke="#27384c"/>
+  <text x="588" y="405" fill="#8fc7ff" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700">NŒUDS MEMBRES</text>
+  <rect x="588" y="424" width="178" height="56" rx="8" fill="#1a2c43" stroke="#5b83b4"/>
+  <text x="677" y="447" text-anchor="middle" fill="#dceaff" font-family="ui-monospace,monospace" font-size="13">#31 · add(x, 0)</text>
+  <text x="677" y="466" text-anchor="middle" fill="#9db5d3" font-family="Inter,Arial,sans-serif" font-size="12">tag apply</text>
+  <rect x="588" y="500" width="178" height="48" rx="8" fill="#1a2c43" stroke="#5b83b4"/>
+  <text x="677" y="529" text-anchor="middle" fill="#dceaff" font-family="ui-monospace,monospace" font-size="13">#47 · x</text>
+  <rect x="588" y="565" width="178" height="48" rx="8" fill="#1a2c43" stroke="#5b83b4"/>
+  <text x="677" y="594" text-anchor="middle" fill="#dceaff" font-family="ui-monospace,monospace" font-size="13">#52 · add(0, x)</text>
+
+  <path d="M264 452 C380 452 450 452 588 452 M264 452 C380 516 450 516 588 524 M264 452 C380 580 450 580 588 589 M264 524 C380 524 450 524 588 524" fill="none" stroke="#4d9b78" stroke-width="2" opacity=".8"/>
+  <text x="426" y="430" text-anchor="middle" fill="#7dd3a6" font-family="Inter,Arial,sans-serif" font-size="12">membership</text>
+  <rect x="302" y="618" width="274" height="30" rx="8" fill="#192b3a"/>
+  <text x="439" y="638" text-anchor="middle" fill="#9db5d3" font-family="Inter,Arial,sans-serif" font-size="11">Pas d'arêtes d'opérandes dans le schéma actuel</text>
+
+  <rect x="838" y="258" width="400" height="438" rx="16" fill="#111a26" stroke="#334155" stroke-width="1.5"/>
+  <text x="864" y="294" fill="#e8eef8" font-family="Inter,Arial,sans-serif" font-size="18" font-weight="700">Détail & statistiques</text>
+  <rect x="864" y="312" width="348" height="170" rx="10" fill="#0d1722" stroke="#27384c"/>
+  <text x="886" y="340" fill="#7dd3a6" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700">CLASSE #12</text>
+  <text x="886" y="368" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="13">Membres : 3 visibles</text>
+  <text x="886" y="391" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="13">Preuves de fusion : rule R1, #31 ↔ #52</text>
+  <text x="886" y="421" fill="#91a4ba" font-family="Inter,Arial,sans-serif" font-size="12">Détail borné : 100 membres / 40 preuves</text>
+  <text x="886" y="446" fill="#91a4ba" font-family="Inter,Arial,sans-serif" font-size="12">Provenance formelle des règles : absente</text>
+
+  <rect x="864" y="498" width="348" height="172" rx="10" fill="#0d1722" stroke="#27384c"/>
+  <text x="886" y="526" fill="#f3c879" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700">RUNTIME STATS · BUFFER WASM STATIQUE</text>
+  <text x="886" y="552" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="12">Engine.Process : count + stockage estimé</text>
+  <text x="886" y="575" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="12">Core Store : nœuds / capacité / buffers</text>
+  <text x="886" y="598" fill="#d4e2ff" font-family="ui-monospace,monospace" font-size="12">Chaînes internées : octets exacts</text>
+  <text x="886" y="627" fill="#f3c879" font-family="Inter,Arial,sans-serif" font-size="12">Estimation ≠ RSS ; CPU/RSS hôte indisponibles</text>
+  <text x="886" y="649" fill="#91a4ba" font-family="Inter,Arial,sans-serif" font-size="11">Rafraîchi à l'abonnement et après commande, pas au heartbeat.</text>
+
+  <text x="48" y="730" fill="#8292a8" font-family="Inter,Arial,sans-serif" font-size="12">Bornes d'affichage : 60 classes · 120 nœuds · 100 membres et 40 preuves par détail. Le statut waiting précède la première saturation.</text>
+</svg>
