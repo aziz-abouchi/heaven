@@ -187,7 +187,7 @@ Le prototype `ArithmeticStepMachine` dans `src/core/engine_expr.zig` matérialis
 - évaluation stricte de gauche à droite ;
 - pile de frames possédées, chaque frame stockant les deux `Id`, les valeurs calculées et l'indice du prochain argument ;
 - aucun appel à `evaluate()` depuis la machine ;
-- état terminal explicite `completed` ou `unsupported`.
+- états terminaux explicites `completed`, `unsupported` ou `failed` ; une erreur de `evalBinary` est mémorisée et toute reprise ultérieure retourne `failed` sans retenter le calcul.
 
 Le pilote contrôle le quantum en appelant `step()` autant de fois qu'autorisé, puis conserve la machine pour la reprise. La valeur d'un argument déjà terminé reste dans la frame parente ; la reprise passe au prochain argument au lieu de recommencer l'expression.
 
