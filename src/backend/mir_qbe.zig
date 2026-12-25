@@ -491,7 +491,7 @@ pub fn emitQbeLoop(
         try w.writeAll("    ret 0\n");
     }
     try w.writeAll("}\n");
-    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\n\", b 0 }\n");
+    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
     return buf.toOwnedSlice(allocator);
 }
 
