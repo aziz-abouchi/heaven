@@ -4,10 +4,10 @@
 const std = @import("std");
 const expr = @import("expr");
 const kernel = @import("kernel");
+const peano = @import("../kernel/peano.zig");
 
 const Store = expr.Store;
 const Id = expr.Id;
-const peano = kernel.peano;
 const TermPool = peano.TermPool;
 
 /// Traduit une expression Core (6 primitives) en Term kernel Peano.
@@ -90,25 +90,31 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     var store = Store.init(allocator);
     defer store.deinit();
 
-    const x = try store.sym("x");
+    const one = try store.int(1);
     const zero = try store.int(0);
     const plus = try store.sym("+");
-    const applied = try store.apply(plus, &.{ x, zero }); // apply écrit [func, x, zero] lui-même
+    const applied = try store.apply(plus, &.{ one, zero });
 
     var pool = TermPool.init(allocator);
     defer pool.deinit();
     try peano.initNatAxioms(&pool);
 
     const term = try exprToTerm(&store, &pool, applied);
-    const x_ref = try pool.mkRef("x");
+    const one_term = try pool.mkSucc(try pool.mkZero());
     const add_ref = try pool.mkRef("add");
-    const expected = try pool.mkApp(try pool.mkApp(add_ref, x_ref), try pool.mkZero());
-    try testing.expect(try peano.convertible(&pool, expected, term));
+    const expected = try pool.mkApp(try pool.mkApp(add_ref, one_term), try pool.mkZero());
+    const equality = try pool.mkEq(term, expected);
+    const reflexivity = try pool.mkRefl(expected);
+    try testing.expect(try peano.verify(&pool, reflexivity, equality));
 
     // The bridge must not invent an axiom x : Nat. An undeclared
     // reference is rejected by the kernel, even when the equation looks
     // arithmetically plausible.
-    const eq_type = try pool.mkEq(term, x_ref);
-    const refl = try pool.mkRefl(x_ref);
-    try testing.expect(!(try peano.verify(&pool, refl, eq_type)));
+    const x = try store.sym("x");
+    const x_applied = try store.apply(plus, &.{ x, zero });
+    const x_term = try exprToTerm(&store, &pool, x_applied);
+    const x_ref = try pool.mkRef("x");
+    const x_equality = try pool.mkEq(x_term, x_ref);
+    const x_refl = try pool.mkRefl(x_ref);
+    try testing.expect(!(try peano.verify(&pool, x_refl, x_equality)));
 }
