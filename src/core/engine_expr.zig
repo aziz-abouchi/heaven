@@ -4611,6 +4611,59 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
     try std.testing.expectEqual(@as(i64, 4), store.lits.items[result_node.aux].int);
 }
 
+test "R1 tuple frame resumes n-ary element evaluation without replay" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const four = try store.int(4);
+    const plus = try store.sym("+");
+    const tuple_sym = try store.sym("tuple");
+    const first_args = [_]Id{ one, two };
+    const first = try store.apply(plus, &first_args);
+    const tuple_args = [_]Id{ first, three, four };
+    const root = try store.apply(tuple_sym, &tuple_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    var paused = false;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+        if (machine.frames.items.len == 1 and
+            machine.frames.items[0].kind == .tuple and
+            machine.frames.items[0].tuple_index == 1 and
+            machine.result == null)
+        {
+            paused = true;
+            break;
+        }
+    }
+    try std.testing.expect(paused);
+    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+
+    fuel = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 4), machine.leaf_evaluations);
+    const tuple_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.apply, tuple_node.tag);
+    const tuple_head = store.get(tuple_node.payload);
+    try std.testing.expectEqualStrings("tuple", store.interner.resolve(tuple_head.payload));
+    const values = store.spanSliceConst(tuple_node.span_a);
+    try std.testing.expectEqual(@as(usize, 4), values.len);
+    const first_value = store.get(values[1]);
+    try std.testing.expectEqual(@as(i64, 3), store.lits.items[first_value.aux].int);
+    try std.testing.expectEqual(@as(i64, 3), store.lits.items[store.get(values[2]).aux].int);
+    try std.testing.expectEqual(@as(i64, 4), store.lits.items[store.get(values[3]).aux].int);
+}
+
 test "R1 binding frame isolates lexical environments across suspension" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
