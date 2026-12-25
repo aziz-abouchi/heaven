@@ -126,6 +126,9 @@ window.hab = (function () {
       else { ok++; }
     }
     console.log('[hab] prelude:', ok, 'defs ok,', fail, 'failed');
+    if (fail !== 0) {
+      throw new Error(`[hab] prelude initialization failed: ${fail}/${PRELUDE.length} definitions`);
+    }
     preludeLoaded = true;
   }
 
@@ -133,16 +136,37 @@ window.hab = (function () {
     s = s.trim();
     return (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') ? s.slice(1, -1) : s;
   }
-  function toInt(s) { return parseInt(s.trim(), 10); }
+  function toInt(s) {
+    const value = String(s).trim();
+    if (!/^-?(0|[1-9][0-9]*)$/.test(value)) {
+      throw new TypeError(`[hab] expected an integer result, received: ${value}`);
+    }
+    const n = Number(value);
+    if (!Number.isSafeInteger(n)) throw new RangeError(`[hab] integer result is outside JS safe range: ${value}`);
+    return n;
+  }
+
+  function assertAppName(appName) {
+    if (typeof appName !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(appName)) {
+      throw new TypeError('[hab] appName must be a Heaven identifier');
+    }
+  }
+
+  const SAFE_TAGS = new Set(['button', 'div', 'span', 'p', 'section', 'article', 'ul', 'ol', 'li']);
 
   function render(appName, state) {
     ensurePrelude();
     const tag_raw = evalH(`(tree_tag (${appName}_view ${state}))`);
     const tag = unquote(tag_raw);
+    if (!SAFE_TAGS.has(tag)) throw new TypeError(`[hab] unsupported or unsafe element tag: ${tag}`);
     return { tag: tag, text: String(state) };
   }
 
   async function mount(appName, rootSelector) {
+    assertAppName(appName);
+    if (typeof rootSelector !== 'string' || rootSelector.length === 0) {
+      throw new TypeError('[hab] rootSelector must be a non-empty string');
+    }
     if (!wasm) await loadWasm();
     const root = document.querySelector(rootSelector);
     if (!root) { console.error('[hab] mount: root not found:', rootSelector); return; }
