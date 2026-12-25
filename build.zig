@@ -936,6 +936,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "turtle_parser", .module = turtle_parser_mod },
             .{ .name = "triple", .module = knowledge_triple_mod },
+            .{ .name = "assertion", .module = knowledge_assertion_mod },
+            .{ .name = "knowledge_store", .module = knowledge_store_mod },
         },
     });
 
