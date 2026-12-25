@@ -160,6 +160,10 @@ if 'test "axiom identities use exact interned names, not hashes"' not in peano:
     errors.append("kernel must test exact symbol identity")
 if "if (term.payload >= pool.symbols.items.len) return false;" not in peano:
     errors.append("kernel verifier must validate reference symbol IDs")
+if "MAX_SYMBOL_NAME_BYTES: usize = 256" not in peano or "name.len > MAX_SYMBOL_NAME_BYTES" not in peano:
+    errors.append("kernel symbol names must have a bounded length")
+if "std.mem.eql(u8, name, later)" not in peano:
+    errors.append("kernel verifier must reject duplicate symbol identities")
 if "try checkIsType(pool, ctx, expected_type);" not in peano:
     errors.append("kernel checker must reject ill-formed expected types")
 if "MAX_UNIVERSE_LEVEL: u32 = 1024" not in peano or "UniverseLimitExceeded" not in peano:
