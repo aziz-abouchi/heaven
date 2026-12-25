@@ -63,7 +63,7 @@ pub fn emitWatLoop(
     defer allocator.free(ftab);
     const ctx = Ctx{ .str_addrs = lay.addrs, .store = root.store, .ftab = ftab };
     const pages: u32 = @max(1, (lay.heap_start + 65535) / 65536);
-    try w.print("(module\n(memory (export \"memory\") {d})\n(global $heap_ptr (mut i32) (i32.const {d}))\n", .{ pages, lay.heap_start });
+    try w.print("(module\n(memory (export \"memory\") {d})\n(global $region_top (mut i32) (i32.const {d}))\n", .{ pages, lay.heap_start });
     // C1 : types de signature (n params i64 -> i64) pour call_indirect, n = 1..8 (env + params).
     const indirect = ftab.len > 0 or root.usesIndirect();
     if (indirect) {
@@ -108,20 +108,38 @@ pub fn emitWatLoop(
         \\    (br $l)))
         \\  (i64.extend_i32_u (local.get $n)))
         \\
-        \\;; Allocateur bump : rend l'adresse d'un bloc de $need octets (jamais libere).
-        \\(func $__bump (param $need i32) (result i32)
-        \\  (local $dst i32)
-        \\  (local.set $dst (global.get $heap_ptr))
-        \\  (global.set $heap_ptr (i32.add (local.get $dst) (local.get $need)))
-        \\  (if (i32.gt_u (global.get $heap_ptr) (i32.mul (memory.size) (i32.const 65536)))
+        \\;; Région bump WASM : alignement 8, calculs en i64, croissance par pages.
+        \\(func $__bump (param $need i64) (result i32)
+        \\  (local $aligned i64) (local $end i64) (local $current i64)
+        \\  (local $delta i64) (local $pages i32) (local $grown i32)
+        \\  (if (i64.lt_s (local.get $need) (i64.const 0)) (then (unreachable)))
+        \\  (local.set $aligned
+        \\    (i64.and
+        \\      (i64.add (i64.extend_i32_u (global.get $region_top)) (i64.const 7))
+        \\      (i64.const -8)))
+        \\  (local.set $end
+        \\    (i64.add (local.get $aligned)
+        \\      (select (local.get $need) (i64.const 1) (i64.eqz (local.get $need)))))
+        \\  (if (i64.lt_u (local.get $end) (local.get $aligned)) (then (unreachable)))
+        \\  (if (i64.gt_u (local.get $end) (i64.const 4294967295)) (then (unreachable)))
+        \\  (local.set $current
+        \\    (i64.mul (i64.extend_i32_u (memory.size)) (i64.const 65536)))
+        \\  (if (i64.gt_u (local.get $end) (local.get $current))
         \\    (then
-        \\      (if (i32.lt_s (memory.grow (i32.add (i32.shr_u (i32.sub (global.get $heap_ptr) (i32.mul (memory.size) (i32.const 65536))) (i32.const 16)) (i32.const 1))) (i32.const 0))
-        \\        (then (unreachable)))))
-        \\  (local.get $dst))
-        \\
+        \\      (local.set $delta (i64.sub (local.get $end) (local.get $current)))
+        \\      (local.set $pages
+        \\        (i32.wrap_i64
+        \\          (i64.div_u
+        \\            (i64.add (local.get $delta) (i64.const 65535))
+        \\            (i64.const 65536))))
+        \\      (local.set $grown (memory.grow (local.get $pages)))
+        \\      (if (i32.lt_s (local.get $grown) (i32.const 0)) (then (unreachable)))))
+        \\  (global.set $region_top (i32.wrap_i64 (local.get $end)))
+        \\  (i32.wrap_i64 (local.get $aligned)))
+        \\\
         \\(func $__raw_alloc (param $n i64) (result i64)
-        \\  (i64.extend_i32_u (call $__bump (i32.and (i32.add (i32.wrap_i64 (local.get $n)) (i32.const 7)) (i32.const -8)))))
-        \\
+        \\  (i64.extend_i32_u (call $__bump (local.get $n))))
+        \\\
         \\;; raw_free : no-op en WAT (bump sans free) ; rend 0 (unit).
         \\(func $__raw_free (param $p i64) (param $n i64) (result i64) (i64.const 0))
         \\
@@ -141,8 +159,8 @@ pub fn emitWatLoop(
         \\
         \\(func $__str_of_bytes (param $p i64) (param $n i64) (result i64)
         \\  (local $dst i32) (local $len i32) (local $i i32)
+        \\  (local.set $dst (call $__bump (i64.add (local.get $n) (i64.const 1))))
         \\  (local.set $len (i32.wrap_i64 (local.get $n)))
-        \\  (local.set $dst (call $__bump (i32.and (i32.add (local.get $len) (i32.const 8)) (i32.const -8))))
         \\  (block $done (loop $l
         \\    (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
         \\    (i32.store8 (i32.add (local.get $dst) (local.get $i)) (i32.load8_u (i32.add (i32.wrap_i64 (local.get $p)) (local.get $i))))
@@ -197,7 +215,7 @@ pub fn emitWatLoop(
         \\
         \\(func $__strcat (param $a i64) (param $b i64) (result i64)
         \\  (local $pa i32) (local $pb i32) (local $la i32) (local $lb i32)
-        \\  (local $dst i32) (local $i i32) (local $need i32)
+        \\  (local $dst i32) (local $i i32)
         \\  (local.set $pa (i32.wrap_i64 (local.get $a)))
         \\  (local.set $pb (i32.wrap_i64 (local.get $b)))
         \\  (block $da (loop $la_l
@@ -208,13 +226,11 @@ pub fn emitWatLoop(
         \\    (br_if $db (i32.eqz (i32.load8_u (i32.add (local.get $pb) (local.get $lb)))))
         \\    (local.set $lb (i32.add (local.get $lb) (i32.const 1)))
         \\    (br $lb_l)))
-        \\  (local.set $dst (global.get $heap_ptr))
-        \\  (local.set $need (i32.add (i32.add (local.get $la) (local.get $lb)) (i32.const 1)))
-        \\  (global.set $heap_ptr (i32.add (local.get $dst) (local.get $need)))
-        \\  (if (i32.gt_u (global.get $heap_ptr) (i32.mul (memory.size) (i32.const 65536)))
-        \\    (then
-        \\      (if (i32.lt_s (memory.grow (i32.add (i32.shr_u (i32.sub (global.get $heap_ptr) (i32.mul (memory.size) (i32.const 65536))) (i32.const 16)) (i32.const 1))) (i32.const 0))
-        \\        (then (unreachable)))))
+        \\  (local.set $dst
+        \\    (call $__bump
+        \\      (i64.add
+        \\        (i64.add (i64.extend_i32_u (local.get $la)) (i64.extend_i32_u (local.get $lb)))
+        \\        (i64.const 1))))
         \\  (local.set $i (i32.const 0))
         \\  (block $ca_done (loop $ca_l
         \\    (br_if $ca_done (i32.ge_u (local.get $i) (local.get $la)))
@@ -484,15 +500,7 @@ fn emitInstr(w: anytype, ctx: *const Ctx, inst: Instr, fdefs: *const FnDefs) !vo
             try w.writeAll("    unreachable\n");
         },
         .alloc => |a| {
-            const aligned_sz: u32 = if (a.size == 0) 8 else ((a.size + 7) & ~@as(u32, 7));
-            try w.print("(local.set $r{d} (i64.extend_i32_u (global.get $heap_ptr)))\n", .{a.dest});
-            try w.print("(global.set $heap_ptr (i32.add (global.get $heap_ptr) (i32.const {d})))\n", .{aligned_sz});
-            try w.writeAll("(if (i32.gt_u (global.get $heap_ptr) (i32.mul (memory.size) (i32.const 65536)))\n");
-            try w.writeAll("  (then\n");
-            try w.writeAll("    (if (i32.lt_s (memory.grow (i32.add (i32.shr_u (i32.sub (global.get $heap_ptr) (i32.mul (memory.size) (i32.const 65536))) (i32.const 16)) (i32.const 1))) (i32.const 0))\n");
-            try w.writeAll("      (then (unreachable)))\n");
-            try w.writeAll("  )\n");
-            try w.writeAll(")\n");
+            try w.print("(local.set $r{d} (i64.extend_i32_u (call $__bump (i64.const {d}))))\\n", .{ a.dest, a.size });
         },
         .load_at => |l| {
             try w.print("(local.set $r{d} (i64.load (i32.add (i32.wrap_i64 (local.get $r{d})) (i32.const {d}))))\n", .{ l.dest, l.base, l.offset });
