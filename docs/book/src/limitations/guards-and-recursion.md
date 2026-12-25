@@ -1,7 +1,7 @@
 # Limitations connues - Gardes et Recursivite
 
 **Date :** 2026-12-25
-**Statut :** garde sur clause unique ajoutée au chemin MIR ; CI à confirmer
+**Statut :** garde sur clause unique avec paramètres prise en charge par MIR ; CI en validation
 
 ## Gardes et parametres nommes
 
@@ -15,11 +15,11 @@ Test : tests/diff/64-guards-sig-named.hvn
 
 ## Compilation MIR des gardes
 
-Les fonctions multi-clauses de même arité et les fonctions à clause unique gardée passent par `multiClauseEligible` puis `desugarClauses`. La garde est abaissée comme condition de la clause ; elle n'est jamais ignorée.
+Les fonctions multi-clauses de même arité passent par `multiClauseEligible` puis `desugarClauses`. Une fonction à clause unique gardée avec paramètres passe également par `desugarClauses` via `needsDesugar`. La garde est abaissée comme condition de la clause ; elle n'est jamais ignorée. Les clauses uniques gardées sans paramètre restent exclues du précompilateur atteignable, dont le chemin zéro-argument ne doit pas perdre la condition.
 
 Les clauses restent ordonnées. Le désucrage actuel produit une chaîne de conditions Core (`if`) plutôt qu'un arbre de décision partagé. C'est correct pour préserver la priorité des clauses, mais ce n'est pas encore l'optimisation finale du pattern matching.
 
-Régression ajoutée : `tests/diff/82-single-guard.hvn`. Son exécution différentielle doit être confirmée par CI.
+Régressions : `tests/diff/82-single-guard.hvn` et `tests/diff/83-single-guard-multi-param.hvn`. Leur exécution différentielle doit être confirmée par CI.
 
 ## Patterns imbriques
 
