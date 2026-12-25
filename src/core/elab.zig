@@ -927,8 +927,6 @@ pub const TypeChecker = struct {
     /// Infer the type of an application: f a ⇒ B[a/x] if f : Π(x:A).B
     pub fn inferApply(self: *TypeChecker, ctx: *const TypingContext, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
-        const p = self.store.pool.items;
-
         if (apply_node.tag != .apply) return TypeError.NotAFunction;
 
         // Pi(binder, codomain) est un constructeur de type,
@@ -997,7 +995,9 @@ pub const TypeChecker = struct {
         const binder = self.store.get(pi_args[0]);
         if (binder.tag != .bind) return TypeError.NotAFunction;
 
-        const binder_children = binder.span_a.slice(p);
+        // inferType() may grow the Store pool while synthesizing a signature.
+        // Read the current pool only after inference, never a stale slice.
+        const binder_children = binder.span_a.slice(self.store.pool.items);
         if (binder_children.len != 2) return TypeError.NotAFunction;
 
         const param_name = self.store.interner.resolve(binder.payload);
