@@ -31,20 +31,27 @@ Le commit `c61cc4b` a livré :
   dans le HIR ;
 - la conservation de l'annotation de retour sur la déclaration.
 
-Le lowerer syntaxique construit donc les métadonnées de paramètres.
-Cela prouve leur reconnaissance et leur conservation, pas leur
-application sémantique.
+La tranche M0a de cette PR ajoute :
+
+- `expr.Store.FunctionSignature`, avec paramètres, quantités, types et type de retour ;
+- l'enregistrement de ces signatures par `CoreLowerer` dans le même Store que le Core ;
+- l'inférence d'un type Π à partir d'une signature complètement typée ;
+- la vérification effective du type des arguments lors d'une application de fonction ;
+- le rejet explicite des annotations de fonction/équation dans le fallback qui ne sait pas les préserver.
+
+Le test d'intégration couvre une fonction `identity(1 x: Int) -> Int` :
+la quantité `1` est conservée, le type d'application est inféré, et un
+argument Bool est rejeté.
 
 ## Limites actuelles
 
-- Les métadonnées de quantité et de type des paramètres ne sont pas
-  encore propagées au Core.
-- Le type-checker ne vérifie pas les contrats de quantité des paramètres.
+- Les quantités sont conservées dans le Core, mais le checker ne vérifie
+  pas encore leurs contrats d'usage (0/1/ω, linéaire, effacé).
+- Les signatures ne sont pas encore propagées du Core vers le MIR.
 - Les annotations de retour ne constituent pas encore une garantie
   générale de conformité du corps de fonction.
 - L'érasure des paramètres n'est pas implémentée de bout en bout.
-- MIR, QBE et WASM n'exploitent pas encore ces quantités comme un
-  système QTT intégré.
+- QBE et WASM n'exploitent pas encore ces quantités comme un système QTT intégré.
 
 Les contrôles locaux des bindings `let` sont un mécanisme distinct et
 partiel. Ils ne doivent pas être confondus avec une vérification QTT
