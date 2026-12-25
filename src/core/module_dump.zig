@@ -74,6 +74,7 @@ pub fn formatModule(
         }
         try w.writeAll(") (constructors");
         for (info.ctors) |ctor| {
+            if (ctor.arg_types.len != ctor.arity) return error.ConstructorMetadataMismatch;
             try w.writeAll(" (constructor ");
             try quoted(w, ctor.name);
             try w.print(" {d} (arg-types", .{ctor.arity});
