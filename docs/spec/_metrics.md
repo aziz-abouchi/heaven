@@ -425,3 +425,29 @@ Aucun code `src/metrics/` n'est écrit avant ces étapes.
 - `_serialize.md` — format HVN1, à étendre
 - `src/core/profiler.zig` — état actuel (à refactorer)
 - `src/platform/profiler_{linux,darwin,windows}.zig` — mesures brutes
+
+
+## Consommation par Hab — décision 2026-12-25
+
+Les métriques sont une source de données du Workbench Hab (IDE, E-Graph Studio,
+Runtime Observatory), et non un système de dashboard parallèle.
+
+La collecte et l'affichage restent séparés :
+
+- les providers natifs collectent les données et déclarent leur portée ;
+- l'API Heaven expose des snapshots versionnés et des événements ;
+- les modèles Hab consomment ces données via des messages MVU ;
+- le renderer Hab affiche le modèle sans accéder directement aux API OS.
+
+Les scopes doivent rester distincts : `host`, `process`, `actor`, `task`
+et `node`. En particulier, une énergie RAPL mesurée au niveau du package
+matériel n'est pas une énergie du processus ; un trafic d'interface réseau
+n'est pas un trafic attribué à un acteur.
+
+Le contrat complet, les règles de transport et les critères d'intégration
+sont décrits dans [`_hab_workbench.md`](./_hab_workbench.md).
+
+**État actuel :** le profiler processus fournit des mesures partielles ; le
+dashboard existant écoute encore des BroadcastChannels et le panneau process
+affiche des compteurs WASM/événements navigateur. Aucun HostSnapshot Linux
+complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
