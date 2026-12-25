@@ -506,3 +506,39 @@ test "premise references resolve only against their exact snapshot" {
     _ = try store.add(value);
     try std.testing.expect(store.resolvePremise(reference) == null);
 }
+
+
+test "addOwned deep-copies content-addressed premise references" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const references = try allocator.alloc(assertion.PremiseRef, 1);
+    references[0] = .{
+        .snapshot_id = .{ .low = 0x1234, .high = 0x5678 },
+        .assertion_index = 9,
+    };
+    const input = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:A" } },
+            .predicate = .{ .resource = .{ .uri = "urn:subClassOf" } },
+            .object = .{ .resource = .{ .uri = "urn:C" } },
+        },
+        .status = .inferred,
+        .provenance = .{
+            .source = .rdfs,
+            .premise_refs = references,
+        },
+    };
+
+    _ = try store.addOwned(input);
+    allocator.free(references);
+
+    const stored = store.get(0) orelse return error.TestExpectedEqual;
+    try std.testing.expectEqual(@as(usize, 1), stored.provenance.premise_refs.len);
+    try std.testing.expect(stored.provenance.premise_refs[0].snapshot_id.eql(.{
+        .low = 0x1234,
+        .high = 0x5678,
+    }));
+    try std.testing.expectEqual(@as(usize, 9), stored.provenance.premise_refs[0].assertion_index);
+}
