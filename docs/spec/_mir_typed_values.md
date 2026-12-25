@@ -222,3 +222,54 @@ l'avoir été.
   générateur d'entiers, pas sur du code réel de Heaven (`M0` mesure la forme des rejets réels).
 - Le coût d'un étiquetage 63 bits sur Heaven n'est pas mesuré (§3.3).
 - La nature d'un paramètre de fonction générique n'est pas définie ici (M3 dépend de D1).
+
+
+## M0 — audit du transport HIR → Core → MIR (2026-12-25)
+
+L'audit du chemin de déclaration confirme que M0 ne peut pas être réalisé en ajoutant
+seulement des champs à `MirFunction` : les métadonnées ont déjà disparu avant la compilation
+MIR.
+
+### Chemin HIR
+
+- `syntax/ast.zig` définit `FunctionParam.ty`, `FunctionParam.quantity`,
+  `FunctionDecl.return_type` et `Equation.return_type`.
+- `syntax/lower.zig` remplit effectivement les annotations de types et les quantités.
+- `syntax/core_lower.zig`, dans `CoreLowerer.lowerItem(.fn_decl)`, ne transmet à
+  `Store.lambda` que les noms des paramètres et le corps. Les types des paramètres, les
+  quantités QTT et le type de retour sont abandonnés. `lowerEquation` abandonne également
+  `Equation.return_type`.
+- `Store.lambda` curryfie les paramètres en une chaîne de nœuds lambda ; aucun contrat de
+  signature ne les accompagne actuellement.
+
+### Chemin moteur historique
+
+- `engine_expr.FunctionClause` possède `return_type: ?Id`, mais
+  `mir/compile.zig::precompileUserFns` ne le copie pas dans le MIR.
+- Aucun tableau de types ou de quantités de paramètres n'est présent dans
+  `FunctionClause`.
+- `FieldKind` et `ctor_field_kinds` ne constituent pas une solution : ils sont une
+  classification locale et partielle des champs de constructeurs, pas des types logiques.
+
+### Contrat d'implémentation M0
+
+1. Définir un transport de signature qui conserve, pour chaque déclaration, l'identité de la
+   déclaration, l'ordre des paramètres, chaque type logique, chaque quantité QTT et le type de
+   retour. Une simple table indexée par nom n'est pas acceptable : les noms peuvent être
+   réutilisés dans des portées ou modules différents.
+2. Conserver les types comme des termes logiques du Core (ou comme métadonnées de déclaration
+   explicitement attachées à une identité stable), jamais comme des valeurs d'exécution ni comme
+   des classes machine.
+3. Faire converger les chemins HIR et moteur historique vers ce contrat avant de typer les
+   registres MIR. Les déclarations sans annotation restent explicitement non annotées ; M0 ne
+   doit pas inventer un type par défaut.
+4. Ajouter des tests de round-trip qui vérifient l'ordre des paramètres, les types génériques,
+   les types dépendants, les quantités `0`, `1`, `ω`, `linear`, `erased`, et les retours, puis
+   un test de propagation jusqu'à la fonction MIR correspondante.
+5. Ne pas convertir ces métadonnées en `i64`, en pointeurs, ni en `FieldKind`. Le passage
+   type logique → classe de représentation reste une étape ultérieure.
+
+**État au 2026-12-25 :** audit du code effectué ; contrat M0 précisé ; aucun transport de
+signature HIR→MIR n'est encore implémenté. Le prochain changement de code doit commencer par
+l'identité stable de déclaration et le transport Core, pas par une annotation artificielle des
+registres MIR.
