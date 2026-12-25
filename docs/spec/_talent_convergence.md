@@ -269,9 +269,9 @@ Un test d'intégration `ask Peux-tu simplifier x + 0 ?` a été ajouté à `comm
 - Le parseur Turtle copie maintenant aussi l'IRI explicite du datatype lors du clonage d'un terme. Sans cette copie, les collections et expansions qui dupliquent des termes pouvaient perdre l'information du datatype personnalisé.
 - Tests ajoutés pour la durée de vie indépendante des buffers, les champs de provenance et les indices d'insertion par lot.
 
-Le pont expose maintenant `importTurtle` : il parse un document, convertit tous les triplets en assertions `imported` avec source RDF, identifiant de document et révision, puis appelle `addOwnedBatch`. Une erreur de conversion (notamment un blank node non représentable) survient avant l'insertion et laisse donc le Store inchangé. Un test vérifie l'import complet avec datatypes explicites et un autre vérifie le rejet sans import partiel.
+Le pont expose `importTurtle` : il parse un document, convertit tous les triplets en assertions `imported` avec source RDF, identifiant de document et révision, puis appelle `addOwnedBatch`. Les blank nodes sont identifiés par le triplet (source, révision, label local). Les conversions s'effectuent avant insertion ; toute erreur laisse le Store inchangé. Les tests couvrent les datatypes explicites, la portée des blank nodes et l'absence de fusion entre documents/révisions.
 
-Limites maintenues : l'identité des blank nodes reste non scoped dans `Resource.blank`, donc les documents qui en contiennent sont refusés en bloc. L'inférence RDFS n'est pas encore intégrée à cette transaction d'import.
+L'inférence RDFS reste une étape distincte de l'import. Elle n'est pas déclenchée implicitement par `importTurtle`.
 
 ### K3 — Premier adaptateur RDF → Knowledge (partiel)
 
@@ -281,10 +281,22 @@ Le premier pont exécutable est ajouté dans `src/knowledge/rdf_bridge.zig` et c
 - Convertit les littéraux simples, entiers, décimaux et booléens en littéraux typés ; conserve le lexème, la langue et l'IRI exacte des datatypes explicites.
 - Les littéraux avec langue utilisent `rdf:langString`, et non `xsd:string`.
 - La conversion est sans allocation : les slices résultantes empruntent la mémoire du document Turtle source. La source doit rester vivante pendant toute utilisation du résultat.
-- Refuse explicitement les blank nodes : le modèle `Resource.blank` utilise un identifiant numérique sans portée de document, insuffisant pour préserver leur identité RDF entre imports.
+- Les blank nodes sont pris en charge par `convertInDocument` et `importTurtle`, avec une identité composée de la source, de la révision optionnelle et du label local. La conversion sans contexte documentaire continue de les refuser explicitement.
 - Le parseur conserve désormais l'IRI exacte des datatypes explicites, qu'ils soient préfixés ou entre chevrons ; le pont la transmet sans normaliser le lexème.
 - Refuse un littéral en position sujet/prédicat.
 
 Les tests positifs et négatifs sont inclus dans le module et importés par `test_knowledge`. Le `TripleStore.addTurtle` réserve désormais toute la capacité nécessaire avant de transférer les triplets : en cas d'échec de réservation, le store reste inchangé et les triplets temporaires sont libérés ; après réservation, le transfert ne peut plus échouer. Un test couvre l'import de lots successifs et la propriété des données. Les tests de ce module sont maintenant inclus dans `test_knowledge`.
 
-Cette tranche ne persiste pas encore les conversions dans `KnowledgeStore`. Il reste à définir la propriété mémoire des assertions et l'identité scoped des blank nodes avant d'ajouter un import transactionnel avec provenance RDF. Le pont refuse toujours les blank nodes plutôt que de les fusionner ou de les convertir abusivement en URI.
+L'import transactionnel dans `KnowledgeStore` est désormais réalisé par `importTurtle`, avec copie profonde des nœuds et de la provenance RDF. L'identité des blank nodes est scoped par document/révision ; elle n'est jamais convertie en URI.
+
+
+### K3.5 — identité RDF scoped et provenance des inférences RDFS
+
+- `Resource.blank` utilise désormais `BlankNodeId` : `source_id`, `revision` optionnelle et `label` local. L'égalité compare les trois champs textuellement, sans dépendre d'un hash susceptible de collision.
+- `KnowledgeStore` copie et libère explicitement ces champs. Les identifiants restent indépendants des buffers du parseur.
+- `convertInDocument` et `importTurtle` attribuent cette portée aux blank nodes ; `convert` sans contexte continue de les refuser.
+- `Assertion.Provenance` transporte désormais `rule_id` et `premise_ids`. Pour RDFS, ces indices désignent les assertions du snapshot source utilisé par le raisonneur.
+- `Reasoner.close` calcule une fermeture transitive non réflexive et attache à chaque résultat le chemin justificatif choisi par un parcours BFS déterministe, en ordre d'insertion des assertions.
+- `KnowledgeStore.addOwned` copie profondément le nom de règle et les indices de prémisses. Les résultats temporaires du raisonneur doivent être libérés par `Reasoner.deinitResults`.
+
+**Limites de garantie :** les indices de prémisses ne sont valides que relativement au snapshot source conservé ; ils ne constituent pas une preuve formelle et ne sont pas des identifiants persistants globaux. Le parcours conserve un chemin déterministe par inférence produite, pas toutes les dérivations alternatives. L'import Turtle ne lance toujours pas automatiquement le raisonneur. Le fragment RDFS reste limité à la transitivité de `rdfs:subClassOf`.
