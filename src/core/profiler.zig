@@ -76,8 +76,10 @@ pub const Profiler = struct {
         const usage = platform.profiler.getResourceUsage();
         const before = self.start_usage orelse usage;
 
-        const wall_time_ns: ?u64 = if (end_time >= self.start_time)
-            std.math.cast(u64, end_time - self.start_time)
+        const elapsed_ns = end_time - self.start_time;
+        const wall_time_ns: ?u64 = if (elapsed_ns >= 0 and
+            elapsed_ns <= std.math.maxInt(u64))
+            @intCast(elapsed_ns)
         else
             null;
 
@@ -107,8 +109,9 @@ pub const Profiler = struct {
             .wall_time_ns = wall_time_ns,
             .cpu_time_ns = cpu_time_ns,
             .cpu_usage_percent = cpu_usage_percent,
-            .memory_peak_bytes = if (usage.max_rss_bytes > 0)
-                std.math.cast(u64, usage.max_rss_bytes)
+            .memory_peak_bytes = if (usage.max_rss_bytes > 0 and
+                usage.max_rss_bytes <= std.math.maxInt(u64))
+                @intCast(usage.max_rss_bytes)
             else
                 null,
             .energy_joules = energy_joules,
