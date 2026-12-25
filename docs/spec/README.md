@@ -76,6 +76,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`mir-nested-patterns.md`](./mir-nested-patterns.md) — contrat réel du sous-ensemble de motifs MIR, profondeur, gardes et ordre des tests.
 - [`pattern-dispatch.md`](./pattern-dispatch.md) — décision d'architecture pour un dispatch partagé préservant first-match ; cible non implémentée.
 
+## Applications natives et Hab
+
+- [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
+
 ## Plans et chantiers
 
 - `_check_v2_plan.md` — détection des variables non définies.
