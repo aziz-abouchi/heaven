@@ -201,7 +201,7 @@ tiré de `27-hab.md` §6 (« Contraintes connues ») et des 9 tests :
 | Router par `Lens(RouteState, Child)` | ✅ | `router_basic` |
 | Propriétés router (dispatch pur) | ✅ | `router_quickcheck` |
 | Mocks I/O (render, router) | ✅ | `render_smocker`, `router_smocker` |
-| **Runtime navigateur WASM** | ⚠️ prototype exécutable restreint | §8 ci-dessous ; pont et prélude testés manuellement, pas de suite DOM automatisée |
+| **Runtime navigateur WASM** | ⚠️ prototype exécutable restreint | §7 ci-dessous ; pont et prélude testés manuellement, pas de suite DOM automatisée |
 | **Supervision OTP-like** | ⚠️ vision | `31-hab-mvu.md` §« Vision — supervision » |
 | **HKT complet** | ⚠️ partiel | voir §5 capot |
 
@@ -275,7 +275,7 @@ service — le livre va maintenant vers les outils, l'écosystème, et
 les promesses à long terme (selfhost, HoTT, essaim).
 
 
-## 8. État du runtime navigateur au 25 décembre 2026
+## 7. État du runtime navigateur au 25 décembre 2026
 
 Le runtime navigateur n'est plus seulement une cible décrite : un prototype
 WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
