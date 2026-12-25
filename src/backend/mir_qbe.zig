@@ -190,11 +190,11 @@ pub fn emitQbeLoop(
         \\@oom
     );
     if (no_libc) {
-        try w.writeAll("    hlt\\n");
+        try w.writeAll("    hlt\n");
     } else {
-        try w.writeAll("    call $abort()\\n    ret 0\\n");
+        try w.writeAll("    call $abort()\n    ret 0\n");
     }
-    try w.writeAll("}\\n\\n");
+    try w.writeAll("}\n\n");
     // 2026-10-30 : data segments pour les strings litterales
     for (root.str_pool.items, 0..) |bytes, i| {
         try w.print("data $str_{d} = {{ ", .{i});
@@ -488,7 +488,7 @@ pub fn emitQbeLoop(
         try w.writeAll("    ret 0\n");
     }
     try w.writeAll("}\n");
-    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
+    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\n\", b 0 }\n");
     return buf.toOwnedSlice(allocator);
 }
 
