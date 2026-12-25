@@ -1221,11 +1221,25 @@ pub fn mkDistribProof(pool: *TermPool, a_arg: u32, b_arg: u32, c_arg: u32) !u32 
                     try pool.mkApp(try pool.mkApp(mul_ref, try pool.mkVar(1)), try pool.mkVar(0))))));
     const P = try pool.mkLam(nat_ref, P_body);
 
-    // base = La. Lc. refl(mul a c)
-    // Sous La : var(0)=a. Sous Lc : var(0)=c, var(1)=a
-    const base = try pool.mkLam(nat_ref,
-        try pool.mkLam(nat_ref,
-            try pool.mkRefl(try pool.mkApp(try pool.mkApp(mul_ref, try pool.mkVar(1)), try pool.mkVar(0)))));
+    // Base : for each a,c, transport mul(a,0)=0 through the
+    // left argument of add; add(0,mul(a,c)) then reduces to mul(a,c).
+    // Sous [a,c] : a=var(1), c=var(0).
+    const base_a = try pool.mkVar(1);
+    const base_c = try pool.mkVar(0);
+    const mul_a_zero = try pool.mkApp(try pool.mkApp(mul_ref, base_a), try pool.mkZero());
+    const mul_a_c = try pool.mkApp(try pool.mkApp(mul_ref, base_a), base_c);
+    const mul_zero_proof = try mkMulZeroRightProof(pool, base_a);
+    const add_transport = try pool.mkApp(
+        try mkCongAddLProof(pool, mul_a_zero, try pool.mkZero(), mul_zero_proof),
+        mul_a_c,
+    );
+    const base_body = try mkSymProof(
+        pool,
+        try pool.mkApp(try pool.mkApp(add_ref, mul_a_zero), mul_a_c),
+        mul_a_c,
+        add_transport,
+    );
+    const base = try pool.mkLam(nat_ref, try pool.mkLam(nat_ref, base_body));
 
     // step : Lb. Lih:P(b). La. Lc. ...
     // Sous Lb,Lih,La,Lc : var(0)=c, var(1)=a, var(2)=ih, var(3)=b
@@ -1745,27 +1759,13 @@ test "add_zero_right derivable (delta + nat_ind)" {
 
     const nat_ref = try pool.mkRef("Nat");
     const add_ref = try pool.mkRef("add");
-    const nat_ind_ref = try pool.mkRef("nat_ind");
     const zero = try pool.mkZero();
 
-    // P = Lm n. Eq(add n zero, n)
-    const P_body = try pool.mkEq(
-        try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), zero),
-        try pool.mkVar(0));
-    const P = try pool.mkLam(nat_ref, P_body);
-
-    // base = refl(zero) : Eq(zero,zero) convertible a Eq(add zero zero, zero)
-    const base = try pool.mkRefl(zero);
-
-    // step = Lk. Lih:P(k). refl(succ k)
-    // Sous Lk,Lih : var(0)=ih, var(1)=k
-    // P(succ k) = Eq(add(succ k) zero, succ k) -delta-> Eq(succ k, succ k)
-    const step = try pool.mkLam(nat_ref,
-        try pool.mkLam(try pool.mkApp(P, try pool.mkVar(0)),
-            try pool.mkRefl(try pool.mkSucc(try pool.mkVar(1)))));
-
-    const proof_term = try pool.mkApp(
-        try pool.mkApp(try pool.mkApp(nat_ind_ref, P), base), step);
+    // Reuse the induction proof whose step transports the IH through succ.
+    const proof_term = try pool.mkLam(
+        nat_ref,
+        try mkAddZeroRightProof(pool, try pool.mkVar(0)),
+    );
 
     // theorem_type = Pi n. Eq(add n zero, n)
     const theorem_type = try pool.mkPi(nat_ref,
@@ -2300,22 +2300,6 @@ test "add(n, zero) is proved by nat_ind without a reduction shortcut" {
         try pool.mkApp(try pool.mkApp(add_ref, two), zero),
         two,
     );
-    const pool_valid = try validatePool(pool, proof, theorem_type);
-    std.debug.print("[ADD-ZERO-DEBUG] validatePool={}\n", .{pool_valid});
-    var debug_ctx = Context.init(std.testing.allocator);
-    defer debug_ctx.deinit();
-    for (pool.inner().axioms.items, 0..) |axiom, index| {
-        checkIsType(pool, &debug_ctx, axiom.type_idx) catch |err| {
-            std.debug.print("[ADD-ZERO-DEBUG] axiom {} failed: {s}\n", .{ index, @errorName(err) });
-            try std.testing.expect(false);
-            return;
-        };
-    }
-    check(pool, &debug_ctx, proof, theorem_type) catch |err| {
-        std.debug.print("[ADD-ZERO-DEBUG] proof check failed: {s}\n", .{@errorName(err)});
-        try std.testing.expect(false);
-        return;
-    };
     try std.testing.expect(try verify(pool, proof, theorem_type));
 }
 
