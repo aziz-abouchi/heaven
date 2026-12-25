@@ -18,9 +18,12 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Conventions et style
 
 - `_green_fast.md` — principes Green & Fast : coûts mesurables, sobriété mémoire/CPU et garde-fous de performance.
-- `_style_infix.md` — politique infixe par défaut (opérateurs, branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
-- `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison structurelle (N1 résolu, N2 ouvert).
-- `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules Heaven (ce que Heaven ajoute / perd).
+- `_style_infix.md` — politique infixe par défaut (opérateurs,
+  branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
+- `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison
+  structurelle (N1 résolu, N2 ouvert).
+- `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
+  Heaven (ce que Heaven ajoute / perd).
 
 ## Convergence des talents
 
@@ -28,11 +31,18 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
 
 ## Bugs actifs (documentés, non corrigés)
-- `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter) faux positifs sur fichiers valides. Contournement : `--run-test`.
-- `_module_value_ref_bug.md` — référence qualifiée à une valeur de module (`TR.registry_builtin`) ne se résout pas cross-module. Contournement : exposer comme fonction zéro-arg.
-- `_heaven_prove_kernel_bug.md` — `Heaven.evalProve` retourne `Ok("Usage: …")` sur input invalide, panic sur tactics block. Contournement : `heaven_prove` limité à `a == b`.
+- `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
+  faux positifs sur fichiers valides. Contournement : `--run-test`.
+- `_module_value_ref_bug.md` — référence qualifiée à une valeur de
+  module (`TR.registry_builtin`) ne se résout pas cross-module.
+  Contournement : exposer comme fonction zéro-arg.
+- `_heaven_prove_kernel_bug.md` — `Heaven.evalProve` retourne
+  `Ok("Usage: …")` sur input invalide, panic sur tactics block.
+  Contournement : `heaven_prove` limité à `a == b`.
 - `_mir_let_gap.md` — `let x = v in body` non normalisé par compile-qbe, run OK (2026-11-30).
-- `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables, 3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`. `egraph_query` et `heaven_expand` désactivés (`3f878fc`).
+- `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables,
+  3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`.
+  `egraph_query` et `heaven_expand` désactivés (`3f878fc`).
 
 ## Problèmes résolus conservés comme historique
 
@@ -79,16 +89,17 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Plans et chantiers
 
-- `_check_v2_plan.md` — détection des variables non définies. Fondation `Bridge.roots` en place (`7430b15`), walker à implémenter.
+- `_check_v2_plan.md` — détection des variables non définies.
+  Fondation `Bridge.roots` en place (`7430b15`), walker à implémenter.
 
 Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 
 ## Session 48 — documents (2026-11-10)
 
-- `_qtt_fn_design.md` — décision QTT fn : `linear` nu (`4ccf1bf`).
+- `_qtt_fn_design.md` — décision QTT fn : `linear` nu (4ccf1bf).
 - `_qtt_bindings_bugs.md` — 3 bugs pipeline `let linear`.
 - `_selfhosting_roadmap.md` — roadmap auto-hébergement (Phase A+B, Session 49).
-- `_registry_autoritaire_plan.md` — plan B1-B5 MCP (B5 `a38bfc6`).
+- `_registry_autoritaire_plan.md` — plan B1-B5 MCP (B5 a38bfc6).
 - `_unbound_walker_gaps.md` — limites walker unbound (269→266 sur lib/).
 
 ## Documents récents (2026-11-30)
