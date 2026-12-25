@@ -177,6 +177,31 @@ export fn getEGraphSnapshotLen() u32 {
     return @intCast(h.store.interner.resolve(lit.str).len);
 }
 
+var runtime_stats_buffer: [256]u8 = undefined;
+var runtime_stats_length: u32 = 0;
+
+/// Rafraîchit un snapshot de télémétrie sans ajouter de littéral au Store.
+export fn refreshRuntimeStats() u32 {
+    const h = heaven orelse {
+        runtime_stats_length = 0;
+        return 0;
+    };
+    const stats = h.engine.formatRuntimeStats(&runtime_stats_buffer) catch {
+        runtime_stats_length = 0;
+        return 0;
+    };
+    runtime_stats_length = @intCast(stats.len);
+    return runtime_stats_length;
+}
+
+export fn getRuntimeStatsPtr() u32 {
+    return @intCast(@intFromPtr(&runtime_stats_buffer));
+}
+
+export fn getRuntimeStatsLen() u32 {
+    return runtime_stats_length;
+}
+
 export fn heavenEval(len: u32) u32 {
     const line = input_buf[0..len];
 
