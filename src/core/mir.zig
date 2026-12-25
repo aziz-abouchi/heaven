@@ -724,13 +724,16 @@ pub const MirFunction = struct {
     }
 
     fn naryCtorPattern(self: *MirFunction, store: *Store, pat_id: Id) ?NaryCtorPat {
-        return self.naryCtorPatternAt(store, pat_id, true);
+        return self.naryCtorPatternAt(store, pat_id, 0);
     }
 
-    /// Reconstruit un motif constructeur en acceptant recursivement les
-    /// sous-motifs variables, scalaires ou constructeurs. La limite de
-    /// profondeur acceptee est verifiee par patternEligible avant desugar.
-    fn naryCtorPatternAt(self: *MirFunction, store: *Store, pat_id: Id, allow_nested: bool) ?NaryCtorPat {
+    /// Reconstruit un motif constructeur sans dépasser le budget structurel.
+    /// La borne est appliquée pendant la récursion elle-même, pas seulement
+    /// après coup par patternEligible : une entrée profondément imbriquée ne
+    /// peut donc pas provoquer une pile d'appels proportionnelle à sa taille.
+    /// Les niveaux 0 à 7 représentent les huit niveaux de constructeurs admis.
+    fn naryCtorPatternAt(self: *MirFunction, store: *Store, pat_id: Id, depth: u8) ?NaryCtorPat {
+        if (depth >= 8) return null;
         var args_buf: [8]Id = undefined;
         const unwound = unwindCurriedApply(store, pat_id, &args_buf) orelse return null;
         const cname = store.interner.resolve(unwound.head_sym);
@@ -751,7 +754,7 @@ pub const MirFunction = struct {
             const sub = args_buf[i];
             if (self.isVarPattern(store, sub)) continue;
             if ((self.scalarPatternLit(store, sub) catch null) != null) continue;
-            if (allow_nested and self.naryCtorPatternAt(store, sub, true) != null) continue;
+            if (self.naryCtorPatternAt(store, sub, depth + 1) != null) continue;
             return null;
         }
         return .{ .tag = tag, .args = args_buf, .len = unwound.len, .tagless = tagless, .kinds = fd.ctor_field_kinds };
