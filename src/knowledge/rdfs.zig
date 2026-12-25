@@ -122,7 +122,7 @@ pub const Reasoner = struct {
                 }
 
                 for (edges.items) |edge| {
-                    if (!edge.from.eql(current) or containsNode(nodes.items, edge.to)) continue;
+                    if (!edge.from.eql(current) or edge.to.eql(start.from) or containsNode(nodes.items, edge.to)) continue;
                     try nodes.append(self.allocator, edge.to);
                     try parent_nodes.append(self.allocator, cursor);
                     try parent_edges.append(self.allocator, edge.assertion_index);
