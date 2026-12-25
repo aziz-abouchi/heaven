@@ -6,6 +6,7 @@ const engine_mod = @import("engine_expr");
 const mir_types = @import("mir/types.zig");
 const mir_compile = @import("mir/compile.zig");
 pub const mir_interp = @import("mir/interp.zig");
+pub const mir_validate = @import("mir/validate.zig");
 
 const Sym = expr_mod.Sym;
 const Store = expr_mod.Store;
