@@ -1,0 +1,5 @@
+-- Regression: une garde de clause unique peut lire plusieurs parametres.
+sig clamp_to_limit : Int -> Int -> Int
+clamp_to_limit n limit | n > limit = limit
+
+clamp_to_limit 9 5
