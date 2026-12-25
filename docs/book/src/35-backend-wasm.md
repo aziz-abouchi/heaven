@@ -25,10 +25,16 @@ mémoire. La fixture `65-deep-nested-pattern` vérifie une fonction
 
 Le backend `mir_wat.zig` prend actuellement en charge :
 - arithmétique, comparaisons, conditions et appels utilisateur précompilés ;
-- `alloc`, `load_at`, `store_at` et croissance de mémoire (`memory.grow`) ;
+- `alloc`, `load_at`, `store_at` ; région bump globale à l'instance, avec `__bump`/`__raw_alloc`, alignement 8 octets et croissance par pages via `memory.grow` ; `__raw_free` est un no-op ;
 - plusieurs primitives chaînes/mémoire : `strcmp`, `strlen`,
   `__streq`, `__strcat`, `__int_to_string`, `__peek_byte`,
   `__poke_byte`, `__peek_int64`, `__poke_int64`, `__memset`.
+
+## Modèle mémoire actuel
+
+Le backend WASM possédait déjà ce bump allocator avant les migrations récentes de QBE et de l'interpréteur MIR. Il utilise la mémoire linéaire comme région d'objets, avec un sommet global `$region_top`. Les allocations ne sont pas libérées individuellement et il n'existe pas encore de rewind/reset par portée, tâche ou acteur. `memory.grow` étend la capacité physique de la mémoire linéaire ; il ne constitue pas un mécanisme de reclamation.
+
+Ce modèle évite un allocateur d'objets généraliste et tout GC, mais ne doit pas être présenté comme un modèle d'ownership complet. Les régions isolées, transferts et preuves de non-échappement restent à construire.
 
 ## Limites actuelles
 
