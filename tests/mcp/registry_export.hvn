@@ -8,12 +8,9 @@ import "stdlib/string.hvn"
 
 json_str = TR.registry_to_json 0
 
-find_str_from s pat i =
-  if i + (string_length pat) > (string_length s) then 0 - 1
-  else if (string_matches_at s i pat) then i
-  else find_str_from s pat (i + 1)
-
-contains s pat = (find_str_from s pat 0) >= 0
+-- Recherche native sur bytes : évite une récursion quadratique qui
+-- devenait fragile sur le JSON complet du registre.
+contains s pat = (string_find_bytes s pat) >= 0
 
 first_byte _ = peek_byte (string_ptr json_str) 0
 len _ = string_length json_str
@@ -42,3 +39,25 @@ test "schema_heaven_eval_expr": contains (TR.schema_for "heaven_eval") "expressi
 test "schema_derive_variable": contains (TR.schema_for "heaven_derive") "variable" == true
 test "schema_prove_statement": contains (TR.schema_for "heaven_prove") "statement" == true
 test "schema_default": contains (TR.schema_for "bogus_tool") "type" == true
+
+-- Lifecycle and admission are explicit and independent of declaration.
+test "disabled_expand_not_listed": contains json_str "heaven_expand" == false
+test "disabled_egraph_not_listed": contains json_str "egraph_query" == false
+test "lifecycle_metadata_exported": contains json_str "io.heaven/tool-lifecycle" == true
+test "experimental_lifecycle_exported": contains json_str "experimental" == true
+test "disabled_not_dispatchable": TR.dispatchable_for "heaven_expand" == false
+test "unknown_not_dispatchable": TR.dispatchable_for "not_a_tool" == false
+test "experimental_remains_dispatchable": TR.dispatchable_for "heaven_integrate" == true
+test "echo_not_yet_validated": TR.validated_for "echo" == false
+test "proof_discriminator_validated": TR.validated_for "heaven_prove" == true
+test "mlcpd_equiv_not_validated": TR.validated_for "mlcpd_equiv" == false
+test "mlcpd_parse_lifecycle_experimental": TR.lifecycle_for "mlcpd_parse" == "experimental"
+test "mlcpd_parse_dispatchable": TR.dispatchable_for "mlcpd_parse" == true
+test "mlcpd_parse_exposed": TR.tool_is_exposed (Tool "mlcpd_parse" "Parse MLCPD universal AST" 0 0 1) == true
+
+test "registry_count_is_16": TR.registry_count (TR.registry_builtin 0) == 16
+test "registry_has_prove": TR.registry_has "heaven_prove" == true
+test "proof_tool_dispatchable": TR.dispatchable_for "heaven_prove" == true
+test "stable_tool_dispatchable": TR.dispatchable_for "heaven_eval" == true
+test "disabled_proof_not_dispatchable": TR.dispatchable_for "egraph_query" == false
+test "registry_prove_in_json": contains json_str "heaven_prove" == true

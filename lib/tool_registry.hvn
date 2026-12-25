@@ -37,6 +37,30 @@ schema_for "egraph_query" = "{\"type\":\"object\",\"properties\":{\"expr\":{\"ty
 schema_for "heaven_prove" = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}"
 schema_for _ = "{\"type\":\"object\"}"
 
+-- Lifecycle is distinct from declaration, dispatchability and validation.
+-- "stable" is a maintainer maturity label, not a proof of correctness.
+-- "experimental" tools remain callable but must be treated as provisional.
+-- "disabled" tools are declared for traceability but are neither listed nor callable.
+lifecycle_for "heaven_integrate" = "experimental"
+lifecycle_for "heaven_solve" = "experimental"
+lifecycle_for "heaven_prove" = "experimental"
+lifecycle_for "mlcpd_parse" = "experimental"
+lifecycle_for "mlcpd_equiv" = "experimental"
+lifecycle_for "heaven_expand" = "disabled"
+lifecycle_for "egraph_query" = "disabled"
+lifecycle_for _ = "stable"
+
+tool_dispatchable (Tool n d p e k) =
+  if lifecycle_for n == "disabled" then false else true
+
+-- Validation means a blocking MCP end-to-end discriminator exists.
+-- This is intentionally narrower than "stable" or "dispatchable".
+validated_for "heaven_prove" = true
+validated_for _ = false
+
+bool_json true = "true"
+bool_json false = "false"
+
 -- 16 tools = 5 heaven + 11 native.
 -- Convention : perms (0 = pure, 1 = read, 5 = exec), effect (0 = pure,
 -- 1 = IO/impure).
@@ -44,6 +68,8 @@ registry_builtin _ =
   TLCons
     (Tool "echo" "Echoes text" 0 0 0)
     (TLCons
+      (Tool "heaven_prove" "Kernel tactics or semantic equality" 0 0 1)
+      (TLCons
       (Tool "time_now" "Unix timestamp seconds" 0 1 0)
       (TLCons
         (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0)
@@ -71,16 +97,15 @@ registry_builtin _ =
                               (Tool "mlcpd_equiv" "MLCPD structural equivalence" 0 0 1)
                               (TLCons
                                 (Tool "egraph_query" "Query EGraph saturation" 0 0 1)
-                                (TLCons
-                                  (Tool "heaven_prove" "Kernel tactics or semantic equality" 0 0 1)
-                                  TLNil)))))))))))))))
+                                TLNil)))))))))))))))
 
 registry_count TLNil = 0
 registry_count (TLCons t rest) = (+ 1 (registry_count rest))
 
 -- If-chain (Bug D : multi-arg pattern ne dispatche pas en v0).
 registry_find_by_name name =
-  if name == "echo" then (R.Ok (Tool "echo" "Echoes text" 0 0 0))
+  if name == "heaven_prove" then (R.Ok (Tool "heaven_prove" "Kernel tactics or semantic equality" 0 0 1))
+  else if name == "echo" then (R.Ok (Tool "echo" "Echoes text" 0 0 0))
   else if name == "time_now" then (R.Ok (Tool "time_now" "Unix timestamp seconds" 0 1 0))
   else if name == "time_ms" then (R.Ok (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0))
   else if name == "fs_read" then (R.Ok (Tool "fs_read" "Read file by path" 1 1 0))
@@ -95,15 +120,21 @@ registry_find_by_name name =
   else if name == "mlcpd_parse" then (R.Ok (Tool "mlcpd_parse" "Parse MLCPD universal AST" 0 0 1))
   else if name == "mlcpd_equiv" then (R.Ok (Tool "mlcpd_equiv" "MLCPD structural equivalence" 0 0 1))
   else if name == "egraph_query" then (R.Ok (Tool "egraph_query" "Query EGraph saturation" 0 0 1))
-  else if name == "heaven_prove" then (R.Ok (Tool "heaven_prove" "Kernel tactics or semantic equality" 0 0 1))
   else (R.Err "not found")
 
 registry_has name = (R.result_is_ok (registry_find_by_name name))
 
+-- Public admission predicate consumed by the Zig MCP transport.
+-- Unknown names and declared-but-disabled tools are not callable.
+dispatchable_for name =
+  if registry_has name then
+    if lifecycle_for name == "disabled" then false else true
+  else false
+
 -- ── Sérialisation JSON (Session 46, pour MCP tools/list) ──
 -- Le registre est la source de vérité. Cette section produit
 -- {"tools":[{...},...]} consommable directement par un serveur MCP.
--- Voir docs/spec/_registry_autoritaire_plan.md (à venir).
+-- Voir docs/spec/_registry_autoritaire_plan.md.
 
 q _ = @char_string 34
 qstr s = (q 0) + s + (q 0)
@@ -113,17 +144,29 @@ tool_to_json (Tool n d p e k) =
   "{" + qstr "name" + ":" + qstr n + "," +
         qstr "description" + ":" + qstr d + "," +
         qstr "kind" + ":" + n2s k + "," +
-        qstr "inputSchema" + ":" + (schema_for n) +
-  "}"
+        qstr "inputSchema" + ":" + (schema_for n) + "," +
+        qstr "_meta" + ":{"
+          + qstr "io.heaven/tool-lifecycle" + ":{"
+          + qstr "lifecycle" + ":" + qstr (lifecycle_for n) + ","
+          + qstr "dispatchable" + ":" + (bool_json (tool_dispatchable (Tool n d p e k))) + ","
+          + qstr "validated" + ":" + (bool_json (validated_for n))
+          + "}}}"
 
-is_empty_list TLNil = true
-is_empty_list _ = false
+tool_is_exposed (Tool n d p e k) =
+  if lifecycle_for n == "disabled" then false else true
+
+has_exposed TLNil = false
+has_exposed (TLCons t rest) =
+  if tool_is_exposed t then true else has_exposed rest
 
 tool_list_json TLNil = ""
 tool_list_json (TLCons t rest) =
-  (tool_to_json t) +
-  (if (is_empty_list rest) then "" else ",") +
-  (tool_list_json rest)
+  if tool_is_exposed t then
+    (tool_to_json t) +
+    (if (has_exposed rest) then "," else "") +
+    (tool_list_json rest)
+  else
+    tool_list_json rest
 
 -- Point d'entrée : "{"tools":[tool0,...,tool15]}"
 registry_to_json _ = "{" + qstr "tools" + ":[" + (tool_list_json (registry_builtin 0)) + "]}"

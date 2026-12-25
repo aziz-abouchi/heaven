@@ -11,6 +11,12 @@
       → wat2wasm → .wasm
       → wasmtime → exécution
 
+## Allocation mémoire — région bump (2026-12-25)
+
+Le module WASM utilise sa mémoire linéaire comme support physique. Le curseur `$region_top` est initialisé après les segments de chaînes ; `$__bump` aligne sur 8 octets, effectue les calculs en `i64`, rejette les tailles négatives, contrôle l'overflow wasm32 et appelle `memory.grow` si la réservation dépasse les pages courantes. Un échec de croissance provoque un trap explicite. `__raw_free` est un no-op : la région est monotone à l'échelle de l'instance WASM.
+
+Il ne s'agit pas d'un GC ni d'un heap d'objets généraliste. La mémoire linéaire reste une mémoire adressable ; les régions logiques et leurs propriétaires doivent encore être introduits pour les tâches/acteurs et les continuations. Voir `docs/spec/_memory_regions.md`.
+
 ## État vérifié (2026-12-11)
 
 Le corpus `tests/diff` passe intégralement avec Wasmtime :
@@ -43,29 +49,6 @@ Le backend `mir_wat.zig` prend actuellement en charge :
   récursivement jusqu'à une profondeur maximale de 8 niveaux.
 - Les 70 tests différentiels valident le corpus actuel ; ils ne
   constituent pas une preuve de couverture complète du langage.
-
-## Région mémoire WASM — mise à jour (2026-12-25)
-
-Le backend possédait déjà un bump allocator dans sa mémoire linéaire.
-La PR #46 ne crée donc pas un second allocateur : elle centralise
-désormais toutes les réservations dynamiques MIR dans `$__bump`,
-avec curseur `$region_top`.
-
-- alignement de 8 octets et normalisation des allocations de taille zéro ;
-- calculs de taille, d'adresse et de pages en i64 avant réduction en wasm32 ;
-- rejet des tailles négatives, débordements et adresses hors espace wasm32 ;
-- croissance par le nombre exact de pages nécessaires ;
-- trap explicite si `memory.grow` échoue ;
-- `__raw_free` reste un no-op : région monotone à durée de vie de l'instance.
-
-Un test Wasmtime franchit la première page mémoire (allocation de 70 000
-octets) et vérifie aussi l'allocation de taille zéro. La CI valide
-également les gardes de négativité, débordement et échec de croissance.
-
-Il n'existe pas de plafond fixe de 16 MiB côté WASM : la limite est
-l'espace d'adressage wasm32 et les limites de l'embedder. Cette région
-n'est pas réinitialisée par fonction, tâche, acteur ou continuation.
-Elle n'est pas encore une preuve de propriété/escape analysis.
 
 ## Travaux restants
 

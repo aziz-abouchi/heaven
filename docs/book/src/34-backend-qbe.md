@@ -18,16 +18,28 @@
         cmp_lt, cmp_eq,
         jump, branch, ret, phi,
         load, store,
-        alloc, load_at, store_at,   -- région bump (2026-12-25)
+        alloc, load_at, store_at,   -- région bump BSS (2026-12-25)
         call_user, extern_call,
     }
 
-## 6 builtins heap
+## Allocation mémoire — région bump (2026-12-25)
+
+Le backend émet une région BSS statique de 16 MiB (`$__heaven_data`) et un curseur global (`$__heaven_data_top`). `__bump` :
+
+- normalise une taille nulle à un octet ;
+- rejette les tailles négatives ;
+- aligne chaque réservation sur 16 octets ;
+- contrôle le débordement arithmétique et la capacité avant d'avancer le curseur ;
+- termine explicitement en cas d'épuisement (`hlt` dans l'IL QBE émis).
+
+`__raw_alloc` passe par cette région et `__raw_free` est un no-op : la récupération se fait par durée de vie de région, pas par libération individuelle. La région est globale au processus, fixe et non thread-safe ; elle n'est pas encore partitionnée par acteur/tâche.
 
     -- pair(a, b) = alloc(16) + store_at(0, a) + store_at(8, b)
     -- fst(p)     = load_at(p, 0)
     -- snd(p)     = load_at(p, 8)
     -- cons/head/tail = alias pair/fst/snd
+
+Voir aussi `docs/spec/_memory_regions.md` pour le contrat commun aux backends.
 
 ## État vérifié (2026-12-11)
 
@@ -55,22 +67,6 @@ constructeurs imbriqué sur trois niveaux.
   bibliothèques standard.
 - `range` et les benchmarks qui en dépendent doivent être vérifiés
   séparément.
-
-## Région mémoire native — état (2026-12-25)
-
-La PR #45 est fusionnée après CI verte. Le backend QBE remplace les
-allocations d'objets individuelles par une région BSS statique de
-16 MiB, alignée sur 16 octets. `$__bump` contrôle les tailles
-négatives, les débordements et la capacité avant d'avancer le curseur.
-`__raw_free` est un no-op ; la région vit jusqu'à la fin du processus.
-En cas d'épuisement, le backend émet `hlt`, terminateur dépendant de
-la cible, sans appeler `abort` ni `malloc/free`.
-
-Cette région n'est pas encore sûre pour des allocations concurrentes
-d'acteurs : son curseur est global au processus. Elle n'est pas remise
-à zéro par fonction, tâche, continuation ou acteur. La limite de 16 MiB
-est fixe. Les benchmarks mémoire doivent être refaits sur les programmes
-qui allouent ; la CI valide la correction du chemin, pas ses performances.
 
 ## Référence
 

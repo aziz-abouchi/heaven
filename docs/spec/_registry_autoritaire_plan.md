@@ -1,6 +1,6 @@
 # Registre autoritaire — plan et état (2026-11-10)
 
-**Statut** : B1-B4 livrés. B5-B6 à venir.
+**Statut** : B1-B5 et B7 livrés ; B6 (UTCP) reste à venir.
 **Fichier source** : `lib/tool_registry.hvn` (16 tools).
 **Voir aussi** : `_tool_audit_2026-11-09.md`, `_if_qualified_bug.md`,
 `_module_value_ref_bug.md`.
@@ -48,7 +48,7 @@ importante : pas de `{` ni `}` littéraux dans les assertions
 - `formatToolsList` appelle `heaven.eval("(TR.registry_to_json 0)")`
   et cache la string (~700ms premier appel, 0ms ensuite).
 
-Effet : `tools/list` retourne 16 tools (avant : 9).
+Effet historique : `tools/list` retournait alors 16 tools (avant : 9). Depuis B7, les deux outils désactivés sont filtrés ; 14 outils sont exposés.
 
 ### B3 — `tools/call` dispatch les 5 Heaven (livré, `8686629`)
 
@@ -61,8 +61,8 @@ Effet : `tools/list` retourne 16 tools (avant : 9).
 - `writeJsonValue` : sérialisation JSON minimale indépendante de
   `std.json.stringify` (API instable entre Zig 0.13/0.14/0.15).
 
-Effet : les 16 tools sont callables (avant : 11 natifs + 5
-`unknown tool`).
+Effet historique : les 16 tools étaient dispatchés (avant : 11 natifs + 5
+`unknown tool`). Depuis B7, seuls les 14 outils non désactivés passent l'admission.
 
 ### B4 — Test différentiel MCP ≡ Heaven (livré, `321a65c`)
 
@@ -76,15 +76,14 @@ Couvre `invoke_MCP ≡ invoke_Heaven`. UTCP (B6) ajoutera
 Note : les 11 tools natifs (kind=1) ne sont pas couverts (pas
 d'équivalent Heaven-side direct). B4b si pertinent.
 
-### B5 — `inputSchema` enrichi (à venir)
+### B5 — `inputSchema` enrichi (livré, `a38bfc6`)
 
-Le registre v2 simplifie `inputSchema` à `{"type":"object"}`. Les
-`properties`/`required` détaillés de `mcp_tools[]` (Zig) sont
-perdus. À enrichir dans `Tool` :
-
-- Ajouter un champ `schema: Str` (JSON brut) au `data Tool` ?
-- Ou générer depuis `kind` (convention par type de tool) ?
-- Décision à prendre.
+Les schémas détaillés sont revenus dans `lib/tool_registry.hvn` via
+`schema_for` (if-chain explicite, compatible avec les limites actuelles
+du pattern matching multi-arguments). `tests/mcp/registry_export.hvn`
+contient des assertions de non-régression. Cette étape garantit la
+présence des champs JSON Schema dans le registre, pas encore leur
+conformité exhaustive aux parseurs réels.
 
 ### B6 — UTCP v1 (à venir, session dédiée)
 
@@ -105,7 +104,48 @@ Test d'équivalence `invoke_MCP ≡ invoke_UTCP ≡ invoke_Heaven`.
 
 - `inputSchema` simplifié (cf. B5).
 - 2 tools restent désactivés (`egraph_query`, `heaven_expand`).
-- 3 tools restent expérimental/suspect (`heaven_integrate`,
-  `heaven_solve`, `heaven_theorems`).
+- 5 tools sont marqués experimental (`heaven_integrate`, `heaven_solve`,
+  `heaven_prove`, `mlcpd_parse`, `mlcpd_equiv`).
+- `validated` reste indépendant de lifecycle ; seul `heaven_prove` a actuellement un discriminateur MCP bloquant.
 - `lib/mcp/server.hvn` n'est toujours pas lancé par une commande
   (`heaven mcp2` à créer ? Ou déprécier ?).
+
+
+## B7 — Cycle de vie et admission (décembre 2026)
+
+Le registre conserve les 16 déclarations, mais chaque outil possède
+désormais une classification dérivée du nom :
+
+- stable : exposé et appelable ; maturité revendiquée par le mainteneur,
+  pas garantie formelle ;
+- experimental : exposé et appelable, avec avertissement machine-readable ;
+- disabled : déclaré uniquement pour audit, filtré de tools/list et
+  refusé par tools/call.
+
+Le champ MCP _meta["io.heaven/tool-lifecycle"] contient trois
+indicateurs indépendants : lifecycle, dispatchable, validated.
+Le dernier indique uniquement l'existence d'un discriminateur MCP
+bloquant dans CI. Il ne signifie ni preuve formelle, ni couverture
+exhaustive, ni garantie sémantique.
+
+Le serveur Zig appelle TR.dispatchable_for avant le dispatch. Le nom
+de tool est validé lexicalement avant d'être incorporé dans l'expression
+Heaven, afin d'éviter l'injection dans le mini-interpréteur. Les erreurs
+de refus et les échecs reconnus sont sérialisés avec isError: true.
+
+Tests ajoutés : export du registre (états, filtrage, admission) et
+scénario MCP multi-requêtes (tools/list, outils désactivés, nom inconnu,
+argument requis manquant, appel valide, continuité du serveur).
+
+**Reste ouvert :** audit exhaustif des 14 outils exposables, validation
+de chaque JSON Schema contre le parseur réel, couverture de tous les
+cas d'échec, et retrait des if-chains de dispatch Zig au profit d'une
+table d'implémentations explicitement vérifiable. B7 ne clôt donc pas
+l'issue #7.
+
+
+La table statique McpTool/mcp_tools a été supprimée de
+src/runtime/mcp_server.zig : les noms, descriptions et schémas annoncés
+ne sont plus dupliqués dans le transport Zig. Le dispatch des fonctions
+reste une table de branches Zig, ce qui est un sujet distinct à traiter
+après l'admission centralisée.

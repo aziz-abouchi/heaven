@@ -1,7 +1,7 @@
 # Régions mémoire — contrat commun des backends
 
 **Date** : 2026-12-25  
-**Statut** : contrat d'architecture ; DataStack, QBE et WASM ont leurs premières régions fusionnées, sans modèle de propriété multi-scopes complet.  
+**Statut** : contrat d'architecture ; trois implémentations bump intégrées (MIR, QBE, WASM), convergence des durées de vie encore à construire.  
 **Décision** : Heaven n'a ni GC traçant ni heap généraliste d'objets pour les valeurs du langage.
 
 Ce document distingue le modèle sémantique commun de ses réalisations physiques. Une région n'est pas un nouvel allocateur concurrent : c'est une durée de vie et un domaine de propriété, servis par un mécanisme de réservation propre à chaque cible.
@@ -36,7 +36,7 @@ Invariants :
 
 État au 25 décembre 2026 :
 
-- WASM : bump allocator préexistant renforcé et fusionné via [PR #46](https://github.com/aziz-abouchi/heaven/pull/46), centralisation et contrôles de débordement.
+- WASM : implémentation existante renforcée dans [PR #46](https://github.com/aziz-abouchi/heaven/pull/46), centralisation et contrôles de débordement.
 - QBE : région BSS de 16 MiB fusionnée via [PR #45](https://github.com/aziz-abouchi/heaven/pull/45) après CI verte sur le HEAD exact.
 - Interpréteur : `DataStack` intégré dans [PR #44](https://github.com/aziz-abouchi/heaven/pull/44), fusionnée après CI verte.
 
