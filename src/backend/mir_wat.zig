@@ -158,8 +158,8 @@ pub fn emitWatLoop(
         \\  (i64.const 0))
         \\
         \\(func $__str_of_bytes (param $p i64) (param $n i64) (result i64)
-        \\  (if (i64.lt_s (local.get $n) (i64.const 0)) (then (unreachable)))
         \\  (local $dst i32) (local $len i32) (local $i i32)
+        \\  (if (i64.lt_s (local.get $n) (i64.const 0)) (then (unreachable)))
         \\  (local.set $dst (call $__bump (i64.add (local.get $n) (i64.const 1))))
         \\  (local.set $len (i32.wrap_i64 (local.get $n)))
         \\  (block $done (loop $l
