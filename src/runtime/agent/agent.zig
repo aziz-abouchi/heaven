@@ -1,5 +1,6 @@
 const std = @import("std");
 const llm = @import("llm.zig");
+const intent = @import("intent.zig");
 
 pub const Agent = struct {
     allocator: std.mem.Allocator,
@@ -11,6 +12,12 @@ pub const Agent = struct {
     pub fn deinit(self: *Agent) void {
         _ = self;
         // Si l'agent alloue des ressources, libérez-les ici
+    }
+
+    /// Détecte d'abord les intentions déterministes reconnues sans LLM.
+    pub fn interpret(self: *Agent, prompt: []const u8) ?intent.Intent {
+        _ = self;
+        return intent.parse(prompt);
     }
 
     /// Retourne une commande Heaven à exécuter, ou null si pas d'idée.
