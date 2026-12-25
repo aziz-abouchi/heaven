@@ -24,7 +24,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - `hab/app.hvn` compose les composants enfants et leurs ticks.
 - `hab/apps/ide_trees.hvn` construit les pages IDE, REPL, Dashboard et Docs.
 - Ces pages délèguent encore l'éditeur et le dashboard à des iframes HTML.
-- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab.
+- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et parcourt maintenant récursivement les arbres Hab du sous-ensemble supporté. Il crée les éléments via `document.createElement`, insère les feuilles avec des nœuds texte et refuse les tags hors allowlist. Les attributs, propriétés et événements déclaratifs ne sont pas encore modélisés ; le bouton du compteur utilise encore un message `inc` câblé en dur.
 - `src/vessel/public/editor-frame.html` fournit l'éditeur actuel, mais son implémentation est encore principalement DOM/JavaScript.
 
 ### E-Graph
@@ -128,9 +128,9 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Critère : chaque entrée du Workbench est étiquetée `implemented`, `partial` ou `planned`, avec un test ou un pointeur de code.
 
 ### H1 — Renderer Hab générique
-- Rendre récursivement les nœuds et feuilles.
-- Échapper les textes et valider les tags/attributs.
-- Tests : arbre profond, liste vide/non vide, texte contenant `<>&`, attributs, nœuds inconnus.
+- [premier incrément] Parcours récursif des nœuds/feuilles dans `hab_runtime.js`, création DOM sans `innerHTML`, texte inséré via `createTextNode`, tags contrôlés par allowlist.
+- [tests Heaven] `tests/hab/render_basic.hvn` couvre maintenant les primitives de parcours des listes d'enfants.
+- Restent à faire : tests navigateur automatisés, arbre profond, texte contenant `<>&`, attributs/propriétés validés, événements déclaratifs et nœuds inconnus.
 - Critère : IDE/REPL/Dashboard peuvent utiliser le renderer Hab sans écrire du HTML brut pour leur structure.
 
 ### H2 — API snapshots stable
