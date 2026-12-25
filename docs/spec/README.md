@@ -63,6 +63,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) — cible de multitâche préemptif aux safepoints, reprise par continuation one-shot et transfert de propriété QTT. Décision d'architecture et plan, non implémentés de bout en bout.
 - [`_continuations.md`](./_continuations.md) — historique du prototype prompts/continuations ; lire avec la nouvelle spécification pour distinguer les prototypes partiels de la préemption effective.
 - [`_memory.md`](./_memory.md) — état de la couche mémoire, QTT et Perceus/FBIP ; la vérification dépendante complète reste à implémenter.
+- [`_memory_regions.md`](./_memory_regions.md) — contrat commun des régions mémoire pour l'interpréteur, QBE et WASM ; niveaux de garantie et séquencement QTT/ownership.
 - [`_http_debug_crash.md`](./_http_debug_crash.md) — historique du panic DebugAllocator, expérience `retain_metadata=false`, contrôle GPA et reproducer `compile-qbe`.
 
 ## Sécurité
