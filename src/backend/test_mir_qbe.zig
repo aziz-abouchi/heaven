@@ -523,3 +523,26 @@ test "qbe — orphaned phi with only tco incoming emits copy 0" {
     defer alloc.free(ssa);
     try std.testing.expect(has(ssa, "=l copy 0"));
 }
+
+
+test "qbe — MIR allocations use the bounded data region, not malloc" {
+    const alloc = std.testing.allocator;
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const ptr = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .alloc = .{ .dest = ptr, .size = 16 },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = ptr };
+
+    const ssa = try qbe.emitQbe(alloc, &mf);
+    defer alloc.free(ssa);
+
+    try std.testing.expect(has(ssa, "data $__heaven_data = align 16 { z 16777216 }"));
+    try std.testing.expect(has(ssa, "function l $__bump(l %n)"));
+    try std.testing.expect(has(ssa, "%r0 =l call $__bump(l 16)"));
+    try std.testing.expect(!has(ssa, "$malloc"));
+    try std.testing.expect(!has(ssa, "$free"));
+}
