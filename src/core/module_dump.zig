@@ -82,15 +82,17 @@ pub fn formatModule(
                 try expression(w, store, arg_ty, allocator);
             }
             try w.writeByte(')');
-            if (fns.get(ctor.name)) |def| {
-                if (def.ctor_arity == null or def.ctor_arity.? != ctor.arity or def.num_clauses != 0 or ctor.arity > def.ctor_field_kinds.len)
-                    return error.ConstructorMetadataMismatch;
-                try w.writeAll(" (runtime (tag ");
-                if (def.ctor_tag) |tag| try w.print("(some {d})", .{tag}) else try w.writeAll("none");
-                try w.print(") (nary {d}) (heap-tagless {s}) (field-kinds", .{ def.ctor_data_nary, if (def.ctor_heap_tagless) "true" else "false" });
-                for (def.ctor_field_kinds[0..ctor.arity]) |kind| try w.print(" {s}", .{@tagName(kind)});
-                try w.writeAll("))");
-            } else try w.writeAll(" (runtime none)");
+            const qualified_ctor = try std.fmt.allocPrint(allocator, "{s}.{s}", .{ module_name, ctor.name });
+            const ctor_def = fns.get(qualified_ctor) orelse fns.get(ctor.name);
+            allocator.free(qualified_ctor);
+            const def = ctor_def orelse return error.ConstructorMetadataMismatch;
+            if (def.ctor_arity == null or def.ctor_arity.? != ctor.arity or def.num_clauses != 0 or ctor.arity > def.ctor_field_kinds.len)
+                return error.ConstructorMetadataMismatch;
+            try w.writeAll(" (runtime (tag ");
+            if (def.ctor_tag) |tag| try w.print("(some {d})", .{tag}) else try w.writeAll("none");
+            try w.print(") (nary {d}) (heap-tagless {s}) (field-kinds", .{ def.ctor_data_nary, if (def.ctor_heap_tagless) "true" else "false" });
+            for (def.ctor_field_kinds[0..ctor.arity]) |kind| try w.print(" {s}", .{@tagName(kind)});
+            try w.writeAll("))");
             try w.writeByte(')');
         }
         try w.writeAll("))");
