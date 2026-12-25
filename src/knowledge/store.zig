@@ -16,12 +16,9 @@ pub const Store = struct {
         self.assertions.deinit(self.allocator);
     }
 
-    pub fn add(
-        self: *Store,
-        value: assertion.Assertion,
-    ) !usize {
-        try self.assertions.append(self.allocator, value);
-        return self.assertions.items.len - 1;
+    /// Store-owned insertion. Inputs are deep-copied; callers retain ownership.
+    pub fn add(self: *Store, value: assertion.Assertion) !usize {
+        return self.addOwned(value);
     }
 
     fn cloneNode(allocator: std.mem.Allocator, node: assertion.triple.Node) !assertion.triple.Node {
