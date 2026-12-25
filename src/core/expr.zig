@@ -283,6 +283,26 @@ pub const Node = struct {
     span_b: Span,
 };
 
+pub const Quantity = enum(u8) {
+    zero,
+    one,
+    omega,
+    linear,
+    erased,
+};
+
+pub const FunctionParamSignature = struct {
+    name: Sym,
+    quantity: ?Quantity = null,
+    ty: ?Id = null,
+};
+
+pub const FunctionSignature = struct {
+    name: Sym,
+    params: []FunctionParamSignature,
+    return_type: ?Id = null,
+};
+
 pub const StringInterner = struct {
     map: std.StringHashMapUnmanaged(Sym),
     list: std.ArrayListUnmanaged([]const u8),
@@ -620,6 +640,7 @@ pub const Store = struct {
     pool: std.ArrayListUnmanaged(Id),
     lits: std.ArrayListUnmanaged(Lit),
     interner: StringInterner,
+    function_signatures: std.ArrayListUnmanaged(FunctionSignature) = .{},
 
     pub fn init(allocator: Allocator) Store {
         // 2026-10-28 : WORKAROUND documenté (dette, pas fix).
@@ -638,6 +659,7 @@ pub const Store = struct {
             .pool = .{},
             .lits = .{},
             .interner = StringInterner.init(allocator),
+            .function_signatures = .{},
         };
         s.nodes.ensureTotalCapacity(allocator, 200_000) catch {};
         s.pool.ensureTotalCapacity(allocator, 50_000) catch {};
