@@ -324,15 +324,17 @@
         if (data.type === 'runtime_stats' && data.stats) {
           const stats = data.stats;
           if (Number.isFinite(stats.processes) && Number.isFinite(stats.process_mem)) {
-            const formatBytes = value => value >= 1024
+            const formatBytes = value => !Number.isFinite(value) ? '—' : value >= 1024
               ? (value / 1024).toFixed(1) + ' KiB'
               : value + ' B';
+            const formatPair = (used, capacity) =>
+              Number.isFinite(used) && Number.isFinite(capacity) ? used + ' / ' + capacity : '—';
             byId('pm-procs').textContent = String(stats.processes);
             byId('pm-proc-mem').textContent = formatBytes(stats.process_mem) + ' (estimated)';
-            byId('pm-store-nodes').textContent = stats.store_nodes + ' / ' + stats.store_nodes_capacity;
-            byId('pm-store-literals').textContent = stats.store_literals + ' / ' + stats.store_literals_capacity;
-            byId('pm-store-pool').textContent = stats.store_pool + ' / ' + stats.store_pool_capacity;
-            byId('pm-store-interner').textContent = stats.store_interner_map + ' / ' + stats.store_interner_map_capacity;
+            byId('pm-store-nodes').textContent = formatPair(stats.store_nodes, stats.store_nodes_capacity);
+            byId('pm-store-literals').textContent = formatPair(stats.store_literals, stats.store_literals_capacity);
+            byId('pm-store-pool').textContent = formatPair(stats.store_pool, stats.store_pool_capacity);
+            byId('pm-store-interner').textContent = formatPair(stats.store_interner_map, stats.store_interner_map_capacity);
             byId('pm-store-buffers').textContent = formatBytes(stats.store_used_buffer_bytes) +
               ' / ' + formatBytes(stats.store_reserved_buffer_bytes);
             byId('pm-store-strings').textContent = formatBytes(stats.store_interned_string_bytes);
