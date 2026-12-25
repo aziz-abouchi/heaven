@@ -1,4 +1,6 @@
-# Preemption — roadmap (2026-10-26)
+# Préemption — journal historique (2026-10-26)
+
+> **Correction de statut (2026-12-25).** Les validations SIGALRM/fuel établissent qu'une évaluation peut être interrompue à un safepoint. Elles ne démontrent ni la conservation d'une continuation exécutable, ni la reprise exacte, ni le progrès concurrent d'une autre tâche. Le terme « préemption réelle » dans les entrées historiques doit être lu comme « interruption temporelle », pas comme préemption reprenable. La cible actuelle et les critères d'acceptation sont dans [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) et [`_runtime_execution_audit.md`](./_runtime_execution_audit.md).
 
 ## Etat actuel
 - Coopératif simple : `KernelQ` (run_n, tick) dans lib/os/scheduler.hvn
