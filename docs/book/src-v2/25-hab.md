@@ -26,7 +26,7 @@ la topologie actuelle.
 **La distinction décisive** : les composants MVU et les fonctions de
 rendu sont du Heaven pur, mais le runtime navigateur reste partiel.
 `hab/runtime/hab_runtime.js` initialise WASM et monte un cas restreint ;
-il ne rend pas encore génériquement tout arbre Hab. L'IDE actuel
+il rend désormais récursivement le sous-ensemble de nœuds/feuilles pris en charge, en créant des éléments DOM et des nœuds texte sans `innerHTML`. L'allowlist de tags limite les sorties possibles. Les attributs, propriétés et événements déclaratifs restent absents ; le bouton du compteur mappe encore son clic vers `inc`. L'IDE actuel
 assemble encore des iframes HTML/JavaScript. Le serveur HTTP Heaven
 sert des assets et expose notamment `/api/egraph`, mais l'ensemble
 n'est pas encore un Workbench entièrement natif Hab.
@@ -231,7 +231,7 @@ Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
 | Debug console | journaux réellement transmis par le runtime navigateur | pas-à-pas, breakpoints, pile d'appels et inspection des variables |
 | Profilage | `src/core/profiler.zig` mesure partiellement le processus natif | API Hab, séries temporelles, HostSnapshot et attribution fine |
 
-Le panneau Runtime Observatory interroge `/api/egraph`. Il affiche
+Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Le panneau Runtime Observatory interroge `/api/egraph`. Il affiche
 les cardinalités présentes dans le snapshot et laisse les mesures
 CPU/RSS indisponibles lorsqu'aucune API ne les fournit. Les événements
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
