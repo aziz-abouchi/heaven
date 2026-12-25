@@ -277,8 +277,10 @@ enregistrees seulement sous M.x.
       reflexivity
     }
 
-Tactiques : simplify, reflexivity, assumption, auto, cases x,
+Tactiques syntaxiques : simplify, reflexivity, assumption, auto, cases x,
 induction x, rewrite H, apply H, exact h, seq, try, repeat.
+La route monolithique `prove ... by induction x` est actuellement
+désactivée ; la tactique composable ne vaut pas certification kernel.
 
 Skills : skill NAME [on var].
 
