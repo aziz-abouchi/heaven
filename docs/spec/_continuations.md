@@ -1,7 +1,7 @@
 # Continuations — conception
 
 **Date** : 2026-09-29
-**Statut** : prototype partiel livré ; intégration complète à l'évaluateur et préemption effective non démontrées. Voir [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) pour la cible et les critères d'acceptation.
+**Statut** : prototypes partiels. La présence de `PromptStack`, `CaptureStack` et `PendingCapture` ne signifie pas que l'évaluateur dispose d'une continuation générale reprenable. En particulier, `handle_rec` reprend par réévaluation de son corps avec un nouvel état. Voir [l'audit d'exécution](./_runtime_execution_audit.md) pour la distinction normative et [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) pour la cible.
 **But** : débloquer `handle-rec` et le scheduler préemptif (C3).
 
 ## Constat
