@@ -221,9 +221,11 @@ les backends ne les exploitent pas.
 | Syntaxe des quantités sur les paramètres | Implémentée dans Tree-sitter |
 | Conservation quantité/type dans le HIR | Implémentée |
 | Conservation de l'annotation de retour dans le HIR | Implémentée |
-| Propagation des métadonnées au Core | À faire |
-| Vérification des quantités et types | À faire |
-| Érasure des paramètres et exploitation MIR/backends | À faire |
+| Propagation des signatures HIR → Core Store | Implémentée (PR #48, M0a) |
+| Vérification des types d'arguments | Partielle : signatures complètement typées |
+| Vérification des usages 0/1/ω | À faire |
+| Propagation des signatures au MIR | À faire (M0b) |
+| Érasure des paramètres et exploitation backend | À faire |
 
 La décision initiale est conservée comme historique dans
 `docs/spec/_qtt_fn_design.md`, mais ses exemples et son statut ont été
