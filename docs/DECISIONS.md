@@ -785,8 +785,13 @@ Syntaxe :
 - `task_state` retrouve l'état associé au `task_id`.
 
 **Sélection et sûreté mémoire** :
-- `Scheduler.next` effectue un scan circulaire. Les priorités/EDF
-  déterminent le rang ; les tâches de même rang tournent à tour de rôle.
+- `Scheduler.next` sélectionne selon la politique : FIFO conserve
+  l'ordre d'insertion ; priorité et EDF font tourner les tâches de même
+  rang. `energy_aware` reste réservé et retombe actuellement sur FIFO :
+  aucune mesure ni fonction de coût énergétique n'est branchée.
+- Le budget de `schedule` est un budget de réductions, pas un budget CPU
+  en nanosecondes. Les champs CPU/énergie de `Task` sont des métadonnées,
+  sans enforcement ni attribution effective à ce stade.
 - La sélection retourne un indice stable, pas un pointeur. Le runtime
   retrouve l'entrée après l'évaluation utilisateur, car celle-ci peut
   appeler `add_task` et réallouer le tableau.
