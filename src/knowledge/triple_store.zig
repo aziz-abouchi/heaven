@@ -14,6 +14,7 @@ pub const TripleStore = struct {
     allocator: std.mem.Allocator,
     triples: std.ArrayListUnmanaged(turtle.Triple),
     prefixes: std.StringHashMap([]const u8),
+    next_document_id: u64 = 0,
     
     pub fn init(allocator: std.mem.Allocator) TripleStore {
         return .{
