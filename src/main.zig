@@ -740,7 +740,7 @@ pub fn main() !void {
             ex: *const std.atomic.Value(bool),
         ) void {
             hv.runHttpServer(p) catch |err| {
-                platform.debug.print("[HTTP] Native Heaven server failed: {s}\\n", .{@errorName(err)});
+                platform.debug.print("[HTTP] Native Heaven server failed: {s}\n", .{@errorName(err)});
             };
         }
     }.wrapper, .{ http_heaven, port, exiting });
