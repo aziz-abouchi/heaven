@@ -201,3 +201,13 @@ Le compilateur ne doit jamais être considéré comme un bac à sable pour le pr
 - CI verte ≠ logiciel sûr.
 
 La maturité de sécurité sera mesurée par les invariants effectivement testés, les surfaces isolées, le temps de détection/correction et la capacité de retrait, non par le nombre d'outils installés.
+
+## S0: Store slice lifetime
+
+The Core Store currently uses reallocating ArrayListUnmanaged backing storage.
+Store.init attempts large preallocations but swallows allocation failures, so
+this is a mitigation rather than a memory-stability guarantee. spanSliceConst
+returns borrowed views into pool.items; retaining them across a mutating
+operation can cause use-after-reallocation. snapshotArgs protects selected
+paths only. A complete borrow-lifetime audit and explicit capacity/error
+semantics are required before claiming Store memory safety.
