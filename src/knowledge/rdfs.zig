@@ -226,6 +226,9 @@ const Edge = struct {
 };
 
 fn isSubclassAssertion(value: assertion.Assertion) bool {
+    // RDF subjects must be resources, and rdfs:subClassOf relates classes
+    // (resources) rather than literals. Keep malformed triples out of closure.
+    if (value.triple.subject != .resource or value.triple.object != .resource) return false;
     return switch (value.triple.predicate) {
         .resource => |r| switch (r) {
             .uri => |uri| std.mem.eql(u8, uri, RDFS_SUBCLASS_OF),
