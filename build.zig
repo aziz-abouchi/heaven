@@ -939,6 +939,18 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const artifact_mod = b.addModule("artifact", .{
+        .root_source_file = b.path("src/core/artifact.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const capabilities_mod = b.addModule("capabilities", .{
+        .root_source_file = b.path("src/core/capabilities.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const agent_mod = b.addModule("agent", .{
         .root_source_file = b.path("src/runtime/agent/agent.zig"),
         .target = target,
@@ -947,6 +959,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "triple_store", .module = triple_store_mod },
             .{ .name = "turtle_parser", .module = turtle_parser_mod },
+            .{ .name = "artifact", .module = artifact_mod },
         },
     });
 
@@ -1017,6 +1030,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "codegen_expr_js", .module = codegen_expr_js_mod },
             .{ .name = "transform", .module = transform_mod },
+            .{ .name = "capabilities", .module = capabilities_mod },
         },
     });
 
