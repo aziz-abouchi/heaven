@@ -52,43 +52,71 @@
       for (const id of ids) byId(id).textContent = '—';
     }
 
+    let browserSnapshotReceived = false;
+
+    function renderEGraphSnapshot(snapshot, source) {
+      if (!snapshot || snapshot.schema_version !== 1 ||
+          !Array.isArray(snapshot.classes) || !Array.isArray(snapshot.nodes) ||
+          !Array.isArray(snapshot.merges)) {
+        throw new Error('schema E-Graph inattendu');
+      }
+
+      if (snapshot.status !== 'ready') {
+        setUnavailable(['pm-egraph', 'pm-nodes', 'pm-merges']);
+        statusEl.textContent = snapshot.status === 'waiting'
+          ? 'En attente d’une saturation CAS'
+          : snapshot.status === 'too_large'
+            ? 'Snapshot supérieur à 2 MiB'
+            : 'Snapshot non disponible';
+        statusEl.style.color = '#ffae00';
+        sourceEl.textContent = snapshot.status === 'waiting'
+          ? 'Source : ' + source + ' · moteur connecté, en attente d’une première saturation.'
+          : 'Source : ' + source + ' · le snapshot n’est pas exploitable dans sa forme courante.';
+        return;
+      }
+
+      byId('pm-egraph').textContent = String(snapshot.classes.length);
+      byId('pm-nodes').textContent = String(snapshot.nodes.length);
+      byId('pm-merges').textContent = String(snapshot.merges.length);
+      statusEl.textContent = source === 'browser-wasm' ? 'WASM REPL connecté' : 'Engine natif connecté';
+      statusEl.style.color = '#00ff41';
+      sourceEl.textContent = 'Source : ' + source +
+        ' · dernière saturation CAS terminée · snapshot reçu ' +
+        new Date().toLocaleTimeString();
+    }
+
     async function refreshEGraph() {
+      if (browserSnapshotReceived) return;
       try {
         const response = await fetch('/api/egraph', { cache: 'no-store' });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const snapshot = await response.json();
-        if (!snapshot || snapshot.schema_version !== 1 || !Array.isArray(snapshot.classes) ||
-            !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.merges)) {
-          throw new Error('schema E-Graph inattendu');
-        }
-        if (snapshot.status !== 'ready') {
-          setUnavailable(['pm-egraph', 'pm-nodes', 'pm-merges']);
-          statusEl.textContent = snapshot.status === 'waiting'
-            ? 'En attente d’une saturation CAS'
-            : snapshot.status === 'too_large'
-              ? 'Snapshot supérieur à 2 MiB'
-              : 'Snapshot non disponible';
-          statusEl.style.color = '#ffae00';
-          sourceEl.textContent = snapshot.status === 'waiting'
-            ? 'Aucune saturation E-Graph terminée depuis l’activation de l’observatoire. Lancez une opération CAS.'
-            : 'Le snapshot n’est pas exploitable dans sa forme courante.';
-          return;
-        }
-        byId('pm-egraph').textContent = String(snapshot.classes.length);
-        byId('pm-nodes').textContent = String(snapshot.nodes.length);
-        byId('pm-merges').textContent = String(snapshot.merges.length);
-        statusEl.textContent = 'E-Graph connecté';
-        statusEl.style.color = '#00ff41';
-        sourceEl.textContent = 'Source : GET /api/egraph · dernière saturation réelle du moteur · ' +
-          new Date().toLocaleTimeString();
+        renderEGraphSnapshot(snapshot, 'native-server');
       } catch (error) {
         setUnavailable(['pm-egraph', 'pm-nodes', 'pm-merges']);
-        statusEl.textContent = 'API indisponible';
+        statusEl.textContent = 'Source E-Graph indisponible';
         statusEl.style.color = '#ffae00';
-        sourceEl.textContent = 'GET /api/egraph indisponible : ' +
-          (error && error.message ? error.message : String(error)) +
-          '. Les métriques hôte/processus ne sont pas encore exposées par cette API.';
+        sourceEl.textContent = 'Ni snapshot du REPL WASM ni snapshot natif disponible : ' +
+          (error && error.message ? error.message : String(error));
       }
+    }
+
+    try {
+      const egraphChannel = new BroadcastChannel('heaven-egraph');
+      egraphChannel.onmessage = (event) => {
+        const data = event.data;
+        if (!data || data.type !== 'snapshot' || !data.snapshot) return;
+        try {
+          browserSnapshotReceived = true;
+          renderEGraphSnapshot(data.snapshot, data.source || 'browser-wasm');
+        } catch (error) {
+          statusEl.textContent = 'Snapshot WASM invalide';
+          statusEl.style.color = '#ffae00';
+          sourceEl.textContent = error.message || String(error);
+        }
+      };
+    } catch (_) {
+      sourceEl.textContent = 'BroadcastChannel indisponible ; tentative via API native.';
     }
 
     function refreshWasmMemory() {
