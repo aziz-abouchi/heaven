@@ -278,14 +278,22 @@ requête.
   (remplacée par `@nom` + `raw_syscall`).
 
 
-## TODO — Perf mémoire : s'inspirer de Goose
+## Audit comparatif mémoire : Goose et Rattle
 
-> Piste ouverte par 35488c1 (T13-T15). Objectif : performances Heaven.
-> Statut : TODO non engagé — horizon perf, après Phase A.
-> Voir aussi docs/ROADMAP.md:147-158 — analyse existante : Goose exclut closures et valeurs extensibles, non transposable tel quel.
+**Audit de conception réalisé le 2026-12-25.** Les principes transposables,
+les différences et les limites sont décrits dans la décision d'architecture
+ci-dessus. Le modèle Goose n'est pas copié à l'identique : Heaven doit prendre
+en charge closures, thunks, continuations, acteurs et données distribuées.
 
-- [ ] Lire la gestion mémoire de Goose ; lister les techniques réellement transposables
-      (stratégies d'allocation, réutilisation, lifetimes, arenas — à confirmer par lecture, pas par supposition).
-- [ ] Baseline mesurée : pic ~2,0 Go sur la suite 98 tests incl. tco_deep
-      (binaire Debug, 2026-11-24) ; profiler allocs Store/MIR/EGraph avant toute optimisation.
-- [ ] Contraintes : ne pas casser QTT (linéarité), leak check A4, 98/98 + tests diff verts.
+Restent à mesurer avant toute optimisation :
+
+- [ ] Baseline de mémoire et de temps sur la suite native et les tests diff.
+- [ ] Attribution des octets par Store, MIR, E-Graph, Agent et runtime.
+- [ ] Mesure du pic, du volume réservé, du volume réellement touché et des
+      bytes retenus par continuation/acteur.
+- [ ] Comparaison data-stack vs arènes existantes sur les charges réelles.
+- [ ] Préserver le leak check, les tests différentiels et les invariants QTT.
+
+La baseline historique (~2,0 Go sur la suite 98 tests, binaire Debug,
+2026-11-24) n'est pas une mesure de référence reproductible tant que la
+commande, le commit, la machine et la configuration ne sont pas consignés.
