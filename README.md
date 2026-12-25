@@ -138,8 +138,13 @@ Pages disponibles :
 | `/api/egraph` | fallback natif : dernier snapshot JSON de la dernière saturation CAS terminée |
 
 Le Workbench `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et le Runtime Observatory dans une même page. Le REPL WASM arme la capture one-shot à l'abonnement puis via `@egraph_arm` avant chaque commande ; `@egraph_snapshot` reste une lecture seule pour le fallback natif ; le REPL diffuse le dernier graphe capturé au panneau Observatory via `BroadcastChannel('heaven-egraph')`. Les exports `getEGraphSnapshotPtr/Len` exposent directement les octets dans la mémoire WASM, hors du buffer de sortie texte de 8 KiB. Il indique explicitement
-l'attente d'un premier calcul. Il ne fournit pas encore CPU/RSS hôte,
-allocations, métriques par acteur/tâche ni flux de traces temps réel.
+l'attente d'un premier calcul. L'Observatory rend un graphe biparti classes↔nœuds,
+avec filtre, sélection de classe et inspection des preuves de fusion (rendu borné).
+Il affiche également le nombre d'objets `Engine.Process` et une estimation de la
+capacité de leurs mailboxes/traces/liens via un buffer WASM statique, sans
+allocation dans le Store. Cette estimation n'est pas le RSS. Il ne fournit pas
+encore CPU/RSS hôte, allocations attribuées, métriques par acteur/tâche ni flux
+de traces temps réel.
 
 La démo séparée du runtime navigateur Hab construit récursivement un sous-ensemble sûr
 d'arbres avec une allowlist de tags et des nœuds texte ; elle n'est pas encore
