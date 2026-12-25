@@ -12,7 +12,7 @@ pub const Scheduler = struct {
     tasks: std.ArrayListUnmanaged(Task),
     policy: Policy = .priority,
     now_ns: u64 = 0,
-    /// Circular scan origin. Equal-ranked ready tasks rotate after each selection.
+    /// Scan origin for priority/EDF tie rotation; FIFO policies start at zero.
     cursor: usize = 0,
 
     pub fn init(allocator: std.mem.Allocator) Scheduler {
