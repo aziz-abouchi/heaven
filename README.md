@@ -187,6 +187,11 @@ code Heaven écrit par les utilisateurs.
 copies, dépendances et travaux inutiles ; viser des compilations courtes,
 des binaires sobres et une exécution efficace. Ces objectifs sont des critères
 d'arbitrage et de mesure, pas des performances garanties par simple déclaration.
+
+Les abstractions doivent tendre vers le **zero-cost** : aucune allocation,
+indirection, copie ou opération supplémentaire par rapport à une implémentation
+directe lorsque le compilateur peut les éliminer statiquement. Tout coût
+inévitable doit rester explicite et mesurable.
 Les optimisations doivent préserver la sémantique et être justifiées par des
 mesures reproductibles.
 

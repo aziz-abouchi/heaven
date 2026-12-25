@@ -48,6 +48,12 @@ pub const Env = struct {
     pub fn clone(self: *const Env, allocator: Allocator) !*Env {
         const new_env = try Env.create(allocator);
         errdefer new_env.unref();
+        const binding_count = self.bindings.count();
+        if (binding_count != 0) {
+            // Reserve once: cloning must not repeatedly grow/rehash the map
+            // as each inherited binding is copied.
+            try new_env.bindings.ensureTotalCapacity(allocator, binding_count);
+        }
         var it = self.bindings.iterator();
         while (it.next()) |entry| {
             try new_env.bindings.put(allocator, entry.key_ptr.*, entry.value_ptr.*);
@@ -3391,4 +3397,31 @@ test "Store function signatures own parameter metadata and reject conflicts" {
         error.SignatureConflict,
         store.setFunctionSignature("consume", &conflicting, int_ty),
     );
+}
+
+
+test "Env.clone reserves and preserves an independent binding snapshot" {
+    const allocator = std.testing.allocator;
+    const source = try Env.create(allocator);
+    defer source.unref();
+
+    for (0..96) |i| {
+        try source.put(@intCast(i + 1), @intCast(i + 1000));
+    }
+    const snapshot = try source.clone(allocator);
+    defer snapshot.unref();
+
+    try std.testing.expectEqual(@as(usize, 96), snapshot.bindings.count());
+    for (0..96) |i| {
+        const key: Sym = @intCast(i + 1);
+        const expected: Id = @intCast(i + 1000);
+        try std.testing.expectEqual(@as(?Id, expected), snapshot.get(key));
+    }
+
+    try snapshot.put(1, 9999);
+    snapshot.delete(2);
+    try std.testing.expectEqual(@as(?Id, 1000), source.get(1));
+    try std.testing.expectEqual(@as(?Id, 1001), source.get(2));
+    try std.testing.expectEqual(@as(?Id, 9999), snapshot.get(1));
+    try std.testing.expectEqual(@as(?Id, null), snapshot.get(2));
 }
