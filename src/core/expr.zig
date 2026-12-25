@@ -671,6 +671,8 @@ pub const Store = struct {
         self.nodes.deinit(self.allocator);
         self.pool.deinit(self.allocator);
         self.lits.deinit(self.allocator);
+        for (self.function_signatures.items) |signature| self.allocator.free(signature.params);
+        self.function_signatures.deinit(self.allocator);
         self.interner.deinit();
     }
 
