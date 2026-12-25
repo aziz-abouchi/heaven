@@ -176,3 +176,31 @@ Cette première tranche n'est pas encore une continuation universelle. Elle sert
 - Une séparation entre opération pure et opération à effets, avec point de commit explicite pour chaque effet.
 - Une politique explicite de fallback : une évaluation non prise en charge recommence uniquement avant le premier effet observable ; après un effet, le fallback est interdit.
 
+## 5.2 — Premier prototype exécutable R1.1
+
+Branche de travail : `r1/arithmetic-step-machine`.
+
+Le prototype `ArithmeticStepMachine` dans `src/core/engine_expr.zig` matérialise le contrat de petits pas sur un sous-ensemble volontairement restreint :
+
+- littéraux ;
+- applications binaires imbriquées des opérateurs `+`, `-`, `*`, `/` (et leurs noms Core `add/sub/mul/div`) ;
+- évaluation stricte de gauche à droite ;
+- pile de frames possédées, chaque frame stockant les deux `Id`, les valeurs calculées et l'indice du prochain argument ;
+- aucun appel à `evaluate()` depuis la machine ;
+- état terminal explicite `completed` ou `unsupported`.
+
+Le pilote contrôle le quantum en appelant `step()` autant de fois qu'autorisé, puis conserve la machine pour la reprise. La valeur d'un argument déjà terminé reste dans la frame parente ; la reprise passe au prochain argument au lieu de recommencer l'expression.
+
+Deux tests ont été ajoutés dans le même module :
+1. suspension volontaire après l'évaluation du premier littéral d'une expression arithmétique imbriquée, puis reprise jusqu'au résultat 6 ;
+2. rejet explicite d'une application non arithmétique, sans fallback vers l'évaluateur récursif.
+
+**Limites connues du prototype :**
+- ce n'est pas encore le chemin par défaut de `Engine.eval` ;
+- seuls les littéraux et les applications arithmétiques binaires sont pris en charge ;
+- la division conserve la sémantique de `evalBinary` ;
+- l'état reste attaché à la durée de vie du `Store` ;
+- le test prouve la conservation d'un résultat pur, pas encore l'absence de rejeu d'un effet instrumenté ;
+- ni préemption automatique, ni scheduler, ni capture de continuation utilisateur ne sont branchés.
+
+Le prototype doit passer la CI Zig avant toute extension ou intégration au chemin principal.
