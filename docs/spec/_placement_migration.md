@@ -488,3 +488,34 @@ attendre leur étape. Pour chacune : les options, la recommandation et ce qu'ell
   sécurité qu'une fois `cap_acquire` réel.
 - Preuve **non bornée** (N hôtes) des invariants : on annonce une vérification
   bornée (§10.3), pas plus.
+
+
+## 13. Audit du transport Swarm existant — 2026-12-25
+
+L'audit du chemin réseau actuel révèle une limite plus fondamentale que la simple absence de migration d'acteurs : les messages Swarm ne possèdent pas encore de représentation filaire canonique.
+
+Constats dans `src/runtime/swarm/runtime.zig`, `src/scut/network.zig` et `src/scut/swarm/protocol_swarm.zig` :
+
+- `broadcastTask` transmet `std.mem.asBytes(&task)` ; le récepteur reconstruit le struct avec `std.mem.bytesToValue`.
+- La détection des tâches/résultats utilise la taille native de `@sizeOf(SwarmTask)` / `@sizeOf(SwarmResult)` et le champ `magic`.
+- Les structs contiennent des entiers natifs, un `f32`, des tableaux fixes et potentiellement du padding. Le transport dépend donc de l'ABI, de l'endianness et du layout Zig ; le checksum du paquet ne transforme pas ce layout en format portable.
+- `SwarmTask.init` et `SwarmResult.init` tronquent silencieusement les expressions/résultats au-delà de 256 octets.
+- Le canal `MatrixSync` sert aussi à transporter ces objets, sans enveloppe de message Swarm versionnée et distincte du delta Matrix.
+
+**Conséquence :** le Swarm actuel est un prototype distribué sur environnements compatibles, pas un protocole réseau stable inter-versions ou inter-architectures. Il ne doit pas servir de base à la migration d'acteurs ou à la distribution de continuations.
+
+### Gate D0 — Codec filaire canonique avant extension du Swarm
+
+Avant d'ajouter claims, ACK, placement ou migration, remplacer la représentation mémoire par un codec explicite :
+
+1. Magic + version + kind + longueur totale, encodés en ordre d'octets fixé.
+2. Entiers de largeur définie et ordre little-endian (ou big-endian, mais unique et documenté).
+3. Champs à longueur variable avec bornes vérifiées ; aucun tronquage silencieux.
+4. Validation des enums, longueurs, versions, flags et octets surnuméraires.
+5. Rejet transactionnel des paquets invalides avant mutation des files ou registres.
+6. Tests golden bytes, round-trip, troncature à chaque frontière, longueur excessive, enum invalide, version inconnue et compatibilité inter-version.
+7. Enveloppe réseau distincte de `MatrixSync`, avec déduplication et identité de message explicites.
+
+Ce codec reste limité aux tâches Swarm sans état. Il ne constitue pas un protocole de processus/acteur. La distribution d'acteurs exige en plus PID avec génération, epochs/fencing, clôture sérialisable, capabilities, ordre de mailbox, reprise et supervision distante, après validation du runtime local.
+
+**Ordre de dépendance retenu :** codec Swarm → garanties de livraison/claims pour tâches pures → continuation locale reprenable → acteur local unifié → protocole de migration d'acteur. La décision de placement reste une fonction pure et testable indépendamment du transport.
