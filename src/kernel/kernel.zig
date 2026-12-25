@@ -9,7 +9,8 @@
 //                  proof irrelevance et l'intégration frontend ne sont pas
 //                  complets et ne constituent pas le noyau de confiance.
 //
-// API de façade : importer `kernel` et ne rien voir d'autre.
+// Surface de confiance Peano : TermPool + initNatAxioms + verify.
+// Les modules CIC ci-dessous restent expérimentaux et ne certifient pas de preuves.
 // ═══════════════════════════════════════════════════════════
 const peano = @import("peano.zig");
 pub const ast = @import("ast.zig");
