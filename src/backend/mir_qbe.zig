@@ -156,6 +156,43 @@ pub fn emitQbeLoop(
     }
 
     const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
+    // Région statique commune aux profils libc et freestanding.
+    try w.writeAll(
+        \\data $__heaven_data = align 16 { z 16777216 }
+        \\data $__heaven_data_top = { l 0 }
+        \\
+        \\function l $__bump(l %n) {
+        \\@start
+        \\    %zero =w ceql %n, 0
+        \\    jnz %zero, @one, @validate
+        \\@one
+        \\    %need =l copy 1
+        \\    jmp @check
+        \\@validate
+        \\    %need =l copy %n
+        \\@check
+        \\    %negative =w csltl %need, 0
+        \\    jnz %negative, @oom, @reserve
+        \\@reserve
+        \\    %old =l loadl $__heaven_data_top
+        \\    %plus =l add %old, 15
+        \\    %aligned =l and %plus, -16
+        \\    %end =l add %aligned, %need
+        \\    %wrapped =w csltl %end, %aligned
+        \\    %too_big =w csgtl %end, 16777216
+        \\    %bad =w or %wrapped, %too_big
+        \\    jnz %bad, @oom, @ok
+        \\@ok
+        \\    storel %end, $__heaven_data_top
+        \\    %base =l copy $__heaven_data
+        \\    %ptr =l add %base, %aligned
+        \\    ret %ptr
+        \\@oom
+        \\
+    );
+    // QBE hlt is a backend-defined termination trap, avoiding a libc dependency.
+    try w.writeAll("    hlt\n");
+    try w.writeAll("}\n\n");
     // 2026-10-30 : data segments pour les strings litterales
     for (root.str_pool.items, 0..) |bytes, i| {
         try w.print("data $str_{d} = {{ ", .{i});
@@ -242,24 +279,26 @@ pub fn emitQbeLoop(
         \\}
         \\
     );
+    // raw_alloc/raw_free are available in both libc and freestanding profiles.
+    try w.writeAll(
+        \\function l $__raw_alloc(l %n) {
+        \\@start
+        \\    %p =l call $__bump(l %n)
+        \\    ret %p
+        \\}
+        \\function l $__raw_free(l %p, l %n) {
+        \\@start
+        \\    ret 0
+        \\}
+        \\
+    );
     if (!no_libc) {
-        // raw_alloc n / raw_free p n (malloc/free) ; string_of_bytes p n =
         // copie NUL-terminee de n octets (chaine native).
         try w.writeAll(
-            \\function l $__raw_alloc(l %n) {
-            \\@start
-            \\    %p =l call $malloc(l %n)
-            \\    ret %p
-            \\}
-            \\function l $__raw_free(l %p, l %n) {
-            \\@start
-            \\    call $free(l %p)
-            \\    ret 0
-            \\}
             \\function l $__str_of_bytes(l %p, l %n) {
             \\@start
             \\    %cap =l add %n, 1
-            \\    %buf =l call $malloc(l %cap)
+            \\    %buf =l call $__bump(l %cap)
             \\    %i =l copy 0
             \\@loop
             \\    %c =w csltl %i, %n
@@ -307,7 +346,7 @@ pub fn emitQbeLoop(
             \\    %lb =l call $strlen(l %b)
             \\    %sum =l add %la, %lb
             \\    %cap =l add %sum, 1
-            \\    %buf =l call $malloc(l %cap)
+            \\    %buf =l call $__bump(l %cap)
             \\    %ia =l copy 0
             \\@copy_a
             \\    %ca =w csltl %ia, %la
@@ -342,7 +381,7 @@ pub fn emitQbeLoop(
         try w.writeAll(
             \\function l $__int_to_string(l %n) {
             \\@start
-            \\    %buf =l call $malloc(l 32)
+            \\    %buf =l call $__bump(l 32)
             \\    %is_zero =w ceql %n, 0
             \\    jnz %is_zero, @zero, @non_zero
             \\@zero
@@ -704,7 +743,7 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
         },
         .load => |l| try w.print("    %r{d} =l loadl $g{d}\n", .{ l.dest, l.sym }),
         .store => |s| try w.print("    storel %r{d}, $g{d}\n", .{ s.src, s.sym }),
-        .alloc => |a| try w.print("    %r{d} =l call $malloc(l {d})\n", .{ a.dest, a.size }),
+        .alloc => |a| try w.print("    %r{d} =l call $__bump(l {d})\n", .{ a.dest, a.size }),
         .load_at => |l| {
             try w.print("    %t{d} =l add %r{d}, {d}\n", .{ tmp.*, l.base, l.offset });
             try w.print("    %r{d} =l loadl %t{d}\n", .{ l.dest, tmp.* });

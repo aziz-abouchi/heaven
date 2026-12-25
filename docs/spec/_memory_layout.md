@@ -19,24 +19,24 @@ Statuts : **mesuré** (`bench/representation/results.md`), **lu** (code, avec ch
 
 ## 2. Objets
 
-| Objet | Disposition (mots) | Utile | Natif (glibc `malloc`) | WASM (*bump*) | Interp. MIR (arène) |
+| Objet | Disposition (mots) | Utile | Natif QBE (data region) | WASM (data region) | Interp. MIR (data stack) |
 |---|---|---:|---:|---:|---:|
 | entier, booléen, unité, constructeur nullaire | immédiat | 0 | 0 | 0 | 0 |
-| `cons` / `pair` | `[h, t]`, **sans tag** | 16 o | **32 o** (mesuré 32,1) | 16 o (calculé) | 16 o (calculé ; 2,00 mots par `cost-run`) |
-| constructeur n-aire, n champs | `[tag, f1…fn]` | 8(n+1) o | n=3 : **48 o** (mesuré 48,0) | 32 o (calculé) | n=3 : **32,1 o** (mesuré) |
+| `cons` / `pair` | `[h, t]`, **sans tag** | 16 o | 16 o (région bump, sans en-tête) | 16 o (calculé) | 16 o (calculé ; 2,00 mots par `cost-run`) |
+| constructeur n-aire, n champs | `[tag, f1…fn]` | 8(n+1) o | n=3 : 32 o (région bump) | 32 o (calculé) | n=3 : 32 o (mesuré) |
 | fermeture à k captures | `[fidx, arity, ncaps, c1…ck]` | 24 + 8k o | voir §3 | idem utile | idem utile |
 | chaîne littérale | octets + NUL, en données statiques | 0 de tas | 0 | 0 | 0 |
-| résultat de `string_concat` | `malloc(capacité)`, copie octet par octet, NUL final | len + 1 | arrondi §3 | arrondi 8 | — |
-| résultat de `int_to_string` | `malloc(32)` (lu, `mir_qbe.zig:345`) | ≤ 21 o | **48 o** (calculé) | — | — |
-| `raw_alloc n` | `malloc(n)` / *bump* arrondi à 8 | n | arrondi §3 | arrondi 8 | arène |
+| résultat de `string_concat` | copie octet par octet, NUL final | len + 1 | data region, alignement 16 | data region, alignement 8 | data stack, alignement 1 |
+| résultat de `int_to_string` | buffer de 32 octets | ≤ 21 o | data region, 32 o réservés | — | — |
+| `raw_alloc n` | bump-pointer borné | n | data region, alignement 16 | data region, alignement 8 | data stack, alignement 16 |
 
 Le tag d'un constructeur n-aire est un mot entier. Aucun objet n'a d'en-tête de genre ni de
 longueur ; c'est ce qui rend l'égalité structurelle et `string_length` impossibles sans type
 (cf. `_representation_model.md` §5).
 
-## 3. Formule de l'allocateur natif
+## 3. Référence historique : formule de l'allocateur glibc avant C1
 
-glibc rend un bloc de `max(32, (n + 8 + 15) & ~15)` octets pour une demande de `n` octets.
+Avant le passage QBE à la région bump (C1), glibc rendait un bloc de `max(32, (n + 8 + 15) & ~15)` octets pour une demande de `n` octets. Ces mesures expliquent le coût de l'ancien chemin, elles ne décrivent plus le backend actuel.
 **Vérifiée** par deux mesures : n = 16 → 32 (mesuré 32,1) et n = 32 → 48 (mesuré 48,0).
 
 | Demande `n` (o) | 8 | 16 | 24 | 32 | 40 | 48 | 56 | 64 |
@@ -89,7 +89,7 @@ Les gains sont des **bornes hautes calculées** sur les mesures ci-dessus. Aucun
 
 | # | Piste | Gain maximal | Touche le MIR ? | Risque | Expérience qui la valide |
 |---|---|---|---|---|---|
-| **C1** | Allocation native par arène *bump* sans en-tête, à la place de `malloc` | `cons` 32 → 16 o (−50 %), nœud 48 → 32 o (−33 %), moins de temps d'allocation. Les programmes natifs ne libèrent déjà jamais (F2) : rien n'est perdu. | **non** (émission de `alloc` dans `mir_qbe.zig`) | faible | remplacer `call $malloc` par un pointeur d'arène ; rejouer `list_ints` et `tree_adt` : attendu 16,0 et 32,0 o |
+| **C1** | Allocation native par région *bump* bornée, sans en-tête | `cons` 32 → 16 o ; nœud 48 → 32 o (gains de layout calculés, benchmark à refaire) | **implémenté** dans `mir_qbe.zig` | moyen | valider les programmes allouant, mesurer RSS/temps, vérifier le dépassement 16 MiB et comparer interpreter/QBE/WASM |
 | **C2** | Tableau de bits en bibliothèque Heaven (`band`, `shl`, `shr` existent dans le MIR) | drapeaux 1 o → 0,125 o (×8 de plus), soit 5 M drapeaux en 0,6 Mo | **non** | faible | `core/std/bitset.hvn`, même crible ; comparer au crible octet |
 | **C3** | Fusion comparaison + branchement dans le backend QBE | 4 à 5 instructions de moins par condition (F6) ; pas de gain mémoire | non | faible | mesurer `fib 32` natif avant / après |
 | **C4** | TCO à travers plusieurs jointures `phi` (F3) | supprime le plantage des fonctions à clauses sur 1 M éléments | non | moyen | `list_ints` version à clauses à 1 M |
