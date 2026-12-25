@@ -3325,3 +3325,32 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
     );
     try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
 }
+
+
+test "Store function signatures own parameter metadata and reject conflicts" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const int_ty = try store.sym("Int");
+    const x_sym = try store.interner.intern("x");
+    const params = [_]FunctionParamSignature{.{
+        .name = x_sym,
+        .quantity = .linear,
+        .ty = int_ty,
+    }};
+
+    try store.setFunctionSignature("consume", &params, int_ty);
+    const consume_sym = store.interner.lookup("consume") orelse return error.MissingSymbol;
+    const signature = store.functionSignature(consume_sym) orelse return error.MissingSignature;
+    try std.testing.expectEqual(@as(usize, 1), signature.params.len);
+    try std.testing.expectEqual(Quantity.linear, signature.params[0].quantity.?);
+    try std.testing.expectEqual(int_ty, signature.params[0].ty.?);
+    try std.testing.expectEqual(int_ty, signature.return_type.?);
+
+    var conflicting = params;
+    conflicting[0].quantity = .omega;
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignature("consume", &conflicting, int_ty),
+    );
+}
