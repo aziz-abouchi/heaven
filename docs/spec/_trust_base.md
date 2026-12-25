@@ -280,4 +280,4 @@ et ne conserve pas de slice Store pendant une mutation. Cela ne corrige pas les
 autres consommateurs de Store. Décision : traiter l'audit des emprunts/slices
 Store comme un bloqueur S0 séparé, rendre l'initialisation et les capacités
 explicites, puis ajouter des tests de croissance aux frontières de capacité.
-Aucune garantie générale d'absence de UAF n'est revendiquée avant cet audit.
+Aucune garantie générale d'absence de UAF n'est revendiquée avant cet audit. Le suivi d'implémentation est ouvert dans [l'issue #38](https://github.com/aziz-abouchi/heaven/issues/38).
