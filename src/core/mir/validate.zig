@@ -117,7 +117,7 @@ fn checkInstruction(
 /// Parameter registers are allowed to have no instruction definition. Since
 /// MirFunction does not carry its parameter list, V0 cannot distinguish a real
 /// parameter from another undefined in-range register. Every instruction-defined
-////// register must be in range and have exactly one definition. This is intentionally
+/// register must be in range and have exactly one definition. This is intentionally
 /// weaker than a full SSA/dominance proof.
 /// String-pool bounds are deliberately excluded: lifted functions can refer
 /// to the root function's pool after the compiler migrates their strings.
