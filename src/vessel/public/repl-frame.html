@@ -386,6 +386,11 @@
         window._heavenVfsImports = window.HeavenVFS.makeVfsImports(() => memory);
         await window.HeavenVFS.vfsInit('.');
         wasm.init();
+        if (wasm.getEGraphSnapshotPtr && wasm.getEGraphSnapshotLen) {
+          console.log('[EGraph] direct WASM snapshot exports ready');
+        } else {
+          console.warn('[EGraph] snapshot exports missing; rebuild the WASM artifact');
+        }
         if (egraphSubscribers.size > 0) {
           armEGraphCapture();
           publishEGraphSnapshot();
