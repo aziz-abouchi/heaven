@@ -116,7 +116,12 @@
     }
 
     const swarmChannel = new BroadcastChannel('heaven-swarm');
-    const egraphChannel = new BroadcastChannel('heaven-egraph');
+    let egraphChannel = null;
+    try {
+      egraphChannel = new BroadcastChannel('heaven-egraph');
+    } catch (error) {
+      console.warn('[EGraph] BroadcastChannel unavailable:', error);
+    }
     swarmChannel.onmessage = (event) => {
       const data = event.data;
       if (!data || !data.type) return;
@@ -254,7 +259,7 @@
     }
 
     function publishEGraphSnapshot() {
-      if (!wasm || egraphCapId === null) return;
+      if (!wasm || !egraphChannel || egraphCapId === null) return;
       try {
         const raw = dispatchRaw('(@egraph_snapshot ' + egraphCapId + ')');
         const encoded = dispatchContent(raw);
