@@ -177,7 +177,7 @@ export fn getEGraphSnapshotLen() u32 {
     return @intCast(h.store.interner.resolve(lit.str).len);
 }
 
-var runtime_stats_buffer: [256]u8 = undefined;
+var runtime_stats_buffer: [1024]u8 = undefined;
 var runtime_stats_length: u32 = 0;
 
 /// Rafraîchit un snapshot de télémétrie sans ajouter de littéral au Store.
