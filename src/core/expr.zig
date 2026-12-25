@@ -3357,6 +3357,15 @@ test "Store function signatures own parameter metadata and reject conflicts" {
     try std.testing.expectEqual(int_ty, signature.params[0].ty.?);
     try std.testing.expectEqual(int_ty, signature.return_type.?);
 
+    // Des Id distincts représentant le même type logique restent compatibles.
+    const int_ty_again = try store.sym("Int");
+    const equivalent_params = [_]FunctionParamSignature{.{
+        .name = x_sym,
+        .quantity = .linear,
+        .ty = int_ty_again,
+    }};
+    try store.setFunctionSignature("consume", &equivalent_params, int_ty_again);
+
     var conflicting = params;
     conflicting[0].quantity = .omega;
     try std.testing.expectError(
