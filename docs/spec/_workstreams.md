@@ -26,7 +26,7 @@
 
 | Rail | Travail actif | État vérifiable |
 |---|---|---|
-| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44, #45 et #46 en validation |
+| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44 fusionnée ; PR #45 et #46 en validation |
 | A | Validateur MIR structurel et compilation porteuse de preuves | PR #43 fusionnée : validateur structurel opt-in ; dominance SSA, vérification de certificats et préservation sémantique restent distinctes et non garanties |
 | B | Convergence des talents, intention → artefact → capacité, ontologie/CAS | PR #41 fusionnée ; les capacités linguistiques restent partielles |
 | B | QTT surface et ownership mémoire | QTT existe partiellement ; analyse de régions et vérification d'échappement à développer |
