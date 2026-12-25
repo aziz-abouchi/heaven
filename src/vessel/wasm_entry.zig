@@ -574,6 +574,8 @@ export fn heavenProof(len: u32) u32 {
         }
     }
     if (thm_idx) |idx| {
+        // A failed new attempt must not retain an earlier positive status.
+        proof_list[idx].status = .proposed;
         const stmt = proof_list[idx].stmt[0..proof_list[idx].stmt_len];
         const eq = std.mem.indexOf(u8, stmt, " = ") orelse {
             setOutput("no = in theorem");
