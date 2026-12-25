@@ -73,7 +73,7 @@ fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, r
                 const func_node = try getNodeChecked(store, node.payload);
                 if (func_node.tag == .sym) {
                     const op = try getSymbolChecked(store, func_node.payload);
-                    if (opToRef(pool, op)) |ref| {
+                    if (try opToRef(pool, op)) |ref| {
                         const l = try exprToTermBounded(store, pool, args_slice[0], depth + 1, remaining);
                         const r = try exprToTermBounded(store, pool, args_slice[1], depth + 1, remaining);
                         return pool.mkApp(try pool.mkApp(ref, l), r);
@@ -92,14 +92,14 @@ fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, r
     }
 }
 
-fn opToRef(pool: *TermPool, op: []const u8) ?u32 {
+fn opToRef(pool: *TermPool, op: []const u8) anyerror!?u32 {
     const name: []const u8 = if (std.mem.eql(u8, op, "+"))
         "add"
     else if (std.mem.eql(u8, op, "*"))
         "mul"
     else
         return null; // pas une binop kernel
-    return pool.mkRef(name) catch null; // OOM → null
+    return try pool.mkRef(name);
 }
 
 fn intToPeano(pool: *TermPool, v: i64, remaining: *u32) anyerror!u32 {
