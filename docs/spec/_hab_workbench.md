@@ -55,6 +55,7 @@ Le premier lot corrige la fausse impression de mesure créée par des compteurs 
 | Événements de preuve | BroadcastChannel local `heaven-swarm` | observation navigateur, non autoritaire |
 | Debug console | logs réellement reçus par `postMessage` ou `heaven-debug` | console de logs, pas debugger interactif |
 | Mémoire WASM | taille du buffer accessible depuis le parent, sinon indisponible | partiel |
+| Process model WASM | `@runtime_stats` via le REPL, nombre d'Engine.Process et estimation de leur capacité mémoire | partiel, snapshot à l'abonnement et après commande ; pas une mesure CPU/RSS ni une télémétrie hôte |
 | CPU/RSS hôte, allocations, énergie attribuée au processus | aucune API Workbench stable à ce jour | non exposé |
 
 Les champs absents restent affichés comme indisponibles. Le nombre de messages reçu dans un onglet est explicitement local à cet onglet et ne représente pas le total du runtime.
