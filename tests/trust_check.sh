@@ -195,6 +195,8 @@ if "fn evalAtDepth(" not in peano or "error.ReductionDepthExceeded" not in peano
     errors.append("kernel evaluator must have a reduction depth guard")
 if "MAX_VERIFICATION_FUEL: u64 = 1_000_000" not in peano or "ReductionFuelExceeded" not in peano or peano.count("try consumeFuel(pool)") < 5:
     errors.append("kernel evaluation, substitution, conversion and inference must share a finite fuel budget")
+if "shifted < 0 or shifted > MAX_TERM_DEPTH" not in peano or "InvalidShift" not in peano or 'test "shift rejects negative De Bruijn indices without trapping"' not in peano:
+    errors.append("De Bruijn shifts must reject negative/out-of-range indices without integer traps")
 if 'test "reduction evaluator fails closed when shared fuel is exhausted"' not in peano:
     errors.append("kernel fuel exhaustion must have a negative regression test")
 if "mkAddZeroRightProof" not in peano or 'test "add(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano or "mkMulZeroRightProof" not in peano or 'test "mul(n, zero) is proved by nat_ind without a reduction shortcut"' not in peano:
