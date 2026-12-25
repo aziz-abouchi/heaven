@@ -283,6 +283,26 @@ pub const Node = struct {
     span_b: Span,
 };
 
+pub const Quantity = enum(u8) {
+    zero,
+    one,
+    omega,
+    linear,
+    erased,
+};
+
+pub const FunctionParamSignature = struct {
+    name: Sym,
+    quantity: ?Quantity = null,
+    ty: ?Id = null,
+};
+
+pub const FunctionSignature = struct {
+    name: Sym,
+    params: []FunctionParamSignature,
+    return_type: ?Id = null,
+};
+
 pub const StringInterner = struct {
     map: std.StringHashMapUnmanaged(Sym),
     list: std.ArrayListUnmanaged([]const u8),
@@ -610,9 +630,20 @@ pub const StoreStats = struct {
     interner_map_len: usize,
     interner_map_capacity: usize,
     interned_string_bytes: usize,
+    function_signatures_len: usize,
+    function_signatures_capacity: usize,
+    function_params_len: usize,
     used_buffer_bytes: usize,
     reserved_buffer_bytes: usize,
 };
+
+fn optionalTypeEql(store: *const Store, a: ?Id, b: ?Id) bool {
+    if (a) |left| {
+        if (b) |right| return structuralEql(store, left, right);
+        return false;
+    }
+    return b == null;
+}
 
 pub const Store = struct {
     allocator: Allocator,
@@ -620,6 +651,7 @@ pub const Store = struct {
     pool: std.ArrayListUnmanaged(Id),
     lits: std.ArrayListUnmanaged(Lit),
     interner: StringInterner,
+    function_signatures: std.ArrayListUnmanaged(FunctionSignature) = .{},
 
     pub fn init(allocator: Allocator) Store {
         // 2026-10-28 : WORKAROUND documenté (dette, pas fix).
@@ -638,6 +670,7 @@ pub const Store = struct {
             .pool = .{},
             .lits = .{},
             .interner = StringInterner.init(allocator),
+            .function_signatures = .{},
         };
         s.nodes.ensureTotalCapacity(allocator, 200_000) catch {};
         s.pool.ensureTotalCapacity(allocator, 50_000) catch {};
@@ -649,6 +682,8 @@ pub const Store = struct {
         self.nodes.deinit(self.allocator);
         self.pool.deinit(self.allocator);
         self.lits.deinit(self.allocator);
+        for (self.function_signatures.items) |signature| self.allocator.free(signature.params);
+        self.function_signatures.deinit(self.allocator);
         self.interner.deinit();
     }
 
@@ -782,6 +817,14 @@ pub const Store = struct {
         const pool_used = self.pool.items.len * @sizeOf(Id);
         const lits_used = self.lits.items.len * @sizeOf(Lit);
         const symbols_used = self.interner.list.items.len * @sizeOf([]const u8);
+        const signatures_used = self.function_signatures.items.len * @sizeOf(FunctionSignature);
+        const signatures_reserved = self.function_signatures.capacity * @sizeOf(FunctionSignature);
+        var function_params_len: usize = 0;
+        var function_params_bytes: usize = 0;
+        for (self.function_signatures.items) |signature| {
+            function_params_len += signature.params.len;
+            function_params_bytes += signature.params.len * @sizeOf(FunctionParamSignature);
+        }
 
         const nodes_reserved = self.nodes.capacity * @sizeOf(Node);
         const pool_reserved = self.pool.capacity * @sizeOf(Id);
@@ -800,8 +843,13 @@ pub const Store = struct {
             .interner_map_len = self.interner.map.count(),
             .interner_map_capacity = self.interner.map.capacity(),
             .interned_string_bytes = string_bytes,
-            .used_buffer_bytes = nodes_used + pool_used + lits_used + symbols_used,
-            .reserved_buffer_bytes = nodes_reserved + pool_reserved + lits_reserved + symbols_reserved,
+            .function_signatures_len = self.function_signatures.items.len,
+            .function_signatures_capacity = self.function_signatures.capacity,
+            .function_params_len = function_params_len,
+            .used_buffer_bytes = nodes_used + pool_used + lits_used + symbols_used +
+                signatures_used + function_params_bytes,
+            .reserved_buffer_bytes = nodes_reserved + pool_reserved + lits_reserved +
+                symbols_reserved + signatures_reserved + function_params_bytes,
         };
     }
 
@@ -933,6 +981,45 @@ pub const Store = struct {
     pub fn sym(self: *Store, name: []const u8) !Id {
         const s = try self.interner.intern(name);
         return self.addNode(.{ .tag = .sym, .payload = s, .aux = 0, .span_a = Span.EMPTY, .span_b = Span.EMPTY });
+    }
+
+    /// Enregistre une signature de fonction dans le même Store que son Core.
+    /// Les paramètres sont copiés ; les types sont des Id appartenant à ce Store.
+    /// Une seconde déclaration doit être strictement compatible.
+    pub fn setFunctionSignature(
+        self: *Store,
+        name: []const u8,
+        params: []const FunctionParamSignature,
+        return_type: ?Id,
+    ) !void {
+        const name_sym = try self.interner.intern(name);
+        for (self.function_signatures.items) |*existing| {
+            if (existing.name != name_sym) continue;
+            if (existing.params.len != params.len or
+                !optionalTypeEql(self, existing.return_type, return_type))
+                return error.SignatureConflict;
+            for (existing.params, params) |a, b| {
+                if (a.name != b.name or a.quantity != b.quantity or
+                    !optionalTypeEql(self, a.ty, b.ty))
+                    return error.SignatureConflict;
+            }
+            return;
+        }
+
+        const owned_params = try self.allocator.dupe(FunctionParamSignature, params);
+        errdefer self.allocator.free(owned_params);
+        try self.function_signatures.append(self.allocator, .{
+            .name = name_sym,
+            .params = owned_params,
+            .return_type = return_type,
+        });
+    }
+
+    pub fn functionSignature(self: *const Store, name: Sym) ?*const FunctionSignature {
+        for (self.function_signatures.items) |*signature| {
+            if (signature.name == name) return signature;
+        }
+        return null;
     }
 
     pub fn symId(self: *Store, s: Sym) !Id {
@@ -3259,8 +3346,48 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
         after.nodes_len * @sizeOf(Node) +
             after.pool_len * @sizeOf(Id) +
             after.lits_len * @sizeOf(Lit) +
-            after.symbols_len * @sizeOf([]const u8),
+            after.symbols_len * @sizeOf([]const u8) +
+            after.function_signatures_len * @sizeOf(FunctionSignature) +
+            after.function_params_len * @sizeOf(FunctionParamSignature),
         after.used_buffer_bytes,
     );
     try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
+}
+
+
+test "Store function signatures own parameter metadata and reject conflicts" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const int_ty = try store.sym("Int");
+    const x_sym = try store.interner.intern("x");
+    const params = [_]FunctionParamSignature{.{
+        .name = x_sym,
+        .quantity = .linear,
+        .ty = int_ty,
+    }};
+
+    try store.setFunctionSignature("consume", &params, int_ty);
+    const consume_sym = store.interner.lookup("consume") orelse return error.MissingSymbol;
+    const signature = store.functionSignature(consume_sym) orelse return error.MissingSignature;
+    try std.testing.expectEqual(@as(usize, 1), signature.params.len);
+    try std.testing.expectEqual(Quantity.linear, signature.params[0].quantity.?);
+    try std.testing.expectEqual(int_ty, signature.params[0].ty.?);
+    try std.testing.expectEqual(int_ty, signature.return_type.?);
+
+    // Des Id distincts représentant le même type logique restent compatibles.
+    const int_ty_again = try store.sym("Int");
+    const equivalent_params = [_]FunctionParamSignature{.{
+        .name = x_sym,
+        .quantity = .linear,
+        .ty = int_ty_again,
+    }};
+    try store.setFunctionSignature("consume", &equivalent_params, int_ty_again);
+
+    var conflicting = params;
+    conflicting[0].quantity = .omega;
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignature("consume", &conflicting, int_ty),
+    );
 }

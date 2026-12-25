@@ -16,6 +16,7 @@ pub const ElabError = error{
     OutOfMemory,
     NoSpaceLeft,
     TypeError,
+    UnsupportedFunctionAnnotations,
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
@@ -150,6 +151,19 @@ pub const Elaborator = struct {
     // ─── Déclarations ───
 
     fn elabFnDecl(self: *Elaborator, node: ts.TSNode) ElabError!Id {
+        if (field(node, "return_type") != null) return ElabError.UnsupportedFunctionAnnotations;
+        const annotated_params_node = field(node, "params") orelse return ElabError.MissingField;
+        var p: u32 = 0;
+        while (p < namedChildCount(annotated_params_node)) : (p += 1) {
+            const param_node = namedChild(annotated_params_node, p);
+            var child_index: u32 = 0;
+            while (child_index < ts.ts_node_child_count(param_node)) : (child_index += 1) {
+                const child_kind = kind(ts.ts_node_child(param_node, child_index));
+                if (std.mem.eql(u8, child_kind, "quantity") or std.mem.eql(u8, child_kind, ":")) {
+                    return ElabError.UnsupportedFunctionAnnotations;
+                }
+            }
+        }
         const name_node = field(node, "name") orelse return ElabError.MissingField;
         const name = self.text(name_node);
 
@@ -181,6 +195,7 @@ pub const Elaborator = struct {
     }
 
     fn elabEqDecl(self: *Elaborator, node: ts.TSNode) ElabError!Id {
+        if (field(node, "return_type") != null) return ElabError.UnsupportedFunctionAnnotations;
         const name_node = field(node, "name") orelse return ElabError.MissingField;
         const name = self.text(name_node);
         const n = namedChildCount(node);
@@ -912,8 +927,6 @@ pub const TypeChecker = struct {
     /// Infer the type of an application: f a ⇒ B[a/x] if f : Π(x:A).B
     pub fn inferApply(self: *TypeChecker, ctx: *const TypingContext, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
-        const p = self.store.pool.items;
-
         if (apply_node.tag != .apply) return TypeError.NotAFunction;
 
         // Pi(binder, codomain) est un constructeur de type,
@@ -982,7 +995,9 @@ pub const TypeChecker = struct {
         const binder = self.store.get(pi_args[0]);
         if (binder.tag != .bind) return TypeError.NotAFunction;
 
-        const binder_children = binder.span_a.slice(p);
+        // inferType() may grow the Store pool while synthesizing a signature.
+        // Read the current pool only after inference, never a stale slice.
+        const binder_children = binder.span_a.slice(self.store.pool.items);
         if (binder_children.len != 2) return TypeError.NotAFunction;
 
         const param_name = self.store.interner.resolve(binder.payload);
@@ -997,6 +1012,29 @@ pub const TypeChecker = struct {
         try self.checkType(ctx, arg, type_a);
 
         return self.substVar(type_b, param_name, arg);
+    }
+
+    fn inferFunctionSignatureType(
+        self: *TypeChecker,
+        signature: *const expr.FunctionSignature,
+    ) anyerror!Id {
+        const return_type = signature.return_type orelse return self.getTypeUnknown();
+        for (signature.params) |param| {
+            if (param.ty == null) return self.getTypeUnknown();
+        }
+
+        var function_type = return_type;
+        var i = signature.params.len;
+        while (i > 0) {
+            i -= 1;
+            const param = signature.params[i];
+            function_type = try self.store.pi(
+                self.store.interner.resolve(param.name),
+                param.ty.?,
+                function_type,
+            );
+        }
+        return function_type;
     }
 
     /// Infer the type of an expression: Γ ⊢ e : τ
@@ -1028,11 +1066,11 @@ pub const TypeChecker = struct {
                 const name = self.store.interner.resolve(node.payload);
                 if (std.mem.eql(u8, name, "Type")) return try self.getUniverse(1);
                 if (std.mem.eql(u8, name, "Prop")) return try self.getUniverse(0);
-                if (ctx.lookup(name)) |ty| {
-                    return ty;
-                } else {
-                    return error.UnboundVariable;
+                if (ctx.lookup(name)) |ty| return ty;
+                if (self.store.functionSignature(node.payload)) |signature| {
+                    return try self.inferFunctionSignatureType(signature);
                 }
+                return error.UnboundVariable;
             },
             .apply => {
                 return try self.inferApply(ctx, id);
@@ -1968,3 +2006,59 @@ test "type-dep v1b — Type : Type(1)" {
     try std.testing.expectEqual(expr.Tag.apply, ty_node.tag);
 }
 
+
+
+test "QTT function signature survives HIR to Core and informs TypeChecker" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    _ = try elaborateSource(
+        allocator,
+        &store,
+        "fn identity(1 x: Int) -> Int = x",
+        null,
+    );
+
+    const name_sym = store.interner.lookup("identity") orelse return error.MissingFunctionSymbol;
+    const signature = store.functionSignature(name_sym) orelse return error.MissingFunctionSignature;
+    try std.testing.expectEqual(@as(usize, 1), signature.params.len);
+    try std.testing.expectEqual(expr.Quantity.one, signature.params[0].quantity.?);
+
+    const param_type = signature.params[0].ty orelse return error.MissingParameterType;
+    const param_type_node = store.get(param_type);
+    try std.testing.expectEqual(expr.Tag.sym, param_type_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(param_type_node.payload));
+
+    const return_type = signature.return_type orelse return error.MissingReturnType;
+    const return_type_node = store.get(return_type);
+    try std.testing.expectEqual(expr.Tag.sym, return_type_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(return_type_node.payload));
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const identity = try store.sym("identity");
+    const forty_two = try store.int(42);
+    const call = try store.apply(identity, &.{forty_two});
+    const inferred = try checker.inferType(&ctx, call);
+    const inferred_node = store.get(inferred);
+    try std.testing.expectEqual(expr.Tag.sym, inferred_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(inferred_node.payload));
+
+    const wrong_argument = try store.boolean(true);
+    const wrong_call = try store.apply(identity, &.{wrong_argument});
+    try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, wrong_call));
+}
+
+test "typed equation annotations are rejected instead of discarded" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    try std.testing.expectError(
+        error.UnsupportedFunctionAnnotations,
+        elaborateSource(allocator, &store, "identity x -> Int = x", null),
+    );
+}
