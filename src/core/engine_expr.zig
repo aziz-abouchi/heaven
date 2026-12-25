@@ -5180,3 +5180,23 @@ test "E-Graph snapshot API requires capability and reports waiting honestly" {
     _ = try engine.eval(snapshot_call);
     try std.testing.expect(!engine.capture_egraph_snapshot);
 }
+
+
+test "runtime stats formatter is bounded and does not mutate the Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const nodes_before = store.nodes.items.len;
+    var buffer: [256]u8 = undefined;
+    const json = try engine.formatRuntimeStats(&buffer);
+    try std.testing.expectEqualStrings(
+        "{\"mem_kb\": 0, \"processes\": 0, \"process_mem\": 0}",
+        json,
+    );
+    try std.testing.expectEqual(nodes_before, store.nodes.items.len);
+}
