@@ -5153,6 +5153,12 @@ test "E-Graph snapshot API requires capability and reports waiting honestly" {
     const cap = try engine.eval(acquire_call);
     try std.testing.expect(engine.capture_egraph_snapshot);
 
+    engine.capture_egraph_snapshot = false;
+    const arm_fn = try store.sym("@egraph_arm");
+    const arm_call = try store.apply(arm_fn, &.{cap});
+    _ = try engine.eval(arm_call);
+    try std.testing.expect(engine.capture_egraph_snapshot);
+
     const snapshot_fn = try store.sym("@egraph_snapshot");
     const snapshot_call = try store.apply(snapshot_fn, &.{cap});
     const snapshot = try engine.eval(snapshot_call);
