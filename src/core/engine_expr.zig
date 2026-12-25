@@ -4175,6 +4175,27 @@ const R1StepMachine = struct {
                 }
                 const name = self.store.interner.resolve(op_node.payload);
 
+                if (std.mem.eql(u8, name, "let")) {
+                    if (children.len != 4) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    const binder = self.store.get(children[1]);
+                    if (binder.tag != .sym or self.current_env == null) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    try self.frames.append(self.allocator, .{
+                        .kind = .binding,
+                        .phase = .binding_value,
+                        .binding_symbol = binder.payload,
+                        .binding_has_body = true,
+                        .args = .{ children[2], children[3], undefined },
+                    });
+                    self.current = children[2];
+                    return self.state;
+                }
+
                 if (std.mem.eql(u8, name, "seq") or std.mem.eql(u8, name, "block")) {
                     // The evaluator's seq/block forms are n-ary and strictly
                     // left-to-right. Empty forms are rejected: evalMagic has
