@@ -1,4 +1,7 @@
-# Actors a la Erlang + green threads -- plan (2026-10-20)
+# Actors à la Erlang + green threads — plan historique (2026-10-20)
+
+> **Statut : dépassé par l'implémentation et l'audit du 2026-12-25.** Ce plan précède les processus `Engine.Process`, les modules `src/runtime/actor/`, les prototypes OTP et le scheduler actuels. Ses listes « ce qui manque » ne décrivent plus l'état courant. Lire d'abord [l'audit d'exécution](./_runtime_execution_audit.md), puis consulter ce fichier uniquement pour l'historique des intentions.
+
 
 ## Etat actuel
 
