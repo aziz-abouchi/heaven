@@ -36,6 +36,45 @@ pub const SnapshotId = struct {
     }
 };
 
+/// Stable local fingerprint of a derivation within a particular premise snapshot.
+/// This is deterministic but non-cryptographic: it is not proof or authenticity.
+pub const DerivationId = struct {
+    low: u64,
+    high: u64,
+
+    pub fn eql(a: DerivationId, b: DerivationId) bool {
+        return a.low == b.low and a.high == b.high;
+    }
+
+    /// Identifies a rule application by its versioned rule ID and ordered premises.
+    /// Snapshot identity is included so identical indices from different stores
+    /// cannot accidentally denote the same derivation context.
+    pub fn fromPremises(rule_id: []const u8, premises: []const PremiseRef) DerivationId {
+        var low = std.hash.Wyhash.init(0x4445_5249_5645_0001);
+        var high = std.hash.Wyhash.init(0x4445_5249_5645_0002);
+        hashDerivationU64(&low, &high, 1); // Derivation digest schema version.
+        hashDerivationU64(&low, &high, rule_id.len);
+        low.update(rule_id);
+        high.update(rule_id);
+        hashDerivationU64(&low, &high, premises.len);
+        for (premises) |premise| {
+            hashDerivationU64(&low, &high, premise.snapshot_id.low);
+            hashDerivationU64(&low, &high, premise.snapshot_id.high);
+            hashDerivationU64(&low, &high, @intCast(premise.assertion_index));
+        }
+        return .{ .low = low.final(), .high = high.final() };
+    }
+};
+
+fn hashDerivationU64(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: u64) void {
+    var bytes: [8]u8 = undefined;
+    for (0..8) |index| {
+        bytes[index] = @truncate(value >> @intCast(index * 8));
+    }
+    low.update(&bytes);
+    high.update(&bytes);
+}
+
 /// Identifies one premise in an immutable, content-addressed Store snapshot.
 /// Snapshot IDs use a deterministic non-cryptographic digest; they are not
 /// authenticity tokens and must not be used against adversarial collisions.
