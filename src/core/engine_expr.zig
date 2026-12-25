@@ -3991,24 +3991,27 @@ const R1StepMachine = struct {
                 return self.state;
             }
 
-            const combined = switch (frame.kind) {
-                .binary => try evalBinary(
-                    self.store,
-                    frame.values[0],
-                    frame.values[1],
-                    frame.op,
-                ),
-                .comparison => try evalCmp(
-                    self.store,
-                    frame.values[0],
-                    frame.values[1],
-                    frame.cmp_op,
-                ),
-                .conditional => unreachable,
-            } catch |err| {
-                self.failure = err;
-                self.state = .failed;
-                return self.state;
+            const combined = blk: {
+                const evaluated = switch (frame.kind) {
+                    .binary => evalBinary(
+                        self.store,
+                        frame.values[0],
+                        frame.values[1],
+                        frame.op,
+                    ),
+                    .comparison => evalCmp(
+                        self.store,
+                        frame.values[0],
+                        frame.values[1],
+                        frame.cmp_op,
+                    ),
+                    .conditional => unreachable,
+                };
+                break :blk evaluated catch |err| {
+                    self.failure = err;
+                    self.state = .failed;
+                    return self.state;
+                };
             };
             _ = self.frames.pop();
             self.result = combined;
