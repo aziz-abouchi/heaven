@@ -128,12 +128,12 @@ test "Core bridge rejects invalid node, literal, symbol and span indices" {
     defer pool.deinit();
 
     var remaining = MAX_BRIDGE_NODES;
-    try testing.expectError(error.InvalidExprId, exprToTermBounded(&store, pool, 99, 0, &remaining));
+    try testing.expectError(error.InvalidExprId, exprToTermBounded(&store, pool, std.math.maxInt(u32), 0, &remaining));
 
     const bad_lit = try store.addNode(.{
         .tag = .lit,
         .payload = 0,
-        .aux = 99,
+        .aux = std.math.maxInt(u32),
         .span_a = Span.EMPTY,
         .span_b = Span.EMPTY,
     });
@@ -142,7 +142,7 @@ test "Core bridge rejects invalid node, literal, symbol and span indices" {
 
     const bad_sym = try store.addNode(.{
         .tag = .sym,
-        .payload = 99,
+        .payload = std.math.maxInt(u32),
         .aux = 0,
         .span_a = Span.EMPTY,
         .span_b = Span.EMPTY,
@@ -154,7 +154,7 @@ test "Core bridge rejects invalid node, literal, symbol and span indices" {
         .tag = .apply,
         .payload = 0,
         .aux = 0,
-        .span_a = .{ .start = 99, .len = 1 },
+        .span_a = .{ .start = std.math.maxInt(u32), .len = 1 },
         .span_b = Span.EMPTY,
     });
     remaining = MAX_BRIDGE_NODES;
