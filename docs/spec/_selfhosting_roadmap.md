@@ -739,3 +739,8 @@ Le parseur complet Heaven reste un jalon distinct : il n'est pas nécessaire de 
 ### Précondition d'exécution concurrente
 
 Le bootstrap et le runtime préemptif progressent en parallèle, mais le compilateur auto-hébergé ne doit pas introduire un scheduler différent. Les safepoints MIR, les continuations et les contrats de ressources doivent être définis au niveau sémantique commun, puis implémentés par les backends. La migration du runtime ne doit pas bloquer B0/B3 ; la distribution d'acteurs avec état reste postérieure à la stabilité de la reprise locale.
+
+
+### B0.1b — état d'implémentation au 2026-12-25
+
+Le writer de module versionné est maintenant présent dans `src/core/module_dump.zig` et son test est branché à `zig build test`. Il sérialise types, paramètres, constructeurs, métadonnées runtime et clauses ordonnées en réutilisant le dumper Core d'expressions. La lecture/reconstruction et le round-trip restent ouverts ; le CLI `dump-sexpr` ne prétend pas encore dumper les déclarations.
