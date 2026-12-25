@@ -49,7 +49,7 @@ pub const Capability = struct {
 };
 
 const entries = [_]Capability{
-    .{ .id = "agent.propose-intent.v1", .engine = .agent, .operation = .propose_intent, .input = .intention, .output = .intention, .deterministic = .model_dependent, .requires_external_service = true, .scope = "Optional LLM-backed proposal; must never execute directly." },
+    .{ .id = "agent.propose-intent.v1", .engine = .agent, .operation = .propose_intent, .input = .intention, .output = .intention, .deterministic = .model_dependent, .requires_external_service = false, .scope = "May consult an optional external LLM; must never execute directly." },
     .{ .id = "cas.simplify.v1", .engine = .cas, .operation = .simplify, .input = .expression, .output = .expression, .deterministic = .deterministic, .scope = "Existing symbolic simplification pipeline; supported expression subset only." },
     .{ .id = "cas.derive.v1", .engine = .cas, .operation = .derive, .input = .expression, .output = .expression, .deterministic = .deterministic, .scope = "Existing symbolic derivative rules; supported operators and forms only." },
     .{ .id = "cas.integrate.v1", .engine = .cas, .operation = .integrate, .input = .expression, .output = .expression, .deterministic = .deterministic, .scope = "Existing integration implementation; restricted supported forms." },
