@@ -1,6 +1,6 @@
 # Heaven — Statut des fonctionnalités
 
-Dernière mise à jour : 2026-12-24
+Dernière mise à jour : 2026-12-25
 
 Ce document est **genere** depuis `docs/status.json` par
 `scripts/status_gen.py`. Ne pas editer a la main.
@@ -33,7 +33,7 @@ Légende :
 - **2026-10-05** : Stabilisation du pipeline syntax HIR pour les déclarations `data` génériques : Tree-sitter valide `data List<a> = Nil | Cons a (List<a>)`, tests `lower_test.zig` couvrent `Vec<n>` et `List<a>` récursif. Ajout du champ `DataDecl.params` dans l'AST HIR (initialisation du chemin children). Les paramètres génériques restent à propager dans l'elaboration et l'enregistrement runtime.
 - **2026-10-02** : Unification arithmétique v2f complète (AC, succ, mul, identités, symbole `zero`) et testée sur types dépendants (`Vec (n+m)`). Commande REPL `:norm` opérationnelle.
 - **2026-10-01** : Nettoyage massif du pipeline logique (~1500 lignes supprimées : term_bridge, typeo, evalo, legacy/).
-- **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig.
+- **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig.\n- **2026-12-25** : Workbench Hab — le panneau Observatory consomme désormais le snapshot réel `/api/egraph` ; le dashboard Vessel lit `/telemetry` au lieu de compteurs synthétiques ; le panneau Debugger est ramené à une console de logs réels, sans faux pas-à-pas. État et limites détaillés dans `docs/spec/_hab_workbench.md` et le chapitre 25 du livre v2.\n
 
 ## Noyau (Core IR)
 
@@ -507,3 +507,19 @@ Conception documentée dans `docs/spec/_proof_carrying_compilation.md`, le chapi
 | Vérificateur structurel MIR indépendant | 🚧 | Phase PCC-2 dans `docs/ROADMAP.md` | MIR actuel et tests ne constituent pas ce vérificateur |
 | Certificats de transformations | 🚧 | Phases PCC-3/PCC-4 dans `docs/ROADMAP.md` | `TraceStep` reste une trace de provenance, pas une preuve |
 | Validation de traduction QBE/WASM | 🚧 | Phases PCC-5/PCC-6 dans `docs/ROADMAP.md` | Tests différentiels = évidence empirique, pas preuve générale |
+
+## Hab Workbench et observabilité (2026-12-25)
+
+Les niveaux ci-dessous distinguent la logique Heaven testée, les ponts navigateur partiels et les capacités encore non exposées. Voir `docs/spec/_hab_workbench.md` pour les contrats et la trajectoire H0-H6.
+
+| Élément | Statut | Preuve | Limitation |
+|---|---|---|---|
+| Composants MVU Heaven | ⚠️ | `hab/component.hvn`, `hab/app.hvn`, `hab/tests/` | composition/runtime navigateur non intégrés de bout en bout |
+| Renderer HTML catamorphique | ⚠️ | `hab/render/html.hvn`, tests render | pas d'échappement HTML/validation tags garantie ; pas de renderer DOM générique |
+| Runtime navigateur Hab | ⚠️ | `hab/runtime/hab_runtime.js`, WASM counter | montage restreint, pas de rendu générique de tout arbre Hab |
+| IDE navigateur | ⚠️ | `src/vessel/public/ide.html`, `editor-frame.html`, REPL WASM | iframes et ponts JS ; cycle projet/LSP incomplet |
+| E-Graph Observatory | ⚠️ | `/api/egraph`, `egraph_viz.zig`, `process-frame.html` | cardinalités snapshot ; pas encore d'exploration interactive/provenance complète |
+| Store telemetry | ⚠️ | `src/vessel/bridge.zig::serveTelemetry`, `/telemetry` | JSON historique non versionné, dépend du bridge Vessel |
+| Debug console | ⚠️ | `debugger-frame.html`, `heaven-debug` BroadcastChannel | journaux réels seulement ; pas de step, breakpoints, call stack ou variables |
+| Host/process/actor snapshots unifiés | 🚧 | `docs/spec/_hab_workbench.md` H2/H4 | CPU/RSS/allocations/énergie/acteurs non exposés par API Hab unifiée |
+| Debugger interactif MIR | 🚧 | `docs/spec/_r1_eval_machine.md`, `_runtime_execution_audit.md` | machine pas-à-pas partielle, pas intégrée au moteur de debug du Workbench |
