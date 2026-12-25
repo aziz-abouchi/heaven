@@ -3947,8 +3947,10 @@ const R1StepFrame = struct {
     binding_has_body: bool = false,
     parent_env: ?*Env = null,
     child_env: ?*Env = null,
+    /// One owned allocation: child IDs followed by evaluated values.
     tuple_args: ?[]Id = null,
     tuple_values: ?[]Id = null,
+    tuple_storage: ?[]Id = null,
     tuple_index: usize = 0,
 };
 
@@ -3986,8 +3988,7 @@ const R1StepMachine = struct {
         for (self.frames.items) |frame| {
             if (frame.sequence_args) |items| self.allocator.free(items);
             if (frame.child_env) |child| child.unref();
-            if (frame.tuple_args) |items| self.allocator.free(items);
-            if (frame.tuple_values) |items| self.allocator.free(items);
+            if (frame.tuple_storage) |items| self.allocator.free(items);
         }
         self.frames.deinit(self.allocator);
         if (self.root_env) |root| root.unref();
@@ -3997,8 +3998,7 @@ const R1StepMachine = struct {
     fn popFrame(self: *R1StepMachine) void {
         const frame = self.frames.pop().?;
         if (frame.sequence_args) |items| self.allocator.free(items);
-        if (frame.tuple_args) |items| self.allocator.free(items);
-        if (frame.tuple_values) |items| self.allocator.free(items);
+        if (frame.tuple_storage) |items| self.allocator.free(items);
         if (frame.kind == .binding) {
             if (frame.child_env) |child| {
                 self.current_env = frame.parent_env;
@@ -4212,9 +4212,8 @@ const R1StepMachine = struct {
                         self.state = .unsupported;
                         return self.state;
                     }
-                    const tuple_args = try self.allocator.dupe(Id, children[1..]);
-                    if (tuple_args.len == 0) {
-                        self.allocator.free(tuple_args);
+                    const tuple_source = children[1..];
+                    if (tuple_source.len == 0) {
                         const tuple_sym = self.store.sym("tuple") catch {
                             self.failure = error.OutOfMemory;
                             self.state = .failed;
@@ -4227,13 +4226,18 @@ const R1StepMachine = struct {
                         };
                         return self.state;
                     }
-                    errdefer self.allocator.free(tuple_args);
-                    const tuple_values = try self.allocator.alloc(Id, tuple_args.len);
-                    errdefer self.allocator.free(tuple_values);
+                    // A single owned allocation keeps source IDs stable across
+                    // Store.pool growth and reserves the result slots alongside them.
+                    const storage = try self.allocator.alloc(Id, tuple_source.len * 2);
+                    errdefer self.allocator.free(storage);
+                    const tuple_args = storage[0..tuple_source.len];
+                    const tuple_values = storage[tuple_source.len..];
+                    @memcpy(tuple_args, tuple_source);
                     try self.frames.append(self.allocator, .{
                         .kind = .tuple,
                         .tuple_args = tuple_args,
                         .tuple_values = tuple_values,
+                        .tuple_storage = storage,
                     });
                     self.current = tuple_args[0];
                     return self.state;
