@@ -298,6 +298,7 @@ L'import transactionnel dans `KnowledgeStore` est désormais réalisé par `impo
 - `convertInDocument` et `importTurtle` attribuent cette portée aux blank nodes ; `convert` sans contexte continue de les refuser.
 - `Assertion.Provenance` transporte désormais `rule_id` et `premise_ids`. Pour RDFS, ces indices désignent les assertions du snapshot source utilisé par le raisonneur.
 - `Reasoner.close` calcule une fermeture transitive non réflexive et attache à chaque résultat le chemin justificatif choisi par un parcours BFS déterministe, en ordre d'insertion des assertions.
+- Le fragment `rdfs:subClassOf` ignore les triplets mal formés dont le sujet ou l'objet est un littéral ; les classes sont représentées par des ressources RDF.
 - `KnowledgeStore.addOwned` copie profondément le nom de règle et les indices de prémisses. Les résultats temporaires du raisonneur doivent être libérés par `Reasoner.deinitResults`.
 
 **Limites de garantie :** les indices de prémisses ne sont valides que relativement au snapshot source conservé ; ils ne constituent pas une preuve formelle et ne sont pas des identifiants persistants globaux. Le parcours conserve un chemin déterministe par inférence produite, pas toutes les dérivations alternatives. L'import Turtle ne lance toujours pas automatiquement le raisonneur. Le fragment RDFS reste limité à la transitivité de `rdfs:subClassOf`.
