@@ -146,7 +146,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 ### H3 — E-Graph Studio
 - [première vue interactive] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet à l'Observatory.
 - Le panneau rend un graphe biparti réel classes ↔ nœuds membres ; filtre par identifiant/tag/symbole, sélection d'une classe, liste des membres et des preuves de fusion dont les extrémités appartiennent à cette classe.
-- Le rendu est borné à 60 classes et 120 nœuds membres visibles ; il n'invente aucune arête d'opérande absente du snapshot.
+- Le rendu est borné à 60 classes et 120 nœuds membres visibles ; le détail d'une classe liste au plus 100 membres et 40 preuves. Il n'invente aucune arête d'opérande absente du snapshot.
 - Restent à faire : relations d'opérandes, noms des règles et provenance formelle, révisions/temps, comparaison temporelle et interaction complète avec l'extracteur.
 - Critère : le graphe affiché correspond à une révision réelle, avec gestion des snapshots obsolètes.
 
