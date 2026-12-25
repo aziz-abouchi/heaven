@@ -39,6 +39,6 @@ On importe sans as X, tout unprefixed. Voir _runtime_gaps.md.
 
 ## Limites
 
-- Pas de vrai acteur mailbox (component_actor_spawn partiel)
-- Pas de composition de lens (fst-in-lambda bug)
-- Pas de render/view (MVU sans le V)
+- Le mailbox runtime et la supervision ne sont pas encore reliés à tous les composants Hab ; `component_actor_spawn` reste partiel.
+- La composition des optiques reste limitée par des gaps du runtime.
+- Le renderer pur existe dans `hab/render/html.hvn`, mais l'application complète n'intègre pas encore le rendu DOM générique : le V existe comme bibliothèque, pas comme pipeline navigateur achevé.
