@@ -20,6 +20,8 @@
 //! pas de memoire, appels externes ignores, 1000 blocs maximum).
 
 const std = @import("std");
+const data_stack_mod = @import("data_stack");
+const DataStack = data_stack_mod.DataStack;
 const mir_types = @import("types.zig");
 pub const cost_model = @import("cost_model.zig");
 const mir_mod = @import("../mir.zig");
@@ -84,13 +86,17 @@ pub const Options = struct {
     max_frame_bytes: usize = 2 * 1024 * 1024 * 1024,
     /// Environnement persistant du langage, consulte uniquement au load.
     env: ?*const expr_mod.Env = null,
+    /// Taille maximale de la region de donnees de cette execution.
+    max_data_bytes: usize = 16 * 1024 * 1024,
     /// Compteurs de cout (R0, cf. cost_model.zig). `null` : aucune mesure, aucun surcout.
     cost: ?*cost_model.CostStats = null,
 };
 
 pub const Machine = struct {
     gpa: std.mem.Allocator,
-    arena: std.heap.ArenaAllocator,
+    /// Region de donnees a bump-pointer, reservee une fois hors du heap general.
+    data_storage: []u8,
+    data_stack: DataStack,
     root: *MirFunction,
     env: ?*const expr_mod.Env,
     globals: std.AutoHashMap(u32, i64),
@@ -108,9 +114,12 @@ pub const Machine = struct {
     cost: ?*cost_model.CostStats = null,
 
     pub fn init(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) !Machine {
+        if (opts.max_data_bytes == 0) return error.OutOfMemory;
+        const data_storage = try std.heap.page_allocator.alloc(u8, opts.max_data_bytes);
         var m = Machine{
             .gpa = gpa,
-            .arena = std.heap.ArenaAllocator.init(gpa),
+            .data_storage = data_storage,
+            .data_stack = DataStack.init(data_storage),
             .root = root,
             .env = opts.env,
             .globals = std.AutoHashMap(u32, i64).init(gpa),
@@ -124,10 +133,14 @@ pub const Machine = struct {
         // heaven_argv : tableau de char*, comme le $main genere.
         if (root.store) |st| {
             if (st.interner.lookup("heaven_argv")) |sym| {
-                const a = m.arena.allocator();
-                const arr = try a.alloc(usize, opts.argv.len + 1);
+                const arr_len = std.math.add(usize, opts.argv.len, 1) catch return error.OutOfMemory;
+                const arr_bytes_len = std.math.mul(usize, arr_len, @sizeOf(usize)) catch return error.OutOfMemory;
+                const arr_mem = try m.dataAlloc(arr_bytes_len, @alignOf(usize));
+                const arr_ptr: [*]usize = @ptrCast(@alignCast(arr_mem.ptr));
+                const arr = arr_ptr[0..arr_len];
                 for (opts.argv, 0..) |s, i| {
-                    const buf = try a.alloc(u8, s.len + 1);
+                    const buf_len = std.math.add(usize, s.len, 1) catch return error.OutOfMemory;
+                    const buf = try m.dataAlloc(buf_len, 1);
                     @memcpy(buf[0..s.len], s);
                     buf[s.len] = 0;
                     arr[i] = @intFromPtr(buf.ptr);
@@ -147,7 +160,19 @@ pub const Machine = struct {
         for (self.chunks.items) |c| self.gpa.free(c);
         self.chunks.deinit(self.gpa);
         self.str_addr.deinit();
-        self.arena.deinit();
+        std.heap.page_allocator.free(self.data_storage);
+    }
+
+    fn dataAlloc(self: *Machine, size: usize, alignment: usize) RunError![]u8 {
+        return self.data_stack.alloc(size, alignment) catch return error.OutOfMemory;
+    }
+
+    pub fn dataMemoryUsed(self: *const Machine) usize {
+        return self.data_stack.used();
+    }
+
+    pub fn dataMemoryPeak(self: *const Machine) usize {
+        return self.data_stack.peakUsed();
     }
 
     /// Résout un global seulement lorsqu'il est effectivement lu.
@@ -173,7 +198,8 @@ pub const Machine = struct {
                 if (str_sym >= st.interner.list.items.len)
                     return error.UnsupportedGlobalValue;
                 const source = st.interner.resolve(str_sym);
-                const buf = try self.arena.allocator().alloc(u8, source.len + 1);
+                const buf_len = std.math.add(usize, source.len, 1) catch return error.OutOfMemory;
+                const buf = try self.dataAlloc(buf_len, 1);
                 @memcpy(buf[0..source.len], source);
                 buf[source.len] = 0;
                 break :blk @bitCast(@as(u64, @intFromPtr(buf.ptr)));
@@ -311,7 +337,8 @@ pub const Machine = struct {
         if (self.str_addr.get(sym)) |a| return a;
         if (sym >= self.root.str_pool.items.len) return error.UndefinedVariable;
         const s = self.root.str_pool.items[sym];
-        const buf = try self.arena.allocator().alloc(u8, s.len + 1);
+        const buf_len = std.math.add(usize, s.len, 1) catch return error.OutOfMemory;
+        const buf = try self.dataAlloc(buf_len, 1);
         @memcpy(buf[0..s.len], s);
         buf[s.len] = 0;
         const a = @intFromPtr(buf.ptr);
@@ -332,8 +359,9 @@ pub const Machine = struct {
 
     fn newCString(self: *Machine, parts: []const []const u8) !i64 {
         var total: usize = 0;
-        for (parts) |p| total += p.len;
-        const buf = try self.arena.allocator().alloc(u8, total + 1);
+        for (parts) |p| total = std.math.add(usize, total, p.len) catch return error.OutOfMemory;
+        const buf_len = std.math.add(usize, total, 1) catch return error.OutOfMemory;
+        const buf = try self.dataAlloc(buf_len, 1);
         var o: usize = 0;
         for (parts) |p| {
             @memcpy(buf[o .. o + p.len], p);
@@ -399,7 +427,7 @@ pub const Machine = struct {
             if (a.len != 1) return error.BadArity;
             if (a[0] < 0) return error.BadPointer;
             const n: usize = @intCast(a[0]);
-            const buf = try self.arena.allocator().alloc(u8, @max(n, 1));
+            const buf = try self.dataAlloc(@max(n, 1), 16);
             return @bitCast(@as(u64, @intFromPtr(buf.ptr)));
         }
         if (eql(u8, name, "__raw_free")) {
@@ -484,7 +512,7 @@ pub const Machine = struct {
                     .load => |l| r[l.dest] = try self.loadGlobal(l.sym),
                     .store => |s| try self.globals.put(s.sym, r[s.src]),
                     .alloc => |al| {
-                        const buf = try self.arena.allocator().alignedAlloc(u8, .@"16", @max(@as(usize, al.size), 1));
+                        const buf = try self.dataAlloc(@max(@as(usize, al.size), 1), 16);
                         @memset(buf, 0);
                         r[al.dest] = @bitCast(@as(u64, @intFromPtr(buf.ptr)));
                     },
@@ -959,4 +987,51 @@ test "interp — load global depuis Env : booleen" {
         @as(i64, 0),
         try runRoot(allocator, &root_false, .{ .env = env }),
     );
+}
+
+
+
+test "MIR guest allocation uses the bounded data stack" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+    const block = try root.newBlock();
+    const ptr_reg = root.newReg();
+    const result_reg = root.newReg();
+    try root.blocks.items[block].instrs.append(allocator, .{
+        .alloc = .{ .dest = ptr_reg, .size = 64 },
+    });
+    try root.blocks.items[block].instrs.append(allocator, .{
+        .const_int = .{ .dest = result_reg, .value = 7 },
+    });
+    root.blocks.items[block].terminator = .{ .ret = result_reg };
+
+    var machine = try Machine.init(allocator, &root, .{ .max_data_bytes = 128 });
+    defer machine.deinit();
+    try std.testing.expectEqual(@as(i64, 7), try machine.run());
+    try std.testing.expectEqual(@as(usize, 64), machine.dataMemoryUsed());
+    try std.testing.expectEqual(@as(usize, 64), machine.dataMemoryPeak());
+}
+
+test "MIR guest allocation fails explicitly when its data stack is exhausted" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+    const block = try root.newBlock();
+    const ptr_reg = root.newReg();
+    try root.blocks.items[block].instrs.append(allocator, .{
+        .alloc = .{ .dest = ptr_reg, .size = 129 },
+    });
+    root.blocks.items[block].terminator = .{ .ret = ptr_reg };
+
+    var machine = try Machine.init(allocator, &root, .{ .max_data_bytes = 128 });
+    defer machine.deinit();
+    try std.testing.expectError(error.OutOfMemory, machine.run());
+    try std.testing.expectEqual(@as(usize, 0), machine.dataMemoryUsed());
 }
