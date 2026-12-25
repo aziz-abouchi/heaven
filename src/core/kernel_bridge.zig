@@ -83,7 +83,9 @@ fn opToRef(pool: *TermPool, op: []const u8) ?u32 {
 
 fn intToPeano(pool: *TermPool, v: i64, remaining: *u32) anyerror!u32 {
     if (v < 0) return error.UnsupportedLit;
-    if (v > MAX_BRIDGE_NODES) return error.BridgeFuelExceeded;
+    if (v > @as(i64, MAX_BRIDGE_NODES)) return error.BridgeFuelExceeded;
+    if (remaining.* == 0) return error.BridgeFuelExceeded;
+    remaining.* -= 1;
     var term = try pool.mkZero();
     var i: i64 = 0;
     while (i < v) : (i += 1) {
