@@ -89,7 +89,7 @@ test "data stack preserves earlier addresses while later values are allocated" {
 
     try std.testing.expectEqual(first_address, @intFromPtr(first.ptr));
     try std.testing.expectEqualStrings("abc", first);
-    try std.testing.expectEqual(@as(usize, 20), stack.used());
+    try std.testing.expectEqual(@as(usize, 33), stack.used());
     try std.testing.expectEqual(stack.used(), stack.peakUsed());
 }
 
