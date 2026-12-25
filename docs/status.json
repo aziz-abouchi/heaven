@@ -1245,7 +1245,7 @@
           "name": "E-Graph Observatory",
           "tier": "partiel",
           "proof": "`SimplifyEngine` → `@egraph_arm`/`@egraph_snapshot` → exports WASM `getEGraphSnapshotPtr/Len` → `BroadcastChannel('heaven-egraph')` → `process-frame.html`; graphe biparti classes↔nœuds, filtre, sélection et preuves de fusion",
-          "limit": "vue bornée à 60 classes/120 nœuds ; pas d'arêtes d'opérandes ni noms/provenance formelle des règles ; snapshot terminé seulement ; buffer temporaire non borné ; Store append-only"
+          "limit": "vue bornée à 60 classes/120 nœuds, détail à 100 membres/40 preuves ; pas d'arêtes d'opérandes ni noms/provenance formelle des règles ; snapshot terminé seulement ; buffer temporaire non borné ; Store append-only"
         },
         {
           "name": "Store telemetry",
