@@ -701,10 +701,15 @@ pub fn main() !void {
         .allocator = allocator,
     };
 
-    var http_heaven = try heaven_expr.Heaven.init(allocator);
-    defer {
-        http_heaven.deinit();
-    }
+    // Batch/CI REPL sessions must not start a background HTTP listener:
+    // EOF closes the REPL, but a blocking accept would otherwise keep main
+    // alive while joining the HTTP thread.
+    const http_disabled = platform.getenv("HEAVEN_NO_HTTP") != null;
+    var http_heaven: ?heaven_expr.Heaven = if (http_disabled)
+        null
+    else
+        try heaven_expr.Heaven.init(allocator);
+    defer if (http_heaven) |*hv| hv.deinit();
 
     // Threads : tous les handles restent possédés par main.
     var http_thread: ?platform.Thread = null;
@@ -733,16 +738,18 @@ pub fn main() !void {
 
     // La suite HTTP est exécutée par le runtime Heaven pur. Le bridge
     // Vessel Zig n'est plus lancé depuis le chemin applicatif principal.
-    http_thread = try platform.Thread.spawn(.{}, struct {
-        fn wrapper(
-            hv: *heaven_expr.Heaven,
-            p: u16,
-        ) void {
-            hv.runHttpServer(p) catch |err| {
-                platform.debug.print("[HTTP] Native Heaven server failed: {s}\n", .{@errorName(err)});
-            };
-        }
-    }.wrapper, .{ http_heaven, port });
+    if (http_heaven) |*hv| {
+        http_thread = try platform.Thread.spawn(.{}, struct {
+            fn wrapper(
+                server: *heaven_expr.Heaven,
+                p: u16,
+            ) void {
+                server.runHttpServer(p) catch |err| {
+                    platform.debug.print("[HTTP] Native Heaven server failed: {s}\n", .{@errorName(err)});
+                };
+            }
+        }.wrapper, .{ hv, port });
+    }
 
     var last_processed_id: matrix_lib.BobId = 0;
 
