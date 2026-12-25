@@ -488,3 +488,58 @@ attendre leur étape. Pour chacune : les options, la recommandation et ce qu'ell
   sécurité qu'une fois `cap_acquire` réel.
 - Preuve **non bornée** (N hôtes) des invariants : on annonce une vérification
   bornée (§10.3), pas plus.
+
+
+## 13. Audit du transport Swarm existant — 2026-12-25
+
+L'audit du chemin réseau actuel révèle une limite plus fondamentale que la simple absence de migration d'acteurs : les messages Swarm ne possèdent pas encore de représentation filaire canonique.
+
+Constats dans `src/runtime/swarm/runtime.zig`, `src/scut/network.zig` et `src/scut/swarm/protocol_swarm.zig` :
+
+- `broadcastTask` transmet `std.mem.asBytes(&task)` ; le récepteur reconstruit le struct avec `std.mem.bytesToValue`.
+- La détection des tâches/résultats utilise la taille native de `@sizeOf(SwarmTask)` / `@sizeOf(SwarmResult)` et le champ `magic`.
+- Les structs contiennent des entiers natifs, un `f32`, des tableaux fixes et potentiellement du padding. Le transport dépend donc de l'ABI, de l'endianness et du layout Zig ; le checksum du paquet ne transforme pas ce layout en format portable.
+- `SwarmTask.init` et `SwarmResult.init` tronquent silencieusement les expressions/résultats au-delà de 256 octets.
+- Le canal `MatrixSync` sert aussi à transporter ces objets, sans enveloppe de message Swarm versionnée et distincte du delta Matrix.
+
+**Conséquence :** le Swarm actuel est un prototype distribué sur environnements compatibles, pas un protocole réseau stable inter-versions ou inter-architectures. Il ne doit pas servir de base à la migration d'acteurs ou à la distribution de continuations.
+
+### Gate D0 — Codec filaire canonique avant extension du Swarm
+
+Avant d'ajouter claims, ACK, placement ou migration, remplacer la représentation mémoire par un codec explicite :
+
+1. Magic + version + kind + longueur totale, encodés en ordre d'octets fixé.
+2. Entiers de largeur définie et ordre little-endian (ou big-endian, mais unique et documenté).
+3. Champs à longueur variable avec bornes vérifiées ; aucun tronquage silencieux.
+4. Validation des enums, longueurs, versions, flags et octets surnuméraires.
+5. Rejet transactionnel des paquets invalides avant mutation des files ou registres.
+6. Tests golden bytes, round-trip, troncature à chaque frontière, longueur excessive, enum invalide, version inconnue et compatibilité inter-version.
+7. Enveloppe réseau distincte de `MatrixSync`, avec déduplication et identité de message explicites.
+
+Ce codec reste limité aux tâches Swarm sans état. Il ne constitue pas un protocole de processus/acteur. La distribution d'acteurs exige en plus PID avec génération, epochs/fencing, clôture sérialisable, capabilities, ordre de mailbox, reprise et supervision distante, après validation du runtime local.
+
+**Ordre de dépendance retenu :** codec Swarm → garanties de livraison/claims pour tâches pures → continuation locale reprenable → acteur local unifié → protocole de migration d'acteur. La décision de placement reste une fonction pure et testable indépendamment du transport.
+
+
+## 14. Audit du câblage d'exécution Swarm — 2026-12-25
+
+L'audit du graphe d'appels révèle que le prototype n'est pas encore un service distribué actif de bout en bout :
+
+- `src/runtime/shell/init.zig` construit un `SwarmRuntime` et le transmet aux commandes shell ; `broadcastTask` est donc accessible depuis les commandes.
+- `broadcastTask` ajoute la tâche à `pending_tasks` et tente une diffusion réseau.
+- `swarmWorkerLoop` existe dans `src/main.zig`, mais l'audit du fichier ne trouve aucun site qui démarre ce worker. `tryResolve` n'a pas d'autre appelant de runtime identifié.
+- `global_inbox` et `global_results` restent des pointeurs optionnels initialisés à `null` ; aucun site d'affectation n'a été trouvé. Le handler réseau abandonne donc les tâches/résultats reçus lorsque ces pointeurs sont nuls.
+- Le worker, s'il était démarré, lirait des listes partagées avec le thread réseau sans verrou ou contrat SPSC visible. Il ne faut pas simplement activer ce thread avant d'avoir défini la propriété et la synchronisation des files.
+
+**Conclusion :** l'initialisation du runtime dans le shell et la diffusion sortante existent, mais le chemin réception → exécution distante → retour résultat n'est pas câblé. Aucune exécution distribuée fonctionnelle ne doit être revendiquée à ce stade. Le codec D0 ne résout que la portabilité des messages, pas le cycle de vie du service ni la concurrence des files.
+
+### Gate D1 — Service Swarm explicite
+
+1. Remplacer les pointeurs globaux optionnels par un service possédé par le runtime shell, avec démarrage/arrêt explicites.
+2. Définir les files d'entrée/sortie et leur modèle de synchronisation (SPSC/MPSC ou mutex), puis attribuer chaque file à un propriétaire unique.
+3. Démarrer et joindre les workers depuis ce service ; ne pas lancer de thread détaché.
+4. Acheminer les messages réseau décodés vers la file d'entrée et les résultats vers la file de sortie.
+5. Ajouter un test loopback local, puis un test d'intégration à deux processus : publication, réception, résolution, réponse, corrélation et timeout.
+6. Ajouter déduplication et idempotence avant les retries. Les claims/leases ne viennent qu'après cette boucle minimale.
+
+Le service doit être utilisable sans scheduler distribué : un worker local peut traiter une tâche pure, mais l'ordonnanceur et les acteurs ne doivent pas partager des files non synchronisées.
