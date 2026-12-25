@@ -1058,6 +1058,17 @@ c'est un palliatif de terminaison en attendant le branchement réel
 de `captureCont` (3a-3b), seul moyen de reprendre une tâche
 exactement où elle s'est arrêtée.
 
+### Mise à jour du contrat courant (2026-12-24)
+
+Le palliatif décrit ci-dessus a depuis été affiné. Une suspension
+sans `yield_task` ni continuation reprenable annule maintenant la
+tâche en `.cancelled` ; elle n'est pas réinscrite en `.ready`.
+L'état `.preempted` est réservé à une future continuation exacte.
+Un `yield` explicite reste le seul chemin coopératif qui sauvegarde
+un nouvel état et réinscrit la tâche. Voir le contrat actuel dans
+la décision scheduler mise à jour plus haut et dans
+`docs/spec/_preemptive_continuations_qtt.md`.
+
 **Test** : `test_preemptive.hvn` 12/12 ✓ (T1-T6) ; `test_scheduler.hvn`
 3/3 ✓. La préemption fine reste un chantier, mais le livelock et le
 freeze système sont éliminés.
