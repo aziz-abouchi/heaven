@@ -1497,6 +1497,21 @@ inline fn markArgDone(engine: *Engine, i: usize) void {
     }
 }
 
+const ScheduleBudget = struct {
+    per_task: u64,
+    max_dispatches: u64,
+};
+
+/// Validates the signed source value and computes the scheduler's bounded
+/// dispatch guard without allowing integer conversion or multiplication wrap.
+fn makeScheduleBudget(raw_budget: i64) EvalError!ScheduleBudget {
+    if (raw_budget < 0) return error.TypeError;
+    const per_task: u64 = @intCast(raw_budget);
+    const max_dispatches = std.math.mul(u64, per_task, 10) catch
+        return error.TypeError;
+    return .{ .per_task = per_task, .max_dispatches = max_dispatches };
+}
+
 fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []const Id, depth: u32) EvalError!Id {
     // Buffer stack-local : zéro allocation pour args ≤ 8 (limite patterns).
     // Les appels récursifs à evaluate() peuvent realloc pool.items,
@@ -1875,14 +1890,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
     // (schedule budget) -> execute toutes les taches .ready (round-robin)
     if (std.mem.eql(u8, op, "schedule")) {
-        const budget: u64 = if (args_snap.len >= 1) blk: {
+        const schedule_budget: ScheduleBudget = if (args_snap.len >= 1) blk: {
             const bv = try evaluate(store, env, engine, args_snap[0], depth + 1);
             const bn = store.get(bv);
             if (bn.tag != .lit) return error.TypeError;
             const bl = store.lits.items[bn.aux];
             if (bl != .int) return error.TypeError;
-            break :blk @intCast(bl.int);
-        } else 10_000;
+            break :blk try makeScheduleBudget(bl.int);
+        } else try makeScheduleBudget(10_000);
+        const budget = schedule_budget.per_task;
 
         // HEAVEN:FIX_C3_LIVELOCK (A)
         // budget 0 -> aucun progres possible, retour vide.
@@ -1891,29 +1907,32 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // Une tache .preempted n'est runnable que si elle possede
         // une continuation reprenable. Le runtime actuel n'en fournit
         // pas encore : ne jamais la redemarrer depuis body_fn ici.
-        // Deadline : eviter hang si une task loop infiniment.
-        // budget = budget total (pas par task). Chaque iteration
-        // consomme 1 du budget total.
-        var total_iter: u64 = budget * 10;  // 10x budget per-task
+        // Budget per-task ; le garde borne le nombre total de dispatches
+        // du scheduler à 10 fois cette valeur, sans overflow.
+        var total_iter = schedule_budget.max_dispatches;
         while (true) {
             if (total_iter == 0) break;
             total_iter -= 1;
-            const task = engine.scheduler.next() orelse break;
-            task.state = .running;
-            const body_fn_id: Id = @intCast(task.body_fn orelse {
-                task.state = .cancelled;
+            const task_index = engine.scheduler.next() orelse break;
+            const selected_task = engine.scheduler.taskAt(task_index) orelse continue;
+            selected_task.state = .running;
+            const body_fn_id: Id = @intCast(selected_task.body_fn orelse {
+                selected_task.state = .cancelled;
                 continue;
             });
-            const cur_state: Id = @intCast(task.current_state orelse 0);
+            const cur_state: Id = @intCast(selected_task.current_state orelse 0);
 
             const call = store.apply(body_fn_id, &.{cur_state}) catch {
-                task.state = .cancelled;
+                engine.scheduler.taskAt(task_index).?.state = .cancelled;
                 continue;
             };
+            // User code may call add_task and reallocate the scheduler's
+            // task array. Never keep a Task pointer across this evaluation.
             const outcome = engine.evalWithBudget(call, budget) catch {
-                task.state = .cancelled;
+                engine.scheduler.taskAt(task_index).?.state = .cancelled;
                 continue;
             };
+            const task_after = engine.scheduler.taskAt(task_index) orelse continue;
 
             // 3a-3b.5 : discriminer yield vs budget epuise via
             // pending_capture. evalWithBudget a deja converti
@@ -1921,29 +1940,29 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             // pending_capture pour savoir *pourquoi* on a suspendu.
             switch (outcome) {
                 .done => |result| {
-                    task.current_state = @intCast(result);
-                    task.state = .finished;
+                    task_after.current_state = @intCast(result);
+                    task_after.state = .finished;
                 },
                 .suspended => {
                     if (engine.pending_capture) |cap| {
                         if (cap.kind == .yield_task) {
                             releasePendingCapture(engine);
-                            task.current_state = @intCast(cap.new_state);
-                            task.state = .ready;
+                            task_after.current_state = @intCast(cap.new_state);
+                            task_after.state = .ready;
                         } else {
                             // Une capture non-yield n'est pas reprise ici.
                             // Redemarrer body_fn rejouerait potentiellement
                             // des effets deja observes : annuler plutot que
                             // simuler une preemption sans continuation.
                             releasePendingCapture(engine);
-                            task.state = .cancelled;
+                            task_after.state = .cancelled;
                         }
                     } else {
                         // Budget epuise sans continuation reprenable.
                         // .preempted est reserve a la vraie reprise exacte ;
                         // annuler est plus sur que rejouer body_fn au prochain
                         // schedule et dupliquer des effets de bord.
-                        task.state = .cancelled;
+                        task_after.state = .cancelled;
                     }
                 },
             }
@@ -5101,5 +5120,22 @@ test "register - TooManyClauses propagates from addClause" {
         try reg.register("f", &.{}, 0);
     }
     try std.testing.expectError(error.TooManyClauses, reg.register("f", &.{}, 0));
+}
+
+test "schedule budget rejects negative and overflowing values" {
+    try std.testing.expectError(error.TypeError, makeScheduleBudget(-1));
+
+    const zero = try makeScheduleBudget(0);
+    try std.testing.expectEqual(@as(u64, 0), zero.per_task);
+    try std.testing.expectEqual(@as(u64, 0), zero.max_dispatches);
+
+    const normal = try makeScheduleBudget(1_000);
+    try std.testing.expectEqual(@as(u64, 1_000), normal.per_task);
+    try std.testing.expectEqual(@as(u64, 10_000), normal.max_dispatches);
+
+    try std.testing.expectError(
+        error.TypeError,
+        makeScheduleBudget(std.math.maxInt(i64)),
+    );
 }
 

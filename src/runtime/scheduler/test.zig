@@ -25,7 +25,8 @@ test "scheduler — EDF chooses earliest deadline" {
         .state = .ready,
     });
 
-    const next = scheduler.next() orelse return error.ExpectedTask;
+    const next_index = scheduler.next() orelse return error.ExpectedTask;
+    const next = scheduler.taskAt(next_index) orelse return error.ExpectedTask;
     try std.testing.expectEqual(@as(u64, 2), next.id);
 }
 
@@ -47,6 +48,7 @@ test "scheduler — priority chooses highest priority" {
         .state = .ready,
     });
 
-    const next = scheduler.next() orelse return error.ExpectedTask;
+    const next_index = scheduler.next() orelse return error.ExpectedTask;
+    const next = scheduler.taskAt(next_index) orelse return error.ExpectedTask;
     try std.testing.expectEqual(@as(u64, 2), next.id);
 }

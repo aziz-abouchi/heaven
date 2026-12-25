@@ -17,3 +17,27 @@ test "2 taches entrelacees": (let b1 (lambda s -> (if (= s 3) 99 (yield (+ s 1))
         (let t2 (add_task b2 0)
           (let _ (schedule 1000)
             (+ (task_state t1) (task_state t2))))))) == 198
+
+-- Regression: add_task may grow/reallocate the scheduler task array while
+-- another task is running. The scheduler must reacquire the selected entry
+-- after evaluating user code rather than dereferencing a stale pointer.
+spawn_child _ = 42
+spawn_noop _ = 1
+spawn_parent state =
+  (if (= state 0)
+    (let child_id = (add_task spawn_child 0) in (yield child_id))
+    state)
+
+test "task can spawn another task during scheduler dispatch":
+  (let parent = (add_task spawn_parent 0)
+   (let _ = (add_task spawn_noop 0)
+    (let _ = (add_task spawn_noop 0)
+     (let _ = (add_task spawn_noop 0)
+      (let _ = (add_task spawn_noop 0)
+       (let _ = (add_task spawn_noop 0)
+        (let _ = (add_task spawn_noop 0)
+         (let _ = (add_task spawn_noop 0)
+          (let _ = (schedule 1000)
+           (let child = (task_state parent)
+            (task_state child))))))))))) == 42
+
