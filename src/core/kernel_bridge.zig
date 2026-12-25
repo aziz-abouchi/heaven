@@ -8,18 +8,29 @@ const Store = expr.Store;
 const Id = expr.Id;
 const TermPool = kernel.TermPool;
 
+const MAX_BRIDGE_DEPTH: u16 = 512;
+const MAX_BRIDGE_NODES: u32 = 100_000;
+
 /// Traduit une expression Core (6 primitives) en Term kernel Peano.
 /// Périmètre : lit(int) [→ Peano], sym [→ ref par identité internée exacte],
 /// apply binop arithmétique [+ → add (δ-règles), * → mul],
 /// apply générique [curryfié].
 /// bind/lambda/relation : error.UnsupportedExprTag.
 pub fn exprToTerm(store: *const Store, pool: *TermPool, id: Id) anyerror!u32 {
+    var remaining = MAX_BRIDGE_NODES;
+    return exprToTermBounded(store, pool, id, 0, &remaining);
+}
+
+fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, remaining: *u32) anyerror!u32 {
+    if (depth > MAX_BRIDGE_DEPTH) return error.BridgeDepthExceeded;
+    if (remaining.* == 0) return error.BridgeFuelExceeded;
+    remaining.* -= 1;
     const node = store.get(id);
     switch (node.tag) {
         .lit => {
             const lit = store.lits.items[node.aux];
             return switch (lit) {
-                .int => |v| intToPeano(pool, v),
+                .int => |v| intToPeano(pool, v, remaining),
                 else => error.UnsupportedLit,
             };
         },
@@ -42,16 +53,16 @@ pub fn exprToTerm(store: *const Store, pool: *TermPool, id: Id) anyerror!u32 {
                 if (func_node.tag == .sym) {
                     const op = store.interner.resolve(func_node.payload);
                     if (opToRef(pool, op)) |ref| {
-                        const l = try exprToTerm(store, pool, args_slice[0]);
-                        const r = try exprToTerm(store, pool, args_slice[1]);
+                        const l = try exprToTermBounded(store, pool, args_slice[0], depth + 1, remaining);
+                        const r = try exprToTermBounded(store, pool, args_slice[1], depth + 1, remaining);
                         return pool.mkApp(try pool.mkApp(ref, l), r);
                     }
                 }
             }
             // Curryfication générique
-            var func_term = try exprToTerm(store, pool, node.payload);
+            var func_term = try exprToTermBounded(store, pool, node.payload, depth + 1, remaining);
             for (args_slice) |arg| {
-                const arg_term = try exprToTerm(store, pool, arg);
+                const arg_term = try exprToTermBounded(store, pool, arg, depth + 1, remaining);
                 func_term = try pool.mkApp(func_term, arg_term);
             }
             return func_term;
@@ -70,11 +81,14 @@ fn opToRef(pool: *TermPool, op: []const u8) ?u32 {
     return pool.mkRef(name) catch null; // OOM → null
 }
 
-fn intToPeano(pool: *TermPool, v: i64) anyerror!u32 {
+fn intToPeano(pool: *TermPool, v: i64, remaining: *u32) anyerror!u32 {
     if (v < 0) return error.UnsupportedLit;
+    if (v > MAX_BRIDGE_NODES) return error.BridgeFuelExceeded;
     var term = try pool.mkZero();
     var i: i64 = 0;
     while (i < v) : (i += 1) {
+        if (remaining.* == 0) return error.BridgeFuelExceeded;
+        remaining.* -= 1;
         term = try pool.mkSucc(term);
     }
     return term;
@@ -82,6 +96,29 @@ fn intToPeano(pool: *TermPool, v: i64) anyerror!u32 {
 
 // ═══ Test : le pont en isolation ═══
 const testing = std.testing;
+
+test "Core bridge rejects excessive recursion depth" {
+    var store = Store.init(testing.allocator);
+    defer store.deinit();
+    const zero = try store.int(0);
+    var pool = try TermPool.init(testing.allocator);
+    defer pool.deinit();
+    var remaining = MAX_BRIDGE_NODES;
+    try testing.expectError(
+        error.BridgeDepthExceeded,
+        exprToTermBounded(&store, pool, zero, MAX_BRIDGE_DEPTH + 1, &remaining),
+    );
+}
+
+test "Core bridge fuel bounds node traversal and Peano literal expansion" {
+    var store = Store.init(testing.allocator);
+    defer store.deinit();
+    const zero = try store.int(0);
+    var pool = try TermPool.init(testing.allocator);
+    defer pool.deinit();
+    var no_fuel: u32 = 0;
+    try testing.expectError(error.BridgeFuelExceeded, exprToTermBounded(&store, pool, zero, 0, &no_fuel));
+}
 
 test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const allocator = testing.allocator;
