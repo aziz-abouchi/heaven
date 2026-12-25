@@ -1,13 +1,26 @@
 # MIR typé — donner un type aux valeurs pour que l'égalité, `cstr` et les génériques soient corrects
 
-**Date** : 2026-12-22
-**Statut** : **décision d'architecture retenue ; implémentation à réaliser.** Le MIR ne doit plus utiliser i64 comme représentation universelle. La conception s'inspire notamment de Lys (lys-lang/lys) pour la séparation entre type logique et représentation native, sans reprendre son couplage direct au backend WebAssembly.
+**Date** : 2026-12-25
+**Statut** : **décision retenue ; M0a livré dans le Core, M0b→M5 à réaliser.** Le MIR ne doit plus utiliser i64 comme représentation universelle. La conception s'inspire notamment de Lys (lys-lang/lys) pour la séparation entre type logique et représentation native, sans reprendre son couplage direct au backend WebAssembly.
 **But** : supprimer la cause commune des problèmes de correction du MIR (valeurs `i64` sans
 nature) sans refonte, par étapes dont chacune est mesurable.
 **Liens** : `_representation_model.md` (audit A0, F7, D1/D2), `_mir_rejections.md`,
 `_memory_layout.md`, `_differential_fuzzing.md`, `_resources_analysis.md`.
 
 Chaque affirmation porte un statut : **lu** (dans le code), **mesuré**, **calculé**, **non mesuré**.
+
+## Progression M0 — état vérifié (2026-12-25)
+
+| Sous-jalon | État | Garantie |
+|---|---|---|
+| M0a — HIR → Core Store | fusionné (PR #48) | signatures, types/quantités de paramètres et retours conservés ; TypeChecker exploite les signatures complètement typées pour vérifier les arguments |
+| M0b — Core → MIR | à faire | le MIR ne transporte pas encore la table de signatures |
+| M0c — vérification d'usage QTT | à faire | quantités 0/1/ω stockées mais non enforcees |
+| M0d — corps et retours | à faire | conformité générale des corps/retours non garantie |
+| M1 — table des types MIR | à faire | aucun type logique par registre |
+| M2 — vérificateur MIR typé | à faire | validation structurelle actuelle seulement, pas de typage SSA |
+
+
 
 ## Décision d'architecture : MIR typé, non centré sur i64
 
