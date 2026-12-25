@@ -226,5 +226,9 @@ indépendant, pas d'un validateur de preuve ni d'un certificat de compilation.
 
 Les tests ciblés couvrent un bloc valide, cible CFG hors bornes, registre
 hors bornes, double définition et entrée `phi` depuis un non-prédécesseur.
+
+V0 est opt-in : aucun producteur, interprète ou backend ne l'appelle encore
+implicitement. Son adoption dans le pipeline attend la validation du corpus
+réel et l'extension des invariants SSA.
 La validation CI de cette tranche doit être rattachée au SHA exact de la
 branche dédiée.
