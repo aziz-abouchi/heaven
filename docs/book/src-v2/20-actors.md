@@ -15,11 +15,16 @@ d'autres valeurs. C'est le cœur du fonctionnel. Mais un programme
 réel a besoin de **processus** : des choses qui tournent en
 parallèle, qui s'envoient des messages, qui survivent aux pannes.
 
-Heaven a un modèle simple pour ça : les **acteurs**. Un acteur est
-une tâche avec un identifiant (`Pid`, entier unique), une
-**mailbox** (file FIFO de messages), et un **handler** (fonction qui
-traite un message et met à jour l'état). C'est tout. Pas de locks,
-pas de mémoire partagée, pas de race conditions.
+Heaven possède un **prototype d'acteurs locaux** : un processus de
+l'évaluateur est identifié par un PID local, possède une mailbox FIFO,
+un handler et un état. Des modules Zig séparés fournissent aussi des
+briques `Actor`, `Mailbox` et `ActorRegistry`, mais leur convergence
+avec `Engine.Process` reste à faire.
+
+Ce chapitre présente le modèle et les primitives disponibles, pas une
+promesse de runtime distribué ou de préemption reprenable. Les messages
+Core sont encore liés au Store local ; le scheduler ne sait pas encore
+reprendre une computation arbitraire après épuisement du budget.
 
 ## 1. Pourquoi des acteurs
 
@@ -28,11 +33,10 @@ WhatsApp, Discord, RabbitMQ l'utilisent. L'idée : **isolation par
 défaut**. Un acteur ne partage **rien** avec un autre. Il communique
 uniquement par messages.
 
-Conséquences :
-- **Pas de race conditions** : personne ne lit la même mémoire.
-- **Distribution gratuite** : même API en local et en réseau (le
-  `Pid` encode l'adresse, ch22 MPST).
-- **Tolérance aux pannes** : superviseurs qui redémarrent (ch20 OTP).
+Conséquences visées par le modèle, sous réserve de leur implémentation :
+- **Isolation** : l'état mutable d'un acteur ne doit pas être partagé ; les références Core locales restent néanmoins liées au Store propriétaire.
+- **Distribution** : l'API pourra être localité-agnostique lorsque PID, messages sérialisables, capabilities et transport seront intégrés. Ce n'est pas encore gratuit ni acquis.
+- **Tolérance aux pannes** : les abstractions de supervision OTP existent en partie ; leur intégration à un cycle de vie d'acteur et à un scheduler reprenable reste à valider.
 
 C'est le modèle de BEAM (Erlang VM) depuis 40 ans. WhatsApp : 900 M
 d'utilisateurs, 50 ingénieurs. Le modèle fait ses preuves.
