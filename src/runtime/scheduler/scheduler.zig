@@ -46,19 +46,26 @@ pub const Scheduler = struct {
         const items = self.tasks.items;
         if (items.len == 0) return null;
 
-        const start = self.cursor % items.len;
+        // FIFO and the not-yet-implemented energy policy use stable
+        // insertion order. Priority and EDF rotate equal-ranked candidates.
+        const rotates_ties = self.policy == .priority or self.policy == .edf;
+        const start = if (rotates_ties) self.cursor % items.len else 0;
         var best_index: ?usize = null;
 
-        // Scan circularly so ties preserve policy rank while rotating
-        // their order. This prevents the first equal-priority task from
-        // monopolizing the scheduler after each explicit yield.
         var index = start;
         for (0..items.len) |_| {
-            const task = &items[index];
+            const scanned_index = index;
+            // Advance on every iteration, including non-ready entries.
+            // Keeping this before the readiness check prevents a blocked or
+            // preempted task at the cursor from stalling the whole scheduler.
+            index += 1;
+            if (index == items.len) index = 0;
+
+            const task = &items[scanned_index];
             if (task.state != .ready) continue;
 
             if (best_index == null) {
-                best_index = index;
+                best_index = scanned_index;
                 continue;
             }
 
@@ -67,22 +74,19 @@ pub const Scheduler = struct {
                 .edf => {
                     const best_deadline = best.deadline_ns orelse std.math.maxInt(u64);
                     const task_deadline = task.deadline_ns orelse std.math.maxInt(u64);
-                    if (task_deadline < best_deadline) best_index = index;
+                    if (task_deadline < best_deadline) best_index = scanned_index;
                 },
                 .priority => {
-                    if (task.priority < best.priority) best_index = index;
+                    if (task.priority < best.priority) best_index = scanned_index;
                 },
                 .fifo, .energy_aware => {},
             }
-
-            // Increment with an explicit wrap instead of (start + offset)
-            // so a large task array cannot overflow usize during the scan.
-            index += 1;
-            if (index == items.len) index = 0;
         }
 
         const selected = best_index orelse return null;
-        self.cursor = (selected + 1) % items.len;
+        if (rotates_ties) {
+            self.cursor = if (selected + 1 == items.len) 0 else selected + 1;
+        }
         return selected;
     }
 
