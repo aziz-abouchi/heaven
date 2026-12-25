@@ -189,8 +189,7 @@ toutes le même niveau de maturité :
   des anciens snapshots pour le moment.
 - **Process model WASM** : le REPL publie `Engine.formatRuntimeStats` via les exports WASM statiques à l'abonnement et
   après chaque commande, sans ajouter de nœud au Store. L'Observatory affiche le nombre d'`Engine.Process`
-  et une estimation de la capacité des mailboxes/traces/liens ; ce n'est ni
-  un RSS réel ni une mesure CPU, et ce n'est pas rafraîchi sur le heartbeat.
+  et une estimation de la capacité des mailboxes/traces/liens et les compteurs/capacités du Core Store ; les octets de buffers sont exacts mais excluent les HashMap et métadonnées d'allocateur. Ce n'est ni un RSS réel ni une mesure CPU, et ce n'est pas rafraîchi sur le heartbeat.
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
