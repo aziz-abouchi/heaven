@@ -99,8 +99,9 @@ Les chemins de preuve doivent rester séparés :
 **Décision de sécurité logique du 2026-12-24 :** tant que le terme de preuve
 n'est pas construit à partir du théorème source et lié à son type exact,
 verifyByInduction ne peut pas attribuer kernel_certified. Le chemin est
-désormais inerte et fermé par défaut : il remet le statut à proposed, ne
-modifie pas l'environnement d'évaluation et ne retourne aucune réussite.
+désormais inerte et fermé par défaut : il réinitialise un ancien statut
+opérationnel vers proposed tout en préservant les états axiomatiques/trusted,
+ne modifie pas l'environnement d'évaluation et ne retourne aucune réussite.
 La réactivation exige un test positif, un test négatif et une liaison
 explicite source -> terme -> type vérifié.
 
