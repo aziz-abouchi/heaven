@@ -10,7 +10,7 @@ c'est la spec de domaine qui fait foi.
 # Runtime Heaven — conception
 
 **Date** : 2026-09-30
-**Statut** : spécification carte. Aucune implémentation.
+**Statut** : carte historique. L'état réel et les décisions de convergence sont désormais consignés dans [`_runtime_execution_audit.md`](./_runtime_execution_audit.md). Les passages de cette carte décrivent parfois une cible non implémentée et ne doivent pas être lus comme une preuve de fonctionnement.
 **But** : articuler les specs de domaine (`_concurrency.md`,
 `_effects.md`, `_continuations.md`, `_platform.md`) en une vue
 d'exécution unifiée. Fixer les invariants que `_metrics.md` devra
