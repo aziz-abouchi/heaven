@@ -498,6 +498,10 @@ test "wat — every MIR allocation goes through the checked region allocator" {
     try std.testing.expect(has(out, "(memory.grow (local.get $pages))"));
     try std.testing.expect(has(out, "(call $__bump (i64.const 70000))"));
     try std.testing.expect(has(out, "(call $__bump (i64.const 0))"));
+    try std.testing.expect(has(out, "(if (i64.lt_s (local.get $need) (i64.const 0)) (then (unreachable)))"));
+    try std.testing.expect(has(out, "(if (i64.lt_u (local.get $end) (local.get $aligned)) (then (unreachable)))"));
+    try std.testing.expect(has(out, "(if (i64.gt_u (local.get $end) (i64.const 4294967295)) (then (unreachable)))"));
+    try std.testing.expect(has(out, "(if (i32.lt_s (local.get $memory_status) (i32.const 0)) (then (unreachable)))"));
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, out, "(global.set $region_top"));
     try std.testing.expect(!has(out, "(global.set $region_top (i32.add"));
 
