@@ -906,6 +906,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "pattern", .module = pattern_mod },
             .{ .name = "egraph", .module = egraph_mod },
             .{ .name = "egraph_rewriter", .module = egraph_rewriter_mod },
+            .{ .name = "egraph_viz", .module = egraph_viz_mod },
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "types", .module = types_mod },
             .{ .name = "rules", .module = rules_mod },
