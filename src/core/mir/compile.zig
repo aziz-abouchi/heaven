@@ -903,6 +903,7 @@ pub fn compileLambda(self: *MirFunction, store: *Store, lambda_id: Reg) !FnDef {
         .fn_mir = fn_mir,
         .param_names = try params.toOwnedSlice(self.allocator),
         .param_regs = try param_regs.toOwnedSlice(self.allocator),
+        .signature = store.functionSignature(lambda_id),
     };
 }
 
