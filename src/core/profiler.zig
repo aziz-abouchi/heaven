@@ -8,8 +8,9 @@ const std = @import("std");
 const platform = @import("platform");
 
 pub const ResourceMetrics = struct {
-    /// Joules consommés pendant le scope. Absent si le compteur
-    /// énergétique n'est pas disponible ou si sa lecture échoue.
+    /// Variation du compteur du domaine matériel (par ex. package RAPL),
+    /// pas une attribution énergétique au seul processus. Absent si le
+    /// compteur n'est pas disponible ou si sa lecture échoue.
     energy_joules: ?f64 = null,
 
     /// Pic RSS du processus, en octets. La plateforme fournit déjà
@@ -48,12 +49,25 @@ pub const Profiler = struct {
     start_time: i128 = 0,
     start_energy_uj: ?u64 = null,
     start_usage: ?@TypeOf(platform.profiler.getResourceUsage()) = null,
+    temperature_zone: ?u8 = null,
 
+    /// Démarre un profil sans choisir arbitrairement un capteur thermique.
     pub fn start() Profiler {
+        return startWithOptions(null);
+    }
+
+    /// Démarre un profil en demandant explicitement une zone thermique.
+    /// L'identité des zones dépend de l'OS et de la machine.
+    pub fn startWithTemperatureZone(zone: u8) Profiler {
+        return startWithOptions(zone);
+    }
+
+    fn startWithOptions(zone: ?u8) Profiler {
         return .{
             .start_time = platform.time.nanoTimestamp(),
             .start_energy_uj = readEnergyUj(),
             .start_usage = platform.profiler.getResourceUsage(),
+            .temperature_zone = zone,
         };
     }
 
@@ -98,7 +112,10 @@ pub const Profiler = struct {
             else
                 null,
             .energy_joules = energy_joules,
-            .temperature_millicelsius = readTempMc(0),
+            .temperature_millicelsius = if (self.temperature_zone) |zone|
+                readTempMc(zone)
+            else
+                null,
         };
     }
 };
