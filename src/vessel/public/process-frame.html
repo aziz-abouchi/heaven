@@ -103,6 +103,11 @@
 
     try {
       const egraphChannel = new BroadcastChannel('heaven-egraph');
+      const observatoryClientId = 'observatory-' + Math.random().toString(36).slice(2);
+      const announceObservatory = () => egraphChannel.postMessage({
+        type: 'subscribe',
+        client_id: observatoryClientId
+      });
       egraphChannel.onmessage = (event) => {
         const data = event.data;
         if (!data || data.type !== 'snapshot' || !data.snapshot) return;
@@ -115,6 +120,16 @@
           sourceEl.textContent = error.message || String(error);
         }
       };
+      announceObservatory();
+      const subscriptionHeartbeat = window.setInterval(announceObservatory, 3000);
+      window.addEventListener('beforeunload', () => {
+        window.clearInterval(subscriptionHeartbeat);
+        egraphChannel.postMessage({
+          type: 'unsubscribe',
+          client_id: observatoryClientId
+        });
+        egraphChannel.close();
+      });
     } catch (_) {
       sourceEl.textContent = 'BroadcastChannel indisponible ; tentative via API native.';
     }
