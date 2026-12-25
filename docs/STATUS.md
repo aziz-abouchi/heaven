@@ -15,8 +15,8 @@ Légende :
 
 ## Progrès récents
 
-- **2026-12-25 (Hab H4a)** : l'Observatory reçoit `Engine.formatRuntimeStats` via un buffer WASM statique et affiche le nombre d'`Engine.Process` ainsi qu'une estimation de capacité des mailboxes/traces/liens. Rafraîchi à l'abonnement et après commande ; ce n'est pas un RSS ni une mesure CPU.
 - **2026-12-25 (Hab H3)** : l'Observatory rend un graphe biparti réel classes↔nœuds membres ; filtre par identifiant/tag/symbole, sélection de classe et liste des preuves de fusion associées. Rendu borné à 60 classes et 120 nœuds ; les arêtes d'opérandes et la provenance formelle restent absentes.
+- **2026-12-25 (Hab H4a)** : l'Observatory reçoit `Engine.formatRuntimeStats` via un buffer WASM statique et affiche le nombre d'`Engine.Process` ainsi qu'une estimation de capacité des mailboxes/traces/liens. Rafraîchi à l'abonnement et après commande ; ce n'est pas un RSS ni une mesure CPU.
 - **2026-12-25 (Workbench intégré)** : `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et l'Observatory ; le REPL diffuse les snapshots E-Graph vers l'Observatory via BroadcastChannel.
 - **2026-12-25 (E-Graph Observatory)** : `@egraph_snapshot` ne renvoie plus de fixture codée en dur. Le CAS conserve le dernier graphe réellement saturé à la demande de la capability `egraph:snapshot`; snapshot versionné, nœuds limités aux classes réelles, plafond 2 MiB.
 - **Limite E-Graph** : le seuil de 2 MiB borne le snapshot retenu, pas encore la mémoire temporaire du sérialiseur ; un export streaming/préflight borné reste nécessaire.
