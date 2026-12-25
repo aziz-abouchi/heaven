@@ -124,9 +124,9 @@
         const data = event.data;
         if (!data || !data.client_id) return;
         if (data.type === 'subscribe') {
-          const wasEmpty = egraphSubscribers.size === 0;
+          const isNewSubscriber = !egraphSubscribers.has(data.client_id);
           egraphSubscribers.add(data.client_id);
-          if (wasEmpty && wasm) {
+          if (isNewSubscriber && wasm) {
             armEGraphCapture();
             publishEGraphSnapshot();
           }
