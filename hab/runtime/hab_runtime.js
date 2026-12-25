@@ -124,7 +124,7 @@ window.hab = (function () {
       const name = line.slice(0, eq).trim();
       const value = line.slice(eq + 3).trim();
       const r = defineH(name, value);
-      if (/^error\\b/i.test(r.trim())) { fail++; console.error('[hab] def FAILED:', line.slice(0,60), '→', r); }
+      if (/^error\b/i.test(r.trim())) { fail++; console.error('[hab] def FAILED:', line.slice(0,60), '→', r); }
       else { ok++; preludeInstalled.add(line); }
     }
     console.log('[hab] prelude:', ok, 'defs ok,', fail, 'failed');
