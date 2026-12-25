@@ -33,7 +33,7 @@ Légende :
 - **2026-10-05** : Stabilisation du pipeline syntax HIR pour les déclarations `data` génériques : Tree-sitter valide `data List<a> = Nil | Cons a (List<a>)`, tests `lower_test.zig` couvrent `Vec<n>` et `List<a>` récursif. Ajout du champ `DataDecl.params` dans l'AST HIR (initialisation du chemin children). Les paramètres génériques restent à propager dans l'elaboration et l'enregistrement runtime.
 - **2026-10-02** : Unification arithmétique v2f complète (AC, succ, mul, identités, symbole `zero`) et testée sur types dépendants (`Vec (n+m)`). Commande REPL `:norm` opérationnelle.
 - **2026-10-01** : Nettoyage massif du pipeline logique (~1500 lignes supprimées : term_bridge, typeo, evalo, legacy/).
-- **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig.\n- **2026-12-25** : Workbench Hab — le panneau Observatory consomme désormais le snapshot réel `/api/egraph` ; le dashboard Vessel lit `/telemetry` au lieu de compteurs synthétiques ; le panneau Debugger est ramené à une console de logs réels, sans faux pas-à-pas. État et limites détaillés dans `docs/spec/_hab_workbench.md` et le chapitre 25 du livre v2.\n
+- **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig.\n- **2026-12-25** : Workbench Hab — le panneau Observatory consomme désormais le snapshot réel `/api/egraph` ; le dashboard Vessel lit `/telemetry` au lieu de compteurs synthétiques ; le panneau Debugger est ramené à une console de logs réels, sans faux pas-à-pas. État et limites détaillés dans `docs/spec/_hab_workbench.md` et le chapitre 25 du livre v2.\n- **2026-12-25 (Hab H1a)** : le runtime navigateur construit maintenant récursivement le sous-ensemble d'arbres Hab pris en charge, sans `innerHTML`, avec allowlist de tags et nœuds texte. Les tests Heaven couvrent le parcours des enfants ; attributs et événements déclaratifs restent à faire.\n
 
 ## Noyau (Core IR)
 
@@ -514,9 +514,9 @@ Les niveaux ci-dessous distinguent la logique Heaven testée, les ponts navigate
 
 | Élément | Statut | Preuve | Limitation |
 |---|---|---|---|
-| Composants MVU Heaven | ⚠️ | `hab/component.hvn`, `hab/app.hvn`, `hab/tests/` | composition/runtime navigateur non intégrés de bout en bout |
+| Composants MVU Heaven | ⚠️ | `hab/component.hvn`, `hab/app.hvn`, `hab/tests/` | runtime navigateur en intégration partielle ; événementiel et attributs de vue incomplets |
 | Renderer HTML catamorphique | ⚠️ | `hab/render/html.hvn`, tests render | pas d'échappement HTML/validation tags garantie ; pas de renderer DOM générique |
-| Runtime navigateur Hab | ⚠️ | `hab/runtime/hab_runtime.js`, WASM counter | montage restreint, pas de rendu générique de tout arbre Hab |
+| Runtime navigateur Hab | ⚠️ | `hab/runtime/hab_runtime.js`, parcours récursif, allowlist DOM, `createTextNode` | sous-ensemble de tags seulement ; attributs/propriétés/événements déclaratifs absents, clic `inc` câblé pour le compteur |
 | IDE navigateur | ⚠️ | `src/vessel/public/ide.html`, `editor-frame.html`, REPL WASM | iframes et ponts JS ; cycle projet/LSP incomplet |
 | E-Graph Observatory | ⚠️ | `/api/egraph`, `egraph_viz.zig`, `process-frame.html` | cardinalités snapshot ; pas encore d'exploration interactive/provenance complète |
 | Store telemetry | ⚠️ | `src/vessel/bridge.zig::serveTelemetry`, `/telemetry` | JSON historique non versionné, dépend du bridge Vessel |
