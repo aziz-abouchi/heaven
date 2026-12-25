@@ -202,6 +202,8 @@ for path in ("tests/proofs/false_theorems.sh", "tests/proofs/mcp_soundness.sh"):
     read(path)
     if f"bash {path}" not in ci:
         errors.append(f"CI does not execute {path}")
+if "bash tests/trust_check.sh" not in ci:
+    errors.append("CI does not execute its own trust-base consistency guard")
 
 for phrase in ("G1.", "G2.", "G3.", "G4.", "kernel_certified", "TCB"):
     if phrase not in trust:
