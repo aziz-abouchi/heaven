@@ -89,7 +89,7 @@ Les gains sont des **bornes hautes calculées** sur les mesures ci-dessus. Aucun
 
 | # | Piste | Gain maximal | Touche le MIR ? | Risque | Expérience qui la valide |
 |---|---|---|---|---|---|
-| **C1** | Allocation native par arène *bump* sans en-tête, à la place de `malloc` | `cons` 32 → 16 o (−50 %), nœud 48 → 32 o (−33 %), moins de temps d'allocation. Les programmes natifs ne libèrent déjà jamais (F2) : rien n'est perdu. | **non** (émission de `alloc` dans `mir_qbe.zig`) | faible | remplacer `call $malloc` par un pointeur d'arène ; rejouer `list_ints` et `tree_adt` : attendu 16,0 et 32,0 o |
+| **C1** | Allocation native par région *bump* bornée, sans en-tête | `cons` 32 → 16 o ; nœud 48 → 32 o (gains de layout calculés, benchmark à refaire) | **implémenté** dans `mir_qbe.zig` | moyen | valider les programmes allouant, mesurer RSS/temps, vérifier le dépassement 16 MiB et comparer interpreter/QBE/WASM |
 | **C2** | Tableau de bits en bibliothèque Heaven (`band`, `shl`, `shr` existent dans le MIR) | drapeaux 1 o → 0,125 o (×8 de plus), soit 5 M drapeaux en 0,6 Mo | **non** | faible | `core/std/bitset.hvn`, même crible ; comparer au crible octet |
 | **C3** | Fusion comparaison + branchement dans le backend QBE | 4 à 5 instructions de moins par condition (F6) ; pas de gain mémoire | non | faible | mesurer `fib 32` natif avant / après |
 | **C4** | TCO à travers plusieurs jointures `phi` (F3) | supprime le plantage des fonctions à clauses sur 1 M éléments | non | moyen | `list_ints` version à clauses à 1 M |
