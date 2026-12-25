@@ -80,6 +80,8 @@ pub const Store = struct {
         deinitNode(allocator, value.triple.object);
         if (value.provenance.source_id) |source| allocator.free(source);
         if (value.provenance.revision) |revision| allocator.free(revision);
+        if (value.provenance.rule_id) |rule| allocator.free(rule);
+        if (value.provenance.premise_ids.len > 0) allocator.free(value.provenance.premise_ids);
     }
 
     /// Deep-copy an assertion and its provenance into this Store.
@@ -101,6 +103,17 @@ pub const Store = struct {
             try self.allocator.dupe(u8, revision)
         else
             null;
+        errdefer if (owned.provenance.revision) |revision| self.allocator.free(revision);
+        owned.provenance.rule_id = if (value.provenance.rule_id) |rule|
+            try self.allocator.dupe(u8, rule)
+        else
+            null;
+        errdefer if (owned.provenance.rule_id) |rule| self.allocator.free(rule);
+        owned.provenance.premise_ids = if (value.provenance.premise_ids.len > 0)
+            try self.allocator.dupe(usize, value.provenance.premise_ids)
+        else
+            &.{};
+        errdefer if (owned.provenance.premise_ids.len > 0) self.allocator.free(owned.provenance.premise_ids);
         try self.assertions.append(self.allocator, owned);
         return self.assertions.items.len - 1;
     }
