@@ -30,6 +30,7 @@ Règles de travail :
 |---|---|---|---|---|---|---|
 | **AST** (`Store`, `expr.zig`) | `Lit.int` : nœud 28 o + `Lit` 16 o = **44 o**, non internés (lu) | `Lit.boolean` ou tag `true`/`false` (lu) | `Lit.str` = symbole interné (lu) | nœud `apply` du `Store` | nœud `apply` du `Store` | nœud `lambda` |
 | **HIR** (`syntax/ast.zig`) | — | — | — | — | `DataDecl`/`DataConstructor` | `FunctionDecl` avec `FunctionParam.ty` et `quantity` (lu) |
+| **Core Store** (`expr.zig`) | types logiques en Id | — | — | — | — | `FunctionSignature` conserve types, quantités et retour ; TypeChecker exploite les signatures complètement typées (PR de propagation en validation) |
 | **MIR** (`mir/types.zig`) | `Reg` = `u32` indexant un `i64` (lu) | `i64` valant 0/1, produit par `cmp_lt`/`cmp_eq` (lu) | `i64` = adresse d'octets NUL-terminés, `const_str` (lu) | `alloc 16`, champs aux offsets 0 et 8, **sans tag** (lu) | `alloc 8·(n+1)`, tag à l'offset 0 (lu) | `fn_ref` = indice dans `ftab` ; fermeture = `[fidx, arity, ncaps, caps…]` (lu, `DESIGN_CLOSURES_THUNKS.md`) |
 | **QBE** (`backend/mir_qbe.zig`) | `l` (64 bits) partout (lu) | `csltl`/`ceql` donnent un `w`, puis `extsw` vers `l`, puis `jnz` (lu) | adresse `l`, `$str_N` en données ; `strlen` à chaque `string_length` (lu) | `call $malloc(l 16)` (lu) | `call $malloc(l 8·(n+1))`, `loadl`/`storel` (lu) | `$__ftab` de `l` ; `call` indirect (lu) |
 | **WASM** (`backend/mir_wat.zig`) | `i64` ; paramètres et résultats `i64` (lu) | `i64` 0/1 | adresse **32 bits** dans un `i64` (`i32.wrap_i64`) (lu) | allocateur *bump* 8 o, sans en-tête, jamais libéré (lu) | idem | table de fonctions |
@@ -44,10 +45,13 @@ Le MIR n'a **aucune opération flottante** : `Lit.float` est rejeté par `compil
 
 ## 2. Où le type logique est perdu
 
-Le HIR (`syntax/ast.zig`) **garde** le type des paramètres (`FunctionParam.ty`), leur quantité
-QTT (`quantity`) et le type de retour des équations. Le moteur (`engine_expr.zig`,
-`FunctionClause`) ne conserve que `ret_type`. Les types de paramètres sont donc parsés puis jetés
-avant le MIR. C'est la source naturelle d'une classe de représentation (§5).
+Le HIR (`syntax/ast.zig`) conserve le type des paramètres (`FunctionParam.ty`), leur quantité
+QTT (`quantity`) et le type de retour. La tranche M0a les conserve désormais aussi dans
+`expr.Store.FunctionSignature` ; le TypeChecker peut inférer un Π et vérifier les arguments
+lorsque tous les types sont présents. Les quantités sont stockées mais pas encore vérifiées.
+Le moteur historique (`engine_expr.FunctionClause`) ne reçoit pas encore cette signature, et le
+MIR ne la transporte pas encore. La frontière Core → moteur/MIR reste donc le prochain passage
+à traiter, sans confondre conservation des métadonnées et enforcement QTT.
 
 ## 3. Mesures (build ReleaseFast, Xeon 2,1 GHz, 2 cœurs ; `bench/representation/results.md`)
 
