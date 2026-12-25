@@ -12,6 +12,7 @@ pub const Store = struct {
     }
 
     pub fn deinit(self: *Store) void {
+        for (self.assertions.items) |*item| deinitOwned(item, self.allocator);
         self.assertions.deinit(self.allocator);
     }
 
@@ -20,6 +21,72 @@ pub const Store = struct {
         value: assertion.Assertion,
     ) !usize {
         try self.assertions.append(self.allocator, value);
+        return self.assertions.items.len - 1;
+    }
+
+    fn cloneNode(allocator: std.mem.Allocator, node: assertion.triple.Node) !assertion.triple.Node {
+        return switch (node) {
+            .resource => |resource| .{ .resource = switch (resource) {
+                .uri => |uri| .{ .uri = try allocator.dupe(u8, uri) },
+                .blank => |id| .{ .blank = id },
+            } },
+            .literal => |literal| blk: {
+                const lexical = try allocator.dupe(u8, literal.lexical);
+                errdefer allocator.free(lexical);
+                const datatype = if (literal.datatype) |value| try allocator.dupe(u8, value) else null;
+                errdefer if (datatype) |value| allocator.free(value);
+                const language = if (literal.language) |value| try allocator.dupe(u8, value) else null;
+                break :blk .{ .literal = .{
+                    .lexical = lexical,
+                    .datatype = datatype,
+                    .language = language,
+                } };
+            },
+        };
+    }
+
+    fn deinitNode(allocator: std.mem.Allocator, node: assertion.triple.Node) void {
+        switch (node) {
+            .resource => |resource| switch (resource) {
+                .uri => |uri| allocator.free(uri),
+                .blank => {},
+            },
+            .literal => |literal| {
+                allocator.free(literal.lexical);
+                if (literal.datatype) |value| allocator.free(value);
+                if (literal.language) |value| allocator.free(value);
+            },
+        }
+    }
+
+    fn deinitOwned(value: *assertion.Assertion, allocator: std.mem.Allocator) void {
+        deinitNode(allocator, value.triple.subject);
+        deinitNode(allocator, value.triple.predicate);
+        deinitNode(allocator, value.triple.object);
+        if (value.provenance.source_id) |source| allocator.free(source);
+        if (value.provenance.revision) |revision| allocator.free(revision);
+    }
+
+    /// Deep-copy an assertion and its provenance into this Store.
+    /// The caller may release every source buffer immediately after success.
+    pub fn addOwned(self: *Store, value: assertion.Assertion) !usize {
+        var owned = value;
+        owned.triple.subject = try cloneNode(self.allocator, value.triple.subject);
+        errdefer deinitNode(self.allocator, owned.triple.subject);
+        owned.triple.predicate = try cloneNode(self.allocator, value.triple.predicate);
+        errdefer deinitNode(self.allocator, owned.triple.predicate);
+        owned.triple.object = try cloneNode(self.allocator, value.triple.object);
+        errdefer deinitNode(self.allocator, owned.triple.object);
+        owned.provenance.source_id = if (value.provenance.source_id) |source|
+            try self.allocator.dupe(u8, source)
+        else
+            null;
+        errdefer if (owned.provenance.source_id) |source| self.allocator.free(source);
+        owned.provenance.revision = if (value.provenance.revision) |revision|
+            try self.allocator.dupe(u8, revision)
+        else
+            null;
+        try self.assertions.append(self.allocator, owned);
         return self.assertions.items.len - 1;
     }
 
@@ -120,4 +187,37 @@ test "get returns assertion by insertion index" {
     const found = store.get(index) orelse return error.TestExpectedEqual;
     try std.testing.expect(found.triple.eql(value.triple));
     try std.testing.expectEqual(assertion.Status.asserted, found.status);
+}
+
+test "addOwned copies triple and provenance buffers" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const source_uri = try allocator.dupe(u8, "https://example.test/alice");
+    const source_predicate = try allocator.dupe(u8, "https://example.test/name");
+    const source_lexical = try allocator.dupe(u8, "Alice");
+    const source_id = try allocator.dupe(u8, "dataset-7");
+    const revision = try allocator.dupe(u8, "rev-3");
+    const input = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = source_uri } },
+            .predicate = .{ .resource = .{ .uri = source_predicate } },
+            .object = .{ .literal = .{ .lexical = source_lexical, .datatype = "http://www.w3.org/2001/XMLSchema#string" } },
+        },
+        .status = .imported,
+        .provenance = .{ .source = .rdf, .source_id = source_id, .revision = revision },
+    };
+    _ = try store.addOwned(input);
+    allocator.free(source_uri);
+    allocator.free(source_predicate);
+    allocator.free(source_lexical);
+    allocator.free(source_id);
+    allocator.free(revision);
+
+    const stored = store.get(0) orelse return error.TestExpectedEqual;
+    try std.testing.expectEqual(assertion.Status.imported, stored.status);
+    try std.testing.expectEqualStrings("Alice", stored.triple.object.literal.lexical);
+    try std.testing.expectEqualStrings("dataset-7", stored.provenance.source_id.?);
+    try std.testing.expectEqualStrings("rev-3", stored.provenance.revision.?);
 }
