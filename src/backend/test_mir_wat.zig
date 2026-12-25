@@ -481,7 +481,11 @@ test "wat — every MIR allocation goes through the checked region allocator" {
     const entry = try mf.newBlock();
     const ptr = mf.newReg();
     try mf.blocks.items[entry].instrs.append(alloc, .{
-        .alloc = .{ .dest = ptr, .size = 16 },
+        .alloc = .{ .dest = ptr, .size = 70000 },
+    });
+    const empty = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .alloc = .{ .dest = empty, .size = 0 },
     });
     mf.blocks.items[entry].terminator = .{ .ret = ptr };
 
@@ -492,7 +496,9 @@ test "wat — every MIR allocation goes through the checked region allocator" {
     try std.testing.expect(has(out, "(func $__bump (param $need i64) (result i32)"));
     try std.testing.expect(has(out, "(i64.mul (i64.extend_i32_u (memory.size)) (i64.const 65536))"));
     try std.testing.expect(has(out, "(memory.grow (local.get $pages))"));
-    try std.testing.expect(has(out, "(call $__bump (i64.const 16))"));
+    try std.testing.expect(has(out, "(call $__bump (i64.const 70000))"));
+    try std.testing.expect(has(out, "(call $__bump (i64.const 0))"));
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, out, "(global.set $region_top"));
     try std.testing.expect(!has(out, "$heap_ptr"));
     try std.testing.expect(!has(out, "(global.set $region_top (i32.add"));
 
