@@ -271,7 +271,7 @@ pub const SimplifyEngine = struct {
             const snapshot_json = if (json.len <= 2 * 1024 * 1024)
                 json
             else
-                "{\\"schema_version\\":1,\\"status\\":\\"too_large\\",\\"classes\\":[],\\"nodes\\":[],\\"merges\\":[]}";
+                "{\"schema_version\":1,\"status\":\"too_large\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
             const snapshot_sym = try self.store.interner.intern(snapshot_json);
             self.engine.last_egraph_snapshot = try self.store.lit(.{ .str = snapshot_sym });
         }
