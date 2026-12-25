@@ -2307,11 +2307,13 @@ test "add(n, zero) is proved by nat_ind without a reduction shortcut" {
     for (pool.inner().axioms.items, 0..) |axiom, index| {
         checkIsType(pool, &debug_ctx, axiom.type_idx) catch |err| {
             std.debug.print("[ADD-ZERO-DEBUG] axiom {} failed: {s}\n", .{ index, @errorName(err) });
+            try std.testing.expect(false);
             return;
         };
     }
     check(pool, &debug_ctx, proof, theorem_type) catch |err| {
         std.debug.print("[ADD-ZERO-DEBUG] proof check failed: {s}\n", .{@errorName(err)});
+        try std.testing.expect(false);
         return;
     };
     try std.testing.expect(try verify(pool, proof, theorem_type));
