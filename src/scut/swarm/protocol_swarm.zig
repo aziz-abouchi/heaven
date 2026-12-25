@@ -305,7 +305,7 @@ test "Swarm result codec round trips and rejects invalid confidence" {
     try std.testing.expectEqualSlices(u8, result.getResult(), decoded.getResult());
 
     var invalid = result;
-    invalid.confidence = std.math.inf(f32);
+    invalid.confidence = @bitCast(@as(u32, 0x7f800000));
     try std.testing.expectError(error.InvalidValue, encodeResult(allocator, &invalid));
 }
 
