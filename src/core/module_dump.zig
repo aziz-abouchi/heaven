@@ -22,9 +22,9 @@ fn quoted(w: anytype, s: []const u8) !void {
     for (s) |c| switch (c) {
         '"' => try w.writeAll("\\\""),
         '\\' => try w.writeAll("\\\\"),
-        '\\n' => try w.writeAll("\\n"),
-        '\\r' => try w.writeAll("\\r"),
-        '\\t' => try w.writeAll("\\t"),
+        '\n' => try w.writeAll("\\n"),
+        '\r' => try w.writeAll("\\r"),
+        '\t' => try w.writeAll("\\t"),
         0...8, 11, 12, 14...0x1f, 0x7f => try w.print("\\x{x:0>2}", .{c}),
         else => try w.writeByte(c),
     };
