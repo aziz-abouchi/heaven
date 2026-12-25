@@ -4208,6 +4208,10 @@ const R1StepMachine = struct {
                 const name = self.store.interner.resolve(op_node.payload);
 
                 if (std.mem.eql(u8, name, "tuple")) {
+                    if (children.len == 0) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
                     const tuple_args = try self.allocator.dupe(Id, children[1..]);
                     if (tuple_args.len == 0) {
                         self.allocator.free(tuple_args);
