@@ -15,7 +15,7 @@ const MAX_BRIDGE_NODES: u32 = 100_000;
 
 fn getNodeChecked(store: *const Store, id: Id) anyerror!Node {
     if (@as(usize, id) >= store.nodes.items.len) return error.InvalidExprId;
-    return store.nodes.items[id];
+    return store.nodes.items[@as(usize, id)];
 }
 
 fn getSymbolChecked(store: *const Store, id: u32) anyerror![]const u8 {
@@ -49,7 +49,7 @@ fn exprToTermBounded(store: *const Store, pool: *TermPool, id: Id, depth: u16, r
     switch (node.tag) {
         .lit => {
             if (@as(usize, node.aux) >= store.lits.items.len) return error.InvalidLiteralId;
-            const lit = store.lits.items[node.aux];
+            const lit = store.lits.items[@as(usize, node.aux)];
             return switch (lit) {
                 .int => |v| intToPeano(pool, v, remaining),
                 else => error.UnsupportedLit,
