@@ -118,10 +118,12 @@ Les méthodes disponibles n'offrent pas toutes les mêmes garanties :
 - **`simplify`** applique une chaîne de réécritures et de simplifications.
   Si les deux côtés deviennent structurellement identiques, le résultat
   est également classé comme équivalence canonique.
-- **`induction`** est expérimental. Son implémentation actuelle ne
-  relie pas correctement le certificat construit au théorème soumis.
-  Elle ne doit donc pas être considérée comme une preuve générale
-  certifiée.
+- **`induction`** reste non certifiant. La route monolithique
+  `verifyByInduction` est désactivée après détection d'un terme fixe
+  indépendant du but. La tactique composable peut créer base/step, mais
+  `ProofSession.finish` ne fait que marquer `.solved` ; ce n'est pas une
+  preuve kernel. Les 11 échantillons WASM sont un test borné, pas une
+  induction mathématique.
 
 Les statuts internes distinguent notamment
 `canonically_equivalent`, `solved` et `kernel_certified`.
