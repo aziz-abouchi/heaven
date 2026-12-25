@@ -3911,9 +3911,10 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 const R1StepState = enum { running, completed, unsupported, failed };
 
 const R1StepFrame = struct {
-    kind: enum { binary, conditional },
+    kind: enum { binary, comparison, conditional },
     phase: enum { arguments, condition, branch } = .arguments,
     op: BinOp = .add,
+    cmp_op: CmpOp = .eq,
     // Binary frames use args[0..2]; conditional frames use
     // args[0] as condition and args[1..3] as branches.
     args: [3]Id = undefined,
@@ -3990,12 +3991,21 @@ const R1StepMachine = struct {
                 return self.state;
             }
 
-            const combined = evalBinary(
-                self.store,
-                frame.values[0],
-                frame.values[1],
-                frame.op,
-            ) catch |err| {
+            const combined = switch (frame.kind) {
+                .binary => try evalBinary(
+                    self.store,
+                    frame.values[0],
+                    frame.values[1],
+                    frame.op,
+                ),
+                .comparison => try evalCmp(
+                    self.store,
+                    frame.values[0],
+                    frame.values[1],
+                    frame.cmp_op,
+                ),
+                .conditional => unreachable,
+            } catch |err| {
                 self.failure = err;
                 self.state = .failed;
                 return self.state;
@@ -4039,7 +4049,7 @@ const R1StepMachine = struct {
                     self.state = .unsupported;
                     return self.state;
                 }
-                const op: BinOp = if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "add"))
+                const op: ?BinOp = if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "add"))
                     .add
                 else if (std.mem.eql(u8, name, "-") or std.mem.eql(u8, name, "sub"))
                     .sub
@@ -4047,16 +4057,40 @@ const R1StepMachine = struct {
                     .mul
                 else if (std.mem.eql(u8, name, "/") or std.mem.eql(u8, name, "div"))
                     .div
-                else {
-                    self.state = .unsupported;
-                    return self.state;
-                };
+                else
+                    null;
 
-                try self.frames.append(self.allocator, .{
-                    .kind = .binary,
-                    .op = op,
-                    .args = .{ children[1], children[2], undefined },
-                });
+                if (op) |binary_op| {
+                    try self.frames.append(self.allocator, .{
+                        .kind = .binary,
+                        .op = binary_op,
+                        .args = .{ children[1], children[2], undefined },
+                    });
+                } else {
+                    const cmp_op: ?CmpOp = if (std.mem.eql(u8, name, "=") or std.mem.eql(u8, name, "eq"))
+                        .eq
+                    else if (std.mem.eql(u8, name, "!=") or std.mem.eql(u8, name, "neq"))
+                        .neq
+                    else if (std.mem.eql(u8, name, "<") or std.mem.eql(u8, name, "lt"))
+                        .lt
+                    else if (std.mem.eql(u8, name, ">") or std.mem.eql(u8, name, "gt"))
+                        .gt
+                    else if (std.mem.eql(u8, name, "<=") or std.mem.eql(u8, name, "le"))
+                        .le
+                    else if (std.mem.eql(u8, name, ">=") or std.mem.eql(u8, name, "ge"))
+                        .ge
+                    else
+                        null;
+                    const comparison = cmp_op orelse {
+                        self.state = .unsupported;
+                        return self.state;
+                    };
+                    try self.frames.append(self.allocator, .{
+                        .kind = .comparison,
+                        .cmp_op = comparison,
+                        .args = .{ children[1], children[2], undefined },
+                    });
+                }
                 self.current = children[1];
                 return self.state;
             },
@@ -4158,6 +4192,41 @@ test "R1 step machine evaluates only the selected conditional branch" {
     const result_node = store.get(result_id);
     try std.testing.expectEqual(.lit, result_node.tag);
     try std.testing.expectEqual(@as(i64, 3), store.lits.items[result_node.aux].int);
+}
+
+test "R1 comparison frames can drive a conditional without evaluating the other branch" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const seven = try store.int(7);
+    const less = try store.sym("<");
+    const if_sym = try store.sym("if");
+    const spawn = try store.sym("@spawn");
+
+    const comparison_args = [_]Id{ one, two };
+    const condition = try store.apply(less, &comparison_args);
+    const unselected_args = [_]Id{ one, two };
+    const unselected = try store.apply(spawn, &unselected_args);
+    const if_args = [_]Id{ condition, seven, unselected };
+    const root = try store.apply(if_sym, &if_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 7), store.lits.items[result_node.aux].int);
 }
 
 test "arithmetic step machine agrees with the reference evaluator" {
