@@ -5,7 +5,7 @@
 //! must still validate arguments and preserve the engine's own semantics.
 
 const std = @import("std");
-const artifact = @import("artifact.zig");
+const artifact = @import("artifact");
 
 pub const Engine = enum(u8) {
     agent,
