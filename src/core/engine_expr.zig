@@ -3939,7 +3939,7 @@ const ArithmeticStepMachine = struct {
     fn step(self: *ArithmeticStepMachine) EvalError!ArithmeticStepState {
         if (self.state != .running) return self.state;
 
-        if (self.result) |value| {
+        if (self.result) |completed_value| {
             if (self.frames.items.len == 0) {
                 self.state = .completed;
                 return self.state;
@@ -3947,7 +3947,7 @@ const ArithmeticStepMachine = struct {
 
             const top_index = self.frames.items.len - 1;
             const frame = &self.frames.items[top_index];
-            frame.values[frame.next] = value;
+            frame.values[frame.next] = completed_value;
             frame.next += 1;
             self.result = null;
 
