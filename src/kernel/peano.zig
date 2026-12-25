@@ -2370,6 +2370,15 @@ test "equality over Nat has type Type0" {
     try checkIsType(pool, &ctx, eq);
 }
 
+test "reduction evaluator fails closed when shared fuel is exhausted" {
+    const pool = try TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    const zero = try pool.mkZero();
+    const app = try pool.mkApp(zero, zero);
+    pool.inner().fuel_remaining = 1;
+    try std.testing.expectError(error.ReductionFuelExceeded, evalAtDepth(pool, app, 0));
+}
+
 test "symbol table rejects empty and oversized names" {
     var pool = try TermPool.init(std.testing.allocator);
     defer pool.deinit();
