@@ -95,6 +95,9 @@ jobs:
       - name: Differential fuzzer classifier unit tests
         run: python3 -m unittest discover -s tests/fuzz -p 'test_*.py' -v
 
+      - name: Benchmark metrics parser unit tests
+        run: python3 -m unittest discover -s bench -p 'test_*.py' -v
+
       - name: Differential fuzz smoke (50 fixed seeds)
         env:
           HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
