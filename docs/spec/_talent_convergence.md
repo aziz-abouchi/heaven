@@ -237,6 +237,17 @@ Un lot n'est terminé que si :
 - Faire confiance à une réponse LLM ou à une règle d'e-graph sans validation.
 - Déclarer une fonctionnalité distribuée, préemptive ou auto-hébergée sur la seule base d'un prototype local.
 
-## 10. Première tranche retenue
+## 10. Première tranche et état du code
 
-La première tranche d'implémentation doit être **K0 + K1 minimal** : registre de capacités et enveloppe d'artefact sans backend de stockage. Le premier consommateur sera le flux Agent → CAS, suivi du pont Turtle/Knowledge. Cela permet d'éprouver le contrat sur deux familles différentes sans créer de nouveau moteur.
+K0 est matérialisé par ce document et `talent-registry.json`.
+
+Une première tranche K1/K2 minimale existe désormais dans le code :
+
+- `src/core/artifact.zig` définit l'enveloppe typée, les statuts épistémiques, l'origine, la provenance parentale, les hypothèses et les pertes.
+- `Artifact.contentId()` calcule un identifiant déterministe de 128 bits sur kind + schema_version + semantic_profile + payload. Les métadonnées de provenance et de statut ne changent pas l'identité.
+- Cet identifiant utilise deux empreintes Wyhash à graines distinctes. Il sert à l'identification/déduplication locale, **pas** à l'authentification ni à la résistance cryptographique aux collisions.
+- La canonicalisation du payload reste sous la responsabilité du producteur. Tant qu'un encodeur de domaine n'est pas défini, deux expressions sémantiquement équivalentes mais textuellement différentes restent deux contenus différents.
+- `src/core/capabilities.zig` expose des descripteurs statiques des capacités existantes. Il ne contient pas encore de dispatch ni d'adaptateur exécutable.
+- Les tests de contrat sont inclus depuis `src/tests.zig`.
+
+Cette tranche ne réalise donc pas encore le routage Agent → CAS. Le prochain consommateur doit être déterministe et sans LLM : intention structurée de simplification, validation, invocation du CAS existant, résultat avec provenance. Le pont Turtle/Knowledge viendra ensuite, car il doit préserver les statuts et sources des assertions.
