@@ -177,7 +177,9 @@ toutes le même niveau de maturité :
   l'Observatory, la réarme après chaque lecture et diffuse le dernier snapshot via
   `BroadcastChannel('heaven-egraph')`. `/api/egraph` reste le fallback natif.
   Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
-  borne la rétention après sérialisation, pas le buffer temporaire.
+  borne chaque snapshot après sérialisation, pas le buffer temporaire ;
+  chaque capture ajoute un littéral au Store append-only, sans récupération
+  des anciens snapshots pour le moment.
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
