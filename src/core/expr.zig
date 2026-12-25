@@ -635,13 +635,11 @@ pub const StoreStats = struct {
 };
 
 fn optionalTypeEql(store: *const Store, a: ?Id, b: ?Id) bool {
-    return switch (a) {
-        null => b == null,
-        |left| switch (b) {
-            null => false,
-            |right| structuralEql(store, left, right),
-        },
-    };
+    if (a) |left| {
+        if (b) |right| return structuralEql(store, left, right);
+        return false;
+    }
+    return b == null;
 }
 
 pub const Store = struct {
