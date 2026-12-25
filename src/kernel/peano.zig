@@ -1469,7 +1469,7 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
     for (state.symbols.items, 0..) |name, i| {
         if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return false;
         const indexed_id = state.symbol_index.get(name) orelse return false;
-        if (indexed_id != i) return false;
+        if (indexed_id != @as(u32, @intCast(i))) return false;
     }
 
     for (pool.innerConst().axioms.items, 0..) |axiom, i| {
