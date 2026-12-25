@@ -160,8 +160,8 @@ test "module dump is deterministic and preserves declaration order" {
     var cons_def = engine.FunctionDef{ .clauses = undefined, .num_clauses = 0, .ctor_arity = 2, .ctor_tag = 1, .ctor_data_nary = 1 };
     cons_def.ctor_field_kinds[0] = .int;
     cons_def.ctor_field_kinds[1] = .unknown;
-    try fns.put(a, try a.dupe(u8, "Nil"), nil_def);
-    try fns.put(a, try a.dupe(u8, "Cons"), cons_def);
+    try fns.put(a, try a.dupe(u8, "Demo.Nil"), nil_def);
+    try fns.put(a, try a.dupe(u8, "Demo.Cons"), cons_def);
 
     const first = try formatModule(a, "Demo", &store, &fns, &registry);
     defer a.free(first);
