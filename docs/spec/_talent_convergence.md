@@ -319,3 +319,17 @@ Les indices seuls de prémisses (premise_ids) restent présents pour compatibili
 PremiseRef associe ce snapshot ID à l'index d'une assertion. Les inférences RDFS émettent maintenant les deux formes : indices historiques et références adressées. Store.resolvePremise ne résout une référence que si le store courant possède exactement le snapshot indiqué et si l'index existe. Après mutation, l'ancien store ne satisfait plus la référence ; le consommateur doit conserver ou recharger le snapshot correspondant. Les références ne remplacent pas la conservation des snapshots et ne sont pas des preuves formelles.
 
 La copie profonde du KnowledgeStore inclut les références de prémisses. Les tests couvrent la stabilité du digest entre stores identiques, sa variation lorsqu'une provenance change, l'invalidation après mutation, la résolution exacte et la propriété mémoire des références.
+
+
+### K3.8 — conclusions regroupées et justifications alternatives
+
+Le premier contrat RDFS exposait une assertion inférée par chemin retenu, ce qui pouvait produire plusieurs assertions identiques lorsqu'un même sujet atteignait une classe cible par plusieurs premières arêtes. Le nouveau point d'entrée `Reasoner.closeDetailed` sépare explicitement :
+
+- la **conclusion**, conservée une seule fois par triple ;
+- les **justifications**, conservées comme objets distincts, chacune avec l'identifiant de règle, les indices historiques et les références adressées au snapshot source.
+
+Le point d'entrée historique `close` reste disponible pour compatibilité. `closeDetailed` regroupe les résultats qu'il découvre et transfère leur provenance dans une liste de justifications. La libération passe par `Reasoner.deinitDetailed`.
+
+Le test utilise deux chemins indépendants A→B→D et A→C→D. Il vérifie une seule conclusion A→D et deux justifications ordonnées, chacune résoluble contre le snapshot exact.
+
+**Limites actuelles :** cette tranche ne constitue pas un énumérateur exhaustif de tous les chemins simples. Le parcours BFS existant choisit encore un chemin par première arête de départ et évite les cycles en visitant chaque nœud une seule fois dans ce parcours. Des chemins alternatifs partageant la même première arête peuvent donc ne pas être tous conservés. Le résultat n'est toujours pas une preuve formelle. Une future extension devra définir une politique bornée (nombre maximal de chemins, profondeur, coût) pour éviter l'explosion combinatoire, et préciser si elle conserve tous les chemins minimaux ou un sous-ensemble déterministe.
