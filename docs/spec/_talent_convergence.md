@@ -333,3 +333,12 @@ Le point d'entrée historique `close` reste disponible pour compatibilité. `clo
 Le test utilise deux chemins indépendants A→B→D et A→C→D. Il vérifie une seule conclusion A→D et deux justifications ordonnées, chacune résoluble contre le snapshot exact.
 
 **Limites actuelles :** cette tranche ne constitue pas un énumérateur exhaustif de tous les chemins simples. Le parcours BFS existant choisit encore un chemin par première arête de départ et évite les cycles en visitant chaque nœud une seule fois dans ce parcours. Des chemins alternatifs partageant la même première arête peuvent donc ne pas être tous conservés. Le résultat n'est toujours pas une preuve formelle. Une future extension devra définir une politique bornée (nombre maximal de chemins, profondeur, coût) pour éviter l'explosion combinatoire, et préciser si elle conserve tous les chemins minimaux ou un sous-ensemble déterministe.
+
+
+### K3.9 — identité distincte des dérivations
+
+Une conclusion et chacune de ses justifications ont désormais des identités distinctes. `assertion.DerivationId.fromPremises` calcule un fingerprint déterministe à partir de la version du schéma de digest, de l'identifiant de règle versionné et de la séquence ordonnée des `PremiseRef` (snapshot complet et index de chaque prémisse). `Reasoner.closeDetailed` attache cet identifiant à chaque `Justification`.
+
+Ce contrat distingue notamment deux chemins qui produisent le même triple, une application de règle différente, un ordre de prémisses différent ou un autre snapshot source. Le même ensemble ordonné de prémisses et la même règle dans le même snapshot reproduisent le même identifiant.
+
+**Limites de garantie :** le digest repose sur Wyhash et n'est pas cryptographique. Il ne prouve ni l'existence ni la validité de la dérivation et ne protège pas contre un adversaire capable de provoquer une collision. Il ne constitue pas un identifiant persistant d'assertion : les références restent indexées dans un snapshot conservé. Une future identité d'enregistrement devra distinguer l'occurrence, la source externe et le contenu sans confondre doublons stricts et égalité de triples.
