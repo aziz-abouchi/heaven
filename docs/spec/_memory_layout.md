@@ -34,9 +34,9 @@ Le tag d'un constructeur n-aire est un mot entier. Aucun objet n'a d'en-tête de
 longueur ; c'est ce qui rend l'égalité structurelle et `string_length` impossibles sans type
 (cf. `_representation_model.md` §5).
 
-## 3. Formule de l'allocateur natif
+## 3. Référence historique : formule de l'allocateur glibc avant C1
 
-glibc rend un bloc de `max(32, (n + 8 + 15) & ~15)` octets pour une demande de `n` octets.
+Avant le passage QBE à la région bump (C1), glibc rendait un bloc de `max(32, (n + 8 + 15) & ~15)` octets pour une demande de `n` octets. Ces mesures expliquent le coût de l'ancien chemin, elles ne décrivent plus le backend actuel.
 **Vérifiée** par deux mesures : n = 16 → 32 (mesuré 32,1) et n = 32 → 48 (mesuré 48,0).
 
 | Demande `n` (o) | 8 | 16 | 24 | 32 | 40 | 48 | 56 | 64 |
