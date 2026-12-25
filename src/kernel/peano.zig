@@ -157,7 +157,7 @@ pub const TermPool = struct {
 
     /// Resolve an axiom by its collision-free interned symbol identity.
     fn lookupAxiom(self: *const TermPool, symbol_id: u32) ?u32 {
-        for (self.inner().axioms.items) |axiom| {
+        for (self.innerConst().axioms.items) |axiom| {
             if (axiom.symbol_id == symbol_id) return axiom.type_idx;
         }
         return null;
@@ -173,11 +173,11 @@ pub const TermPool = struct {
     }
 
     fn get(self: *const TermPool, idx: u32) Term {
-        return self.inner().terms.items[idx];
+        return self.innerConst().terms.items[idx];
     }
 
     pub fn len(self: *const TermPool) u32 {
-        return @as(u32, @intCast(self.inner().terms.items.len));
+        return @as(u32, @intCast(self.innerConst().terms.items.len));
     }
 
     // ── Constructors ──
