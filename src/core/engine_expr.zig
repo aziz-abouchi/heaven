@@ -3908,7 +3908,7 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 /// enfant courant et résultat en attente) survit entre les appels. Cette
 /// machine n'appelle jamais evaluate(): une expression hors sous-ensemble
 /// est signalée comme unsupported, sans fallback récursif ni effet caché.
-const ArithmeticStepState = enum { running, completed, unsupported };
+const ArithmeticStepState = enum { running, completed, unsupported, failed };
 
 const ArithmeticFrame = struct {
     op: BinOp,
@@ -3924,6 +3924,7 @@ const ArithmeticStepMachine = struct {
     current: Id,
     result: ?Id = null,
     state: ArithmeticStepState = .running,
+    failure: ?EvalError = null,
 
     fn init(allocator: std.mem.Allocator, store: *Store, root: Id) ArithmeticStepMachine {
         return .{ .allocator = allocator, .store = store, .current = root };
@@ -3956,12 +3957,16 @@ const ArithmeticStepMachine = struct {
                 return self.state;
             }
 
-            const combined = try evalBinary(
+            const combined = evalBinary(
                 self.store,
                 frame.values[0],
                 frame.values[1],
                 frame.op,
-            );
+            ) catch |err| {
+                self.failure = err;
+                self.state = .failed;
+                return self.state;
+            };
             _ = self.frames.pop();
             self.result = combined;
             return self.state;
@@ -4020,6 +4025,11 @@ const ArithmeticStepMachine = struct {
         if (self.state != .completed) return null;
         return self.result;
     }
+
+    fn failureReason(self: *const ArithmeticStepMachine) ?EvalError {
+        if (self.state != .failed) return null;
+        return self.failure;
+    }
 };
 
 test "arithmetic step machine pauses and resumes nested applications" {
@@ -4062,6 +4072,36 @@ test "arithmetic step machine pauses and resumes nested applications" {
     const result_node = store.get(result_id);
     try std.testing.expectEqual(.lit, result_node.tag);
     try std.testing.expectEqual(@as(i64, 6), store.lits.items[result_node.aux].int);
+}
+
+test "arithmetic step machine failure is terminal and preserves the error" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const zero = try store.int(0);
+    const div = try store.sym("/");
+    const args = [_]Id{ one, zero };
+    const root = try store.apply(div, &args);
+
+    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // push frame
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // evaluate 1
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // store 1
+    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // evaluate 0
+    try std.testing.expectEqual(ArithmeticStepState.failed, try machine.step()); // division fails
+
+    try std.testing.expectEqual(@as(?EvalError, error.DivisionByzero), machine.failureReason());
+    try std.testing.expect(machine.value() == null);
+
+    // Repeated polling after failure is idempotent and cannot index values[2].
+    try std.testing.expectEqual(ArithmeticStepState.failed, try machine.step());
+    try std.testing.expectEqual(@as(?EvalError, error.DivisionByzero), machine.failureReason());
+    try std.testing.expectEqual(@as(usize, 1), machine.frames.items.len);
+    try std.testing.expectEqual(@as(u2, 2), machine.frames.items[0].next);
 }
 
 test "arithmetic step machine rejects non arithmetic applications without fallback" {
