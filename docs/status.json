@@ -470,9 +470,9 @@
         },
         {
           "name": "`prove by induction x`",
-          "tier": "partiel",
-          "proof": "`verifyByInduction`",
-          "limit": "**pas testé** en suite standard"
+          "tier": "roadmap",
+          "proof": "`verifyByInduction` désactivé (prototype non fiable)",
+          "limit": "retourne proposed ; réactivation conditionnée à une preuve construite et typée pour le théorème courant"
         },
         {
           "name": "`prove by rewrite`",
@@ -487,10 +487,10 @@
           "limit": "simplify/refl/exact/induction/rewrite/apply/seq/try/repeat"
         },
         {
-          "name": "Kernel CIC",
+          "name": "Noyau Peano",
           "tier": "partiel",
-          "proof": "`src/kernel/` 2855 l. (peano 1973, typechecker 205, kernel 41)",
-          "limit": "structural OK, type-check limité"
+          "proof": "`src/kernel/peano.zig` + 40 tests",
+          "limit": "fragment testé, non formellement vérifié ; Eq/refl universe-polymorphes, élimination eq_rect_nat limitée à Nat ; axiomes et réductions dans le TCB"
         },
         {
           "name": "Types quotients",
@@ -1020,10 +1020,10 @@
           "limit": "—"
         },
         {
-          "name": "Kernel CIC tests",
-          "tier": "stable",
-          "proof": "33 tests dans `src/kernel/` (0 dans kernel.zig, 33 dans les autres)",
-          "limit": "—"
+          "name": "Tests du noyau Peano",
+          "tier": "partiel",
+          "proof": "40 tests dans `src/kernel/peano.zig`, exécutés par `zig build test`",
+          "limit": "tests exécutables, pas une preuve de soundness de l’implémentation"
         },
         {
           "name": "EGraph tests",
