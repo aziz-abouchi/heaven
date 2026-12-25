@@ -530,6 +530,7 @@ L'audit du graphe d'appels révèle que le prototype n'est pas encore un service
 - `swarmWorkerLoop` existe dans `src/main.zig`, mais l'audit du fichier ne trouve aucun site qui démarre ce worker. `tryResolve` n'a pas d'autre appelant de runtime identifié.
 - `global_inbox` et `global_results` restent des pointeurs optionnels initialisés à `null` ; aucun site d'affectation n'a été trouvé. Le handler réseau abandonne donc les tâches/résultats reçus lorsque ces pointeurs sont nuls.
 - Le worker, s'il était démarré, lirait des listes partagées avec le thread réseau sans verrou ou contrat SPSC visible. Il ne faut pas simplement activer ce thread avant d'avoir défini la propriété et la synchronisation des files.
+- Le corps de l'ancien worker sérialise encore les résultats avec `std.mem.asBytes(&result)`, alors que le chemin réseau n'accepte désormais que l'enveloppe HWSM v1. Le worker doit appeler `broadcastResult` (ou encoder explicitement avec `encodeResult`) avant toute activation ; sinon les réponses ne suivent pas le protocole canonique.
 
 **Conclusion :** l'initialisation du runtime dans le shell et la diffusion sortante existent, mais le chemin réception → exécution distante → retour résultat n'est pas câblé. Aucune exécution distribuée fonctionnelle ne doit être revendiquée à ce stade. Le codec D0 ne résout que la portabilité des messages, pas le cycle de vie du service ni la concurrence des files.
 
