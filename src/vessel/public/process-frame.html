@@ -72,6 +72,7 @@
     const statusEl = document.getElementById('pm-status');
     const taskList = document.getElementById('task-list');
     let tasks = {};
+    let nextTaskId = 0;
 
     // Écouter les métriques du BroadcastChannel (envoyées par le REPL WASM)
     const metricsChannel = new BroadcastChannel('heaven-metrics');
@@ -86,47 +87,63 @@
       }
     };
 
-    // Écouter les événements du swarm pour les tâches de preuve
+    // Les messages BroadcastChannel sont des données non fiables :
+    // ne jamais les interpoler dans innerHTML.
     const swarmChannel = new BroadcastChannel('heaven-swarm');
     swarmChannel.onmessage = (event) => {
       const data = event.data;
-      if (!data || !data.type) return;
+      if (!data || typeof data.type !== 'string') return;
+
       switch (data.type) {
-        case 'proof_request':
+        case 'proof_request': {
+          if (typeof data.payload !== 'string') return;
           const parts = data.payload.split('|');
-          if (parts.length >= 3) {
-            const id = Date.now();
-            const taskEl = document.createElement('div');
-            taskEl.className = 'task';
-            taskEl.id = 'task-' + id;
-            taskEl.innerHTML = `<strong>Preuve</strong> ${parts[1]} by ${parts[2]} <span style="color:#888;">(en cours)</span>`;
-            if (taskList.children.length === 1 && taskList.children[0].textContent === 'Aucune tâche en cours') {
-              taskList.innerHTML = '';
-            }
-            taskList.appendChild(taskEl);
-            tasks[id] = { el: taskEl, theorem: parts[1] };
-            statusEl.textContent = 'active';
-            statusEl.style.color = '#ffae00';
+          if (parts.length < 3) return;
+
+          const theorem = parts[1];
+          const worker = parts[2];
+          const id = ++nextTaskId;
+          const taskEl = document.createElement('div');
+          taskEl.className = 'task';
+          taskEl.id = 'task-' + id;
+
+          const title = document.createElement('strong');
+          title.textContent = 'Preuve ';
+          const details = document.createElement('span');
+          details.textContent = theorem + ' by ' + worker + ' ';
+          const state = document.createElement('span');
+          state.style.color = '#888';
+          state.textContent = '(en cours)';
+          taskEl.append(title, details, state);
+
+          if (taskList.children.length === 1 &&
+              taskList.children[0].textContent === 'Aucune tâche en cours') {
+            taskList.textContent = '';
+          }
+          taskList.appendChild(taskEl);
+          tasks[id] = { el: taskEl, theorem, state };
+          statusEl.textContent = 'active';
+          statusEl.style.color = '#ffae00';
+          break;
+        }
+
+        case 'proof_result': {
+          if (typeof data.theorem !== 'string' || typeof data.result !== 'string') return;
+          for (const [id, task] of Object.entries(tasks)) {
+            if (data.theorem !== task.theorem) continue;
+            const succeeded = data.result.includes('✓');
+            task.el.className = 'task ' + (succeeded ? 'done' : 'failed');
+            task.state.style.color = succeeded ? '#00ff41' : '#ff4444';
+            task.state.textContent = succeeded ? '(terminé)' : '(échec)';
+            delete tasks[id];
+            break;
+          }
+          if (Object.keys(tasks).length === 0) {
+            statusEl.textContent = 'idle';
+            statusEl.style.color = '#00ff41';
           }
           break;
-        case 'proof_result':
-          if (data.result) {
-            // Trouver la tâche correspondante et la marquer comme terminée
-            const taskEntries = Object.entries(tasks);
-            for (const [id, task] of taskEntries) {
-              if (data.theorem === task.theorem) {
-                task.el.className = 'task ' + (data.result.includes('✓') ? 'done' : 'failed');
-                task.el.innerHTML = `<strong>Preuve</strong> ${task.theorem} <span style="color:#00ff41;">(terminé)</span>`;
-                delete tasks[id];
-                break;
-              }
-            }
-            if (Object.keys(tasks).length === 0) {
-              statusEl.textContent = 'idle';
-              statusEl.style.color = '#00ff41';
-            }
-          }
-          break;
+        }
       }
     };
 
