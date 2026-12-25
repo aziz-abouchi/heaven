@@ -26,12 +26,12 @@
 
 | Rail | Travail actif | État vérifiable |
 |---|---|---|
-| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44 fusionnée ; PR #45 et #46 en validation |
+| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44 et #45 fusionnées ; PR #46 en validation sur le HEAD actualisé |
 | A | Validateur MIR structurel et compilation porteuse de preuves | PR #43 fusionnée : validateur structurel opt-in ; dominance SSA, vérification de certificats et préservation sémantique restent distinctes et non garanties |
 | B | Convergence des talents, intention → artefact → capacité, ontologie/CAS | PR #41 fusionnée ; les capacités linguistiques restent partielles |
-| B | QTT surface et ownership mémoire | PR #48 préserve les signatures typées/quantifiées dans le Core ; enforcement des multiplicités et propagation MIR restent à faire |
+| B | QTT surface et ownership mémoire | PR #48 fusionnée : signatures typées/quantifiées conservées dans le Core et arguments vérifiés ; enforcement des multiplicités et propagation MIR restent à faire |
 | C | Continuations, effets scopés, scheduler, acteurs et supervision | PR #47 fusionnée : limites de mailbox actives ; stockage sans copie, régions par acteur et unification Engine.Process restent à faire |
-| C | Observabilité et Hab Workbench | composants partiels ; intégration des providers et du runtime à poursuivre |
+| C | Observabilité et Hab Workbench | PR #49 ouverte : renderer navigateur récursif sûr sur sous-ensemble, snapshots E-Graph réels, dashboard Store et console de logs ; HostSnapshot, métriques processus unifiées et debugger interactif restent à faire |
 | D | HoTT/CAT, notations disciplinaires, essaim et Leibniz-MIR | recherche/specifications ; aucune promesse d'exécution générale |
 
 Ce tableau est un instantané, pas une source de vérité durable. Les PR, tests, registres de capacités et audits correspondants font foi.
