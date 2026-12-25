@@ -41,7 +41,9 @@ retournant un `ResourceMetrics`. Depuis le 2026-12-25, les mesures
 non disponibles sont représentées par `null` et non par zéro ; les
 champs non collectés (cycles, instructions, allocations, réseau)
 restent explicitement indisponibles. Le pic RSS est normalisé en octets
-et la température est une lecture instantanée, non une moyenne du scope :
+et la température n'est lue que si l'appelant choisit explicitement
+une zone thermique. L'énergie RAPL reste une mesure du domaine matériel
+(package), pas une attribution au processus :
 
     ResourceMetrics {
         energy_joules    : f64,
