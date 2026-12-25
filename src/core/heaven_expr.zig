@@ -4619,16 +4619,33 @@ const id = try self.qualifyCtorPattern(parsed);
         const result_str = try expr.toStringInfix(self.store, result, self.allocator);
         defer self.allocator.free(result_str);
 
-        // 7. Sortie composable, une seule ligne
+        // 7. Sortie composable, une seule ligne. Les métriques optionnelles
+        // restent explicitement indisponibles au lieu d'être forcées à zéro.
+        const cpu_text = if (metrics.cpu_time_ns) |ns|
+            try std.fmt.allocPrint(self.allocator, "{d}", .{ns})
+        else
+            try self.allocator.dupe(u8, "unavailable");
+        defer self.allocator.free(cpu_text);
+        const wall_text = if (metrics.wall_time_ns) |ns|
+            try std.fmt.allocPrint(self.allocator, "{d}", .{ns})
+        else
+            try self.allocator.dupe(u8, "unavailable");
+        defer self.allocator.free(wall_text);
+        const energy_text = if (metrics.energy_joules) |joules|
+            try std.fmt.allocPrint(self.allocator, "{d:.3}", .{joules})
+        else
+            try self.allocator.dupe(u8, "unavailable");
+        defer self.allocator.free(energy_text);
+
         return std.fmt.allocPrint(
             self.allocator,
-            "{s} (green calls: {d}, cpu: {d}ns, wall: {d}ns, energy: {d:.3}J)",
+            "{s} (green calls: {d}, cpu: {s}ns, wall: {s}ns, energy: {s}J)",
             .{
                 result_str,
                 self.engine.green_call_count,
-                metrics.cpu_time_ns,
-                metrics.wall_time_ns,
-                metrics.energy_joules,
+                cpu_text,
+                wall_text,
+                energy_text,
             },
         );
     }
