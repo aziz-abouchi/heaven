@@ -16,6 +16,7 @@ const Id = expr.Id;
 
 pub const LowerError = error{
     UnsupportedPatternInEquation,
+    UnsupportedFunctionAnnotations,
     UnsupportedItem,
     UnsupportedExpr,
     OutOfMemory,
@@ -113,6 +114,7 @@ pub const CoreLowerer = struct {
     /// Traduit une équation `name p1 p2 ... = body` en bind(name, lambda([p1, p2, ...], body)).
     /// Gère nativement la curryfication des paramètres via `Store.lambda`.
     pub fn lowerEquation(self: *CoreLowerer, eq: ast.Equation) anyerror!Id {
+        if (eq.return_type != null) return LowerError.UnsupportedFunctionAnnotations;
         var params: std.ArrayListUnmanaged([]const u8) = .empty;
         defer params.deinit(self.allocator);
 
