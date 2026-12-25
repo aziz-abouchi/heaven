@@ -245,9 +245,13 @@ Désucrage : `(map (λx. E) xs)` et
 
     axiom name : énoncé
 
-Tactiques disponibles : `simplify`, `reflexivity`, `assumption`,
+Tactiques parsées : `simplify`, `reflexivity`, `assumption`,
 `auto`, `exact h`, `induction x`, `cases x`, `rewrite H`, `apply H`,
 `seq`, `try`, `repeat`.
+
+**Limite de preuve :** la route monolithique `prove ... by induction x`
+est désactivée. La tactique composable `induction` peut découper les buts,
+mais une session `.solved` n'est pas un certificat kernel.
 
 Bloc interactif (REPL) :
 
