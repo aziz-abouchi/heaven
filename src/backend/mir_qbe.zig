@@ -159,7 +159,7 @@ pub fn emitQbeLoop(
     if (!no_libc) {
         // Région de données statique bornée : aucune allocation d'objet via malloc.
         try w.writeAll(
-            \\data $__heaven_data = { z 16777216 }
+            \\data $__heaven_data = align 16 { z 16777216 }
             \\data $__heaven_data_top = { l 0 }
             \\
             \\function l $__bump(l %n) {
@@ -292,7 +292,6 @@ pub fn emitQbeLoop(
             \\}
             \\function l $__raw_free(l %p, l %n) {
             \\@start
-            \\    ret 0
             \\    ret 0
             \\}
             \\function l $__str_of_bytes(l %p, l %n) {
