@@ -76,7 +76,17 @@ Tests d'integration `.hvn` couvrent la fonction.
 **A-3b (historique)** : la reprise exacte via `captureCont` n'a pas été obtenue par le simple branchement de la pile symbolique.
 Effort 2-3 sessions. Voir les 4 obstacles chiffres ci-dessus.
 
-## Status 2026-10-26
+## Correction du contrat courant (2026-12-25)
+
+Le statut A-3a ci-dessous est historique. La stratégie abort-relaunch
+a été retirée le 2026-12-24 : une tâche dont le budget expire sans
+continuation reprenable est désormais annulée (`.cancelled`), et
+`.preempted` est réservé à une reprise exacte future. Un `yield`
+explicite reste coopératif et réinscrit la tâche avec son nouvel état.
+Voir `_preemption.md`, `_preemptive_continuations_qtt.md` et
+`_r1_eval_machine.md` pour le contrat et l'architecture actuels.
+
+## Status historique 2026-10-26 (remplacé le 2026-12-25)
 
 - **A-2** (hook `engine.capturing` + push/pop conditionnel) : livré
   (2026-10-14).

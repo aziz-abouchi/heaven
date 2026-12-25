@@ -25,62 +25,35 @@ C'est ce que fait un OS moderne. C'est ce que fait BEAM (Erlang). Et
 c'est ce que Heaven essaie de faire — avec une nuance importante
 qu'on va voir plus bas.
 
-## La préemption (2026-10)
+## Interruption aux safepoints (2026-10)
 
 Le scheduler coopératif décrit ci-dessus ne peut pas interrompre une
 tâche qui ne rend jamais la main. Depuis octobre 2026, Heaven dispose
 d'une **préemption best-effort** :
 
-![Préemption : arm → safepoint → SuspendRequested → relance](images/13-preemption-timeline.svg)
+![Interruption aux safepoints et décision du scheduler](images/13-preemption-timeline.svg)
 
 - `(@arm_preempt 0)` active la préemption. À chaque safepoint
   (`fuel % 1000 == 0`), le moteur vérifie un flag (`SIGALRM` en natif,
   ou l'horloge après 10 ms en WASI) et lève `error.SuspendRequested`.
 - `(@disarm_preempt 0)` désactive la préemption (symétrique,
   réversible).
-- Une tâche préemptée passe `.preempted` (distinct de `.blocked`) et
-  est **relancée depuis son dernier `yield`** au prochain `schedule`
-  — pas depuis `init_state`. C'est le modèle *abort-relaunch*.
-- Validé sur native (SIGALRM + horloge) et WASI (`wasmtime`, fallback
-  horloge ; `hasClock()` est `true` pour `wasm32-wasi`).
+- Le timer/fuel peut interrompre l'évaluation à un safepoint en levant
+  `error.SuspendRequested`. Cette interruption ne capture pas à elle seule
+  une continuation exécutable.
+- Dans `schedule`, seul un `pending_capture` de type `yield_task`
+  permet de sauvegarder le nouvel état et de remettre la tâche en
+  `.ready`. C'est le `yield` explicite, donc une suspension coopérative.
+- Si le budget expire sans continuation reprenable, la tâche passe à
+  `.cancelled`. Elle n'est ni relancée depuis `current_state`, ni
+  remise automatiquement dans la file.
+- `.preempted` est réservé à une future continuation réellement
+  reprenable. Le scheduler courant ne l'utilise pas pour simuler une reprise.
 
-Limitation assumée : si le calcul entre deux `yield` dépasse le budget
-par itération, la tâche est ré-exécutée en boucle sans progresser.
-La reprise exacte demanderait des continuations (A-3b, cf.
-`docs/spec/_capture_eval.md`).
-
-> **Piège** — La préemption actuelle est par **redémarrage**, pas
-> par **reprise exacte**.
->
-> En V0, quand le timer interrompt une tâche, Heaven ne capture **pas**
-> son état exact (position dans le code, pile, variables locales non
-> liées). Il marque la tâche `preempted` et la **relance au début** de
-> son handler, avec le **dernier `state` sauvegardé**.
->
-> Concrètement (`STATUS.md`, `_concurrency.md` C1) :
->
->     -- Tâche avec état : OK
->     counter state = (let _ = (work) in (yield) in counter (state + 1))
->     -- Si préemptée avant le yield, elle redémarre avec `state` inchangé
->
->     -- Tâche purement fonctionnelle avec accumulation interne : KO
->     accumulate _ = (let x = (heavy_compute) in
->                     (let y = (heavy_compute2 x) in
->                      (print (+ x y))))
->     -- Si préemptée entre `x` et `y`, `x` est perdu : redémarrage
->     -- depuis le début du handler
->
-> **La règle** : en préemptif Heaven V0, tes handlers doivent être
-> **idempotents** ou **découpés en petits pas avec `yield` explicite**.
-> La préemption sauve le système d'une tâche folle, mais elle ne
-> garantit **pas** la reprise exacte. C'est un choix assumé pour V0 —
-> la reprise exacte exige `captureCont` (continuations délimitées
-> complètes, chantier 3a-3b).
->
-> **Corollaire** : ne mets **pas** d'effet de bord (I/O, mutation)
-> avant un `yield` dans une tâche censée durer. La préemption peut
-> te faire rejouer le début. Les tests `test_preemptive_split.hvn` (3/3)
-> et `test_preemptive.hvn` (12/12) le prouvent par échec contrôlé.
+La validation native/WASI porte sur l'interruption aux safepoints, pas
+sur une préemption reprenable, le progrès concurrent garanti ou la
+reprise exacte. Pour la cible et ses critères, voir
+`docs/spec/_preemptive_continuations_qtt.md`.
 
 ### Modes de préemption (2026-10-27)
 
@@ -97,52 +70,39 @@ courante ; si zéro, `SuspendRequested`. C'est **la seule voie
 portable** pour WASI, wasm-freestanding, iOS, Android.
 
 **`.timer`** : `setitimer`/`SIGALRM` à 10 ms en natif Linux, no-op
-sur wasm (garde comptime). Donne une vraie préemption entre deux
-safepoints, mais dépend de l'OS.
+sur wasm (garde comptime). Déclenche une interruption best-effort aux safepoints sur les plateformes
+compatibles ; sans continuation reprenable, le scheduler annule la tâche.
 
 **Régression connue** : `(@arm_preempt 0)` (ancienne forme) retourne
 désormais `error.TypeError`, car l'argument doit être une string.
 Compat 0 → `.both` à rétablir en dette 3.4b-bis.
 
-> **Sous le capot** — Comment le timer interrompt une tâche.
+> **Sous le capot** — interruption et décision du scheduler.
 >
-> Deux mécanismes travaillent ensemble (`_concurrency.md` C3) :
+> Le timer natif (quand disponible) ou le budget fuel positionne un
+> signal observé aux safepoints. L'évaluateur propage alors
+> `error.SuspendRequested`, que `evalWithBudget` convertit en résultat
+> `.suspended`.
 >
-> **1. Timer (SIGALRM côté OS, ou `setitimer`)** — toutes les N ms, le
-> noyau envoie un signal au processus Heaven. Le handler (en C-style
-> dans `core/engine_expr.zig`) positionne un flag atomique :
+> Le scheduler examine ensuite `engine.pending_capture` :
 >
->     preempt_flag.store(true, .seq_cst)
+> - `yield_task` : il consomme la capture, sauvegarde `new_state` dans
+>   `current_state` et remet la tâche en `.ready` ;
+> - aucune capture reprenable : il annule la tâche (`.cancelled`) pour
+>   éviter de rejouer des effets déjà observés.
 >
-> **2. Safepoints** — la boucle d'évaluation vérifie `preempt_flag`
-> toutes les M réductions (typiquement 10 000). Si le flag est levé,
-> elle **sort** de la boucle, retourne `error.Preempted`, le scheduler
-> marque la tâche et passe à la suivante.
+> Il ne restaure donc pas le point d'exécution et ne relance pas le
+> corps après un budget épuisé. L'état `.preempted` est réservé à la
+> future machine de continuation. Les réductions entre safepoints
+> donnent une granularité de contrôle, pas une borne universelle de
+> latence murale : celle-ci dépend du backend, du coût des opérations
+> et des appels non interruptibles.
 >
->     while (reductions < budget) {
->         if (preempt_flag.load(.acquire)) return error.Preempted;
->         reductions += 1;
->         ...eval step...
->     }
->
-> **Ce que ça implique** :
-> - **Latence bornée** : entre 2 safepoints, ~10 000 réductions. Si une
->   réduction est rapide (10 ns), on est à ~100 µs. C'est la **borne
->   supérieure** de latence avant préemption.
-> - **Pas de capture d'état** : à la sortie de la boucle, on sait
->   *qu'on a été interrompu*, pas *où exactement*. D'où le redémarrage
->   par `state` (piège ci-dessus).
-> - **Coût** : chaque itération fait un load atomique. Négligeable
->   (<1% sur des réductions normales), mais visible sur des boucles
->   très denses. Les tests de perf (`test_preemptive_split.hvn`) le
->   mesurent.
->
-> **Pourquoi pas de capture exacte** : la boucle d'évaluation utilise
-> la pile C en direct (récursion native). Capturer l'état exact
-> demanderait soit de CPS-transformer tout l'interpréteur, soit des
-> continuations délimitées natives — le chantier `captureCont` (3a-3b).
-> En attendant, le redémarrage est une approximation **safe** : elle
-> garantit qu'aucune tâche ne gèle le système, au prix de la pureté.
+> **Pourquoi pas de reprise exacte ?** L'évaluateur principal utilise
+> encore des activations récursives Zig. La machine R1 explicite existe
+> comme prototype restreint, mais elle ne couvre pas encore les appels,
+> variables, environnements mutables et effets. Elle n'est pas branchée
+> au scheduler. Voir `docs/spec/_r1_eval_machine.md`.
 
 ### Boucle native `@loop_until` (2026-10-28)
 
@@ -170,18 +130,19 @@ récursion manuelle — même dette.
 
 ## Exercices
 
-1. **Le gel résolu.** Reprends l'exemple du chapitre 22a : `greedy` sans
-   `yield`. Lance-le en mode coopératif (21a) — la tâche suivante ne
-   démarre pas. Puis en mode préemptif (avec le scheduler qui préempte
-   tous les 100 ms). Que se passe-t-il ? La tâche suivante démarre-t-elle ?
-   Combien de fois `greedy` redémarre-t-il en 1 seconde ?
+1. **Interruption et annulation.** Reprends l'exemple du chapitre 22a :
+   `greedy` sans `yield`. Lance-le avec `@arm_preempt` et
+   `schedule`. Observe que le safepoint peut interrompre l'évaluation,
+   mais qu'en l'absence de continuation reprenable la tâche est annulée,
+   pas relancée. Distingue cette interruption d'un ordonnancement préemptif
+   qui garantirait la reprise et le progrès des autres tâches.
 
-2. **Redémarrage visible.** Écris une tâche `(let x = (heavy_compute) in
-   (let _ = (yield) in (print x)))`. Lance-la seule, puis avec un timer
-   qui préempte tous les 50 ms. Que remarques-tu dans le nombre
-   d'exécutions de `heavy_compute` ? *Piège* : la version préemptée
-   peut calculer plusieurs fois si elle est interrompue avant le
-   `yield`.
+2. **Annulation visible.** Écris une tâche qui effectue un calcul
+   coûteux avant son prochain `yield`. Active l'interruption par budget
+   et observe `task_state` : si le budget expire avant le `yield`,
+   la tâche est annulée. Le calcul déjà effectué n'est pas rejoué par
+   le scheduler. Distingue cette annulation d'une continuation qui
+   reprendrait au point exact de suspension.
 
 3. **Safepoints et latence.** Lis `_concurrency.md` C3. Le budget par
    défaut est 10 000 réductions. Combien de temps (ordre de grandeur)

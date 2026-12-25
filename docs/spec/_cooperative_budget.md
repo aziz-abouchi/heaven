@@ -39,8 +39,8 @@ par `schedule` sur une tache. Ne pas tester ce magic au top-level.
 ## Limite
 
 Ce n'est PAS de la preemption. Une tache NON-cooperative
-(`rec_cd50 50` sans yield) est bloquee `.blocked` apres
-epuisement du budget (fix A+B de D31). La preemption fine
+(`rec_cd50 50` sans yield) est annulee `.cancelled` apres
+epuisement du budget sans continuation reprenable. La preemption fine
 exige `captureCont` (3a-3b), chantier separe.
 
 ## Suite

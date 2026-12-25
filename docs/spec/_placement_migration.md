@@ -26,7 +26,7 @@ Vérifié dans le dépôt au 2026-12-17 (`57d395d`) :
 | Brique | État réel | Source |
 |---|---|---|
 | Ordonnanceur en Heaven | Jouet coopératif de 50 lignes (`MkTask id prio`, `pick_task`, `drop_id`). `drop_id` compare `(task_id t) == x` : refusé par le MIR (égalité sans type connu). | `lib/os/scheduler.hvn` |
-| Ordonnanceur runtime | Coopératif, budget de réductions, états `.preempted` / `.blocked`, politiques `fifo`, `priority`, `edf`, `energy_aware`. | `src/runtime/scheduler/` |
+| Ordonnanceur runtime | Coopératif, budget de réductions. `.blocked` représente l'attente ; `.cancelled` termine une tâche dont le budget expire sans continuation reprenable ; `.preempted` est réservé à la future reprise exacte. FIFO conserve l'ordre d'insertion ; priorité et EDF départagent avec rotation des égalités. `energy_aware` est un placeholder qui retombe sur FIFO ; aucune mesure/coût énergétique n'est branché. Les champs CPU/énergie sont des métadonnées, pas un enforcement. | `src/runtime/scheduler/` |
 | Budget | `Budget { cpu_ns, memory_bytes, energy_pj }`, champs optionnels. Un vecteur existe déjà. | `src/runtime/scheduler/budget.zig` |
 | Acteurs locaux | Mailbox, cycle de vie, registre. | `src/runtime/actor/` |
 | Swarm | Diffusion de tâches **sans état** : `SwarmTask` (expression ≤ 256 o, `TaskKind`), `SwarmResult` (+ `confidence`). C'est de l'évaluation distribuée, **pas** de la migration. | `src/runtime/swarm/runtime.zig`, `src/scut/swarm/protocol_swarm.zig` |

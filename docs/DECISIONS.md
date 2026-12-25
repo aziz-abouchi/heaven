@@ -772,38 +772,50 @@ Syntaxe :
     (yield new_state)       -- dans body_fn
     (task_state task_id)    -- lecture etat courant
 
-**Mecanique** :
-- `add_task` cree une entree dans engine.scheduler.tasks avec
-  body_fn + current_state.
-- `schedule` : boucle while. Choisit tache .ready via scheduler.next().
-  L'evalue via evalWithBudget. Si yield : maj current_state, tache
-  redevient .ready. Si done : current_state = resultat, .finished.
-- `yield` : Reutilise le RecCtx de handle_rec. Signale next_state +
-  k_signaled. Le scheduler capture puis remet en queue.
-- `task_state` : lookup task_id dans scheduler.tasks, evalue le Id
-  du current_state (bug initial : retournait le Id du Store).
+**Mécanique actuelle (révisée le 2026-12-25)** :
+- `add_task` crée une entrée dans `engine.scheduler.tasks` avec
+  `body_fn` et `current_state`.
+- `schedule` sélectionne une tâche prête selon la politique du
+  scheduler, puis l'évalue avec `evalWithBudget`.
+- `yield_task` consomme la capture, sauvegarde le nouvel état dans
+  `current_state` et remet la tâche en `.ready`.
+- Une terminaison normale met la tâche en `.finished`.
+- Un budget épuisé sans continuation reprenable met la tâche en
+  `.cancelled`. Aucun redémarrage de `body_fn` n'est effectué.
+- `task_state` retrouve l'état associé au `task_id`.
 
-**Modele redemarrable** : quand budget epuise, la tache est re-mise
-.ready et reevaluee depuis le debut. Pas de reprise exacte. Coherent
-avec handle_rec et evalWithBudget.
+**Sélection et sûreté mémoire** :
+- `Scheduler.next` sélectionne selon la politique : FIFO conserve
+  l'ordre d'insertion ; priorité et EDF font tourner les tâches de même
+  rang. `energy_aware` reste réservé et retombe actuellement sur FIFO :
+  aucune mesure ni fonction de coût énergétique n'est branchée.
+- Le budget de `schedule` est un budget de réductions, pas un budget CPU
+  en nanosecondes. Les champs CPU/énergie de `Task` sont des métadonnées,
+  sans enforcement ni attribution effective à ce stade.
+- La sélection retourne un indice stable, pas un pointeur. Le runtime
+  retrouve l'entrée après l'évaluation utilisateur, car celle-ci peut
+  appeler `add_task` et réallouer le tableau.
+- Le budget source est validé comme entier signé non négatif ; le calcul
+  de la limite de dispatch est vérifié contre l'overflow.
 
-**Ce qui marche** (3 tests) :
-- 1 tache sans yield -> resultat final.
-- 1 tache avec yield 3x -> etat intermediaire puis final.
-- 2 taches entrelacees -> somme correcte.
+**Contrat actuel** :
+- Le `yield` explicite permet une progression coopérative par états.
+- `.preempted` est réservé à une future continuation réellement
+  reprenable.
+- Il n'existe pas encore de reprise exacte d'une évaluation arbitraire,
+  ni de garantie de latence préemptive.
 
-**Limitations v0** (chantier futur = Voie B complete) :
-- Pas de reprise exacte : une tache interrompue par budget repart
-  du debut. Acceptable pour du calcul pur, pas pour des effets.
-- Pas de priorites appliquees (policy .priority existe, pas utilisee).
-- Pas d'integration avec spawn/actor (modeles paralleles).
+**Tests** :
+- `tests/test_scheduler.hvn` : tâches, yield et spawn pendant dispatch.
+- `src/runtime/scheduler/scheduler.zig` : rotation, égalités de rang,
+  sélection des états et overflow d'horloge.
+- `src/core/engine_expr.zig` : budgets négatifs et multiplication de
+  la limite de dispatch.
 
-**Debloque** :
-- Multitache cooperatif utilisable en Heaven.
-- Base pour le scheduler preemptif (C3, Voie B).
-- Experimentations sur les effets concurrents.
-
-**Tests** : test_scheduler.hvn (3 tests).
+**Débloqué** :
+- Multitâche coopératif par états explicites.
+- Sélection équitable entre tâches de même rang.
+- Base plus sûre pour l'intégration future des continuations et acteurs.
 
 ## D20 -- Recursion profonde : ReleaseFast par defaut (2026-10-08)
 
@@ -1050,6 +1062,17 @@ perdue. Ce n'est PAS la sémantique cible (round-robin équitable) ;
 c'est un palliatif de terminaison en attendant le branchement réel
 de `captureCont` (3a-3b), seul moyen de reprendre une tâche
 exactement où elle s'est arrêtée.
+
+### Mise à jour du contrat courant (2026-12-24)
+
+Le palliatif décrit ci-dessus a depuis été affiné. Une suspension
+sans `yield_task` ni continuation reprenable annule maintenant la
+tâche en `.cancelled` ; elle n'est pas réinscrite en `.ready`.
+L'état `.preempted` est réservé à une future continuation exacte.
+Un `yield` explicite reste le seul chemin coopératif qui sauvegarde
+un nouvel état et réinscrit la tâche. Voir le contrat actuel dans
+la décision scheduler mise à jour plus haut et dans
+`docs/spec/_preemptive_continuations_qtt.md`.
 
 **Test** : `test_preemptive.hvn` 12/12 ✓ (T1-T6) ; `test_scheduler.hvn`
 3/3 ✓. La préemption fine reste un chantier, mais le livelock et le

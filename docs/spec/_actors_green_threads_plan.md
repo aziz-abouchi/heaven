@@ -3,7 +3,7 @@
 > **Statut : dépassé par l'implémentation et l'audit du 2026-12-25.** Ce plan précède les processus `Engine.Process`, les modules `src/runtime/actor/`, les prototypes OTP et le scheduler actuels. Ses listes « ce qui manque » ne décrivent plus l'état courant. Lire d'abord [l'audit d'exécution](./_runtime_execution_audit.md), puis consulter ce fichier uniquement pour l'historique des intentions.
 
 
-## Etat actuel
+## État au 2026-10-20 (historique, non courant)
 
 Scheduler cooperatif (src/runtime/scheduler/) : tasks, add_task,
 schedule, yield, task_state, budget de reductions, .preempted

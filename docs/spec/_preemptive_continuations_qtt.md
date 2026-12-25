@@ -12,7 +12,7 @@ A task can be in one of four operational situations:
 - `ready`: eligible to run;
 - `running`: currently executing;
 - `blocked`: waiting for an event/resource and parked with its continuation;
-- `preempted`: runnable again, but its execution budget or scheduling quantum was exhausted.
+- `preempted`: in the target design, runnable again only when it owns a resumable continuation. The current scheduler does not populate this state on budget exhaustion; it cancels the task when no resumable continuation exists.
 
 A blocked task is not a preempted task. A preempted task is not restarted from its entry point. Both preserve a resumable execution state, but only a blocked task waits for an external readiness condition.
 
