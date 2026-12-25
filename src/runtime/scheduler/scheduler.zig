@@ -28,8 +28,14 @@ pub const Scheduler = struct {
         try self.tasks.append(self.allocator, task);
     }
 
-    pub fn tick(self: *Scheduler, delta_ns: u64) void {
-        self.now_ns += delta_ns;
+    pub const ClockError = error{TimeOverflow};
+
+    /// Advances the monotonic scheduler clock without allowing wraparound.
+    /// On overflow, the clock is left unchanged.
+    pub fn tick(self: *Scheduler, delta_ns: u64) ClockError!void {
+        const next_time = std.math.add(u64, self.now_ns, delta_ns) catch
+            return ClockError.TimeOverflow;
+        self.now_ns = next_time;
     }
 
     pub fn next(self: *Scheduler) ?*Task {
@@ -70,4 +76,25 @@ test "scheduler does not select a preempted task without explicit requeue" {
 
     try scheduler.add(.{ .id = 2, .state = .ready });
     try std.testing.expectEqual(@as(TaskId, 2), scheduler.next().?.id);
+}
+
+
+test "scheduler clock advances monotonically" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.tick(10);
+    try std.testing.expectEqual(@as(u64, 10), scheduler.now_ns);
+
+    try scheduler.tick(std.math.maxInt(u64) - 10);
+    try std.testing.expectEqual(std.math.maxInt(u64), scheduler.now_ns);
+}
+
+test "scheduler clock overflow is explicit and transactional" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.tick(std.math.maxInt(u64) - 2);
+    try std.testing.expectError(Scheduler.ClockError.TimeOverflow, scheduler.tick(3));
+    try std.testing.expectEqual(std.math.maxInt(u64) - 2, scheduler.now_ns);
 }
