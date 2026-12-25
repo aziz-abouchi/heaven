@@ -178,7 +178,11 @@ toutes le même niveau de maturité :
   avant chaque commande ; `@egraph_snapshot` est en lecture seule ; il diffuse le dernier snapshot via
   `BroadcastChannel('heaven-egraph')`. Les exports WASM `getEGraphSnapshotPtr/Len`
   lisent les octets directement dans la mémoire linéaire, sans le buffer texte de 8 KiB.
-  `/api/egraph` reste le fallback natif.
+  `/api/egraph` reste le fallback natif. L'Observatory rend maintenant
+  un graphe biparti classes ↔ nœuds membres, avec filtre, sélection d'une
+  classe et liste des preuves de fusion associées ; le rendu est borné à
+  60 classes et 120 nœuds membres. Le schéma n'expose pas encore les arêtes
+  d'opérandes ni les noms/provenances formelles des règles.
   Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
   borne chaque snapshot après sérialisation, pas le buffer temporaire ;
   chaque capture ajoute un littéral au Store append-only, sans récupération
