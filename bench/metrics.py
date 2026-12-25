@@ -61,6 +61,39 @@ def parse_stats(output, kind):
     return result
 
 
+def parse_extra_stats(output, record):
+    """Parse optional physical-resource fields without inventing measurements."""
+    rss = re.search(r"rss pic\s*:\s*(\d+)\s*KB", output, re.I)
+    if rss:
+        record["rss_peak_kb"] = int(rss.group(1))
+
+    energy = re.search(
+        r"energy total\s*:\s*([\d.]+)\s*uJ\s*\(([\d.]+)\s*uJ/run\)",
+        output, re.I
+    )
+    if energy:
+        record["energy_available"] = True
+        record["energy_total_uj"] = float(energy.group(1))
+        record["energy_per_run_uj"] = float(energy.group(2))
+    elif re.search(r"energy\s*:\s*indisponible", output, re.I):
+        record["energy_available"] = False
+
+    temp_start = re.search(r"temp debut\s*:\s*([-\d.]+)\s*C", output, re.I)
+    temp_end = re.search(
+        r"temp fin\s*:\s*([-\d.]+)\s*C\s*\(delta\s*([-\d.]+)\s*C\)",
+        output, re.I
+    )
+    if temp_start and temp_end:
+        start = float(temp_start.group(1))
+        end = float(temp_end.group(1))
+        delta = float(temp_end.group(2))
+        record["temperature_available"] = bool(start or end)
+        if record["temperature_available"]:
+            record["temp_start_c"] = start
+            record["temp_end_c"] = end
+            record["temp_delta_c"] = delta
+
+
 def run_backend(backend, program, runs, loop, timeout):
     command = [
         str(HEAVEN), f"bench-{backend}", str(program),
@@ -74,6 +107,8 @@ def run_backend(backend, program, runs, loop, timeout):
         "returncode": None,
         "wall": {},
         "cpu": {},
+        "energy_available": None,
+        "temperature_available": None,
         "warnings": [],
         "output": "",
     }
@@ -104,9 +139,7 @@ def run_backend(backend, program, runs, loop, timeout):
     if record["status"] == "success" and record["warnings"]:
         record["status"] = "success_with_warnings"
 
-    rss = re.search(r"rss pic\s*:\s*(\d+)\s*KB", output)
-    if rss:
-        record["rss_peak_kb"] = int(rss.group(1))
+    parse_extra_stats(output, record)
 
     return record
 
@@ -225,6 +258,8 @@ def main():
             "returncode", "compile_included",
             "wall_min_ms", "wall_median_ms", "wall_mean_ms", "wall_max_ms",
             "cpu_min_ms", "cpu_median_ms", "cpu_mean_ms", "cpu_max_ms",
+            "energy_available", "energy_total_uj", "energy_per_run_uj",
+            "temperature_available", "temp_start_c", "temp_end_c", "temp_delta_c",
             "rss_peak_kb", "warnings", "output",
         ]
         with csv_path.open("w", newline="", encoding="utf-8") as handle:
@@ -244,6 +279,13 @@ def main():
                     "returncode": record["returncode"],
                     "compile_included": record["compile_included"],
                     "rss_peak_kb": record.get("rss_peak_kb"),
+                    "energy_available": record.get("energy_available"),
+                    "energy_total_uj": record.get("energy_total_uj"),
+                    "energy_per_run_uj": record.get("energy_per_run_uj"),
+                    "temperature_available": record.get("temperature_available"),
+                    "temp_start_c": record.get("temp_start_c"),
+                    "temp_end_c": record.get("temp_end_c"),
+                    "temp_delta_c": record.get("temp_delta_c"),
                     "warnings": "; ".join(record["warnings"]),
                     "output": record["output"],
                 }
