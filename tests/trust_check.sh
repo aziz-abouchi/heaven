@@ -92,8 +92,8 @@ else:
     induction = proof_core[start:end]
     if re.search(r"thm\.status\s*=.*\.kernel_certified", induction):
         errors.append("verifyByInduction must not certify a proof term not bound to its source theorem")
-    if "thm.status = .proposed;" not in induction:
-        errors.append("verifyByInduction must leave the theorem proposed")
+    if "resetAttemptStatus(thm);" not in induction:
+        errors.append("verifyByInduction must clear stale status while preserving axioms/trust")
     if "heaven.env.put" in induction:
         errors.append("disabled verifyByInduction must not mutate the evaluator environment")
     if "return false;" not in induction:
