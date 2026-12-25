@@ -1913,22 +1913,26 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         while (true) {
             if (total_iter == 0) break;
             total_iter -= 1;
-            const task = engine.scheduler.next() orelse break;
-            task.state = .running;
-            const body_fn_id: Id = @intCast(task.body_fn orelse {
-                task.state = .cancelled;
+            const task_index = engine.scheduler.next() orelse break;
+            const selected_task = engine.scheduler.taskAt(task_index) orelse continue;
+            selected_task.state = .running;
+            const body_fn_id: Id = @intCast(selected_task.body_fn orelse {
+                selected_task.state = .cancelled;
                 continue;
             });
-            const cur_state: Id = @intCast(task.current_state orelse 0);
+            const cur_state: Id = @intCast(selected_task.current_state orelse 0);
 
             const call = store.apply(body_fn_id, &.{cur_state}) catch {
-                task.state = .cancelled;
+                engine.scheduler.taskAt(task_index).?.state = .cancelled;
                 continue;
             };
+            // User code may call add_task and reallocate the scheduler's
+            // task array. Never keep a Task pointer across this evaluation.
             const outcome = engine.evalWithBudget(call, budget) catch {
-                task.state = .cancelled;
+                engine.scheduler.taskAt(task_index).?.state = .cancelled;
                 continue;
             };
+            const task_after = engine.scheduler.taskAt(task_index) orelse continue;
 
             // 3a-3b.5 : discriminer yield vs budget epuise via
             // pending_capture. evalWithBudget a deja converti
@@ -1936,29 +1940,29 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             // pending_capture pour savoir *pourquoi* on a suspendu.
             switch (outcome) {
                 .done => |result| {
-                    task.current_state = @intCast(result);
-                    task.state = .finished;
+                    task_after.current_state = @intCast(result);
+                    task_after.state = .finished;
                 },
                 .suspended => {
                     if (engine.pending_capture) |cap| {
                         if (cap.kind == .yield_task) {
                             releasePendingCapture(engine);
-                            task.current_state = @intCast(cap.new_state);
-                            task.state = .ready;
+                            task_after.current_state = @intCast(cap.new_state);
+                            task_after.state = .ready;
                         } else {
                             // Une capture non-yield n'est pas reprise ici.
                             // Redemarrer body_fn rejouerait potentiellement
                             // des effets deja observes : annuler plutot que
                             // simuler une preemption sans continuation.
                             releasePendingCapture(engine);
-                            task.state = .cancelled;
+                            task_after.state = .cancelled;
                         }
                     } else {
                         // Budget epuise sans continuation reprenable.
                         // .preempted est reserve a la vraie reprise exacte ;
                         // annuler est plus sur que rejouer body_fn au prochain
                         // schedule et dupliquer des effets de bord.
-                        task.state = .cancelled;
+                        task_after.state = .cancelled;
                     }
                 },
             }
