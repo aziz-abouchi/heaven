@@ -300,3 +300,34 @@ test "addOwnedBatch appends all assertions and returns stable insertion indices"
     try std.testing.expectEqual(@as(usize, 0), indices[0]);
     try std.testing.expectEqual(@as(usize, 1), indices[1]);
 }
+
+
+test "addOwned copies inference rule and premise references" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const rule = try allocator.dupe(u8, "rdfs.subClassOf.transitive.v1");
+    const premises = try allocator.dupe(usize, &.{ 3, 7, 11 });
+    const input = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:A" } },
+            .predicate = .{ .resource = .{ .uri = "urn:subClassOf" } },
+            .object = .{ .resource = .{ .uri = "urn:D" } },
+        },
+        .status = .inferred,
+        .provenance = .{
+            .source = .rdfs,
+            .rule_id = rule,
+            .premise_ids = premises,
+        },
+    };
+
+    _ = try store.addOwned(input);
+    allocator.free(rule);
+    allocator.free(premises);
+
+    const stored = store.get(0) orelse return error.TestExpectedEqual;
+    try std.testing.expectEqualStrings("rdfs.subClassOf.transitive.v1", stored.provenance.rule_id.?);
+    try std.testing.expectEqualSlices(usize, &.{ 3, 7, 11 }, stored.provenance.premise_ids);
+}
