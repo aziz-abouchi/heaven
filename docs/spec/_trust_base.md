@@ -171,7 +171,7 @@ soustraction comme commutative) et affiche explicitement la limite des onze
 |---|---|---|
 | G1. Un terme Peano bien formé est accepté seulement si son type est vérifié | Conditionnelle / fragmentaire | Pour les termes fournis directement au vérificateur, relativement à la signature et aux règles de réduction de initNatAxioms. Ce n'est pas une garantie générale sur tout théorème .hvn. |
 | G2. Un programme natif calcule comme son programme source | Non prouvée | Tests différentiels AST/MIR/QBE/WASM sur corpus ; aucune équivalence générale ni certificat backend. |
-| G3. Une borne de coût annoncée est respectée | Non implémentée comme garantie | Les mesures et annotations ne sont pas un vérificateur de complexité. |
+| G3. Une borne de coût annoncée est respectée | Non implémentée comme garantie générale | Le vérificateur Peano a un plafond local de 1 000 000 pas ; cela ne prouve pas la complexité d'un programme et ne fournit pas de budgets globaux CPU/mémoire/énergie. |
 | G4. Les capacités et ressources sont confinées | Non implémentée comme garantie générale | Aucun modèle complet de capacités vérifiées et d'isolation des programmes natifs non fiables. |
 
 Le noyau ne certifie pas QBE, WASM, MIR, le frontend, l'élaboration, le
