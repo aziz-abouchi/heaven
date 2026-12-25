@@ -358,8 +358,8 @@ test "addOwned copies inference rule and premise references" {
 }
 
 
-fn hashByte(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: u8) void {
-    const bytes = [_]u8{value};
+fn hashByte(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: anytype) void {
+    const bytes = [_]u8{@intCast(value)};
     low.update(&bytes);
     high.update(&bytes);
 }
