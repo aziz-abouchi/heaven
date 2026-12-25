@@ -547,7 +547,7 @@ Le service doit être utilisable sans scheduler distribué : un worker local peu
 
 ### Mise à jour du gate D0 — codec HWSM v1 (2026-12-25)
 
-Le codec est maintenant implémenté dans la PR #73 (validation CI en cours) :
+Le codec HWSM v1 est intégré dans `main` via la PR #73 (commit `9d9b29d`) ; la CI native + WASM est verte sur le HEAD fusionné :
 
 - enveloppe HWSM distincte, version 1, type de message, longueur exacte et
   ordre little-endian fixé ;
@@ -557,8 +557,7 @@ Le codec est maintenant implémenté dans la PR #73 (validation CI en cours) :
 - émission des tâches via `encodeTask`, réception via `decodeTask`/
   `decodeResult`, et API `broadcastResult`.
 
-La migration de l'ABI brute vers HWSM est donc couverte par le code de la PR,
-mais le gate D0 ne sera clos qu'après CI verte et intégration. MatrixSync reste
-le transport UDP externe. Le worker Swarm et ses files ne sont toujours pas
-initialisés par le runtime shell ; le chemin d'exécution distante reste
-inactif jusqu'au gate D1.
+La migration de l'ABI brute vers HWSM est validée : le gate D0 est clos.
+MatrixSync reste le transport UDP externe. Le worker Swarm et ses files ne sont
+toujours pas initialisés par le runtime shell ; le chemin d'exécution distante
+reste inactif jusqu'au gate D1.
