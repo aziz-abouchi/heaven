@@ -35,6 +35,12 @@ fn define(definitions: []bool, reg: Reg) ValidationError!void {
     definitions[index] = true;
 }
 
+fn checkBinary(definitions: []bool, dest: Reg, lhs: Reg, rhs: Reg) ValidationError!void {
+    try checkReg(lhs, definitions.len);
+    try checkReg(rhs, definitions.len);
+    try define(definitions, dest);
+}
+
 fn isPredecessor(blocks: []const BasicBlock, source: usize, target: usize) bool {
     return switch (blocks[source].terminator) {
         .jump => |destination| destination == target,
@@ -56,11 +62,17 @@ fn checkInstruction(
             try define(definitions, item.dest);
             if (@as(usize, item.sym) >= string_count) return error.InvalidStringConstant;
         },
-        .add, .sub, .mul, .div, .rem, .band, .bor, .shl, .shr, .cmp_lt, .cmp_eq => |item| {
-            try checkReg(item.lhs, definitions.len);
-            try checkReg(item.rhs, definitions.len);
-            try define(definitions, item.dest);
-        },
+        .add => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .sub => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .mul => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .div => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .rem => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .band => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .bor => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .shl => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .shr => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .cmp_lt => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
+        .cmp_eq => |item| try checkBinary(definitions, item.dest, item.lhs, item.rhs),
         .jump, .branch, .ret => return error.TerminatorInInstructionList,
         .phi => |item| {
             try define(definitions, item.dest);
@@ -86,7 +98,11 @@ fn checkInstruction(
             try checkReg(item.base, definitions.len);
             try checkReg(item.src, definitions.len);
         },
-        .call_user, .extern_call => |item| {
+        .call_user => |item| {
+            for (item.args) |arg| try checkReg(arg, definitions.len);
+            try define(definitions, item.dest);
+        },
+        .extern_call => |item| {
             for (item.args) |arg| try checkReg(arg, definitions.len);
             try define(definitions, item.dest);
         },
