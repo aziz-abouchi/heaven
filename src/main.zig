@@ -737,13 +737,12 @@ pub fn main() !void {
         fn wrapper(
             hv: *heaven_expr.Heaven,
             p: u16,
-            ex: *const std.atomic.Value(bool),
         ) void {
             hv.runHttpServer(p) catch |err| {
                 platform.debug.print("[HTTP] Native Heaven server failed: {s}\n", .{@errorName(err)});
             };
         }
-    }.wrapper, .{ http_heaven, port, exiting });
+    }.wrapper, .{ http_heaven, port });
 
     var last_processed_id: matrix_lib.BobId = 0;
 
