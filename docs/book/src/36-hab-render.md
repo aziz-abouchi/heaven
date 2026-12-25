@@ -37,8 +37,11 @@ gestion des propriétés et événements DOM ne sont pas garanties par
 cette fonction. Ne pas injecter directement des données non fiables
 dans `html_render`.
 
-Le runtime navigateur Hab actuel ne consomme pas encore génériquement
-cet arbre. Il monte un exemple restreint ; le raccordement complet
+Le runtime navigateur Hab consomme désormais récursivement le sous-ensemble
+pris en charge et crée les éléments avec `document.createElement` ; les
+feuilles sont insérées par `createTextNode`, sans interprétation HTML.
+Les tags sont allowlistés. Les attributs, propriétés et événements
+arbitraires ne sont pas encore pris en charge. Le raccordement complet
 passe par les lots H1/H5 de `docs/spec/_hab_workbench.md`.
 
 ## Pièges
