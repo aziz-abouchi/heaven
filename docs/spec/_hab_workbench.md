@@ -26,6 +26,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - Ces pages délèguent encore l'éditeur et le dashboard à des iframes HTML.
 - `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab. Le fichier servi doit rester synchronisé avec sa copie `src/vessel/public/hab/runtime/hab_runtime.js` ; les deux copies sont maintenues identiques.
 - `src/vessel/public/editor-frame.html` fournit l'éditeur actuel, mais son implémentation est encore principalement DOM/JavaScript.
+- `src/vessel/public/debugger-frame.html` reste un visualiseur de logs borné ; les commandes Step/Continue sont désactivées tant qu'aucun protocole d'exécution pas-à-pas n'est connecté. La pile d'appels et les variables ne sont pas simulées.
 
 ### Runtime navigateur et renderer
 
