@@ -123,11 +123,17 @@ fn delta(end: u64, start: u64) ?u64 {
 }
 
 fn resourceCpuTimeNs(usage: anytype) u64 {
-    const user_ns = @as(u64, @intCast(usage.utime.sec)) * platform.time.ns_per_s +
-        @as(u64, @intCast(usage.utime.usec)) * platform.time.ns_per_us;
-    const system_ns = @as(u64, @intCast(usage.stime.sec)) * platform.time.ns_per_s +
-        @as(u64, @intCast(usage.stime.usec)) * platform.time.ns_per_us;
-    return user_ns + system_ns;
+    // Les cibles natives exposent timeval via getrusage/GetProcessTimes.
+    // Les backends WASM fournissent directement des nanosecondes.
+    if (@hasField(@TypeOf(usage), "utime")) {
+        const user_ns = @as(u64, @intCast(usage.utime.sec)) * platform.time.ns_per_s +
+            @as(u64, @intCast(usage.utime.usec)) * platform.time.ns_per_us;
+        const system_ns = @as(u64, @intCast(usage.stime.sec)) * platform.time.ns_per_s +
+            @as(u64, @intCast(usage.stime.usec)) * platform.time.ns_per_us;
+        return user_ns + system_ns;
+    } else {
+        return usage.user_time_ns + usage.system_time_ns;
+    }
 }
 
 test "profiler delta rejects reset instead of inventing zero consumption" {
