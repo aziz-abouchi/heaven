@@ -30,7 +30,7 @@ Le backend émet une région BSS statique de 16 MiB (`$__heaven_data`) et un cur
 - rejette les tailles négatives ;
 - aligne chaque réservation sur 16 octets ;
 - contrôle le débordement arithmétique et la capacité avant d'avancer le curseur ;
-- termine explicitement en cas d'épuisement (`hlt` dans le profil freestanding).
+- termine explicitement en cas d'épuisement (`hlt` dans l'IL QBE émis).
 
 `__raw_alloc` passe par cette région et `__raw_free` est un no-op : la récupération se fait par durée de vie de région, pas par libération individuelle. La région est globale au processus, fixe et non thread-safe ; elle n'est pas encore partitionnée par acteur/tâche.
 

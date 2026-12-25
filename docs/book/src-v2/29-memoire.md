@@ -119,8 +119,9 @@ ne sont plus nécessaires, une passe drop-reuse pourrait
 réutiliser leur mémoire.
 
 **État de Heaven :** aucune passe drop-reuse n'est actuellement
-validée. Les quantités des paramètres ne sont pas propagées au
-Core et le compilateur ne garantit donc pas cette réutilisation.
+validée. Les signatures et quantités sont conservées dans le Core Store,
+mais l'usage des quantités n'est pas encore vérifié et le compilateur ne
+garantit donc pas cette réutilisation.
 Cet exemple décrit un objectif d'optimisation, pas une propriété
 du code généré.
 
