@@ -57,7 +57,7 @@
         const response = await fetch('/api/egraph', { cache: 'no-store' });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const snapshot = await response.json();
-        if (!snapshot || !Array.isArray(snapshot.classes) ||
+        if (!snapshot || snapshot.schema_version !== 1 || !Array.isArray(snapshot.classes) ||
             !Array.isArray(snapshot.nodes) || !Array.isArray(snapshot.merges)) {
           throw new Error('schema E-Graph inattendu');
         }
