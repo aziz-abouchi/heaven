@@ -130,13 +130,15 @@ pub const TermPool = opaque {
     }
 
     fn registerDelta(self: *TermPool, name: []const u8, scheme: DeltaScheme) !void {
+        // Resolve the declaration before checking the permitted reduction
+        // binding. Unknown names must never be reported as binding errors.
+        const symbol_id = self.inner().symbol_index.get(name) orelse return error.UnknownDeltaAxiom;
+        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         const allowed = switch (scheme) {
             .peano_add => std.mem.eql(u8, name, "add"),
             .peano_mul => std.mem.eql(u8, name, "mul"),
         };
         if (!allowed) return error.InvalidDeltaBinding;
-        const symbol_id = try self.internSymbol(name);
-        if (self.lookupAxiom(symbol_id) == null) return error.UnknownDeltaAxiom;
         try self.inner().delta_schemes.put(self.inner().allocator, symbol_id, scheme);
     }
 
@@ -687,10 +689,12 @@ fn infer(pool: *TermPool, ctx: *Context, term_idx: u32) KernelError!u32 {
             const rhs_type = try infer(pool, ctx, rhs);
             if (!try convertible(pool, lhs_type, rhs_type)) return KernelError.TypeMismatch;
 
-            // Eq A x y inhabits the sort of A. If A : Type(i), then
-            // Eq A x y : Type(i). Here lhs_type is A, and lhs_sort is
-            // infer(A) = Type(i). Returning lhs_type would return A itself
-            // (for Nat, the Nat constant), not a universe.
+            // Equality lives in the universe containing A. If A itself
+            // is a universe (e.g. A = Type(0)), its inferred type is one
+            // universe higher, but Eq A x y must inhabit A's own universe.
+            // For ordinary types such as Nat, infer(A) gives that universe.
+            const lhs_type_nf = eval(pool, lhs_type) catch return KernelError.NotAType;
+            if (pool.get(lhs_type_nf).tag == .type_) return lhs_type;
             const lhs_sort = try infer(pool, ctx, lhs_type);
             const lhs_sort_nf = eval(pool, lhs_sort) catch return KernelError.NotAType;
             if (pool.get(lhs_sort_nf).tag != .type_) return KernelError.NotAType;
@@ -829,14 +833,15 @@ pub fn initNatAxioms(pool: *TermPool) !void {
     //   Sous Pi pa   : var(0)=pa, var(1)=h, var(2)=b, var(3)=a, var(4)=P
     const nat_to_type2 = try pool.mkPi(nat_ref, type0);
     // Sous [P,a,b,h] : P=var(3), a=var(2), b=var(1), h=var(0)
-    //   domaine de pa : P(a) = app(var(3), var(2))
+    //   domaine de h : Eq(a,b) = Eq(var(2), var(1))
+    // Sous [P,a,b,h,pa] : domaine de pa = P(a) = app(var(3), var(2))
     // Sous [P,a,b,h,pa] : P=var(4), a=var(3), b=var(2)
     //   codomaine : P(b) = app(var(4), var(2))
     const eq_rect_nat_type = try pool.mkPi(nat_to_type2,
         try pool.mkPi(nat_ref,
             try pool.mkPi(nat_ref,
                 try pool.mkPi(
-                    try pool.mkEq(try pool.mkVar(1), try pool.mkVar(0)),
+                    try pool.mkEq(try pool.mkVar(2), try pool.mkVar(1)),
                     try pool.mkPi(
                         try pool.mkApp(try pool.mkVar(3), try pool.mkVar(2)),
                         try pool.mkApp(try pool.mkVar(4), try pool.mkVar(2)))))));
