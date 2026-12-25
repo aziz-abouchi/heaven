@@ -12,6 +12,8 @@ pub const Scheduler = struct {
     tasks: std.ArrayListUnmanaged(Task),
     policy: Policy = .priority,
     now_ns: u64 = 0,
+    /// Circular scan origin. Equal-ranked ready tasks rotate after each selection.
+    cursor: usize = 0,
 
     pub fn init(allocator: std.mem.Allocator) Scheduler {
         return .{
@@ -39,30 +41,42 @@ pub const Scheduler = struct {
     }
 
     pub fn next(self: *Scheduler) ?*Task {
-        var best: ?*Task = null;
+        const items = self.tasks.items;
+        if (items.len == 0) return null;
 
-        for (self.tasks.items) |*task| {
+        const start = self.cursor % items.len;
+        var best_index: ?usize = null;
+
+        // Scan circularly so ties preserve policy rank while rotating
+        // their order. This prevents the first equal-priority task from
+        // monopolizing the scheduler after each explicit yield.
+        for (0..items.len) |offset| {
+            const index = (start + offset) % items.len;
+            const task = &items[index];
             if (task.state != .ready) continue;
 
-            if (best == null) {
-                best = task;
+            if (best_index == null) {
+                best_index = index;
                 continue;
             }
 
+            const best = &items[best_index.?];
             switch (self.policy) {
                 .edf => {
-                    const bd = best.?.deadline_ns orelse std.math.maxInt(u64);
-                    const td = task.deadline_ns orelse std.math.maxInt(u64);
-                    if (td < bd) best = task;
+                    const best_deadline = best.deadline_ns orelse std.math.maxInt(u64);
+                    const task_deadline = task.deadline_ns orelse std.math.maxInt(u64);
+                    if (task_deadline < best_deadline) best_index = index;
                 },
                 .priority => {
-                    if (task.priority < best.?.priority) best = task;
+                    if (task.priority < best.priority) best_index = index;
                 },
                 .fifo, .energy_aware => {},
             }
         }
 
-        return best;
+        const selected = best_index orelse return null;
+        self.cursor = (selected + 1) % items.len;
+        return &self.tasks.items[selected];
     }
 };
 
@@ -98,3 +112,44 @@ test "scheduler clock overflow is explicit and transactional" {
     try std.testing.expectError(Scheduler.ClockError.TimeOverflow, scheduler.tick(3));
     try std.testing.expectEqual(std.math.maxInt(u64) - 2, scheduler.now_ns);
 }
+
+test "scheduler rotates equal-priority ready tasks" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .priority = 128, .state = .ready });
+    try scheduler.add(.{ .id = 2, .priority = 128, .state = .ready });
+    try scheduler.add(.{ .id = 3, .priority = 128, .state = .ready });
+
+    for ([_]TaskId{ 1, 2, 3 }) |expected| {
+        const selected = scheduler.next().?;
+        try std.testing.expectEqual(expected, selected.id);
+        selected.state = .running;
+    }
+
+    // A yielded task becomes ready again, but the scan resumes after the
+    // previously selected task instead of restarting at index zero.
+    scheduler.tasks.items[0].state = .ready;
+    try std.testing.expectEqual(@as(TaskId, 1), scheduler.next().?.id);
+}
+
+test "scheduler preserves strict priority while rotating ties" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .priority = 100, .state = .ready });
+    try scheduler.add(.{ .id = 2, .priority = 10, .state = .ready });
+    try scheduler.add(.{ .id = 3, .priority = 10, .state = .ready });
+
+    const first = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 2), first.id);
+    first.state = .running;
+
+    const second = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 3), second.id);
+    second.state = .running;
+
+    const third = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 1), third.id);
+}
+
