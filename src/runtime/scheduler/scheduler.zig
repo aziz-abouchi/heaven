@@ -121,16 +121,13 @@ test "scheduler rotates equal-priority ready tasks" {
     try scheduler.add(.{ .id = 2, .priority = 128, .state = .ready });
     try scheduler.add(.{ .id = 3, .priority = 128, .state = .ready });
 
-    for ([_]TaskId{ 1, 2, 3 }) |expected| {
+    for ([_]TaskId{ 1, 2, 3, 1, 2, 3 }) |expected| {
         const selected = scheduler.next().?;
         try std.testing.expectEqual(expected, selected.id);
+        // Model the scheduler's running → explicit yield → ready transition.
         selected.state = .running;
+        selected.state = .ready;
     }
-
-    // A yielded task becomes ready again, but the scan resumes after the
-    // previously selected task instead of restarting at index zero.
-    scheduler.tasks.items[0].state = .ready;
-    try std.testing.expectEqual(@as(TaskId, 1), scheduler.next().?.id);
 }
 
 test "scheduler preserves strict priority while rotating ties" {
