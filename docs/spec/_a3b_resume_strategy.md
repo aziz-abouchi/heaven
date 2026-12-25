@@ -1,8 +1,8 @@
 <!-- HEAVEN:a3b-resume-strategy -->
-# A-3b : stratégie de reprise au milieu d'un `.apply`
+# A-3b : stratégie historique de reprise au milieu d'un `.apply`
 
 **Date** : 2026-10-16
-**Statut** : R2 implémenté 2026-10-19. `Frame.args_done_len`, `markArgDone` (11 sites), `Env` ref-compté. R1 trampoline reste à faire (`_capture_eval.md`).
+**Statut** : document historique. R2 (compteur d'arguments), instrumentation et Env ref-compté ont été réalisés, mais ne fournissent pas une continuation exécutable. La décision actuelle est définie dans [`_r1_eval_machine.md`](./_r1_eval_machine.md).
 
 ## Constat
 
@@ -265,8 +265,9 @@ progresse.
 
 ### Prochaine etape A-3b
 
-R1 (trampoline `evaluate`) en session dediee. Ne pas activer
-`capturing` avant. Sinon : comportement inchange, correct.
+R1 est désormais cadré par `_r1_eval_machine.md`. Ne pas activer
+`capturing` comme substitut à la migration. Les frames symboliques restent
+utiles au diagnostic, pas à la reprise exacte.
 
 Alternative ecartee (reaffirmee) : voie B (budget doublant a chaque
 retry), deja mentionnee et rejetee pour absence de reprise exacte.
