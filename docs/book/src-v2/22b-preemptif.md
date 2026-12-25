@@ -38,49 +38,22 @@ d'une **préemption best-effort** :
   ou l'horloge après 10 ms en WASI) et lève `error.SuspendRequested`.
 - `(@disarm_preempt 0)` désactive la préemption (symétrique,
   réversible).
-- Une tâche préemptée passe `.preempted` (distinct de `.blocked`) et
-  est **relancée depuis son dernier `yield`** au prochain `schedule`
-  — pas depuis `init_state`. C'est le modèle *abort-relaunch*.
-- Validé sur native (SIGALRM + horloge) et WASI (`wasmtime`, fallback
-  horloge ; `hasClock()` est `true` pour `wasm32-wasi`).
+- Le timer/fuel peut interrompre l'évaluation à un safepoint en levant
+  `error.SuspendRequested`. Cette interruption ne capture pas à elle seule
+  une continuation exécutable.
+- Dans `schedule`, seul un `pending_capture` de type `yield_task`
+  permet de sauvegarder le nouvel état et de remettre la tâche en
+  `.ready`. C'est le `yield` explicite, donc une suspension coopérative.
+- Si le budget expire sans continuation reprenable, la tâche passe à
+  `.cancelled`. Elle n'est ni relancée depuis `current_state`, ni
+  remise automatiquement dans la file.
+- `.preempted` est réservé à une future continuation réellement
+  reprenable. Le scheduler courant ne l'utilise pas pour simuler une reprise.
 
-Limitation assumée : si le calcul entre deux `yield` dépasse le budget
-par itération, la tâche est ré-exécutée en boucle sans progresser.
-La reprise exacte demanderait des continuations (A-3b, cf.
-`docs/spec/_capture_eval.md`).
-
-> **Piège** — La préemption actuelle est par **redémarrage**, pas
-> par **reprise exacte**.
->
-> En V0, quand le timer interrompt une tâche, Heaven ne capture **pas**
-> son état exact (position dans le code, pile, variables locales non
-> liées). Il marque la tâche `preempted` et la **relance au début** de
-> son handler, avec le **dernier `state` sauvegardé**.
->
-> Concrètement (`STATUS.md`, `_concurrency.md` C1) :
->
->     -- Tâche avec état : OK
->     counter state = (let _ = (work) in (yield) in counter (state + 1))
->     -- Si préemptée avant le yield, elle redémarre avec `state` inchangé
->
->     -- Tâche purement fonctionnelle avec accumulation interne : KO
->     accumulate _ = (let x = (heavy_compute) in
->                     (let y = (heavy_compute2 x) in
->                      (print (+ x y))))
->     -- Si préemptée entre `x` et `y`, `x` est perdu : redémarrage
->     -- depuis le début du handler
->
-> **La règle** : en préemptif Heaven V0, tes handlers doivent être
-> **idempotents** ou **découpés en petits pas avec `yield` explicite**.
-> La préemption sauve le système d'une tâche folle, mais elle ne
-> garantit **pas** la reprise exacte. C'est un choix assumé pour V0 —
-> la reprise exacte exige `captureCont` (continuations délimitées
-> complètes, chantier 3a-3b).
->
-> **Corollaire** : ne mets **pas** d'effet de bord (I/O, mutation)
-> avant un `yield` dans une tâche censée durer. La préemption peut
-> te faire rejouer le début. Les tests `test_preemptive_split.hvn` (3/3)
-> et `test_preemptive.hvn` (12/12) le prouvent par échec contrôlé.
+La validation native/WASI porte sur l'interruption aux safepoints, pas
+sur une préemption reprenable, le progrès concurrent garanti ou la
+reprise exacte. Pour la cible et ses critères, voir
+`docs/spec/_preemptive_continuations_qtt.md`.
 
 ### Modes de préemption (2026-10-27)
 
@@ -97,8 +70,8 @@ courante ; si zéro, `SuspendRequested`. C'est **la seule voie
 portable** pour WASI, wasm-freestanding, iOS, Android.
 
 **`.timer`** : `setitimer`/`SIGALRM` à 10 ms en natif Linux, no-op
-sur wasm (garde comptime). Donne une vraie préemption entre deux
-safepoints, mais dépend de l'OS.
+sur wasm (garde comptime). Déclenche une interruption best-effort aux safepoints sur les plateformes
+compatibles ; sans continuation reprenable, le scheduler annule la tâche.
 
 **Régression connue** : `(@arm_preempt 0)` (ancienne forme) retourne
 désormais `error.TypeError`, car l'argument doit être une string.
@@ -170,11 +143,12 @@ récursion manuelle — même dette.
 
 ## Exercices
 
-1. **Le gel résolu.** Reprends l'exemple du chapitre 22a : `greedy` sans
-   `yield`. Lance-le en mode coopératif (21a) — la tâche suivante ne
-   démarre pas. Puis en mode préemptif (avec le scheduler qui préempte
-   tous les 100 ms). Que se passe-t-il ? La tâche suivante démarre-t-elle ?
-   Combien de fois `greedy` redémarre-t-il en 1 seconde ?
+1. **Interruption et annulation.** Reprends l'exemple du chapitre 22a :
+   `greedy` sans `yield`. Lance-le avec `@arm_preempt` et
+   `schedule`. Observe que le safepoint peut interrompre l'évaluation,
+   mais qu'en l'absence de continuation reprenable la tâche est annulée,
+   pas relancée. Distingue cette interruption d'un ordonnancement préemptif
+   qui garantirait la reprise et le progrès des autres tâches.
 
 2. **Redémarrage visible.** Écris une tâche `(let x = (heavy_compute) in
    (let _ = (yield) in (print x)))`. Lance-la seule, puis avec un timer
