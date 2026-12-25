@@ -7,4 +7,5 @@ test {
     _ = @import("tests/test_full_pipeline.zig");
     _ = @import("core/artifact.zig");
     _ = @import("core/capabilities.zig");
+    _ = @import("runtime/agent/intent.zig");
 }
