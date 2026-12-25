@@ -15,6 +15,7 @@ Légende :
 
 ## Progrès récents
 
+- **2026-12-25 (Hab H4a)** : l'Observatory reçoit `@runtime_stats` depuis le REPL WASM et affiche le nombre d'`Engine.Process` ainsi qu'une estimation de capacité des mailboxes/traces/liens. Rafraîchi à l'abonnement et après commande ; ce n'est pas un RSS ni une mesure CPU.
 - **2026-12-25 (Hab H3)** : l'Observatory rend un graphe biparti réel classes↔nœuds membres ; filtre par identifiant/tag/symbole, sélection de classe et liste des preuves de fusion associées. Rendu borné à 60 classes et 120 nœuds ; les arêtes d'opérandes et la provenance formelle restent absentes.
 - **2026-12-25 (Workbench intégré)** : `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et l'Observatory ; le REPL diffuse les snapshots E-Graph vers l'Observatory via BroadcastChannel.
 - **2026-12-25 (E-Graph Observatory)** : `@egraph_snapshot` ne renvoie plus de fixture codée en dur. Le CAS conserve le dernier graphe réellement saturé à la demande de la capability `egraph:snapshot`; snapshot versionné, nœuds limités aux classes réelles, plafond 2 MiB.
@@ -528,6 +529,7 @@ Les niveaux ci-dessous distinguent la logique Heaven testée, les ponts navigate
 | Runtime navigateur Hab | ⚠️ | `hab/runtime/hab_runtime.js`, `hab/runtime/index.html` : évaluation des arbres `tree_*`, allowlist DOM, nœuds texte, démo événementielle | démo séparée, pas encore intégrée à `/hab/ide` ; attributs/événements déclaratifs et composants génériques incomplets |
 | IDE navigateur | ⚠️ | `/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug, Observatory et explorateur E-Graph | composition iframe transitoire basée sur les assets Vessel, pas encore une application Hab native unifiée |
 | E-Graph Observatory | ⚠️ | `SimplifyEngine` → `@egraph_arm`/`@egraph_snapshot` → exports WASM `getEGraphSnapshotPtr/Len` → `BroadcastChannel('heaven-egraph')` → `process-frame.html`; graphe biparti classes↔nœuds, filtre, sélection et preuves de fusion | vue bornée à 60 classes/120 nœuds, détail à 100 membres/40 preuves ; pas d'arêtes d'opérandes ni noms/provenance formelle des règles ; snapshot terminé seulement ; buffer temporaire non borné ; Store append-only |
+| WASM Process telemetry | ⚠️ | `@runtime_stats` via REPL → `BroadcastChannel('heaven-egraph')` → `process-frame.html` ; compte `Engine.Process` et capacité estimée | snapshot à l'abonnement et après commande ; capacité mailbox/trace/liens seulement ; pas CPU/RSS hôte ni métriques par acteur/tâche |
 | Store telemetry | ⚠️ | `src/vessel/bridge.zig::serveTelemetry`, `/telemetry` | JSON historique non versionné, dépend du bridge Vessel |
 | Debug console | ⚠️ | `debugger-frame.html`, `heaven-debug` BroadcastChannel | journaux réels seulement ; pas de step, breakpoints, call stack ou variables |
 | Host/process/actor snapshots unifiés | 🚧 | `docs/spec/_hab_workbench.md` H2/H4 | CPU/RSS/allocations/énergie/acteurs non exposés par API Hab unifiée |
