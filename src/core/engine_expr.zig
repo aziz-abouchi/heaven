@@ -4013,7 +4013,7 @@ const R1StepMachine = struct {
                         _ = self.frames.pop();
                         return self.state;
                     },
-                    .arguments => unreachable,
+                    .arguments, .sequence_first, .sequence_second => unreachable,
                 }
             }
 
@@ -4390,15 +4390,20 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
     var machine = R1StepMachine.init(allocator, &store, root);
     defer machine.deinit();
 
-    // Enter seq, evaluate its first expression, and produce the discarded value.
+    // Enter seq and finish its first expression. The sequence frame then
+    // points at the second expression with no pending result.
     var state = R1StepState.running;
     var fuel: usize = 0;
-    while (state == .running and machine.result == null and fuel < 16) : (fuel += 1) {
+    while (state == .running and fuel < 16) : (fuel += 1) {
+        if (machine.frames.items.len == 1 and
+            machine.frames.items[0].kind == .sequence and
+            machine.frames.items[0].phase == .sequence_second and
+            machine.result == null) break;
         state = try machine.step();
     }
     try std.testing.expectEqual(R1StepState.running, state);
-    try std.testing.expect(machine.result != null);
     try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+    try std.testing.expectEqual(R1StepFrame.phase.sequence_second, machine.frames.items[0].phase);
 
     // Suspension here must not cause the first expression to run again.
     state = R1StepState.running;
