@@ -607,3 +607,19 @@ test "parse simple prefix and triple" {
     // Vérifier l'objet
     try std.testing.expectEqualStrings("Alice", triples[0].object.literal.value);
 }
+
+test "custom datatype IRI is retained from prefixed Turtle syntax" {
+    const allocator = std.testing.allocator;
+    const input =
+        \\@prefix ex: <https://example.test/> .
+        \\@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+        \\ex:alice ex:age "42"^^ex:Age .
+    ;
+    const triples = try parseTurtle(allocator, input);
+    defer {
+        for (triples) |item| item.deinit(allocator);
+        allocator.free(triples);
+    }
+    try std.testing.expectEqual(Term.Literal.Datatype.custom, triples[0].object.literal.datatype);
+    try std.testing.expectEqualStrings("https://example.test/Age", triples[0].object.literal.datatype_iri.?);
+}
