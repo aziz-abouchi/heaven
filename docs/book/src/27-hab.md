@@ -183,8 +183,10 @@ toutes le même niveau de maturité :
 - **Profilage** : `src/core/profiler.zig` mesure partiellement le
   processus natif, mais ces métriques ne sont pas encore exposées par
   une API Hab unifiée.
-- **Runtime navigateur** : `hab/runtime/hab_runtime.js` monte un cas
-  restreint. Il ne rend pas encore génériquement l'arbre Hab.
+- **Runtime navigateur** : `hab/runtime/hab_runtime.js` parcourt récursivement
+  le sous-ensemble Hab pris en charge et construit le DOM sans `innerHTML`.
+  Les tags sont allowlistés et les feuilles deviennent des nœuds texte ;
+  les attributs et événements déclaratifs restent à implémenter.
 
 Voir `docs/spec/_hab_workbench.md` pour la matrice des capacités,
 les sources de données et les lots d'intégration. Les métriques
