@@ -68,14 +68,8 @@ fn swarmWorkerLoop(allocator: std.mem.Allocator, swarm: *swarm_runtime.SwarmRunt
             const task = swarm.pending_tasks.items[i];
             if (task.origin_port != swarm.self_port and task.status == .pending) {
                 if (swarm.tryResolve(task, &heaven)) |result| {
-                    // Send result back to origin Bob
-                    const payload = std.mem.asBytes(&result);
-                    for (network.known_peers.items) |peer| {
-                        if (peer.address.getPort() == task.origin_port) {
-                            network.sendTo(peer.address, payload) catch {};
-                            break;
-                        }
-                    }
+                    // Send the canonical HWSM v1 result to the task origin.
+                    _ = swarm.sendResultTo(&result, task.origin_port) catch false;
                     _ = swarm.pending_tasks.orderedRemove(i);
                     continue;
                 } else {

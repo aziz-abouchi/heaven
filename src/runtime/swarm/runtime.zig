@@ -148,6 +148,19 @@ pub const SwarmRuntime = struct {
         }
     }
 
+    /// Send a result only to the node that originated its task.
+    /// The payload always uses HWSM v1; raw struct bytes are never sent.
+    pub fn sendResultTo(self: *SwarmRuntime, result: *const proto.SwarmResult, destination_port: u16) !bool {
+        const payload = try proto.encodeResult(self.allocator, result);
+        defer self.allocator.free(payload);
+        for (net.known_peers.items) |peer| {
+            if (peer.address.getPort() != destination_port) continue;
+            try net.sendTo(peer.address, payload);
+            return true;
+        }
+        return false;
+    }
+
     /// Recevoir un résultat d'un autre Bob
     pub fn receiveResult(self: *SwarmRuntime, result: proto.SwarmResult) void {
         // Vérifier si on attend ce résultat
