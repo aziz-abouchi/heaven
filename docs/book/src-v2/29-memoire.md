@@ -244,8 +244,8 @@ pas encore d'une inférence de régions multi-propriétaires à la Goose.
 
 La région QBE BSS statique de 16 MiB, alignée à 16 octets, est fusionnée
 (PR #45, CI verte). Elle reste globale au processus et non thread-safe.
-Le bump allocator WASM préexistant est en cours de durcissement (PR #46) ;
-sa CI sur le HEAD actualisé est encore attendue. Ces backends ne sont pas
+Le bump allocator WASM préexistant est renforcé et fusionné (PR #46, CI verte) ;
+il reste une région monotone par instance, sans reset par tâche/acteur. Ces backends ne sont pas
 interchangeables et ne partagent pas encore un contrat runtime commun. Le contrat commun, les garanties
 et les limites sont décrits dans `docs/spec/_memory_regions.md`.
 
