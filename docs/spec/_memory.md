@@ -26,6 +26,105 @@ plus finement que Zig" : le langage cesse d'emprunter les patterns
 Zig bas niveau (interner long-vivant, ArrayListUnmanaged growable,
 slices brutes) et utilise ses propres multiplicités.
 
+
+## Décision d'architecture — mémoire sans heap généraliste (2026-12-25)
+
+La cible Heaven est désormais explicite :
+
+- **aucun GC à balayage** ;
+- **aucun heap généraliste** exposé au programme ;
+- **aucun refcount** comme stratégie de durée de vie ;
+- aucune allocation dynamique dont la durée de vie serait implicite.
+
+« Sans heap » ne signifie pas « sans mémoire dynamique ». Les valeurs dynamiques
+vivent dans des *data stacks* et régions possédées, à capacité et durée de vie
+explicites. Le système d'exploitation peut fournir une réservation de pages ;
+cette réservation est le support physique/virtuel des data stacks, pas un
+allocateur d'objets du langage.
+
+### Hiérarchie des régions
+
+1. **Valeurs fixes** : registres, frame natif, stockage statique.
+2. **Data stack de tâche/appel** : bump-pointer, adresses stables jusqu'au
+   rewind du propriétaire, restitution par déplacement du sommet.
+3. **Régions possédées** : actor, session, nœud ou continuation. Leur transfert
+   est explicite ; elles ne sont pas globalement accessibles.
+4. **Régions temporaires** : parsing, typechecking, unification, CAS et e-graph.
+   Elles sont des sous-régions à reset collectif, jamais un deuxième modèle
+   d'ownership.
+5. **Stockage persistant** : données explicitement sérialisées et versionnées ;
+   ce n'est pas une zone d'objets vivants du runtime.
+
+Les régions sont imbriquées lorsque les durées de vie le permettent. Une valeur
+ne peut pas être référencée depuis une région plus longue que celle qui la
+possède. Une référence vers une allocation extensible doit rester stable :
+réservation suffisante, segments chaînés ou indices relatifs validés. Une
+réallocation qui déplace silencieusement les valeurs est interdite.
+
+### Apports de Goose et de Rattle
+
+**Goose** fournit les idées de data stacks, croissance par bump-pointer,
+construction inline, références stables, et preuve statique des durées de vie.
+Heaven ne reprend pas ses restrictions de langage telles quelles : closures,
+thunks, continuations, acteurs et données distribuées imposent plusieurs
+régions et des transferts explicites.
+
+**Rattle** inspire la discipline de vérification : obligations explicites,
+contrats, sûreté mémoire et vérification indépendante des transformations.
+Rattle ne constitue pas un exemple de langage sans heap ; Heaven ne copie donc
+pas son modèle d'allocation.
+
+### Règles QTT et propriété
+
+- 0 : preuves/valeurs effacées, aucune représentation runtime.
+- 1 : propriétaire unique ; consommation ou transfert exactement une fois.
+- ω : usage multiple, mais pas permission implicite de mutation partagée.
+  Les données partagées sont immuables ou protégées par une capacité/synchronisation
+  explicite.
+- Un drop restitue une région ou un objet uniquement quand aucune référence
+  valide ne peut encore le désigner.
+- drop-reuse réutilise un bloc compatible seulement après preuve de
+  consommation et de compatibilité de layout/alignment.
+- Un reset de région est interdit tant qu'une continuation, un acteur, une
+  closure ou une valeur externe possède une référence dans cette région.
+- Une continuation one-shot transfère ses ressources linéaires ; une
+  continuation multi-shot devra copier explicitement l'état clonable ou
+  partager des données immuables. Pas de clonage implicite par refcount.
+
+### Statut d'implémentation, sans embellissement
+
+- **Livré dans cette tranche** : src/runtime/memory/data_stack.zig, une
+  structure bornée, sans allocateur interne, avec alignement, mark/rewind,
+  reset, mesure du pic et erreurs de dépassement.
+- **Intégré au MIR interprété** : Machine réserve une région de données
+  bornée via le page allocator de la plateforme ; les instructions MIR alloc,
+  __raw_alloc, chaînes et argv utilisent ce data stack. La région est libérée
+  en une fois à la fin de l'exécution. Taille par défaut : 16 MiB, configurable
+  par Options.max_data_bytes.
+- **Non livré** : rewind automatique par portée, analyse d'échappement,
+  placement statique du nombre de data stacks, segments de croissance,
+  QTT réellement vérifié pour l'ownership mémoire, intégration acteurs et
+  continuations.
+- **Non migré** : QBE émet encore malloc pour alloc ; le backend WASM utilise
+  encore son pointeur global heap_ptr. Ces deux chemins doivent être remplacés
+  par des régions équivalentes avant de revendiquer le contrat sans heap sur
+  les binaires compilés.
+- **Dette existante** : Env utilise un compteur de références ; il ne doit
+  pas devenir le modèle d'ownership de Heaven. Il sera remplacé après audit des
+  captures, thunks et continuations, pas par une suppression aveugle du compteur.
+
+### Propriétés du data stack V0
+
+- L'abstraction ne possède pas son stockage et n'alloue jamais.
+- Toute allocation est bornée et alignée ; un dépassement retourne
+  OutOfMemory sans modifier le sommet.
+- Les adresses déjà émises restent stables jusqu'au rewind/reset du propriétaire.
+- mark/rewind ne rend pas encore le rewind sûr vis-à-vis des références :
+  cette garantie appartient à l'analyse de régions/QTT à venir.
+- Le V0 ne grandit pas automatiquement. La croissance future devra utiliser
+  des segments chaînés ou une réservation virtuelle suffisamment grande, sans
+  déplacer les segments déjà référencés.
+
 ## Principe
 
 En mode **bootstrap complet** (Heaven bare-metal, auto-hébergé),
