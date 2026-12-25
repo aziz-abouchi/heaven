@@ -1548,9 +1548,15 @@ pub fn verify(pool: *TermPool, proof_term: u32, theorem_type: u32) KernelError!b
     var ctx = Context.init(pool.inner().allocator);
     defer ctx.deinit();
     for (pool.inner().axioms.items) |axiom| {
-        checkIsType(pool, &ctx, axiom.type_idx) catch return false;
+        checkIsType(pool, &ctx, axiom.type_idx) catch |err| {
+            if (err == KernelError.ReductionFuelExceeded or err == KernelError.OutOfMemory) return err;
+            return false;
+        };
     }
-    check(pool, &ctx, proof_term, theorem_type) catch return false;
+    check(pool, &ctx, proof_term, theorem_type) catch |err| {
+        if (err == KernelError.ReductionFuelExceeded or err == KernelError.OutOfMemory) return err;
+        return false;
+    };
     return true;
 }
 
