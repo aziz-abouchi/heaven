@@ -111,7 +111,7 @@ pub fn emitWatLoop(
         \\;; Région bump WASM : alignement 8, calculs en i64, croissance par pages.
         \\(func $__bump (param $need i64) (result i32)
         \\  (local $aligned i64) (local $end i64) (local $current i64)
-        \\  (local $delta i64) (local $pages i32) (local $grown i32)
+        \\  (local $delta i64) (local $pages i32) (local $memory_status i32)
         \\  (if (i64.lt_s (local.get $need) (i64.const 0)) (then (unreachable)))
         \\  (local.set $aligned
         \\    (i64.and
@@ -132,8 +132,8 @@ pub fn emitWatLoop(
         \\          (i64.div_u
         \\            (i64.add (local.get $delta) (i64.const 65535))
         \\            (i64.const 65536))))
-        \\      (local.set $grown (memory.grow (local.get $pages)))
-        \\      (if (i32.lt_s (local.get $grown) (i32.const 0)) (then (unreachable)))))
+        \\      (local.set $memory_status (memory.grow (local.get $pages)))
+        \\      (if (i32.lt_s (local.get $memory_status) (i32.const 0)) (then (unreachable)))))
         \\  (global.set $region_top (i32.wrap_i64 (local.get $end)))
         \\  (i32.wrap_i64 (local.get $aligned)))
         \\
@@ -185,7 +185,7 @@ pub fn emitWatLoop(
         \\
         \\(func $__int_to_string (param $n i64) (result i64)
         \\  (local $buf i32) (local $idx i32) (local $m i64) (local $neg i32)
-        \\  (local.set $buf (call $__bump (i32.const 24)))
+        \\  (local.set $buf (call $__bump (i64.const 24)))
         \\  (i32.store8 (i32.add (local.get $buf) (i32.const 23)) (i32.const 0))
         \\  (local.set $idx (i32.const 22))
         \\  (local.set $neg (i64.lt_s (local.get $n) (i64.const 0)))
