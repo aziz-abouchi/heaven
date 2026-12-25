@@ -62,7 +62,7 @@ fn runNative(alloc: std.mem.Allocator, ssa: []const u8) !i64 {
         return error.SkipZigTest;
     };
     runCmd(alloc, &[_][]const u8{ qbe_path, "-o", "prog.s", "prog.ssa" }, tmp.dir) catch |err| {
-        std.debug.print("\\n=== QBE IL input (for parser diagnostics) ===\\n{s}\\n=== end QBE IL ===\\n", .{ssa});
+        std.debug.print("\n=== QBE IL input (for parser diagnostics) ===\n{s}\n=== end QBE IL ===\n", .{ssa});
         return err;
     };
     try runCmd(alloc, &[_][]const u8{ "cc", "-no-pie", "prog.s", "-o", "prog" }, tmp.dir);
