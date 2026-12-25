@@ -388,13 +388,13 @@ pub const ProofCore = struct {
         _ = heaven;
         _ = store;
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
 
         // Fail closed. The former prototype checked base/step by symbolic
         // rewriting but built a fixed Peano proof for add_comm, not for this
         // theorem. It also did not discharge the induction-hypothesis
         // obligation. Keeping the implementation inert avoids mutating the
         // evaluator environment while no theorem-specific proof exists.
-        thm.status = .proposed;
         return false;
     }
 
