@@ -46,6 +46,10 @@ pub const SwarmRuntime = struct {
     pub fn deinit(self: *SwarmRuntime) void {
         self.pending_tasks.deinit(self.allocator);
         self.results.deinit(self.allocator);
+        for (self.task_log.items) |entry| {
+            self.allocator.free(entry.expr);
+            if (entry.result) |result| self.allocator.free(result);
+        }
         self.task_log.deinit(self.allocator);
     }
 
@@ -86,8 +90,14 @@ pub const SwarmRuntime = struct {
                     const lhs = std.mem.trim(u8, expr[0..eq], " ");
                     const rhs = std.mem.trim(u8, expr[eq + 1 ..], " ");
                     // Try direct simplification
-                    const ls = heaven.simplify(lhs) catch lhs;
-                    const rs = heaven.simplify(rhs) catch rhs;
+                    const ls_owned = heaven.simplify(lhs) catch null;
+                    const rs_owned = heaven.simplify(rhs) catch null;
+                    defer {
+                        if (ls_owned) |owned| self.allocator.free(owned);
+                        if (rs_owned) |owned| self.allocator.free(owned);
+                    }
+                    const ls = ls_owned orelse lhs;
+                    const rs = rs_owned orelse rhs;
                     if (std.mem.eql(u8, ls, rs)) {
                         break :blk self.allocator.dupe(u8, "\xe2\x9c\x93 proved by simplification") catch null;
                     }
@@ -116,19 +126,28 @@ pub const SwarmRuntime = struct {
         };
 
         if (result_str) |res| {
-            // platform.dbg("[SWARM] ✓ Résolu: {s} → {s}\n", .{ expr, res });
+            // Producer APIs return allocator-owned strings. SwarmResult copies
+            // the bounded payload into inline storage, so release the temporary
+            // on both success and validation failure.
+            defer self.allocator.free(res);
             const sr = proto.SwarmResult.initChecked(task.id, self.self_port, res, 1.0) catch return null;
 
-            // Log
-            self.task_log.append(self.allocator, .{
-                .task_id = task.id,
-                .kind = task.kind,
-                .expr = self.allocator.dupe(u8, expr) catch "",
-                .result = self.allocator.dupe(u8, res) catch null,
-                .solver_port = self.self_port,
-                .status = .solved,
-                .time_ms = std.time.milliTimestamp() - task.timestamp,
-            }) catch {};
+            // Best-effort diagnostic log with explicit ownership.
+            if (self.allocator.dupe(u8, expr)) |log_expr| {
+                const log_result = self.allocator.dupe(u8, res) catch null;
+                self.task_log.append(self.allocator, .{
+                    .task_id = task.id,
+                    .kind = task.kind,
+                    .expr = log_expr,
+                    .result = log_result,
+                    .solver_port = self.self_port,
+                    .status = .solved,
+                    .time_ms = std.time.milliTimestamp() - task.timestamp,
+                }) catch {
+                    self.allocator.free(log_expr);
+                    if (log_result) |owned| self.allocator.free(owned);
+                };
+            } else |_| {}
 
             return sr;
         }
@@ -211,3 +230,40 @@ pub const SwarmRuntime = struct {
         return buf.toOwnedSlice(allocator);
     }
 };
+
+
+const SwarmTestHeaven = struct {
+    allocator: std.mem.Allocator,
+
+    pub fn eval(self: *SwarmTestHeaven, input: []const u8) ![]u8 {
+        return self.allocator.dupe(u8, input);
+    }
+
+    pub fn simplify(self: *SwarmTestHeaven, input: []const u8) ![]u8 {
+        return self.allocator.dupe(u8, input);
+    }
+};
+
+test "tryResolve releases allocated result and task log buffers" {
+    const allocator = std.testing.allocator;
+    var swarm = SwarmRuntime.init(allocator, 9000);
+    defer swarm.deinit();
+    var heaven = SwarmTestHeaven{ .allocator = allocator };
+
+    const task = try proto.SwarmTask.initChecked(.custom, 8000, "x + 1");
+    const result = swarm.tryResolve(task, &heaven).?;
+    try std.testing.expectEqualStrings("x + 1", result.getResult());
+    try std.testing.expectEqual(@as(usize, 1), swarm.task_log.items.len);
+}
+
+test "tryResolve releases prove simplification intermediates" {
+    const allocator = std.testing.allocator;
+    var swarm = SwarmRuntime.init(allocator, 9000);
+    defer swarm.deinit();
+    var heaven = SwarmTestHeaven{ .allocator = allocator };
+
+    const task = try proto.SwarmTask.initChecked(.prove, 8000, "x = x");
+    const result = swarm.tryResolve(task, &heaven).?;
+    try std.testing.expect(std.mem.startsWith(u8, result.getResult(), "✓ proved"));
+    try std.testing.expectEqual(@as(usize, 1), swarm.task_log.items.len);
+}
