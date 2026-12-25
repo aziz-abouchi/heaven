@@ -663,10 +663,35 @@ pub const Engine = struct {
             total_bytes +|= process.trace.capacity *| @sizeOf(expr.Sym);
             total_bytes +|= process.links.capacity *| @sizeOf(u32);
         }
+        const store_stats = self.store.stats();
         return try std.fmt.bufPrint(
             out,
-            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}}}",
-            .{ total_bytes / 1024, process_count, total_bytes },
+            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}, " ++
+                "\"store_nodes\": {d}, \"store_nodes_capacity\": {d}, " ++
+                "\"store_literals\": {d}, \"store_literals_capacity\": {d}, " ++
+                "\"store_pool\": {d}, \"store_pool_capacity\": {d}, " ++
+                "\"store_symbols\": {d}, \"store_symbols_capacity\": {d}, " ++
+                "\"store_interner_map\": {d}, \"store_interner_map_capacity\": {d}, " ++
+                "\"store_used_buffer_bytes\": {d}, \"store_reserved_buffer_bytes\": {d}, " ++
+                "\"store_interned_string_bytes\": {d}}}",
+            .{
+                total_bytes / 1024,
+                process_count,
+                total_bytes,
+                store_stats.nodes_len,
+                store_stats.nodes_capacity,
+                store_stats.lits_len,
+                store_stats.lits_capacity,
+                store_stats.pool_len,
+                store_stats.pool_capacity,
+                store_stats.symbols_len,
+                store_stats.symbols_capacity,
+                store_stats.interner_map_len,
+                store_stats.interner_map_capacity,
+                store_stats.used_buffer_bytes,
+                store_stats.reserved_buffer_bytes,
+                store_stats.interned_string_bytes,
+            },
         );
     }
 
@@ -5195,7 +5220,7 @@ test "runtime stats formatter is bounded and does not mutate the Store" {
     var buffer: [256]u8 = undefined;
     const json = try engine.formatRuntimeStats(&buffer);
     try std.testing.expectEqualStrings(
-        "{\"mem_kb\": 0, \"processes\": 0, \"process_mem\": 0}",
+        "{\"mem_kb\": 0, \"processes\": 0, \"process_mem\": 0, \"store_nodes\": 0, \"store_nodes_capacity\": 0, \"store_literals\": 0, \"store_literals_capacity\": 0, \"store_pool\": 0, \"store_pool_capacity\": 0, \"store_symbols\": 0, \"store_symbols_capacity\": 0, \"store_interner_map\": 0, \"store_interner_map_capacity\": 0, \"store_used_buffer_bytes\": 0, \"store_reserved_buffer_bytes\": 0, \"store_interned_string_bytes\": 0}",
         json,
     );
     try std.testing.expectEqual(nodes_before, store.nodes.items.len);
