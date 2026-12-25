@@ -171,12 +171,13 @@ distribué, minimal. Heaven ne fait pas que le Web — il le **prouve**.
 Le dépôt contient une suite web utilisable, mais ses surfaces n'ont pas
 toutes le même niveau de maturité :
 
-- **IDE** : éditeur navigateur, REPL WASM et actions Run/Prove/Save/Load ;
-  l'intégration projet/LSP reste incomplète.
-- **E-Graph** : `/api/egraph` expose le dernier snapshot versionné d'une
-  saturation CAS réelle ; `@egraph_snapshot` n'est plus une fixture codée
-  en dur. La capture est activée par la capability `egraph:snapshot` ;
-  avant le premier calcul, le statut est `waiting`. Le seuil de 2 MiB limite le snapshot conservé après sérialisation, pas encore le buffer temporaire d'export.
+- **IDE** : `/hab/ide` compose éditeur, REPL WASM, console Debug et Observatory ;
+  intégration LSP, diagnostics structurés et composition sans iframes restent à faire.
+- **E-Graph** : le REPL WASM arme `egraph:snapshot` avant chaque commande et
+  diffuse le dernier snapshot de saturation terminée via
+  `BroadcastChannel('heaven-egraph')`. `/api/egraph` reste le fallback natif.
+  Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
+  borne la rétention après sérialisation, pas le buffer temporaire.
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
