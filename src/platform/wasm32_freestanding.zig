@@ -21,6 +21,8 @@ pub const profiler = struct {
         utime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
         stime: struct { sec: i64 = 0, usec: i64 = 0 } = .{},
         maxrss: u64 = 0,
+        // Même contrat que les plateformes natives : octets, 0 = indisponible.
+        max_rss_bytes: usize = 0,
     };
     pub fn getResourceUsage() ResourceUsage {
         return .{};
