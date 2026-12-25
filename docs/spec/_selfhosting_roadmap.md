@@ -682,3 +682,28 @@ Périmètre du patch :
 Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind, wildcard, échappement de chaîne, syntaxe invalide, déclaration non supportée, absence de sortie partielle et refus de `--diag`. La CI doit encore confirmer ce lot.
 
 **Ce snapshot ne ferme pas B0 à lui seul.** B0.2 (complétude sémantique) et B0.3 (diagnostic) restent distincts. Le dump actuel est un contrat d'interchange pour le sous-ensemble d'expressions Core représentables, pas un sérialiseur complet de modules Heaven.
+
+
+---
+
+## Décision de priorité — 2026-12-25 : selfhost avant MIR typé
+
+La tranche M0 « signatures HIR → Core → MIR » est mise en pause. Elle conserve des métadonnées dans le Store, mais le chemin de précompilation historique (Engine.FunctionClause → precompileUserFns) ne les consomme pas. Elle ne débloque donc aucune capacité supplémentaire du compilateur auto-hébergé à ce stade.
+
+La priorité est la voie C de B3 : faire compiler par Heaven le Core produit par le frontend Zig, puis comparer MIR et QBE avec les références Zig.
+
+### Verrou immédiat : protocole d'interchange incomplet
+
+L'implémentation actuelle de heaven dump-sexpr (src/commands/dump_sexpr.zig) formate des expressions Core représentables, mais rejette explicitement les déclarations (fn, data, import, test, etc.). Le formateur (src/core/sexpr_dump.zig) rejette aussi les tags Core qu'il ne sait pas représenter. Ce n'est donc pas encore le protocole de module nécessaire à B3.1.
+
+Ordre obligatoire :
+
+1. **B0.2 — audit de complétude** : inventorier les informations réellement requises pour reconstruire les déclarations, clauses et constructeurs : ordre des clauses, arités, motifs, gardes, corps, types disponibles, liaisons/imports et informations nécessaires à l'ABI/codegen.
+2. **B0.1b — dump des déclarations** : étendre le protocole uniquement aux formes dont la représentation est définie et testée. Toute forme non représentable reste rejetée explicitement.
+3. **B3.1 — reconstruction Heaven** : lire le dump et reconstruire une représentation Core/Engine équivalente à celle du frontend Zig.
+4. **B3.2 — MIR** : produire un MIR sémantiquement équivalent, puis comparer les exécutions.
+5. **B3.3 — QBE** : produire un QBE fonctionnellement équivalent au backend Zig.
+
+Critère de progression : chaque étape doit ajouter un fichier ou un programme réel que le compilateur Heaven peut reconstruire/compiler, avec un test différentiel contre la référence Zig. Une amélioration isolée du modèle de types ou du MIR sans consommateur sur ce chemin n'est pas prioritaire.
+
+Le typage MIR (dont les signatures logiques) sera repris lorsqu'un cas concret du chemin B3 exige de distinguer des valeurs — par exemple la comparaison générique de chaînes du défaut T16 — et que le type nécessaire peut être transporté depuis le frontend jusqu'au MIR utilisé par les backends. Le stockage de métadonnées non consommées ne constitue pas un jalon selfhost.
