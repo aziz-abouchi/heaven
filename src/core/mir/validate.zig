@@ -8,7 +8,6 @@ const std = @import("std");
 const mir_types = @import("types.zig");
 
 const Reg = mir_types.Reg;
-const BlockId = mir_types.BlockId;
 const Instr = mir_types.Instr;
 const BasicBlock = mir_types.BasicBlock;
 
@@ -42,8 +41,8 @@ fn checkBinary(definitions: []bool, dest: Reg, lhs: Reg, rhs: Reg) ValidationErr
 
 fn isPredecessor(blocks: []const BasicBlock, source: usize, target: usize) bool {
     return switch (blocks[source].terminator) {
-        .jump => |destination| destination == target,
-        .branch => |branch| branch.then_block == target or branch.else_block == target,
+        .jump => |destination| @as(usize, destination) == target,
+        .branch => |branch| @as(usize, branch.then_block) == target or @as(usize, branch.else_block) == target,
         .ret, .fallthrough => false,
     };
 }
@@ -76,7 +75,7 @@ fn checkInstruction(
             for (item.incoming, 0..) |incoming, index| {
                 try checkReg(incoming.value, definitions.len);
                 if (@as(usize, incoming.block) >= blocks.len) return error.InvalidBlock;
-                if (!isPredecessor(blocks, incoming.block, current_block)) {
+                if (!isPredecessor(blocks, @intCast(incoming.block), current_block)) {
                     return error.PhiFromNonPredecessor;
                 }
                 for (item.incoming[0..index]) |previous| {
