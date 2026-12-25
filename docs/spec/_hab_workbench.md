@@ -36,7 +36,8 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 
 ### Processus et nœuds
 
-- `src/vessel/public/process-frame.html` interroge maintenant `/api/egraph` et affiche les nombres réellement présents dans le snapshot (`classes`, `nodes`, `merges`). Les événements `heaven-swarm` restent des observations locales au navigateur, pas une télémétrie serveur autoritaire.
+- `@egraph_snapshot` ne renvoie plus de JSON codé en dur : `SimplifyEngine` conserve le dernier snapshot produit par une saturation réelle, activée à la demande par la capability `egraph:snapshot`. Le JSON versionné (`schema_version: 1`) ne contient que les nœuds référencés par les classes. Avant la première saturation, l'API renvoie `status: waiting` ; au-delà de 2 MiB, `status: too_large`.
+- `src/vessel/public/process-frame.html` interroge `/api/egraph` et affiche les cardinalités du dernier snapshot de CAS terminé (`classes`, `nodes`, `merges`). Ce n'est pas un flux temps réel pendant la saturation. Les événements `heaven-swarm` restent des observations locales au navigateur, pas une télémétrie serveur autoritaire.
 - `src/vessel/public/dashboard.html` interroge `/telemetry` et affiche les métriques du `expr.Store` réellement sérialisées (`node_count`, `symbol_count`, `approx_bytes`, `hash_map_load`). Cet endpoint historique est non versionné et dépend du `WebBridge` Vessel ; il ne faut pas le confondre avec l'API du serveur HTTP Heaven pur.
 - `src/vessel/public/debugger-frame.html` est désormais une console de journaux réels reçus via `postMessage`/`BroadcastChannel`. Les faux boutons de pas-à-pas ont été retirés : pile d'appels, variables, breakpoints et contrôle de l'évaluateur ne sont pas encore connectés.
 - Le profiler processus dans `src/core/profiler.zig` fournit quelques mesures natives (temps CPU, pic RSS, énergie du domaine matériel si disponible, température sur zone explicitement choisie). Il n'est pas encore exposé comme API de snapshots au Workbench.
@@ -48,7 +49,7 @@ Le premier lot corrige la fausse impression de mesure créée par des compteurs 
 
 | Surface | Donnée réellement consommée | Niveau |
 |---|---|---|
-| Runtime Observatory | GET `/api/egraph` : nombres de classes, nœuds et fusions du snapshot E-Graph | partiel, API réelle |
+| Runtime Observatory | GET `/api/egraph` : dernier snapshot JSON versionné d'une saturation CAS réelle | partiel, API réelle ; capture activée par capability, plafond 2 MiB |
 | Dashboard Vessel | GET `/telemetry` : statistiques du Store Core | partiel, API historique non versionnée |
 | Événements de preuve | BroadcastChannel local `heaven-swarm` | observation navigateur, non autoritaire |
 | Debug console | logs réellement reçus par `postMessage` ou `heaven-debug` | console de logs, pas debugger interactif |
