@@ -282,6 +282,7 @@ Le premier pont exécutable est ajouté dans `src/knowledge/rdf_bridge.zig` et c
 - Les littéraux avec langue utilisent `rdf:langString`, et non `xsd:string`.
 - La conversion est sans allocation : les slices résultantes empruntent la mémoire du document Turtle source. La source doit rester vivante pendant toute utilisation du résultat.
 - Les blank nodes sont pris en charge par `convertInDocument` et `importTurtle`, avec une identité composée de la source, de la révision optionnelle et du label local. La conversion sans contexte documentaire continue de les refuser explicitement.
+- Le pont refuse un identifiant de source vide et rejette explicitement tout blank node utilisé comme prédicat RDF ; un prédicat RDF doit être une IRI.
 - Le parseur conserve désormais l'IRI exacte des datatypes explicites, qu'ils soient préfixés ou entre chevrons ; le pont la transmet sans normaliser le lexème.
 - Refuse un littéral en position sujet/prédicat.
 
