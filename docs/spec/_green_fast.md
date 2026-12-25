@@ -73,3 +73,12 @@ dispose déjà d'un allocateur sans fragmentation, d'une analyse QTT complète,
 d'une compilation incrémentale optimale, d'un runtime sans GC sur toutes les
 cibles ou de mesures énergétiques fiables. Chaque capacité doit être évaluée
 dans son propre périmètre, avec du code et des tests à l'appui.
+
+
+## Optimisations concrètes — 2026-12-25
+
+- `Store.apply` : en ReleaseFast, une slice d'arguments externe au pool est copiée directement après réservation ; le snapshot intermédiaire est réservé aux slices qui aliasent le pool. Le mode debug garde son snapshot de validation. Voir la PR #71 et `src/core/expr.zig`.
+- `Env.clone` : la capacité de la table est réservée une seule fois avant la copie des bindings, au lieu de laisser les insertions successives provoquer des croissances/rehash intermédiaires. Le test vérifie l'indépendance du snapshot.
+- Frames tuple R1 : enfants et résultats partagent une seule allocation contiguë. Voir la PR #72.
+
+Ces changements réduisent des coûts structurels identifiés ; ils ne constituent pas encore un benchmark comparatif. Le gain doit être quantifié sur les corpus représentatifs avant toute affirmation chiffrée.
