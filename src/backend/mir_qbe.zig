@@ -188,6 +188,7 @@ pub fn emitQbeLoop(
         \\    %ptr =l add %base, %aligned
         \\    ret %ptr
         \\@oom
+        \\
     );
     // QBE hlt is a backend-defined termination trap, avoiding a libc dependency.
     try w.writeAll("    hlt\n");
