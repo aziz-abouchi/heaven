@@ -8,6 +8,22 @@ pub const RDFS_SUBCLASS_OF =
 pub const TRANSITIVE_RULE_ID = "rdfs.subClassOf.transitive.v1";
 const NO_INDEX = std.math.maxInt(usize);
 
+/// One independently traceable derivation of an inferred conclusion.
+/// These references identify premises in the exact source snapshot; they are
+/// provenance, not a proof object accepted by the formal proof kernel.
+pub const Justification = struct {
+    rule_id: []const u8,
+    premise_ids: []usize,
+    premise_refs: []assertion.PremiseRef,
+};
+
+/// A conclusion with all derivations found by the selected reasoner policy.
+/// The conclusion is stored once; alternative derivations remain separate.
+pub const DetailedInference = struct {
+    conclusion: assertion.Assertion,
+    justifications: std.ArrayListUnmanaged(Justification) = .{},
+};
+
 pub const Reasoner = struct {
     allocator: std.mem.Allocator,
 
@@ -116,6 +132,73 @@ pub const Reasoner = struct {
         return result;
     }
 
+    /// Regroupe les conclusions identiques sans perdre leurs chemins de dérivation.
+    /// La politique actuelle conserve les chemins simples découverts par le BFS
+    /// déterministe de close(); elle ne prétend pas énumérer les chemins cycliques
+    /// ni toutes les preuves possibles d'un système logique général.
+    pub fn closeDetailed(
+        self: *const Reasoner,
+        store: *const store_mod.Store,
+    ) !std.ArrayListUnmanaged(DetailedInference) {
+        var raw = try self.close(store);
+        defer deinitResults(self.allocator, &raw);
+
+        var detailed: std.ArrayListUnmanaged(DetailedInference) = .{};
+        errdefer deinitDetailed(self.allocator, &detailed);
+
+        for (raw.items) |item| {
+            var target: ?usize = null;
+            for (detailed.items, 0..) |existing, index| {
+                if (existing.conclusion.triple.eql(item.triple)) {
+                    target = index;
+                    break;
+                }
+            }
+
+            const premise_ids = try self.allocator.dupe(usize, item.provenance.premise_ids);
+            errdefer self.allocator.free(premise_ids);
+            const premise_refs = try self.allocator.dupe(assertion.PremiseRef, item.provenance.premise_refs);
+            errdefer self.allocator.free(premise_refs);
+            const justification = Justification{
+                .rule_id = item.provenance.rule_id orelse TRANSITIVE_RULE_ID,
+                .premise_ids = premise_ids,
+                .premise_refs = premise_refs,
+            };
+
+            if (target) |index| {
+                try detailed.items[index].justifications.append(self.allocator, justification);
+            } else {
+                var justifications: std.ArrayListUnmanaged(Justification) = .{};
+                errdefer justifications.deinit(self.allocator);
+                try justifications.append(self.allocator, justification);
+                var conclusion = item;
+                conclusion.provenance.rule_id = null;
+                conclusion.provenance.premise_ids = &.{};
+                conclusion.provenance.premise_refs = &.{};
+                try detailed.append(self.allocator, .{
+                    .conclusion = conclusion,
+                    .justifications = justifications,
+                });
+            }
+        }
+        return detailed;
+    }
+
+    /// Libère les conclusions groupées et toutes leurs justifications.
+    pub fn deinitDetailed(
+        allocator: std.mem.Allocator,
+        results: *std.ArrayListUnmanaged(DetailedInference),
+    ) void {
+        for (results.items) |*item| {
+            for (item.justifications.items) |justification| {
+                if (justification.premise_ids.len > 0) allocator.free(justification.premise_ids);
+                if (justification.premise_refs.len > 0) allocator.free(justification.premise_refs);
+            }
+            item.justifications.deinit(allocator);
+        }
+        results.deinit(allocator);
+    }
+
     /// Libère les justifications allouées par close, puis le tableau résultat.
     pub fn deinitResults(
         allocator: std.mem.Allocator,
@@ -205,6 +288,42 @@ test "RDFS transitivity records the exact premise chain" {
     try std.testing.expectEqual(@as(usize, 2), inferred.provenance.premise_ids.len);
     try std.testing.expectEqual(@as(usize, 0), inferred.provenance.premise_ids[0]);
     try std.testing.expectEqual(@as(usize, 1), inferred.provenance.premise_ids[1]);
+}
+
+test "RDFS detailed closure groups a conclusion and retains alternate paths" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    _ = try store.add(subclass("A", "B")); // premise 0
+    _ = try store.add(subclass("A", "C")); // premise 1
+    _ = try store.add(subclass("B", "D")); // premise 2
+    _ = try store.add(subclass("C", "D")); // premise 3
+
+    const reasoner = Reasoner.init(std.testing.allocator);
+    var detailed = try reasoner.closeDetailed(&store);
+    defer Reasoner.deinitDetailed(std.testing.allocator, &detailed);
+
+    var found: ?DetailedInference = null;
+    for (detailed.items) |item| {
+        if (item.conclusion.triple.subject.eql(nodeUri("A")) and
+            item.conclusion.triple.object.eql(nodeUri("D")))
+        {
+            found = item;
+            break;
+        }
+    }
+    const inference = found orelse return error.TestExpectedEqual;
+    try std.testing.expectEqual(assertion.Status.inferred, inference.conclusion.status);
+    try std.testing.expectEqual(@as(usize, 2), inference.justifications.items.len);
+    try std.testing.expectEqualSlices(usize, &.{ 0, 2 }, inference.justifications.items[0].premise_ids);
+    try std.testing.expectEqualSlices(usize, &.{ 1, 3 }, inference.justifications.items[1].premise_ids);
+    for (inference.justifications.items) |justification| {
+        try std.testing.expectEqualStrings(TRANSITIVE_RULE_ID, justification.rule_id);
+        try std.testing.expectEqual(@as(usize, 2), justification.premise_refs.len);
+        for (justification.premise_refs) |reference| {
+            try std.testing.expect(reference.snapshot_id.eql(store.snapshotId()));
+            try std.testing.expect(store.resolvePremise(reference) != null);
+        }
+    }
 }
 
 test "RDFS does not infer reflexive subclassOf" {
