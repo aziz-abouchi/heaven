@@ -1497,6 +1497,21 @@ inline fn markArgDone(engine: *Engine, i: usize) void {
     }
 }
 
+const ScheduleBudget = struct {
+    per_task: u64,
+    max_dispatches: u64,
+};
+
+/// Validates the signed source value and computes the scheduler's bounded
+/// dispatch guard without allowing integer conversion or multiplication wrap.
+fn makeScheduleBudget(raw_budget: i64) EvalError!ScheduleBudget {
+    if (raw_budget < 0) return error.TypeError;
+    const per_task: u64 = @intCast(raw_budget);
+    const max_dispatches = std.math.mul(u64, per_task, 10) catch
+        return error.TypeError;
+    return .{ .per_task = per_task, .max_dispatches = max_dispatches };
+}
+
 fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []const Id, depth: u32) EvalError!Id {
     // Buffer stack-local : zéro allocation pour args ≤ 8 (limite patterns).
     // Les appels récursifs à evaluate() peuvent realloc pool.items,
@@ -1875,14 +1890,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
     // (schedule budget) -> execute toutes les taches .ready (round-robin)
     if (std.mem.eql(u8, op, "schedule")) {
-        const budget: u64 = if (args_snap.len >= 1) blk: {
+        const schedule_budget: ScheduleBudget = if (args_snap.len >= 1) blk: {
             const bv = try evaluate(store, env, engine, args_snap[0], depth + 1);
             const bn = store.get(bv);
             if (bn.tag != .lit) return error.TypeError;
             const bl = store.lits.items[bn.aux];
             if (bl != .int) return error.TypeError;
-            break :blk @intCast(bl.int);
-        } else 10_000;
+            break :blk try makeScheduleBudget(bl.int);
+        } else try makeScheduleBudget(10_000);
+        const budget = schedule_budget.per_task;
 
         // HEAVEN:FIX_C3_LIVELOCK (A)
         // budget 0 -> aucun progres possible, retour vide.
@@ -1891,10 +1907,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // Une tache .preempted n'est runnable que si elle possede
         // une continuation reprenable. Le runtime actuel n'en fournit
         // pas encore : ne jamais la redemarrer depuis body_fn ici.
-        // Deadline : eviter hang si une task loop infiniment.
-        // budget = budget total (pas par task). Chaque iteration
-        // consomme 1 du budget total.
-        var total_iter: u64 = budget * 10;  // 10x budget per-task
+        // Budget per-task ; le garde borne le nombre total de dispatches
+        // du scheduler à 10 fois cette valeur, sans overflow.
+        var total_iter = schedule_budget.max_dispatches;
         while (true) {
             if (total_iter == 0) break;
             total_iter -= 1;
@@ -5101,5 +5116,22 @@ test "register - TooManyClauses propagates from addClause" {
         try reg.register("f", &.{}, 0);
     }
     try std.testing.expectError(error.TooManyClauses, reg.register("f", &.{}, 0));
+}
+
+test "schedule budget rejects negative and overflowing values" {
+    try std.testing.expectError(error.TypeError, makeScheduleBudget(-1));
+
+    const zero = try makeScheduleBudget(0);
+    try std.testing.expectEqual(@as(u64, 0), zero.per_task);
+    try std.testing.expectEqual(@as(u64, 0), zero.max_dispatches);
+
+    const normal = try makeScheduleBudget(1_000);
+    try std.testing.expectEqual(@as(u64, 1_000), normal.per_task);
+    try std.testing.expectEqual(@as(u64, 10_000), normal.max_dispatches);
+
+    try std.testing.expectError(
+        error.TypeError,
+        makeScheduleBudget(std.math.maxInt(i64)),
+    );
 }
 
