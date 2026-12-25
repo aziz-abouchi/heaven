@@ -27,14 +27,15 @@ occupent **trois couches distinctes** :
     elab.elaborateSource()  ──  Store (Core)
        │
        ▼
-    proof_core.verifyBySimplify()
+    proof_core choisit une méthode et renvoie un statut explicite
        │
-       ├── kernel_bridge.exprToTerm()  ──  Term kernel (peano)
+       ├── eval / simplify ── canonically_equivalent (non certifié)
        │
-       ├── kernel.peano.verify()  ──  verdict bool
+       ├── induction ── rejeté dans la route monolithique
+       │                 (verifyByInduction désactivé)
        │
-       ▼
-    thm.verified = true
+       └── terme exact produit pour le but exact
+            └── kernel_bridge → peano.verify → kernel_certified
 
 ## Points d'attention
 
@@ -76,19 +77,20 @@ D3 fermée.
 | `simplify` | ✅ | Pipeline EGraph + canon |
 | `rewrite` | ✅ | Débloqué par fix `canonEqStr` (4cae058) |
 | `eval` | ✅ | Utilise engine_expr |
-| `induction` | ✅ symbolique | `t_induction` passe (base + step + structural kernel). `type_check` kernel encore false (WIP) |
+| `induction` | ⚠️ partiel / désactivé | Le tactiqueur peut découper des sous-buts, mais `verifyByInduction` monolithique est désactivé ; aucun certificat kernel n'est produit. |
 
-### Limitation : verifyByInduction
+### État actuel : verifyByInduction
 
-Le fix `canonEqStr` débloque la base et le step au niveau de la
-comparaison structurelle. Mais `verifyByInduction` échoue encore sur
-des cas simples comme `x + 0 = x`. Le problème est probablement dans
-la substitution `P(k) → P(k+1)` : la forme canonique de `(k+1) + 0`
-n'est pas reconnue comme équivalente à `k+1` au niveau où
-l'induction opère.
+La route monolithique `verifyByInduction` est désactivée par défaut :
+elle construisait auparavant un terme fixe pour `add_comm`, sans le
+dériver du théorème soumis. La tactique composable `induction` sait
+encore créer les sous-buts base/step, mais `ProofSession.finish`
+marque seulement une session `.solved` ; cela ne constitue pas une
+certification du noyau. Le vérificateur WASM qui échantillonne les
+valeurs 0..10 reste un test borné, jamais une preuve mathématique.
 
-Non prioritaire : `simplify` et `rewrite` couvrent la majorité des
-cas d'usage.
+Réactivation seulement après construction d'un terme pour le but exact,
+puis acceptation de ce terme par `kernel.peano.verify`.
 
 
 ## Rectification au 2026-12-24
