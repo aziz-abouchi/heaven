@@ -988,3 +988,50 @@ test "interp — load global depuis Env : booleen" {
         try runRoot(allocator, &root_false, .{ .env = env }),
     );
 }
+
+
+
+test "MIR guest allocation uses the bounded data stack" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+    const block = try root.newBlock();
+    const ptr_reg = root.newReg();
+    const result_reg = root.newReg();
+    try root.blocks.items[block].instrs.append(allocator, .{
+        .alloc = .{ .dest = ptr_reg, .size = 64 },
+    });
+    try root.blocks.items[block].instrs.append(allocator, .{
+        .const_int = .{ .dest = result_reg, .value = 7 },
+    });
+    root.blocks.items[block].terminator = .{ .ret = result_reg };
+
+    var machine = try Machine.init(allocator, &root, .{ .max_data_bytes = 128 });
+    defer machine.deinit();
+    try std.testing.expectEqual(@as(i64, 7), try machine.run());
+    try std.testing.expectEqual(@as(usize, 64), machine.dataMemoryUsed());
+    try std.testing.expectEqual(@as(usize, 64), machine.dataMemoryPeak());
+}
+
+test "MIR guest allocation fails explicitly when its data stack is exhausted" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    var root = MirFunction.initWithStore(allocator, &store);
+    defer root.deinit();
+    const block = try root.newBlock();
+    const ptr_reg = root.newReg();
+    try root.blocks.items[block].instrs.append(allocator, .{
+        .alloc = .{ .dest = ptr_reg, .size = 129 },
+    });
+    root.blocks.items[block].terminator = .{ .ret = ptr_reg };
+
+    var machine = try Machine.init(allocator, &root, .{ .max_data_bytes = 128 });
+    defer machine.deinit();
+    try std.testing.expectError(error.OutOfMemory, machine.run());
+    try std.testing.expectEqual(@as(usize, 0), machine.dataMemoryUsed());
+}
