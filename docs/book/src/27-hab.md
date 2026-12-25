@@ -143,6 +143,12 @@ contextuellement et le runtime navigateur ne l'utilise pas. Ne pas
 brancher cette sortie sur `innerHTML`. Voir
 `docs/spec/_hab_workbench.md` pour l'état et les critères H1/H2.
 
+**Observabilité fidèle** — le panneau processus affiche `—` tant qu'une
+mesure n'a pas été reçue et validée. Les compteurs du canal navigateur sont
+validés comme nombres finis non négatifs ; le nombre de pairs reste inconnu,
+car le flux actuel ne publie pas cette mesure. L'interface ne doit jamais
+transformer une absence de télémétrie en zéro.
+
 ## 7. Lancer
 
     cd ~/Desktop/Dev/langage/boot
