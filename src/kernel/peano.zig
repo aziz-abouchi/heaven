@@ -264,6 +264,7 @@ pub const KernelError = error{
     ReductionFuelExceeded,
     TermPoolLimitExceeded,
     SymbolTableLimitExceeded,
+    InvalidSymbolName,
     OutOfMemory,
 };
 
