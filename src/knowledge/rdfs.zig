@@ -12,6 +12,7 @@ const NO_INDEX = std.math.maxInt(usize);
 /// These references identify premises in the exact source snapshot; they are
 /// provenance, not a proof object accepted by the formal proof kernel.
 pub const Justification = struct {
+    derivation_id: assertion.DerivationId,
     rule_id: []const u8,
     premise_ids: []usize,
     premise_refs: []assertion.PremiseRef,
@@ -159,8 +160,10 @@ pub const Reasoner = struct {
             errdefer self.allocator.free(premise_ids);
             const premise_refs = try self.allocator.dupe(assertion.PremiseRef, item.provenance.premise_refs);
             errdefer self.allocator.free(premise_refs);
+            const rule_id = item.provenance.rule_id orelse TRANSITIVE_RULE_ID;
             const justification = Justification{
-                .rule_id = item.provenance.rule_id orelse TRANSITIVE_RULE_ID,
+                .derivation_id = assertion.DerivationId.fromPremises(rule_id, premise_refs),
+                .rule_id = rule_id,
                 .premise_ids = premise_ids,
                 .premise_refs = premise_refs,
             };
@@ -324,6 +327,13 @@ test "RDFS detailed closure groups a conclusion and retains alternate paths" {
             try std.testing.expect(store.resolvePremise(reference) != null);
         }
     }
+    const first_id = inference.justifications.items[0].derivation_id;
+    const second_id = inference.justifications.items[1].derivation_id;
+    try std.testing.expect(!first_id.eql(second_id));
+    try std.testing.expect(first_id.eql(assertion.DerivationId.fromPremises(
+        TRANSITIVE_RULE_ID,
+        inference.justifications.items[0].premise_refs,
+    )));
 }
 
 test "RDFS does not infer reflexive subclassOf" {
