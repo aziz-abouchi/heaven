@@ -66,6 +66,11 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
 
+## Motifs et sélection de clauses
+
+- [`mir-nested-patterns.md`](./mir-nested-patterns.md) — contrat réel du sous-ensemble de motifs MIR, profondeur, gardes et ordre des tests.
+- [`pattern-dispatch.md`](./pattern-dispatch.md) — décision d'architecture pour un dispatch partagé préservant first-match ; cible non implémentée.
+
 ## Plans et chantiers
 
 - `_check_v2_plan.md` — détection des variables non définies.
