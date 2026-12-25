@@ -264,3 +264,20 @@ reprendre les mêmes distinctions. Toute nouvelle capacité de preuve doit
 indiquer le statut, le chemin de code, le test exécuté, les axiomes admis et
 le périmètre non couvert. Aucun document de vision ne peut promouvoir seul
 une capacité au rang de garantie.
+
+## Dette mémoire connue : Store/Core (priorité S0)
+
+`Store.init` tente actuellement de préallouer les tableaux `nodes`, `pool`
+et `lits`, mais absorbe les erreurs de préallocation. Ce mécanisme réduit la
+probabilité de réallocation ; il ne garantit pas la stabilité des slices.
+`spanSliceConst` renvoie une vue sur `pool.items`, invalidée si une mutation
+réalloue le pool. `snapshotArgs` existe et protège certains chemins, mais
+l'audit de toutes les durées de vie de slices à travers `evaluate`, `lower`
+et les opérations récursives n'est pas terminé.
+
+Le pont Core décrit ci-dessus copie les nœuds par valeur, vérifie les indices
+et ne conserve pas de slice Store pendant une mutation. Cela ne corrige pas les
+autres consommateurs de Store. Décision : traiter l'audit des emprunts/slices
+Store comme un bloqueur S0 séparé, rendre l'initialisation et les capacités
+explicites, puis ajouter des tests de croissance aux frontières de capacité.
+Aucune garantie générale d'absence de UAF n'est revendiquée avant cet audit.
