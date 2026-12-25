@@ -168,9 +168,9 @@ Bug sémantique `runTestDir` (fixé). Vérifier la version.
 
 Fixé dans `mir_qbe.zig`.
 
-### G.22 — Heap WAT linéaire implémenté (2026-11-20)
+### G.22 — Région bump WASM linéaire (2026-11-20, consolidée le 2026-12-25)
 
-`mir_wat.zig` émet `(memory (export "memory") 1)` et un pointeur `$heap_ptr` aligné sur 8 octets avec `memory.grow` automatique sur `.alloc`, `.load_at` et `.store_at` (sémantique alignée sur `mir_qbe.zig`).
+`mir_wat.zig` émet une mémoire linéaire et un pointeur global `$region_top`. `__bump` aligne les allocations à 8 octets, calcule les bornes en `i64`, puis utilise `memory.grow` par pages si la région doit s'étendre. `__raw_alloc` passe par `__bump` ; `__raw_free` est un no-op. Ce mécanisme existait déjà avant la migration de QBE et de l'interpréteur vers leurs régions bump/DataStack. Il ne s'agit pas d'une région par acteur ou par tâche : le pointeur reste global à l'instance WASM, sans rewind individuel.
 
 ## Référence
 
