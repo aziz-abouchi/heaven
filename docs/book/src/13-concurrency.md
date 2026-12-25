@@ -33,11 +33,15 @@ explicitement.
 Deux modèles existent :
 
 - **Coopératif** — la tâche décide quand céder la main (`yield`).
-- **Préemptif** — le système interrompt la tâche à tout moment.
+- **Préemptif avec reprise** — le système interrompt une tâche, conserve
+  son état d'exécution et la reprend plus tard.
+- **Interruption aux safepoints** — Heaven sait déclencher une
+  interruption best-effort, mais ne sait pas encore reprendre la tâche
+  interrompue sans une continuation exécutable.
 
 Le modèle coopératif est plus simple à implémenter et à raisonner.
-Mais il exige la **coopération** de toutes les tâches : si une tâche
-ne rend jamais la main, tout s'arrête.
+Sans interruption armée, il exige la **coopération** de toutes les
+tâches : si une tâche ne rend jamais la main, elle monopolise le thread.
 
 ## 2. Le scheduler
 
@@ -60,9 +64,10 @@ Trois primitives suffisent :
 
 - **`add_task body init_state`** — crée une tâche, retourne un
   `task_id` (entier).
-- **`schedule budget`** — lance le scheduler. Chaque tâche s'exécute
-  avec un budget de `budget` réductions. Quand le budget est épuisé,
-  la tâche est remise en queue.
+- **`schedule budget`** — lance le scheduler. Chaque tâche prête est
+  évaluée avec ce budget. Un `yield` explicite sauvegarde son nouvel
+  état et la remet en queue ; un budget épuisé sans continuation
+  reprenable annule la tâche.
 - **`yield new_state`** — dans le corps d'une tâche, cède la main
   avec un nouvel état.
 - **`task_state id`** — lit l'état courant d'une tâche.
@@ -211,7 +216,7 @@ conditions d'exécution.
 - Les **systèmes autopoïétiques** (Luhmann, 1984) se reproduisent
   par leurs propres opérations.
 - En V0 : pas de reprise exacte, pas de priorité, pas de
-  préemption. Chantiers documentés.
+  préemption avec reprise. Chantiers documentés.
 - `.preempted` est réservé à une future continuation reprenable ;
   le scheduler courant ne redémarre pas les tâches préemptées par budget.
 
@@ -230,13 +235,13 @@ toutes les formes de récursion en quelques lignes.
 `task_state` fonctionnent tels quels dans le REPL.
 `tests/test_scheduler.hvn` (3/3) confirme.*
 
-## La préemption (2026-10)
+## Interruption aux safepoints (2026-10)
 
 Le scheduler coopératif décrit ci-dessus ne peut pas interrompre une
 tâche qui ne rend jamais la main. Depuis octobre 2026, Heaven dispose
 d'une **préemption best-effort** :
 
-![Préemption : arm → safepoint → SuspendRequested → relance](images/13-preemption-timeline.svg)
+![Interruption aux safepoints et décision du scheduler](images/13-preemption-timeline.svg)
 
 - `(@arm_preempt 0)` active la préemption. À chaque safepoint
   (`fuel % 1000 == 0`), le moteur vérifie un flag (`SIGALRM` en natif,
