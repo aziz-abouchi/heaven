@@ -3930,8 +3930,8 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 const R1StepState = enum { running, completed, unsupported, failed };
 
 const R1StepFrame = struct {
-    kind: enum { binary, comparison, conditional },
-    phase: enum { arguments, condition, branch } = .arguments,
+    kind: enum { binary, comparison, conditional, sequence },
+    phase: enum { arguments, condition, branch, sequence_first, sequence_second } = .arguments,
     op: BinOp = .add,
     cmp_op: CmpOp = .eq,
     // Binary frames use args[0..2]; conditional frames use
@@ -3975,6 +3975,22 @@ const R1StepMachine = struct {
 
             const top_index = self.frames.items.len - 1;
             const frame = &self.frames.items[top_index];
+
+            if (frame.kind == .sequence) {
+                switch (frame.phase) {
+                    .sequence_first => {
+                        frame.phase = .sequence_second;
+                        self.current = frame.args[1];
+                        self.result = null;
+                        return self.state;
+                    },
+                    .sequence_second => {
+                        _ = self.frames.pop();
+                        return self.state;
+                    },
+                    else => unreachable,
+                }
+            }
 
             if (frame.kind == .conditional) {
                 switch (frame.phase) {
@@ -4052,6 +4068,20 @@ const R1StepMachine = struct {
                     return self.state;
                 }
                 const name = self.store.interner.resolve(op_node.payload);
+
+                if (std.mem.eql(u8, name, "seq")) {
+                    if (children.len != 3) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    try self.frames.append(self.allocator, .{
+                        .kind = .sequence,
+                        .phase = .sequence_first,
+                        .args = .{ children[1], children[2], undefined },
+                    });
+                    self.current = children[1];
+                    return self.state;
+                }
 
                 if (std.mem.eql(u8, name, "if")) {
                     if (children.len != 4) {
@@ -4339,6 +4369,51 @@ test "arithmetic step machine rejects non arithmetic applications without fallba
     try std.testing.expectEqual(R1StepState.unsupported, try machine.step());
     try std.testing.expect(machine.value() == null);
 }
+
+
+test "R1 sequence frame preserves first result boundary and resumes second expression" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const four = try store.int(4);
+    const plus = try store.sym("+");
+    const seq_sym = try store.sym("seq");
+
+    const first_args = [_]Id{ one, two };
+    const first = try store.apply(plus, &first_args);
+    const seq_args = [_]Id{ first, four };
+    const root = try store.apply(seq_sym, &seq_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    // Enter seq, evaluate its first expression, and produce the discarded value.
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and machine.result == null and fuel < 16) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.running, state);
+    try std.testing.expect(machine.result != null);
+    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+
+    // Suspension here must not cause the first expression to run again.
+    state = R1StepState.running;
+    fuel = 0;
+    while (state == .running and fuel < 16) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 4), store.lits.items[result_node.aux].int);
+}
+
 
 fn evalUnary(store: *Store, a: Id, op: enum { not }) EvalError!Id {
     _ = op;
