@@ -54,8 +54,10 @@ pub const SwarmRuntime = struct {
         const task = try proto.SwarmTask.initChecked(kind, self.self_port, expression);
         try self.pending_tasks.append(self.allocator, task);
 
-        // Broadcast via UDP à tous les peers
-        const payload = std.mem.asBytes(&task);
+        // Encode a canonical, versioned payload. Never transmit the
+        // in-memory Zig representation of SwarmTask.
+        const payload = try proto.encodeTask(self.allocator, &task);
+        defer self.allocator.free(payload);
         for (net.known_peers.items) |peer| {
             if (peer.address.getPort() == self.self_port) continue;
             net.sendTo(peer.address, payload) catch continue;
