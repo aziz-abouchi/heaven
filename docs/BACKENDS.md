@@ -87,7 +87,7 @@ restent des chemins distincts depuis Expr.
 | apply (binops, cmp) | ✅ | add/sub/mul/div + cmp_lt/eq |
 | sym (load/store) | ✅ | |
 | if / while / break | ✅ | blocks + branch + phi (tests mir.zig) |
-| bind (fn user) | ⚠️ | sous-ensemble précompilé selon `reachableEligible` / `multiClauseEligible` ; clauses de même arité et clause unique gardée avec motifs éligibles ; arités mixtes hors support |
+| bind (fn user) | ⚠️ | sous-ensemble précompilé selon `reachableEligible` / `multiClauseEligible` ; clauses de même arité et clause unique gardée avec paramètres ; gardes uniques sans paramètre et arités mixtes hors support |
 | lambda | ⚠️ | lowering/unlowering testés ; capture à vérifier |
 | relation / data ctors | ❌ | aucun support |
 
