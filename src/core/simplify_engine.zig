@@ -274,6 +274,7 @@ pub const SimplifyEngine = struct {
                 "{\"schema_version\":1,\"status\":\"too_large\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
             const snapshot_sym = try self.store.interner.intern(snapshot_json);
             self.engine.last_egraph_snapshot = try self.store.lit(.{ .str = snapshot_sym });
+            self.engine.capture_egraph_snapshot = false;
         }
         if (log_saturation) platform.dbg("[EGraph] saturation: {} merges\n", .{merges});
 
