@@ -56,6 +56,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libtree-sitter-dev tcc
 
+      - name: Check Hab browser runtime mirrors and prelude error detection
+        run: node tests/hab_runtime_error_detection.js
+
       - name: Install pinned Wasmtime
         shell: bash
         run: |

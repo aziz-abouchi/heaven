@@ -201,17 +201,42 @@ tiré de `27-hab.md` §6 (« Contraintes connues ») et des 9 tests :
 | Router par `Lens(RouteState, Child)` | ✅ | `router_basic` |
 | Propriétés router (dispatch pur) | ✅ | `router_quickcheck` |
 | Mocks I/O (render, router) | ✅ | `render_smocker`, `router_smocker` |
-| **Runtime navigateur** | ⚠️ cible | §4 de `27-hab`, à vérifier |
+| **Runtime navigateur WASM** | ⚠️ prototype exécutable restreint | §7 ci-dessous ; pont et prélude testés manuellement, pas de suite DOM automatisée |
 | **Supervision OTP-like** | ⚠️ vision | `31-hab-mvu.md` §« Vision — supervision » |
 | **HKT complet** | ⚠️ partiel | voir §5 capot |
 
 **Règle de lecture** : les 9 tests couvrent la **logique** MVU
-(update, render, dispatch). Ils ne couvrent **pas** le pont
-navigateur — c'est-à-dire le code qui prend le HTML produit et le
-pose dans le DOM. Ce pont est en JavaScript, hors du périmètre
-Heaven, et donc hors du périmètre des tests. Si vous cherchez à
-debugger un composant Hab qui « ne s'affiche pas », vérifiez d'abord
-le pont JS, pas `update`.
+(update, render, dispatch), pas l'intégration navigateur. Un prototype
+WASM exécutable existe désormais, mais il ne parcourt pas encore
+l'arbre Hab : il monte un cas compteur très restreint. Le pont JavaScript
+n'a pas encore de suite DOM automatisée. Pour diagnostiquer un composant
+qui ne s'affiche pas, distinguez donc les tests MVU, le pont WASM/JS
+et le rendu DOM réel.
+
+## 7. État du runtime navigateur au 25 décembre 2026
+
+Le runtime navigateur n'est plus seulement une cible décrite : un prototype
+WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
+`src/vessel/public/hab/runtime/`. Les deux fichiers doivent rester
+identiques. Le prototype charge `heaven.wasm`, installe un prelude Hab
+et monte le composant compteur.
+
+Le pont vérifie les exports WASM attendus et les plages mémoire avant
+lecture/écriture. Il refuse les noms d'applications invalides, les tags
+hors liste autorisée et les résultats qui ne sont pas des entiers sûrs.
+Le prelude échoue explicitement si une définition ne peut pas être installée.
+
+**Limites :** ce prototype ne constitue pas un renderer générique de
+l'arbre Hab. Il n'effectue pas encore le parcours récursif des enfants,
+la gestion générale des attributs/événements, le diff ciblé, ni les tests
+DOM automatisés. Les contrôles du pont ne sont pas un sandbox complet
+du code Heaven. Les pages IDE/REPL/Dashboard restent partiellement
+déléguées à des iframes et des ponts JavaScript.
+
+Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
+critères d'acceptation. Le runtime doit être décrit selon ce qui est
+effectivement testé, sans confondre prototype exécutable et intégration
+complète du Workbench.
 
 ## Exercices
 
@@ -273,29 +298,3 @@ teste cette propriété — vérifiez ce qu'il attend.)
 Le chapitre 25 (annexe ? ou ouverture vers la suite) reprend du
 service — le livre va maintenant vers les outils, l'écosystème, et
 les promesses à long terme (selfhost, HoTT, essaim).
-
-
-## 8. État du runtime navigateur au 25 décembre 2026
-
-Le runtime navigateur n'est plus seulement une cible décrite : un prototype
-WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
-`src/vessel/public/hab/runtime/`. Les deux fichiers doivent rester
-identiques. Le prototype charge `heaven.wasm`, installe un prelude Hab
-et monte le composant compteur.
-
-Le pont vérifie les exports WASM attendus et les plages mémoire avant
-lecture/écriture. Il refuse les noms d'applications invalides, les tags
-hors liste autorisée et les résultats qui ne sont pas des entiers sûrs.
-Le prelude échoue explicitement si une définition ne peut pas être installée.
-
-**Limites :** ce prototype ne constitue pas un renderer générique de
-l'arbre Hab. Il n'effectue pas encore le parcours récursif des enfants,
-la gestion générale des attributs/événements, le diff ciblé, ni les tests
-DOM automatisés. Les contrôles du pont ne sont pas un sandbox complet
-du code Heaven. Les pages IDE/REPL/Dashboard restent partiellement
-déléguées à des iframes et des ponts JavaScript.
-
-Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
-critères d'acceptation. Le runtime doit être décrit selon ce qui est
-effectivement testé, sans confondre prototype exécutable et intégration
-complète du Workbench.
