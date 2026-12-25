@@ -92,7 +92,7 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const plus = try store.sym("+");
     const applied = try store.apply(plus, &.{ one, zero });
 
-    var pool = TermPool.init(allocator);
+    var pool = try TermPool.init(allocator);
     defer pool.deinit();
     try kernel.initNatAxioms(&pool);
 
