@@ -10,6 +10,9 @@ pub const Skill = struct {
     body: []const u8,
 };
 
+// The induction skill remains a composable subgoal recipe, not a
+// kernel-certified proof; verifyByInduction is disabled until it builds
+// a term accepted for the exact theorem.
 const BUILTIN_SKILLS = [_]Skill{
     .{ .name = "trivial", .body = "reflexivity" },
     .{ .name = "algebra", .body = "simplify; reflexivity" },
