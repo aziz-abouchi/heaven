@@ -1,4 +1,7 @@
-# OTP pour Heaven — spec (2026-10-28)
+# OTP pour Heaven — spécification et prototypes (2026-10-28)
+
+> **Statut : bibliothèque/prototype partiel, pas un runtime OTP intégré.** GenServer, supervision en Heaven pur et plusieurs mécanismes de liens existent, mais leur raccordement à un scheduler local reprenable, à un cycle de vie d'acteur unifié et à une sémantique fiable de crash/restart reste à démontrer. Les affirmations historiques ci-dessous sur « scheduler préemptif » ne valent pas preuve de préemption reprenable. Voir [l'audit d'exécution](./_runtime_execution_audit.md).
+
 
 > Objectif : porter les abstractions OTP (Erlang/Elixir) au modèle
 > acteurs Heaven. Supervisors, GenServer, links/monitors, restart
