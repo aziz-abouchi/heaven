@@ -49,6 +49,9 @@ Les points d'entrée et fonctions de référence sont :
 - `tests/diff/65-deep-nested-pattern.hvn` : constructeurs imbriqués.
 - `tests/diff/66-cons-pattern.hvn` : motif de liste / constructeur tagless.
 - `tests/diff/67-pair-pattern.hvn` : motif de paire.
+- `tests/diff/22-guards.hvn` : gardes successives et poursuite après échec.
+- `tests/diff/33-guard-ctor.hvn` : garde après motif constructeur, puis clause de repli sur le même motif.
+- `tests/diff/82-single-guard.hvn` et `83-single-guard-multi-param.hvn` : régressions des clauses uniques gardées.
 - `tests/diff/24-many-clauses.hvn` : grand nombre de clauses avec gardes.
 - `tests/diff/25-many-adt-clauses.hvn` : dispatch sur plusieurs constructeurs ADT.
 
