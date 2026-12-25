@@ -44,9 +44,7 @@ lorsqu'elles ne sont pas déjà présentes.
 Le dépôt fournit [`examples/fib.hvn`](examples/fib.hvn) :
 
 ```heaven
-fib 0 = 0
-fib 1 = 1
-fib n = fib (n - 1) + fib (n - 2)
+fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
 
 fib 25
 ```
@@ -66,6 +64,11 @@ Compiler le sous-ensemble MIR/QBE en natif :
 ```
 
 Résultat attendu : `75025`.
+
+> Cet exemple conserve volontairement `if` : le sous-ensemble MIR/QBE
+> documenté actuellement ne compile pas encore les fonctions à clauses
+> paramétrées. Dans le langage et les exemples interprétés, préférer les
+> équations multi-clauses et les gardes lorsque les cas s'y prêtent.
 
 Le parcours complet, les prérequis, les commandes de mesure et les limites
 du backend sont décrits dans le [guide de démarrage](docs/GETTING_STARTED.md).
