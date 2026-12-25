@@ -24,4 +24,4 @@ assert.equal(isErrorResult.test("ERROR: definition failed"), true);
 assert.equal(isErrorResult.test("errorish: not an error prefix"), false);
 assert.equal(isErrorResult.test("ok"), false);
 
-process.stdout.write("Hab runtime mirror and prelude error detection: OK\\n");
+process.stdout.write("Hab runtime mirror and prelude error detection: OK\n");
