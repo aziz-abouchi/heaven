@@ -545,6 +545,8 @@ test "qbe — MIR allocations use the bounded data region, not malloc" {
 
     try std.testing.expect(has(ssa, "data $__heaven_data = align 16 { z 16777216 }"));
     try std.testing.expect(has(ssa, "function l $__bump(l %n)"));
+    try std.testing.expect(has(ssa, "hlt"));
+    try std.testing.expect(!has(ssa, "call $abort"));
     try std.testing.expect(has(ssa, "%r0 =l call $__bump(l 16)"));
     try std.testing.expect(!has(ssa, "$malloc"));
     try std.testing.expect(!has(ssa, "$free"));
