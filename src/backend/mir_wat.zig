@@ -119,7 +119,7 @@ pub fn emitWatLoop(
         \\      (i64.const -8)))
         \\  (local.set $end
         \\    (i64.add (local.get $aligned)
-        \\      (select (local.get $need) (i64.const 1) (i64.eqz (local.get $need)))))
+        \\      (select (i64.const 1) (local.get $need) (i64.eqz (local.get $need)))))
         \\  (if (i64.lt_u (local.get $end) (local.get $aligned)) (then (unreachable)))
         \\  (if (i64.gt_u (local.get $end) (i64.const 4294967295)) (then (unreachable)))
         \\  (local.set $current
