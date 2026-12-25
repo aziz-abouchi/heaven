@@ -53,6 +53,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Runtime, continuations et mémoire
 
+- [`_r1_eval_machine.md`](./_r1_eval_machine.md) — contrat de machine d'évaluation explicite : frames, slot de résultat, reprise sans replay, migration R1 et tests bloquants. Décision d'architecture ; implémentation en cours.
 - [`_runtime_execution_audit.md`](./_runtime_execution_audit.md) — audit transversal faisant foi pour l'état réel et la convergence effets/continuations/scheduler/acteurs/OTP/QTT/distribution ; séquencement R0-R8.
 - [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) — cible de multitâche préemptif aux safepoints, reprise par continuation one-shot et transfert de propriété QTT. Décision d'architecture et plan, non implémentés de bout en bout.
 - [`_continuations.md`](./_continuations.md) — historique du prototype prompts/continuations ; lire avec la nouvelle spécification pour distinguer les prototypes partiels de la préemption effective.
