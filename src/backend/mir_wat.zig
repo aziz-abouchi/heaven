@@ -136,10 +136,10 @@ pub fn emitWatLoop(
         \\      (if (i32.lt_s (local.get $grown) (i32.const 0)) (then (unreachable)))))
         \\  (global.set $region_top (i32.wrap_i64 (local.get $end)))
         \\  (i32.wrap_i64 (local.get $aligned)))
-        \\\
+        \\
         \\(func $__raw_alloc (param $n i64) (result i64)
         \\  (i64.extend_i32_u (call $__bump (local.get $n))))
-        \\\
+        \\
         \\;; raw_free : no-op en WAT (bump sans free) ; rend 0 (unit).
         \\(func $__raw_free (param $p i64) (param $n i64) (result i64) (i64.const 0))
         \\
