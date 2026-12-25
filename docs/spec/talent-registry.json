@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "registry_status": "initial_audit",
-  "assessed_against": "architecture/talent-convergence@4577996ecd6bc9fcafb87e2e1942dc7c810b0fe6",
+  "registry_status": "incremental_integration",
+  "assessed_against": "architecture/talent-convergence@7b570f714e0c74e36df0a015c4d130b9f6f129b8",
   "maturity_scale": {
     "T0": "mentioned_or_planned",
     "T1": "represented",
@@ -70,19 +70,22 @@
     {
       "id": "knowledge.rdf",
       "domain": "knowledge",
-      "maturity": "T2",
+      "maturity": "T3",
       "components": [
         "src/knowledge/triple_store.zig",
         "src/knowledge/triple.zig",
         "src/knowledge/turtle_parser.zig",
-        "src/knowledge/rdfs.zig"
+        "src/knowledge/rdfs.zig",
+        "src/knowledge/rdf_bridge.zig"
       ],
-      "scope": "Triple representation, Turtle parsing and partial RDFS reasoning.",
+      "scope": "Turtle MVP parsing, document-scoped blank nodes in both stores, atomic Turtle-to-KnowledgeStore import, and partial RDFS transitive closure.",
       "gaps": [
-        "Partial grammar and reasoning coverage.",
-        "Round-trip and cross-store equivalence coverage to be established."
+        "Turtle grammar and RDFS rule coverage remain partial.",
+        "TripleStore and KnowledgeStore remain distinct stores; no canonical cross-store query contract is established.",
+        "TripleStore blank-node scope is instance-local; KnowledgeStore premise references are still snapshot-relative indices, not persistent IDs.",
+        "No general RDF export/round-trip or full RDF 1.1 conformance."
       ],
-      "next": "Build deterministic Turtle corpus and test provenance-preserving import/export."
+      "next": "Define a persistent snapshot/assertion reference contract and add cross-store query/import-export differential tests before selecting a canonical store."
     },
     {
       "id": "knowledge.heaven_ontology",
@@ -101,19 +104,21 @@
     {
       "id": "agent.intent",
       "domain": "natural_language",
-      "maturity": "T2",
+      "maturity": "T3",
       "components": [
         "src/runtime/agent/agent.zig",
-        "src/runtime/agent/llm.zig"
+        "src/runtime/agent/llm.zig",
+        "src/runtime/agent/intent.zig",
+        "src/core/commands/runtime.zig",
+        "src/core/capabilities.zig"
       ],
-      "scope": "Keyword heuristics, canned suggestions and optional browser-side Ollama bridge.",
+      "scope": "A deterministic French/English simplify intent is parsed into a typed proposal, routed through the existing CAS capability, and exercised by an integration test without requiring the LLM.",
       "gaps": [
-        "No general natural-language understanding.",
-        "Output is command-like text, not typed intent.",
-        "LLM is not an internal model and must not be trusted as an executor.",
-        "The deterministic simplify intent path is wired to CAS; CI must validate the integration test before maturity is raised."
+        "Natural-language grammar is deliberately limited to explicit simplify requests.",
+        "No general semantic parsing, calibrated ambiguity model, or domain-specific notation interpretation.",
+        "The optional LLM bridge remains external and is not an execution or proof authority."
       ],
-      "next": "Extend one operation at a time with explicit parsing, capability lookup, CAS adapter, and end-to-end tests."
+      "next": "Add one narrowly scoped intent at a time, with typed arguments, explicit ambiguity rejection, capability routing, and end-to-end tests."
     },
     {
       "id": "proof.compilation",
@@ -209,10 +214,10 @@
       ],
       "scope": "Static versioned operation descriptors for existing CAS, e-graph, knowledge, Turtle, RDFS, proof and agent entry points.",
       "gaps": [
-        "Descriptors do not yet invoke adapters or validate payloads.",
-        "Agent proposal capability may use an optional external LLM; deterministic fallback remains separate."
+        "Descriptors are metadata and do not yet invoke adapters or validate arbitrary payloads.",
+        "Only the deterministic simplify path has a real Agent-to-CAS consumer; other entries are inventory."
       ],
-      "next": "Connect one deterministic request path from typed intent to CAS simplify, then test engine output and provenance."
+      "next": "Promote only descriptors that acquire a concrete typed consumer and validation path."
     }
   ]
 }
