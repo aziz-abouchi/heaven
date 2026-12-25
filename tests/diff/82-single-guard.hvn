@@ -1,0 +1,6 @@
+-- Regression: une clause unique gardee doit etre precompilee en MIR.
+-- La garde est une partie du dispatch, jamais une annotation ignorée.
+sig increment_if_positive : Int -> Int
+increment_if_positive n | n > 0 = n + 1
+
+increment_if_positive 41
