@@ -224,15 +224,14 @@ Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
 
 | Surface | Ce qui fonctionne réellement | Ce qui manque |
 |---|---|---|
-| IDE | éditeur navigateur, REPL WASM, actions Run/Prove/Save/Load | intégration LSP complète, diagnostics structurés et cycle projet unifié |
-| E-Graph | endpoint `/api/egraph` et export JSON des classes, nœuds et fusions | exploration interactive Hab, sélection et provenance détaillée |
+| IDE | `/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug et Observatory | intégration LSP complète, diagnostics structurés, cycle projet unifié et composition native sans iframes |
+| E-Graph | snapshot réel de la dernière saturation CAS du moteur WASM, transmis par `BroadcastChannel('heaven-egraph')` ; `/api/egraph` reste le fallback natif | exploration interactive Hab, sélection, provenance détaillée et flux pas-à-pas |
 | Runtime Observatory | cardinalités du snapshot E-Graph ; événements locaux reçus dans l'onglet | snapshots versionnés des acteurs, tâches, processus et nœuds |
 | Dashboard Store | endpoint historique Vessel `/telemetry` : nœuds, symboles, estimation de taille | schéma versionné et exposition depuis le serveur HTTP Heaven pur |
 | Debug console | journaux réellement transmis par le runtime navigateur | pas-à-pas, breakpoints, pile d'appels et inspection des variables |
 | Profilage | `src/core/profiler.zig` mesure partiellement le processus natif | API Hab, séries temporelles, HostSnapshot et attribution fine |
 
-Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Le panneau Runtime Observatory interroge `/api/egraph`. Il affiche
-les cardinalités présentes dans le snapshot et laisse les mesures
+Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capability `egraph:snapshot` avant chaque commande puis diffuse le dernier snapshot de saturation terminée via BroadcastChannel. Le panneau Observatory affiche les cardinalités présentes dans ce snapshot et laisse les mesures
 CPU/RSS indisponibles lorsqu'aucune API ne les fournit. Les événements
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
 ils ne représentent pas un compteur global du runtime.
@@ -241,10 +240,11 @@ Le debugger historique simulait des pas d'exécution. Cette simulation
 a été retirée. Le panneau est désormais une console de logs ; il ne
 faut pas la présenter comme un debugger interactif.
 
-Le dashboard Vessel interroge `/telemetry`, qui expose les statistiques
-du Store Core. Son JSON est historique et non versionné. Ce endpoint
-n'est pas interchangeable avec `/api/egraph`, ni avec un futur
-snapshot de processus OS.
+Le dashboard Store historique interroge `/telemetry`, qui expose les statistiques
+du Store Core. Son JSON reste non versionné. Ce endpoint n'est pas
+interchangeable avec le snapshot E-Graph du moteur WASM ni avec un futur
+snapshot de processus OS. Le Workbench intégré reste une composition
+transitoire d'iframes, pas encore une application Hab native complète.
 
 **Architecture visée :** providers natifs → snapshots/événements
 versionnés → API Heaven → modèle MVU Hab → renderer Hab. Le navigateur
