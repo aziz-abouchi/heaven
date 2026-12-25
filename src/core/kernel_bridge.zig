@@ -3,6 +3,7 @@
 // Iso-morphisme pools : Id (Store) ↔ u32 (TermPool).
 const std = @import("std");
 const expr = @import("expr");
+const kernel = @import("kernel");
 const Store = expr.Store;
 const Id = expr.Id;
 const TermPool = kernel.TermPool;
@@ -113,5 +114,5 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
     const x_ref = try pool.mkRef("x");
     const x_equality = try pool.mkEq(x_term, x_ref);
     const x_refl = try pool.mkRefl(x_ref);
-    try testing.expect(!(try peano.verify(pool, x_refl, x_equality)));
+    try testing.expect(!(try kernel.verify(pool, x_refl, x_equality)));
 }
