@@ -136,6 +136,15 @@ test "simplify reduces x + 0" {
     try testing.expect(std.mem.indexOf(u8, result, "x") != null);
 }
 
+test "ask routes a deterministic French simplify intent through the CAS" {
+    const ctx = try setupCommands(testing.allocator);
+    defer teardownCommands(ctx, testing.allocator);
+
+    const result = try ctx.cmds.eval("ask Peux-tu simplifier x + 0 ?");
+    try testing.expect(std.mem.indexOf(u8, result, "[intent:simplify -> engine:cas]") != null);
+    try testing.expect(std.mem.indexOf(u8, result, "x") != null);
+}
+
 test "rewrite adds rule" {
     const ctx = try setupCommands(testing.allocator);
     defer teardownCommands(ctx, testing.allocator);

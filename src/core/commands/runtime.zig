@@ -2,6 +2,7 @@
 //! D4 batch 6b. Voir docs/DECISIONS.md (D4).
 
 const std = @import("std");
+const capabilities = @import("capabilities");
 const expr = @import("expr");
 const engine_expr = @import("engine_expr");
 const egraph_mod = @import("egraph");
@@ -143,6 +144,24 @@ pub fn evalMir(cmds: anytype, input: []const u8) anyerror![]u8 {
 pub fn evalAsk(cmds: anytype, input: []const u8) anyerror![]u8 {
     const prompt = std.mem.trim(u8, input, " ");
     if (prompt.len == 0) return try cmds.allocator.dupe(u8, "Usage: ask <question>");
+
+    // Fast path: deterministic intent -> declared capability -> existing CAS.
+    if (cmds.agent.interpret(prompt)) |intent| {
+        const proposed = intent.toArtifact();
+        try proposed.validate();
+        const capability = capabilities.find(.simplify, .expression) orelse
+            return error.UnsupportedCapability;
+        if (capability.engine != .cas) return error.UnsupportedCapability;
+
+        const result = try cmds.simplify(intent.expression);
+        defer cmds.allocator.free(result);
+        return std.fmt.allocPrint(
+            cmds.allocator,
+            "[intent:{s} -> engine:{s}] {s}",
+            .{ @tagName(intent.operation), @tagName(capability.engine), result },
+        );
+    }
+
     const suggestion = try cmds.agent.suggest(prompt) orelse
         return try cmds.allocator.dupe(u8, "Je ne sais pas répondre à cette question.");
     var buf: [1024]u8 = undefined;

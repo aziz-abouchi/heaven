@@ -929,6 +929,33 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const rdf_bridge_mod = b.createModule(.{
+        .root_source_file = b.path("src/knowledge/rdf_bridge.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "turtle_parser", .module = turtle_parser_mod },
+            .{ .name = "triple", .module = knowledge_triple_mod },
+            .{ .name = "assertion", .module = knowledge_assertion_mod },
+            .{ .name = "knowledge_store", .module = knowledge_store_mod },
+        },
+    });
+
+    const artifact_mod = b.addModule("artifact", .{
+        .root_source_file = b.path("src/core/artifact.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const capabilities_mod = b.addModule("capabilities", .{
+        .root_source_file = b.path("src/core/capabilities.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "artifact", .module = artifact_mod },
+        },
+    });
+
     const agent_mod = b.addModule("agent", .{
         .root_source_file = b.path("src/runtime/agent/agent.zig"),
         .target = target,
@@ -937,6 +964,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "triple_store", .module = triple_store_mod },
             .{ .name = "turtle_parser", .module = turtle_parser_mod },
+            .{ .name = "artifact", .module = artifact_mod },
         },
     });
 
@@ -1007,6 +1035,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "codegen_expr_js", .module = codegen_expr_js_mod },
             .{ .name = "transform", .module = transform_mod },
+            .{ .name = "capabilities", .module = capabilities_mod },
         },
     });
 
@@ -1996,6 +2025,8 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "assertion", .module = knowledge_assertion_mod },
                 .{ .name = "knowledge_store", .module = knowledge_store_mod },
                 .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
+                .{ .name = "rdf_bridge", .module = rdf_bridge_mod },
+                .{ .name = "triple_store", .module = triple_store_mod },
             },
         }),
     });
@@ -2294,6 +2325,10 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/tests.zig"),
             .target = target,
             .optimize = optimize,
+            .imports = &.{
+                .{ .name = "artifact", .module = artifact_mod },
+                .{ .name = "capabilities", .module = capabilities_mod },
+            },
         }),
     });
 

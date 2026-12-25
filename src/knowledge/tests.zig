@@ -4,6 +4,8 @@ const triple = @import("triple");
 const assertion = @import("assertion");
 const store = @import("knowledge_store");
 const rdfs = @import("knowledge_rdfs");
+const rdf_bridge = @import("rdf_bridge");
+const triple_store = @import("triple_store");
 
 test "Knowledge modules are wired" {
     _ = resource;
@@ -11,6 +13,8 @@ test "Knowledge modules are wired" {
     _ = assertion;
     _ = store;
     _ = rdfs;
+    _ = rdf_bridge;
+    _ = triple_store;
 
     try std.testing.expect(true);
 }
