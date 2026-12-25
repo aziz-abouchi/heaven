@@ -126,8 +126,8 @@
         if (data.type === 'subscribe') {
           const isNewSubscriber = !egraphSubscribers.has(data.client_id);
           egraphSubscribers.add(data.client_id);
-          if (isNewSubscriber && wasm) {
-            armEGraphCapture();
+          if (wasm) {
+            if (isNewSubscriber) armEGraphCapture();
             publishEGraphSnapshot();
           }
         } else if (data.type === 'unsubscribe') {
