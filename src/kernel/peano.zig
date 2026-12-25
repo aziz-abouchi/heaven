@@ -14,6 +14,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const MAX_TERM_COUNT: usize = 100_000;
+const MAX_SYMBOL_NAME_BYTES: usize = 256;
 const MAX_TERM_DEPTH: u16 = 512;
 const MAX_UNIVERSE_LEVEL: u32 = 1024;
 const platform = @import("platform");
@@ -85,6 +86,7 @@ pub const TermPool = struct {
     /// Intern a symbol by exact byte equality. References never use hashes
     /// as logical identities, so a hash collision cannot alias two axioms.
     fn internSymbol(self: *TermPool, name: []const u8) !u32 {
+        if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return error.InvalidSymbolName;
         for (self.symbols.items, 0..) |existing, i| {
             if (std.mem.eql(u8, existing, name)) return @intCast(i);
         }
@@ -1436,6 +1438,13 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
         depths[i] = depth;
     }
 
+    for (pool.symbols.items, 0..) |name, i| {
+        if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return false;
+        for (pool.symbols.items[i + 1 ..]) |later| {
+            if (std.mem.eql(u8, name, later)) return false;
+        }
+    }
+
     for (pool.axioms.items, 0..) |axiom, i| {
         if (axiom.type_idx >= terms.len) return false;
         if (axiom.symbol_id >= pool.symbols.items.len) return false;
@@ -2279,4 +2288,26 @@ test "equality over Nat has type Type0" {
     const expected = try pool.mkType(0);
     try std.testing.expect(try convertible(&pool, eq_type, expected));
     try checkIsType(&pool, &ctx, eq);
+}
+
+test "symbol table rejects empty and oversized names" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try std.testing.expectError(error.InvalidSymbolName, pool.mkRef(""));
+    const oversized = try std.testing.allocator.alloc(u8, MAX_SYMBOL_NAME_BYTES + 1);
+    defer std.testing.allocator.free(oversized);
+    @memset(oversized, 'x');
+    try std.testing.expectError(error.InvalidSymbolName, pool.mkRef(oversized));
+}
+
+test "verify rejects duplicate symbol identities injected into the pool" {
+    var pool = TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    try initNatAxioms(&pool);
+    const zero = try pool.mkZero();
+    const equality = try pool.mkEq(zero, zero);
+    const proof = try pool.mkRefl(zero);
+    const duplicate = try std.testing.allocator.dupe(u8, "Nat");
+    try pool.symbols.append(pool.allocator, duplicate);
+    try std.testing.expect(!(try verify(&pool, proof, equality)));
 }
