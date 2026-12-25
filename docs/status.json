@@ -489,7 +489,7 @@
         {
           "name": "Noyau Peano",
           "tier": "partiel",
-          "proof": "`src/kernel/peano.zig` + 40 tests",
+          "proof": "`src/kernel/peano.zig` + 46 tests",
           "limit": "fragment testé, non formellement vérifié ; Eq/refl universe-polymorphes, élimination eq_rect_nat limitée à Nat ; axiomes et réductions dans le TCB"
         },
         {
@@ -1022,7 +1022,7 @@
         {
           "name": "Tests du noyau Peano",
           "tier": "partiel",
-          "proof": "40 tests dans `src/kernel/peano.zig`, exécutés par `zig build test`",
+          "proof": "46 tests dans `src/kernel/peano.zig`, exécutés par `zig build test`",
           "limit": "tests exécutables, pas une preuve de soundness de l’implémentation"
         },
         {
