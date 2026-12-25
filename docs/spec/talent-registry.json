@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "registry_status": "initial_audit",
-  "assessed_against": "architecture/talent-convergence@77524d0f9e1d07a1bd1652fe2c06291d48779335",
+  "assessed_against": "architecture/talent-convergence@4577996ecd6bc9fcafb87e2e1942dc7c810b0fe6",
   "maturity_scale": {
     "T0": "mentioned_or_planned",
     "T1": "represented",
@@ -111,9 +111,9 @@
         "No general natural-language understanding.",
         "Output is command-like text, not typed intent.",
         "LLM is not an internal model and must not be trusted as an executor.",
-        "The new static capability descriptor does not yet invoke the agent or CAS."
+        "The deterministic simplify intent path is wired to CAS; CI must validate the integration test before maturity is raised."
       ],
-      "next": "Add structured intent proposals, deterministic validation, and no-LLM tests."
+      "next": "Extend one operation at a time with explicit parsing, capability lookup, CAS adapter, and end-to-end tests."
     },
     {
       "id": "proof.compilation",
