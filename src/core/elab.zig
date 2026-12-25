@@ -2046,4 +2046,19 @@ test "QTT function signature survives HIR to Core and informs TypeChecker" {
     const inferred_node = store.get(inferred);
     try std.testing.expectEqual(expr.Tag.sym, inferred_node.tag);
     try std.testing.expectEqualStrings("Int", store.interner.resolve(inferred_node.payload));
+
+    const wrong_argument = try store.boolean(true);
+    const wrong_call = try store.apply(identity, &.{wrong_argument});
+    try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, wrong_call));
+}
+
+test "typed equation annotations are rejected instead of discarded" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    try std.testing.expectError(
+        error.UnsupportedFunctionAnnotations,
+        elaborateSource(allocator, &store, "identity x -> Int = x", null),
+    );
 }
