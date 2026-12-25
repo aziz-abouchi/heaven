@@ -96,6 +96,17 @@ Le dépôt contient deux familles distinctes.
 - `ActorRegistry` indexé par `ActorId` ;
 - `makeTask` produit une tâche liée à l'identifiant d'acteur.
 
+Depuis la tranche C1 (25-12-2026), `Mailbox.Limits` borne les files runtime Zig :
+- 1 024 messages par défaut ;
+- 64 KiB par payload ;
+- 1 MiB de payloads cumulés ;
+- limites configurables, avec `null` explicite pour désactiver une borne ;
+- rejet `Full`, `PayloadTooLarge` ou `ByteLimitExceeded` avant mutation de la file ;
+- suivi exact de `queuedBytes()`, y compris après receive/clear ;
+- échec contrôlé avant débordement des identifiants de message.
+
+Cette borne limite l'accumulation mais ne supprime pas encore l'allocation par payload : `send` copie dans l'allocateur hôte, puis `receive` transfère la propriété du buffer au consommateur. Le stockage en région possédée et le transfert sans copie attendent le contrat mémoire commun et l'analyse d'ownership.
+
 Ces deux modèles ne sont pas interchangeables : l'un transporte des identifiants Core liés à un Store, l'autre des buffers d'octets. Il ne faut ni supprimer l'un sur la seule base de son nom, ni maintenir deux sémantiques d'acteur concurrentes.
 
 **Décision :** faire converger ces deux implémentations derrière un contrat d'acteur unique, avec une séparation explicite entre :

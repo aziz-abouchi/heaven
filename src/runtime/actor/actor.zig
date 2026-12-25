@@ -20,11 +20,19 @@ pub const Actor = struct {
         allocator: std.mem.Allocator,
         id: ActorId,
     ) Actor {
+        return initWithMailboxLimits(allocator, id, .{});
+    }
+
+    pub fn initWithMailboxLimits(
+        allocator: std.mem.Allocator,
+        id: ActorId,
+        limits: mailbox_mod.Limits,
+    ) Actor {
         return .{
             .allocator = allocator,
             .id = id,
             .lifecycle = Lifecycle.init(),
-            .mailbox = Mailbox.init(allocator),
+            .mailbox = Mailbox.initWithLimits(allocator, limits),
         };
     }
 
@@ -124,4 +132,18 @@ test "actor — lifecycle and mailbox" {
         ActorState.running,
         actor.state(),
     );
+}
+
+
+test "actor — mailbox limits are configurable and enforced" {
+    var actor = Actor.initWithMailboxLimits(std.testing.allocator, 9, .{
+        .max_messages = 1,
+        .max_payload_bytes = 8,
+        .max_queued_bytes = 8,
+    });
+    defer actor.deinit();
+
+    _ = try actor.send(null, "12345678");
+    try std.testing.expectError(error.Full, actor.send(null, "x"));
+    try std.testing.expectEqual(@as(usize, 8), actor.mailbox.queuedBytes());
 }
