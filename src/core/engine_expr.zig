@@ -5118,3 +5118,33 @@ test "register - TooManyClauses propagates from addClause" {
     try std.testing.expectError(error.TooManyClauses, reg.register("f", &.{}, 0));
 }
 
+
+
+test "E-Graph snapshot API requires capability and reports waiting honestly" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const scope_sym = try store.interner.intern("egraph:snapshot");
+    const scope = try store.lit(.{ .str = scope_sym });
+    const acquire = try store.sym("cap_acquire");
+    const acquire_call = try store.apply(acquire, &.{scope});
+    const cap = try engine.eval(acquire_call);
+    try std.testing.expect(engine.capture_egraph_snapshot);
+
+    const snapshot_fn = try store.sym("@egraph_snapshot");
+    const snapshot_call = try store.apply(snapshot_fn, &.{cap});
+    const snapshot = try engine.eval(snapshot_call);
+    const snapshot_node = store.get(snapshot);
+    try std.testing.expectEqual(Tag.lit, snapshot_node.tag);
+    const snapshot_lit = store.lits.items[snapshot_node.aux];
+    if (snapshot_lit != .str) return error.SnapshotIsNotString;
+    const json = store.interner.resolve(snapshot_lit.str);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"status\":\"waiting\"") != null);
+}
