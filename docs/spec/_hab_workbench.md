@@ -44,6 +44,8 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 ### Processus et nœuds
 
 - `src/vessel/public/process-frame.html` écoute des BroadcastChannels navigateur et affiche des compteurs WASM et des événements de preuve.
+- Les événements de preuve du panneau processus sont désormais construits avec les API DOM et `textContent` : les données de `BroadcastChannel` restent non fiables et ne sont jamais interprétées comme du HTML.
+- Le dashboard affiche une valeur indisponible (`—`) tant qu'aucune mesure valide n'a été reçue. Son flux reste `BroadcastChannel` uniquement : il n'interroge pas encore `/telemetry`, et l'absence de message n'est pas assimilée à zéro.
 - Ces compteurs ne constituent pas une télémétrie système complète, ni un inventaire autoritaire des acteurs/nœuds.
 - Le profiler processus dans `src/core/profiler.zig` fournit déjà quelques mesures, avec indisponibilité explicite pour les mesures absentes.
 - Le `HostSnapshot` Linux annoncé reste à implémenter. Les métriques hôte, processus, acteur, tâche et nœud doivent garder des périmètres distincts.
