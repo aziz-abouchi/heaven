@@ -37,6 +37,7 @@ window.hab = (function () {
 
   async function loadWasm() {
     const r = await fetch('/heaven.wasm?t=' + Date.now());
+    if (!r.ok) throw new Error(`[hab] WASM fetch failed: HTTP ${r.status}`);
     const bytes = await r.arrayBuffer();
     const result = await WebAssembly.instantiate(bytes, {
       env: new Proxy({}, {
@@ -50,20 +51,43 @@ window.hab = (function () {
     });
     wasm = result.instance.exports;
     memory = wasm.memory;
+    if (!(memory instanceof WebAssembly.Memory)) {
+      throw new Error('[hab] WASM module does not export linear memory');
+    }
+    for (const name of ['init', 'getInputPtr', 'getOutputPtr', 'getOutputLen', 'heavenEvalRaw']) {
+      if (typeof wasm[name] !== 'function') {
+        throw new Error(`[hab] WASM export missing: ${name}`);
+      }
+    }
     wasm.init();
   }
 
+  // Validate every WASM memory range before constructing a typed view.
+  // This turns malformed pointers/lengths into a controlled error instead
+  // of relying on a RangeError whose origin is difficult to diagnose.
+  function checkedBytes(ptr, len, label) {
+    if (!Number.isSafeInteger(ptr) || !Number.isSafeInteger(len) || ptr < 0 || len < 0) {
+      throw new RangeError(`[hab] invalid ${label} range: ptr=${ptr}, len=${len}`);
+    }
+    const end = ptr + len;
+    if (!Number.isSafeInteger(end) || end > memory.buffer.byteLength) {
+      throw new RangeError(`[hab] ${label} range exceeds WASM memory: ptr=${ptr}, len=${len}, memory=${memory.buffer.byteLength}`);
+    }
+    return new Uint8Array(memory.buffer, ptr, len);
+  }
+
   function writeInput(str) {
+    if (typeof str !== 'string') throw new TypeError('[hab] WASM input must be a string');
     const bytes = new TextEncoder().encode(str);
     const ptr = wasm.getInputPtr();
-    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
+    checkedBytes(ptr, bytes.length, 'input').set(bytes);
     return bytes.length;
   }
 
   function readOutput() {
     const ptr = wasm.getOutputPtr();
     const len = wasm.getOutputLen();
-    return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len));
+    return new TextDecoder().decode(checkedBytes(ptr, len, 'output'));
   }
 
   // Expression : heavenEvalRaw (h.eval direct). cmds.eval route
@@ -82,10 +106,8 @@ window.hab = (function () {
   // qui parse correctement "name args = body".
   function defineH(name, value) {
     const line = name + " = " + value;
-    const bytes = new TextEncoder().encode(line);
-    const ptr = wasm.getInputPtr();
-    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
-    wasm.heavenEvalRaw(bytes.length);
+    const len = writeInput(line);
+    wasm.heavenEvalRaw(len);
     return readOutput();
   }
 
