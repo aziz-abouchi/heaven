@@ -235,7 +235,7 @@ Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble 
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
 ils ne représentent pas un compteur global du runtime. Le handle `cap_acquire("egraph:snapshot")` est vérifié par `checkCap`, mais l'acquisition self-service et le scope `any` empêchent d'en faire une frontière de sécurité.
 
-![Vue Observatory du graphe E-Graph et des statistiques runtime](../src/images/27-hab-observatory.svg)
+![Vue Observatory du graphe E-Graph et des statistiques runtime](images/27-hab-observatory.svg)
 
 Le debugger historique simulait des pas d'exécution. Cette simulation
 a été retirée. Le panneau est désormais une console de logs ; il ne
