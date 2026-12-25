@@ -51,50 +51,60 @@ pub const Term = struct {
     payload2: u64,
 };
 
-/// Pool-based term storage (arena-style, no individual frees)
-/// Signature globale : noms des axiomes/définitions autorisés et leurs types
-pub const AxiomEntry = struct {
+/// Pool internals are intentionally opaque to callers. Untrusted callers
+/// may construct terms through the checked builders, but cannot inject axioms
+/// or alter reduction rules by mutating public slices/maps.
+const AxiomEntry = struct {
     symbol_id: u32,
     type_idx: u32,
 };
 
-pub const DeltaScheme = enum {
-    peano_add, // add(zero, n) → n ; add(succ(k), n) → succ(add(k, n))
-    peano_mul, // mul(zero, n) → zero ; mul(succ(k), n) → add(n, mul(k, n))
-    // d'autres viendront : mul, sub, div...
+const DeltaScheme = enum {
+    peano_add,
+    peano_mul,
+};
+
+const TermPoolState = struct {
+    terms: std.ArrayListUnmanaged(Term),
+    axioms: std.ArrayListUnmanaged(AxiomEntry),
+    delta_schemes: std.AutoHashMapUnmanaged(u32, DeltaScheme),
+    symbols: std.ArrayListUnmanaged([]const u8),
+    allocator: Allocator,
 };
 
 pub const TermPool = struct {
-    terms: std.ArrayListUnmanaged(Term),
-    axioms: std.ArrayListUnmanaged(AxiomEntry),
-    delta_schemes: std.AutoHashMapUnmanaged(u32, DeltaScheme), // interned symbol id → scheme
-    symbols: std.ArrayListUnmanaged([]const u8),
-    allocator: Allocator,
+    state: TermPoolState,
 
     pub fn init(allocator: Allocator) TermPool {
-        return .{ .terms = .{}, .axioms = .{}, .delta_schemes = .{}, .symbols = .{}, .allocator = allocator };
+        return .{ .state = .{
+            .terms = .{},
+            .axioms = .{},
+            .delta_schemes = .{},
+            .symbols = .{},
+            .allocator = allocator,
+        } };
     }
 
     pub fn deinit(self: *TermPool) void {
-        self.terms.deinit(self.allocator);
-        self.axioms.deinit(self.allocator);
-        self.delta_schemes.deinit(self.allocator);
-        for (self.symbols.items) |name| self.allocator.free(name);
-        self.symbols.deinit(self.allocator);
+        self.state.terms.deinit(self.state.allocator);
+        self.state.axioms.deinit(self.state.allocator);
+        self.state.delta_schemes.deinit(self.state.allocator);
+        for (self.state.symbols.items) |name| self.state.allocator.free(name);
+        self.state.symbols.deinit(self.state.allocator);
     }
 
     /// Intern a symbol by exact byte equality. References never use hashes
     /// as logical identities, so a hash collision cannot alias two axioms.
     fn internSymbol(self: *TermPool, name: []const u8) !u32 {
         if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return error.InvalidSymbolName;
-        for (self.symbols.items, 0..) |existing, i| {
+        for (self.state.symbols.items, 0..) |existing, i| {
             if (std.mem.eql(u8, existing, name)) return @intCast(i);
         }
-        if (self.symbols.items.len >= MAX_TERM_COUNT) return error.SymbolTableLimitExceeded;
-        const owned = try self.allocator.dupe(u8, name);
-        errdefer self.allocator.free(owned);
-        const id: u32 = @intCast(self.symbols.items.len);
-        try self.symbols.append(self.allocator, owned);
+        if (self.state.symbols.items.len >= MAX_TERM_COUNT) return error.SymbolTableLimitExceeded;
+        const owned = try self.state.allocator.dupe(u8, name);
+        errdefer self.state.allocator.free(owned);
+        const id: u32 = @intCast(self.state.symbols.items.len);
+        try self.state.symbols.append(self.state.allocator, owned);
         return id;
     }
 
@@ -106,52 +116,52 @@ pub const TermPool = struct {
             .peano_mul => std.mem.eql(u8, name, "mul"),
         };
         if (!allowed) return error.InvalidDeltaBinding;
-        try self.delta_schemes.put(self.allocator, symbol_id, scheme);
+        try self.state.delta_schemes.put(self.state.allocator, symbol_id, scheme);
     }
 
     /// Declare an axiom under an exact interned name. Conflicting redeclarations
     /// are rejected rather than silently shadowing the previous type.
     fn declareAxiom(self: *TermPool, name: []const u8, type_idx: u32) !u32 {
-        if (type_idx >= self.terms.items.len) return error.InvalidAxiomType;
+        if (type_idx >= self.state.terms.items.len) return error.InvalidAxiomType;
         if (!try validatePool(self, type_idx, type_idx)) return error.InvalidAxiomType;
-        var ctx = Context.init(self.allocator);
+        var ctx = Context.init(self.state.allocator);
         defer ctx.deinit();
         checkIsType(self, &ctx, type_idx) catch return error.InvalidAxiomType;
 
         const symbol_id = try self.internSymbol(name);
-        for (self.axioms.items) |axiom| {
+        for (self.state.axioms.items) |axiom| {
             if (axiom.symbol_id == symbol_id) {
                 if (axiom.type_idx == type_idx) return symbol_id;
                 return error.DuplicateAxiom;
             }
         }
-        try self.axioms.append(self.allocator, .{ .symbol_id = symbol_id, .type_idx = type_idx });
+        try self.state.axioms.append(self.state.allocator, .{ .symbol_id = symbol_id, .type_idx = type_idx });
         return symbol_id;
     }
 
     /// Resolve an axiom by its collision-free interned symbol identity.
     fn lookupAxiom(self: *const TermPool, symbol_id: u32) ?u32 {
-        for (self.axioms.items) |axiom| {
+        for (self.state.axioms.items) |axiom| {
             if (axiom.symbol_id == symbol_id) return axiom.type_idx;
         }
         return null;
     }
 
     fn alloc(self: *TermPool, tag: TermTag, payload: u64, payload2: u64) !u32 {
-        if (self.terms.items.len >= MAX_TERM_COUNT) {
+        if (self.state.terms.items.len >= MAX_TERM_COUNT) {
             return error.TermPoolLimitExceeded;
         }
-        const idx = @as(u32, @intCast(self.terms.items.len));
-        try self.terms.append(self.allocator, .{ .tag = tag, .payload = payload, .payload2 = payload2 });
+        const idx = @as(u32, @intCast(self.state.terms.items.len));
+        try self.state.terms.append(self.state.allocator, .{ .tag = tag, .payload = payload, .payload2 = payload2 });
         return idx;
     }
 
     fn get(self: *const TermPool, idx: u32) Term {
-        return self.terms.items[idx];
+        return self.state.terms.items[idx];
     }
 
     pub fn len(self: *const TermPool) u32 {
-        return @as(u32, @intCast(self.terms.items.len));
+        return @as(u32, @intCast(self.state.terms.items.len));
     }
 
     // ── Constructors ──
@@ -236,11 +246,11 @@ pub const Context = struct {
     }
 
     pub fn deinit(self: *Context) void {
-        self.entries.deinit(self.allocator); // Nécessite de passer self.allocator
+        self.entries.deinit(self.state.allocator); // Nécessite de passer self.state.allocator
     }
 
     pub fn push(self: *Context, name_hash: u64, type_idx: u32) !void {
-        try self.entries.append(self.allocator, .{ .name_hash = name_hash, .type_idx = type_idx });
+        try self.entries.append(self.state.allocator, .{ .name_hash = name_hash, .type_idx = type_idx });
     }
 
     pub fn pop(self: *Context) void {
@@ -307,7 +317,7 @@ fn evalAtDepth(pool: *TermPool, term_idx: u32, depth: u16) !u32 {
                 const inner_func = pool.get(@as(u32, @intCast(func.payload)));
                 const first_arg = @as(u32, @intCast(func.payload2));
                 if (inner_func.tag == .ref and inner_func.payload <= std.math.maxInt(u32)) {
-                    if (pool.delta_schemes.get(@intCast(inner_func.payload))) |scheme| {
+                    if (pool.state.delta_schemes.get(@intCast(inner_func.payload))) |scheme| {
                         switch (scheme) {
                             .peano_add => {
                                 const first_arg_nf = try evalAtDepth(pool, first_arg, depth + 1);
@@ -1390,12 +1400,12 @@ pub fn mkMulSuccRightProof(pool: *TermPool, n: u32, m_arg: u32) !u32 {
 /// depth check without recursive traversal. The bound also protects the
 /// recursive evaluator/type checker from adversarially deep terms.
 fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) KernelError!bool {
-    const terms = pool.terms.items;
+    const terms = pool.state.terms.items;
     if (terms.len == 0 or terms.len > MAX_TERM_COUNT) return false;
     if (proof_term >= terms.len or theorem_type >= terms.len) return false;
 
-    const depths = pool.allocator.alloc(u16, terms.len) catch return KernelError.OutOfMemory;
-    defer pool.allocator.free(depths);
+    const depths = pool.state.allocator.alloc(u16, terms.len) catch return KernelError.OutOfMemory;
+    defer pool.state.allocator.free(depths);
 
     for (terms, 0..) |term, i| {
         const index: u32 = @intCast(i);
@@ -1428,7 +1438,7 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
             },
             .ref => {
                 if (term.payload > std.math.maxInt(u32)) return false;
-                if (term.payload >= pool.symbols.items.len) return false;
+                if (term.payload >= pool.state.symbols.items.len) return false;
             },
             .nat_zero => {},
         }
@@ -1438,27 +1448,27 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
         depths[i] = depth;
     }
 
-    for (pool.symbols.items, 0..) |name, i| {
+    for (pool.state.symbols.items, 0..) |name, i| {
         if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return false;
-        for (pool.symbols.items[i + 1 ..]) |later| {
+        for (pool.state.symbols.items[i + 1 ..]) |later| {
             if (std.mem.eql(u8, name, later)) return false;
         }
     }
 
-    for (pool.axioms.items, 0..) |axiom, i| {
+    for (pool.state.axioms.items, 0..) |axiom, i| {
         if (axiom.type_idx >= terms.len) return false;
-        if (axiom.symbol_id >= pool.symbols.items.len) return false;
-        for (pool.axioms.items[i + 1 ..]) |later| {
+        if (axiom.symbol_id >= pool.state.symbols.items.len) return false;
+        for (pool.state.axioms.items[i + 1 ..]) |later| {
             if (axiom.symbol_id == later.symbol_id) return false;
         }
     }
 
-    var delta_it = pool.delta_schemes.iterator();
+    var delta_it = pool.state.delta_schemes.iterator();
     while (delta_it.next()) |entry| {
         const symbol_id = entry.key_ptr.*;
-        if (symbol_id >= pool.symbols.items.len) return false;
+        if (symbol_id >= pool.state.symbols.items.len) return false;
         if (pool.lookupAxiom(symbol_id) == null) return false;
-        const name = pool.symbols.items[symbol_id];
+        const name = pool.state.symbols.items[symbol_id];
         const binding_ok = switch (entry.value_ptr.*) {
             .peano_add => std.mem.eql(u8, name, "add"),
             .peano_mul => std.mem.eql(u8, name, "mul"),
@@ -1472,9 +1482,9 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
 /// The complete term pool is validated before any unchecked internal access.
 pub fn verify(pool: *TermPool, proof_term: u32, theorem_type: u32) KernelError!bool {
     if (!try validatePool(pool, proof_term, theorem_type)) return false;
-    var ctx = Context.init(pool.allocator);
+    var ctx = Context.init(pool.state.allocator);
     defer ctx.deinit();
-    for (pool.axioms.items) |axiom| {
+    for (pool.state.axioms.items) |axiom| {
         checkIsType(pool, &ctx, axiom.type_idx) catch return false;
     }
     check(pool, &ctx, proof_term, theorem_type) catch return false;
@@ -1490,7 +1500,7 @@ test "kernel sanity" {
     const type0 = try pool.mkType(0);
     const pi_id = try pool.mkPi(type0, type0);
     const inferred = try infer(&pool, &ctx, pi_id);
-    const node = pool.terms.items[inferred];
+    const node = pool.state.terms.items[inferred];
     try std.testing.expectEqual(@as(u64, 1), node.payload);
 }
 
@@ -1508,7 +1518,7 @@ test "Pi rule: Type(i) x Type(j) : Type(max(i,j)+1)" {
     {
         const pi = try pool.mkPi(t0, t0);
         const inferred = try infer(&pool, &ctx, pi);
-        const node = pool.terms.items[inferred];
+        const node = pool.state.terms.items[inferred];
         try std.testing.expectEqual(TermTag.type_, node.tag);
         try std.testing.expectEqual(@as(u64, 1), node.payload);
     }
@@ -1517,7 +1527,7 @@ test "Pi rule: Type(i) x Type(j) : Type(max(i,j)+1)" {
     {
         const pi = try pool.mkPi(t3, t7);
         const inferred = try infer(&pool, &ctx, pi);
-        const node = pool.terms.items[inferred];
+        const node = pool.state.terms.items[inferred];
         try std.testing.expectEqual(TermTag.type_, node.tag);
         try std.testing.expectEqual(@as(u64, 8), node.payload);
     }
@@ -1565,7 +1575,7 @@ test "lam: λx:Type(0). x : Π(x:Type(0)). Type(0)" {
     const v0 = try pool.mkVar(0);
     const lam = try pool.mkLam(t0, v0);
     const inferred = try infer(&pool, &ctx, lam);
-    const node = pool.terms.items[inferred];
+    const node = pool.state.terms.items[inferred];
     try std.testing.expectEqual(TermTag.pi, node.tag);
 }
 
@@ -1578,7 +1588,7 @@ test "impredicativity closed: Π(Type(0), Type(0)) is not Type(0)" {
     const t0 = try pool.mkType(0);
     const pi = try pool.mkPi(t0, t0);
     const inferred = try infer(&pool, &ctx, pi);
-    const node = pool.terms.items[inferred];
+    const node = pool.state.terms.items[inferred];
     try std.testing.expect(node.tag == .type_);
     try std.testing.expect(node.payload != 0); // doit être > 0
 }
@@ -1592,7 +1602,7 @@ test "Eq : Type(0)" {
     const t0 = try pool.mkType(0);
     const eq = try pool.mkEq(t0, t0);
     const inferred = try infer(&pool, &ctx, eq);
-    const node = pool.terms.items[inferred];
+    const node = pool.state.terms.items[inferred];
     try std.testing.expectEqual(TermTag.type_, node.tag);
     // Eq(Type(0), Type(0)) lives in Type(1), not Type(0).
     try std.testing.expectEqual(@as(u64, 1), node.payload);
@@ -2308,6 +2318,6 @@ test "verify rejects duplicate symbol identities injected into the pool" {
     const equality = try pool.mkEq(zero, zero);
     const proof = try pool.mkRefl(zero);
     const duplicate = try std.testing.allocator.dupe(u8, "Nat");
-    try pool.symbols.append(pool.allocator, duplicate);
+    try pool.state.symbols.append(pool.state.allocator, duplicate);
     try std.testing.expect(!(try verify(&pool, proof, equality)));
 }
