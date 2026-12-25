@@ -36,7 +36,7 @@ Invariants :
 
 État au 25 décembre 2026 :
 
-- WASM : implémentation existante renforcée dans la PR dédiée à la centralisation et aux contrôles de débordement.
+- WASM : implémentation existante renforcée dans [PR #46](https://github.com/aziz-abouchi/heaven/pull/46), centralisation et contrôles de débordement.
 - QBE : implémentation proposée dans [PR #45](https://github.com/aziz-abouchi/heaven/pull/45), validation CI requise.
 - Interpréteur : `DataStack` et intégration dans [PR #44](https://github.com/aziz-abouchi/heaven/pull/44), validation CI requise.
 
