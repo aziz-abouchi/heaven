@@ -364,9 +364,10 @@ fn hashByte(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: u8) void {
     high.update(&bytes);
 }
 
-fn hashU64(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: u64) void {
+fn hashU64(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: anytype) void {
+    const encoded: u64 = @intCast(value);
     var bytes: [8]u8 = undefined;
-    for (0..8) |index| bytes[index] = @truncate(value >> @as(u6, @intCast(index * 8)));
+    for (0..8) |index| bytes[index] = @truncate(encoded >> @as(u6, @intCast(index * 8)));
     low.update(&bytes);
     high.update(&bytes);
 }
