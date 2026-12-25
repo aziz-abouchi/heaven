@@ -50,6 +50,8 @@ for proof_status in expected:
 
 if "statusFromSession" not in status or "proof_status.statusFromSession" not in session:
     errors.append("session loading must downgrade positive statuses without a persisted certificate")
+if "fn resetAttemptStatus(thm: *Theorem) void" not in proof_core or proof_core.count("resetAttemptStatus(thm);") < 3:
+    errors.append("new proof attempts must clear stale positive statuses")
 if "canonical equivalence via" not in commands or "proved (" in commands:
     errors.append("CLI proof output must not call canonical equality a proof")
 if 'kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]")' not in mcp_server:
@@ -67,6 +69,8 @@ if wasm_proof_start < 0 or wasm_proof_end < 0 or "proved" in wasm_proof:
     errors.append("WASM finite checks must not be labelled proved")
 if "11 finite samples passed; this is not a proof" not in wasm_proof:
     errors.append("WASM induction mode must disclose its finite sample limit")
+if "proof_list[idx].status = .proposed;" not in wasm_proof:
+    errors.append("WASM proof attempts must clear stale status before checking")
 if "session cannot restore kernel_certified without a certificate" not in session:
     errors.append("session must test forged kernel_certified metadata")
 
