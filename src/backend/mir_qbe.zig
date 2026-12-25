@@ -189,11 +189,8 @@ pub fn emitQbeLoop(
         \\    ret %ptr
         \\@oom
     );
-    if (no_libc) {
-        try w.writeAll("    hlt\n");
-    } else {
-        try w.writeAll("    call $abort()\n    ret 0\n");
-    }
+    // QBE hlt is a backend-defined termination trap, avoiding a libc dependency.
+    try w.writeAll("    hlt\n");
     try w.writeAll("}\n\n");
     // 2026-10-30 : data segments pour les strings litterales
     for (root.str_pool.items, 0..) |bytes, i| {
