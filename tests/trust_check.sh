@@ -154,6 +154,8 @@ if "validatePool(self, type_idx, type_idx)" not in peano or "checkIsType(self, &
     errors.append("axiom declarations must reject ill-formed type terms")
 if "const TermPoolState = struct" not in peano or "pub const AxiomEntry" in peano or "pub const DeltaScheme" in peano:
     errors.append("kernel signature and reduction state must remain opaque to callers")
+if "opaque_state: *anyopaque" not in peano or "pub fn init(allocator: Allocator) !TermPool" not in peano:
+    errors.append("TermPool must expose only an opaque, fallibly allocated state")
 if "for (pool.state.axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
     errors.append("verify must revalidate the declared axiom signature")
 if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
