@@ -1,13 +1,26 @@
 # MIR typé — donner un type aux valeurs pour que l'égalité, `cstr` et les génériques soient corrects
 
-**Date** : 2026-12-22
-**Statut** : **décision d'architecture retenue ; implémentation à réaliser.** Le MIR ne doit plus utiliser i64 comme représentation universelle. La conception s'inspire notamment de Lys (lys-lang/lys) pour la séparation entre type logique et représentation native, sans reprendre son couplage direct au backend WebAssembly.
+**Date** : 2026-12-25
+**Statut** : **décision retenue ; M0a livré dans le Core, M0b→M5 à réaliser.** Le MIR ne doit plus utiliser i64 comme représentation universelle. La conception s'inspire notamment de Lys (lys-lang/lys) pour la séparation entre type logique et représentation native, sans reprendre son couplage direct au backend WebAssembly.
 **But** : supprimer la cause commune des problèmes de correction du MIR (valeurs `i64` sans
 nature) sans refonte, par étapes dont chacune est mesurable.
 **Liens** : `_representation_model.md` (audit A0, F7, D1/D2), `_mir_rejections.md`,
 `_memory_layout.md`, `_differential_fuzzing.md`, `_resources_analysis.md`.
 
 Chaque affirmation porte un statut : **lu** (dans le code), **mesuré**, **calculé**, **non mesuré**.
+
+## Progression M0 — état vérifié (2026-12-25)
+
+| Sous-jalon | État | Garantie |
+|---|---|---|
+| M0a — HIR → Core Store | fusionné (PR #48) | signatures, types/quantités de paramètres et retours conservés ; TypeChecker exploite les signatures complètement typées pour vérifier les arguments |
+| M0b — Core → MIR | à faire | le MIR ne transporte pas encore la table de signatures |
+| M0c — vérification d'usage QTT | à faire | quantités 0/1/ω stockées mais non enforcees |
+| M0d — corps et retours | à faire | conformité générale des corps/retours non garantie |
+| M1 — table des types MIR | à faire | aucun type logique par registre |
+| M2 — vérificateur MIR typé | à faire | validation structurelle actuelle seulement, pas de typage SSA |
+
+
 
 ## Décision d'architecture : MIR typé, non centré sur i64
 
@@ -55,21 +68,7 @@ Aucun changement de layout global ni compactage des objets n'est implicite dans 
 | `isStaticString` | `compile.zig:2036` | « cette expression est une chaîne » : littéral, `string_concat`, `int_to_string`, `string_of_bytes`, `string_substring` | lu |
 | Politique stricte de `=` | `compile.zig:1326` | refus si aucun opérande n'est un scalaire connu ni une chaîne ; échappatoire `HEAVEN_EQ_AS_INT=1` ; magiques `int_eq`, `str_eq` | lu |
 | Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, **non lu** par le MIR | lu (`engine_expr.zig:168-176`) |
-| Types/quantités des paramètres | HIR `FunctionParam.ty/quantity` → `Store.FunctionSignature` | conservés dans le Core ; le TypeChecker exploite les signatures complètement typées ; quantité stockée mais non vérifiée | implémenté dans cette tranche M0a |
-
-### M0a — signatures de fonctions conservées dans le Core
-
-Le HIR ne jette plus les annotations de fonction au passage vers le Core :
-`Store.FunctionSignature` conserve le symbole de fonction, les symboles
-des paramètres, leur quantité éventuelle, leurs types et le type de retour.
-Le `TypeChecker` reconstruit un Π pour les signatures entièrement typées ;
-un appel avec un argument incompatible est rejeté.
-
-Ce jalon ne prétend pas avoir achevé M0 : la signature n'est pas encore
-transmise au MIR, les quantités ne sont pas encore vérifiées par analyse
-d'usage et l'érasure n'est pas générée. Les signatures partiellement typées
-restent de type inconnu pour éviter une inférence trompeuse. Les annotations
-que le chemin de fallback ne peut pas conserver sont rejetées explicitement.
+| Types des paramètres | HIR : `FunctionParam.ty` | parsés, jetés avant le moteur | lu (`_representation_model.md` §2) |
 
 Le MIR sait donc déjà *localement* ce qu'est une valeur dans quatre cas (littéral, opération,
 champ typé, primitive de chaîne). Il l'ignore dès qu'une valeur traverse un appel de fonction

@@ -1,7 +1,7 @@
 # Hab Workbench — architecture et trajectoire d'intégration
 
 **Date** : 2026-12-25  
-**Statut** : décision d'architecture et plan incrémental. Les briques listées ci-dessous existent à des degrés différents ; ce document ne les déclare pas intégrées.
+**Statut** : architecture et état vérifié, avec un premier lot observability partiel. Les interfaces existantes ne sont pas assimilées à une intégration complète.
 
 ## 1. Positionnement
 
@@ -24,7 +24,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - `hab/app.hvn` compose les composants enfants et leurs ticks.
 - `hab/apps/ide_trees.hvn` construit les pages IDE, REPL, Dashboard et Docs.
 - Ces pages délèguent encore l'éditeur et le dashboard à des iframes HTML.
-- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab.
+- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et parcourt maintenant récursivement les arbres Hab du sous-ensemble supporté. Il crée les éléments via `document.createElement`, insère les feuilles avec des nœuds texte et refuse les tags hors allowlist. Les attributs, propriétés et événements déclaratifs ne sont pas encore modélisés ; le bouton du compteur utilise encore un message `inc` câblé en dur.
 - `src/vessel/public/editor-frame.html` fournit l'éditeur actuel, mais son implémentation est encore principalement DOM/JavaScript.
 
 ### E-Graph
@@ -36,10 +36,28 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 
 ### Processus et nœuds
 
-- `src/vessel/public/process-frame.html` écoute des BroadcastChannels navigateur et affiche des compteurs WASM et des événements de preuve.
-- Ces compteurs ne constituent pas une télémétrie système complète, ni un inventaire autoritaire des acteurs/nœuds.
-- Le profiler processus dans `src/core/profiler.zig` fournit déjà quelques mesures, avec indisponibilité explicite pour les mesures absentes.
+- `@egraph_snapshot` ne renvoie plus de JSON codé en dur : `SimplifyEngine` conserve le dernier snapshot produit par une saturation réelle, activée à la demande par la capability `egraph:snapshot`. Le JSON versionné (`schema_version: 1`) ne contient que les nœuds référencés par les classes. Avant la première saturation, l'API renvoie `status: waiting` ; au-delà de 2 MiB, `status: too_large`. La limite de 2 MiB porte sur chaque snapshot conservé après sérialisation ; le buffer temporaire d'export n'est pas encore borné par un writer streaming. Chaque capture ajoute actuellement un littéral au Store append-only ; les anciens snapshots ne sont pas récupérés. Un stockage de snapshot remplaçable/borné reste nécessaire.
+- Dans le Workbench intégré, `repl-frame.html` arme `egraph:snapshot` à l'abonnement puis `@egraph_arm` avant chaque commande ; `@egraph_snapshot` est en lecture seule ; le REPL diffuse le dernier snapshot du moteur WASM via `BroadcastChannel('heaven-egraph')`; les octets sont lus par les exports WASM `getEGraphSnapshotPtr/Len`, sans passer par le buffer texte de 8 KiB ; `process-frame.html` le consomme. `/api/egraph` reste le fallback pour le moteur natif. Le snapshot décrit une saturation terminée, pas un flux pas-à-pas. Les événements `heaven-swarm` restent des observations locales au navigateur, pas une télémétrie serveur autoritaire.
+- `/hab/ide` compose désormais l'IDE complet (`ide.html`) : éditeur, REPL, Debug et Observatory ; le renderer Hab natif reste en consolidation.
+- `src/vessel/public/dashboard.html` interroge `/telemetry` et affiche les métriques du `expr.Store` réellement sérialisées (`node_count`, `symbol_count`, `approx_bytes`, `hash_map_load`). Cet endpoint historique est non versionné et dépend du `WebBridge` Vessel ; il ne faut pas le confondre avec l'API du serveur HTTP Heaven pur.
+- `src/vessel/public/debugger-frame.html` est désormais une console de journaux réels reçus via `postMessage`/`BroadcastChannel`. Les faux boutons de pas-à-pas ont été retirés : pile d'appels, variables, breakpoints et contrôle de l'évaluateur ne sont pas encore connectés.
+- Le profiler processus dans `src/core/profiler.zig` fournit quelques mesures natives (temps CPU, pic RSS, énergie du domaine matériel si disponible, température sur zone explicitement choisie). Il n'est pas encore exposé comme API de snapshots au Workbench.
 - Le `HostSnapshot` Linux annoncé reste à implémenter. Les métriques hôte, processus, acteur, tâche et nœud doivent garder des périmètres distincts.
+
+### Premier lot Observability — état fonctionnel et limites
+
+Le premier lot corrige la fausse impression de mesure créée par des compteurs initialisés à zéro et par un debugger simulé :
+
+| Surface | Donnée réellement consommée | Niveau |
+|---|---|---|
+| Runtime Observatory | snapshot du REPL WASM via `BroadcastChannel`; GET `/api/egraph` en fallback natif | partiel, capture one-shot ; rétention 2 MiB par snapshot, stockage append-only |
+| Dashboard Vessel | GET `/telemetry` : statistiques du Store Core | partiel, API historique non versionnée |
+| Événements de preuve | BroadcastChannel local `heaven-swarm` | observation navigateur, non autoritaire |
+| Debug console | logs réellement reçus par `postMessage` ou `heaven-debug` | console de logs, pas debugger interactif |
+| Mémoire WASM | taille du buffer accessible depuis le parent, sinon indisponible | partiel |
+| CPU/RSS hôte, allocations, énergie attribuée au processus | aucune API Workbench stable à ce jour | non exposé |
+
+Les champs absents restent affichés comme indisponibles. Le nombre de messages reçu dans un onglet est explicitement local à cet onglet et ne représente pas le total du runtime.
 
 ## 3. Architecture de données
 
@@ -112,30 +130,35 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Critère : chaque entrée du Workbench est étiquetée `implemented`, `partial` ou `planned`, avec un test ou un pointeur de code.
 
 ### H1 — Renderer Hab générique
-- Rendre récursivement les nœuds et feuilles.
-- Échapper les textes et valider les tags/attributs.
-- Tests : arbre profond, liste vide/non vide, texte contenant `<>&`, attributs, nœuds inconnus.
+- [premier incrément] Parcours récursif des nœuds/feuilles dans `hab_runtime.js`, création DOM sans `innerHTML`, texte inséré via `createTextNode`, tags contrôlés par allowlist.
+- [tests Heaven] `tests/hab/render_basic.hvn` couvre maintenant les primitives de parcours des listes d'enfants.
+- Restent à faire : tests navigateur automatisés, arbre profond, texte contenant `<>&`, attributs/propriétés validés, événements déclaratifs et nœuds inconnus.
 - Critère : IDE/REPL/Dashboard peuvent utiliser le renderer Hab sans écrire du HTML brut pour leur structure.
 
 ### H2 — API snapshots stable
+- [partiel] Le Runtime Observatory consomme le snapshot WASM via BroadcastChannel et le fallback natif `/api/egraph`. Le schéma E-Graph possède `schema_version: 1`, mais ne partage pas encore l'enveloppe commune des providers.
+- [partiel] `/telemetry` expose les statistiques du Store via Vessel, mais reste distinct du serveur HTTP Heaven pur.
 - Définir les schémas versionnés pour E-Graph, runtime, host et compiler.
-- Brancher d'abord les snapshots HTTP déjà réalisables.
+- Brancher ensuite les snapshots HTTP déjà réalisables.
 - Tests de sérialisation, version inconnue, champ absent, séquence et reprise.
 - Critère : aucune vue ne dépend d'un layout Zig interne ou d'un BroadcastChannel ad hoc.
 
 ### H3 — E-Graph Studio
-- Relier `@egraph_snapshot` et `egraph_viz.zig` à un modèle de graphe versionné.
+- [première intégration] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet au panneau qui affiche les cardinalités.
+- Ajouter le renderer interactif du graphe, la sélection de classes, la provenance des règles/preuves, les révisions et les différences temporelles.
 - Visualiser classes, nœuds, unions, règles et évolution de saturation.
 - Sélection d'une classe → inspection des expressions et provenance.
 - Critère : le graphe affiché correspond à une révision réelle, avec gestion des snapshots obsolètes.
 
 ### H4 — Runtime Observatory
+- [partiel] Les cardinalités E-Graph sont affichées depuis une API réelle ; les événements de preuve sont locaux au navigateur.
 - Ajouter le `HostSnapshot` Linux, puis les snapshots processus et acteurs.
 - Distinguer host/process/actor/task/node dans le modèle.
 - Visualiser les nœuds, processus, mailboxes, tâches, ressources et événements de supervision.
 - Critère : chaque nombre affiche unité, portée, source et disponibilité ; aucun compteur simulé n'est affiché comme mesure réelle.
 
 ### H5 — IDE intégré
+- [partiel] L'IDE actuel compose des iframes editor/REPL/debug/process. La console de logs est réelle mais le debugger interactif n'est pas connecté.
 - Remplacer progressivement les iframes et ponts ad hoc par une application Hab composable.
 - Relier fichiers/projets, LSP, diagnostics, tests, exécution, preuves et debugger via API versionnées.
 - Critère : un cycle edit → check → run/test → diagnostics est piloté par Hab et testé de bout en bout.

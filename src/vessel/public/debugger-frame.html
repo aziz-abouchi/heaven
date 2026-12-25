@@ -2,132 +2,91 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>Heaven Debugger</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heaven Debug Console</title>
   <link rel="stylesheet" href="common.css">
   <style>
-    body {
-      background: #0a0a0a; color: #e0e0e0;
-      font-family: 'JetBrains Mono', monospace; margin: 0;
-      display: flex; flex-direction: column; height: 100vh;
-    }
-    .panel-header {
-      background: #111; color: #00ff41; padding: 6px 12px;
-      font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
-      display: flex; justify-content: space-between; border-bottom: 1px solid #222;
-    }
-    .panel-body { flex: 1; overflow: auto; padding: 10px; font-size: 13px; }
-    button {
-      background: #1a3a1a; color: #00ff41; border: 1px solid #00ff41;
-      padding: 4px 12px; font-family: inherit; font-size: 11px;
-      cursor: pointer; border-radius: 3px; margin-right: 6px;
-    }
-    button:hover { background: #00ff41; color: #000; }
-    .trace-line { font-family: monospace; white-space: pre-wrap; margin: 2px 0; }
-    .trace-step { color: #00ff41; }
-    .trace-info { color: #888; }
-    .trace-error { color: #ff4444; }
-    .trace-warn  { color: #ffae00; }
-    #debug-vars { color: #ffae00; }
-    #debug-trace { max-height: 300px; overflow-y: auto; background: #111; padding: 6px; border-radius: 4px; }
+    body { background:#0a0a0a; color:#e0e0e0; font-family:'JetBrains Mono',monospace; margin:0; display:flex; flex-direction:column; height:100vh; }
+    .panel-header { background:#111; color:#00ff41; padding:8px 12px; font-size:11px; text-transform:uppercase; letter-spacing:1px; display:flex; justify-content:space-between; border-bottom:1px solid #222; }
+    .panel-body { flex:1; overflow:auto; padding:10px; font-size:13px; }
+    .notice { color:#ffae00; background:#17130a; border:1px solid #453816; border-radius:3px; padding:8px; line-height:1.5; margin-bottom:10px; }
+    button { background:#222; color:#ddd; border:1px solid #555; padding:4px 12px; font-family:inherit; font-size:11px; cursor:pointer; border-radius:3px; }
+    button:hover { background:#333; }
+    .trace-line { font-family:monospace; white-space:pre-wrap; overflow-wrap:anywhere; margin:3px 0; padding:3px 5px; border-left:2px solid #555; }
+    .trace-info { color:#aaa; border-left-color:#777; }
+    .trace-error { color:#ff7777; border-left-color:#ff4444; }
+    .trace-warn { color:#ffce70; border-left-color:#ffae00; }
+    .trace-log { color:#b8e6b8; border-left-color:#00aa44; }
+    #debug-trace { min-height:120px; max-height:calc(100vh - 190px); overflow-y:auto; background:#111; padding:7px; border-radius:4px; }
   </style>
 </head>
 <body>
   <div class="panel-header">
-    <span>🐞 Debugger</span>
-    <span id="debug-status">paused</span>
+    <span>Debug Console · logs réels</span>
+    <span id="debug-status">en attente</span>
   </div>
   <div class="panel-body">
-    <div style="margin-bottom:8px;">
-      <strong>Call stack</strong><br>
-      <span id="debug-callstack">—</span>
+    <div class="notice">
+      Ce panneau reçoit les journaux envoyés par le runtime navigateur.
+      Il ne pilote pas encore l'évaluateur : pas de pas-à-pas, de points
+      d'arrêt, de pile d'appels ni d'inspection des variables.
     </div>
-    <div style="margin-bottom:8px;">
-      <strong>Variables</strong><br>
-      <span id="debug-vars">—</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span id="debug-count">0 événement reçu dans cet onglet</span>
+      <button id="clear-log" type="button">Effacer le journal</button>
     </div>
-    <div style="margin-bottom:8px;">
-      <button onclick="step()">Step Into</button>
-      <button onclick="continueExec()">Continue</button>
-      <button onclick="resetDebugger()">Reset</button>
-    </div>
-    <div id="debug-trace"></div>
+    <div id="debug-trace" role="log" aria-live="polite"></div>
   </div>
   <script>
-    let stepCount = 0;
     const trace = document.getElementById('debug-trace');
-    const callstack = document.getElementById('debug-callstack');
-    const vars = document.getElementById('debug-vars');
     const status = document.getElementById('debug-status');
+    const countLabel = document.getElementById('debug-count');
+    let eventCount = 0;
 
-    // Fonction pour ajouter une ligne de log
-    function addTrace(text, cls = 'trace-step') {
-      const div = document.createElement('div');
-      div.className = 'trace-line ' + cls;
-      div.textContent = text;
-      trace.appendChild(div);
+    function addTrace(text, level = 'log') {
+      const row = document.createElement('div');
+      const allowed = ['info', 'error', 'warn', 'log'];
+      const safeLevel = allowed.includes(level) ? level : 'info';
+      row.className = 'trace-line trace-' + safeLevel;
+      const timestamp = new Date().toLocaleTimeString();
+      row.textContent = '[' + timestamp + '] ' + String(text);
+      trace.appendChild(row);
       trace.scrollTop = trace.scrollHeight;
+      eventCount += 1;
+      countLabel.textContent = eventCount + ' événement(s) reçu(s) dans cet onglet';
+      status.textContent = 'flux actif';
     }
 
-    // Boutons mock (le debug interactif n'est pas encore implémenté)
-    function step() {
-      stepCount++;
-      status.textContent = 'stepping';
-      callstack.textContent = 'mock::eval(5) → mock::eval(4)';
-      vars.textContent = `n = ${5 - stepCount}`;
-      addTrace(`[step ${stepCount}] eval(${5 - stepCount + 1})`, 'trace-step');
+    function classify(text) {
+      if (text.includes('[ERROR]') || /\berror\b/i.test(text)) return 'error';
+      if (text.includes('[WARN]') || /\bwarn\b/i.test(text)) return 'warn';
+      return 'log';
     }
 
-    function continueExec() {
-      status.textContent = 'running';
-      callstack.textContent = '—';
-      vars.textContent = '—';
-      stepCount = 0;
-      addTrace('▶ Continue execution...', 'trace-info');
-      setTimeout(() => { status.textContent = 'paused'; }, 500);
-    }
-
-    function resetDebugger() {
-      stepCount = 0;
-      status.textContent = 'paused';
-      callstack.textContent = '—';
-      vars.textContent = '—';
-      trace.innerHTML = '';
-      addTrace('♻ Debugger reset', 'trace-info');
-    }
-
-    // ═══════════════════════════════════════
-    // RÉCEPTION DES LOGS DU WASM
-    // ═══════════════════════════════════════
-    // Les logs sont envoyés par le REPL via postMessage (type: 'log')
-    window.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'log') {
-        const text = e.data.text || '';
-        let level = 'info';
-        if (text.includes('[ERROR]') || text.includes('error')) {
-          level = 'error';
-        } else if (text.includes('[WARN]') || text.includes('warn')) {
-          level = 'warn';
-        }
-        const cls = 'trace-' + level;
-        addTrace(text, cls);
-      }
+    window.addEventListener('message', (event) => {
+      if (!event.data || event.data.type !== 'log') return;
+      addTrace(event.data.text || '', classify(String(event.data.text || '')));
     });
 
-    // Écouter aussi le BroadcastChannel pour les logs provenant d'autres onglets (optionnel)
     try {
-      const debugChannel = new BroadcastChannel('heaven-debug');
-      debugChannel.onmessage = (event) => {
-        if (event.data && event.data.text) {
-          const cls = 'trace-' + (event.data.level || 'info');
-          addTrace(event.data.text, cls);
-        }
+      const channel = new BroadcastChannel('heaven-debug');
+      channel.onmessage = (event) => {
+        const data = event.data;
+        if (!data || typeof data.text !== 'string') return;
+        addTrace(data.text, data.level || classify(data.text));
       };
-    } catch(e) {
-      // BroadcastChannel non supporté
+    } catch (_) {
+      status.textContent = 'BroadcastChannel indisponible';
     }
 
-    // Message initial
-    addTrace('🐞 Debugger connecté aux logs WASM', 'trace-info');
+    document.getElementById('clear-log').addEventListener('click', () => {
+      trace.replaceChildren();
+      eventCount = 0;
+      countLabel.textContent = '0 événement reçu dans cet onglet';
+      status.textContent = 'journal effacé';
+    });
+
+    addTrace('Console prête. En attente de journaux du runtime.', 'info');
   </script>
 </body>
 </html>

@@ -14,19 +14,22 @@ serveur statique en Heaven pur. Ce qui manque, c'est le **côté
 navigateur** : un composant qui prend un modèle, le rend, et le met
 à jour.
 
-Hab est ce framework. Il tient en **5 modules** (`lib/hab/*.hvn`) et
-**9 tests** dans `tests/hab/` :
+Hab possède des composants Heaven dans `hab/` (`component.hvn`,
+`app.hvn`, `component_actor.hvn`, `supervisor.hvn`), un renderer
+catamorphique dans `hab/render/html.hvn`, un routeur dans
+`hab/web/router.hvn`, et des applications dans `hab/apps/`.
+Les tests de logique sont regroupés sous `hab/tests/` et dans les
+suites du dépôt. Les anciens chemins `lib/hab/` et `tests/hab/`
+mentionnés dans certaines notes sont des chemins historiques, pas
+la topologie actuelle.
 
-| Module | Rôle | Tests |
-|---|---|---|
-| `app` | cycle MVU, composition d'enfants | 3 (`app_2children`, `app_3children`, `app_tick_list`) |
-| `render` | HTML par catamorphisme | 3 (`render_basic`, `render_quickcheck`, `render_smocker`) |
-| `router` | dispatch par route, optiques | 3 (`router_basic`, `router_quickcheck`, `router_smocker`) |
-
-**Ce qui est testé** : les trois. **Ce qui n'est pas testé** : le
-runtime navigateur (chapitre 27 §4, à vérifier dans le repo). Le
-serveur HTTP ch. 24 sert des fichiers statiques ; Hab est censé
-servir du **dynamique** — mais c'est la cible, pas l'état.
+**La distinction décisive** : les composants MVU et les fonctions de
+rendu sont du Heaven pur, mais le runtime navigateur reste partiel.
+`hab/runtime/hab_runtime.js` initialise WASM et rend désormais récursivement
+le sous-ensemble de nœuds/feuilles pris en charge, en créant des éléments DOM et des nœuds texte sans `innerHTML`. L'allowlist de tags limite les sorties possibles. Les attributs, propriétés et événements déclaratifs restent absents ; le bouton du compteur mappe encore son clic vers `inc`. L'IDE actuel
+assemble encore des iframes HTML/JavaScript. Le serveur HTTP Heaven
+sert des assets et expose notamment `/api/egraph`, mais l'ensemble
+n'est pas encore un Workbench entièrement natif Hab.
 
 > **Capot d'entrée.** Ce chapitre décrit Hab **tel qu'il est testé**,
 > pas tel qu'il est rêvé. Quand un bout est cible (runtime navigateur,
@@ -212,6 +215,42 @@ pose dans le DOM. Ce pont est en JavaScript, hors du périmètre
 Heaven, et donc hors du périmètre des tests. Si vous cherchez à
 debugger un composant Hab qui « ne s'affiche pas », vérifiez d'abord
 le pont JS, pas `update`.
+
+## 7. Le Workbench : IDE, observabilité et débogage
+
+La cible produit est un environnement unique dans lequel on peut
+éditer, compiler, exécuter, tester, inspecter et mesurer Heaven.
+Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
+
+| Surface | Ce qui fonctionne réellement | Ce qui manque |
+|---|---|---|
+| IDE | `/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug et Observatory | intégration LSP complète, diagnostics structurés, cycle projet unifié et composition native sans iframes |
+| E-Graph | snapshot réel de la dernière saturation CAS du moteur WASM, transmis par `BroadcastChannel('heaven-egraph')` ; `/api/egraph` reste le fallback natif | exploration interactive Hab, sélection, provenance détaillée et flux pas-à-pas |
+| Runtime Observatory | cardinalités du snapshot E-Graph ; événements locaux reçus dans l'onglet | snapshots versionnés des acteurs, tâches, processus et nœuds |
+| Dashboard Store | endpoint historique Vessel `/telemetry` : nœuds, symboles, estimation de taille | schéma versionné et exposition depuis le serveur HTTP Heaven pur |
+| Debug console | journaux réellement transmis par le runtime navigateur | pas-à-pas, breakpoints, pile d'appels et inspection des variables |
+| Profilage | `src/core/profiler.zig` mesure partiellement le processus natif | API Hab, séries temporelles, HostSnapshot et attribution fine |
+
+Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capture one-shot à l'abonnement puis appelle `@egraph_arm` avant chaque commande ; il diffuse le dernier snapshot de saturation terminée via BroadcastChannel, en lisant directement le pointeur et la longueur du snapshot dans la mémoire WASM plutôt que le buffer de sortie texte de 8 KiB. Le panneau Observatory affiche les cardinalités présentes dans ce snapshot et laisse les mesures
+CPU/RSS indisponibles lorsqu'aucune API ne les fournit. Les événements
+`heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
+ils ne représentent pas un compteur global du runtime.
+
+Le debugger historique simulait des pas d'exécution. Cette simulation
+a été retirée. Le panneau est désormais une console de logs ; il ne
+faut pas la présenter comme un debugger interactif.
+
+Le dashboard Store historique interroge `/telemetry`, qui expose les statistiques
+du Store Core. Son JSON reste non versionné. Ce endpoint n'est pas
+interchangeable avec le snapshot E-Graph du moteur WASM ni avec un futur
+snapshot de processus OS. Le Workbench intégré reste une composition
+transitoire d'iframes, pas encore une application Hab native complète.
+
+**Architecture visée :** providers natifs → snapshots/événements
+versionnés → API Heaven → modèle MVU Hab → renderer Hab. Le navigateur
+ne doit pas lire directement les structures Zig ou les fichiers système.
+Le contrat détaillé et la matrice de maturité sont dans
+`docs/spec/_hab_workbench.md`.
 
 ## Exercices
 

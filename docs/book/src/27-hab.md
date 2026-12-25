@@ -1,10 +1,11 @@
 # Chapitre 27 — Hab : Heaven Web natif
 
-> **Hab** est le framework Web de Heaven, en référence aux *habs* du
-> Bobiverse : des habitats autonomes où chaque composant vit de façon
-> indépendante, distribué, et formellement vérifiable. Hab n'est pas
-> un wrapper JS de plus — c'est le langage UI de Heaven, compilé vers
-> WebAssembly, qui parle le DOM avec les effets algébriques du noyau.
+> **Hab** est le framework Web natif de Heaven. Son noyau MVU et ses
+> composants sont écrits en Heaven ; le navigateur est aujourd'hui
+> raccordé par un runtime JavaScript/WASM encore partiel. L'objectif
+> est un Workbench composable, mais le rendu DOM générique, le debugger
+> interactif et la supervision distribuée ne sont pas encore intégrés
+> de bout en bout.
 
 ## 1. Pourquoi un framework Web ?
 
@@ -163,3 +164,38 @@ Hab est la première brique. À terme :
 
 C'est la vision d'un runtime UI *universel*, formellement vérifié,
 distribué, minimal. Heaven ne fait pas que le Web — il le **prouve**.
+
+
+## État réel du Workbench (2026-12-25)
+
+Le dépôt contient une suite web utilisable, mais ses surfaces n'ont pas
+toutes le même niveau de maturité :
+
+- **IDE** : `/hab/ide` compose éditeur, REPL WASM, console Debug et Observatory ;
+  intégration LSP, diagnostics structurés et composition sans iframes restent à faire.
+- **Runtime Hab navigateur** : `hab/runtime/hab_runtime.js` et `index.html` constituent une démo séparée du renderer DOM sûr (allowlist, nœuds texte, compteur événementiel) ; elle n'est pas encore le renderer de l'IDE intégré.
+- **E-Graph** : le REPL WASM arme la capture à l'abonnement puis appelle `@egraph_arm`
+  avant chaque commande ; `@egraph_snapshot` est en lecture seule ; il diffuse le dernier snapshot via
+  `BroadcastChannel('heaven-egraph')`. Les exports WASM `getEGraphSnapshotPtr/Len`
+  lisent les octets directement dans la mémoire linéaire, sans le buffer texte de 8 KiB.
+  `/api/egraph` reste le fallback natif.
+  Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
+  borne chaque snapshot après sérialisation, pas le buffer temporaire ;
+  chaque capture ajoute un littéral au Store append-only, sans récupération
+  des anciens snapshots pour le moment.
+- **Store** : le endpoint historique Vessel `/telemetry` expose les
+  statistiques du Store Core ; il n'est pas encore versionné.
+- **Debug** : le panneau est une console de journaux réels. Le faux
+  pas-à-pas a été retiré ; aucun breakpoint ou inspecteur de variables
+  n'est encore connecté au moteur d'évaluation.
+- **Profilage** : `src/core/profiler.zig` mesure partiellement le
+  processus natif, mais ces métriques ne sont pas encore exposées par
+  une API Hab unifiée.
+- **Runtime navigateur** : `hab/runtime/hab_runtime.js` parcourt récursivement
+  le sous-ensemble Hab pris en charge et construit le DOM sans `innerHTML`.
+  Les tags sont allowlistés et les feuilles deviennent des nœuds texte ;
+  les attributs et événements déclaratifs restent à implémenter.
+
+Voir `docs/spec/_hab_workbench.md` pour la matrice des capacités,
+les sources de données et les lots d'intégration. Les métriques
+indisponibles doivent rester absentes, jamais remplacées par zéro.

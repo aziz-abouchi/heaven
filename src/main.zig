@@ -15,7 +15,6 @@ const MessageQueue = network_queue.MessageQueue;
 
 // ─── Ancien système (chemins relatifs) ───
 const matrix_lib = @import("matrix_lib");
-const vessel_lib = @import("vessel/bridge.zig");
 const heaven_expr = @import("heaven_expr");
 const heaven_lib = @import("runtime/heaven.zig");
 const universal_lib = @import("inference/forge/universal.zig");
@@ -702,13 +701,13 @@ pub fn main() !void {
         .allocator = allocator,
     };
 
-    var vessel_heaven = try heaven_expr.Heaven.init(allocator);
+    var http_heaven = try heaven_expr.Heaven.init(allocator);
     defer {
-        vessel_heaven.deinit();
+        http_heaven.deinit();
     }
 
     // Threads : tous les handles restent possédés par main.
-    var v_thread: ?platform.Thread = null;
+    var http_thread: ?platform.Thread = null;
     var net_thread: ?platform.Thread = null;
     var signal_thread: ?platform.Thread = null;
     var loop_thread: ?platform.Thread = null;
@@ -724,7 +723,7 @@ pub fn main() !void {
         if (net_thread) |t| t.join();
         if (signal_thread) |t| t.join();
         if (loop_thread) |t| t.join();
-        if (v_thread) |t| t.join();
+        if (http_thread) |t| t.join();
 
         // Tous les producteurs sont arrêtés : libérer les commandes restantes.
         dispatch.command_queue.discardAll(matrix.allocator);
@@ -732,15 +731,18 @@ pub fn main() !void {
         platform.io.print("[CORE] Tous les threads sont arrêtés.\n", .{});
     }
 
-    v_thread = try platform.Thread.spawn(.{}, struct {
+    // La suite HTTP est exécutée par le runtime Heaven pur. Le bridge
+    // Vessel Zig n'est plus lancé depuis le chemin applicatif principal.
+    http_thread = try platform.Thread.spawn(.{}, struct {
         fn wrapper(
             hv: *heaven_expr.Heaven,
             p: u16,
-            ex: *const std.atomic.Value(bool),
         ) void {
-            vessel_lib.startVesselServer(hv, p, ex);
+            hv.runHttpServer(p) catch |err| {
+                platform.debug.print("[HTTP] Native Heaven server failed: {s}\n", .{@errorName(err)});
+            };
         }
-    }.wrapper, .{ vessel_heaven, port, exiting });
+    }.wrapper, .{ http_heaven, port });
 
     var last_processed_id: matrix_lib.BobId = 0;
 

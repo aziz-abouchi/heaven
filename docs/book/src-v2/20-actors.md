@@ -169,6 +169,30 @@ optionnelle — elle ne change pas le comportement.
 `receive {msg, x} -> ...`). En V0, `recv` retourne le premier
 message, sans filtre. Chantier `_concurrency.md` C4.
 
+### 4bis. Mailbox Zig bornée : une seconde frontière
+
+Depuis le 25 décembre 2026, `src/runtime/actor/mailbox.zig` fournit
+également une mailbox FIFO bornée pour l'API `Actor` Zig :
+
+| Limite par défaut | Valeur |
+|---|---:|
+| Messages en attente | 1 024 |
+| Taille d'un payload | 64 KiB |
+| Payloads cumulés | 1 MiB |
+
+Les limites sont configurables ; `null` signifie explicitement
+« non borné ». Un envoi qui dépasse une limite est rejeté avant
+mutation de la file. `queuedBytes()` suit les octets en attente.
+Le payload est copié à l'envoi ; après `receive()`, son buffer
+appartient au consommateur, qui doit le libérer avec l'allocateur
+de la mailbox.
+
+**Ne pas confondre les deux systèmes :** cette mailbox Zig est une
+brique de `src/runtime/actor/`. Elle ne borne pas la mailbox
+`Engine.Process` décrite plus haut et n'est pas encore raccordée
+au scheduler, à la supervision ou au modèle de régions. La convergence
+et le transfert sans copie restent des travaux distincts.
+
 ## Exercices
 
 1. **Compteur.** Écris `counter state msg = (state + msg)`. Crée

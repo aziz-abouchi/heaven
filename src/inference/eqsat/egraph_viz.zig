@@ -1,76 +1,100 @@
 const std = @import("std");
 const egraph_mod = @import("egraph");
-const expr = @import("expr");
 
 const EGraph = egraph_mod.EGraph;
-const Store = expr.Store;
-const Id = expr.Id;
 const Allocator = std.mem.Allocator;
 
-/// Exporte l'E-Graph en JSON pour visualisation D3.js
-/// Format: { "classes": [...], "nodes": [...], "edges": [...] }
+fn writeJsonString(writer: anytype, value: []const u8) !void {
+    try writer.writeByte('"');
+    for (value) |byte| {
+        switch (byte) {
+            '"' => try writer.writeAll("\\\""),
+            '\\' => try writer.writeAll("\\\\"),
+            '\n' => try writer.writeAll("\\n"),
+            '\r' => try writer.writeAll("\\r"),
+            '\t' => try writer.writeAll("\\t"),
+            else => {
+                if (byte < 0x20) {
+                    const hex = "0123456789abcdef";
+                    try writer.writeAll("\\u00");
+                    const high: usize = @intCast(byte >> 4);
+                    const low: usize = @intCast(byte & 0x0f);
+                    try writer.writeByte(hex[high]);
+                    try writer.writeByte(hex[low]);
+                } else {
+                    try writer.writeByte(byte);
+                }
+            },
+        }
+    }
+    try writer.writeByte('"');
+}
+
+/// Snapshot JSON du graphe réellement saturé.
+/// Les nœuds exportés sont exactement ceux référencés par les classes,
+/// pas l'ensemble du Store Core.
 pub fn exportToJson(eg: *EGraph, allocator: Allocator) ![]u8 {
     var buffer: std.ArrayListUnmanaged(u8) = .{};
     errdefer buffer.deinit(allocator);
 
-    const writer = buffer.writer(allocator);
-    try writer.writeAll("{\"classes\":[");
+    const store = eg.store;
+    const seen = try allocator.alloc(bool, store.len());
+    defer allocator.free(seen);
+    @memset(seen, false);
 
-    // Exporter les classes d'équivalence
+    for (eg.classes.items) |class| {
+        for (class.nodes.items) |node_id| {
+            const index: usize = @intCast(node_id);
+            if (index < seen.len) seen[index] = true;
+        }
+    }
+
+    const writer = buffer.writer(allocator);
+    try writer.writeAll("{\"schema_version\":1,\"status\":\"ready\",\"classes\":[");
+
     var first_class = true;
     for (eg.classes.items, 0..) |class, class_id| {
         if (!first_class) try writer.writeAll(",");
         first_class = false;
 
         try writer.print("{{\"id\":{d},\"nodes\":[", .{class_id});
-
         var first_node = true;
         for (class.nodes.items) |node_id| {
             if (!first_node) try writer.writeAll(",");
             first_node = false;
             try writer.print("{d}", .{node_id});
         }
-
         try writer.writeAll("]}");
     }
 
     try writer.writeAll("],\"nodes\":[");
-
-    // Exporter les nœuds avec leurs détails
     var first_node = true;
-    const store = eg.store;
-    for (0..store.len()) |node_id| {
+    for (seen, 0..) |included, node_id| {
+        if (!included) continue;
         if (!first_node) try writer.writeAll(",");
         first_node = false;
 
         const node = store.get(@intCast(node_id));
-        const tag_name = @tagName(node.tag);
+        try writer.print("{{\"id\":{d},\"tag\":", .{node_id});
+        try writeJsonString(writer, @tagName(node.tag));
 
-        try writer.print("{{\"id\":{d},\"tag\":\"{s}\"", .{ node_id, tag_name });
-
-        // Ajouter le payload si c'est un symbole
         if (node.tag == .sym) {
-            const name = store.interner.resolve(node.payload);
-            try writer.print(",\"name\":\"{s}\"", .{name});
+            try writer.writeAll(",\"name\":");
+            try writeJsonString(writer, store.interner.resolve(node.payload));
         }
-
-        try writer.writeAll("}");
+        try writer.writeByte('}');
     }
 
     try writer.writeAll("],\"merges\":[");
-
-    // Exporter les preuves de fusion (edges)
     var first_merge = true;
     for (eg.proofs.items) |proof| {
         if (!first_merge) try writer.writeAll(",");
         first_merge = false;
-
         try writer.print("{{\"lhs\":{d},\"rhs\":{d},\"rule\":{d}}}", .{
-            proof.lhs, proof.rhs, proof.rule_id
+            proof.lhs, proof.rhs, proof.rule_id,
         });
     }
 
     try writer.writeAll("]}");
-
     return buffer.toOwnedSlice(allocator);
 }
