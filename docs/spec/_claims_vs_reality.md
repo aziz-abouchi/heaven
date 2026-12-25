@@ -14,7 +14,7 @@
 
 | # | Affirmation (livre/spec) | Réalité (code/tests) | Statut |
 |---|---|---|---|
-| 1 | HoTT cubique natif (Path, HIT, univalence) | Le noyau Peano reste un fragment : `src/kernel/peano.zig` compte 2 337 lignes au relevé du 2026-12-25 (tests et constructeurs inclus), sans constituer un CIC/HoTT cubique complet. | ❌ Spec |
+| 1 | HoTT cubique natif (Path, HIT, univalence) | Le noyau Peano reste un fragment : `src/kernel/peano.zig` compte 2 351 lignes au relevé du 2026-12-25 (tests et constructeurs inclus), sans constituer un CIC/HoTT cubique complet. | ❌ Spec |
 | 2 | TCB CIC complet (quotients, proof irrelevance, Prop imprédicatif) | Prop imprédicatif : 0 %. Proof irrelevance : 0 %. Quotients : prototype isolé | ❌ Partiel |
 | 3 | QTT zero-GC (Perceus) | Surface de multiplicité locale (`linear`, `erased`, `many`) partiellement vérifiée ; `many` reste non contraint. Pas de QTT complet, pas de propagation générale des multiplicités au typechecker/Core, ni de Perceus/FBIP intégré aux backends. | ⚠️ Fragment expérimental |
 | 4 | Holes + refine interactif (`:hole`, `:refine`) | `@hole` sentinelle `-1`, `refine_tdd` = identité déguisée. Vrai AST refine : 5 % | ⚠️ Prototype |
