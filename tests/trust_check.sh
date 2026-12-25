@@ -107,6 +107,10 @@ if "declareFreeSymbols" in bridge or "declareAxiom(name" in bridge:
     errors.append("kernel bridge must not invent axioms for free source symbols")
 if "pool.mkRef(name)" not in bridge:
     errors.append("kernel bridge must preserve exact symbol names in references")
+if "MAX_BRIDGE_DEPTH: u16 = 512" not in bridge or "MAX_BRIDGE_NODES: u32 = 100_000" not in bridge or "exprToTermBounded" not in bridge:
+    errors.append("Core-to-kernel translation must have explicit depth and node budgets")
+if 'test "Core bridge rejects excessive recursion depth"' not in bridge or 'test "Core bridge fuel bounds node traversal and Peano literal expansion"' not in bridge:
+    errors.append("Core bridge resource bounds must have negative regression tests")
 if "peano." in bridge or "kernel.verify(pool," not in bridge:
     errors.append("Core bridge must use only the checked public kernel facade")
 if "var pool = TermPool.init(" in peano or "var pool = TermPool.init(" in bridge:
