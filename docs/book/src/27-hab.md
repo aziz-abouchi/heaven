@@ -196,6 +196,10 @@ toutes le même niveau de maturité :
   Les tags sont allowlistés et les feuilles deviennent des nœuds texte ;
   les attributs et événements déclaratifs restent à implémenter.
 
+![Pipeline du renderer DOM sûr Hab](images/27-hab-dom-render.svg)
+
+Ce renderer reste une démo navigateur distincte de l'IDE intégré.
+
 Voir `docs/spec/_hab_workbench.md` pour la matrice des capacités,
 les sources de données et les lots d'intégration. Les métriques
 indisponibles doivent rester absentes, jamais remplacées par zéro.
