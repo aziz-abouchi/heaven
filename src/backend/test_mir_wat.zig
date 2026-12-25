@@ -471,3 +471,32 @@ test "wat — chaines : segments de donnees, tas apres les donnees, strcmp en WA
     try std.testing.expect(has(out, "(global $heap_ptr (mut i32) (i32.const 4104))"));
     try std.testing.expect(has(out, "$__strcmp"));
 }
+
+
+test "wat — every MIR allocation goes through the checked region allocator" {
+    const alloc = std.testing.allocator;
+    var mf = MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const ptr = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .alloc = .{ .dest = ptr, .size = 16 },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = ptr };
+
+    const out = try wat.emitWat(alloc, &mf);
+    defer alloc.free(out);
+
+    try std.testing.expect(has(out, "(global $region_top (mut i32)"));
+    try std.testing.expect(has(out, "(func $__bump (param $need i64) (result i32)"));
+    try std.testing.expect(has(out, "(i64.mul (i64.extend_i32_u (memory.size)) (i64.const 65536))"));
+    try std.testing.expect(has(out, "(memory.grow (local.get $pages))"));
+    try std.testing.expect(has(out, "(call $__bump (i64.const 16))"));
+    try std.testing.expect(!has(out, "$heap_ptr"));
+    try std.testing.expect(!has(out, "(global.set $region_top (i32.add"));
+
+    // The WAT parser/runtime validates the emitted instruction sequence.
+    const value = try runWasmtime(alloc, out);
+    try std.testing.expectEqual(@as(i64, 4096), value);
+}
