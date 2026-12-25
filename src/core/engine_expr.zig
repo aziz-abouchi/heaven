@@ -454,6 +454,8 @@ pub const Engine = struct {
     /// Dernier snapshot JSON du véritable E-Graph produit par le CAS.
     /// Id dans le Store pour être lu par @egraph_snapshot sans recopier le graphe.
     last_egraph_snapshot: ?Id = null,
+    egraph_waiting_snapshot: ?Id = null,
+    capture_egraph_snapshot: bool = false,
     fns: std.StringHashMapUnmanaged(FunctionDef) = .{},
     macros: std.AutoHashMapUnmanaged(expr.Sym, struct {
         params_span: expr.Span,
@@ -3372,6 +3374,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             }
         }
         const kind = parseCapKind(kind_s) orelse return error.InvalidInput;
+        if (kind == .egraph_snapshot) engine.capture_egraph_snapshot = true;
         // Idempotent : meme (kind, resource) -> meme id (2026-10-27).
         var key_buf: [512]u8 = undefined;
         const key = std.fmt.bufPrint(&key_buf, "{d}:{s}", .{ @intFromEnum(kind), resource }) catch return error.InvalidInput;
@@ -3397,7 +3400,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cap_id: u32 = @intCast(store.lits.items[cap_node.aux].int);
         try checkCap(engine, cap_id, .egraph_snapshot, "");
 
-        return engine.last_egraph_snapshot orelse error.NotSupported;
+        if (engine.last_egraph_snapshot) |snapshot| return snapshot;
+        if (engine.egraph_waiting_snapshot) |snapshot| return snapshot;
+        const waiting_json = "{\\"schema_version\\":1,\\"status\\":\\"waiting\\",\\"classes\\":[],\\"nodes\\":[],\\"merges\\":[]}";
+        const waiting_sym = try store.interner.intern(waiting_json);
+        const waiting_id = try store.lit(.{ .str = waiting_sym });
+        engine.egraph_waiting_snapshot = waiting_id;
+        return waiting_id;
     }
 
 
