@@ -25,7 +25,7 @@ Invariant : seul kernel_certified autorise [PROVED] public.
 | session.zig:89 | load theoreme (pattern verified:true) | legacy_unclassified ou proposed |
 | wasm_entry.zig:500 | ctor theoreme non prouve | proposed |
 | wasm_entry.zig:544 | ctor axiome | axiom |
-| wasm_entry.zig:628 | induction finie 0..11 + swap syntaxique (D1) | solved propose |
+| wasm_entry.zig:628 | échantillonnage fini 0..10 + swap syntaxique (D1) | diagnostic borné, jamais preuve |
 | heaven_expr.zig:3010 | tactiques resolues (TODO noyau) | solved |
 | heaven_expr.zig:3091 | ProofSession.finish | solved |
 | proof_core.zig:164 | verifyByEval: booleans egaux | canonically_equivalent |
