@@ -5,7 +5,7 @@ test {
     _ = @import("kernel/test_transform.zig");
     _ = @import("tests/test_e2e_wasm.zig");
     _ = @import("tests/test_full_pipeline.zig");
-    _ = @import("core/artifact.zig");
-    _ = @import("core/capabilities.zig");
+    _ = @import("artifact");
+    _ = @import("capabilities");
     _ = @import("runtime/agent/intent.zig");
 }
