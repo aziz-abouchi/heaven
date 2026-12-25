@@ -234,10 +234,15 @@ programme ni une borne de latence.
 > - Sur épuisement du budget sans continuation reprenable, il marque
 >   la tâche `.cancelled`.
 >
-> `Scheduler.next` effectue un scan circulaire et applique la politique
-> configurée. Avec des priorités égales, le curseur évite qu'une tâche
-> soit toujours sélectionnée en premier. Cela ne capture pas la pile
-> native, les variables locales arbitraires ou les effets en cours.
+> `Scheduler.next` conserve l'ordre d'insertion en FIFO. En priorité
+> et EDF, il fait tourner les tâches de même rang. Le curseur avance
+> aussi sur les entrées non prêtes : un état bloqué ou préempté ne doit
+> jamais immobiliser le scan. `energy_aware` reste un fallback FIFO,
+> faute de mesure et de modèle de coût énergétique. Le budget de
+> `schedule` compte des réductions, pas des nanosecondes CPU.
+>
+> La sélection ne capture pas la pile native, les variables locales
+> arbitraires ou les effets en cours.
 >
 > **Ce qui n'existe pas encore** :
 > - Continuation générale reprenable après interruption.
