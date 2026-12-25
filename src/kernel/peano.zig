@@ -15,6 +15,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const MAX_TERM_COUNT: usize = 100_000;
 const MAX_SYMBOL_NAME_BYTES: usize = 256;
+const MAX_VERIFICATION_FUEL: u64 = 1_000_000;
 const MAX_TERM_DEPTH: u16 = 512;
 const MAX_UNIVERSE_LEVEL: u32 = 1024;
 const platform = @import("platform");
@@ -71,6 +72,8 @@ const TermPoolState = struct {
     symbols: std.ArrayListUnmanaged([]const u8),
     symbol_index: std.StringHashMapUnmanaged(u32),
     allocator: Allocator,
+    fuel_remaining: u64,
+    budget_active: bool,
 };
 
 pub const TermPool = opaque {
@@ -85,6 +88,8 @@ pub const TermPool = opaque {
             .symbols = .{},
             .symbol_index = .{},
             .allocator = allocator,
+            .fuel_remaining = MAX_VERIFICATION_FUEL,
+            .budget_active = false,
         };
         return @ptrCast(state);
     }
@@ -224,6 +229,24 @@ pub const TermPool = opaque {
     }
 };
 
+fn beginBudget(pool: *TermPool) bool {
+    const state = pool.inner();
+    if (state.budget_active) return false;
+    state.budget_active = true;
+    state.fuel_remaining = MAX_VERIFICATION_FUEL;
+    return true;
+}
+
+fn endBudget(pool: *TermPool, owns_budget: bool) void {
+    if (owns_budget) pool.inner().budget_active = false;
+}
+
+fn consumeFuel(pool: *TermPool) KernelError!void {
+    const state = pool.inner();
+    if (state.fuel_remaining == 0) return KernelError.ReductionFuelExceeded;
+    state.fuel_remaining -= 1;
+}
+
 // ═══════════════════════════════════════════════════════════
 // CONTEXT (typing environment)
 // ═══════════════════════════════════════════════════════════
@@ -236,6 +259,7 @@ pub const KernelError = error{
     InvalidAxiom,
     UniverseLimitExceeded,
     ReductionDepthExceeded,
+    ReductionFuelExceeded,
     TermPoolLimitExceeded,
     SymbolTableLimitExceeded,
     OutOfMemory,
