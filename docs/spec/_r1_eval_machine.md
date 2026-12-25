@@ -98,7 +98,9 @@ La machine ne doit pas appeler récursivement le même évaluateur pour les sous
 
 ### R1.2 — contrôle et appels
 
-Migrer successivement `if`, `let`, séquence, constructeurs et appels de fonctions/clauses. Chaque forme doit avoir des tests de progression et de reprise avant de devenir le chemin par défaut.
+- `if` et comparaisons pures : prototype partiel déjà présent, avec évaluation de la seule branche sélectionnée.
+- `seq` à deux expressions : frame explicite ajoutée dans le prototype ; la première expression est consommée puis abandonnée, et la seconde devient le résultat. Le test suspend à la frontière entre les deux sans rejouer la première.
+- `let`, `block`, constructeurs et appels de fonctions/clauses restent à migrer. `let` attend le contrat d'isolation des environnements décrit plus bas.
 
 ### R1.3 — effets et nettoyage
 
