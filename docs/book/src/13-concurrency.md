@@ -40,8 +40,10 @@ Deux modèles existent :
   interrompue sans une continuation exécutable.
 
 Le modèle coopératif est plus simple à implémenter et à raisonner.
-Sans interruption armée, il exige la **coopération** de toutes les
-tâches : si une tâche ne rend jamais la main, elle monopolise le thread.
+En évaluation directe sans budget, une tâche qui ne rend jamais la
+main peut monopoliser le thread. Dans `schedule budget`, le budget
+fini interrompt puis annule une tâche qui ne cède pas la main ; il ne
+permet pas de la reprendre.
 
 ## 2. Le scheduler
 
@@ -56,9 +58,10 @@ main :
     body s = ...      -- si fini, retourne le resultat
                       -- sinon, cede avec (yield new_state)
 
-Le scheduler alterne entre les tâches à chaque `yield`. Quand une
-tâche ne cède plus, elle est terminée. Quand toutes sont terminées,
-le scheduler retourne.
+Le scheduler alterne entre les tâches de même rang à chaque `yield`.
+Quand une tâche retourne, elle devient `.finished`. Si son budget
+expire sans suspension reprenable, elle devient `.cancelled`. Quand
+il ne reste plus de tâche `.ready`, le scheduler retourne.
 
 Trois primitives suffisent :
 
@@ -101,9 +104,9 @@ Déroulons :
 - `task_state t` lit l'état final.
 
 Le scheduler a alterné entre cette tâche (et d'autres éventuelles),
-en reprenant à chaque fois depuis l'état cédé. C'est une forme de
-**calcul interruptible** : chaque tâche peut être mise en pause et
-reprise, tant qu'elle sauvegarde son état dans le `yield`.
+en reprenant à chaque fois depuis l'état cédé. C'est un **calcul coopératif par étapes** : le corps est rappelé
+avec l'état explicite transmis par `yield`. Ce mécanisme ne capture
+pas la pile ni les variables locales arbitraires.
 
 L'idée est ancienne. Le mathématicien et logicien Stephen Kleene
 (1909-1994), dans ses travaux sur les fonctions récursives
