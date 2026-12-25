@@ -52,8 +52,8 @@ pub const Scheduler = struct {
         // Scan circularly so ties preserve policy rank while rotating
         // their order. This prevents the first equal-priority task from
         // monopolizing the scheduler after each explicit yield.
-        for (0..items.len) |offset| {
-            const index = (start + offset) % items.len;
+        var index = start;
+        for (0..items.len) |_| {
             const task = &items[index];
             if (task.state != .ready) continue;
 
@@ -74,6 +74,11 @@ pub const Scheduler = struct {
                 },
                 .fifo, .energy_aware => {},
             }
+
+            // Increment with an explicit wrap instead of (start + offset)
+            // so a large task array cannot overflow usize during the scan.
+            index += 1;
+            if (index == items.len) index = 0;
         }
 
         const selected = best_index orelse return null;
