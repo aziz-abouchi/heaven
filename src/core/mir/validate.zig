@@ -12,6 +12,7 @@ const Instr = mir_types.Instr;
 const BasicBlock = mir_types.BasicBlock;
 
 pub const ValidationError = error{
+    OutOfMemory,
     EmptyFunction,
     InvalidRegister,
     DuplicateDefinition,
