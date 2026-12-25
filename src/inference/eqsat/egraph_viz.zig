@@ -1,6 +1,5 @@
 const std = @import("std");
 const egraph_mod = @import("egraph");
-const expr = @import("expr");
 
 const EGraph = egraph_mod.EGraph;
 const Allocator = std.mem.Allocator;
@@ -16,7 +15,10 @@ fn writeJsonString(writer: anytype, value: []const u8) !void {
             '\t' => try writer.writeAll("\\t"),
             else => {
                 if (byte < 0x20) {
-                    try writer.print("\\u00{x:0>2}", .{byte});
+                    const hex = "0123456789abcdef";
+                    try writer.writeAll("\\u00");
+                    try writer.writeByte(hex[byte >> 4]);
+                    try writer.writeByte(hex[byte & 0x0f]);
                 } else {
                     try writer.writeByte(byte);
                 }
@@ -40,7 +42,8 @@ pub fn exportToJson(eg: *EGraph, allocator: Allocator) ![]u8 {
 
     for (eg.classes.items) |class| {
         for (class.nodes.items) |node_id| {
-            if (node_id < seen.len) seen[node_id] = true;
+            const index: usize = @intCast(node_id);
+            if (index < seen.len) seen[index] = true;
         }
     }
 
