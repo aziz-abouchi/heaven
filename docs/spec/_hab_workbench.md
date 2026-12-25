@@ -32,6 +32,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - Le runtime WASM vérifie désormais la présence des exports requis et contrôle les plages mémoire avant toute lecture/écriture depuis JavaScript. Le prelude échoue explicitement si une définition manque, les résultats entiers sont validés strictement et les noms d'applications/tags HTML sont bornés.
 - Ces contrôles bornent les accès du pont navigateur ; ils ne constituent ni un sandbox complet du code Heaven, ni un renderer Hab générique.
 - Le rendu reste limité au prototype courant ; la récursion sur l'arbre, l'échappement/validation systématique des nœuds et les tests DOM restent le jalon H1.
+- `hab/render/html.hvn` contient déjà un catamorphisme récursif sur `Tree`, mais il produit une chaîne HTML par concaténation directe des tags et payloads : aucun échappement des textes ni validation des attributs n'est appliqué. Le runtime navigateur ne l'appelle pas ; il ne faut donc pas confondre ce module existant avec un renderer DOM intégré ou sûr. Ne pas brancher sa sortie sur `innerHTML` avant d'avoir défini et testé un encodage contextuel strict. H1 doit réutiliser le parcours d'arbre, mais construire les éléments et nœuds texte via les API DOM sûres.
 
 ### E-Graph
 
