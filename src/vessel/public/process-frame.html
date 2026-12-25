@@ -121,7 +121,7 @@
         }
       };
       announceObservatory();
-      const subscriptionHeartbeat = window.setInterval(announceObservatory, 3000);
+      const subscriptionHeartbeat = window.setInterval(announceObservatory, 10000);
       window.addEventListener('beforeunload', () => {
         window.clearInterval(subscriptionHeartbeat);
         egraphChannel.postMessage({
