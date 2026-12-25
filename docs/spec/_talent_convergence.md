@@ -301,3 +301,12 @@ L'import transactionnel dans `KnowledgeStore` est désormais réalisé par `impo
 - `KnowledgeStore.addOwned` copie profondément le nom de règle et les indices de prémisses. Les résultats temporaires du raisonneur doivent être libérés par `Reasoner.deinitResults`.
 
 **Limites de garantie :** les indices de prémisses ne sont valides que relativement au snapshot source conservé ; ils ne constituent pas une preuve formelle et ne sont pas des identifiants persistants globaux. Le parcours conserve un chemin déterministe par inférence produite, pas toutes les dérivations alternatives. L'import Turtle ne lance toujours pas automatiquement le raisonneur. Le fragment RDFS reste limité à la transitivité de `rdfs:subClassOf`.
+
+
+### K3.6 — portée des blank nodes dans le TripleStore historique
+
+Le TripleStore conserve encore des termes du parseur Turtle, distincts des nœuds possédés par KnowledgeStore. Son API addTurtle accepte plusieurs documents, mais le parseur redémarre la génération de labels locaux à chaque document. Sans portée supplémentaire, deux documents pouvaient donc introduire des blank nodes de même label et être confondus dans le même store.
+
+TripleStore.addTurtle préfixe maintenant chaque label blank node par un identifiant de document monotone propre à l'instance du store. Les labels restent identiques à l'intérieur d'un import, mais deux imports indépendants sont standardisés apart. Le préfixe est appliqué avant la réservation et le transfert ; si une allocation ou la réservation échoue, le store reste inchangé et les termes temporaires sont libérés.
+
+Cette portée est locale à la durée de vie de l'instance TripleStore. Elle ne constitue pas un identifiant persistant de dataset et ne remplace pas l'identité explicite (source_id, revision, label) du KnowledgeStore. Le test importe deux fois le même document et vérifie à la fois la cohérence interne de chaque portée et leur distinction.
