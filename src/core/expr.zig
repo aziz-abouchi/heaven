@@ -959,6 +959,43 @@ pub const Store = struct {
         return self.addNode(.{ .tag = .sym, .payload = s, .aux = 0, .span_a = Span.EMPTY, .span_b = Span.EMPTY });
     }
 
+    /// Enregistre une signature de fonction dans le même Store que son Core.
+    /// Les paramètres sont copiés ; les types sont des Id appartenant à ce Store.
+    /// Une seconde déclaration doit être strictement compatible.
+    pub fn setFunctionSignature(
+        self: *Store,
+        name: []const u8,
+        params: []const FunctionParamSignature,
+        return_type: ?Id,
+    ) !void {
+        const name_sym = try self.interner.intern(name);
+        for (self.function_signatures.items) |*existing| {
+            if (existing.name != name_sym) continue;
+            if (existing.params.len != params.len or existing.return_type != return_type)
+                return error.SignatureConflict;
+            for (existing.params, params) |a, b| {
+                if (a.name != b.name or a.quantity != b.quantity or a.ty != b.ty)
+                    return error.SignatureConflict;
+            }
+            return;
+        }
+
+        const owned_params = try self.allocator.dupe(FunctionParamSignature, params);
+        errdefer self.allocator.free(owned_params);
+        try self.function_signatures.append(self.allocator, .{
+            .name = name_sym,
+            .params = owned_params,
+            .return_type = return_type,
+        });
+    }
+
+    pub fn functionSignature(self: *const Store, name: Sym) ?*const FunctionSignature {
+        for (self.function_signatures.items) |*signature| {
+            if (signature.name == name) return signature;
+        }
+        return null;
+    }
+
     pub fn symId(self: *Store, s: Sym) !Id {
         return self.addNode(.{ .tag = .sym, .payload = s, .aux = 0, .span_a = Span.EMPTY, .span_b = Span.EMPTY });
     }
