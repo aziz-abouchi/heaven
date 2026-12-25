@@ -106,3 +106,19 @@ pub const TripleStore = struct {
         return self.triples.items;
     }
 };
+
+test "Turtle import transfers ownership and appends complete batches" {
+    const allocator = std.testing.allocator;
+    var store = TripleStore.init(allocator);
+    defer store.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\ex:alice ex:name "Alice" .
+        \\ex:alice ex:age "42" .
+    ;
+    try std.testing.expectEqual(@as(usize, 2), try store.addTurtle(document));
+    try std.testing.expectEqual(@as(usize, 2), store.count());
+    try std.testing.expectEqual(@as(usize, 2), try store.addTurtle(document));
+    try std.testing.expectEqual(@as(usize, 4), store.count());
+}
