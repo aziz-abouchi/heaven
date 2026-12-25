@@ -5168,4 +5168,7 @@ test "E-Graph snapshot API requires capability and reports waiting honestly" {
     if (snapshot_lit != .str) return error.SnapshotIsNotString;
     const json = store.interner.resolve(snapshot_lit.str);
     try std.testing.expect(std.mem.indexOf(u8, json, "\"status\":\"waiting\"") != null);
+    engine.capture_egraph_snapshot = false;
+    _ = try engine.eval(snapshot_call);
+    try std.testing.expect(!engine.capture_egraph_snapshot);
 }
