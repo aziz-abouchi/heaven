@@ -403,3 +403,34 @@ test "RDFS computes multi-hop transitivity with complete paths" {
     }
     try std.testing.expect(found_a_d);
 }
+
+
+test "RDFS subclass closure ignores malformed literal endpoints" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const predicate = nodeUri(RDFS_SUBCLASS_OF);
+    _ = try store.add(.{
+        .triple = .{
+            .subject = .{ .literal = .{ .lexical = "not-a-class" } },
+            .predicate = predicate,
+            .object = nodeUri("B"),
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+    _ = try store.add(.{
+        .triple = .{
+            .subject = nodeUri("A"),
+            .predicate = predicate,
+            .object = .{ .literal = .{ .lexical = "not-a-class" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+
+    const reasoner = Reasoner.init(std.testing.allocator);
+    var closure = try reasoner.close(&store);
+    defer Reasoner.deinitResults(std.testing.allocator, &closure);
+    try std.testing.expectEqual(@as(usize, 0), closure.items.len);
+}
