@@ -299,12 +299,13 @@
     }
 
     function publishRuntimeStats() {
-      if (!wasm || !egraphChannel || egraphSubscribers.size === 0) return;
+      if (!wasm || !egraphChannel || egraphSubscribers.size === 0 ||
+          !wasm.refreshRuntimeStats || !wasm.getRuntimeStatsPtr || !wasm.getRuntimeStatsLen) return;
       try {
-        const raw = dispatchRaw('(@runtime_stats 0)');
-        const encoded = dispatchContent(raw);
-        let stats = JSON.parse(encoded);
-        if (typeof stats === 'string') stats = JSON.parse(stats);
+        const len = wasm.refreshRuntimeStats();
+        const ptr = wasm.getRuntimeStatsPtr();
+        if (!len || len !== wasm.getRuntimeStatsLen()) return;
+        const stats = JSON.parse(readWasmString(ptr, len));
         if (!stats || typeof stats !== 'object' ||
             !Number.isFinite(stats.processes) || !Number.isFinite(stats.process_mem)) return;
         egraphChannel.postMessage({
