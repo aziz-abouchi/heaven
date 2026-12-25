@@ -179,9 +179,10 @@ le périmètre du noyau.
 
 ## 6. État des contrôles automatisés
 
-- zig build -Dnetwork=false test inclut les cibles de tests du noyau,
-  notamment test_pi.zig, test_proof_irrelevance.zig,
-  test_quotient.zig, test_transform.zig et src/core/proof_status.zig.
+- `zig build -Dnetwork=false test` inclut les cibles de tests du noyau :
+  `test_pi.zig`, `test_proof_irrelevance.zig`, `test_quotient.zig`,
+  `test_transform.zig`, `src/kernel/peano.zig`,
+  `src/core/kernel_bridge.zig` et `src/core/proof_status.zig`.
 - tests/proofs/false_theorems.sh exerce des cas positifs et négatifs du
   chemin simplify. Il ne constitue pas une preuve de soundness du noyau
   et ne couvre pas à lui seul l'induction.
@@ -215,9 +216,10 @@ Le code actuel fait apparaître plusieurs points qui doivent être traités avan
 d'exposer directement le noyau à des termes ou certificats fournis par un
 tiers :
 
-- les références d'axiomes sont indexées par un hash Wyhash 64 bits dans
-  AxiomEntry ; la résolution logique ne doit pas dépendre d'une hypothèse de
-  non-collision sur un hash non cryptographique ;
+- les références d'axiomes utilisent des identifiants de symboles internés
+  par égalité exacte des noms ; les hashes ne déterminent plus l'identité
+  logique. Les identifiants et la table de symboles sont validés avant
+  vérification ;
 - TermPool.get reste un accès bas niveau non borné. L'entrée verify valide
   maintenant l'ensemble du pool, ses références enfants, les indices d'axiomes
   et une profondeur maximale avant d'appeler le vérificateur. Les appels
