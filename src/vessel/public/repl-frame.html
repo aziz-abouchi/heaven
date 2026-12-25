@@ -129,6 +129,7 @@
           if (wasm) {
             if (isNewSubscriber) armEGraphCapture();
             publishEGraphSnapshot();
+            publishRuntimeStats();
           }
         } else if (data.type === 'unsubscribe') {
           egraphSubscribers.delete(data.client_id);
@@ -294,6 +295,26 @@
         // Une erreur de snapshot ne doit jamais interrompre le REPL.
       }
     }
+
+    function publishRuntimeStats() {
+      if (!wasm || !egraphChannel || egraphSubscribers.size === 0) return;
+      try {
+        const raw = dispatchRaw('(@runtime_stats 0)');
+        const encoded = dispatchContent(raw);
+        let stats = JSON.parse(encoded);
+        if (typeof stats === 'string') stats = JSON.parse(stats);
+        if (!stats || typeof stats !== 'object' ||
+            !Number.isFinite(stats.processes) || !Number.isFinite(stats.process_mem)) return;
+        egraphChannel.postMessage({
+          type: 'runtime_stats',
+          source: 'browser-wasm',
+          timestamp_ms: Date.now(),
+          stats
+        });
+      } catch (_) {
+        // L'observabilité ne doit jamais interrompre l'évaluation utilisateur.
+      }
+    }
     const jsImports = {
       // HEAVEN:WASM_IMPORTS_ADDED - matching externs in wasm32_freestanding.zig
       // Stubs : VFS non implemente (retourne 0 = FileNotFound),
@@ -394,6 +415,7 @@
         if (egraphSubscribers.size > 0) {
           armEGraphCapture();
           publishEGraphSnapshot();
+          publishRuntimeStats();
         }
         if (wasm.set_debug_logging) {
     wasm.set_debug_logging(false);
@@ -484,6 +506,7 @@
           addLine(' → ' + text, clsMap[type] || 'result');
         }
         publishEGraphSnapshot();
+        publishRuntimeStats();
       } catch (err) {
         addLine('✗ ' + err.message, 'error');
       }
