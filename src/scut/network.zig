@@ -494,11 +494,11 @@ pub fn handleIncoming(allocator: std.mem.Allocator, matrix: *matrix_lib.Matrix, 
                 switch (data[5]) {
                     1 => {
                         const task = swarm_proto.decodeTask(data) catch return;
-                        if (swarm_rt.global_inbox) |inbox| inbox.append(allocator, task) catch {};
+                        if (swarm_rt.global_inbox) |inbox| try inbox.append(allocator, task);
                     },
                     2 => {
                         const result = swarm_proto.decodeResult(data) catch return;
-                        if (swarm_rt.global_results) |results| results.append(allocator, result) catch {};
+                        if (swarm_rt.global_results) |results| try results.append(allocator, result);
                     },
                     else => return,
                 }
