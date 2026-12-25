@@ -121,7 +121,7 @@ window.hab = (function () {
 
   function evalValue(source) {
     const value = evalH(source).trim();
-    if (/^error\\b/i.test(value)) throw new Error(value);
+    if (/^error\b/i.test(value)) throw new Error(value);
     return value;
   }
 
