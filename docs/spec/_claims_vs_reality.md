@@ -14,7 +14,7 @@
 
 | # | Affirmation (livre/spec) | Réalité (code/tests) | Statut |
 |---|---|---|---|
-| 1 | HoTT cubique natif (Path, HIT, univalence) | Le noyau Peano reste un fragment : `src/kernel/peano.zig` compte 2 324 lignes au relevé du 2026-12-25 (tests et constructeurs inclus), sans constituer un CIC/HoTT cubique complet. | ❌ Spec |
+| 1 | HoTT cubique natif (Path, HIT, univalence) | Le noyau Peano reste un fragment : `src/kernel/peano.zig` compte 2 340 lignes au relevé du 2026-12-25 (tests et constructeurs inclus), sans constituer un CIC/HoTT cubique complet. | ❌ Spec |
 | 2 | TCB CIC complet (quotients, proof irrelevance, Prop imprédicatif) | Prop imprédicatif : 0 %. Proof irrelevance : 0 %. Quotients : prototype isolé | ❌ Partiel |
 | 3 | QTT zero-GC (Perceus) | Surface de multiplicité locale (`linear`, `erased`, `many`) partiellement vérifiée ; `many` reste non contraint. Pas de QTT complet, pas de propagation générale des multiplicités au typechecker/Core, ni de Perceus/FBIP intégré aux backends. | ⚠️ Fragment expérimental |
 | 4 | Holes + refine interactif (`:hole`, `:refine`) | `@hole` sentinelle `-1`, `refine_tdd` = identité déguisée. Vrai AST refine : 5 % | ⚠️ Prototype |
@@ -936,7 +936,7 @@ de constructeurs reste hors du sous-ensemble accepté.
   leurs tests doivent réussir sur la tête exacte de la PR.
 - Les identités de symboles utilisent des IDs internés par égalité exacte,
   les noms sont bornés et les doublons rejetés. La signature et les règles
-  de réduction sont encapsulées dans un état privé de `TermPool`.
+  de réduction résident dans un état opaque alloué séparément par `TermPool`.
 - Le pont Core n'invente pas d'axiomes pour les symboles libres. `verify`
   valide le graphe, les références, les types de la signature et les règles
   de réduction avant le contrôle de type.
