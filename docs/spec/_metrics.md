@@ -7,16 +7,41 @@ preambule de _platform.md.
 # Métriques et profiling Heaven — conception
 
 **Date** : 2026-09-30
-**Statut** : spécification. Aucune implémentation.
+**Statut** : spécification avec fondations ABI et profilage natif partiellement implémentés. La collecte exhaustive et l'effet `profile {}` restent à réaliser.
 **But** : fixer le contrat du profiling, du typage des métriques,
 et de la boucle `Metrics → EGraph → Proof`.
 Dépend de `_platform.md` (P1-P5, précision) et `_runtime.md`
 (§Contraintes imposées à `_metrics.md`).
 
+## État d'implémentation — 2026-12-25
+
+Le modèle ABI `Precision`, `Metric`, `Profile`, `ProfileTree` et HVP1 existe déjà
+dans `src/platform/abi/`. Les collecteurs OS exposent des mesures partielles
+(Linux : usage processus, énergie RAPL et température thermique ; macOS
+et Windows : usage processus, énergie/température indisponibles).
+
+Le correctif du 2026-12-25 dans `src/core/profiler.zig` ferme une
+ambiguïté importante : une lecture énergétique échouée ou un compteur
+qui repart à zéro ne produit plus une consommation artificielle de
+zéro. `ResourceMetrics` expose des valeurs optionnelles ; les compteurs
+non implémentés restent indisponibles. Le temps CPU est calculé à
+partir de l'usage processus, et le RSS utilise le champ normalisé en
+octets.
+
+**Ce n'est pas encore un moniteur complet.** Il manque notamment :
+attribution réseau par processus, RSS courant, compteurs CPU matériels,
+compteurs d'allocations, températures multi-capteurs, puissance
+instantanée et budgets effectivement appliqués par le scheduler. Les
+mesures globales de `/proc/net/dev` ne devront jamais être présentées
+comme une attribution à un processus.
 ## Constat
 
 `src/core/profiler.zig` implémente `Profiler{start, stop}`
-retournant un `ResourceMetrics` :
+retournant un `ResourceMetrics`. Depuis le 2026-12-25, les mesures
+non disponibles sont représentées par `null` et non par zéro ; les
+champs non collectés (cycles, instructions, allocations, réseau)
+restent explicitement indisponibles. Le pic RSS est normalisé en octets
+et la température est une lecture instantanée, non une moyenne du scope :
 
     ResourceMetrics {
         energy_joules    : f64,
