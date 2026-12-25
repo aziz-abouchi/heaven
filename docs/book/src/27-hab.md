@@ -176,7 +176,9 @@ toutes le même niveau de maturité :
 - **Runtime Hab navigateur** : `hab/runtime/hab_runtime.js` et `index.html` constituent une démo séparée du renderer DOM sûr (allowlist, nœuds texte, compteur événementiel) ; elle n'est pas encore le renderer de l'IDE intégré.
 - **E-Graph** : le REPL WASM arme la capture à l'abonnement puis appelle `@egraph_arm`
   avant chaque commande ; `@egraph_snapshot` est en lecture seule ; il diffuse le dernier snapshot via
-  `BroadcastChannel('heaven-egraph')`. `/api/egraph` reste le fallback natif.
+  `BroadcastChannel('heaven-egraph')`. Les exports WASM `getEGraphSnapshotPtr/Len`
+  lisent les octets directement dans la mémoire linéaire, sans le buffer texte de 8 KiB.
+  `/api/egraph` reste le fallback natif.
   Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
   borne chaque snapshot après sérialisation, pas le buffer temporaire ;
   chaque capture ajoute un littéral au Store append-only, sans récupération
