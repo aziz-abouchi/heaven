@@ -115,7 +115,10 @@ dérivé du précédent. Le scheduler de Heaven suit cette intuition.
 
 ![Le yield comme cession](images/13-yield.svg)
 
-Voici un exemple plus intéressant : deux tâches qui alternent :
+Voici deux tâches qui cèdent explicitement la main. Le scheduler
+effectue un scan circulaire des tâches prêtes : après une sélection,
+le prochain scan commence après cette tâche. Avec la politique par
+défaut et des priorités égales, les tâches progressent en alternance.
 
     heaven> b1 s = (if (eq s 3) 99 (yield (s + 1)))
     ✓ clause enregistrée pour 'b1'
@@ -133,40 +136,30 @@ Voici un exemple plus intéressant : deux tâches qui alternent :
     heaven> main unit
     198
 
-Résultat : `99 + 99 = 198`. Les deux tâches ont progressé en
-alternance : `t1` un cran, `t2` un cran, `t1` un cran, etc. Chacune
-s'est arrêtée à son propre cas de base (3 pour `t1`, 5 pour `t2`).
+Résultat : `99 + 99 = 198`. Chaque `yield` réinscrit la tâche
+avec son nouvel état. La sélection circulaire évite qu'une tâche
+de même priorité monopolise la première position. Une priorité
+strictement supérieure reste prioritaire : la rotation garantit
+l'équité entre tâches de même rang, pas entre toutes les priorités.
 
-Le scheduler ne connaît rien du **sens** des tâches. Il ne sait pas
-que `b1` compte jusqu'à 3 et `b2` jusqu'à 5. Il applique une règle
-mécanique : *prendre la prochaine tâche prête, l'exécuter un moment,
-la remettre en queue*. La sémantique émerge de l'interaction — pas
-d'un contrôle central.
-
-C'est exactement ce que le sociologue et économiste **Friedrich
-Hayek** (1899-1992) appelait l'**ordre spontané** : un système
-complexe peut émerger de règles locales simples, sans plan
-centralisé. Le scheduler est un tel ordre.
+Le scheduler ne connaît rien du **sens** des tâches. Il applique
+une règle de sélection et laisse chaque tâche exprimer sa progression
+par son état et ses `yield`.
 
 ## 5. Suspension coopérative et budget
 
-Le scheduler courant n'est pas redémarrable après épuisement du budget.
-Il distingue deux événements :
+Le scheduler courant distingue deux événements :
 
 - **`yield` explicite** : le moteur produit un `pending_capture`
   de type `yield_task`. Le scheduler sauvegarde le nouvel état dans
   `current_state` et remet la tâche en `.ready`. L'exécution reprend
-  au prochain appel de son handler, à partir de cet état explicite.
+  au prochain appel du handler à partir de cet état.
 - **Budget épuisé sans continuation reprenable** : `evalWithBudget`
   retourne une suspension sans `yield_task`. Le scheduler annule la
   tâche (`.cancelled`) au lieu de rejouer `body_fn`.
 
-L'état `.preempted` existe dans le type, mais il est réservé à une
-future continuation réellement reprenable. Il n'est pas réinséré
-automatiquement dans la file. Le runtime peut donc interrompre une
-évaluation à un safepoint sans fournir pour autant une préemption
-équitable avec reprise garantie.
-
+L'état `.preempted` est réservé à une future continuation réellement
+reprenable. Il n'est pas réinséré automatiquement dans la file.
 La reprise exacte nécessite une machine d'évaluation qui conserve le
 point de reprise, les valeurs déjà évaluées, l'environnement et la
 propriété des ressources. Voir
@@ -180,24 +173,23 @@ Le scheduler coopératif est livré, mais minimal. Ce qui marche :
 - `add_task`, `schedule`, `yield`, `task_state`.
 - Tâches qui terminent sans `yield`.
 - Tâches qui cèdent explicitement plusieurs fois leur état.
-- Entrelacement coopératif des tâches qui utilisent `yield`.
+- Rotation circulaire des tâches de même rang de priorité.
 
 Ce qui ne marche pas encore :
 
 - **Reprise exacte après interruption** : non implémentée. Un budget
   épuisé sans continuation reprenable annule la tâche.
 - **Préemption avec progrès garanti** : non implémentée. L'interruption
-  aux safepoints ne suffit pas à reprendre la tâche ni à garantir
-  l'exécution d'une autre tâche dans un délai borné.
-- **Priorités/EDF dans le scheduler Heaven** : la structure `Policy`
-  existe, mais le chemin `schedule` actuel ne l'utilise pas.
+  aux safepoints ne suffit pas à reprendre la tâche.
+- **Politiques avancées** : les garanties temporelles et énergétiques
+  restent à construire.
 - **Intégration complète avec les acteurs** : `spawn`/`tell`/`recv`
   et les tâches du scheduler ne forment pas encore un système unifié.
 
-Le modèle coopératif reste prévisible lorsque les tâches cèdent
-explicitement la main. Il ne faut toutefois pas le présenter comme
-une preuve de terminaison : celle-ci dépend du programme et de ses
-conditions d'exécution.
+La coopération reste explicite : une tâche qui doit progresser par
+étapes doit utiliser `yield`. La rotation des tâches de même priorité
+améliore l'équité de sélection, mais ne prouve ni la terminaison d'un
+programme ni une borne de latence.
 
 ## Ce qu'on a appris
 
