@@ -51,7 +51,7 @@ pub const SwarmRuntime = struct {
 
     /// Créer et broadcaster une tâche au swarm
     pub fn broadcastTask(self: *SwarmRuntime, kind: proto.TaskKind, expression: []const u8) !u64 {
-        const task = proto.SwarmTask.init(kind, self.self_port, expression);
+        const task = try proto.SwarmTask.initChecked(kind, self.self_port, expression);
         try self.pending_tasks.append(self.allocator, task);
 
         // Broadcast via UDP à tous les peers
@@ -116,7 +116,7 @@ pub const SwarmRuntime = struct {
 
         if (result_str) |res| {
             // platform.dbg("[SWARM] ✓ Résolu: {s} → {s}\n", .{ expr, res });
-            const sr = proto.SwarmResult.init(task.id, self.self_port, res, 1.0);
+            const sr = proto.SwarmResult.initChecked(task.id, self.self_port, res, 1.0) catch return null;
 
             // Log
             self.task_log.append(self.allocator, .{
