@@ -2370,7 +2370,6 @@ test "equality over Nat has type Type0" {
     var ctx = Context.init(std.testing.allocator);
     defer ctx.deinit();
 
-    const nat_ref = try pool.mkRef("Nat");
     const zero = try pool.mkZero();
     const eq = try pool.mkEq(zero, zero);
     const eq_type = try infer(pool, &ctx, eq);
