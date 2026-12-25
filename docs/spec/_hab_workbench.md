@@ -36,8 +36,16 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 
 ### Processus et nœuds
 
-- `@egraph_snapshot` ne renvoie plus de JSON codé en dur : `SimplifyEngine` conserve le dernier snapshot produit par une saturation réelle, activée à la demande par la capability `egraph:snapshot`. Le JSON versionné (`schema_version: 1`) ne contient que les nœuds référencés par les classes. Avant la première saturation, l'API renvoie `status: waiting` ; au-delà de 2 MiB, `status: too_large`. La limite de 2 MiB porte sur chaque snapshot conservé après sérialisation ; le buffer temporaire d'export n'est pas encore borné par un writer streaming. Chaque capture ajoute actuellement un littéral au Store append-only ; les anciens snapshots ne sont pas récupérés. Un stockage de snapshot remplaçable/borné reste nécessaire.
+- `@egraph_snapshot` ne renvoie plus de JSON codé en dur : `SimplifyEngine` conserve le dernier snapshot produit par une saturation réelle, activée à la demande par le gate de capture `egraph:snapshot` (jeton stub, pas une autorisation). Le JSON versionné (`schema_version: 1`) ne contient que les nœuds référencés par les classes. Avant la première saturation, l'API renvoie `status: waiting` ; au-delà de 2 MiB, `status: too_large`. La limite de 2 MiB porte sur chaque snapshot conservé après sérialisation ; le buffer temporaire d'export n'est pas encore borné par un writer streaming. Chaque capture ajoute actuellement un littéral au Store append-only ; les anciens snapshots ne sont pas récupérés. Un stockage de snapshot remplaçable/borné reste nécessaire.
 - Dans le Workbench intégré, `repl-frame.html` arme `egraph:snapshot` à l'abonnement puis `@egraph_arm` avant chaque commande ; `@egraph_snapshot` est en lecture seule ; le REPL diffuse le dernier snapshot du moteur WASM via `BroadcastChannel('heaven-egraph')`; les octets sont lus par les exports WASM `getEGraphSnapshotPtr/Len`, sans passer par le buffer texte de 8 KiB ; `process-frame.html` le consomme. `/api/egraph` reste le fallback pour le moteur natif. Le snapshot décrit une saturation terminée, pas un flux pas-à-pas. Les événements `heaven-swarm` restent des observations locales au navigateur, pas une télémétrie serveur autoritaire.
+
+**Limite de sécurité :** `cap_acquire` crée désormais un handle propre à
+l'Engine et `checkCap` vérifie son type et son préfixe de ressource.
+Cependant l'acquisition est libre pour tout programme, le scope `any`
+bypasse tous les types, les handles ne sont ni linéaires ni révocables et
+certaines APIs (`@net_socket`) ne vérifient pas de handle. Le gate
+`egraph:snapshot` vérifie donc un handle explicite, mais ne constitue pas
+une frontière de sécurité contre du code Heaven arbitraire.
 - `/hab/ide` compose désormais l'IDE complet (`ide.html`) : éditeur, REPL, Debug et Observatory ; le renderer Hab natif reste en consolidation.
 - `src/vessel/public/dashboard.html` interroge `/telemetry` et affiche les métriques du `expr.Store` réellement sérialisées (`node_count`, `symbol_count`, `approx_bytes`, `hash_map_load`). Cet endpoint historique est non versionné et dépend du `WebBridge` Vessel ; il ne faut pas le confondre avec l'API du serveur HTTP Heaven pur.
 
@@ -57,6 +65,7 @@ Le premier lot corrige la fausse impression de mesure créée par des compteurs 
 | Événements de preuve | BroadcastChannel local `heaven-swarm` | observation navigateur, non autoritaire |
 | Debug console | logs réellement reçus par `postMessage` ou `heaven-debug` | console de logs, pas debugger interactif |
 | Mémoire WASM | taille du buffer accessible depuis le parent, sinon indisponible | partiel |
+| Process model WASM | `Engine.formatRuntimeStats` via exports WASM `refreshRuntimeStats/getRuntimeStatsPtr/Len`, nombre d'Engine.Process, capacités des mailboxes/traces/liens, tailles/capacités des buffers Store et octets de chaînes internées | partiel, snapshot à l'abonnement et après commande ; buffers Store exacts, allocations internes HashMap/allocateur exclues ; pas CPU/RSS hôte |
 | CPU/RSS hôte, allocations, énergie attribuée au processus | aucune API Workbench stable à ce jour | non exposé |
 
 Les champs absents restent affichés comme indisponibles. Le nombre de messages reçu dans un onglet est explicitement local à cet onglet et ne représente pas le total du runtime.
@@ -146,14 +155,14 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Critère : aucune vue ne dépend d'un layout Zig interne ou d'un BroadcastChannel ad hoc.
 
 ### H3 — E-Graph Studio
-- [première intégration] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet au panneau qui affiche les cardinalités.
-- Ajouter le renderer interactif du graphe, la sélection de classes, la provenance des règles/preuves, les révisions et les différences temporelles.
-- Visualiser classes, nœuds, unions, règles et évolution de saturation.
-- Sélection d'une classe → inspection des expressions et provenance.
+- [première vue interactive] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet à l'Observatory.
+- Le panneau rend un graphe biparti réel classes ↔ nœuds membres ; filtre par identifiant/tag/symbole, sélection d'une classe, liste des membres et des preuves de fusion dont les extrémités appartiennent à cette classe.
+- Le rendu est borné à 60 classes et 120 nœuds membres visibles ; le détail d'une classe liste au plus 100 membres et 40 preuves. Il n'invente aucune arête d'opérande absente du snapshot.
+- Restent à faire : relations d'opérandes, noms des règles et provenance formelle, révisions/temps, comparaison temporelle et interaction complète avec l'extracteur.
 - Critère : le graphe affiché correspond à une révision réelle, avec gestion des snapshots obsolètes.
 
 ### H4 — Runtime Observatory
-- [partiel] Les cardinalités E-Graph sont affichées depuis une API réelle ; les événements de preuve sont locaux au navigateur.
+- [partiel] L'Observatory affiche les cardinalités et une vue de membership classes/nœuds issue du snapshot réel ; les événements de preuve restent locaux au navigateur.
 - Ajouter le `HostSnapshot` Linux, puis les snapshots processus et acteurs.
 - Distinguer host/process/actor/task/node dans le modèle.
 - Visualiser les nœuds, processus, mailboxes, tâches, ressources et événements de supervision.
