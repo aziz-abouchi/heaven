@@ -21,7 +21,7 @@ fn quoted(w: anytype, s: []const u8) !void {
     try w.writeByte('"');
     for (s) |c| switch (c) {
         '"' => try w.writeAll("\\\""),
-        '\\\\' => try w.writeAll("\\\\\\""),
+        '\\' => try w.writeAll("\\\\"),
         '\\n' => try w.writeAll("\\n"),
         '\\r' => try w.writeAll("\\r"),
         '\\t' => try w.writeAll("\\t"),
@@ -56,13 +56,13 @@ pub fn formatModule(
     const w = out.writer(allocator);
     try w.writeAll("(module ");
     try quoted(w, module_name);
-    try w.writeAll(" 1\\n  (types");
+    try w.writeAll(" 1\n  (types");
 
     const type_names = try keys(allocator, registry.types);
     defer allocator.free(type_names);
     for (type_names) |type_name| {
         const info = registry.get(type_name) orelse unreachable;
-        try w.writeAll("\\n    (type ");
+        try w.writeAll("\n    (type ");
         try quoted(w, info.name);
         try w.writeAll(" (params");
         for (info.params) |param| {
@@ -96,14 +96,14 @@ pub fn formatModule(
         try w.writeAll("))");
     }
 
-    try w.writeAll(")\\n  (functions");
+    try w.writeAll(")\n  (functions");
     const fn_names = try keys(allocator, fns);
     defer allocator.free(fn_names);
     for (fn_names) |name| {
         const def = fns.get(name) orelse unreachable;
         if (def.ctor_arity != null or def.num_clauses == 0) continue;
         if (def.num_clauses > def.clauses.len) return error.InvalidClauseCount;
-        try w.writeAll("\\n    (function ");
+        try w.writeAll("\n    (function ");
         try quoted(w, name);
         try w.writeAll(" (clauses");
         for (def.clauses[0..def.num_clauses]) |clause| {
@@ -123,7 +123,7 @@ pub fn formatModule(
         }
         try w.writeAll("))");
     }
-    try w.writeAll(")\\n)\\n");
+    try w.writeAll(")\n)\n");
     return out.toOwnedSlice(allocator);
 }
 
@@ -154,7 +154,7 @@ test "module dump is deterministic and preserves declaration order" {
     ctors[1] = .{ .name = try a.dupe(u8, "Cons"), .arity = 2, .arg_types = try a.dupe(expr.Id, &.{nat, x}) };
     try registry.register(.{ .name = try a.dupe(u8, "Vec"), .params = params, .ctors = ctors });
 
-    var nil_def = engine.FunctionDef{ .clauses = undefined, .num_clauses = 0, .ctor_arity = 0, .ctor_tag = 0 };
+    const nil_def = engine.FunctionDef{ .clauses = undefined, .num_clauses = 0, .ctor_arity = 0, .ctor_tag = 0 };
     var cons_def = engine.FunctionDef{ .clauses = undefined, .num_clauses = 0, .ctor_arity = 2, .ctor_tag = 1, .ctor_data_nary = 1 };
     cons_def.ctor_field_kinds[0] = .int;
     cons_def.ctor_field_kinds[1] = .unknown;
