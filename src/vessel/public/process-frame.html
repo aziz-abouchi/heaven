@@ -53,6 +53,7 @@
     }
 
     let browserSnapshotReceived = false;
+    let lastBrowserSyncAt = 0;
 
     function renderEGraphSnapshot(snapshot, source) {
       if (!snapshot || snapshot.schema_version !== 1 ||
@@ -113,6 +114,7 @@
         if (!data || data.type !== 'snapshot' || !data.snapshot) return;
         try {
           browserSnapshotReceived = true;
+          lastBrowserSyncAt = Date.now();
           renderEGraphSnapshot(data.snapshot, data.source || 'browser-wasm');
         } catch (error) {
           statusEl.textContent = 'Snapshot WASM invalide';
@@ -200,6 +202,15 @@
     refreshEGraph();
     window.setInterval(refreshWasmMemory, 2000);
     window.setInterval(refreshEGraph, 3000);
+    window.setInterval(() => {
+      if (browserSnapshotReceived && Date.now() - lastBrowserSyncAt > 25000) {
+        browserSnapshotReceived = false;
+        statusEl.textContent = 'WASM REPL non synchronisé';
+        statusEl.style.color = '#ffae00';
+        sourceEl.textContent = 'Aucun heartbeat E-Graph depuis 25 s ; retour au snapshot natif si disponible.';
+        refreshEGraph();
+      }
+    }, 5000);
   </script>
 </body>
 </html>
