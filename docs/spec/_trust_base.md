@@ -53,7 +53,7 @@ La signature installée par initNatAxioms admet explicitement :
 - eq_rect_nat, l'éliminateur d'égalité restreint à Nat.
 
 Ces constantes et leurs types font partie de la base de confiance. Les règles
-de réduction de add et mul sont également du code de confiance. `declareAxiom`
+de réduction de add et mul sont également du code de confiance. `TermPool` est maintenant un type Zig opaque ; `init` alloue l'état interne et renvoie un handle `*TermPool`. Les appelants ne peuvent ni construire un faux pool par littéral, ni modifier directement la signature ou les règles de réduction. `declareAxiom`
 valide désormais que le type déclaré est lui-même bien formé avant d'ajouter
 l'entrée à la signature ; les types mal formés et les redéclarations
 conflictuelles sont rejetés. `verify` revalide les types de la signature et
