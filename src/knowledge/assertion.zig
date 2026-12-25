@@ -32,6 +32,11 @@ pub const Provenance = struct {
     source_id: ?[]const u8 = null,
     timestamp: i64 = 0,
     revision: ?[]const u8 = null,
+    /// Stable identifier of the inference/derivation rule, when applicable.
+    rule_id: ?[]const u8 = null,
+    /// Indices of premise assertions in the source KnowledgeStore snapshot.
+    /// These are references, not proofs; the source snapshot must be retained.
+    premise_ids: []const usize = &.{},
 };
 
 pub const Assertion = struct {
