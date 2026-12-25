@@ -3925,6 +3925,9 @@ const ArithmeticStepMachine = struct {
     result: ?Id = null,
     state: ArithmeticStepState = .running,
     failure: ?EvalError = null,
+    // Instrumentation du prototype privé : compte les feuilles réellement
+    // consommées afin que les tests détectent un rejeu après suspension.
+    leaf_evaluations: usize = 0,
 
     fn init(allocator: std.mem.Allocator, store: *Store, root: Id) ArithmeticStepMachine {
         return .{ .allocator = allocator, .store = store, .current = root };
@@ -3975,6 +3978,7 @@ const ArithmeticStepMachine = struct {
         const node = self.store.get(self.current);
         switch (node.tag) {
             .lit => {
+                self.leaf_evaluations += 1;
                 self.result = self.current;
                 return self.state;
             },
@@ -4059,6 +4063,7 @@ test "arithmetic step machine pauses and resumes nested applications" {
     try std.testing.expectEqual(@as(Id, one), machine.frames.items[0].values[0]);
     try std.testing.expectEqual(@as(u2, 1), machine.frames.items[0].next);
     try std.testing.expect(machine.result == null);
+    try std.testing.expectEqual(@as(usize, 1), machine.leaf_evaluations);
 
     // Reprise sur la même machine : le premier argument n'est pas réévalué.
     var state = ArithmeticStepState.running;
@@ -4067,6 +4072,9 @@ test "arithmetic step machine pauses and resumes nested applications" {
         state = try machine.step();
     }
     try std.testing.expectEqual(ArithmeticStepState.completed, state);
+    // Trois feuilles distinctes ont été consommées : 1, 2 et 3.
+    // Un rejeu du premier argument ferait passer ce compteur à 4.
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
 
     const result_id = machine.value().?;
     const result_node = store.get(result_id);
