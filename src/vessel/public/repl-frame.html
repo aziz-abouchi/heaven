@@ -258,10 +258,13 @@
       try {
         const raw = dispatchRaw('(@egraph_snapshot ' + egraphCapId + ')');
         const encoded = dispatchContent(raw);
-        let jsonText = encoded;
-        try { jsonText = JSON.parse(encoded); } catch (_) {}
-        const snapshot = JSON.parse(jsonText);
-        if (!snapshot || snapshot.schema_version !== 1) return;
+        let decoded = encoded;
+        try { decoded = JSON.parse(encoded); } catch (_) {}
+        let snapshot = decoded;
+        if (typeof decoded === 'string') {
+          try { snapshot = JSON.parse(decoded); } catch (_) { return; }
+        }
+        if (!snapshot || typeof snapshot !== 'object' || snapshot.schema_version !== 1) return;
         egraphChannel.postMessage({
           type: 'snapshot',
           source: 'browser-wasm',
