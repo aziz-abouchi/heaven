@@ -3993,8 +3993,10 @@ const R1StepMachine = struct {
         const frame = self.frames.pop().?;
         if (frame.sequence_args) |items| self.allocator.free(items);
         if (frame.kind == .binding) {
-            self.current_env = frame.parent_env;
-            if (frame.child_env) |child| child.unref();
+            if (frame.child_env) |child| {
+                self.current_env = frame.parent_env;
+                child.unref();
+            }
         }
     }
 
@@ -4084,7 +4086,7 @@ const R1StepMachine = struct {
                         self.popFrame();
                         return self.state;
                     },
-                    .arguments, .sequence => unreachable,
+                    .arguments, .sequence, .binding_value, .binding_body => unreachable,
                 }
             }
 
