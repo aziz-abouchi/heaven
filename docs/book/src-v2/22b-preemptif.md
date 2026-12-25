@@ -25,13 +25,13 @@ C'est ce que fait un OS moderne. C'est ce que fait BEAM (Erlang). Et
 c'est ce que Heaven essaie de faire — avec une nuance importante
 qu'on va voir plus bas.
 
-## La préemption (2026-10)
+## Interruption aux safepoints (2026-10)
 
 Le scheduler coopératif décrit ci-dessus ne peut pas interrompre une
 tâche qui ne rend jamais la main. Depuis octobre 2026, Heaven dispose
 d'une **préemption best-effort** :
 
-![Préemption : arm → safepoint → SuspendRequested → relance](images/13-preemption-timeline.svg)
+![Interruption aux safepoints et décision du scheduler](images/13-preemption-timeline.svg)
 
 - `(@arm_preempt 0)` active la préemption. À chaque safepoint
   (`fuel % 1000 == 0`), le moteur vérifie un flag (`SIGALRM` en natif,
@@ -137,12 +137,12 @@ récursion manuelle — même dette.
    pas relancée. Distingue cette interruption d'un ordonnancement préemptif
    qui garantirait la reprise et le progrès des autres tâches.
 
-2. **Redémarrage visible.** Écris une tâche `(let x = (heavy_compute) in
-   (let _ = (yield) in (print x)))`. Lance-la seule, puis avec un timer
-   qui préempte tous les 50 ms. Que remarques-tu dans le nombre
-   d'exécutions de `heavy_compute` ? *Piège* : la version préemptée
-   peut calculer plusieurs fois si elle est interrompue avant le
-   `yield`.
+2. **Annulation visible.** Écris une tâche qui effectue un calcul
+   coûteux avant son prochain `yield`. Active l'interruption par budget
+   et observe `task_state` : si le budget expire avant le `yield`,
+   la tâche est annulée. Le calcul déjà effectué n'est pas rejoué par
+   le scheduler. Distingue cette annulation d'une continuation qui
+   reprendrait au point exact de suspension.
 
 3. **Safepoints et latence.** Lis `_concurrency.md` C3. Le budget par
    défaut est 10 000 réductions. Combien de temps (ordre de grandeur)
