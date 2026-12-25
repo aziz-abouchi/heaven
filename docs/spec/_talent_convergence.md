@@ -259,3 +259,17 @@ Le premier consommateur Agent → CAS est maintenant câblé dans `evalAsk` :
 5. les demandes non reconnues conservent le chemin de suggestion existant.
 
 Un test d'intégration `ask Peux-tu simplifier x + 0 ?` a été ajouté à `commands_full_test.zig`. La grammaire est volontairement étroite : elle ne prétend pas comprendre le langage naturel général. Le niveau de maturité ne sera relevé qu'après validation CI. Le pont Turtle/Knowledge reste la prochaine intégration, avec préservation des sources et statuts d'assertions.
+
+
+### K3 — Premier adaptateur RDF → Knowledge (partiel)
+
+Le premier pont exécutable est ajouté dans `src/knowledge/rdf_bridge.zig` et câblé au graphe de modules et à la cible de tests `test_knowledge`.
+
+- Convertit les IRIs Turtle en ressources URI du modèle `Knowledge`.
+- Convertit les littéraux simples, entiers, décimaux et booléens en littéraux typés ; conserve le lexème et la langue.
+- La conversion est sans allocation : les slices résultantes empruntent la mémoire du document Turtle source. La source doit rester vivante pendant toute utilisation du résultat.
+- Refuse explicitement les blank nodes : le modèle `Resource.blank` utilise un identifiant numérique sans portée de document, insuffisant pour préserver leur identité RDF entre imports.
+- Refuse les datatypes personnalisés : le parseur Turtle actuel les réduit à `custom` et perd leur IRI. Le pont ne peut donc pas prétendre les préserver.
+- Refuse un littéral en position sujet/prédicat.
+
+Les tests positifs et négatifs sont inclus dans le module et importés par `test_knowledge`. Cette tranche ne persiste pas encore les conversions dans `KnowledgeStore` : la propriété mémoire des assertions doit être clarifiée avant de stocker des slices empruntées ou de copier les champs. Le prochain lot doit d'abord corriger la conservation des datatypes personnalisés et introduire une identité de blank node scoped par document, puis ajouter un import transactionnel avec provenance Turtle.
