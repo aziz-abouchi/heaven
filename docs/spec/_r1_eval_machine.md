@@ -108,29 +108,6 @@ Intégrer prompts, `perform`, `resume`, `bracket`, `local` et `catch`. Vérifier
 
 Une fois les formes nécessaires migrées, raccorder `evalWithBudget` et le scheduler au contrat de suspension. `yield state` reste un mécanisme distinct jusqu'à ce qu'une conversion explicite vers la même machine soit testée.
 
-## 6. Tests bloquants
-
-- Différentiel : même résultat et même erreur que l'évaluateur historique sur le corpus.
-- Effet non idempotent dans le premier argument : une suspension dans le deuxième argument ne rejoue jamais le premier.
-- Plusieurs arguments : suspension à chaque frontière possible, reprise jusqu'à completion.
-- Ordre d'évaluation conservé.
-- Allocation échouée pendant empilement : machine et ownership cohérents.
-- Annulation : libération de chaque environnement/ressource exactement une fois.
-- Prompts imbriqués : une capture ne traverse pas le prompt extérieur.
-- One-shot : une continuation consommée ne peut pas être reprise une deuxième fois.
-
-## 7. Décisions et non-objectifs
-
-- **Frames explicites, pas CPS intégral** : préserver les appels directs hors du chemin migré, limiter les changements et mesurer le coût.
-- **Pas de scheduler préemptif dans ce lot** : le scheduler ne doit recevoir qu'une suspension possédant un état réellement reprenable.
-- **Pas de distribution** : une machine locale dépend encore du Store et des ressources du processus.
-- **Pas de promesse de sûreté QTT** : l'ownership runtime doit être démontré indépendamment du checker dépendant encore incomplet.
-- **Pas de réévaluation d'arguments impurs** : la pureté supposée n'est pas une stratégie de reprise.
-
-## 8. Critère de sortie R1
-
-R1 n'est terminé que lorsque l'application, les formes de contrôle nécessaires, les appels et les effets traversés par le chemin supporté peuvent suspendre puis reprendre avec leurs tests de non-rejeu verts. La simple existence d'une pile de frames, d'un `Continuation` copié ou d'un flag `capturing` ne satisfait pas ce critère.
-
 ## 5.1 — Contraintes vérifiées dans l'implémentation actuelle
 
 Inspection de `src/core/expr.zig` et `src/core/engine_expr.zig` sur `main` (2026-12-25).
@@ -219,3 +196,26 @@ La machine sait maintenant évaluer les six opérateurs de comparaison déjà d�
 Le test de progression utilise une condition 1 < 2, sélectionne la valeur 7 et place volontairement @spawn dans la branche non sélectionnée. La machine termine, produit 7 et ne consomme que les trois feuilles attendues (1, 2 et 7).
 
 **Limites :** les comparaisons ne rendent pas les appels, variables, gardes, effets ou constructeurs généraux reprenables. Les opérandes doivent eux-mêmes appartenir au sous-ensemble de la machine. Les comparaisons délèguent à evalCmp pour conserver les règles existantes ; aucun nouveau moteur de comparaison n'est introduit.
+
+## 6. Tests bloquants
+
+- Différentiel : même résultat et même erreur que l'évaluateur historique sur le corpus.
+- Effet non idempotent dans le premier argument : une suspension dans le deuxième argument ne rejoue jamais le premier.
+- Plusieurs arguments : suspension à chaque frontière possible, reprise jusqu'à completion.
+- Ordre d'évaluation conservé.
+- Allocation échouée pendant empilement : machine et ownership cohérents.
+- Annulation : libération de chaque environnement/ressource exactement une fois.
+- Prompts imbriqués : une capture ne traverse pas le prompt extérieur.
+- One-shot : une continuation consommée ne peut pas être reprise une deuxième fois.
+
+## 7. Décisions et non-objectifs
+
+- **Frames explicites, pas CPS intégral** : préserver les appels directs hors du chemin migré, limiter les changements et mesurer le coût.
+- **Pas de scheduler préemptif dans ce lot** : le scheduler ne doit recevoir qu'une suspension possédant un état réellement reprenable.
+- **Pas de distribution** : une machine locale dépend encore du Store et des ressources du processus.
+- **Pas de promesse de sûreté QTT** : l'ownership runtime doit être démontré indépendamment du checker dépendant encore incomplet.
+- **Pas de réévaluation d'arguments impurs** : la pureté supposée n'est pas une stratégie de reprise.
+
+## 8. Critère de sortie R1
+
+R1 n'est terminé que lorsque l'application, les formes de contrôle nécessaires, les appels et les effets traversés par le chemin supporté peuvent suspendre puis reprendre avec leurs tests de non-rejeu verts. La simple existence d'une pile de frames, d'un `Continuation` copié ou d'un flag `capturing` ne satisfait pas ce critère.
