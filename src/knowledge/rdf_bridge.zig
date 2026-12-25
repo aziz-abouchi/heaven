@@ -174,3 +174,20 @@ test "language literal maps to rdf langString" {
         .language = "fr",
     } }));
 }
+
+test "unsupported blank node rejects entire Turtle document without partial import" {
+    const allocator = std.testing.allocator;
+    var destination = knowledge_store.Store.init(allocator);
+    defer destination.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\ex:alice ex:name "Alice" .
+        \\_:local ex:name "Anonymous" .
+    ;
+    try std.testing.expectError(
+        error.BlankNodeScopeNotRepresentable,
+        importTurtle(allocator, &destination, document, "mixed.ttl", null),
+    );
+    try std.testing.expectEqual(@as(usize, 0), destination.count());
+}
