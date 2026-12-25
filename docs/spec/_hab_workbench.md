@@ -38,6 +38,12 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 
 - `@egraph_snapshot` ne renvoie plus de JSON codé en dur : `SimplifyEngine` conserve le dernier snapshot produit par une saturation réelle, activée à la demande par la capability `egraph:snapshot`. Le JSON versionné (`schema_version: 1`) ne contient que les nœuds référencés par les classes. Avant la première saturation, l'API renvoie `status: waiting` ; au-delà de 2 MiB, `status: too_large`. La limite de 2 MiB porte sur chaque snapshot conservé après sérialisation ; le buffer temporaire d'export n'est pas encore borné par un writer streaming. Chaque capture ajoute actuellement un littéral au Store append-only ; les anciens snapshots ne sont pas récupérés. Un stockage de snapshot remplaçable/borné reste nécessaire.
 - Dans le Workbench intégré, `repl-frame.html` arme `egraph:snapshot` à l'abonnement puis `@egraph_arm` avant chaque commande ; `@egraph_snapshot` est en lecture seule ; le REPL diffuse le dernier snapshot du moteur WASM via `BroadcastChannel('heaven-egraph')`; les octets sont lus par les exports WASM `getEGraphSnapshotPtr/Len`, sans passer par le buffer texte de 8 KiB ; `process-frame.html` le consomme. `/api/egraph` reste le fallback pour le moteur natif. Le snapshot décrit une saturation terminée, pas un flux pas-à-pas. Les événements `heaven-swarm` restent des observations locales au navigateur, pas une télémétrie serveur autoritaire.
+
+**Limite de sécurité :** `cap_acquire` est encore un stub qui retourne `42`
+(`docs/spec/_capabilities_gap.md`). `egraph:snapshot` est donc un jeton
+de capture local, pas une frontière d'autorisation ni une capability
+sécurisée. `@egraph_arm` active l'observation ; il ne protège pas l'accès
+aux données.
 - `/hab/ide` compose désormais l'IDE complet (`ide.html`) : éditeur, REPL, Debug et Observatory ; le renderer Hab natif reste en consolidation.
 - `src/vessel/public/dashboard.html` interroge `/telemetry` et affiche les métriques du `expr.Store` réellement sérialisées (`node_count`, `symbol_count`, `approx_bytes`, `hash_map_load`). Cet endpoint historique est non versionné et dépend du `WebBridge` Vessel ; il ne faut pas le confondre avec l'API du serveur HTTP Heaven pur.
 - `src/vessel/public/debugger-frame.html` est désormais une console de journaux réels reçus via `postMessage`/`BroadcastChannel`. Les faux boutons de pas-à-pas ont été retirés : pile d'appels, variables, breakpoints et contrôle de l'évaluateur ne sont pas encore connectés.
