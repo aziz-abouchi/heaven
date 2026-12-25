@@ -26,11 +26,11 @@
 
 | Rail | Travail actif | État vérifiable |
 |---|---|---|
-| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44 et #45 en validation ; durcissement WASM en branche dédiée, CI à venir |
+| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44, #45 et #46 en validation |
 | A | Validateur MIR structurel et compilation porteuse de preuves | Lots distincts ; validation et garanties à vérifier avant activation par défaut |
 | B | Convergence des talents, intention → artefact → capacité, ontologie/CAS | PR #41 fusionnée ; les capacités linguistiques restent partielles |
 | B | QTT surface et ownership mémoire | QTT existe partiellement ; analyse de régions et vérification d'échappement à développer |
-| C | Continuations, effets scopés, scheduler, acteurs et supervision | Prototypes et audits présents ; pas de runtime préemptif/distribué complet |
+| C | Continuations, effets scopés, scheduler, acteurs et supervision | PR #47 ajoute des limites de mailbox ; intégration aux régions et unification Engine.Process encore absentes |
 | C | Observabilité et Hab Workbench | composants partiels ; intégration des providers et du runtime à poursuivre |
 | D | HoTT/CAT, notations disciplinaires, essaim et Leibniz-MIR | recherche/specifications ; aucune promesse d'exécution générale |
 
