@@ -82,6 +82,7 @@ pub const Store = struct {
         if (value.provenance.revision) |revision| allocator.free(revision);
         if (value.provenance.rule_id) |rule| allocator.free(rule);
         if (value.provenance.premise_ids.len > 0) allocator.free(value.provenance.premise_ids);
+        if (value.provenance.premise_refs.len > 0) allocator.free(value.provenance.premise_refs);
     }
 
     /// Deep-copy an assertion and its provenance into this Store.
@@ -114,6 +115,11 @@ pub const Store = struct {
         else
             &.{};
         errdefer if (owned.provenance.premise_ids.len > 0) self.allocator.free(owned.provenance.premise_ids);
+        owned.provenance.premise_refs = if (value.provenance.premise_refs.len > 0)
+            try self.allocator.dupe(assertion.PremiseRef, value.provenance.premise_refs)
+        else
+            &.{};
+        errdefer if (owned.provenance.premise_refs.len > 0) self.allocator.free(owned.provenance.premise_refs);
         try self.assertions.append(self.allocator, owned);
         return self.assertions.items.len - 1;
     }
@@ -134,6 +140,25 @@ pub const Store = struct {
             indices[offset] = try self.addOwned(value);
         }
         return indices;
+    }
+
+    /// Deterministic identity of the complete ordered assertion snapshot.
+    /// This digest is non-cryptographic; it is for stable local references only.
+    pub fn snapshotId(self: *const Store) assertion.SnapshotId {
+        var low = std.hash.Wyhash.init(0x4b4e_4f57_4c45_4401);
+        var high = std.hash.Wyhash.init(0x4b4e_4f57_4c45_4402);
+        hashU64(&low, &high, self.assertions.items.len);
+        for (self.assertions.items) |item| hashAssertion(&low, &high, item);
+        return .{ .low = low.final(), .high = high.final() };
+    }
+
+    /// Resolve a premise only when this Store is exactly the referenced snapshot.
+    pub fn resolvePremise(
+        self: *const Store,
+        reference: assertion.PremiseRef,
+    ) ?assertion.Assertion {
+        if (!self.snapshotId().eql(reference.snapshot_id)) return null;
+        return self.get(reference.assertion_index);
     }
 
     pub fn count(self: *const Store) usize {
@@ -330,4 +355,153 @@ test "addOwned copies inference rule and premise references" {
     const stored = store.get(0) orelse return error.TestExpectedEqual;
     try std.testing.expectEqualStrings("rdfs.subClassOf.transitive.v1", stored.provenance.rule_id.?);
     try std.testing.expectEqualSlices(usize, &.{ 3, 7, 11 }, stored.provenance.premise_ids);
+}
+
+
+fn hashByte(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: u8) void {
+    const bytes = [_]u8{value};
+    low.update(&bytes);
+    high.update(&bytes);
+}
+
+fn hashU64(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: u64) void {
+    var bytes: [8]u8 = undefined;
+    for (0..8) |index| bytes[index] = @truncate(value >> @as(u6, @intCast(index * 8)));
+    low.update(&bytes);
+    high.update(&bytes);
+}
+
+fn hashField(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: []const u8) void {
+    hashU64(low, high, value.len);
+    low.update(value);
+    high.update(value);
+}
+
+fn hashOptionalField(low: *std.hash.Wyhash, high: *std.hash.Wyhash, value: ?[]const u8) void {
+    if (value) |field| {
+        hashByte(low, high, 1);
+        hashField(low, high, field);
+    } else {
+        hashByte(low, high, 0);
+    }
+}
+
+fn hashNode(low: *std.hash.Wyhash, high: *std.hash.Wyhash, node: assertion.triple.Node) void {
+    switch (node) {
+        .resource => |resource| {
+            hashByte(low, high, 0);
+            switch (resource) {
+                .uri => |uri| {
+                    hashByte(low, high, 0);
+                    hashField(low, high, uri);
+                },
+                .blank => |blank| {
+                    hashByte(low, high, 1);
+                    hashField(low, high, blank.source_id);
+                    hashOptionalField(low, high, blank.revision);
+                    hashField(low, high, blank.label);
+                },
+            }
+        },
+        .literal => |literal| {
+            hashByte(low, high, 1);
+            hashField(low, high, literal.lexical);
+            hashOptionalField(low, high, literal.datatype);
+            hashOptionalField(low, high, literal.language);
+        },
+    }
+}
+
+fn hashAssertion(low: *std.hash.Wyhash, high: *std.hash.Wyhash, item: assertion.Assertion) void {
+    hashNode(low, high, item.triple.subject);
+    hashNode(low, high, item.triple.predicate);
+    hashNode(low, high, item.triple.object);
+    hashByte(low, high, @intFromEnum(item.status));
+    if (item.confidence) |confidence| {
+        hashByte(low, high, 1);
+        hashByte(low, high, @intFromEnum(confidence));
+    } else {
+        hashByte(low, high, 0);
+    }
+    hashByte(low, high, @intFromEnum(item.provenance.source));
+    hashOptionalField(low, high, item.provenance.source_id);
+    hashU64(low, high, @bitCast(item.provenance.timestamp));
+    hashOptionalField(low, high, item.provenance.revision);
+    hashOptionalField(low, high, item.provenance.rule_id);
+    hashU64(low, high, item.provenance.premise_ids.len);
+    for (item.provenance.premise_ids) |index| hashU64(low, high, index);
+    hashU64(low, high, item.provenance.premise_refs.len);
+    for (item.provenance.premise_refs) |reference| {
+        hashU64(low, high, reference.snapshot_id.low);
+        hashU64(low, high, reference.snapshot_id.high);
+        hashU64(low, high, reference.assertion_index);
+    }
+}
+
+test "snapshot identity is stable for an identical ordered assertion snapshot" {
+    const allocator = std.testing.allocator;
+    var first = Store.init(allocator);
+    defer first.deinit();
+    var second = Store.init(allocator);
+    defer second.deinit();
+
+    const value = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:alice" } },
+            .predicate = .{ .resource = .{ .uri = "urn:type" } },
+            .object = .{ .resource = .{ .uri = "urn:Person" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user, .source_id = "test" },
+    };
+    _ = try first.add(value);
+    _ = try second.add(value);
+    try std.testing.expect(first.snapshotId().eql(second.snapshotId()));
+}
+
+test "snapshot identity changes when assertion provenance changes" {
+    const allocator = std.testing.allocator;
+    var first = Store.init(allocator);
+    defer first.deinit();
+    var second = Store.init(allocator);
+    defer second.deinit();
+
+    const base = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:alice" } },
+            .predicate = .{ .resource = .{ .uri = "urn:type" } },
+            .object = .{ .resource = .{ .uri = "urn:Person" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user, .source_id = "test-a" },
+    };
+    var changed = base;
+    changed.provenance.source_id = "test-b";
+    _ = try first.add(base);
+    _ = try second.add(changed);
+    try std.testing.expect(!first.snapshotId().eql(second.snapshotId()));
+}
+
+test "premise references resolve only against their exact snapshot" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const value = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:A" } },
+            .predicate = .{ .resource = .{ .uri = "urn:type" } },
+            .object = .{ .resource = .{ .uri = "urn:B" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    };
+    _ = try store.add(value);
+    const reference = assertion.PremiseRef{
+        .snapshot_id = store.snapshotId(),
+        .assertion_index = 0,
+    };
+    try std.testing.expect(store.resolvePremise(reference) != null);
+    _ = try store.add(value);
+    try std.testing.expect(store.resolvePremise(reference) == null);
 }
