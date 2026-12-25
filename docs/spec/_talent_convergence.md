@@ -261,6 +261,16 @@ Le premier consommateur Agent → CAS est maintenant câblé dans `evalAsk` :
 Un test d'intégration `ask Peux-tu simplifier x + 0 ?` a été ajouté à `commands_full_test.zig`. La grammaire est volontairement étroite : elle ne prétend pas comprendre le langage naturel général. Le niveau de maturité ne sera relevé qu'après validation CI. Le pont Turtle/Knowledge reste la prochaine intégration, avec préservation des sources et statuts d'assertions.
 
 
+### K3.3 — propriété mémoire et insertion transactionnelle KnowledgeStore
+
+- `KnowledgeStore.add` et `addOwned` effectuent désormais une copie profonde des nœuds RDF et des champs de provenance. Le Store possède les chaînes copiées ; l'appelant conserve la propriété des buffers sources et peut les libérer après insertion.
+- `addOwnedBatch` réserve la capacité avant toute insertion, puis copie les assertions. Si une copie échoue, les assertions déjà ajoutées par ce lot sont libérées et la longueur du Store est restaurée.
+- Les statuts épistémiques et les champs de provenance sont copiés sans normalisation ni fusion. Deux assertions du même triple avec des sources différentes restent distinctes.
+- Le parseur Turtle copie maintenant aussi l'IRI explicite du datatype lors du clonage d'un terme. Sans cette copie, les collections et expansions qui dupliquent des termes pouvaient perdre l'information du datatype personnalisé.
+- Tests ajoutés pour la durée de vie indépendante des buffers, les champs de provenance et les indices d'insertion par lot.
+
+Limites maintenues : l'identité des blank nodes reste non scoped dans `Resource.blank`, donc le pont RDF les refuse encore. Aucun import Turtle → KnowledgeStore complet ni inférence RDFS transactionnelle n'est revendiqué à ce stade.
+
 ### K3 — Premier adaptateur RDF → Knowledge (partiel)
 
 Le premier pont exécutable est ajouté dans `src/knowledge/rdf_bridge.zig` et câblé au graphe de modules et à la cible de tests `test_knowledge`.
