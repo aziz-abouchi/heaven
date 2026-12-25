@@ -66,6 +66,11 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
 
+## Modèle de valeurs et MIR typé
+
+- [`_representation_model.md`](./_representation_model.md) — distinction type logique / classe de représentation / layout et audit du modèle actuel.
+- [`_mir_typed_values.md`](./_mir_typed_values.md) — décision retenue pour un MIR SSA typé, inspiré de Lys mais indépendant des backends ; implémentation à réaliser.
+
 ## Motifs et sélection de clauses
 
 - [`mir-nested-patterns.md`](./mir-nested-patterns.md) — contrat réel du sous-ensemble de motifs MIR, profondeur, gardes et ordre des tests.
