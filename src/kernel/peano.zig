@@ -2300,6 +2300,20 @@ test "add(n, zero) is proved by nat_ind without a reduction shortcut" {
         try pool.mkApp(try pool.mkApp(add_ref, two), zero),
         two,
     );
+    const pool_valid = try validatePool(pool, proof, theorem_type);
+    std.debug.print("[ADD-ZERO-DEBUG] validatePool={}\n", .{pool_valid});
+    var debug_ctx = Context.init(std.testing.allocator);
+    defer debug_ctx.deinit();
+    for (pool.inner().axioms.items, 0..) |axiom, index| {
+        checkIsType(pool, &debug_ctx, axiom.type_idx) catch |err| {
+            std.debug.print("[ADD-ZERO-DEBUG] axiom {} failed: {s}\n", .{ index, @errorName(err) });
+            return;
+        };
+    }
+    check(pool, &debug_ctx, proof, theorem_type) catch |err| {
+        std.debug.print("[ADD-ZERO-DEBUG] proof check failed: {s}\n", .{@errorName(err)});
+        return;
+    };
     try std.testing.expect(try verify(pool, proof, theorem_type));
 }
 
