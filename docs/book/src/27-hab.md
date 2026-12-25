@@ -181,7 +181,7 @@ toutes le même niveau de maturité :
   `/api/egraph` reste le fallback natif. L'Observatory rend maintenant
   un graphe biparti classes ↔ nœuds membres, avec filtre, sélection d'une
   classe et liste des preuves de fusion associées ; le rendu est borné à
-  60 classes et 120 nœuds membres. Le schéma n'expose pas encore les arêtes
+  60 classes et 120 nœuds membres, 100 membres et 40 preuves dans le détail. Le schéma n'expose pas encore les arêtes
   d'opérandes ni les noms/provenances formelles des règles.
   Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
   borne chaque snapshot après sérialisation, pas le buffer temporaire ;
