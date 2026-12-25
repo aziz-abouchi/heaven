@@ -2,7 +2,7 @@
 //! This is a safe fast path, not a general language-understanding claim.
 
 const std = @import("std");
-const artifact = @import("../../core/artifact.zig");
+const artifact = @import("artifact");
 
 pub const Operation = enum(u8) { simplify };
 pub const Language = enum(u8) { french, english };
