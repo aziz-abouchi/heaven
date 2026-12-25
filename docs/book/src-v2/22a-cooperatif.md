@@ -40,32 +40,37 @@ Deux modèles existent :
 - **Coopératif** — la tâche décide quand céder la main (`yield`).
 - **Préemptif** — le système interrompt la tâche à tout moment.
 
-Le modèle coopératif est plus simple à implémenter et à raisonner.
-Mais il exige la **coopération** de toutes les tâches : si une tâche
-ne rend jamais la main, tout s'arrête.
+Le modèle coopératif est simple à raisonner, mais il faut distinguer
+l'évaluation directe du scheduler :
 
-> **Piège** — Coopératif ne veut pas dire « fair ».
+- Dans une évaluation directe sans budget, une boucle sans `yield`
+  peut monopoliser le thread.
+- Dans `schedule budget`, chaque handler est évalué sous un budget.
+  Si ce budget expire sans `yield_task` ni continuation reprenable,
+  le scheduler annule la tâche (`.cancelled`) ; il ne la reprend pas.
+
+> **Piège** — Budget borné ne signifie pas reprise.
 >
-> En Heaven coopératif, une tâche qui ne fait **jamais** `yield` bloque
-> les autres. Le scheduler n'a aucun moyen de la préempter — c'est le
-> **contrat** du coopératif : « je rends la main quand je peux ».
+>     -- Tâche coopérative : sauvegarde un état et cède la main
+>     good_loop s = (yield (s + 1))
 >
->     -- Boucle infinie sans yield : gèle tout
+>     -- Tâche non coopérative : sera annulée si son budget expire
 >     bad_loop _ = (bad_loop 0)
 >
->     -- Boucle fair : yield à chaque tour
->     good_loop _ = (let _ = (yield) in (good_loop 0))
+> `good_loop` peut progresser d'un appel de scheduler au suivant.
+> `bad_loop` ne reprend pas après l'interruption : son travail est
+> abandonné. Le budget protège donc le scheduler contre une boucle
+> sans fin, mais ne fournit pas une continuation.
 >
-> `bad_loop` monopolise le scheduler. `good_loop` laisse passer les
-> autres tâches à chaque itération.
+> **La règle** : une tâche qui doit progresser sur plusieurs quanta
+> doit utiliser `yield` et sauvegarder explicitement son état.
+> L'interruption best-effort aux safepoints est distincte de cette
+> coopération et ne fournit pas de reprise exacte. Voir le chapitre 22b.
 >
-> **La règle** : toute tâche censée durer > 10 ms doit `yield`
-> régulièrement. C'est **manuel**, pas automatique. Pour l'automatique,
-> voir le chapitre 22b (préemption par timer).
->
-> **Cas vécu** : `test_preemptive_coop.hvn` (4/4) teste exactement ce
-> contrat — sans `yield`, la tâche B ne démarre jamais. Le test le
-> prouve par échec contrôlé.
+> **Tests** : `tests/test_preemptive_coop.hvn` couvre le découpage
+> volontaire par `@budget_left`/`yield` et la progression sur plusieurs
+> appels à `schedule`. Il ne démontre pas une reprise d'une tâche
+> non coopérative.
 
 ## 2. Le scheduler
 
@@ -80,9 +85,10 @@ main :
     body s = ...      -- si fini, retourne le resultat
                       -- sinon, cede avec (yield new_state)
 
-Le scheduler alterne entre les tâches à chaque `yield`. Quand une
-tâche ne cède plus, elle est terminée. Quand toutes sont terminées,
-le scheduler retourne.
+Le scheduler alterne entre les tâches de même rang à chaque `yield`.
+Quand une tâche retourne, elle devient `.finished`. Si son budget
+expire sans suspension reprenable, elle devient `.cancelled`. Quand
+il ne reste plus de tâche `.ready`, le scheduler retourne.
 
 Trois primitives suffisent :
 
@@ -281,10 +287,11 @@ toutes les formes de récursion en quelques lignes.
    `yield` entre chaque. Lance-les. L'ordre observé est-il
    déterministe ? Modifie l'ordre de spawn — que se passe-t-il ?
 
-2. **La boucle qui gèle.** Écris `greedy _ = (let _ = (print "greedy") in (greedy 0))`
-   (sans `yield`). Spawn 1 tâche normale puis `greedy`. Lance. Que
-   se passe-t-il ? *Indice* : la tâche normale ne démarre jamais.
-   Propose deux corrections (yield dans greedy, ou préemption — voir 21b).
+2. **Budget et annulation.** Écris `greedy _ = (let _ = (print "greedy") in (greedy 0))`
+   (sans `yield`). Lance-la avec une autre tâche via `schedule`.
+   Observe que le budget finit par annuler `greedy` si elle ne cède
+   jamais la main. Compare avec une version qui utilise `yield state` :
+   celle-ci peut progresser sur plusieurs appels au scheduler.
 
 3. **Continuation capturée.** Écris une tâche qui fait `(let x = 1 in
    (let _ = (yield) in x))`. Que vaut `x` après le `yield` ? Est-ce
