@@ -27,6 +27,7 @@ pub const Reasoner = struct {
     ) !std.ArrayListUnmanaged(assertion.Assertion) {
         var result: std.ArrayListUnmanaged(assertion.Assertion) = .{};
         errdefer deinitResults(self.allocator, &result);
+        const source_snapshot_id = store.snapshotId();
 
         var edges: std.ArrayListUnmanaged(Edge) = .{};
         defer edges.deinit(self.allocator);
@@ -70,9 +71,18 @@ pub const Reasoner = struct {
                     }
 
                     const premises = try self.allocator.alloc(usize, reverse_path.items.len + 1);
+                    errdefer self.allocator.free(premises);
                     premises[0] = start.assertion_index;
                     for (reverse_path.items, 0..) |_, index| {
                         premises[index + 1] = reverse_path.items[reverse_path.items.len - 1 - index];
+                    }
+
+                    const premise_refs = try self.allocator.alloc(assertion.PremiseRef, premises.len);
+                    for (premises, 0..) |premise_index, index| {
+                        premise_refs[index] = .{
+                            .snapshot_id = source_snapshot_id,
+                            .assertion_index = premise_index,
+                        };
                     }
 
                     result.append(self.allocator, .{
@@ -86,8 +96,10 @@ pub const Reasoner = struct {
                             .source = .rdfs,
                             .rule_id = TRANSITIVE_RULE_ID,
                             .premise_ids = premises,
+                            .premise_refs = premise_refs,
                         },
                     }) catch |err| {
+                        self.allocator.free(premise_refs);
                         self.allocator.free(premises);
                         return err;
                     };
@@ -113,6 +125,9 @@ pub const Reasoner = struct {
         for (results.items) |item| {
             if (item.provenance.premise_ids.len > 0) {
                 allocator.free(item.provenance.premise_ids);
+            }
+            if (item.provenance.premise_refs.len > 0) {
+                allocator.free(item.provenance.premise_refs);
             }
         }
         results.deinit(allocator);
@@ -177,6 +192,13 @@ test "RDFS transitivity records the exact premise chain" {
 
     try std.testing.expectEqual(@as(usize, 1), closure.items.len);
     const inferred = closure.items[0];
+    const expected_snapshot = store.snapshotId();
+    try std.testing.expectEqual(@as(usize, 2), inferred.provenance.premise_refs.len);
+    for (inferred.provenance.premise_refs, 0..) |reference, index| {
+        try std.testing.expect(reference.snapshot_id.eql(expected_snapshot));
+        try std.testing.expectEqual(index, reference.assertion_index);
+        try std.testing.expect(store.resolvePremise(reference) != null);
+    }
     try std.testing.expect(inferred.triple.eql(subclass("A", "C").triple));
     try std.testing.expectEqual(assertion.Status.inferred, inferred.status);
     try std.testing.expectEqual(assertion.SourceKind.rdfs, inferred.provenance.source);
