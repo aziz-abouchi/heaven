@@ -925,15 +925,16 @@ de constructeurs reste hors du sous-ensemble accepté.
 ## Audit de confiance du noyau (mise à jour 2026-12-24)
 
 - Le nombre d'environ 780 lignes attribué au noyau était faux : le fichier
-  `src/kernel/peano.zig` compte 2 194 lignes à ce relevé, tests et
+  `src/kernel/peano.zig` compte 2 311 lignes à ce relevé, tests et
   constructeurs de preuves compris. Le comptage ne mesure pas à lui seul le
   TCB logique, mais l'écart documentaire est corrigé.
 - Les tests directs de `peano.zig` et `kernel_bridge.zig` sont ajoutés au
   graphe `zig build test` dans la PR #33 ; avant son intégration et une CI
   verte, ne pas les présenter comme actifs sur `main`.
 - La règle de réduction non définitionnelle `add(n, 0) -> n` est retirée
-  dans cette branche. Le candidat `mkAddZeroRightProof` tente de dériver
-  l'égalité par induction et doit être validé par les tests du noyau.
+  dans cette branche. `mkAddZeroRightProof` et `mkMulZeroRightProof`
+  construisent des candidats par induction ; leurs tests doivent passer sur
+  la tête exacte de la PR avant toute affirmation plus forte.
 - Les références utilisent des identifiants internés par égalité exacte,
   plutôt que des hashes comme identité logique. Le pont n'invente plus
   d'axiomes `x : Nat` pour les symboles libres.
