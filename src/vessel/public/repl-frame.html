@@ -116,6 +116,7 @@
     }
 
     const swarmChannel = new BroadcastChannel('heaven-swarm');
+    const egraphChannel = new BroadcastChannel('heaven-egraph');
     swarmChannel.onmessage = (event) => {
       const data = event.data;
       if (!data || !data.type) return;
@@ -219,6 +220,57 @@
     function readWasmString(ptr, len) {
       return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len));
     }
+
+    // Snapshot du véritable E-Graph du moteur WASM, partagé avec les panneaux
+    // Workbench via BroadcastChannel. La capability est armée avant chaque
+    // commande utilisateur ; une saturation terminée produit un snapshot.
+    let egraphCapId = null;
+
+    function dispatchRaw(source) {
+      const bytes = new TextEncoder().encode(source);
+      const ptr = wasm.getInputPtr();
+      new Uint8Array(memory.buffer).set(bytes, ptr);
+      const outLen = wasm.dispatch(bytes.length, 0);
+      if (outLen <= 0) return '';
+      return new TextDecoder().decode(
+        new Uint8Array(memory.buffer, wasm.getOutputPtr(), outLen)
+      );
+    }
+
+    function dispatchContent(raw) {
+      const separator = raw.indexOf('|');
+      return (separator >= 0 ? raw.slice(separator + 1) : raw).trim();
+    }
+
+    function armEGraphCapture() {
+      if (!wasm) return;
+      try {
+        const raw = dispatchRaw('(cap_acquire "egraph:snapshot")');
+        const capId = Number.parseInt(dispatchContent(raw), 10);
+        if (Number.isSafeInteger(capId) && capId > 0) egraphCapId = capId;
+      } catch (error) {
+        console.warn('[EGraph] capture capability unavailable:', error);
+      }
+    }
+
+    function publishEGraphSnapshot() {
+      if (!wasm || egraphCapId === null) return;
+      try {
+        const raw = dispatchRaw('(@egraph_snapshot ' + egraphCapId + ')');
+        const encoded = dispatchContent(raw);
+        let jsonText = encoded;
+        try { jsonText = JSON.parse(encoded); } catch (_) {}
+        const snapshot = JSON.parse(jsonText);
+        if (!snapshot || snapshot.schema_version !== 1) return;
+        egraphChannel.postMessage({
+          type: 'snapshot',
+          source: 'browser-wasm',
+          snapshot
+        });
+      } catch (_) {
+        // Une erreur de snapshot ne doit jamais interrompre le REPL.
+      }
+    }
     const jsImports = {
       // HEAVEN:WASM_IMPORTS_ADDED - matching externs in wasm32_freestanding.zig
       // Stubs : VFS non implemente (retourne 0 = FileNotFound),
@@ -311,6 +363,8 @@
         window._heavenVfsImports = window.HeavenVFS.makeVfsImports(() => memory);
         await window.HeavenVFS.vfsInit('.');
         wasm.init();
+        armEGraphCapture();
+        window.setInterval(publishEGraphSnapshot, 3000);
         if (wasm.set_debug_logging) {
     wasm.set_debug_logging(false);
 }
@@ -382,6 +436,7 @@
         addLine('✗ WASM not loaded', 'error');
         return;
       }
+      armEGraphCapture();
       try {
         const encoder = new TextEncoder();
         const bytes = encoder.encode(line);
@@ -398,6 +453,7 @@
           };
           addLine(' → ' + text, clsMap[type] || 'result');
         }
+        publishEGraphSnapshot();
       } catch (err) {
         addLine('✗ ' + err.message, 'error');
       }
