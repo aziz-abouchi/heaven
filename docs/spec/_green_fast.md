@@ -82,3 +82,37 @@ dans son propre périmètre, avec du code et des tests à l'appui.
 - Frames tuple R1 : enfants et résultats partagent une seule allocation contiguë. Voir la PR #72.
 
 Ces changements réduisent des coûts structurels identifiés ; ils ne constituent pas encore un benchmark comparatif. Le gain doit être quantifié sur les corpus représentatifs avant toute affirmation chiffrée.
+
+
+## Abstractions à coût nul
+
+Une abstraction est *zero-cost* relativement à une implémentation directe de
+référence si, après compilation, elle n'ajoute ni allocation, ni indirection,
+ni branchement, ni copie, ni travail observable supplémentaire dans le profil
+considéré. « Zéro coût » ne signifie pas que l'opération sous-jacente est
+gratuite : cela signifie que l'abstraction n'ajoute pas de surcoût.
+
+Règles de conception du langage et du compilateur :
+
+1. Résoudre statiquement les abstractions lorsque types, quantités et
+   capacités sont connus à la compilation.
+2. Préférer le dispatch statique et les représentations spécialisées sur le
+   chemin chaud ; le dispatch dynamique doit être explicite ou justifié par
+   un profil sémantique et son coût doit être visible.
+3. Les génériques, interfaces, traits, effets et contraintes de capacités ne
+   doivent pas imposer un objet boîte, une table virtuelle, une allocation ou
+   une copie par défaut. Monomorphisation, effacement de types ou lowering
+   direct sont choisis selon le coût total du programme et du compilateur.
+4. Les abstractions de ressources doivent se réduire à des transferts de
+   propriété, compteurs ou instructions de durée de vie lorsque c'est possible.
+   QTT/Perceus ne sont des preuves de coût nul que si le checker et le backend
+   appliquent effectivement ces règles.
+5. Si un coût ne peut pas être éliminé, l'API doit l'exposer : allocation,
+   partage, synchronisation, boxing, suspension, dispatch dynamique ou copie.
+6. Vérifier l'absence de surcoût dans le code généré et sur un benchmark
+   représentatif. Une annotation `inline`, un type abstrait ou une preuve
+   logique ne suffit pas à elle seule.
+
+Cette politique s'applique au langage, aux bibliothèques, au runtime, aux
+backends et aux outils de développement. Elle n'autorise jamais à supprimer
+une vérification nécessaire à la sûreté ou à la correction.
