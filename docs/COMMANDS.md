@@ -97,7 +97,8 @@ avec `f args = ...`. Aucune clause 0-pattern n'est utilisee.
 | Mot-clé | Rôle |
 |---|---|
 | `theorem t : a = b` | Déclare un théorème |
-| `prove t by eval\|simplify\|induction x\|...` | Prouve (stratégie monolithique) |
+| `prove t by eval\|simplify\|...` | Vérifie par évaluation ou simplification (non certifié kernel) |
+| `prove t by induction x` | Désactivé : la route monolithique ne produit pas de certificat pour le but exact |
 | `prove t by { t1; t2; ... }` | Prouve (tactics composables) |
 | `skill name` | Applique une skill au théorème actif |
 
