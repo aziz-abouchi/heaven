@@ -69,6 +69,12 @@ Un résultat obtenu avec `heaven run` sur un binding `let` démontre le
 comportement de ce chemin d'exécution, pas l'application globale des
 multiplicités aux paramètres de fonction.
 
+La déclaration HIR conserve chaque paramètre sous la forme
+`FunctionParam` (nom, quantité optionnelle, type optionnel) ainsi que
+l'annotation du type de retour. `many` reste une forme de binding
+historique : elle n'est pas acceptée par la grammaire des quantités
+de paramètres.
+
 ## 3. Erasure : objectif et comportement actuel
 
 Dans une QTT complète, une expression de quantité zéro est
@@ -191,6 +197,22 @@ ou un nombre de sessions restant sans mesure technique vérifiable.
 > complète, l'érasure uniforme et l'exploitation mémoire restent
 > des objectifs.
 
+## 9. Régions physiques et modèle de durée de vie (2026-12-25)
+
+Heaven ne vise ni GC traçant ni heap généraliste d'objets pour les valeurs du langage. Les allocations du compilateur bootstrap et le backing storage des régions utilisent encore des allocateurs hôtes ; ce n'est pas une garantie d'absence de toute réservation mémoire dynamique.
+
+Trois implémentations bump sont maintenant intégrées :
+
+| Cible | Mécanisme | Durée de vie / limite |
+|---|---|---|
+| Interpréteur MIR | `DataStack` borné, réservation par pages, `mark/rewind/reset` | par exécution, 16 MiB par défaut |
+| QBE natif | région BSS 16 MiB, alignement 16 octets, `raw_free` no-op | durée de vie du processus, non thread-safe |
+| WASM | mémoire linéaire, `$__bump`, `$region_top`, alignement 8, `memory.grow` | durée de vie de l'instance, pas de reset par acteur/tâche |
+
+Les trois cibles partagent l'algorithme bump et doivent partager les invariants, mais pas nécessairement la même implémentation physique. La région QBE statique, la mémoire linéaire WASM et le DataStack MIR répondent à des contraintes différentes. Le contrat commun est décrit dans `docs/spec/_memory_regions.md`.
+
+**Ce qui reste à démontrer :** analyse d'échappement, réutilisation sûre des checkpoints, propriété par tâche/acteur, transferts de régions, capture par continuations et enforcement QTT. Les allocateurs actuels ne constituent pas encore une preuve d'ownership ou de durée de vie.
+
 ## Exercices
 
 1. Vérifier `countSymUses` dans `expr_parser.zig`.
@@ -253,3 +275,4 @@ Trois implémentations bump sont maintenant intégrées :
 Les trois cibles partagent l'algorithme bump et doivent partager les invariants, mais pas nécessairement la même implémentation physique. La région QBE statique, la mémoire linéaire WASM et le DataStack MIR répondent à des contraintes différentes. Le contrat commun est décrit dans `docs/spec/_memory_regions.md`.
 
 **Ce qui reste à démontrer :** analyse d'échappement, réutilisation sûre des checkpoints, propriété par tâche/acteur, transferts de régions, capture par continuations et enforcement QTT. Les allocateurs actuels ne constituent pas encore une preuve d'ownership ou de durée de vie.
+
