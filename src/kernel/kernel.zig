@@ -11,7 +11,7 @@
 //
 // API de façade : importer `kernel` et ne rien voir d'autre.
 // ═══════════════════════════════════════════════════════════
-pub const peano = @import("peano.zig");
+const peano = @import("peano.zig");
 pub const ast = @import("ast.zig");
 pub const typechecker = @import("typechecker.zig");
 pub const conversion = @import("conversion.zig");
