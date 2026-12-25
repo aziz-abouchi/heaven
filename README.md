@@ -44,7 +44,9 @@ lorsqu'elles ne sont pas déjà présentes.
 Le dépôt fournit [`examples/fib.hvn`](examples/fib.hvn) :
 
 ```heaven
-fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
+fib 0 = 0
+fib 1 = 1
+fib n = fib (n - 1) + fib (n - 2)
 
 fib 25
 ```
