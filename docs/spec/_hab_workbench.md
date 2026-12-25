@@ -24,12 +24,12 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - `hab/app.hvn` compose les composants enfants et leurs ticks.
 - `hab/apps/ide_trees.hvn` construit les pages IDE, REPL, Dashboard et Docs.
 - Ces pages délèguent encore l'éditeur et le dashboard à des iframes HTML.
-- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab.
+- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab. Le fichier servi doit rester synchronisé avec sa copie `src/vessel/public/hab/runtime/hab_runtime.js` ; les deux copies sont maintenues identiques.
 - `src/vessel/public/editor-frame.html` fournit l'éditeur actuel, mais son implémentation est encore principalement DOM/JavaScript.
 
 ### Runtime navigateur et renderer
 
-- Le runtime WASM vérifie désormais la présence des exports requis et contrôle les plages mémoire avant toute lecture/écriture depuis JavaScript.
+- Le runtime WASM vérifie désormais la présence des exports requis et contrôle les plages mémoire avant toute lecture/écriture depuis JavaScript. Le prelude échoue explicitement si une définition manque, les résultats entiers sont validés strictement et les noms d'applications/tags HTML sont bornés.
 - Ces contrôles bornent les accès du pont navigateur ; ils ne constituent ni un sandbox complet du code Heaven, ni un renderer Hab générique.
 - Le rendu reste limité au prototype courant ; la récursion sur l'arbre, l'échappement/validation systématique des nœuds et les tests DOM restent le jalon H1.
 
