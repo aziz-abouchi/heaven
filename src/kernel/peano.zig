@@ -1230,7 +1230,7 @@ pub fn mkDistribProof(pool: *TermPool, a_arg: u32, b_arg: u32, c_arg: u32) !u32 
     const mul_a_c = try pool.mkApp(try pool.mkApp(mul_ref, base_a), base_c);
     const mul_zero_proof = try mkMulZeroRightProof(pool, base_a);
     const add_transport = try pool.mkApp(
-        try mkCongAddLProof(pool, mul_a_zero, try pool.mkZero(), mul_zero_proof),
+        try mkCongAddRProof(pool, mul_a_zero, try pool.mkZero(), mul_zero_proof),
         mul_a_c,
     );
     const base_body = try mkSymProof(
