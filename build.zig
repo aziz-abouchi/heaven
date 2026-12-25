@@ -1608,6 +1608,18 @@ pub fn build(b: *std.Build) void {
             .{ .name = "expr", .module = expr_mod },
         },
     }) });
+
+    const test_module_dump = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/module_dump.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "engine_expr", .module = engine_expr_mod },
+            .{ .name = "type_registry", .module = type_registry_mod },
+            .{ .name = "sexpr_dump", .module = sexpr_dump_mod },
+        },
+    }) });
     const test_abi_precision = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/platform/abi/precision.zig"),
         .target = target,
@@ -2254,6 +2266,7 @@ pub fn build(b: *std.Build) void {
     }) });
 
     test_step.dependOn(&b.addRunArtifact(test_sexpr_dump).step);
+    test_step.dependOn(&b.addRunArtifact(test_module_dump).step);
     const test_mir_soundness = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/test_mir_soundness.zig"),
         .target = target,
