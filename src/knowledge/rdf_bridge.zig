@@ -17,8 +17,8 @@ const assertion = @import("assertion");
 const knowledge_store = @import("knowledge_store");
 
 /// Parse and import one Turtle document into the owning KnowledgeStore.
-/// Blank nodes remain explicitly unsupported until document-scoped identity
-/// is represented by the Knowledge resource model.
+/// Blank-node labels are scoped by source_id and revision; the Store takes
+/// ownership of every resulting string during the atomic batch insertion.
 pub fn importTurtle(
     allocator: std.mem.Allocator,
     destination: *knowledge_store.Store,
@@ -37,7 +37,7 @@ pub fn importTurtle(
 
     for (parsed, 0..) |item, index| {
         assertions[index] = .{
-            .triple = try convert(item),
+            .triple = try convertInDocument(item, source_id, revision),
             .status = .imported,
             .provenance = .{
                 .source = .rdf,
@@ -100,6 +100,37 @@ fn convertTerm(term: turtle.Term, position: enum { subject, predicate, object })
                 .language = lit.lang,
             } };
         },
+    };
+}
+
+/// Convert a term while assigning blank nodes an explicit document scope.
+fn convertTermInDocument(
+    term: turtle.Term,
+    position: enum { subject, predicate, object },
+    source_id: []const u8,
+    revision: ?[]const u8,
+) ConvertError!triple.Node {
+    return switch (term) {
+        .blank_node => |label| .{ .resource = .{ .blank = .{
+            .source_id = source_id,
+            .revision = revision,
+            .label = label,
+        } } },
+        else => try convertTerm(term, position),
+    };
+}
+
+/// Convert a complete Turtle triple with document-scoped blank-node identity.
+/// The returned slices borrow from the document and scope arguments.
+pub fn convertInDocument(
+    value: turtle.Triple,
+    source_id: []const u8,
+    revision: ?[]const u8,
+) ConvertError!triple.Triple {
+    return .{
+        .subject = try convertTermInDocument(value.subject, .subject, source_id, revision),
+        .predicate = try convertTermInDocument(value.predicate, .predicate, source_id, revision),
+        .object = try convertTermInDocument(value.object, .object, source_id, revision),
     };
 }
 
@@ -175,19 +206,35 @@ test "language literal maps to rdf langString" {
     } }));
 }
 
-test "unsupported blank node rejects entire Turtle document without partial import" {
+test "blank nodes retain identity within a document and differ across scopes" {
     const allocator = std.testing.allocator;
     var destination = knowledge_store.Store.init(allocator);
     defer destination.deinit();
 
     const document =
         \\@prefix ex: <https://example.test/> .
-        \\ex:alice ex:name "Alice" .
         \\_:local ex:name "Anonymous" .
+        \\_:local ex:age "42" .
     ;
-    try std.testing.expectError(
-        error.BlankNodeScopeNotRepresentable,
-        importTurtle(allocator, &destination, document, "mixed.ttl", null),
-    );
-    try std.testing.expectEqual(@as(usize, 0), destination.count());
+
+    const first = try importTurtle(allocator, &destination, document, "people.ttl", "rev-1");
+    defer allocator.free(first);
+    const same_scope = destination.get(first[0]) orelse return error.TestExpectedEqual;
+    const repeated_label = destination.get(first[1]) orelse return error.TestExpectedEqual;
+    try std.testing.expect(same_scope.triple.subject.eql(repeated_label.triple.subject));
+
+    const same_revision = try importTurtle(allocator, &destination, document, "people.ttl", "rev-1");
+    defer allocator.free(same_revision);
+    const same_source_again = destination.get(same_revision[0]) orelse return error.TestExpectedEqual;
+    try std.testing.expect(same_scope.triple.subject.eql(same_source_again.triple.subject));
+
+    const other_source = try importTurtle(allocator, &destination, document, "other.ttl", "rev-1");
+    defer allocator.free(other_source);
+    const other_document = destination.get(other_source[0]) orelse return error.TestExpectedEqual;
+    try std.testing.expect(!same_scope.triple.subject.eql(other_document.triple.subject));
+
+    const other_revision = try importTurtle(allocator, &destination, document, "people.ttl", "rev-2");
+    defer allocator.free(other_revision);
+    const revised_document = destination.get(other_revision[0]) orelse return error.TestExpectedEqual;
+    try std.testing.expect(!same_scope.triple.subject.eql(revised_document.triple.subject));
 }
