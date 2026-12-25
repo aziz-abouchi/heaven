@@ -154,9 +154,9 @@ if "validatePool(self, type_idx, type_idx)" not in peano or "checkIsType(self, &
     errors.append("axiom declarations must reject ill-formed type terms")
 if "const TermPoolState = struct" not in peano or "pub const AxiomEntry" in peano or "pub const DeltaScheme" in peano:
     errors.append("kernel signature and reduction state must remain opaque to callers")
-if "opaque_state: *anyopaque" not in peano or "pub fn init(allocator: Allocator) !TermPool" not in peano:
+if "pub const TermPool = opaque" not in peano or "pub fn init(allocator: Allocator) !*TermPool" not in peano:
     errors.append("TermPool must expose only an opaque, fallibly allocated state")
-if "for (pool.state.axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
+if "for (pool.innerConst().axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
     errors.append("verify must revalidate the declared axiom signature")
 if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
     errors.append("delta reductions must be bound to their designated constants")
@@ -169,7 +169,7 @@ if "symbol_id: u32" not in axiom_decl or "name_hash: u64" in axiom_decl:
     errors.append("axiom identity must use exact interned symbol IDs, not hashes")
 if 'test "axiom identities use exact interned names, not hashes"' not in peano:
     errors.append("kernel must test exact symbol identity")
-if "if (term.payload >= pool.state.symbols.items.len) return false;" not in peano:
+if "if (term.payload >= pool.innerConst().symbols.items.len) return false;" not in peano:
     errors.append("kernel verifier must validate reference symbol IDs")
 if "MAX_SYMBOL_NAME_BYTES: usize = 256" not in peano or "name.len > MAX_SYMBOL_NAME_BYTES" not in peano:
     errors.append("kernel symbol names must have a bounded length")
