@@ -109,6 +109,11 @@ if "pool.mkRef(name)" not in bridge:
     errors.append("kernel bridge must preserve exact symbol names in references")
 if "MAX_BRIDGE_DEPTH: u16 = 512" not in bridge or "MAX_BRIDGE_NODES: u32 = 100_000" not in bridge or "exprToTermBounded" not in bridge:
     errors.append("Core-to-kernel translation must have explicit depth and node budgets")
+for guard in ("InvalidExprId", "InvalidLiteralId", "InvalidSymbolId", "InvalidExprSpan"):
+    if guard not in bridge:
+        errors.append(f"Core bridge must validate hostile Store input: {guard}")
+if 'test "Core bridge rejects invalid node, literal, symbol and span indices"' not in bridge:
+    errors.append("Core bridge index validation must have negative regression tests")
 if 'test "Core bridge rejects excessive recursion depth"' not in bridge or 'test "Core bridge fuel bounds node traversal and Peano literal expansion"' not in bridge:
     errors.append("Core bridge resource bounds must have negative regression tests")
 if "peano." in bridge or "kernel.verify(pool," not in bridge:
