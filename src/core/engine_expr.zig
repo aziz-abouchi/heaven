@@ -4432,6 +4432,54 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
     try std.testing.expectEqual(@as(i64, 4), store.lits.items[result_node.aux].int);
 }
 
+test "R1 block frame resumes n-ary children without replay" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const four = try store.int(4);
+    const nine = try store.int(9);
+    const plus = try store.sym("+");
+    const block_sym = try store.sym("block");
+
+    const first_args = [_]Id{ one, two };
+    const first = try store.apply(plus, &first_args);
+    const second_args = [_]Id{ three, four };
+    const second = try store.apply(plus, &second_args);
+    const block_args = [_]Id{ first, second, nine };
+    const root = try store.apply(block_sym, &block_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    // Stop exactly after child 0. Its two leaves must remain consumed.
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 24) : (fuel += 1) {
+        if (machine.frames.items.len == 1 and
+            machine.frames.items[0].kind == .sequence and
+            machine.frames.items[0].sequence_index == 1 and
+            machine.result == null) break;
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.running, state);
+    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+
+    // Resume through the remaining expression and final value.
+    fuel = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 5), machine.leaf_evaluations);
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 9), store.lits.items[result_node.aux].int);
+}
+
 
 fn evalUnary(store: *Store, a: Id, op: enum { not }) EvalError!Id {
     _ = op;
