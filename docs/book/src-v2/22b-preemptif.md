@@ -77,45 +77,32 @@ compatibles ; sans continuation reprenable, le scheduler annule la tâche.
 désormais `error.TypeError`, car l'argument doit être une string.
 Compat 0 → `.both` à rétablir en dette 3.4b-bis.
 
-> **Sous le capot** — Comment le timer interrompt une tâche.
+> **Sous le capot** — interruption et décision du scheduler.
 >
-> Deux mécanismes travaillent ensemble (`_concurrency.md` C3) :
+> Le timer natif (quand disponible) ou le budget fuel positionne un
+> signal observé aux safepoints. L'évaluateur propage alors
+> `error.SuspendRequested`, que `evalWithBudget` convertit en résultat
+> `.suspended`.
 >
-> **1. Timer (SIGALRM côté OS, ou `setitimer`)** — toutes les N ms, le
-> noyau envoie un signal au processus Heaven. Le handler (en C-style
-> dans `core/engine_expr.zig`) positionne un flag atomique :
+> Le scheduler examine ensuite `engine.pending_capture` :
 >
->     preempt_flag.store(true, .seq_cst)
+> - `yield_task` : il consomme la capture, sauvegarde `new_state` dans
+>   `current_state` et remet la tâche en `.ready` ;
+> - aucune capture reprenable : il annule la tâche (`.cancelled`) pour
+>   éviter de rejouer des effets déjà observés.
 >
-> **2. Safepoints** — la boucle d'évaluation vérifie `preempt_flag`
-> toutes les M réductions (typiquement 10 000). Si le flag est levé,
-> elle **sort** de la boucle, retourne `error.Preempted`, le scheduler
-> marque la tâche et passe à la suivante.
+> Il ne restaure donc pas le point d'exécution et ne relance pas le
+> corps après un budget épuisé. L'état `.preempted` est réservé à la
+> future machine de continuation. Les réductions entre safepoints
+> donnent une granularité de contrôle, pas une borne universelle de
+> latence murale : celle-ci dépend du backend, du coût des opérations
+> et des appels non interruptibles.
 >
->     while (reductions < budget) {
->         if (preempt_flag.load(.acquire)) return error.Preempted;
->         reductions += 1;
->         ...eval step...
->     }
->
-> **Ce que ça implique** :
-> - **Latence bornée** : entre 2 safepoints, ~10 000 réductions. Si une
->   réduction est rapide (10 ns), on est à ~100 µs. C'est la **borne
->   supérieure** de latence avant préemption.
-> - **Pas de capture d'état** : à la sortie de la boucle, on sait
->   *qu'on a été interrompu*, pas *où exactement*. D'où le redémarrage
->   par `state` (piège ci-dessus).
-> - **Coût** : chaque itération fait un load atomique. Négligeable
->   (<1% sur des réductions normales), mais visible sur des boucles
->   très denses. Les tests de perf (`test_preemptive_split.hvn`) le
->   mesurent.
->
-> **Pourquoi pas de capture exacte** : la boucle d'évaluation utilise
-> la pile C en direct (récursion native). Capturer l'état exact
-> demanderait soit de CPS-transformer tout l'interpréteur, soit des
-> continuations délimitées natives — le chantier `captureCont` (3a-3b).
-> En attendant, le redémarrage est une approximation **safe** : elle
-> garantit qu'aucune tâche ne gèle le système, au prix de la pureté.
+> **Pourquoi pas de reprise exacte ?** L'évaluateur principal utilise
+> encore des activations récursives Zig. La machine R1 explicite existe
+> comme prototype restreint, mais elle ne couvre pas encore les appels,
+> variables, environnements mutables et effets. Elle n'est pas branchée
+> au scheduler. Voir `docs/spec/_r1_eval_machine.md`.
 
 ### Boucle native `@loop_until` (2026-10-28)
 
