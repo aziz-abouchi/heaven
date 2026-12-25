@@ -46,6 +46,12 @@
     <div class="metric-row"><span class="metric-label">WASM linear memory</span><span class="metric-value" id="pm-mem">—</span></div>
     <div class="metric-row"><span class="metric-label">WASM Engine.Process records</span><span class="metric-value" id="pm-procs">—</span></div>
     <div class="metric-row"><span class="metric-label">Estimated Engine.Process storage</span><span class="metric-value" id="pm-proc-mem">—</span></div>
+    <div class="metric-row"><span class="metric-label">Core Store nodes</span><span class="metric-value" id="pm-store-nodes">—</span></div>
+    <div class="metric-row"><span class="metric-label">Core Store literals</span><span class="metric-value" id="pm-store-literals">—</span></div>
+    <div class="metric-row"><span class="metric-label">Core Store pool IDs</span><span class="metric-value" id="pm-store-pool">—</span></div>
+    <div class="metric-row"><span class="metric-label">Core Store interner map</span><span class="metric-value" id="pm-store-interner">—</span></div>
+    <div class="metric-row"><span class="metric-label">Core Store array buffers</span><span class="metric-value" id="pm-store-buffers">—</span></div>
+    <div class="metric-row"><span class="metric-label">Interned string payload</span><span class="metric-value" id="pm-store-strings">—</span></div>
     <div class="metric-row"><span class="metric-label">Messages observed in this tab</span><span class="metric-value" id="pm-msgs">0</span></div>
     <div class="metric-row"><span class="metric-label">Host/process CPU and RSS</span><span class="metric-value">unavailable</span></div>
     <p class="muted" id="pm-source">No snapshot received yet. A dash means unavailable, not zero.</p>
@@ -318,9 +324,19 @@
         if (data.type === 'runtime_stats' && data.stats) {
           const stats = data.stats;
           if (Number.isFinite(stats.processes) && Number.isFinite(stats.process_mem)) {
+            const formatBytes = value => value >= 1024
+              ? (value / 1024).toFixed(1) + ' KiB'
+              : value + ' B';
             byId('pm-procs').textContent = String(stats.processes);
-            byId('pm-proc-mem').textContent = (stats.process_mem / 1024).toFixed(1) + ' KiB (estimated)';
-            sourceEl.textContent = 'WASM process-model snapshot · ' +
+            byId('pm-proc-mem').textContent = formatBytes(stats.process_mem) + ' (estimated)';
+            byId('pm-store-nodes').textContent = stats.store_nodes + ' / ' + stats.store_nodes_capacity;
+            byId('pm-store-literals').textContent = stats.store_literals + ' / ' + stats.store_literals_capacity;
+            byId('pm-store-pool').textContent = stats.store_pool + ' / ' + stats.store_pool_capacity;
+            byId('pm-store-interner').textContent = stats.store_interner_map + ' / ' + stats.store_interner_map_capacity;
+            byId('pm-store-buffers').textContent = formatBytes(stats.store_used_buffer_bytes) +
+              ' / ' + formatBytes(stats.store_reserved_buffer_bytes);
+            byId('pm-store-strings').textContent = formatBytes(stats.store_interned_string_bytes);
+            sourceEl.textContent = 'WASM runtime snapshot · ' +
               new Date(data.timestamp_ms || Date.now()).toLocaleTimeString();
           }
           return;
