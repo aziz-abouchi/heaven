@@ -236,6 +236,9 @@ if "bash tests/trust_check.sh" not in ci:
 for phrase in ("G1.", "G2.", "G3.", "G4.", "kernel_certified", "TCB"):
     if phrase not in trust:
         errors.append(f"trust base document missing required section/term: {phrase}")
+for phrase in ("Dette mémoire connue : Store/Core", "Store.init", "spanSliceConst", "snapshotArgs", "priorité S0"):
+    if phrase not in trust:
+        errors.append(f"trust base must disclose the unresolved Store memory-safety debt: {phrase}")
 
 if errors:
     for error in errors:
