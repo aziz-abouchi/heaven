@@ -20,7 +20,7 @@ const FnDefs = std.AutoHashMap(u32, FnDef);
 pub const heap_base: u32 = 4096;
 
 /// Adresses des chaines litterales (index = root.str_pool) et debut du tas.
-const StrLayout = struct { addrs: []u32, heap_start: u32 };
+const StrLayout = struct { addrs: []u32, region_start: u32 };
 
 fn layoutStrings(allocator: std.mem.Allocator, root: *const MirFunction) !StrLayout {
     const addrs = try allocator.alloc(u32, root.str_pool.items.len);
@@ -29,7 +29,7 @@ fn layoutStrings(allocator: std.mem.Allocator, root: *const MirFunction) !StrLay
         addrs[i] = at;
         at += @as(u32, @intCast(bytes.len)) + 1; // NUL final
     }
-    return .{ .addrs = addrs, .heap_start = (at + 7) & ~@as(u32, 7) };
+    return .{ .addrs = addrs, .region_start = (at + 7) & ~@as(u32, 7) };
 }
 
 /// Contexte d'emission partage par emitBody/emitInstr.
@@ -53,17 +53,17 @@ pub fn emitWatLoop(
     var buf: std.ArrayList(u8) = .empty;
     errdefer buf.deinit(allocator);
     const w = buf.writer(allocator);
-    // Invariant MIR : un pointeur de tas est >= 4096 ; les constructeurs sans
+    // Invariant MIR : une adresse de région dynamique est >= 4096 ; les constructeurs sans
     // argument sont des entiers immediats < 4096 (cf. `>= 4096` dans la
-    // compilation des clauses ADT, mir.zig). Le tas WAT demarre donc a 4096,
-    // pas a 8 : sinon un noeud ICons serait pris pour un constructeur nul.
+    // compilation des clauses ADT, mir.zig). La région WAT démarre donc à 4096,
+    // pas à 8 : sinon un nœud ICons serait pris pour un constructeur nul.
     const lay = try layoutStrings(allocator, root);
     defer allocator.free(lay.addrs);
     const ftab = try @constCast(root).collectFtab(allocator);
     defer allocator.free(ftab);
     const ctx = Ctx{ .str_addrs = lay.addrs, .store = root.store, .ftab = ftab };
-    const pages: u32 = @max(1, (lay.heap_start + 65535) / 65536);
-    try w.print("(module\n(memory (export \"memory\") {d})\n(global $region_top (mut i32) (i32.const {d}))\n", .{ pages, lay.heap_start });
+    const pages: u32 = @max(1, (lay.region_start + 65535) / 65536);
+    try w.print("(module\n(memory (export \"memory\") {d})\n(global $region_top (mut i32) (i32.const {d}))\n", .{ pages, lay.region_start });
     // C1 : types de signature (n params i64 -> i64) pour call_indirect, n = 1..8 (env + params).
     const indirect = ftab.len > 0 or root.usesIndirect();
     if (indirect) {
