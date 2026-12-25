@@ -348,3 +348,37 @@ fn nodeCountCost(store: *const expr.Store, id: expr.Id, ctx: ?*anyopaque) u32 {
     }
     return if (count < 0) 0 else @intCast(count);
 }
+
+
+test "E-Graph snapshot capability captures the last real saturation" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr.Env.create(allocator);
+    defer env.unref();
+
+    var engine = engine_expr.Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    var kb = transform_mod.KnowledgeBase.init(allocator);
+    defer kb.deinit(allocator);
+
+    var simplify = SimplifyEngine.init(&store, &engine, env, &kb, allocator);
+    engine.capture_egraph_snapshot = true;
+
+    const x = try store.sym("snapshot_x");
+    const one = try store.int(1);
+    const expression = try store.binop("+", x, one);
+    _ = try simplify.simplifyWithEGraph(expression, null, null);
+
+    const snapshot_id = engine.last_egraph_snapshot orelse return error.MissingEGraphSnapshot;
+    const snapshot_node = store.get(snapshot_id);
+    try std.testing.expectEqual(expr.Tag.lit, snapshot_node.tag);
+    const snapshot_lit = store.lits.items[snapshot_node.aux];
+    if (snapshot_lit != .str) return error.SnapshotIsNotString;
+    const json = store.interner.resolve(snapshot_lit.str);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\\"status\\":\\"ready\\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\\"classes\\":[") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "snapshot_x") != null);
+}
