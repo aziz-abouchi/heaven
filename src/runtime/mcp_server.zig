@@ -374,10 +374,22 @@ pub const McpServer = struct {
                         // Ok("✗ …") sur échec. Un '✗' ne doit PAS être
                         // traduit en proved:true (faux positif — bug 2026-11-10).
                         const trimmed = std.mem.trim(u8, result, " \t\r\n");
-                        const is_ok = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
+                        const accepted = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
+                        const kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]");
+                        const method_raw = mcp_label.labelFromEvalProve(trimmed);
+                        const method_json = try escapeJson(self.allocator, method_raw);
+                        defer self.allocator.free(method_json);
+                        const message_json = try escapeJson(self.allocator, trimmed);
+                        defer self.allocator.free(message_json);
                         break :blk try std.fmt.allocPrint(self.allocator,
-                            "{{\"proved\":{s},\"method\":\"{s}\",\"certified\":false,\"certificate\":\"{s}\"}}",
-                            .{ if (is_ok) "true" else "false", mcp_label.labelFromEvalProve(trimmed), result });
+                            "{{\"proved\":{s},\"accepted\":{s},\"method\":\"{s}\",\"certified\":{s},\"certificate\":null,\"message\":\"{s}\"}}",
+                            .{
+                                if (kernel_proved) "true" else "false",
+                                if (accepted) "true" else "false",
+                                method_json,
+                                if (kernel_proved) "true" else "false",
+                                message_json,
+                            });
                     } else |_| {}
                 }
 
@@ -391,9 +403,13 @@ pub const McpServer = struct {
                             if (he.eval(rhs_str)) |rhs_val| {
                                 defer self.allocator.free(rhs_val);
                                 const eq = std.mem.eql(u8, lhs_val, rhs_val);
+                                const lhs_json = try escapeJson(self.allocator, lhs_val);
+                                defer self.allocator.free(lhs_json);
+                                const rhs_json = try escapeJson(self.allocator, rhs_val);
+                                defer self.allocator.free(rhs_json);
                                 break :blk try std.fmt.allocPrint(self.allocator,
-                                    "{{\"proved\":{s},\"method\":\"semantic\",\"lhs\":\"{s}\",\"rhs\":\"{s}\"}}",
-                                    .{ if (eq) "true" else "false", lhs_val, rhs_val });
+                                    "{{\"proved\":false,\"accepted\":{s},\"method\":\"semantic\",\"certified\":false,\"certificate\":null,\"lhs\":\"{s}\",\"rhs\":\"{s}\"}}",
+                                    .{ if (eq) "true" else "false", lhs_json, rhs_json });
                             } else |_| {}
                         } else |_| {}
                     }
