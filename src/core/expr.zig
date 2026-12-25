@@ -1284,11 +1284,11 @@ pub const Store = struct {
         var args_snap: []const Id = args;
         var mutable_snapshot: ?[]Id = null;
 
-        // Les petites applications gardent le chemin rapide sur pile.
-        // Pour les grandes slices, on évite le heap si elles sont externes.
-        const needs_snapshot = if (platform.target.is_debug or args.len <= stack_snapshot.len)
-            true
-        else if (args.len == 0 or self.pool.items.len == 0)
+        // Release fast path: caller-owned arguments are consumed directly.
+        // A snapshot is required only when reserveSpan could invalidate an
+        // aliased slice into pool.items. Debug builds additionally snapshot
+        // every call so the validation path can inspect stable arguments.
+        const aliases_pool = if (args.len == 0 or self.pool.items.len == 0)
             false
         else blk: {
             const args_start = @intFromPtr(args.ptr);
@@ -1297,6 +1297,7 @@ pub const Store = struct {
             const pool_end = pool_start + self.pool.items.len * @sizeOf(Id);
             break :blk args_start < pool_end and pool_start < args_end;
         };
+        const needs_snapshot = platform.target.is_debug or aliases_pool;
 
         if (needs_snapshot) {
             const snapshot: []Id = if (args.len <= stack_snapshot.len)
