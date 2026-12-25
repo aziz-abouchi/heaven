@@ -46,13 +46,18 @@ une zone thermique. L'énergie RAPL reste une mesure du domaine matériel
 (package), pas une attribution au processus :
 
     ResourceMetrics {
-        energy_joules    : f64,
-        memory_peak_kb   : u64,
-        cpu_cycles       : u64,
-        cpu_instructions : u64,
-        wall_time_ns     : u64,
-        cpu_time_ns      : u64,
-        ...
+        energy_joules            : ?f64,
+        memory_peak_bytes        : ?u64,
+        cpu_cycles               : ?u64,
+        cpu_instructions         : ?u64,
+        memory_allocations       : ?u64,
+        memory_bytes             : ?u64,
+        network_bytes_sent       : ?u64,
+        network_bytes_recv       : ?u64,
+        wall_time_ns             : ?u64,
+        cpu_time_ns              : ?u64,
+        cpu_usage_percent        : ?f64,
+        temperature_millicelsius : ?i64,
     }
 
 `src/platform/profiler_linux.zig` lit RAPL directement :
