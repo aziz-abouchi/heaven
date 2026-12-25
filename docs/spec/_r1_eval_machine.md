@@ -210,3 +210,12 @@ Six tests sont présents dans le même module :
 - ni préemption automatique, ni scheduler, ni capture de continuation utilisateur ne sont branchés.
 
 Le prototype doit passer la CI Zig avant toute extension ou intégration au chemin principal.
+
+
+## 5.3 — Comparaisons pures dans les conditions (R1.2 partiel)
+
+La machine sait maintenant évaluer les six opérateurs de comparaison déjà définis par l'évaluateur (=, !=, <, >, <=, >=, ainsi que leurs alias nommés), avec des frames distinctes des opérations arithmétiques. Le résultat booléen peut alimenter une frame if, qui ne lance que la branche sélectionnée.
+
+Le test de progression utilise une condition 1 < 2, sélectionne la valeur 7 et place volontairement @spawn dans la branche non sélectionnée. La machine termine, produit 7 et ne consomme que les trois feuilles attendues (1, 2 et 7).
+
+**Limites :** les comparaisons ne rendent pas les appels, variables, gardes, effets ou constructeurs généraux reprenables. Les opérandes doivent eux-mêmes appartenir au sous-ensemble de la machine. Les comparaisons délèguent à evalCmp pour conserver les règles existantes ; aucun nouveau moteur de comparaison n'est introduit.
