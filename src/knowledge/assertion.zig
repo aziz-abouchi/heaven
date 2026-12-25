@@ -27,6 +27,27 @@ pub const SourceKind = enum {
     internal,
 };
 
+pub const SnapshotId = struct {
+    low: u64,
+    high: u64,
+
+    pub fn eql(a: SnapshotId, b: SnapshotId) bool {
+        return a.low == b.low and a.high == b.high;
+    }
+};
+
+/// Identifies one premise in an immutable, content-addressed Store snapshot.
+/// Snapshot IDs use a deterministic non-cryptographic digest; they are not
+/// authenticity tokens and must not be used against adversarial collisions.
+pub const PremiseRef = struct {
+    snapshot_id: SnapshotId,
+    assertion_index: usize,
+
+    pub fn eql(a: PremiseRef, b: PremiseRef) bool {
+        return a.snapshot_id.eql(b.snapshot_id) and a.assertion_index == b.assertion_index;
+    }
+};
+
 pub const Provenance = struct {
     source: SourceKind,
     source_id: ?[]const u8 = null,
@@ -37,6 +58,8 @@ pub const Provenance = struct {
     /// Indices of premise assertions in the source KnowledgeStore snapshot.
     /// These are references, not proofs; the source snapshot must be retained.
     premise_ids: []const usize = &.{},
+    /// Content-addressed references for the same premises; preferred by new consumers.
+    premise_refs: []const PremiseRef = &.{},
 };
 
 pub const Assertion = struct {
