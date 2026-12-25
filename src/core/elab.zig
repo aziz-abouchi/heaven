@@ -152,10 +152,10 @@ pub const Elaborator = struct {
 
     fn elabFnDecl(self: *Elaborator, node: ts.TSNode) ElabError!Id {
         if (field(node, "return_type") != null) return ElabError.UnsupportedFunctionAnnotations;
-        const params_node = field(node, "params") orelse return ElabError.MissingField;
+        const annotated_params_node = field(node, "params") orelse return ElabError.MissingField;
         var p: u32 = 0;
-        while (p < namedChildCount(params_node)) : (p += 1) {
-            const param_node = namedChild(params_node, p);
+        while (p < namedChildCount(annotated_params_node)) : (p += 1) {
+            const param_node = namedChild(annotated_params_node, p);
             var child_index: u32 = 0;
             while (child_index < ts.ts_node_child_count(param_node)) : (child_index += 1) {
                 const child_kind = kind(ts.ts_node_child(param_node, child_index));
