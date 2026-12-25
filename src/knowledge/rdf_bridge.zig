@@ -285,3 +285,21 @@ test "failed Turtle import with empty source identifier leaves store unchanged" 
     );
     try std.testing.expectEqual(@as(usize, 0), destination.count());
 }
+
+
+test "semantic conversion failure after a valid triple does not partially import" {
+    const allocator = std.testing.allocator;
+    var destination = knowledge_store.Store.init(allocator);
+    defer destination.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\ex:alice ex:name "Alice" .
+        \\ex:alice _:not-a-predicate "invalid" .
+    ;
+    try std.testing.expectError(
+        error.BlankNodeAsPredicate,
+        importTurtle(allocator, &destination, document, "people.ttl", "rev-1"),
+    );
+    try std.testing.expectEqual(@as(usize, 0), destination.count());
+}
