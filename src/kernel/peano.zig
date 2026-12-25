@@ -69,6 +69,7 @@ const TermPoolState = struct {
     axioms: std.ArrayListUnmanaged(AxiomEntry),
     delta_schemes: std.AutoHashMapUnmanaged(u32, DeltaScheme),
     symbols: std.ArrayListUnmanaged([]const u8),
+    symbol_index: std.StringHashMapUnmanaged(u32),
     allocator: Allocator,
 };
 
@@ -82,6 +83,7 @@ pub const TermPool = opaque {
             .axioms = .{},
             .delta_schemes = .{},
             .symbols = .{},
+            .symbol_index = .{},
             .allocator = allocator,
         };
         return @ptrCast(state);
@@ -100,6 +102,7 @@ pub const TermPool = opaque {
         state.terms.deinit(state.allocator);
         state.axioms.deinit(state.allocator);
         state.delta_schemes.deinit(state.allocator);
+        state.symbol_index.deinit(state.allocator);
         for (state.symbols.items) |name| state.allocator.free(name);
         state.symbols.deinit(state.allocator);
         const allocator = state.allocator;
@@ -110,14 +113,14 @@ pub const TermPool = opaque {
     /// as logical identities, so a hash collision cannot alias two axioms.
     fn internSymbol(self: *TermPool, name: []const u8) !u32 {
         if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return error.InvalidSymbolName;
-        for (self.inner().symbols.items, 0..) |existing, i| {
-            if (std.mem.eql(u8, existing, name)) return @intCast(i);
-        }
+        if (self.inner().symbol_index.get(name)) |id| return id;
         if (self.inner().symbols.items.len >= MAX_TERM_COUNT) return error.SymbolTableLimitExceeded;
         const owned = try self.inner().allocator.dupe(u8, name);
         errdefer self.inner().allocator.free(owned);
         const id: u32 = @intCast(self.inner().symbols.items.len);
         try self.inner().symbols.append(self.inner().allocator, owned);
+        errdefer _ = self.inner().symbols.pop();
+        try self.inner().symbol_index.put(self.inner().allocator, owned, id);
         return id;
     }
 
@@ -1461,11 +1464,12 @@ fn validatePool(pool: *const TermPool, proof_term: u32, theorem_type: u32) Kerne
         depths[i] = depth;
     }
 
-    for (pool.innerConst().symbols.items, 0..) |name, i| {
+    const state = pool.innerConst();
+    if (state.symbol_index.count() != state.symbols.items.len) return false;
+    for (state.symbols.items, 0..) |name, i| {
         if (name.len == 0 or name.len > MAX_SYMBOL_NAME_BYTES) return false;
-        for (pool.innerConst().symbols.items[i + 1 ..]) |later| {
-            if (std.mem.eql(u8, name, later)) return false;
-        }
+        const indexed_id = state.symbol_index.get(name) orelse return false;
+        if (indexed_id != i) return false;
     }
 
     for (pool.innerConst().axioms.items, 0..) |axiom, i| {
@@ -2176,6 +2180,16 @@ test "verify rejects term graphs deeper than the evaluator limit" {
     var term = try pool.mkZero();
     for (0..(@as(usize, MAX_TERM_DEPTH) + 1)) |_| term = try pool.mkSucc(term);
     try std.testing.expect(!(try verify(pool, term, nat_ref)));
+}
+
+test "interned symbol identity uses exact equality and stable IDs" {
+    const pool = try TermPool.init(std.testing.allocator);
+    defer pool.deinit();
+    const first = try pool.internSymbol("alpha");
+    const same = try pool.internSymbol("alpha");
+    const distinct = try pool.internSymbol("Alpha");
+    try std.testing.expectEqual(first, same);
+    try std.testing.expect(first != distinct);
 }
 
 test "axiom identities use exact interned names, not hashes" {
