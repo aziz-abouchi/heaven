@@ -118,6 +118,42 @@ correctement abaissée. De même, plusieurs chemins d'exécution facilitent
 la comparaison différentielle, mais ne démontrent pas à eux seuls leur
 équivalence pour tous les programmes.
 
+## Workbench Web Hab (préversion)
+
+Après compilation, démarrez le serveur HTTP Heaven natif :
+
+```sh
+./zig-out/bin/heaven --http-serve 8080
+```
+
+Pages disponibles :
+
+| URL | Fonction |
+|---|---|
+| `/hab` | accueil Hab |
+| `/hab/ide` | éditeur navigateur |
+| `/hab/repl` | REPL WASM |
+| `/hab/dashboard` | Runtime Observatory |
+| `/hab/docs` | documentation et liens d'outillage |
+| `/api/egraph` | dernier snapshot JSON de la dernière saturation CAS terminée |
+
+Le Runtime Observatory affiche le dernier E-Graph réellement capturé après
+l'activation de la capability `egraph:snapshot`. Il indique explicitement
+l'attente d'un premier calcul. Il ne fournit pas encore CPU/RSS hôte,
+allocations, métriques par acteur/tâche ni flux de traces temps réel.
+
+Le renderer navigateur Hab construit récursivement un sous-ensemble sûr
+d'arbres avec une allowlist de tags et des nœuds texte. Les attributs et
+événements déclaratifs ne sont pas encore pris en charge. Le panneau Debug
+est une console de logs, pas encore un debugger pas-à-pas.
+
+**Attention aux pages legacy :** `/dashboard.html` et le endpoint
+`/telemetry` appartiennent au bridge Vessel historique. Ils ne sont pas
+équivalents aux routes du serveur HTTP Heaven natif ci-dessus.
+
+Voir [`docs/spec/_hab_workbench.md`](docs/spec/_hab_workbench.md) pour
+la matrice des capacités et les prochaines étapes H0-H6.
+
 ## Tests et fraîcheur des chiffres
 
 Les valeurs ci-dessous sont maintenues par `scripts/docgen.py`. Ne pas les
