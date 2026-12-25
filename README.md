@@ -131,14 +131,13 @@ Pages disponibles :
 | URL | Fonction |
 |---|---|
 | `/hab` | accueil Hab |
-| `/hab/ide` | éditeur navigateur |
+| `/hab/ide` | Workbench intégré : éditeur, REPL WASM, console Debug et Runtime Observatory |
 | `/hab/repl` | REPL WASM |
 | `/hab/dashboard` | Runtime Observatory |
 | `/hab/docs` | documentation et liens d'outillage |
 | `/api/egraph` | dernier snapshot JSON de la dernière saturation CAS terminée |
 
-Le Runtime Observatory affiche le dernier E-Graph réellement capturé après
-l'activation de la capability `egraph:snapshot`. Il indique explicitement
+Le Workbench `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et le Runtime Observatory dans une même page. Le REPL WASM arme la capability `egraph:snapshot` avant chaque commande et diffuse le dernier graphe capturé au panneau Observatory via `BroadcastChannel('heaven-egraph')`. Il indique explicitement
 l'attente d'un premier calcul. Il ne fournit pas encore CPU/RSS hôte,
 allocations, métriques par acteur/tâche ni flux de traces temps réel.
 
