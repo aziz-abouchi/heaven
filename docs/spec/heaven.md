@@ -200,6 +200,20 @@ se fait par equations multi-clauses :
 
 Les clauses sont essayees dans l'ordre d'enregistrement.
 
+**Convention de conception** : pour exprimer plusieurs cas, préférer
+les équations multi-clauses et le pattern matching structurel. Utiliser
+une garde lorsque la distinction dépend d'une condition calculée. Un
+`if` reste disponible pour une véritable expression conditionnelle,
+notamment à l'intérieur d'une expression, mais ne doit pas remplacer
+une décomposition naturelle en clauses. Cette préférence est une règle
+de style et d'évolution du langage, pas une nouvelle restriction de
+syntaxe ni une garantie d'exhaustivité statique.
+
+À terme, le compilateur pourra compiler les clauses vers un arbre de
+décision partagé. Cette optimisation doit préserver strictement l'ordre
+actuel, les gardes et la sémantique du premier match. Elle ne justifie
+pas aujourd'hui une nouvelle représentation runtime coûteuse.
+
 ### 6.2 Wildcard
 
 `_` matche n'importe quoi en position de motif :
