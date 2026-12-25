@@ -650,6 +650,26 @@ pub const Engine = struct {
         return init(allocator, store, env, @ptrCast(&test_ctx_dummy), &testHeavenVTable);
     }
 
+    /// Formate une vue bornée du stockage des processus sans allouer ni
+    /// ajouter de littéral au Store. Le résultat est une estimation des
+    /// capacités des conteneurs, pas une mesure RSS de l'hôte.
+    pub fn formatRuntimeStats(self: *Engine, out: []u8) ![]const u8 {
+        const process_count = self.processes.count();
+        var total_bytes: usize = 0;
+        var it = self.processes.valueIterator();
+        while (it.next()) |process| {
+            total_bytes +|= @sizeOf(Process);
+            total_bytes +|= process.mailbox.capacity *| @sizeOf(expr.Id);
+            total_bytes +|= process.trace.capacity *| @sizeOf(expr.Sym);
+            total_bytes +|= process.links.capacity *| @sizeOf(u32);
+        }
+        return try std.fmt.bufPrint(
+            out,
+            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}}}",
+            .{ total_bytes / 1024, process_count, total_bytes },
+        );
+    }
+
     pub fn eval(self: *Engine, id: Id) EvalError!Id {
         const store = self.store;
         const env = self.env;
@@ -3836,23 +3856,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@runtime_stats")) {
         if (args_snap.len != 1) return error.ArityMismatch;
         _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        // 2026-10-30 : remplace le stub par une vraie introspect.
-        const proc_count: i64 = @intCast(engine.processes.count());
-        var total_bytes: i64 = 0;
-        var it = engine.processes.valueIterator();
-        while (it.next()) |p| {
-            total_bytes += @intCast(@sizeOf(Process));
-            total_bytes += @intCast(p.mailbox.capacity * @sizeOf(expr.Id));
-            total_bytes += @intCast(p.trace.capacity * @sizeOf(expr.Sym));
-            total_bytes += @intCast(p.links.capacity * @sizeOf(u32));
-        }
-        const stats = try std.fmt.allocPrint(
-            engine.allocator,
-            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}}}",
-            .{ @divTrunc(total_bytes, 1024), proc_count, total_bytes },
-        );
+        // Le formatage est sans allocation ; le chemin WASM utilise
+        // directement le même helper sans ajouter de nœud au Store.
+        var stats_buf: [256]u8 = undefined;
+        const stats = try engine.formatRuntimeStats(&stats_buf);
         const sym = try store.interner.intern(stats);
-        engine.allocator.free(stats);
         return try store.lit(.{ .str = sym });
     }
 
