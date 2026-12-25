@@ -2327,6 +2327,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "artifact", .module = artifact_mod },
+                .{ .name = "capabilities", .module = capabilities_mod },
             },
         }),
     });
