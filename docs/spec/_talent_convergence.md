@@ -269,7 +269,9 @@ Un test d'intégration `ask Peux-tu simplifier x + 0 ?` a été ajouté à `comm
 - Le parseur Turtle copie maintenant aussi l'IRI explicite du datatype lors du clonage d'un terme. Sans cette copie, les collections et expansions qui dupliquent des termes pouvaient perdre l'information du datatype personnalisé.
 - Tests ajoutés pour la durée de vie indépendante des buffers, les champs de provenance et les indices d'insertion par lot.
 
-Limites maintenues : l'identité des blank nodes reste non scoped dans `Resource.blank`, donc le pont RDF les refuse encore. Aucun import Turtle → KnowledgeStore complet ni inférence RDFS transactionnelle n'est revendiqué à ce stade.
+Le pont expose maintenant `importTurtle` : il parse un document, convertit tous les triplets en assertions `imported` avec source RDF, identifiant de document et révision, puis appelle `addOwnedBatch`. Une erreur de conversion (notamment un blank node non représentable) survient avant l'insertion et laisse donc le Store inchangé. Un test vérifie l'import complet avec datatypes explicites et un autre vérifie le rejet sans import partiel.
+
+Limites maintenues : l'identité des blank nodes reste non scoped dans `Resource.blank`, donc les documents qui en contiennent sont refusés en bloc. L'inférence RDFS n'est pas encore intégrée à cette transaction d'import.
 
 ### K3 — Premier adaptateur RDF → Knowledge (partiel)
 
