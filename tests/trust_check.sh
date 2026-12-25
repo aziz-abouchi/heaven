@@ -183,8 +183,8 @@ if "if (term.payload >= pool.innerConst().symbols.items.len) return false;" not 
     errors.append("kernel verifier must validate reference symbol IDs")
 if "MAX_SYMBOL_NAME_BYTES: usize = 256" not in peano or "name.len > MAX_SYMBOL_NAME_BYTES" not in peano:
     errors.append("kernel symbol names must have a bounded length")
-if "std.mem.eql(u8, name, later)" not in peano:
-    errors.append("kernel verifier must reject duplicate symbol identities")
+if "state.symbol_index.count() != state.symbols.items.len" not in peano or "state.symbol_index.get(name)" not in peano:
+    errors.append("kernel verifier must validate the exact symbol index without quadratic scans")
 if "try checkIsType(pool, ctx, expected_type);" not in peano:
     errors.append("kernel checker must reject ill-formed expected types")
 if "MAX_UNIVERSE_LEVEL: u32 = 1024" not in peano or "UniverseLimitExceeded" not in peano:
