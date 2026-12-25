@@ -434,3 +434,28 @@ test "RDFS subclass closure ignores malformed literal endpoints" {
     defer Reasoner.deinitResults(std.testing.allocator, &closure);
     try std.testing.expectEqual(@as(usize, 0), closure.items.len);
 }
+
+
+test "RDFS detailed closure excludes cyclic detours from witness paths" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    _ = try store.add(subclass("A", "B")); // 0
+    _ = try store.add(subclass("B", "A")); // 1 cycle
+    _ = try store.add(subclass("A", "C")); // 2
+    _ = try store.add(subclass("C", "D")); // 3
+
+    const reasoner = Reasoner.init(std.testing.allocator);
+    var detailed = try reasoner.closeDetailed(&store);
+    defer Reasoner.deinitDetailed(std.testing.allocator, &detailed);
+
+    for (detailed.items) |item| {
+        if (item.conclusion.triple.subject.eql(nodeUri("A")) and
+            item.conclusion.triple.object.eql(nodeUri("D")))
+        {
+            try std.testing.expectEqual(@as(usize, 1), item.justifications.items.len);
+            try std.testing.expectEqualSlices(usize, &.{ 2, 3 }, item.justifications.items[0].premise_ids);
+            return;
+        }
+    }
+    return error.TestExpectedEqual;
+}
