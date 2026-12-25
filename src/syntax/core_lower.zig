@@ -125,6 +125,15 @@ pub const CoreLowerer = struct {
         else
             body_id;
 
+        const param_types = try self.allocator.alloc(?Id, params.items.len);
+        defer self.allocator.free(param_types);
+        const quantities = try self.allocator.alloc(expr.Quantity, params.items.len);
+        defer self.allocator.free(quantities);
+        @memset(param_types, null);
+        @memset(quantities, .unspecified);
+        const return_type = if (eq.return_type) |ty| try self.lowerTypeExpr(ty) else null;
+        try self.store.registerFunctionSignature(fn_val, param_types, quantities, return_type);
+
         return try self.store.bind(eq.name, fn_val);
     }
 
@@ -145,6 +154,23 @@ pub const CoreLowerer = struct {
                     try self.store.lambda(param_names, body_id)
                 else
                     body_id;
+
+                const param_types = try self.allocator.alloc(?Id, fd.params.len);
+                defer self.allocator.free(param_types);
+                const quantities = try self.allocator.alloc(expr.Quantity, fd.params.len);
+                defer self.allocator.free(quantities);
+                for (fd.params, 0..) |param, i| {
+                    param_types[i] = if (param.ty) |ty| try self.lowerTypeExpr(ty) else null;
+                    quantities[i] = if (param.quantity) |q| switch (q) {
+                        .zero => .zero,
+                        .one => .one,
+                        .omega => .omega,
+                        .linear => .linear,
+                        .erased => .erased,
+                    } else .unspecified;
+                }
+                const return_type = if (fd.return_type) |ty| try self.lowerTypeExpr(ty) else null;
+                try self.store.registerFunctionSignature(fn_val, param_types, quantities, return_type);
                 return try self.store.bind(fd.name, fn_val);
             },
             .theorem_decl => |td| {
