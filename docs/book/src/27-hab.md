@@ -1,10 +1,11 @@
 # Chapitre 27 — Hab : Heaven Web natif
 
-> **Hab** est le framework Web de Heaven, en référence aux *habs* du
-> Bobiverse : des habitats autonomes où chaque composant vit de façon
-> indépendante, distribué, et formellement vérifiable. Hab n'est pas
-> un wrapper JS de plus — c'est le langage UI de Heaven, compilé vers
-> WebAssembly, qui parle le DOM avec les effets algébriques du noyau.
+> **Hab** est le framework Web natif de Heaven. Son noyau MVU et ses
+> composants sont écrits en Heaven ; le navigateur est aujourd'hui
+> raccordé par un runtime JavaScript/WASM encore partiel. L'objectif
+> est un Workbench composable, mais le rendu DOM générique, le debugger
+> interactif et la supervision distribuée ne sont pas encore intégrés
+> de bout en bout.
 
 ## 1. Pourquoi un framework Web ?
 
@@ -163,3 +164,28 @@ Hab est la première brique. À terme :
 
 C'est la vision d'un runtime UI *universel*, formellement vérifié,
 distribué, minimal. Heaven ne fait pas que le Web — il le **prouve**.
+
+
+## État réel du Workbench (2026-12-25)
+
+Le dépôt contient une suite web utilisable, mais ses surfaces n'ont pas
+toutes le même niveau de maturité :
+
+- **IDE** : éditeur navigateur, REPL WASM et actions Run/Prove/Save/Load ;
+  l'intégration projet/LSP reste incomplète.
+- **E-Graph** : `/api/egraph` expose un snapshot JSON réel. Le panneau
+  Observatory affiche ses nombres de classes, nœuds et fusions.
+- **Store** : le endpoint historique Vessel `/telemetry` expose les
+  statistiques du Store Core ; il n'est pas encore versionné.
+- **Debug** : le panneau est une console de journaux réels. Le faux
+  pas-à-pas a été retiré ; aucun breakpoint ou inspecteur de variables
+  n'est encore connecté au moteur d'évaluation.
+- **Profilage** : `src/core/profiler.zig` mesure partiellement le
+  processus natif, mais ces métriques ne sont pas encore exposées par
+  une API Hab unifiée.
+- **Runtime navigateur** : `hab/runtime/hab_runtime.js` monte un cas
+  restreint. Il ne rend pas encore génériquement l'arbre Hab.
+
+Voir `docs/spec/_hab_workbench.md` pour la matrice des capacités,
+les sources de données et les lots d'intégration. Les métriques
+indisponibles doivent rester absentes, jamais remplacées par zéro.
