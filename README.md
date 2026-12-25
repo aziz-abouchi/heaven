@@ -141,8 +141,9 @@ Le Workbench `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et le
 l'attente d'un premier calcul. Il ne fournit pas encore CPU/RSS hôte,
 allocations, métriques par acteur/tâche ni flux de traces temps réel.
 
-Le renderer navigateur Hab construit récursivement un sous-ensemble sûr
-d'arbres avec une allowlist de tags et des nœuds texte. Les attributs et
+La démo séparée du runtime navigateur Hab construit récursivement un sous-ensemble sûr
+d'arbres avec une allowlist de tags et des nœuds texte ; elle n'est pas encore
+le renderer de l'IDE intégré. Les attributs et
 événements déclaratifs ne sont pas encore pris en charge. Le panneau Debug
 est une console de logs, pas encore un debugger pas-à-pas.
 
