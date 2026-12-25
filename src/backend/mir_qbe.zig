@@ -281,19 +281,22 @@ pub fn emitQbeLoop(
         \\}
         \\
     );
+    // raw_alloc/raw_free are available in both libc and freestanding profiles.
+    try w.writeAll(
+        \\function l $__raw_alloc(l %n) {
+        \\@start
+        \\    %p =l call $__bump(l %n)
+        \\    ret %p
+        \\}
+        \\function l $__raw_free(l %p, l %n) {
+        \\@start
+        \\    ret 0
+        \\}
+        \\
+    );
     if (!no_libc) {
-        // raw_alloc n / raw_free p n use the bounded process data region;
         // copie NUL-terminee de n octets (chaine native).
         try w.writeAll(
-            \\function l $__raw_alloc(l %n) {
-            \\@start
-            \\    %p =l call $__bump(l %n)
-            \\    ret %p
-            \\}
-            \\function l $__raw_free(l %p, l %n) {
-            \\@start
-            \\    ret 0
-            \\}
             \\function l $__str_of_bytes(l %p, l %n) {
             \\@start
             \\    %cap =l add %n, 1
