@@ -638,6 +638,7 @@ pub const Store = struct {
     pool: std.ArrayListUnmanaged(Id),
     lits: std.ArrayListUnmanaged(Lit),
     interner: StringInterner,
+    function_signatures: std.AutoHashMapUnmanaged(Id, FunctionSignature) = .{},
 
     pub fn init(allocator: Allocator) Store {
         // 2026-10-28 : WORKAROUND documenté (dette, pas fix).
@@ -664,10 +665,53 @@ pub const Store = struct {
     }
 
     pub fn deinit(self: *Store) void {
+        var signatures = self.function_signatures.valueIterator();
+        while (signatures.next()) |signature| {
+            self.allocator.free(signature.param_types);
+            self.allocator.free(signature.quantities);
+        }
+        self.function_signatures.deinit(self.allocator);
         self.nodes.deinit(self.allocator);
         self.pool.deinit(self.allocator);
         self.lits.deinit(self.allocator);
         self.interner.deinit();
+    }
+
+    /// Enregistre une signature logique sur le lambda racine d'une déclaration.
+    /// Les slices sont copiées : leur durée de vie est celle du Store.
+    pub fn registerFunctionSignature(
+        self: *Store,
+        lambda_id: Id,
+        param_types: []const ?Id,
+        quantities: []const Quantity,
+        return_type: ?Id,
+    ) !void {
+        if (lambda_id >= self.nodes.items.len or self.nodes.items[lambda_id].tag != .lambda)
+            return error.InvalidFunctionSignatureTarget;
+        if (param_types.len != quantities.len)
+            return error.InvalidFunctionSignatureArity;
+
+        const owned_types = try self.allocator.dupe(?Id, param_types);
+        errdefer self.allocator.free(owned_types);
+        const owned_quantities = try self.allocator.dupe(Quantity, quantities);
+        errdefer self.allocator.free(owned_quantities);
+
+        const previous = self.function_signatures.get(lambda_id);
+        try self.function_signatures.put(self.allocator, lambda_id, .{
+            .param_types = owned_types,
+            .quantities = owned_quantities,
+            .return_type = return_type,
+        });
+        if (previous) |old| {
+            self.allocator.free(old.param_types);
+            self.allocator.free(old.quantities);
+        }
+    }
+
+    /// Retourne une signature empruntée, valide jusqu'à la destruction du Store
+    /// ou au remplacement explicite de cette signature.
+    pub fn functionSignature(self: *const Store, lambda_id: Id) ?FunctionSignature {
+        return self.function_signatures.get(lambda_id);
     }
 
     /// Snapshot d'une slice d'Ids issue de pool.items.
