@@ -4403,7 +4403,7 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
     }
     try std.testing.expectEqual(R1StepState.running, state);
     try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
-    try std.testing.expectEqual(R1StepFrame.phase.sequence_second, machine.frames.items[0].phase);
+    try std.testing.expectEqual(@as(@TypeOf(machine.frames.items[0].phase), .sequence_second), machine.frames.items[0].phase);
 
     // Suspension here must not cause the first expression to run again.
     state = R1StepState.running;
