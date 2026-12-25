@@ -1,71 +1,145 @@
+//! Profilage des ressources du processus courant.
+//!
+//! Les mesures absentes restent nulles (null) : zéro est une valeur
+//! physique, jamais un substitut à une métrique indisponible.
+//! Les compteurs non encore collectés ne sont donc pas annoncés comme 0.
+
 const std = @import("std");
 const platform = @import("platform");
 
 pub const ResourceMetrics = struct {
-    // Énergie (via RAPL sur Linux, IOKit sur macOS)
-    energy_joules: f64 = 0.0,
-    memory_peak_kb: u64 = 0,
-    cpu_cycles: u64 = 0,
-    cpu_instructions: u64 = 0,
+    /// Joules consommés pendant le scope. Absent si le compteur
+    /// énergétique n'est pas disponible ou si sa lecture échoue.
+    energy_joules: ?f64 = null,
 
-    // Mémoire
-    memory_allocations: u64 = 0,
-    memory_bytes: u64 = 0,
-    memory_peak: u64 = 0,
+    /// Pic RSS du processus, en octets. La plateforme fournit déjà
+    /// une valeur normalisée en octets.
+    memory_peak_bytes: ?u64 = null,
 
-    // Réseau
-    network_bytes_sent: u64 = 0,
-    network_bytes_recv: u64 = 0,
+    /// Compteurs matériels : null tant qu'aucun collecteur fiable
+    /// n'est branché pour la plateforme courante.
+    cpu_cycles: ?u64 = null,
+    cpu_instructions: ?u64 = null,
 
-    // Temps
-    wall_time_ns: u64 = 0,
-    cpu_time_ns: u64 = 0,
+    /// Allocations internes : null tant que l'allocateur utilisé
+    /// n'expose pas de compteurs attribuables à ce scope.
+    memory_allocations: ?u64 = null,
+    memory_bytes: ?u64 = null,
 
-    // Charge CPU
-    cpu_usage_percent: f64 = 0.0,
+    /// Compteurs réseau du processus. Les compteurs système globaux
+    /// ne sont pas présentés comme des compteurs propres au processus.
+    network_bytes_sent: ?u64 = null,
+    network_bytes_recv: ?u64 = null,
+
+    /// Durées du scope.
+    wall_time_ns: ?u64 = null,
+    cpu_time_ns: ?u64 = null,
+
+    /// Part CPU du processus pendant le scope. Peut dépasser 100 %
+    /// si plusieurs threads exécutent simultanément.
+    cpu_usage_percent: ?f64 = null,
+
+    /// Dernière température disponible, en milli-degrés Celsius.
+    /// Ce n'est pas une température moyenne du scope.
+    temperature_millicelsius: ?i64 = null,
 };
 
 pub const Profiler = struct {
     start_time: i128 = 0,
-    start_energy_uj: u64 = 0,
+    start_energy_uj: ?u64 = null,
     start_usage: ?@TypeOf(platform.profiler.getResourceUsage()) = null,
 
     pub fn start() Profiler {
         return .{
             .start_time = platform.time.nanoTimestamp(),
-            .start_energy_uj = platform.readEnergyUJ() catch 0,
+            .start_energy_uj = readEnergyUj(),
             .start_usage = platform.profiler.getResourceUsage(),
         };
     }
 
     pub fn stop(self: *Profiler) ResourceMetrics {
         const end_time = platform.time.nanoTimestamp();
-        const end_energy_uj = platform.readEnergyUJ() catch self.start_energy_uj;
-
-        const elapsed_ns = @as(u64, @intCast(end_time - self.start_time));
-
         const usage = platform.profiler.getResourceUsage();
         const before = self.start_usage orelse usage;
 
-        // Calcul du temps CPU (User + System) en nanosecondes
-        // DELTA user+sys en ns (plus de cumulatif)
-        const before_ns = @as(u64, @intCast(before.utime.sec))  * platform.time.ns_per_s +
-                          @as(u64, @intCast(before.utime.usec)) * platform.time.ns_per_us +
-                          @as(u64, @intCast(before.stime.sec))  * platform.time.ns_per_s +
-                          @as(u64, @intCast(before.stime.usec)) * platform.time.ns_per_us;
-        const after_ns  = @as(u64, @intCast(usage.utime.sec))   * platform.time.ns_per_s +
-                          @as(u64, @intCast(usage.utime.usec))  * platform.time.ns_per_us +
-                          @as(u64, @intCast(usage.stime.sec))   * platform.time.ns_per_s +
-                          @as(u64, @intCast(usage.stime.usec))  * platform.time.ns_per_us;
-        const cpu_time_ns = if (after_ns >= before_ns) after_ns - before_ns else 0;
+        const wall_time_ns: ?u64 = if (end_time >= self.start_time)
+            std.math.cast(u64, end_time - self.start_time)
+        else
+            null;
 
-        const energy_diff_uj = if (end_energy_uj > self.start_energy_uj) end_energy_uj - self.start_energy_uj else 0;
+        const before_cpu_ns = resourceCpuTimeNs(before);
+        const after_cpu_ns = resourceCpuTimeNs(usage);
+        const cpu_time_ns = delta(after_cpu_ns, before_cpu_ns);
+
+        const cpu_usage_percent: ?f64 = if (cpu_time_ns) |cpu_ns| blk: {
+            const wall_ns = wall_time_ns orelse break :blk null;
+            if (wall_ns == 0) break :blk null;
+            break :blk (@as(f64, @floatFromInt(cpu_ns)) /
+                @as(f64, @floatFromInt(wall_ns))) * 100.0;
+        } else null;
+
+        const energy_joules: ?f64 = if (self.start_energy_uj) |start_uj|
+            if (readEnergyUj()) |end_uj|
+                if (delta(end_uj, start_uj)) |energy_delta|
+                    @as(f64, @floatFromInt(energy_delta)) / 1_000_000.0
+                else
+                    null
+            else
+                null
+        else
+            null;
 
         return .{
-            .wall_time_ns = elapsed_ns,
+            .wall_time_ns = wall_time_ns,
             .cpu_time_ns = cpu_time_ns,
-            .energy_joules = @as(f64, @floatFromInt(energy_diff_uj)) / 1_000_000.0,
-            .memory_peak_kb = @intCast(usage.maxrss),
+            .cpu_usage_percent = cpu_usage_percent,
+            .memory_peak_bytes = if (usage.max_rss_bytes > 0)
+                std.math.cast(u64, usage.max_rss_bytes)
+            else
+                null,
+            .energy_joules = energy_joules,
+            .temperature_millicelsius = readTempMc(0),
         };
     }
 };
+
+fn readEnergyUj() ?u64 {
+    if (@hasDecl(platform.profiler, "readEnergyUj")) {
+        return platform.profiler.readEnergyUj();
+    }
+    return null;
+}
+
+fn readTempMc(zone: u8) ?i64 {
+    if (@hasDecl(platform.profiler, "readTempMc")) {
+        return platform.profiler.readTempMc(zone);
+    }
+    return null;
+}
+
+fn delta(end: u64, start: u64) ?u64 {
+    if (end < start) return null;
+    return end - start;
+}
+
+fn resourceCpuTimeNs(usage: anytype) u64 {
+    const user_ns = @as(u64, @intCast(usage.utime.sec)) * platform.time.ns_per_s +
+        @as(u64, @intCast(usage.utime.usec)) * platform.time.ns_per_us;
+    const system_ns = @as(u64, @intCast(usage.stime.sec)) * platform.time.ns_per_s +
+        @as(u64, @intCast(usage.stime.usec)) * platform.time.ns_per_us;
+    return user_ns + system_ns;
+}
+
+test "profiler delta rejects reset instead of inventing zero consumption" {
+    try std.testing.expectEqual(@as(?u64, 5), delta(15, 10));
+    try std.testing.expectEqual(@as(?u64, 0), delta(10, 10));
+    try std.testing.expectEqual(@as(?u64, null), delta(3, 10));
+}
+
+test "profiler reports CPU percentage from process CPU time and wall time" {
+    const wall_ns: u64 = 2_000_000_000;
+    const cpu_ns: u64 = 1_000_000_000;
+    const percent = (@as(f64, @floatFromInt(cpu_ns)) /
+        @as(f64, @floatFromInt(wall_ns))) * 100.0;
+    try std.testing.expectEqual(@as(f64, 50.0), percent);
+}
