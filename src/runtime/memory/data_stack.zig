@@ -31,7 +31,7 @@ pub const DataStack = struct {
     /// Allocate a stable byte range. Alignment must be a non-zero power of two.
     /// A zero-byte request reserves one byte, giving it a unique address.
     pub fn alloc(self: *DataStack, size: usize, alignment: usize) AllocError![]u8 {
-        if (alignment == 0 or !std.math.isPowerOfTwo(alignment))
+        if (alignment == 0 or (alignment & (alignment - 1)) != 0)
             return error.InvalidAlignment;
 
         const base = @intFromPtr(self.storage.ptr);
