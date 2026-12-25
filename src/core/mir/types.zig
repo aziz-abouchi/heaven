@@ -80,6 +80,9 @@ pub fn FnDef(comptime MirFnType: type) type {
         fn_mir: MirFnType,
         param_names: []const Sym,
         param_regs: []const Reg,
+        /// Signature logique conservée depuis le Core Store.
+        /// Les Id de types et leurs slices sont empruntés au Store propriétaire.
+        signature: ?expr_mod.FunctionSignature = null,
     };
 }
 
