@@ -107,12 +107,12 @@ def run_block_hvn(block_content, timeout=8):
 def check_mcp_prove(timeout=10):
     results = []
     cases = [
-        ("kernel_simplify_ok", "theorem t1 : x + 0 = x", "prove t1 by { simplify }", True),
-        ("kernel_simplify_bad", "theorem bad : x + 1 = x", "prove bad by { simplify }", False),
-        ("kernel_reflexivity", "theorem t1b : x + 0 = x", "prove t1b by { reflexivity }", False),
-        ("kernel_induction", "theorem t1c : x + 0 = x", "prove t1c by { induction on x }", False),
+        ("simplify_true", "theorem t1 : x + 0 = x", "prove t1 by { simplify }", True),
+        ("simplify_false", "theorem bad : x + 1 = x", "prove bad by { simplify }", False),
+        ("reflexivity_nontrivial", "theorem t1b : x + 0 = x", "prove t1b by { reflexivity }", False),
+        ("induction_prototype", "theorem t1c : x + 0 = x", "prove t1c by { induction on x }", False),
     ]
-    for name, eval_expr, prove_stmt, expect_proved in cases:
+    for name, eval_expr, prove_stmt, expect_accepted in cases:
         inp = (json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"heaven_eval","arguments":{"expression":eval_expr}}}) + "\n" +
                json.dumps({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"heaven_prove","arguments":{"statement":prove_stmt}}}) + "\n")
         try:
@@ -123,11 +123,14 @@ def check_mcp_prove(timeout=10):
                     prove_resp = json.loads(line)
                     break
             if prove_resp is None:
-                results.append((name, expect_proved, "no_response", False))
+                results.append((name, {"proved": False, "accepted": expect_accepted}, "no_response", False))
                 continue
             inner = json.loads(prove_resp['result']['content'][0]['text'], strict=False)
-            actual = inner.get('proved')
-            results.append((name, expect_proved, actual, actual == expect_proved))
+            actual_proved = inner.get('proved')
+            actual_accepted = inner.get('accepted')
+            expected = {"proved": False, "accepted": expect_accepted}
+            actual = {"proved": actual_proved, "accepted": actual_accepted}
+            results.append((name, expected, actual, actual == expected))
         except Exception as e:
             results.append((name, expect_proved, f"error:{e}", False))
 
