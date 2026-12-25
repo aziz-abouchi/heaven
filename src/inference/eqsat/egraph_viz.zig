@@ -17,8 +17,10 @@ fn writeJsonString(writer: anytype, value: []const u8) !void {
                 if (byte < 0x20) {
                     const hex = "0123456789abcdef";
                     try writer.writeAll("\\u00");
-                    try writer.writeByte(hex[byte >> 4]);
-                    try writer.writeByte(hex[byte & 0x0f]);
+                    const high: usize = @intCast(byte >> 4);
+                    const low: usize = @intCast(byte & 0x0f);
+                    try writer.writeByte(hex[high]);
+                    try writer.writeByte(hex[low]);
                 } else {
                     try writer.writeByte(byte);
                 }
