@@ -1,6 +1,6 @@
 # QTT fn/params — décision et état d'implémentation
 
-Dernière mise à jour : 2026-12-08.
+Dernière mise à jour : 2026-12-25.
 
 ## Décision de conception (2026-11-10)
 
