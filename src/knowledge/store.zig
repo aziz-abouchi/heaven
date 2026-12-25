@@ -147,6 +147,7 @@ pub const Store = struct {
     pub fn snapshotId(self: *const Store) assertion.SnapshotId {
         var low = std.hash.Wyhash.init(0x4b4e_4f57_4c45_4401);
         var high = std.hash.Wyhash.init(0x4b4e_4f57_4c45_4402);
+        hashU64(&low, &high, 1); // Snapshot digest schema version.
         hashU64(&low, &high, self.assertions.items.len);
         for (self.assertions.items) |item| hashAssertion(&low, &high, item);
         return .{ .low = low.final(), .high = high.final() };
@@ -541,4 +542,37 @@ test "addOwned deep-copies content-addressed premise references" {
         .high = 0x5678,
     }));
     try std.testing.expectEqual(@as(usize, 9), stored.provenance.premise_refs[0].assertion_index);
+}
+
+
+test "snapshot identity preserves assertion order" {
+    const allocator = std.testing.allocator;
+    var first = Store.init(allocator);
+    defer first.deinit();
+    var second = Store.init(allocator);
+    defer second.deinit();
+
+    const a = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:A" } },
+            .predicate = .{ .resource = .{ .uri = "urn:type" } },
+            .object = .{ .resource = .{ .uri = "urn:One" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    };
+    const b = assertion.Assertion{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:B" } },
+            .predicate = .{ .resource = .{ .uri = "urn:type" } },
+            .object = .{ .resource = .{ .uri = "urn:Two" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    };
+    _ = try first.add(a);
+    _ = try first.add(b);
+    _ = try second.add(b);
+    _ = try second.add(a);
+    try std.testing.expect(!first.snapshotId().eql(second.snapshotId()));
 }
