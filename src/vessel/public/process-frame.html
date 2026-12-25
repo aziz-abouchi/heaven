@@ -19,6 +19,19 @@
     .task.done { border-left-color:#00ff41; }
     .task.failed { border-left-color:#ff4444; }
     #task-list { max-height:200px; overflow-y:auto; }
+    .eg-canvas { max-height:420px; overflow:auto; border:1px solid #222; background:#080808; }
+    #eg-svg { display:block; min-width:720px; width:100%; }
+    .eg-class { cursor:pointer; outline:none; }
+    .eg-class circle { fill:#16331c; stroke:#00ff41; stroke-width:1.5; }
+    .eg-class.selected circle { fill:#285b31; stroke:#fff; stroke-width:2; }
+    .eg-class text { fill:#d8f5dc; font-size:12px; }
+    .eg-member-line { stroke:#45664b; stroke-width:1; opacity:.8; }
+    .eg-node rect { fill:#151b20; stroke:#567080; stroke-width:1; }
+    .eg-node text { fill:#d5e4ec; font-size:11px; }
+    .eg-details { margin-top:8px; padding:8px; background:#101010; border:1px solid #222; overflow-wrap:anywhere; }
+    .eg-details h4 { color:#00ff41; margin:0 0 6px; font-size:11px; }
+    .eg-details ul { margin:4px 0 8px 18px; }
+    #eg-filter { width:100%; margin:6px 0; padding:6px; color:#eee; background:#111; border:1px solid #333; font:inherit; }
   </style>
 </head>
 <body>
@@ -34,6 +47,15 @@
     <div class="metric-row"><span class="metric-label">Messages observed in this tab</span><span class="metric-value" id="pm-msgs">0</span></div>
     <div class="metric-row"><span class="metric-label">Host/process CPU and RSS</span><span class="metric-value">unavailable</span></div>
     <p class="muted" id="pm-source">No snapshot received yet. A dash means unavailable, not zero.</p>
+    <div class="section">
+      <h3>E-Graph membership explorer</h3>
+      <input id="eg-filter" type="search" placeholder="Filter class, tag or symbol…" aria-label="Filter E-Graph classes">
+      <p class="muted" id="eg-summary">Waiting for an E-Graph snapshot.</p>
+      <div id="eg-canvas" class="eg-canvas" role="region" aria-label="E-Graph class membership graph">
+        <svg id="eg-svg" role="img" aria-label="E-Graph classes and their member nodes"></svg>
+      </div>
+      <div id="eg-details" class="eg-details muted">Select a class to inspect its nodes and merge proofs.</div>
+    </div>
     <div class="section">
       <h3>Proof events observed in this browser</h3>
       <div id="task-list" class="muted">No proof event received.</div>
@@ -54,6 +76,169 @@
 
     let browserSnapshotReceived = false;
     let lastBrowserSyncAt = 0;
+    let lastEGraphSnapshot = null;
+    let selectedEGraphClass = null;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    function svgElement(tag, attrs, text) {
+      const element = document.createElementNS(svgNS, tag);
+      for (const [key, value] of Object.entries(attrs || {})) element.setAttribute(key, String(value));
+      if (text !== undefined) element.textContent = text;
+      return element;
+    }
+
+    function showEGraphClass(snapshot, classId, nodeToClass) {
+      const details = byId('eg-details');
+      const cls = snapshot.classes.find(item => item.id === classId);
+      if (!cls) return;
+      details.textContent = '';
+      const heading = document.createElement('h4');
+      heading.textContent = 'EClass ' + classId + ' · ' + cls.nodes.length + ' member node(s)';
+      details.appendChild(heading);
+
+      const nodes = new Map(snapshot.nodes.map(node => [node.id, node]));
+      const list = document.createElement('ul');
+      for (const nodeId of cls.nodes) {
+        const node = nodes.get(nodeId);
+        const item = document.createElement('li');
+        item.textContent = node
+          ? '#' + node.id + ' · ' + node.tag + (node.name ? ' · ' + node.name : '')
+          : '#' + nodeId + ' · node absent from snapshot';
+        list.appendChild(item);
+      }
+      details.appendChild(list);
+
+      const proofs = snapshot.merges.filter(proof =>
+        nodeToClass.get(proof.lhs) === classId || nodeToClass.get(proof.rhs) === classId
+      );
+      const proofHeading = document.createElement('h4');
+      proofHeading.textContent = 'Merge proofs touching this class · ' + proofs.length;
+      details.appendChild(proofHeading);
+      if (proofs.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'No merge proof in this snapshot maps to this class.';
+        details.appendChild(empty);
+      } else {
+        const proofList = document.createElement('ul');
+        for (const proof of proofs.slice(0, 40)) {
+          const item = document.createElement('li');
+          item.textContent = 'rule ' + proof.rule + ' · node ' + proof.lhs + ' ↔ node ' + proof.rhs;
+          proofList.appendChild(item);
+        }
+        details.appendChild(proofList);
+        if (proofs.length > 40) {
+          const note = document.createElement('p');
+          note.className = 'muted';
+          note.textContent = (proofs.length - 40) + ' additional proof(s) omitted from this detail view.';
+          details.appendChild(note);
+        }
+      }
+    }
+
+    function renderEGraphGraph(snapshot) {
+      const svg = byId('eg-svg');
+      const summary = byId('eg-summary');
+      const filter = (byId('eg-filter').value || '').trim().toLowerCase();
+      svg.textContent = '';
+      if (!snapshot || snapshot.status !== 'ready') {
+        summary.textContent = 'No ready E-Graph snapshot to visualize.';
+        byId('eg-details').textContent = 'A completed CAS saturation is required.';
+        return;
+      }
+
+      const nodeById = new Map(snapshot.nodes.map(node => [node.id, node]));
+      const matches = snapshot.classes.filter(cls => {
+        if (!filter) return true;
+        if (String(cls.id).includes(filter)) return true;
+        return cls.nodes.some(id => {
+          const node = nodeById.get(id);
+          return node && (String(node.tag).toLowerCase().includes(filter) ||
+            String(node.name || '').toLowerCase().includes(filter));
+        });
+      });
+      const visibleClasses = matches.slice(0, 60);
+      const nodeIds = [];
+      for (const cls of visibleClasses) {
+        for (const id of cls.nodes) if (!nodeIds.includes(id)) nodeIds.push(id);
+      }
+      const visibleNodeIds = nodeIds.slice(0, 120);
+      const visibleNodeSet = new Set(visibleNodeIds);
+      const nodeToClass = new Map();
+      for (const cls of snapshot.classes) {
+        for (const id of cls.nodes) nodeToClass.set(id, cls.id);
+      }
+
+      const classY = new Map(visibleClasses.map((cls, index) => [cls.id, 34 + index * 46]));
+      const nodeY = new Map(visibleNodeIds.map((id, index) => [id, 34 + index * 34]));
+      const height = Math.max(180, visibleClasses.length * 46 + 30, visibleNodeIds.length * 34 + 30);
+      svg.setAttribute('viewBox', '0 0 920 ' + height);
+      svg.setAttribute('height', String(height));
+
+      for (const cls of visibleClasses) {
+        const y = classY.get(cls.id);
+        for (const id of cls.nodes) {
+          if (!visibleNodeSet.has(id)) continue;
+          const ny = nodeY.get(id);
+          svg.appendChild(svgElement('line', {
+            x1: 210, y1: y, x2: 610, y2: ny, class: 'eg-member-line'
+          }));
+        }
+      }
+
+      for (const cls of visibleClasses) {
+        const y = classY.get(cls.id);
+        const group = svgElement('g', {
+          class: 'eg-class' + (selectedEGraphClass === cls.id ? ' selected' : ''),
+          tabindex: 0,
+          role: 'button',
+          'aria-label': 'Select EClass ' + cls.id
+        });
+        group.appendChild(svgElement('circle', { cx: 28, cy: y, r: 12 }));
+        group.appendChild(svgElement('text', { x: 50, y: y + 4 }, 'EClass ' + cls.id + ' (' + cls.nodes.length + ')'));
+        const select = () => {
+          selectedEGraphClass = cls.id;
+          renderEGraphGraph(snapshot);
+          showEGraphClass(snapshot, cls.id, nodeToClass);
+        };
+        group.addEventListener('click', select);
+        group.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            select();
+          }
+        });
+        svg.appendChild(group);
+      }
+
+      for (const id of visibleNodeIds) {
+        const node = nodeById.get(id);
+        const y = nodeY.get(id);
+        const label = '#' + id + ' · ' + (node ? node.tag + (node.name ? ' · ' + node.name : '') : 'unknown');
+        const group = svgElement('g', { class: 'eg-node' });
+        group.appendChild(svgElement('rect', { x: 610, y: y - 12, width: 290, height: 24, rx: 4 }));
+        group.appendChild(svgElement('text', { x: 620, y: y + 4 }, label.slice(0, 62)));
+        svg.appendChild(group);
+      }
+
+      const omittedClasses = Math.max(0, matches.length - visibleClasses.length);
+      const omittedNodes = Math.max(0, nodeIds.length - visibleNodeIds.length);
+      summary.textContent = snapshot.classes.length + ' classes · ' + snapshot.nodes.length +
+        ' nodes · ' + snapshot.merges.length + ' merge proofs. Showing ' +
+        visibleClasses.length + ' classes and ' + visibleNodeIds.length + ' member nodes' +
+        (omittedClasses || omittedNodes ? ' · truncated: ' + omittedClasses + ' classes, ' + omittedNodes + ' nodes' : '') +
+        (filter ? ' · filter: ' + filter : '');
+
+      if (selectedEGraphClass === null || !visibleClasses.some(cls => cls.id === selectedEGraphClass)) {
+        selectedEGraphClass = visibleClasses.length ? visibleClasses[0].id : null;
+      }
+      if (selectedEGraphClass !== null) showEGraphClass(snapshot, selectedEGraphClass, nodeToClass);
+      else byId('eg-details').textContent = 'No class matches this filter.';
+    }
+
+    byId('eg-filter').addEventListener('input', () => {
+      if (lastEGraphSnapshot) renderEGraphGraph(lastEGraphSnapshot);
+    });
 
     function renderEGraphSnapshot(snapshot, source) {
       if (!snapshot || snapshot.schema_version !== 1 ||
@@ -64,6 +249,8 @@
 
       if (snapshot.status !== 'ready') {
         setUnavailable(['pm-egraph', 'pm-nodes', 'pm-merges']);
+        lastEGraphSnapshot = snapshot;
+        renderEGraphGraph(snapshot);
         statusEl.textContent = snapshot.status === 'waiting'
           ? 'En attente d’une saturation CAS'
           : snapshot.status === 'too_large'
@@ -79,6 +266,8 @@
       byId('pm-egraph').textContent = String(snapshot.classes.length);
       byId('pm-nodes').textContent = String(snapshot.nodes.length);
       byId('pm-merges').textContent = String(snapshot.merges.length);
+      lastEGraphSnapshot = snapshot;
+      renderEGraphGraph(snapshot);
       statusEl.textContent = source === 'browser-wasm' ? 'WASM REPL connecté' : 'Engine natif connecté';
       statusEl.style.color = '#00ff41';
       sourceEl.textContent = 'Source : ' + source +
