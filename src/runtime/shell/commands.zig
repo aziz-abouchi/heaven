@@ -1564,7 +1564,11 @@ pub fn cmdProfile(self: *Shell, input: []const u8) void {
     const result_str = self.heaven.eval(input) catch |err| {
         const metrics = prof.stop();
         platform.debug.print("eval error: {}\n", .{err});
-        platform.debug.print("(Profiling aborted after {d:.3} ms)\n", .{@as(f64, @floatFromInt(metrics.wall_time_ns)) / 1_000_000.0});
+        if (metrics.wall_time_ns) |ns| {
+            platform.debug.print("(Profiling aborted after {d:.3} ms)\n", .{@as(f64, @floatFromInt(ns)) / 1_000_000.0});
+        } else {
+            platform.debug.print("(Profiling aborted; elapsed time unavailable)\n", .{});
+        }
         return;
     };
     defer self.allocator.free(result_str);
