@@ -159,14 +159,23 @@
       });
       const visibleClasses = matches.slice(0, 60);
       const nodeIds = [];
+      const nodeIdSet = new Set();
       for (const cls of visibleClasses) {
-        for (const id of cls.nodes) if (!nodeIds.includes(id)) nodeIds.push(id);
+        for (const id of cls.nodes) {
+          if (!nodeIdSet.has(id)) {
+            nodeIdSet.add(id);
+            nodeIds.push(id);
+          }
+        }
       }
       const visibleNodeIds = nodeIds.slice(0, 120);
       const visibleNodeSet = new Set(visibleNodeIds);
       const nodeToClass = new Map();
       for (const cls of snapshot.classes) {
         for (const id of cls.nodes) nodeToClass.set(id, cls.id);
+      }
+      if (selectedEGraphClass === null || !visibleClasses.some(cls => cls.id === selectedEGraphClass)) {
+        selectedEGraphClass = visibleClasses.length ? visibleClasses[0].id : null;
       }
 
       const classY = new Map(visibleClasses.map((cls, index) => [cls.id, 34 + index * 46]));
@@ -229,9 +238,6 @@
         (omittedClasses || omittedNodes ? ' · truncated: ' + omittedClasses + ' classes, ' + omittedNodes + ' nodes' : '') +
         (filter ? ' · filter: ' + filter : '');
 
-      if (selectedEGraphClass === null || !visibleClasses.some(cls => cls.id === selectedEGraphClass)) {
-        selectedEGraphClass = visibleClasses.length ? visibleClasses[0].id : null;
-      }
       if (selectedEGraphClass !== null) showEGraphClass(snapshot, selectedEGraphClass, nodeToClass);
       else byId('eg-details').textContent = 'No class matches this filter.';
     }
