@@ -1991,3 +1991,44 @@ test "type-dep v1b — Type : Type(1)" {
     try std.testing.expectEqual(expr.Tag.apply, ty_node.tag);
 }
 
+
+
+test "QTT function signature survives HIR to Core and informs TypeChecker" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    _ = try elaborateSource(
+        allocator,
+        &store,
+        "fn identity(1 x: Int) -> Int = x",
+        null,
+    );
+
+    const name_sym = store.interner.lookup("identity") orelse return error.MissingFunctionSymbol;
+    const signature = store.functionSignature(name_sym) orelse return error.MissingFunctionSignature;
+    try std.testing.expectEqual(@as(usize, 1), signature.params.len);
+    try std.testing.expectEqual(expr.Quantity.one, signature.params[0].quantity.?);
+
+    const param_type = signature.params[0].ty orelse return error.MissingParameterType;
+    const param_type_node = store.get(param_type);
+    try std.testing.expectEqual(expr.Tag.sym, param_type_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(param_type_node.payload));
+
+    const return_type = signature.return_type orelse return error.MissingReturnType;
+    const return_type_node = store.get(return_type);
+    try std.testing.expectEqual(expr.Tag.sym, return_type_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(return_type_node.payload));
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const identity = try store.sym("identity");
+    const forty_two = try store.int(42);
+    const call = try store.apply(identity, &.{forty_two});
+    const inferred = try checker.inferType(&ctx, call);
+    const inferred_node = store.get(inferred);
+    try std.testing.expectEqual(expr.Tag.sym, inferred_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(inferred_node.payload));
+}
