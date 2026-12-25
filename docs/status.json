@@ -1245,7 +1245,7 @@
           "name": "E-Graph Observatory",
           "tier": "partiel",
           "proof": "`SimplifyEngine` → `@egraph_snapshot` → REPL WASM → `BroadcastChannel('heaven-egraph')` → `process-frame.html`; API native fallback",
-          "limit": "snapshot de saturation terminée, pas de flux pas-à-pas ; capture activée par commande ; plafond de rétention 2 MiB après sérialisation ; buffer temporaire non borné"
+          "limit": "snapshot de saturation terminée, pas de flux pas-à-pas ; 2 MiB par snapshot conservé ; buffer temporaire non borné ; chaque capture ajoute un littéral au Store append-only, anciens snapshots non récupérés"
         },
         {
           "name": "Store telemetry",
