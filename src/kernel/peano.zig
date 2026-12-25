@@ -1183,17 +1183,12 @@ pub fn mkMulZeroRightProof(pool: *TermPool, n: u32) !u32 {
     const base = try pool.mkRefl(zero);
 
     // Under [ih, k], ih : Eq(mul(k,0), 0). The recursive delta
-    // rule gives mul(succ(k),0) = add(mul(k,0),0). Transport ih through
-    // the left argument of add; add(0,0) then reduces definitionally to 0.
-    const mul_k_zero = try pool.mkApp(try pool.mkApp(mul_ref, try pool.mkVar(1)), zero);
+    // rule gives mul(succ(k),0) = add(0,mul(k,0)), which reduces
+    // definitionally to mul(k,0); the induction step is exactly ih.
     const ih = try pool.mkVar(0);
-    const add_congruence = try pool.mkApp(
-        try mkCongAddRProof(pool, mul_k_zero, zero, ih),
-        zero,
-    );
     const ih_type = try pool.mkApp(P, try pool.mkVar(0));
     const step = try pool.mkLam(nat_ref,
-        try pool.mkLam(ih_type, add_congruence));
+        try pool.mkLam(ih_type, ih));
 
     const proof_term = try pool.mkApp(
         try pool.mkApp(try pool.mkApp(nat_ind_ref, P), base), step);
