@@ -21,6 +21,16 @@ pub const LowerError = error{
     OutOfMemory,
 };
 
+fn lowerQuantity(quantity: ast.Quantity) expr.Quantity {
+    return switch (quantity) {
+        .zero => .zero,
+        .one => .one,
+        .omega => .omega,
+        .linear => .linear,
+        .erased => .erased,
+    };
+}
+
 pub const CoreLowerer = struct {
     allocator: std.mem.Allocator,
     store: *Store,
@@ -138,14 +148,29 @@ pub const CoreLowerer = struct {
                 const body_id = try self.lowerExpr(fd.body);
                 const param_names = try self.allocator.alloc([]const u8, fd.params.len);
                 defer self.allocator.free(param_names);
+                const signature_params = try self.allocator.alloc(expr.FunctionParamSignature, fd.params.len);
+                defer self.allocator.free(signature_params);
+
                 for (fd.params, 0..) |param, i| {
                     param_names[i] = param.name;
+                    signature_params[i] = .{
+                        .name = try self.store.interner.intern(param.name),
+                        .quantity = if (param.quantity) |q| lowerQuantity(q) else null,
+                        .ty = if (param.ty) |ty| try self.lowerTypeExpr(ty) else null,
+                    };
                 }
+
+                const return_type = if (fd.return_type) |ty|
+                    try self.lowerTypeExpr(ty)
+                else
+                    null;
                 const fn_val = if (param_names.len > 0)
                     try self.store.lambda(param_names, body_id)
                 else
                     body_id;
-                return try self.store.bind(fd.name, fn_val);
+                const binding = try self.store.bind(fd.name, fn_val);
+                try self.store.setFunctionSignature(fd.name, signature_params, return_type);
+                return binding;
             },
             .theorem_decl => |td| {
                 // Convergence d'un théorème vers la primitive "relation" du noyau
