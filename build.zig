@@ -949,6 +949,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/core/capabilities.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "artifact", .module = artifact_mod },
+        },
     });
 
     const agent_mod = b.addModule("agent", .{
