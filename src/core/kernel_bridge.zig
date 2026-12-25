@@ -26,8 +26,8 @@ fn getSymbolChecked(store: *const Store, id: u32) anyerror![]const u8 {
 fn spanSliceChecked(store: *const Store, span: Span) anyerror![]const Id {
     const start: usize = @intCast(span.start);
     const length: usize = @intCast(span.len);
-    if (start > store.pool.items.len or length > store.pool.items.len - start)
-        return error.InvalidExprSpan;
+    if (start > store.pool.items.len) return error.InvalidExprSpan;
+    if (length > store.pool.items.len - start) return error.InvalidExprSpan;
     return store.pool.items[start .. start + length];
 }
 
