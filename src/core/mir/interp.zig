@@ -20,7 +20,7 @@
 //! pas de memoire, appels externes ignores, 1000 blocs maximum).
 
 const std = @import("std");
-const data_stack_mod = @import("../../runtime/memory/data_stack.zig");
+const data_stack_mod = @import("data_stack");
 const DataStack = data_stack_mod.DataStack;
 const mir_types = @import("types.zig");
 pub const cost_model = @import("cost_model.zig");
