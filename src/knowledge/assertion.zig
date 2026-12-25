@@ -108,3 +108,23 @@ pub const Assertion = struct {
     confidence: ?Confidence = null,
     provenance: Provenance,
 };
+
+
+test "derivation IDs bind rule, ordered premises and source snapshot" {
+    const snapshot = SnapshotId{ .low = 11, .high = 22 };
+    const premises = [_]PremiseRef{
+        .{ .snapshot_id = snapshot, .assertion_index = 3 },
+        .{ .snapshot_id = snapshot, .assertion_index = 8 },
+    };
+    const original = DerivationId.fromPremises("rule.v1", &premises);
+    const repeated = DerivationId.fromPremises("rule.v1", &premises);
+    try std.testing.expect(original.eql(repeated));
+
+    const reversed = [_]PremiseRef{ premises[1], premises[0] };
+    try std.testing.expect(!original.eql(DerivationId.fromPremises("rule.v1", &reversed)));
+    try std.testing.expect(!original.eql(DerivationId.fromPremises("rule.v2", &premises)));
+
+    var other_snapshot = premises;
+    other_snapshot[0].snapshot_id = .{ .low = 11, .high = 23 };
+    try std.testing.expect(!original.eql(DerivationId.fromPremises("rule.v1", &other_snapshot)));
+}
