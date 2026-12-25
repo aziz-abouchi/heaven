@@ -9,9 +9,13 @@ pub const DataStack = struct {
     storage: []u8,
     top: usize = 0,
     peak: usize = 0,
+    generation: u64 = 1,
 
     pub const Mark = struct {
         top: usize,
+        base: usize,
+        capacity: usize,
+        generation: u64,
     };
 
     pub const AllocError = error{
@@ -25,7 +29,12 @@ pub const DataStack = struct {
     }
 
     pub fn mark(self: *const DataStack) Mark {
-        return .{ .top = self.top };
+        return .{
+            .top = self.top,
+            .base = @intFromPtr(self.storage.ptr),
+            .capacity = self.storage.len,
+            .generation = self.generation,
+        };
     }
 
     /// Allocate a stable byte range. Alignment must be a non-zero power of two.
@@ -54,12 +63,17 @@ pub const DataStack = struct {
     /// Rewind to a previously captured mark. Marks beyond the current top are
     /// rejected, preventing accidental forward movement of the stack pointer.
     pub fn rewind(self: *DataStack, saved: Mark) AllocError!void {
-        if (saved.top > self.top) return error.InvalidMark;
+        if (saved.base != @intFromPtr(self.storage.ptr) or
+            saved.capacity != self.storage.len or
+            saved.generation != self.generation or
+            saved.top > self.top)
+            return error.InvalidMark;
         self.top = saved.top;
     }
 
     pub fn reset(self: *DataStack) void {
         self.top = 0;
+        self.generation +%= 1;
     }
 
     pub fn used(self: *const DataStack) usize {
@@ -123,7 +137,8 @@ test "data stack rejects invalid alignment and capacity overflow" {
 test "data stack rejects a mark ahead of its current top" {
     var backing: [32]u8 align(8) = undefined;
     var stack = DataStack.init(&backing);
-    const future = DataStack.Mark{ .top = 1 };
+    var future = stack.mark();
+    future.top = 1;
     try std.testing.expectError(error.InvalidMark, stack.rewind(future));
 }
 
@@ -134,4 +149,22 @@ test "data stack reset retains the high-water mark" {
     stack.reset();
     try std.testing.expectEqual(@as(usize, 0), stack.used());
     try std.testing.expectEqual(@as(usize, 24), stack.peakUsed());
+}
+
+
+test "data stack rejects marks from another region" {
+    var left_bytes: [32]u8 align(8) = undefined;
+    var right_bytes: [32]u8 align(8) = undefined;
+    var left = DataStack.init(&left_bytes);
+    var right = DataStack.init(&right_bytes);
+    const foreign = left.mark();
+    try std.testing.expectError(error.InvalidMark, right.rewind(foreign));
+}
+
+test "data stack reset invalidates marks from the previous generation" {
+    var backing: [32]u8 align(8) = undefined;
+    var stack = DataStack.init(&backing);
+    const old = stack.mark();
+    stack.reset();
+    try std.testing.expectError(error.InvalidMark, stack.rewind(old));
 }
