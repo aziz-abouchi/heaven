@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "registry_status": "initial_audit",
-  "assessed_against": "main@4b93bf37f3800785ab381b1c9ee809727be476e4",
+  "assessed_against": "architecture/talent-convergence@77524d0f9e1d07a1bd1652fe2c06291d48779335",
   "maturity_scale": {
     "T0": "mentioned_or_planned",
     "T1": "represented",
@@ -110,7 +110,8 @@
       "gaps": [
         "No general natural-language understanding.",
         "Output is command-like text, not typed intent.",
-        "LLM is not an internal model and must not be trusted as an executor."
+        "LLM is not an internal model and must not be trusted as an executor.",
+        "The new static capability descriptor does not yet invoke the agent or CAS."
       ],
       "next": "Add structured intent proposals, deterministic validation, and no-LLM tests."
     },
@@ -183,6 +184,35 @@
         "Scoped handlers, resumable continuations, scheduling, preemption and distribution are not integrated end-to-end."
       ],
       "next": "Follow R0-R8 and gate each integration on no-replay and ownership tests."
+    },
+    {
+      "id": "core.artifact_envelope",
+      "domain": "representation",
+      "maturity": "T2",
+      "components": [
+        "src/core/artifact.zig"
+      ],
+      "scope": "Typed borrowed artifact envelope; deterministic 128-bit non-cryptographic content IDs over kind, schema, semantic profile and payload.",
+      "gaps": [
+        "Payload canonicalization remains the producer's responsibility.",
+        "No persistent artifact store or cross-process wire codec.",
+        "Wyhash is not an authenticity or adversarial collision-resistance primitive."
+      ],
+      "next": "Add canonical encoders for selected payload types and conversion-loss tests."
+    },
+    {
+      "id": "core.capability_descriptors",
+      "domain": "orchestration",
+      "maturity": "T1",
+      "components": [
+        "src/core/capabilities.zig"
+      ],
+      "scope": "Static versioned operation descriptors for existing CAS, e-graph, knowledge, Turtle, RDFS, proof and agent entry points.",
+      "gaps": [
+        "Descriptors do not yet invoke adapters or validate payloads.",
+        "Agent proposal capability may use an optional external LLM; deterministic fallback remains separate."
+      ],
+      "next": "Connect one deterministic request path from typed intent to CAS simplify, then test engine output and provenance."
     }
   ]
 }
