@@ -4040,12 +4040,15 @@ test "arithmetic step machine pauses and resumes nested applications" {
     var machine = ArithmeticStepMachine.init(allocator, &store, root);
     defer machine.deinit();
 
-    // Deux transitions découvrent les deux applications. La troisième
-    // évalue le premier littéral. On s'arrête volontairement ici.
+    // La première transition empile l'application, la deuxième évalue
+    // son premier littéral, la troisième transfère ce résultat dans la frame
+    // parente et avance sur le second argument. On suspend à cette frontière.
     try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
     try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
     try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
-    try std.testing.expectEqual(@as(?Id, one), machine.result);
+    try std.testing.expectEqual(@as(Id, one), machine.frames.items[0].values[0]);
+    try std.testing.expectEqual(@as(u2, 1), machine.frames.items[0].next);
+    try std.testing.expect(machine.result == null);
 
     // Reprise sur la même machine : le premier argument n'est pas réévalué.
     var state = ArithmeticStepState.running;
