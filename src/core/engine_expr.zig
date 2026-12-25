@@ -3908,39 +3908,43 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 /// enfant courant et résultat en attente) survit entre les appels. Cette
 /// machine n'appelle jamais evaluate(): une expression hors sous-ensemble
 /// est signalée comme unsupported, sans fallback récursif ni effet caché.
-const ArithmeticStepState = enum { running, completed, unsupported, failed };
+const R1StepState = enum { running, completed, unsupported, failed };
 
-const ArithmeticFrame = struct {
-    op: BinOp,
-    args: [2]Id,
+const R1StepFrame = struct {
+    kind: enum { binary, conditional },
+    phase: enum { arguments, condition, branch } = .arguments,
+    op: BinOp = .add,
+    // Binary frames use args[0..2]; conditional frames use
+    // args[0] as condition and args[1..3] as branches.
+    args: [3]Id = undefined,
     values: [2]Id = undefined,
     next: u2 = 0,
 };
 
-const ArithmeticStepMachine = struct {
+const R1StepMachine = struct {
     allocator: std.mem.Allocator,
     store: *Store,
-    frames: std.ArrayListUnmanaged(ArithmeticFrame) = .{},
+    frames: std.ArrayListUnmanaged(R1StepFrame) = .{},
     current: Id,
     result: ?Id = null,
-    state: ArithmeticStepState = .running,
+    state: R1StepState = .running,
     failure: ?EvalError = null,
     // Instrumentation du prototype privé : compte les feuilles réellement
     // consommées afin que les tests détectent un rejeu après suspension.
     leaf_evaluations: usize = 0,
 
-    fn init(allocator: std.mem.Allocator, store: *Store, root: Id) ArithmeticStepMachine {
+    fn init(allocator: std.mem.Allocator, store: *Store, root: Id) R1StepMachine {
         return .{ .allocator = allocator, .store = store, .current = root };
     }
 
-    fn deinit(self: *ArithmeticStepMachine) void {
+    fn deinit(self: *R1StepMachine) void {
         self.frames.deinit(self.allocator);
         self.* = undefined;
     }
 
     /// Effectue au plus une transition de contrôle. L'appelant peut suspendre
     /// entre deux appels sans perdre les valeurs déjà calculées.
-    fn step(self: *ArithmeticStepMachine) EvalError!ArithmeticStepState {
+    fn step(self: *R1StepMachine) EvalError!R1StepState {
         if (self.state != .running) return self.state;
 
         if (self.result) |completed_value| {
@@ -3951,6 +3955,32 @@ const ArithmeticStepMachine = struct {
 
             const top_index = self.frames.items.len - 1;
             const frame = &self.frames.items[top_index];
+
+            if (frame.kind == .conditional) {
+                switch (frame.phase) {
+                    .condition => {
+                        const condition_node = self.store.get(completed_value);
+                        if (condition_node.tag != .lit or
+                            self.store.lits.items[condition_node.aux] != .boolean)
+                        {
+                            self.failure = error.TypeError;
+                            self.state = .failed;
+                            return self.state;
+                        }
+                        const condition = self.store.lits.items[condition_node.aux].boolean;
+                        frame.phase = .branch;
+                        self.current = frame.args[if (condition) 1 else 2];
+                        self.result = null;
+                        return self.state;
+                    },
+                    .branch => {
+                        _ = self.frames.pop();
+                        return self.state;
+                    },
+                    .arguments => unreachable,
+                }
+            }
+
             frame.values[frame.next] = completed_value;
             frame.next += 1;
             self.result = null;
@@ -3984,18 +4014,31 @@ const ArithmeticStepMachine = struct {
             },
             .apply => {
                 const children = self.store.spanSliceConst(node.span_a);
-                if (children.len != 3) {
-                    self.state = .unsupported;
-                    return self.state;
-                }
-
                 const op_node = self.store.get(node.payload);
                 if (op_node.tag != .sym) {
                     self.state = .unsupported;
                     return self.state;
                 }
-
                 const name = self.store.interner.resolve(op_node.payload);
+
+                if (std.mem.eql(u8, name, "if")) {
+                    if (children.len != 4) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    try self.frames.append(self.allocator, .{
+                        .kind = .conditional,
+                        .phase = .condition,
+                        .args = .{ children[1], children[2], children[3] },
+                    });
+                    self.current = children[1];
+                    return self.state;
+                }
+
+                if (children.len != 3) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
                 const op: BinOp = if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "add"))
                     .add
                 else if (std.mem.eql(u8, name, "-") or std.mem.eql(u8, name, "sub"))
@@ -4009,11 +4052,10 @@ const ArithmeticStepMachine = struct {
                     return self.state;
                 };
 
-                // Copier les deux Id avant toute transition. Aucun alias de
-                // pool.items ne survit à cet appel.
                 try self.frames.append(self.allocator, .{
+                    .kind = .binary,
                     .op = op,
-                    .args = .{ children[1], children[2] },
+                    .args = .{ children[1], children[2], undefined },
                 });
                 self.current = children[1];
                 return self.state;
@@ -4025,12 +4067,12 @@ const ArithmeticStepMachine = struct {
         }
     }
 
-    fn value(self: *const ArithmeticStepMachine) ?Id {
+    fn value(self: *const R1StepMachine) ?Id {
         if (self.state != .completed) return null;
         return self.result;
     }
 
-    fn failureReason(self: *const ArithmeticStepMachine) ?EvalError {
+    fn failureReason(self: *const R1StepMachine) ?EvalError {
         if (self.state != .failed) return null;
         return self.failure;
     }
@@ -4051,27 +4093,27 @@ test "arithmetic step machine pauses and resumes nested applications" {
     const outer_args = [_]Id{ one, inner };
     const root = try store.apply(plus, &outer_args);
 
-    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    var machine = R1StepMachine.init(allocator, &store, root);
     defer machine.deinit();
 
     // La première transition empile l'application, la deuxième évalue
     // son premier littéral, la troisième transfère ce résultat dans la frame
     // parente et avance sur le second argument. On suspend à cette frontière.
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
     try std.testing.expectEqual(@as(Id, one), machine.frames.items[0].values[0]);
     try std.testing.expectEqual(@as(u2, 1), machine.frames.items[0].next);
     try std.testing.expect(machine.result == null);
     try std.testing.expectEqual(@as(usize, 1), machine.leaf_evaluations);
 
     // Reprise sur la même machine : le premier argument n'est pas réévalué.
-    var state = ArithmeticStepState.running;
+    var state = R1StepState.running;
     var fuel: usize = 0;
     while (state == .running and fuel < 32) : (fuel += 1) {
         state = try machine.step();
     }
-    try std.testing.expectEqual(ArithmeticStepState.completed, state);
+    try std.testing.expectEqual(R1StepState.completed, state);
     // Trois feuilles distinctes ont été consommées : 1, 2 et 3.
     // Un rejeu du premier argument ferait passer ce compteur à 4.
     try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
@@ -4080,6 +4122,42 @@ test "arithmetic step machine pauses and resumes nested applications" {
     const result_node = store.get(result_id);
     try std.testing.expectEqual(.lit, result_node.tag);
     try std.testing.expectEqual(@as(i64, 6), store.lits.items[result_node.aux].int);
+}
+
+test "R1 step machine evaluates only the selected conditional branch" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const condition = try store.boolean(false);
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const plus = try store.sym("+");
+    const if_sym = try store.sym("if");
+    const spawn = try store.sym("@spawn");
+
+    const unselected_args = [_]Id{ one, two };
+    const unselected = try store.apply(spawn, &unselected_args);
+    const selected_args = [_]Id{ one, two };
+    const selected = try store.apply(plus, &selected_args);
+    const if_args = [_]Id{ condition, unselected, selected };
+    const root = try store.apply(if_sym, &if_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+
+    const result_id = machine.value().?;
+    const result_node = store.get(result_id);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 3), store.lits.items[result_node.aux].int);
 }
 
 test "arithmetic step machine agrees with the reference evaluator" {
@@ -4101,15 +4179,15 @@ test "arithmetic step machine agrees with the reference evaluator" {
     const outer_args = [_]Id{ one, inner };
     const root = try store.apply(plus, &outer_args);
 
-    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    var machine = R1StepMachine.init(allocator, &store, root);
     defer machine.deinit();
 
-    var state = ArithmeticStepState.running;
+    var state = R1StepState.running;
     var fuel: usize = 0;
     while (state == .running and fuel < 64) : (fuel += 1) {
         state = try machine.step();
     }
-    try std.testing.expectEqual(ArithmeticStepState.completed, state);
+    try std.testing.expectEqual(R1StepState.completed, state);
 
     const machine_id = machine.value().?;
     const reference_id = try engine.eval(root);
@@ -4134,20 +4212,20 @@ test "arithmetic step machine failure is terminal and preserves the error" {
     const args = [_]Id{ one, zero };
     const root = try store.apply(div, &args);
 
-    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    var machine = R1StepMachine.init(allocator, &store, root);
     defer machine.deinit();
 
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // push frame
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // evaluate 1
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // store 1
-    try std.testing.expectEqual(ArithmeticStepState.running, try machine.step()); // evaluate 0
-    try std.testing.expectEqual(ArithmeticStepState.failed, try machine.step()); // division fails
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // push frame
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // evaluate 1
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // store 1
+    try std.testing.expectEqual(R1StepState.running, try machine.step()); // evaluate 0
+    try std.testing.expectEqual(R1StepState.failed, try machine.step()); // division fails
 
     try std.testing.expectEqual(@as(?EvalError, error.DivisionByzero), machine.failureReason());
     try std.testing.expect(machine.value() == null);
 
     // Repeated polling after failure is idempotent and cannot index values[2].
-    try std.testing.expectEqual(ArithmeticStepState.failed, try machine.step());
+    try std.testing.expectEqual(R1StepState.failed, try machine.step());
     try std.testing.expectEqual(@as(?EvalError, error.DivisionByzero), machine.failureReason());
     try std.testing.expectEqual(@as(usize, 1), machine.frames.items.len);
     try std.testing.expectEqual(@as(u2, 2), machine.frames.items[0].next);
@@ -4164,10 +4242,10 @@ test "arithmetic step machine rejects non arithmetic applications without fallba
     const args = [_]Id{ one, two };
     const root = try store.apply(effect, &args);
 
-    var machine = ArithmeticStepMachine.init(allocator, &store, root);
+    var machine = R1StepMachine.init(allocator, &store, root);
     defer machine.deinit();
 
-    try std.testing.expectEqual(ArithmeticStepState.unsupported, try machine.step());
+    try std.testing.expectEqual(R1StepState.unsupported, try machine.step());
     try std.testing.expect(machine.value() == null);
 }
 
