@@ -426,7 +426,7 @@ fn hashAssertion(low: *std.hash.Wyhash, high: *std.hash.Wyhash, item: assertion.
     }
     hashByte(low, high, @intFromEnum(item.provenance.source));
     hashOptionalField(low, high, item.provenance.source_id);
-    hashU64(low, high, @bitCast(item.provenance.timestamp));
+    hashU64(low, high, @as(u64, @bitCast(item.provenance.timestamp)));
     hashOptionalField(low, high, item.provenance.revision);
     hashOptionalField(low, high, item.provenance.rule_id);
     hashU64(low, high, item.provenance.premise_ids.len);
