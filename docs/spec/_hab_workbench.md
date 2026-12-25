@@ -50,7 +50,7 @@ Le premier lot corrige la fausse impression de mesure créée par des compteurs 
 
 | Surface | Donnée réellement consommée | Niveau |
 |---|---|---|
-| Runtime Observatory | GET `/api/egraph` : dernier snapshot JSON versionné d'une saturation CAS réelle | partiel, API réelle ; capture activée par capability, plafond 2 MiB |
+| Runtime Observatory | snapshot du REPL WASM via `BroadcastChannel`; GET `/api/egraph` en fallback natif | partiel, capture one-shot ; rétention 2 MiB par snapshot, stockage append-only |
 | Dashboard Vessel | GET `/telemetry` : statistiques du Store Core | partiel, API historique non versionnée |
 | Événements de preuve | BroadcastChannel local `heaven-swarm` | observation navigateur, non autoritaire |
 | Debug console | logs réellement reçus par `postMessage` ou `heaven-debug` | console de logs, pas debugger interactif |
@@ -136,7 +136,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Critère : IDE/REPL/Dashboard peuvent utiliser le renderer Hab sans écrire du HTML brut pour leur structure.
 
 ### H2 — API snapshots stable
-- [partiel] Le endpoint `/api/egraph` est consommé par le Runtime Observatory ; son JSON est encore un snapshot historique sans enveloppe commune versionnée.
+- [partiel] Le Runtime Observatory consomme le snapshot WASM via BroadcastChannel et le fallback natif `/api/egraph`. Le schéma E-Graph possède `schema_version: 1`, mais ne partage pas encore l'enveloppe commune des providers.
 - [partiel] `/telemetry` expose les statistiques du Store via Vessel, mais reste distinct du serveur HTTP Heaven pur.
 - Définir les schémas versionnés pour E-Graph, runtime, host et compiler.
 - Brancher ensuite les snapshots HTTP déjà réalisables.
@@ -144,8 +144,8 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Critère : aucune vue ne dépend d'un layout Zig interne ou d'un BroadcastChannel ad hoc.
 
 ### H3 — E-Graph Studio
-- [première intégration] Le dashboard lit le snapshot réel `@egraph_snapshot` via `/api/egraph` et en affiche les cardinalités.
-- Relier `@egraph_snapshot` et `egraph_viz.zig` à un modèle de graphe versionné.
+- [première intégration] Le REPL WASM arme `@egraph_arm`, `SimplifyEngine` capture le graphe saturé, les exports `getEGraphSnapshotPtr/Len` le rendent accessible sans buffer texte, et `BroadcastChannel` le transmet au panneau qui affiche les cardinalités.
+- Ajouter le renderer interactif du graphe, la sélection de classes, la provenance des règles/preuves, les révisions et les différences temporelles.
 - Visualiser classes, nœuds, unions, règles et évolution de saturation.
 - Sélection d'une classe → inspection des expressions et provenance.
 - Critère : le graphe affiché correspond à une révision réelle, avec gestion des snapshots obsolètes.
