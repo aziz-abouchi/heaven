@@ -61,10 +61,7 @@ fn runNative(alloc: std.mem.Allocator, ssa: []const u8) !i64 {
         if (strict) @panic("HEAVEN_STRICT_QBE=1 but qbe binary missing (vendor/qbe-1.3/qbe). Run 'bash build.sh' first.");
         return error.SkipZigTest;
     };
-    runCmd(alloc, &[_][]const u8{ qbe_path, "-o", "prog.s", "prog.ssa" }, tmp.dir) catch |err| {
-        std.debug.print("\n=== QBE IL input (for parser diagnostics) ===\n{s}\n=== end QBE IL ===\n", .{ssa});
-        return err;
-    };
+    try runCmd(alloc, &[_][]const u8{ qbe_path, "-o", "prog.s", "prog.ssa" }, tmp.dir);
     try runCmd(alloc, &[_][]const u8{ "cc", "-no-pie", "prog.s", "-o", "prog" }, tmp.dir);
     const out = try runCapture(alloc, &.{"./prog"}, tmp.dir);
     defer alloc.free(out);
