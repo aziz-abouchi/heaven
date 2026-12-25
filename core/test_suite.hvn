@@ -167,8 +167,10 @@ test "type_lambda_applied": type ((λx.x) 42) == "Int"
 
 
 # --- Tactics v1 : bloc `by { ... }` ---
+# verifyByInduction reste volontairement désactivé tant qu'il ne construit
+# pas un terme accepté par le noyau pour le but exact. Ne pas le compter
+# comme une preuve disponible dans la suite fonctionnelle.
 theorem t_induction : x + 0 = x
-prove t_induction by induction on x
 theorem t_rewrite : x + 0 = x
 prove t_rewrite by rewrite
 theorem t_tactics_simplify : x + 0 = x
