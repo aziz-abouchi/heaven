@@ -94,24 +94,24 @@ test "exprToTerm — x + 0 translates but undeclared x is rejected" {
 
     var pool = try TermPool.init(allocator);
     defer pool.deinit();
-    try kernel.initNatAxioms(&pool);
+    try kernel.initNatAxioms(pool);
 
-    const term = try exprToTerm(&store, &pool, applied);
+    const term = try exprToTerm(&store, pool, applied);
     const one_term = try pool.mkSucc(try pool.mkZero());
     const add_ref = try pool.mkRef("add");
     const expected = try pool.mkApp(try pool.mkApp(add_ref, one_term), try pool.mkZero());
     const equality = try pool.mkEq(term, expected);
     const reflexivity = try pool.mkRefl(expected);
-    try testing.expect(try kernel.verify(&pool, reflexivity, equality));
+    try testing.expect(try kernel.verify(pool, reflexivity, equality));
 
     // The bridge must not invent an axiom x : Nat. An undeclared
     // reference is rejected by the kernel, even when the equation looks
     // arithmetically plausible.
     const x = try store.sym("x");
     const x_applied = try store.apply(plus, &.{ x, zero });
-    const x_term = try exprToTerm(&store, &pool, x_applied);
+    const x_term = try exprToTerm(&store, pool, x_applied);
     const x_ref = try pool.mkRef("x");
     const x_equality = try pool.mkEq(x_term, x_ref);
     const x_refl = try pool.mkRefl(x_ref);
-    try testing.expect(!(try peano.verify(&pool, x_refl, x_equality)));
+    try testing.expect(!(try peano.verify(pool, x_refl, x_equality)));
 }
