@@ -378,7 +378,7 @@ test "E-Graph snapshot capability captures the last real saturation" {
     const snapshot_lit = store.lits.items[snapshot_node.aux];
     if (snapshot_lit != .str) return error.SnapshotIsNotString;
     const json = store.interner.resolve(snapshot_lit.str);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\\"status\\":\\"ready\\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, json, "\\"classes\\":[") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"status\":\"ready\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"classes\":[") != null);
     try std.testing.expect(std.mem.indexOf(u8, json, "snapshot_x") != null);
 }
