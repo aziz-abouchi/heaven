@@ -114,12 +114,13 @@ ne sont plus nécessaires, une passe drop-reuse pourrait
 réutiliser leur mémoire.
 
 **État de Heaven :** aucune passe drop-reuse n'est actuellement
-validée. Les quantités des paramètres ne sont pas propagées au
-Core et le compilateur ne garantit donc pas cette réutilisation.
+validée. Les quantités des paramètres sont conservées dans le Core,
+mais leur usage n'est pas encore vérifié globalement et aucune preuve
+d'ownership ne permet donc de garantir cette réutilisation.
 Cet exemple décrit un objectif d'optimisation, pas une propriété
 du code généré.
 
-## 6. État réel (2026-12-08)
+## 6. État réel (2026-12-25)
 
 | Fonctionnalité | État |
 |---|---|
