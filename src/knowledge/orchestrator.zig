@@ -107,28 +107,45 @@ pub const Adapter = struct {
     execute: AdapterFn,
 };
 
+const RegisteredAdapter = struct {
+    adapter: Adapter,
+    trust_ceiling: reasoning.Trust,
+};
+
 pub const Registry = struct {
     allocator: Allocator,
-    adapters: std.ArrayListUnmanaged(Adapter) = .{},
+    adapters: std.ArrayListUnmanaged(RegisteredAdapter) = .{},
 
     pub fn init(allocator: Allocator) Registry {
         return .{ .allocator = allocator };
     }
 
     pub fn deinit(self: *Registry) void {
-        for (self.adapters.items) |adapter| {
-            self.allocator.free(adapter.name);
-            if (adapter.capabilities.len > 0) self.allocator.free(adapter.capabilities);
+        for (self.adapters.items) |registered| {
+            self.allocator.free(registered.adapter.name);
+            if (registered.adapter.capabilities.len > 0)
+                self.allocator.free(registered.adapter.capabilities);
         }
         self.adapters.deinit(self.allocator);
     }
 
     pub fn register(self: *Registry, adapter: Adapter) !void {
+        return self.registerWithTrustCeiling(adapter, .untrusted);
+    }
+
+    /// Non-default ceilings are reserved for built-in adapters registered by
+    /// trusted host code in this module. External adapters always use register().
+    fn registerWithTrustCeiling(
+        self: *Registry,
+        adapter: Adapter,
+        trust_ceiling: reasoning.Trust,
+    ) !void {
         if (!validAdapterName(adapter.name)) return error.InvalidAdapterName;
-        if (adapter.capabilities.len > MAX_CAPABILITIES_PER_ADAPTER) return error.CapabilityLimitExceeded;
+        if (adapter.capabilities.len == 0 or adapter.capabilities.len > MAX_CAPABILITIES_PER_ADAPTER)
+            return error.CapabilityLimitExceeded;
         if (self.adapters.items.len >= MAX_ADAPTERS_PER_QUERY) return error.AdapterLimitExceeded;
         for (self.adapters.items) |existing| {
-            if (std.mem.eql(u8, existing.name, adapter.name)) return error.DuplicateAdapter;
+            if (std.mem.eql(u8, existing.adapter.name, adapter.name)) return error.DuplicateAdapter;
         }
         for (adapter.capabilities, 0..) |capability, index| {
             for (adapter.capabilities[index + 1 ..]) |other| {
@@ -136,19 +153,17 @@ pub const Registry = struct {
             }
         }
 
-        // Registry metadata is owned: callers may release or mutate their
-        // declaration buffers immediately after registration.
         const owned_name = try self.allocator.dupe(u8, adapter.name);
         errdefer self.allocator.free(owned_name);
         const owned_capabilities = try self.allocator.dupe(Capability, adapter.capabilities);
         errdefer if (owned_capabilities.len > 0) self.allocator.free(owned_capabilities);
 
+        var owned_adapter = adapter;
+        owned_adapter.name = owned_name;
+        owned_adapter.capabilities = owned_capabilities;
         try self.adapters.append(self.allocator, .{
-            .name = owned_name,
-            .engine = adapter.engine,
-            .capabilities = owned_capabilities,
-            .context = adapter.context,
-            .execute = adapter.execute,
+            .adapter = owned_adapter,
+            .trust_ceiling = trust_ceiling,
         });
     }
 };
@@ -198,7 +213,8 @@ pub const Orchestrator = struct {
         const result_limit = @min(request.max_results, MAX_RESULTS_PER_QUERY);
         var selected: usize = 0;
 
-        for (self.registry.adapters.items) |adapter| {
+        for (self.registry.adapters.items) |registered| {
+            const adapter = registered.adapter;
             if (selected >= engine_limit) break;
             if (!supportsRequired(adapter.capabilities, request.required)) continue;
             if (!isPreferred(adapter.engine, request.preferred_engines)) continue;
@@ -210,6 +226,7 @@ pub const Orchestrator = struct {
                 .results = &report.results,
                 .limit = result_limit,
                 .engine = adapter.engine,
+                .trust_ceiling = registered.trust_ceiling,
             };
             const status: InvocationStatus = adapter.execute(
                 adapter.context,
@@ -448,13 +465,13 @@ pub const RdfsContext = struct {
 };
 
 pub fn registerRdfs(registry: *Registry, context: *RdfsContext) !void {
-    try registry.register(.{
+    try registry.registerWithTrustCeiling(.{
         .name = "heaven.rdfs",
         .engine = .ontology,
         .capabilities = &.{.ontology},
         .context = @ptrCast(context),
         .execute = runRdfs,
-    });
+    }, .inferred);
 }
 
 fn runRdfs(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
@@ -693,7 +710,7 @@ fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) a
     var stream = try context.engine.queryPattern(context.pattern);
     defer stream.deinit();
 
-    for (stream.answers.items) |substitution| {
+    for (stream.answers.items) |*substitution| {
         var rendered: std.ArrayListUnmanaged(u8) = .{};
         defer rendered.deinit(context.engine.allocator);
         var iterator = substitution.map.iterator();
@@ -776,6 +793,6 @@ test "registry owns bounded adapter metadata" {
     allocator.free(name);
     allocator.free(capabilities);
 
-    try std.testing.expectEqualStrings("test.owned", registry.adapters.items[0].name);
-    try std.testing.expectEqual(Capability.ontology, registry.adapters.items[0].capabilities[0]);
+    try std.testing.expectEqualStrings("test.owned", registry.adapters.items[0].adapter.name);
+    try std.testing.expectEqual(Capability.ontology, registry.adapters.items[0].adapter.capabilities[0]);
 }
