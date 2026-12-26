@@ -151,6 +151,8 @@ pub fn buildMirFunctionFromStore(
     defer locals.deinit();
 
     const result = try mf.compileExpr(store, root_id, &cur_block, locals);
+    // compileExpr may enqueue lifted closures; make them visible to validation/backends.
+    try mf.flushLifted();
     if (mf.blocks.items[cur_block].terminator == .fallthrough) {
         mf.blocks.items[cur_block].terminator = .{ .ret = result };
     }
@@ -390,14 +392,17 @@ test "direct C MIR builder validates root and lifted functions" {
     var store = Store.init(allocator);
     defer store.deinit();
 
-    const plus = try store.sym("+");
+    const lambda_body = try store.sym("x");
+    const lambda = try store.lambda(&.{"x"}, lambda_body);
+    const f_sym = try store.sym("f");
     const two = try store.int(2);
-    const three = try store.int(3);
-    const root = try store.apply(plus, &.{ two, three });
+    const call = try store.apply(f_sym, &.{two});
+    const root = try store.bind("f", lambda, call);
 
     var mf = try buildMirFunctionFromStore(allocator, &store, root);
     defer mf.deinit();
 
+    try std.testing.expect(mf.fn_defs.count() > 0);
     try mir.mir_validate.validate(&mf);
     var fn_it = mf.fn_defs.iterator();
     while (fn_it.next()) |entry| {
