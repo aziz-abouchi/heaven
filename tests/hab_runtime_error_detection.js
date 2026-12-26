@@ -25,3 +25,10 @@ assert.equal(isErrorResult.test("errorish: not an error prefix"), false);
 assert.equal(isErrorResult.test("ok"), false);
 
 process.stdout.write("Hab runtime mirror and prelude error detection: OK\n");
+
+assert.ok(source.includes("function renderTree("), "Hab runtime must render trees recursively");
+assert.ok(source.includes("root.replaceChildren(tree)"), "Hab renderer must replace nodes without HTML parsing");
+assert.ok(!source.includes("root.innerHTML"), "Hab renderer must not parse HTML strings");
+assert.ok(source.includes("window.habComponents.get(tag)"), "Hab renderer must allow registered Hab custom elements");
+
+assert.ok(source.includes("/^error\\b/i"), "Heaven evaluation errors must use a real word boundary");
