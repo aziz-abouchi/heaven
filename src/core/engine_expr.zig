@@ -3767,12 +3767,17 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.dbg("[engine-lambda] op='{s}' found!\n", .{op});
             const bound_node = store.get(bound);
             if (bound_node.tag == .lambda and args_snap.len == 1) {
-                const lam_span = bound_node.span_a.slice(store.pool.items);
-                if (lam_span.len == 1) {
+                // L'évaluation de l'argument peut réallouer store.pool.
+                const lam_body = try store.snapshotArgs(
+                    engine.allocator,
+                    bound_node.span_a.slice(store.pool.items),
+                );
+                defer engine.allocator.free(lam_body);
+                if (lam_body.len == 1) {
                     const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
                     try env.put(bound_node.payload, arg_val);
                     // (defer delete retiré : thunk)
-                    return evaluate(store, env, engine, lam_span[0], depth + 1);
+                    return evaluate(store, env, engine, lam_body[0], depth + 1);
                 }
             }
         }
