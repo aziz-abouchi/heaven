@@ -532,7 +532,7 @@ fn emitTerminator(w: anytype, f: *const MirFunction, blk: *const BasicBlock, pre
             try w.writeAll("  )\n)\n");
         },
         .ret => |rv| try w.print("(return (local.get $r{d}))\n", .{rv}),
-        .fallthrough => try w.writeAll("(return (i64.const 0))\n"),
+        .fallthrough => return error.UnresolvedFallthrough,
     }
 }
 
