@@ -1983,7 +1983,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         } else {
             return error.InvalidInput;
         }
-        try engine.closeTcpSocket(record.tcp_handle);
+        // TLS ne consomme pas la capability net:close : le handle TCP
+        // redevient fermable via @net_close, avec son propre contrôle.
         return try store.int(0);
     }
 
