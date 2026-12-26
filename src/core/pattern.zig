@@ -258,12 +258,13 @@ pub fn substitutePattern(store: *Store, pattern_id: Id, bindings: anytype, alloc
         },
         .lit => return pattern_id,
         .apply => {
-            const new_func = try substitutePattern(store, node.payload, bindings, allocator);
-
-            // Snapshot AVANT tout appel récursif
+            // Snapshot AVANT toute récursion, y compris celle du callee :
+            // son remplacement peut pousser un span et réallouer pool.items.
             const old_args_src = node.span_a.slice(store.pool.items);
             const old_args = try allocator.dupe(Id, old_args_src);
             defer allocator.free(old_args);
+
+            const new_func = try substitutePattern(store, node.payload, bindings, allocator);
 
             var new_args: std.ArrayListUnmanaged(Id) = .{};
             defer new_args.deinit(allocator);
@@ -394,4 +395,37 @@ test "substitutePattern snapshots bind children across forced pool growth" {
     try std.testing.expect(store.pool.capacity > capacity_before);
     try std.testing.expectEqual(expr.Tag.apply, store.get(children[0]).tag);
     try std.testing.expectEqual(expr.Tag.apply, store.get(children[1]).tag);
+}
+
+
+test "substitutePattern snapshots apply args before recursive callee substitution" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const func = try store.sym("f");
+    const param = try store.sym("x");
+    const arg = try store.int(7);
+    const inner = try store.apply(func, &.{param});
+    const outer = try store.apply(inner, &.{arg});
+
+    var bindings: std.AutoHashMapUnmanaged(Sym, Id) = .{};
+    defer bindings.deinit(allocator);
+    try bindings.put(allocator, store.get(param).payload, arg);
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try substitutePattern(&store, outer, &bindings, allocator);
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(Tag.apply, result_node.tag);
+    const new_func = store.get(result_node.payload);
+    try std.testing.expectEqual(Tag.apply, new_func.tag);
+    const inner_args = store.applyArgs(new_func);
+    try std.testing.expectEqual(@as(usize, 1), inner_args.len);
+    try std.testing.expectEqual(arg, inner_args[0]);
+    const outer_args = store.applyArgs(result_node);
+    try std.testing.expectEqual(@as(usize, 1), outer_args.len);
+    try std.testing.expectEqual(arg, outer_args[0]);
 }
