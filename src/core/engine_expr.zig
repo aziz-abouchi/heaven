@@ -1275,14 +1275,18 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                 // Beta-réduction directe : (\x -> body) arg → body[x := arg]
                 if (evaled_node.tag == .lambda) {
                     if (all_args.len < 2) return error.ArityMismatch;
-                    const arg_val = try evaluate(store, env, engine, all_args[1], depth + 1);
-                    const lam_span = store.spanSliceConst(evaled_node.span_a);
-                    if (lam_span.len != 1) return error.NotALambda;
+                    const lam_body = try store.snapshotArgs(
+                        engine.allocator,
+                        store.spanSliceConst(evaled_node.span_a),
+                    );
+                    defer engine.allocator.free(lam_body);
+                    if (lam_body.len != 1) return error.NotALambda;
                     const param_sym = evaled_node.payload;
+                    const arg_val = try evaluate(store, env, engine, all_args[1], depth + 1);
                     // Substitution AST (capture env, évite les closures).
                     // Necessaire pour les lambdas imbriquees :
                     // f = λx. λy. (+ x y) ; f 3 doit produire λy. (+ 3 y).
-                    const substituted = try store.substSym(lam_span[0], param_sym, arg_val);
+                    const substituted = try store.substSym(lam_body[0], param_sym, arg_val);
 
                     if (all_args.len == 2) {
                         return evaluate(store, env, engine, substituted, depth + 1);
