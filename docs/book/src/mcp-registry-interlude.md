@@ -33,9 +33,7 @@ annoncés et leurs appels sont refusés.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Trois outils sur 14 sont actuellement marqués validated=true : echo,
-mlcpd_equiv et heaven_prove disposent d'un smoke test bloquant dédié pour
-leur schéma et leur dispatch. Le scénario de cycle de vie exerce séparément
+Deux outils sur 14 sont actuellement marqués validated=true : mlcpd_equiv et heaven_prove disposent d'un smoke test bloquant dédié pour leur schéma et leur dispatch. echo reste non validé (issue #116). Le scénario de cycle de vie exerce séparément
 les schémas et chemins de dispatch des 14 outils exposés. Pour les autres
 outils, false signifie qu'aucun smoke test dédié n'est enregistré, pas que
 chaque résultat est incorrect. heaven_prove possède en plus un
@@ -56,7 +54,7 @@ tests de bout en bout, puis remplacer progressivement le dispatch par
 une table d'implémentations contrôlée par le registre.
 
 
-Les smoke tests dédiés `echo` et `mlcpd_equiv` sont exécutés par
+Le smoke test dédié `mlcpd_equiv` est exécuté par
 `tests/mcp/tool_interface_smoke.py` dans la CI bloquante. Ils vérifient
 le schéma annoncé et un appel MCP réel ; ils ne constituent pas une
 validation sémantique générale.
