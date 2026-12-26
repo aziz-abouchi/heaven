@@ -4,7 +4,7 @@ const std = @import("std");
 const assertion = @import("assertion");
 const knowledge_store = @import("knowledge_store");
 
-pub const Engine = enum { minikanren, prolog, ontology, typechecker, egraph, llm };
+pub const Engine = enum { knowledge_store, minikanren, prolog, ontology, typechecker, egraph, llm };
 pub const Outcome = enum { candidate, logical_consequence, ontology_inference, rejected, locally_verified };
 pub const Trust = enum { untrusted, source_asserted, derived, inferred, externally_claimed, kernel_checked };
 
@@ -31,7 +31,11 @@ pub const Evidence = struct {
             else => .candidate,
         };
         return .{
-            .engine = if (item.provenance.source == .rdfs or item.provenance.source == .owl) .ontology else .prolog,
+            .engine = switch (item.provenance.source) {
+                .rdfs, .owl => .ontology,
+                .llm => .llm,
+                else => .knowledge_store,
+            },
             .outcome = outcome,
             .trust = trust,
             .rule_id = item.provenance.rule_id,
