@@ -140,3 +140,19 @@ Cette tranche ne clôt pas l'audit S0 : les autres emprunts issus de
 `nodes.items` et `lits.items` doivent encore être classés selon
 les effets transitifs de leurs callees. Les réservations initiales ne
 sont jamais considérées comme une garantie de stabilité d'adresse.
+
+
+### Compléments de l'audit #38, chemins récursifs (2026-12-26)
+
+La tranche de correction reprend les chemins supplémentaires suivants :
+
+| Chemin | Risque | Protection |
+|---|---|---|
+| Réduction bêta directe | L'évaluation de l'argument peut réallouer le pool avant la lecture du corps lambda. | Snapshot du corps avant l'argument ; test de croissance forcée. |
+| bind, letrec, relation dans Engine.evaluate | Une évaluation récursive peut déplacer les enfants encore empruntés. | Snapshot de tous les enfants avant la première évaluation. |
+| Lambdas liées dans evalMagic | L'argument peut déplacer le corps lambda. | Snapshot du corps avant l'évaluation de l'argument. |
+| Expansion de macros | La récursion peut ajouter des spans pendant le parcours des enfants et paramètres. | Snapshots des paramètres et enfants. |
+| Math.foldConstants | Le pliage du premier enfant peut invalider le second. | Snapshot des IDs ; test de croissance forcée. |
+| Heaven.holesToEvars | La conversion récursive peut invalider les frères. | Snapshot complet avant la conversion du premier enfant ; test de croissance forcée. |
+
+Ces tests vérifient les chemins ciblés, pas l'ensemble des emprunts transitifs du Store. L'issue #38 reste ouverte jusqu'à audit des autres consommateurs de slices et des callees qu'ils invoquent.
