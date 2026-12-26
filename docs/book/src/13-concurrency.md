@@ -282,6 +282,12 @@ compatibles ; sans continuation reprenable, le scheduler annule la tâche.
 désormais `error.TypeError`, car l'argument doit être une string.
 Compat 0 → `.both` à rétablir en dette 3.4b-bis.
 
+### Comptabilisation des budgets CPU (2026-12-26)
+
+Le scheduler distingue désormais le budget configuré de la consommation observée. `cpu_budget_ns` fixe l'allocation totale d'une tâche ; `cpu_consumed_ns` cumule les durées CPU mesurées que le runtime lui attribue. `Scheduler.chargeCpu` renvoie `unbudgeted`, `within_budget` ou `exhausted` et refuse les débordements arithmétiques sans altérer le compteur.
+
+Cette primitive ne lit pas encore l'horloge CPU du système, ne préempte pas une tâche et ne transforme pas un dépassement en continuation. Elle sépare volontairement trois opérations : **mesurer**, **attribuer**, puis **appliquer une politique**. La reprise exacte reste conditionnée à la machine de continuations R1.
+
 ### Boucle native `@loop_until` (2026-10-28)
 
 Le TCO de Heaven (self-tail-call detection dans `engine_expr.zig`)

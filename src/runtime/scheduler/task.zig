@@ -22,7 +22,12 @@ pub const Task = struct {
     priority: u8 = 128,
     state: TaskState = .ready,
 
+    /// Total CPU allowance for this task, when configured.
     cpu_budget_ns: ?Time = null,
+    /// Cumulative measured CPU time charged to this task.
+    /// Budget exhaustion is accounting only: it does not make the task resumable.
+    cpu_consumed_ns: Time = 0,
+    /// Optional energy allowance; consumption is not yet measured here.
     energy_budget_pj: ?u64 = null,
 
     // ─── D8 3a-3-c : corps executables ───
