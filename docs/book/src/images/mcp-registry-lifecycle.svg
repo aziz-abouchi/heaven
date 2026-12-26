@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-labelledby="title desc">
   <title id="title">Heaven MCP tool lifecycle</title>
-  <desc id="desc">Declared tools are classified as stable, experimental or disabled. Stable and experimental tools are exposed and callable. Disabled tools remain declared but are not exposed or callable. Validation is independent evidence.</desc>
+  <desc id="desc">Declared tools are classified as stable, experimental or disabled. Stable and experimental tools are exposed and callable. Disabled tools remain declared but are not exposed or callable. Validation is independent interface smoke evidence (schema + dispatch), not semantic correctness.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
     <style>
@@ -38,8 +38,9 @@
   <text x="992" y="191" text-anchor="middle" class="p">admission du registre</text>
   <path d="M992 225 V290" class="arrow"/>
   <rect x="895" y="300" width="195" height="100" class="evidence"/>
-  <text x="992" y="339" text-anchor="middle" class="h">Validé ?</text>
-  <text x="992" y="366" text-anchor="middle" class="p">preuve de test CI</text>
+  <text x="992" y="339" text-anchor="middle" class="h">Smoke testé</text>
+  <text x="992" y="366" text-anchor="middle" class="p">schéma + dispatch</text>
+  <text x="992" y="386" text-anchor="middle" class="small">3/14 dédiés ; 14/14 cycle de vie</text>
   <rect x="300" y="405" width="515" height="75" class="experimental"/>
   <text x="557" y="436" text-anchor="middle" class="h">Experimental reste appelable</text>
   <text x="557" y="460" text-anchor="middle" class="p">mais le client reçoit explicitement son statut provisoire</text>
