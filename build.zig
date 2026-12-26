@@ -303,6 +303,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
             .{ .name = "knowledge_store", .module = knowledge_store_mod },
             .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
+            .{ .name = "triple", .module = knowledge_triple_mod },
         },
     });
 
