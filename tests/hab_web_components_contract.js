@@ -56,7 +56,7 @@ assert.throws(() => api.define("badname", CounterElement), /hyphen/);
 assert.throws(() => api.create("unknown-widget"), /unknown component/);
 assert.throws(() => api.create("hab-counter", { innerHTML: "<img>" }), /unsafe HTML/);
 assert.throws(() => api.create("hab-counter", { onclick() {} }), /unsafe HTML/);
-assert.throws(() => api.create("hab-counter", { __proto__: { polluted: true } }), /unsafe HTML/);
+assert.throws(() => api.create("hab-counter", Object.fromEntries([["__proto__", { polluted: true }]])), /unsafe HTML/);
 assert.throws(() => api.create("hab-counter", null, ["not a node"]), /DOM Nodes/);
 element.disconnectedCallback();
 assert.equal(element.isConnected, true); // Browser owns isConnected; callback only gates scheduled work.
