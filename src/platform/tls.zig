@@ -62,6 +62,8 @@ test "openssl: default trust paths and hostname verification APIs link" {
     try std.testing.expectEqual(@as(c_int, 1), SSL_CTX_set_default_verify_paths(ctx));
     const ssl = SSL_new(ctx) orelse return error.TestUnexpectedResult;
     defer SSL_free(ssl);
+    try std.testing.expectEqual(@as(c_long, 1), SSL_ctrl(ssl, SSL_CTRL_SET_VERIFY, SSL_VERIFY_PEER, null));
+    try std.testing.expect(setSni(ssl, "example.org"));
     try std.testing.expectEqual(@as(c_int, 1), SSL_set1_host(ssl, "example.org"));
 }
 
