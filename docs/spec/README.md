@@ -57,6 +57,11 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
+## Bootstrap et auto-hébergement
+
+- [\`_zig_bootstrap_boundary.md\`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
+- [\`_selfhosting_roadmap.md\`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
+
 ## Runtime, continuations et mémoire
 
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
