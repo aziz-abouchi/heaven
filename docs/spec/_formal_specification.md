@@ -158,3 +158,32 @@ La première tranche doit être petite, déterministe et comparable :
 Les fixtures doivent identifier la version du noyau, les axiomes actifs et le profil de réduction. Un test différentiel entre checkers est une validation croisée empirique ; il ne prouve pas leur équivalence générale.
 
 Un premier modèle exécutable, limité aux termes et opérations De Bruijn, a été ajouté dans tests/formal_peano_debruijn.hvn en utilisant les formes ADT, clauses équationnelles et tests déjà présentes dans le dépôt. Il sert de modèle de référence partiel ; il n'est ni normatif, ni kernel-checked, ni une preuve du noyau Zig. La CI doit confirmer que ce fragment est réellement accepté sur le HEAD exact. Les modules Heaven normatifs de spécification ne seront ajoutés qu'après stabilisation de ce socle et définition du checker indépendant ; aucun fichier .hvn décoratif ne sera étiqueté « spécification vérifiée ».
+
+
+## 12. Contrats de programmes : modèle logique cible
+
+Une spécification de programme doit être indexée par le programme et ses types d'entrée/sortie, plutôt qu'être un commentaire attaché au code. Le modèle logique visé est :
+
+\[
+\mathrm{Hoare}(p) \;=\; \prod_{x:\mathrm{Input}(p)}
+  \mathrm{Pre}(p,x)\to
+  \sum_{y:\mathrm{Output}(p,x)}\mathrm{Post}(p,x,y)
+\]
+
+Cette notation décrit une cible dépendante. Elle ne prétend pas que Sigma, les preuves de contrats ou cette syntaxe sont actuellement disponibles dans le compilateur.
+
+| Garantie | Objet formel | Limite à expliciter |
+|---|---|---|
+| Correction partielle | précondition, exécution, postcondition | ne garantit pas la terminaison |
+| Correction totale | correction partielle + preuve de terminaison | dépend du modèle de calcul et des hypothèses d'entrée |
+| Sûreté des effets | effets déclarés et capacités autorisées | n'établit pas à elle seule les propriétés du système hôte |
+| Ownership/QTT | ressources consommées, empruntées, transférées ou effacées | doit correspondre aux transitions runtime réelles |
+| Invariant | prédicat préservé par chaque transition | nécessite une relation de transition définie |
+| Protocole | traces conformes à un type de session | ne garantit pas la disponibilité du réseau |
+| Budget | borne symbolique sur une métrique et son périmètre | une borne CPU abstraite n'est pas une latence murale garantie |
+
+Les preuves de contrats sont destinées à la quantité zéro lorsqu'elles n'ont pas d'effet observable : elles sont alors effaçables au compile-time. Un contrôle dynamique éventuel doit être explicitement demandé et comptabilisé. Il n'y a pas de vérification runtime implicite ajoutée à tous les appels.
+
+Pour les systèmes concurrents, une postcondition sur une exécution isolée ne suffit pas. Le modèle devra distinguer propriétés de sûreté sur les préfixes de trace, propriétés de vivacité, hypothèses d'équité du scheduler, défaillances réseau et comportements de supervision. Les propriétés de vivacité sont toujours conditionnelles aux hypothèses annoncées.
+
+Les contrats de ressource doivent nommer la métrique, la portée, l'unité, le point de mesure et les hypothèses matérielles/OS. Une mesure observée, une limite configurée et une borne prouvée sont trois objets différents.
