@@ -49,7 +49,7 @@ test "disabled_not_dispatchable": TR.dispatchable_for "heaven_expand" == false
 test "unknown_not_dispatchable": TR.dispatchable_for "not_a_tool" == false
 test "experimental_remains_dispatchable": TR.dispatchable_for "heaven_integrate" == true
 -- validated = smoke test d'interface (schéma + dispatch), pas preuve sémantique.
-test "echo_interface_smoke_validated": TR.validated_for "echo" == true
+test "echo_interface_smoke_not_validated": TR.validated_for "echo" == false
 test "proof_interface_smoke_validated": TR.validated_for "heaven_prove" == true
 test "mlcpd_equiv_interface_smoke_validated": TR.validated_for "mlcpd_equiv" == true
 test "disabled_tool_not_validated": TR.validated_for "heaven_expand" == false
