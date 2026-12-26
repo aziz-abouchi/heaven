@@ -6015,3 +6015,37 @@ test "direct beta reduction snapshots lambda body across argument pool growth" {
     try std.testing.expectEqual(expr.Tag.lit, result_node.tag);
     try std.testing.expectEqual(@as(i64, 99), store.lits.items[result_node.aux].int);
 }
+
+
+test "env-bound lambda snapshots its body before argument evaluation grows Store pool" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const body = try store.sym("x");
+    const lambda_id = try store.lambda(&.{"x"}, body);
+    const f_sym = try store.interner.intern("f");
+    try env.put(f_sym, lambda_id);
+
+    const tuple_sym = try store.sym("tuple");
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const tuple_arg = try store.apply(tuple_sym, &.{ one, two });
+    const root = try store.apply(try store.sym("f"), &.{tuple_arg});
+
+    // Force the tuple evaluator's reserveSpan calls to grow the pool
+    // after the outer lambda body has been selected.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try evaluate(&store, env, &engine, root, 0);
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(expr.Tag.apply, result_node.tag);
+    const tuple_head = store.get(result_node.payload);
+    try std.testing.expectEqualStrings("tuple", store.interner.resolve(tuple_head.payload));
+}
