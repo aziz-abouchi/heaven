@@ -205,7 +205,8 @@ pub const Math = struct {
                 const op = self.store.interner.resolve(func_node.payload);
                 const all = self.store.spanSliceConst(node.span_a);
                 if (all.len < 1) return error.UnsupportedDeriveOp;
-                const args = all[1..];
+                const args = try self.store.snapshotArgs(self.allocator, all[1..]);
+                defer self.allocator.free(args);
 
                 if (platform.target.is_debug) {
                     platform.dbg("[deriveExpr] apply op={s}, args.len={d}\n", .{ op, args.len });
@@ -1651,3 +1652,36 @@ pub const Math = struct {
         }
     }
 };
+
+
+test "deriveExpr snapshots arguments across forced pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var math = Math.init(&store, undefined, undefined, undefined, allocator);
+    defer math.deinit();
+
+    const count = 20_000;
+    const plus = try store.sym("+");
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const children = try allocator.alloc(Id, count);
+    defer allocator.free(children);
+
+    for (children) |*child| {
+        child.* = try store.apply(plus, &.{ x, one });
+    }
+    const root = try store.apply(plus, children);
+    const capacity_before = store.pool.capacity;
+
+    const variable = store.get(x).payload;
+    const derived = try math.deriveExpr(root, variable);
+    const derived_node = store.get(derived);
+    const derived_args = store.applyArgs(derived_node);
+
+    try std.testing.expectEqual(@as(usize, count), derived_args.len);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(derived_args[0]).tag);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(derived_args[count - 1]).tag);
+}
