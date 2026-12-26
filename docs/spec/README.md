@@ -54,6 +54,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Intégrité philosophique et scientifique
 
 - [`_epistemic_integrity.md`](./_epistemic_integrity.md) — contrat épistémique transversal : Claims, assertions, preuves formelles, observations, incertitude, contradictions, révisions et frontière de confiance. Spécification proposée, non implémentation.
+- [`_conversational_development.md`](./_conversational_development.md) — cible du développement conversationnel avec le philosophe : dialogue, formalisation, artefacts vérifiables, intégration Hab/River et critères D0-D8. Proposition, non implémentation.
 
 ## Fondements du noyau et HoTT
 
