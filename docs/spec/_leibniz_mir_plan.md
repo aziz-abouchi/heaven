@@ -224,9 +224,7 @@ parallélisation : un seul chantier sur la voie critique, conformément à
 
 `Commands` alloue paresseusement un `RuntimeState` au premier `run-mir`,
 associé au `Store` vivant : table des globals MIR et région guest bornée de
-16 Mio dont les adresses restent stables. Un mutex dédié protège aussi l'initialisation paresseuse concurrente dans `Commands` ; un second mutex sérialise les Machines
-natives qui partagent cet état ; la cible WASM mono-thread utilise un verrou
-sans opération.
+16 Mio dont les adresses restent stables. Deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui partagent cet état ; les deux sont sans opération sur WASM mono-thread.
 Chaque `evalMir` crée toujours une `Machine` et détruit ses registres/trames,
 mais réutilise cet état. La durée de vie des pointeurs guest est donc celle de
 `Commands.mir_state`, pas celle d'une invocation. Le test d'interpréteur écrit
