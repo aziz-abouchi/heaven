@@ -67,4 +67,4 @@ test "registry_prove_in_json": contains json_str "heaven_prove" == true
 
 -- Isolate the Heaven-side JSON path extraction and filesystem magic.
 test "mcp_extract_path_compact": TT.extract_path "\"path\":\"src/core/test_data/age_check_python.json\"" == "src/core/test_data/age_check_python.json"
-test "mcp_fs_read_fixture": (string_length (TT.run_fs_read "\"path\":\"src/core/test_data/age_check_python.json\"")) > 0
+test "mcp_fs_read_fixture": (string_length (TT.run_fs_read "\"path\":\"src/core/test_data/age_check_python.json\"")) != 0
