@@ -61,15 +61,52 @@ fn swarmWorkerLoop(allocator: std.mem.Allocator, swarm: *swarm_runtime.SwarmRunt
 
     platform.dbg("[SWARM] Worker thread started (Bob:{d})\n", .{swarm.self_port});
 
+    // One inline-owned overflow slot covers allocator failure while growing
+    // the bounded outbox. It prevents recomputing a completed task merely
+    // because appending its result failed.
+    var deferred_result: ?swarm_runtime.SwarmRuntime.PendingResult = null;
+
     while (!ex.load(.acquire)) {
+        // Free outbox capacity before retrying the inline overflow slot.
+        swarm.flushOutboundResults();
+        if (deferred_result) |pending| {
+            const sent = swarm.sendResultTo(&pending.result, pending.destination_port) catch false;
+            if (sent) {
+                deferred_result = null;
+            } else {
+                if (swarm.queueOutboundResult(&pending.result, pending.destination_port)) |_| {
+                    deferred_result = null;
+                } else |_| {
+                    // Keep the inline result here; do not re-evaluate its task.
+                }
+            }
+        }
+
         // Process incoming tasks from other Bobs
         var i: usize = 0;
         while (i < swarm.pending_tasks.items.len) {
             const task = swarm.pending_tasks.items[i];
             if (task.origin_port != swarm.self_port and task.status == .pending) {
+                // Backpressure: do not compute more results while the bounded
+                // outbound queue is full. The next loop retries delivery.
+                if (deferred_result != null or swarm.outbound_results.items.len >= swarm_runtime.SwarmRuntime.max_outbound_results) {
+                    i += 1;
+                    continue;
+                }
                 if (swarm.tryResolve(task, &heaven)) |result| {
-                    // Send the canonical HWSM v1 result to the task origin.
-                    _ = swarm.sendResultTo(&result, task.origin_port) catch false;
+                    // Send immediately when possible; otherwise retain the
+                    // inline-owned result for retry instead of silently dropping it.
+                    const sent = swarm.sendResultTo(&result, task.origin_port) catch false;
+                    if (!sent) {
+                        swarm.queueOutboundResult(&result, task.origin_port) catch {
+                            // Retain the completed result inline if queue growth fails.
+                            // The task can now be removed without recomputation.
+                            deferred_result = .{
+                                .result = result,
+                                .destination_port = task.origin_port,
+                            };
+                        };
+                    }
                     _ = swarm.pending_tasks.orderedRemove(i);
                     continue;
                 } else {
