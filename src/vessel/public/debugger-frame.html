@@ -34,100 +34,82 @@
 <body>
   <div class="panel-header">
     <span>🐞 Debugger</span>
-    <span id="debug-status">paused</span>
+    <span id="debug-status">logs only</span>
   </div>
   <div class="panel-body">
     <div style="margin-bottom:8px;">
       <strong>Call stack</strong><br>
-      <span id="debug-callstack">—</span>
+      <span id="debug-callstack">Unavailable: no debugger session</span>
     </div>
     <div style="margin-bottom:8px;">
       <strong>Variables</strong><br>
-      <span id="debug-vars">—</span>
+      <span id="debug-vars">Unavailable: no debugger session</span>
     </div>
     <div style="margin-bottom:8px;">
-      <button onclick="step()">Step Into</button>
-      <button onclick="continueExec()">Continue</button>
-      <button onclick="resetDebugger()">Reset</button>
+      <button type="button" disabled title="Execution control is not connected yet">Step Into</button>
+      <button type="button" disabled title="Execution control is not connected yet">Continue</button>
+      <button type="button" id="clear-trace">Clear trace</button>
     </div>
     <div id="debug-trace"></div>
   </div>
   <script>
-    let stepCount = 0;
     const trace = document.getElementById('debug-trace');
-    const callstack = document.getElementById('debug-callstack');
-    const vars = document.getElementById('debug-vars');
     const status = document.getElementById('debug-status');
+    const clearButton = document.getElementById('clear-trace');
+    const MAX_TRACE_LINES = 1000;
+    const MAX_TRACE_LENGTH = 16000;
+    const allowedLevels = new Set(['info', 'step', 'error', 'warn']);
 
-    // Fonction pour ajouter une ligne de log
-    function addTrace(text, cls = 'trace-step') {
+    function addTrace(text, level = 'info') {
+      if (typeof text !== 'string') return;
       const div = document.createElement('div');
-      div.className = 'trace-line ' + cls;
-      div.textContent = text;
+      div.className = 'trace-line trace-' + (allowedLevels.has(level) ? level : 'info');
+      div.textContent = text.slice(0, MAX_TRACE_LENGTH);
       trace.appendChild(div);
+      while (trace.children.length > MAX_TRACE_LINES) {
+        trace.firstElementChild?.remove();
+      }
       trace.scrollTop = trace.scrollHeight;
     }
 
-    // Boutons mock (le debug interactif n'est pas encore implémenté)
-    function step() {
-      stepCount++;
-      status.textContent = 'stepping';
-      callstack.textContent = 'mock::eval(5) → mock::eval(4)';
-      vars.textContent = `n = ${5 - stepCount}`;
-      addTrace(`[step ${stepCount}] eval(${5 - stepCount + 1})`, 'trace-step');
+    function clearTrace() {
+      trace.replaceChildren();
     }
 
-    function continueExec() {
-      status.textContent = 'running';
-      callstack.textContent = '—';
-      vars.textContent = '—';
-      stepCount = 0;
-      addTrace('▶ Continue execution...', 'trace-info');
-      setTimeout(() => { status.textContent = 'paused'; }, 500);
-    }
+    clearButton.addEventListener('click', clearTrace);
 
-    function resetDebugger() {
-      stepCount = 0;
-      status.textContent = 'paused';
-      callstack.textContent = '—';
-      vars.textContent = '—';
-      trace.innerHTML = '';
-      addTrace('♻ Debugger reset', 'trace-info');
-    }
-
-    // ═══════════════════════════════════════
-    // RÉCEPTION DES LOGS DU WASM
-    // ═══════════════════════════════════════
-    // Les logs sont envoyés par le REPL via postMessage (type: 'log')
-    window.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'log') {
-        const text = e.data.text || '';
-        let level = 'info';
-        if (text.includes('[ERROR]') || text.includes('error')) {
-          level = 'error';
-        } else if (text.includes('[WARN]') || text.includes('warn')) {
-          level = 'warn';
-        }
-        const cls = 'trace-' + level;
-        addTrace(text, cls);
-      }
+    // This panel is a log viewer only. It has no execution-control protocol:
+    // stepping and continuing remain disabled rather than simulating a session.
+    window.addEventListener('message', (event) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent) return;
+      const data = event.data;
+      if (!data || data.type !== 'log' || typeof data.text !== 'string') return;
+      const text = data.text;
+      const level = text.includes('[ERROR]') || text.toLowerCase().includes('error')
+        ? 'error'
+        : text.includes('[WARN]') || text.toLowerCase().includes('warn')
+          ? 'warn'
+          : 'info';
+      addTrace(text, level);
     });
 
-    // Écouter aussi le BroadcastChannel pour les logs provenant d'autres onglets (optionnel)
-    try {
-      const debugChannel = new BroadcastChannel('heaven-debug');
-      debugChannel.onmessage = (event) => {
-        if (event.data && event.data.text) {
-          const cls = 'trace-' + (event.data.level || 'info');
-          addTrace(event.data.text, cls);
-        }
-      };
-    } catch(e) {
-      // BroadcastChannel non supporté
+    if (typeof BroadcastChannel === 'function') {
+      try {
+        const debugChannel = new BroadcastChannel('heaven-debug');
+        debugChannel.onmessage = (event) => {
+          const data = event.data;
+          if (!data || typeof data.text !== 'string') return;
+          const level = typeof data.level === 'string' && allowedLevels.has(data.level)
+            ? data.level
+            : 'info';
+          addTrace(data.text, level);
+        };
+      } catch (_) {
+        status.textContent = 'logs only • BroadcastChannel unavailable';
+      }
     }
 
-    // Message initial
-    addTrace('🐞 Debugger connecté aux logs WASM', 'trace-info');
+    addTrace('Journal prêt. En attente des logs du runtime.', 'info');
   </script>
 </body>
 </html>

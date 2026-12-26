@@ -33,28 +33,28 @@
 <body>
   <div class="panel-header">
     <span>📊 Process & Memory</span>
-    <span id="pm-status" style="color:#00ff41;">idle</span>
+    <span id="pm-status" style="color:#ffae00;">Waiting for telemetry</span>
   </div>
   <div class="panel-body">
     <div class="metric-row">
       <span class="metric-label">WASM Memory</span>
-      <span class="metric-value" id="pm-mem">0 KB</span>
+      <span class="metric-value" id="pm-mem">—</span>
     </div>
     <div class="metric-row">
       <span class="metric-label">Store Nodes</span>
-      <span class="metric-value" id="pm-nodes">0</span>
+      <span class="metric-value" id="pm-nodes">—</span>
     </div>
     <div class="metric-row">
       <span class="metric-label">EGraph Classes</span>
-      <span class="metric-value" id="pm-egraph">0</span>
+      <span class="metric-value" id="pm-egraph">—</span>
     </div>
     <div class="metric-row">
       <span class="metric-label">Messages traités</span>
-      <span class="metric-value" id="pm-msgs">0</span>
+      <span class="metric-value" id="pm-msgs">—</span>
     </div>
     <div class="metric-row">
       <span class="metric-label">Pairs connectés</span>
-      <span class="metric-value" id="pm-peers">0</span>
+      <span class="metric-value" id="pm-peers">—</span>
     </div>
 
     <div class="section">
@@ -72,71 +72,98 @@
     const statusEl = document.getElementById('pm-status');
     const taskList = document.getElementById('task-list');
     let tasks = {};
+    let nextTaskId = 0;
 
-    // Écouter les métriques du BroadcastChannel (envoyées par le REPL WASM)
-    const metricsChannel = new BroadcastChannel('heaven-metrics');
-    metricsChannel.onmessage = (event) => {
-      if (event.data) {
+    // BroadcastChannel data is untrusted. Accept only finite non-negative counters.
+    function isCounter(value) {
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+    }
+
+    if (typeof BroadcastChannel === 'function') {
+      const metricsChannel = new BroadcastChannel('heaven-metrics');
+      metricsChannel.onmessage = (event) => {
         const m = event.data;
-        nodesEl.textContent = m.store_nodes || 0;
-        egraphEl.textContent = m.egraph_classes || 0;
-        msgsEl.textContent = m.messages_count || 0;
-        statusEl.textContent = m.messages_count > 0 ? 'processing' : 'idle';
-        statusEl.style.color = m.messages_count > 0 ? '#ffae00' : '#00ff41';
-      }
-    };
+        if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+        let accepted = false;
+        if (isCounter(m.store_nodes)) { nodesEl.textContent = String(m.store_nodes); accepted = true; }
+        if (isCounter(m.egraph_classes)) { egraphEl.textContent = String(m.egraph_classes); accepted = true; }
+        if (isCounter(m.messages_count)) { msgsEl.textContent = String(m.messages_count); accepted = true; }
+        // The current telemetry contract does not publish peer counts.
+        // Keep that field unavailable rather than fabricating a zero.
+        if (!accepted) return;
+        statusEl.textContent = isCounter(m.messages_count) && m.messages_count > 0 ? 'processing' : 'Telemetry received';
+        statusEl.style.color = isCounter(m.messages_count) && m.messages_count > 0 ? '#ffae00' : '#00ff41';
+      };
+    } else {
+      statusEl.textContent = 'BroadcastChannel unavailable';
+    }
 
-    // Écouter les événements du swarm pour les tâches de preuve
+    // Les messages BroadcastChannel sont des données non fiables :
+    // ne jamais les interpoler dans innerHTML.
     const swarmChannel = new BroadcastChannel('heaven-swarm');
     swarmChannel.onmessage = (event) => {
       const data = event.data;
-      if (!data || !data.type) return;
+      if (!data || typeof data.type !== 'string') return;
+
       switch (data.type) {
-        case 'proof_request':
+        case 'proof_request': {
+          if (typeof data.payload !== 'string') return;
           const parts = data.payload.split('|');
-          if (parts.length >= 3) {
-            const id = Date.now();
-            const taskEl = document.createElement('div');
-            taskEl.className = 'task';
-            taskEl.id = 'task-' + id;
-            taskEl.innerHTML = `<strong>Preuve</strong> ${parts[1]} by ${parts[2]} <span style="color:#888;">(en cours)</span>`;
-            if (taskList.children.length === 1 && taskList.children[0].textContent === 'Aucune tâche en cours') {
-              taskList.innerHTML = '';
-            }
-            taskList.appendChild(taskEl);
-            tasks[id] = { el: taskEl, theorem: parts[1] };
-            statusEl.textContent = 'active';
-            statusEl.style.color = '#ffae00';
+          if (parts.length < 3) return;
+
+          const theorem = parts[1];
+          const worker = parts[2];
+          const id = ++nextTaskId;
+          const taskEl = document.createElement('div');
+          taskEl.className = 'task';
+          taskEl.id = 'task-' + id;
+
+          const title = document.createElement('strong');
+          title.textContent = 'Preuve ';
+          const details = document.createElement('span');
+          details.textContent = theorem + ' by ' + worker + ' ';
+          const state = document.createElement('span');
+          state.style.color = '#888';
+          state.textContent = '(en cours)';
+          taskEl.append(title, details, state);
+
+          if (taskList.children.length === 1 &&
+              taskList.children[0].textContent === 'Aucune tâche en cours') {
+            taskList.textContent = '';
+          }
+          taskList.appendChild(taskEl);
+          tasks[id] = { el: taskEl, theorem, state };
+          statusEl.textContent = 'active';
+          statusEl.style.color = '#ffae00';
+          break;
+        }
+
+        case 'proof_result': {
+          if (typeof data.theorem !== 'string' || typeof data.result !== 'string') return;
+          for (const [id, task] of Object.entries(tasks)) {
+            if (data.theorem !== task.theorem) continue;
+            const succeeded = data.result.includes('✓');
+            task.el.className = 'task ' + (succeeded ? 'done' : 'failed');
+            task.state.style.color = succeeded ? '#00ff41' : '#ff4444';
+            task.state.textContent = succeeded ? '(terminé)' : '(échec)';
+            delete tasks[id];
+            break;
+          }
+          if (Object.keys(tasks).length === 0) {
+            statusEl.textContent = 'idle';
+            statusEl.style.color = '#00ff41';
           }
           break;
-        case 'proof_result':
-          if (data.result) {
-            // Trouver la tâche correspondante et la marquer comme terminée
-            const taskEntries = Object.entries(tasks);
-            for (const [id, task] of taskEntries) {
-              if (data.theorem === task.theorem) {
-                task.el.className = 'task ' + (data.result.includes('✓') ? 'done' : 'failed');
-                task.el.innerHTML = `<strong>Preuve</strong> ${task.theorem} <span style="color:#00ff41;">(terminé)</span>`;
-                delete tasks[id];
-                break;
-              }
-            }
-            if (Object.keys(tasks).length === 0) {
-              statusEl.textContent = 'idle';
-              statusEl.style.color = '#00ff41';
-            }
-          }
-          break;
+        }
       }
     };
 
     // Tenter d'obtenir la mémoire WASM via le parent (pour l'affichage)
     function updateMemory() {
       try {
-        if (window.parent && window.parent.wasm) {
-          const wasm = window.parent.wasm;
+        if (window.parent) {
           const memory = window.parent.memory;
-          if (memory) {
+          if (memory && memory.buffer && isCounter(memory.buffer.byteLength)) {
             memEl.textContent = (memory.buffer.byteLength / 1024).toFixed(0) + ' KB';
           }
         }

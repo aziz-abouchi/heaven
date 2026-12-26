@@ -26,6 +26,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - Ces pages délèguent encore l'éditeur et le dashboard à des iframes HTML.
 - `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab. Le fichier servi doit rester synchronisé avec sa copie `src/vessel/public/hab/runtime/hab_runtime.js` ; les deux copies sont maintenues identiques.
 - `src/vessel/public/editor-frame.html` fournit l'éditeur actuel, mais son implémentation est encore principalement DOM/JavaScript.
+- `src/vessel/public/debugger-frame.html` reste un visualiseur de logs borné ; les commandes Step/Continue sont désactivées tant qu'aucun protocole d'exécution pas-à-pas n'est connecté. La pile d'appels et les variables ne sont pas simulées.
 
 ### Runtime navigateur et renderer
 
@@ -44,6 +45,9 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 ### Processus et nœuds
 
 - `src/vessel/public/process-frame.html` écoute des BroadcastChannels navigateur et affiche des compteurs WASM et des événements de preuve.
+- Le panneau processus initialise les compteurs à indisponible (`—`), valide les compteurs reçus avant affichage et ne présente pas le nombre de pairs comme nul : le flux actuel ne publie pas cette mesure.
+- Les événements de preuve du panneau processus sont désormais construits avec les API DOM et `textContent` : les données de `BroadcastChannel` restent non fiables et ne sont jamais interprétées comme du HTML.
+- Le dashboard affiche une valeur indisponible (`—`) tant qu'aucune mesure valide n'a été reçue. Son flux reste `BroadcastChannel` uniquement : il n'interroge pas encore `/telemetry`, et l'absence de message n'est pas assimilée à zéro.
 - Ces compteurs ne constituent pas une télémétrie système complète, ni un inventaire autoritaire des acteurs/nœuds.
 - Le profiler processus dans `src/core/profiler.zig` fournit déjà quelques mesures, avec indisponibilité explicite pour les mesures absentes.
 - Le `HostSnapshot` Linux annoncé reste à implémenter. Les métriques hôte, processus, acteur, tâche et nœud doivent garder des périmètres distincts.

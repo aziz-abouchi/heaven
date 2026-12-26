@@ -1,22 +1,25 @@
 # Chapitre 27 — Hab : Heaven Web natif
 
-> **Hab** est le framework Web de Heaven, en référence aux *habs* du
-> Bobiverse : des habitats autonomes où chaque composant vit de façon
-> indépendante, distribué, et formellement vérifiable. Hab n'est pas
-> un wrapper JS de plus — c'est le langage UI de Heaven, compilé vers
-> WebAssembly, qui parle le DOM avec les effets algébriques du noyau.
+> **Hab** est le framework Web natif de Heaven, en cours de construction.
+> Son modèle MVU et ses composants sont écrits en Heaven ; le navigateur
+> dispose toutefois encore d'un runtime WASM expérimental et d'un renderer
+> limité. Hab vise une intégration DOM sûre et composable, mais ne possède
+> pas encore un renderer générique ni une migration transparente des acteurs.
 
 ## 1. Pourquoi un framework Web ?
 
 Des langages comme Elm ont montré la voie : un langage fonctionnel peut
 remplacer React sans Virtual DOM, en compilant le *Model-View-Update*
 (MVU) d'Elm directement vers des mises à jour ciblées. Hab applique
-la même idée à Heaven, avec trois avantages supplémentaires :
+la même idée à Heaven. Les propriétés suivantes sont des objectifs de conception,
+pas toutes des capacités déjà livrées :
 
 1. **Effets algébriques** (`perform`/`handle`) au lieu de callbacks.
 2. **QTT + zéro-GC** pour les composants UI.
-3. **Acteurs distribués** (Swarm) : un composant peut migrer du
-   serveur au navigateur sans changer une ligne.
+3. **Acteurs distribués** (Swarm) : à terme, un composant pourra être
+   déplacé entre serveur et navigateur si son état, ses capacités et ses
+   effets satisfont le contrat de migration. Cette migration n'est pas
+   encore implémentée.
 
 ## 2. Architecture MVU
 
@@ -28,10 +31,12 @@ Un composant Hab est un triplet pur :
 - `update : state -> msg -> state` — transition
 - `view : state -> tree`     — arbre de rendu
 
-Le **noyau ne touche jamais au DOM**. Il produit un `tree`
-(`(node tag children)` ou `(leaf text)`) que le runtime consomme.
-Conséquence : le même composant tourne en test (sans navigateur) et
-en production (dans le navigateur).
+Le **noyau ne touche jamais directement au DOM**. Il produit un `tree`
+(`(node tag children)` ou `(leaf text)`) que le runtime doit consommer.
+Le modèle pur peut être testé sans navigateur ; en revanche, le runtime
+navigateur actuel ne rend pas encore l'ensemble des arbres Hab. La
+portabilité identique entre test et production reste un objectif, pas une
+garantie du prototype.
 
 ## 3. Le premier composant — counter
 
@@ -131,9 +136,18 @@ iters, `fuzzer.fuzz_run` remplacé par `Q.check`. Dette Phase 7
 prelude JS. Le vrai fix (résolution de modules dans le parser
 wasm) viendra en W2.
 
-**Rendu hardcodé** — `hab_runtime.js` ne sait rendre que `button`
-(1 child leaf). `serialize_tree` en `.hvn` (W1c) généralisera à
-tout arbre.
+**Renderer navigateur partiel** — `hab_runtime.js` ne rend qu'un
+sous-ensemble très restreint de l'arbre Hab. Le renderer HTML récursif
+de `hab/render/html.hvn` existe, mais sa sortie n'est pas échappée
+contextuellement et le runtime navigateur ne l'utilise pas. Ne pas
+brancher cette sortie sur `innerHTML`. Voir
+`docs/spec/_hab_workbench.md` pour l'état et les critères H1/H2.
+
+**Observabilité fidèle** — le panneau processus affiche `—` tant qu'une
+mesure n'a pas été reçue et validée. Les compteurs du canal navigateur sont
+validés comme nombres finis non négatifs ; le nombre de pairs reste inconnu,
+car le flux actuel ne publie pas cette mesure. L'interface ne doit jamais
+transformer une absence de télémétrie en zéro.
 
 ## 7. Lancer
 
