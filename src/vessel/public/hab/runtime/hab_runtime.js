@@ -168,7 +168,7 @@ window.hab = (function () {
 
   function evalValue(source) {
     const value = evalH(source).trim();
-    if (/^error\\b/i.test(value)) throw new Error(`[hab] Heaven evaluation failed: ${value}`);
+    if (/^error\b/i.test(value)) throw new Error(`[hab] Heaven evaluation failed: ${value}`);
     return value;
   }
 
