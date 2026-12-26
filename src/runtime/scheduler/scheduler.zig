@@ -141,6 +141,7 @@ pub const Scheduler = struct {
         for (self.tasks.items, 0..) |task, index| {
             const task_actor_id = task.actor_id orelse continue;
             if (task_actor_id != actor_id) continue;
+            if (task.state == .finished or task.state == .cancelled) continue;
             if (found != null) return ActorWakeError.AmbiguousActorTasks;
             found = index;
         }
@@ -192,16 +193,18 @@ test "scheduler wakes only blocked tasks and never revives preempted work" {
     const selected = scheduler.next().?;
     try std.testing.expectEqual(@as(TaskId, 1), scheduler.taskAt(selected).?.id);
 }
-test "scheduler wakes the unique blocked task for an actor after mailbox delivery" {
+test "scheduler wakes the unique live blocked task for an actor after mailbox delivery" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
+    // Old terminal work must not make a restarted actor look ambiguous.
+    try scheduler.add(.{ .id = 9, .actor_id = 7, .state = .finished });
     try scheduler.add(.{ .id = 10, .actor_id = 7, .state = .blocked });
     try scheduler.add(.{ .id = 11, .actor_id = 8, .state = .ready });
 
     const index = try scheduler.wakeActor(7);
-    try std.testing.expectEqual(@as(usize, 0), index);
+    try std.testing.expectEqual(@as(usize, 1), index);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(index).?.state);
-    try std.testing.expectEqual(@as(?scheduler_task.ActorId, 8), scheduler.taskAt(1).?.actor_id);
+    try std.testing.expectEqual(@as(?scheduler_task.ActorId, 8), scheduler.taskAt(2).?.actor_id);
     const selected = scheduler.next().?;
     try std.testing.expectEqual(@as(TaskId, 10), scheduler.taskAt(selected).?.id);
 }
