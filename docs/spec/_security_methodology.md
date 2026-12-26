@@ -36,7 +36,7 @@ peut faire.
 ### Ce qui existe déjà
 
 - `cap_acquire` crée un handle Engine ; `checkCap` vérifie strictement kind et ressource sur les magics raccordées.
-- Le kind universel `any` a été retiré ; `@net_socket` et `@egraph_snapshot` vérifient leur handle avant l'effet (le snapshot échoue encore avec `NotSupported`).
+- Le kind universel `any` a été retiré. Les sockets TCP sont des handles opaques Engine, associés à une ressource et vérifiés à chaque opération ; `@egraph_snapshot` valide son handle puis échoue avec `NotSupported`.
 - Acquisition self-service persistante : même sans `any`, un programme peut demander chaque kind connu. Ce mécanisme n'est donc pas une frontière de sécurité.
 
 ### Niveau A — raw_syscall avec capability
