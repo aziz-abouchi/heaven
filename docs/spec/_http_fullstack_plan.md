@@ -203,6 +203,7 @@ dans la session, v0 est un jalon propre.
 Les anciens exemples qui passent `unit` à `@net_accept/read/write/close`
 ne sont plus exécutables : chaque opération vérifie désormais son kind
 (`net:accept`, `net:read`, `net:write`, `net:close`). Le serveur Hab
-acquiert ces droits séparément. La provenance du fd et son association
-à la capability restent une étape distincte ; voir
-`docs/spec/_capabilities_gap.md`.
+acquiert ces droits séparément. Les magics TCP manipulent des handles
+opaques Engine, associés à une ressource IP:port ou au port d'écoute ;
+les opérations vérifient leur capability contre cette ressource. Les
+handles UDP restent à migrer. Voir `docs/spec/_capabilities_gap.md`.
