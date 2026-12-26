@@ -111,7 +111,7 @@ Utile pour tester `curl localhost:8080` sans boucle.
 ### Les magics sous-jacents
 
 | magic | rôle | contrôle de capability actuel |
-|---|---|---|
+|---|---|---|---|
 | `@net_socket cap` | ouvre un socket TCP | kind socket validé |
 | `@net_connect cap ip port` | connexion TCP | destination IP/port validée |
 | `@net_listen cap port` | fd serveur, écoute sur `port` | port validé |
