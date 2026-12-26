@@ -61,4 +61,4 @@ assert.throws(() => api.create("hab-counter", null, ["not a node"]), /DOM Nodes/
 element.disconnectedCallback();
 assert.equal(element.isConnected, true); // Browser owns isConnected; callback only gates scheduled work.
 
-process.stdout.write("Hab Web Components adapter contract: OK\\n");
+process.stdout.write("Hab Web Components adapter contract: OK\n");
