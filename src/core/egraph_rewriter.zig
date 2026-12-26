@@ -339,7 +339,7 @@ pub const Rewriter = struct {
             .lit => return id,
             .apply => {
                 // Snapshot before any recursion, including substitution of the callee.
-                const old_args_slice = node.span_a.slice(self.store.pool.items);
+                const old_args_slice = self.store.applyArgs(node);
                 const old_args = try self.allocator.dupe(Id, old_args_slice);
                 defer self.allocator.free(old_args);
                 const new_func = try self.substitute(node.payload, subst);
