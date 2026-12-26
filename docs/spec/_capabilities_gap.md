@@ -10,10 +10,8 @@
 - `checkCap(engine, id, kind, resource)` rejette les ID inconnus, les
   types incompatibles et les ressources hors du préfixe autorisé.
 - Plusieurs magics réseau et fichiers vérifient ce handle avant l'effet.
-- Le chemin `@egraph_snapshot` n'est pas encore relié à `checkCap` :
-  il renvoie encore un JSON codé en dur et ne fait qu'évaluer son argument.
-  Le branchement au vrai snapshot et au contrôle `egraph_snapshot` reste
-  à livrer dans le chantier Workbench.
+- Le Workbench E-Graph vérifie maintenant `CapKind.egraph_snapshot` dans
+  `@egraph_arm` et `@egraph_snapshot`.
 
 ## Limites de sécurité restantes
 
