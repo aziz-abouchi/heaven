@@ -74,6 +74,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
+## Interopérabilité et backends
+
+- [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
+
 ## WebAssembly et interopérabilité WASI
 
 - [`_wasi_component_model.md`](./_wasi_component_model.md) — adoption de WASI 0.3.3 comme profil composant de référence, mappings async/streams/futures, capabilities, bidirectionnalité et jalons d'intégration. Décision d'architecture ; backend Component Model non encore implémenté.
