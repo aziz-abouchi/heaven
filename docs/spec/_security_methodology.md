@@ -35,9 +35,9 @@ peut faire.
 
 ### Ce qui existe déjà
 
-- `cap_acquire` crée un handle Engine ; `checkCap` vérifie kind et ressource sur plusieurs magics.
-- Pattern capability dans les noms et applications couvertes ; `@net_socket` et `@egraph_snapshot` restent des chemins sans vérification.
-- Acquisition self-service et scope `any` : pas une frontière de sécurité.
+- `cap_acquire` crée un handle Engine ; `checkCap` vérifie strictement kind et ressource sur les magics raccordées.
+- Le kind universel `any` a été retiré ; `@net_socket` et `@egraph_snapshot` vérifient leur handle avant l'effet (le snapshot échoue encore avec `NotSupported`).
+- Acquisition self-service persistante : même sans `any`, un programme peut demander chaque kind connu. Ce mécanisme n'est donc pas une frontière de sécurité.
 
 ### Niveau A — raw_syscall avec capability
 
