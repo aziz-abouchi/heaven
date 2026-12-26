@@ -114,6 +114,10 @@ pub const Registry = struct {
     }
 
     pub fn deinit(self: *Registry) void {
+        for (self.adapters.items) |adapter| {
+            self.allocator.free(adapter.name);
+            if (adapter.capabilities.len > 0) self.allocator.free(adapter.capabilities);
+        }
         self.adapters.deinit(self.allocator);
     }
 
@@ -123,7 +127,21 @@ pub const Registry = struct {
         for (self.adapters.items) |existing| {
             if (std.mem.eql(u8, existing.name, adapter.name)) return error.DuplicateAdapter;
         }
-        try self.adapters.append(self.allocator, adapter);
+
+        // Registry metadata is owned: callers may release or mutate their
+        // declaration buffers immediately after registration.
+        const owned_name = try self.allocator.dupe(u8, adapter.name);
+        errdefer self.allocator.free(owned_name);
+        const owned_capabilities = try self.allocator.dupe(Capability, adapter.capabilities);
+        errdefer if (owned_capabilities.len > 0) self.allocator.free(owned_capabilities);
+
+        try self.adapters.append(self.allocator, .{
+            .name = owned_name,
+            .engine = adapter.engine,
+            .capabilities = owned_capabilities,
+            .context = adapter.context,
+            .execute = adapter.execute,
+        });
     }
 };
 
@@ -143,6 +161,9 @@ pub const Report = struct {
             self.allocator.free(result.object);
             if (result.evidence.rule_id) |rule| self.allocator.free(rule);
             if (result.evidence.premises.len > 0) self.allocator.free(result.evidence.premises);
+        }
+        for (self.invocations.items) |invocation| {
+            self.allocator.free(invocation.adapter_name);
         }
         self.results.deinit(self.allocator);
         self.invocations.deinit(self.allocator);
@@ -191,8 +212,10 @@ pub const Orchestrator = struct {
                 .failed
             };
 
+            const owned_adapter_name = try self.allocator.dupe(u8, adapter.name);
+            errdefer self.allocator.free(owned_adapter_name);
             try report.invocations.append(self.allocator, .{
-                .adapter_name = adapter.name,
+                .adapter_name = owned_adapter_name,
                 .engine = adapter.engine,
                 .status = status,
                 .result_count = report.results.items.len - before,
