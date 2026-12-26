@@ -57,6 +57,7 @@
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
 - [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
+- [Acteurs distribués : Erlang/OTP, Pony et River](43-acteurs-distribues.md) — architecture d'interopérabilité proposée, non implémentée
 
 ---
 
