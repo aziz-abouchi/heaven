@@ -124,10 +124,16 @@ pub const Registry = struct {
     }
 
     pub fn register(self: *Registry, adapter: Adapter) !void {
-        if (adapter.name.len == 0) return error.InvalidAdapterName;
+        if (!validAdapterName(adapter.name)) return error.InvalidAdapterName;
+        if (adapter.capabilities.len > MAX_CAPABILITIES_PER_ADAPTER) return error.CapabilityLimitExceeded;
         if (self.adapters.items.len >= MAX_ADAPTERS_PER_QUERY) return error.AdapterLimitExceeded;
         for (self.adapters.items) |existing| {
             if (std.mem.eql(u8, existing.name, adapter.name)) return error.DuplicateAdapter;
+        }
+        for (adapter.capabilities, 0..) |capability, index| {
+            for (adapter.capabilities[index + 1 ..]) |other| {
+                if (capability == other) return error.DuplicateCapability;
+            }
         }
 
         // Registry metadata is owned: callers may release or mutate their
@@ -227,6 +233,19 @@ pub const Orchestrator = struct {
         return report;
     }
 };
+
+fn validAdapterName(name: []const u8) bool {
+    if (name.len == 0 or name.len > MAX_ADAPTER_NAME_BYTES) return false;
+    if (!(std.ascii.isLower(name[0]) or std.ascii.isDigit(name[0]))) return false;
+    for (name) |character| {
+        if (!(std.ascii.isLower(character) or std.ascii.isDigit(character) or
+            character == '.' or character == '-' or character == '_'))
+        {
+            return false;
+        }
+    }
+    return true;
+}
 
 fn supportsRequired(available: []const Capability, required: []const Capability) bool {
     for (required) |wanted| {
@@ -328,6 +347,32 @@ test "orchestrator isolates adapters that attempt to self-certify" {
 
     try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
     try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+test "registry rejects oversized names and duplicate capabilities" {
+    var context: u8 = 0;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+
+    const long_name = [_]u8{'a'} ** (MAX_ADAPTER_NAME_BYTES + 1);
+    try std.testing.expectError(error.InvalidAdapterName, registry.register(.{
+        .name = &long_name,
+        .engine = .llm,
+        .capabilities = &.{.language_model},
+        .context = @ptrCast(&context),
+        .execute = struct {
+            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+        }.run,
+    }));
+    try std.testing.expectError(error.DuplicateCapability, registry.register(.{
+        .name = "test.duplicate-capability",
+        .engine = .llm,
+        .capabilities = &.{ .ontology, .ontology },
+        .context = @ptrCast(&context),
+        .execute = struct {
+            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+        }.run,
+    }));
 }
 
 test "orchestrator enforces query and adapter limits" {
