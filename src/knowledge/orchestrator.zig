@@ -711,3 +711,26 @@ test "orchestrator invokes miniKanren adapter over a Core relation pattern" {
     try std.testing.expect(std.mem.indexOf(u8, report.results.items[0].object, "socrate") != null or
         std.mem.indexOf(u8, report.results.items[1].object, "socrate") != null);
 }
+
+test "registry owns bounded adapter metadata" {
+    const allocator = std.testing.allocator;
+    var registry = Registry.init(allocator);
+    defer registry.deinit();
+
+    const name = try allocator.dupe(u8, "test.owned");
+    const capabilities = try allocator.dupe(Capability, &.{.ontology});
+    try registry.register(.{
+        .name = name,
+        .engine = .ontology,
+        .capabilities = capabilities,
+        .context = undefined,
+        .execute = struct {
+            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+        }.run,
+    });
+    allocator.free(name);
+    allocator.free(capabilities);
+
+    try std.testing.expectEqualStrings("test.owned", registry.adapters.items[0].name);
+    try std.testing.expectEqual(Capability.ontology, registry.adapters.items[0].capabilities[0]);
+}
