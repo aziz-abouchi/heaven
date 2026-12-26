@@ -61,9 +61,11 @@ serveur. Pas de framework caché.
 
 Chaque opération TCP exige maintenant son kind dédié :
 `net:connect`, `net:listen`, `net:accept`, `net:read`,
-`net:write` et `net:close`. La vérification ne constitue toutefois
-pas encore une politique de sécurité : l'acquisition reste self-service
-et la provenance du fd n'est pas encore liée à la capability.
+`net:write` et `net:close`. Les magics retournent des handles
+opaques Engine, jamais les fd OS. Chaque handle conserve sa ressource
+(IP:port ou port d'écoute) ; les capabilities accept/read/write/close
+sont vérifiées contre cette ressource. L'acquisition reste toutefois
+self-service : ce n'est pas encore une sandbox hostile.
 
 ## 3. Serveur HTTP
 
