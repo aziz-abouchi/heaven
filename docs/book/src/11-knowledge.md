@@ -408,14 +408,14 @@ Le raisonnement ne repose pas sur un unique algorithme. Heaven conserve des mote
 - **Lean/Mathlib** (à indexer) : déclarations, dépendances et preuves formalisées ;
 - **recherche sémantique et LLM** (à connecter) : retrouver des éléments pertinents et proposer des pistes.
 
-Le registre d'adaptateurs sélectionne les moteurs selon leurs capacités. Chaque résultat porte l'identité du moteur, son type, ses prémisses et son niveau de confiance. Les moteurs ne fusionnent donc pas leurs sémantiques : seule la représentation de leurs résultats est commune.
+Le registre d'adaptateurs sélectionne les moteurs selon leurs capacités. Chaque résultat porte l'identité du moteur, son type, ses prémisses et son niveau de confiance. Les moteurs ne fusionnent donc pas leurs sémantiques : seule la représentation de leurs résultats est commune. Les métadonnées sont possédées par le registre et les rapports restent valides après sa destruction.
 
 ### Frontière de confiance
 
-Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas automatiquement une preuve. Les adaptateurs actuels publient des candidats non certifiés. Un moteur externe ne peut pas se déclarer lui-même vérifié. Seul un vérificateur local indépendant pourra élever un résultat au statut de preuve acceptée.
+Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas automatiquement une preuve. Les adaptateurs externes ont un plafond de confiance `untrusted` imposé par l'hôte ; seul l'adaptateur RDFS intégré reçoit `inferred`. Les moteurs ne choisissent pas eux-mêmes ce plafond et ne peuvent pas se déclarer vérifiés. Seul un vérificateur local indépendant pourra élever un résultat au statut de preuve acceptée.
 
 ### État d'implémentation
 
-L'infrastructure native src/knowledge/orchestrator.zig possède des adaptateurs RDFS, Prolog et miniKanren. L'adaptateur miniKanren reçoit encore un motif Core préconstruit ; l'adaptateur Prolog conserve ses limites de profondeur, d'arité et de nombre de solutions ; il utilise une API fallible pour ne pas masquer les erreurs d'allocation. L'exécution est séquentielle.
+L'infrastructure native `src/knowledge/orchestrator.zig` possède des adaptateurs RDFS, Prolog et miniKanren. RDFS est borné par la taille du snapshot, les inspections d'arêtes et le budget de résultats ; Prolog par les inspections de clauses, la profondeur, l'arité et le nombre de solutions ; miniKanren par les inspections de faits et le nombre de réponses. Les erreurs d'allocation et les dépassements de budgets ne sont pas transformés en absence de résultat. L'adaptateur miniKanren reçoit encore un motif Core préconstruit. L'exécution est séquentielle.
 
 Les connecteurs SMT-LIB/Z3/cvc5, l'index Mathlib/Lean, les fournisseurs LLM, la recherche vectorielle, les délais d'exécution et l'annulation restent à construire. Cette infrastructure Zig est un composant interne de développement : elle ne signifie pas que le langage Heaven expose déjà une API publique d'orchestration.
