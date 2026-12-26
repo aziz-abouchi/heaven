@@ -40,7 +40,7 @@ class CounterElement extends api.HabElement {
       value: { type: RealmTypes.String, default: "0" },
       amount: { type: RealmTypes.Number, attribute: "data-amount", default: 4 },
       active: { type: RealmTypes.Boolean, attribute: "is-active", default: false },
-      ignored: { type: String, attribute: false }
+      ignored: { type: RealmTypes.String, attribute: false }
     };
   }
   onConnect() { this.connected = true; }
@@ -71,8 +71,8 @@ assert.equal(element.amount, 4);
 assert.throws(() => api.define("hab-duplicate-attributes", class extends api.HabElement {
   static get properties() {
     return {
-      first: { type: String, attribute: "shared-name" },
-      second: { type: String, attribute: "shared-name" }
+      first: { type: RealmTypes.String, attribute: "shared-name" },
+      second: { type: RealmTypes.String, attribute: "shared-name" }
     };
   }
 }), /duplicate observed attribute/);
