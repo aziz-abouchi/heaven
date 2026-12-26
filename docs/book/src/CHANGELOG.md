@@ -1408,3 +1408,17 @@ sont déjà intégrées dans les chapitres :
 
 ### Documentation
 - SUMMARY.md : ajout des annexes H et I
+
+
+## 2026-12-26 — Durcissement des substituteurs et correction E-graph
+
+- Les substituteurs de patterns et de bêta-réduction E-graph snapshotent les arguments avant toute récursion sur le callee ; les tests forcent une croissance du pool.
+- Le substituteur E-graph n'inclut plus `span_a[0]` dans les arguments passés à `Store.apply`, qui préfixe déjà le callee. La fonction n'est donc plus dupliquée dans l'application reconstruite.
+- Une régression couvre aussi la lambda liée à l'environnement dont l'argument fait croître le Store avant l'évaluation du corps.
+- L'audit S0 global reste ouvert.
+
+## 2026-12-26 — Pliage littéral sans débordement signé
+
+- `SimplifyEngine.evaluateLiteral` utilise les opérations arithmétiques vérifiées pour `+`, `-` et `*` ; le dépassement laisse l'expression non réduite.
+- La division rejette zéro et le cas `minInt(i64) / -1` avant `@divTrunc`.
+- Les tests couvrent les débordements positifs/négatifs et une addition ordinaire.
