@@ -42,6 +42,8 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 
 ## État des PR synchronisées
 
+| PR #116 — formalisation Heaven / interop Pony resynchronisée | ouverte ; artefacts ajoutés sur la base `main` actuelle ; CI à valider | vérifier les 16 cas De Bruijn, les liens du livre et la cohérence avec la fondation cubique |
+
 | PR | État vérifié | Suite |
 |---|---|---|
 | #102 — charte Green & Fast / streams resource-aware | fusionnée, CI verte sur le HEAD fusionné | appliquer les budgets aux implémentations réelles |
