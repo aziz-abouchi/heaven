@@ -83,6 +83,7 @@ Les composants étrangers restent composables sans prétendre que leur code sour
 
 ### W1 — Outils et validation Component Model
 
+- Le générateur ABI neutre est contrôlé par `wit-bindgen-cli` épinglé : parsing WIT, génération des bindings C et de l'objet de métadonnées du world, vérification syntaxique du C généré. Cela valide le contrat WIT, pas encore un composant binaire.
 - Ajouter un chemin de build composant séparé du build module Preview 1.
 - Épingler les versions des outils WIT, wasm-tools et du runtime dans la CI.
 - Valider les packages WIT, worlds, imports/exports, métadonnées et Canonical ABI.
