@@ -99,6 +99,7 @@ pointeur de la slice qui devient invalide lors d'une croissance.
 
 | Chemin | Risque | Protection / preuve |
 |---|---|---|
+| `Engine.evalApply` — lambda liée à l'environnement | Le corps de la lambda est emprunté dans `pool.items`, puis l'évaluation de l'argument peut construire un tuple et réallouer le pool avant la lecture du corps. | Copier l'Id du corps dans un scalaire avant d'évaluer l'argument. Test avec `pool.shrinkAndFree` et croissance forcée par tuple. |
 | `Heaven.interpForAssert` | `evaluateExpr`, `parseExpression`, `Store.apply` et la récursion peuvent déplacer le pool. | Snapshot des spans du nœud courant et des lambdas/closures consultées. Test de croissance forcée + boucle de 10 000 évaluations. |
 | `Math.deriveExpr` | La dérivation récursive ajoute des nœuds et des spans dans le même Store. | Snapshot des arguments avant la première dérivation récursive. Test avec croissance forcée. |
 | `lowerHpToStore` | L'abaissement récursif ajoute des nœuds et des spans dans le Store source. | Snapshot des enfants de `bind` et des arguments de `apply`. Tests de croissance forcée sur les deux tags. |
@@ -140,3 +141,22 @@ Cette tranche ne clôt pas l'audit S0 : les autres emprunts issus de
 `nodes.items` et `lits.items` doivent encore être classés selon
 les effets transitifs de leurs callees. Les réservations initiales ne
 sont jamais considérées comme une garantie de stabilité d'adresse.
+
+
+### Compléments de l'audit #38 — 2026-12-26
+
+Cette tranche étend les snapshots aux chemins suivants, qui n'étaient pas
+explicitement couverts par la première tranche :
+
+| Chemin | Risque | Protection / preuve |
+|---|---|---|
+| `Engine.evaluate` bêta-réduction directe | L'évaluation de l'argument peut réallouer le pool avant la lecture du corps lambda. | Snapshot du corps avant l'évaluation de l'argument ; test de croissance forcée. |
+| `Engine.evalMagic` lambdas liées | L'argument peut déplacer le pool avant la lecture du corps. | Snapshot du corps avant l'évaluation de l'argument. |
+| `Engine.evalMagic` `bind`, `letrec`, `relation` | Les évaluations récursives peuvent déplacer le pool avant la lecture des autres enfants. | Snapshot de tous les enfants avant la première évaluation. |
+| Expansion de macros | L'expansion récursive peut ajouter des spans pendant le parcours des arguments. | Snapshot des paramètres et enfants avant expansion. |
+| `Math.foldConstants` | Le pliage récursif du premier enfant peut déplacer le pool avant la lecture du second. | Snapshot des arguments ; test de croissance forcée. |
+| `Heaven.holesToEvars` | La conversion récursive peut reconstruire un sous-arbre avant la lecture des frères. | Snapshot de tous les enfants ; test de croissance forcée. |
+
+Ces tests vérifient les chemins ciblés et ne remplacent pas l'audit
+transitif des autres emprunts. La canonicalisation de chemins et les
+invariants de capacité sont hors du périmètre de cette dette mémoire.
