@@ -40,7 +40,7 @@
   <rect x="895" y="300" width="195" height="100" class="evidence"/>
   <text x="992" y="339" text-anchor="middle" class="h">Smoke testé</text>
   <text x="992" y="366" text-anchor="middle" class="p">schéma + dispatch</text>
-  <text x="992" y="386" text-anchor="middle" class="small">3/14 dédiés ; 14/14 cycle de vie</text>
+  <text x="992" y="386" text-anchor="middle" class="small">2/14 dédiés ; 14/14 cycle de vie</text>
   <rect x="300" y="405" width="515" height="75" class="experimental"/>
   <text x="557" y="436" text-anchor="middle" class="h">Experimental reste appelable</text>
   <text x="557" y="460" text-anchor="middle" class="p">mais le client reçoit explicitement son statut provisoire</text>
