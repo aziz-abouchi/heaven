@@ -117,7 +117,7 @@ correctement abaissée. De même, plusieurs chemins d'exécution facilitent
 la comparaison différentielle, mais ne démontrent pas à eux seuls leur
 équivalence pour tous les programmes.
 
-## Tests et fraîcheur des chiffres
+## Hab, framework web natif\n\nHab conserve son modèle de composants et ses transitions MVU en Heaven, et adopte les Web Components comme frontière navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Un premier adaptateur expérimental (`hab/runtime/web_components.js`) et son test de contrat sont ajoutés. Le renderer récursif des arbres Heaven et la migration du Workbench existant restent des étapes distinctes. Voir [`docs/spec/_hab_web_components.md`](docs/spec/_hab_web_components.md) et [`docs/spec/_hab_workbench.md`](docs/spec/_hab_workbench.md).\n\n## Tests et fraîcheur des chiffres
 
 Les valeurs ci-dessous sont maintenues par `scripts/docgen.py`. Ne pas les
 modifier manuellement : exécuter `python3 scripts/docgen.py` après un build
