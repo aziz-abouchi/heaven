@@ -102,6 +102,7 @@ pub const RuntimeState = struct {
     globals: std.AutoHashMap(u32, i64),
     data_storage: []u8,
     data_stack: DataStack,
+    mutex: std.Thread.Mutex = .{},
 
     pub const DEFAULT_DATA_BYTES: usize = 16 * 1024 * 1024;
 
@@ -130,6 +131,7 @@ pub const Machine = struct {
     data_stack: DataStack,
     owns_data_storage: bool,
     runtime_state: ?*RuntimeState = null,
+    state_lock_held: bool = false,
     root: *MirFunction,
     env: ?*const expr_mod.Env,
     globals: std.AutoHashMap(u32, i64),
@@ -148,6 +150,11 @@ pub const Machine = struct {
 
     pub fn init(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) !Machine {
         if (opts.state == null and opts.max_data_bytes == 0) return error.OutOfMemory;
+        if (opts.state) |state| state.mutex.lock();
+        var init_lock_held = opts.state != null;
+        errdefer if (init_lock_held) {
+            if (opts.state) |state| state.mutex.unlock();
+        };
         const data_storage = if (opts.state) |state|
             state.data_storage
         else
@@ -162,6 +169,7 @@ pub const Machine = struct {
             .data_stack = data_stack,
             .owns_data_storage = opts.state == null,
             .runtime_state = opts.state,
+            .state_lock_held = init_lock_held,
             .root = root,
             .env = opts.env,
             .globals = std.AutoHashMap(u32, i64).init(gpa),
@@ -171,6 +179,7 @@ pub const Machine = struct {
             .cost = opts.cost,
         };
         errdefer m.deinit();
+        init_lock_held = false; // le verrou appartient maintenant a Machine.deinit
         m.ftab = try root.collectFtab(gpa);
         // heaven_argv : tableau de char*, comme le $main genere.
         if (root.store) |st| {
@@ -204,6 +213,10 @@ pub const Machine = struct {
         self.str_addr.deinit();
         if (self.runtime_state) |state| {
             state.data_stack = self.data_stack;
+            if (self.state_lock_held) {
+                self.state_lock_held = false;
+                state.mutex.unlock();
+            }
         } else if (self.owns_data_storage) {
             std.heap.page_allocator.free(self.data_storage);
         }
