@@ -184,8 +184,11 @@ if "pub fn declareAxiom(" in peano or "pub fn registerDelta(" in peano:
     errors.append("callers must not be able to declare arbitrary axioms or reduction rules")
 if "pub fn initNatAxioms(" not in peano:
     errors.append("the only public Peano signature initializer must remain explicit")
-if "for (pool.innerConst().axioms.items) |axiom|" not in peano or "checkIsType(pool, &ctx, axiom.type_idx)" not in peano:
-    errors.append("verify must revalidate the declared axiom signature")
+verify_start = peano.find("pub fn verify(")
+verify_end = peano.find("\\ntest ", verify_start)
+verify_fn = peano[verify_start:verify_end] if verify_start >= 0 and verify_end > verify_start else ""
+if "for (pool.inner().axioms.items) |axiom|" not in verify_fn or "checkIsType(pool, &ctx, axiom.type_idx)" not in verify_fn:
+    errors.append("verify must revalidate the declared axiom signature before checking the proof")
 if "InvalidDeltaBinding" not in peano or "binding_ok" not in peano:
     errors.append("delta reductions must be bound to their designated constants")
 if "@panic(\"TermPool size cap exceeded" in peano:
