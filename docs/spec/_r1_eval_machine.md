@@ -292,3 +292,18 @@ Le quantum CPU/fuel doit être vérifié entre transitions R1, pas au milieu d'u
 - le scheduler ne met une tâche en `.preempted` qu'après obtention d'une continuation R1 possédée.
 
 La convergence complète n'est pas encore implémentée. Le premier transfert local one-shot est décrit en section 9.1 ; il reste à le raccorder au protocole de continuation runtime, à définir la durée de vie du Store, puis à intégrer scheduler et effets. La validation de R1.2 (frames lexicales et tuples) reste le prérequis.
+
+### Règle opérationnelle des emprunts du Store
+
+Toute slice issue de `spanSlice`, `spanSliceConst` ou `applyArgs` est empruntée et liée à l'adresse courante de `pool.items`. Avant un appel susceptible d'ajouter un span, d'évaluer récursivement ou d'abaisser des enfants, le code doit copier les `Id` nécessaires dans une allocation possédée. Cette règle vaut pour l'évaluateur principal, les évaluateurs d'assertion, les transformations symboliques et les lowerers ; une capacité préallouée ne la remplace.
+
+### Contrat de capacité du Store
+
+`Store.init` construit un Store vide sans réservation cachée.
+`Store.initWithCapacity` est explicitement fallible et réserve les
+buffers `nodes`, `pool` et `lits` avec propagation des erreurs.
+Le runtime long-lived utilise cette API et propage `OutOfMemory` ;
+aucun `catch {}` de préallocation ne masque désormais une capacité
+partiellement réservée. Les append et réservations ultérieurs restent
+fallibles : aucune capacité préallouée ne sert de garantie de durée
+de vie pour une slice empruntée.
