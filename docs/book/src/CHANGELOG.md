@@ -10,6 +10,7 @@
 - Les littéraux entiers sont lus via `Node.aux` et `Store.lits`, conformément à la représentation du Core Store ; `Node.payload` n'est pas leur index.
 - Les réductions `add`, `mul` et `succ` sont couvertes par des régressions d'unification.
 - Les opérations entières vérifient les débordements signés et laissent l'expression non réduite en cas de dépassement.
+- L'évaluateur de littéraux du moteur de simplification applique la même politique pour `+`, `-`, `*` et `/`, y compris le cas `minInt / -1`.
 
 
 ## 2026-12-26 — Etat d'exécution MIR persistant
