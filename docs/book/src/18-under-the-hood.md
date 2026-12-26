@@ -437,8 +437,7 @@ L'interpréteur MIR distingue maintenant la durée de vie d'une exécution
 de celle de son état. Chaque commande construit une nouvelle `Machine`
 (registres et trames temporaires), tandis que `Commands` alloue paresseusement
 au premier `run-mir` un `RuntimeState` partagé : globals MIR et région guest
-bornée de 16 Mio. Un mutex protège l'initialisation paresseuse concurrente dans `Commands` ; un second sérialise les Machines natives qui partagent cet
-état ; la cible WASM mono-thread utilise un verrou sans opération.
+bornée de 16 Mio. Deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui partagent cet état ; les deux sont sans opération sur WASM mono-thread.
 Une adresse stockée dans un global reste donc valide entre deux évaluations
 du même `Commands`. Le fallback de lecture dans `Env` est mis en
 cache uniquement dans la Machine, afin que les mutations de `Env` restent
