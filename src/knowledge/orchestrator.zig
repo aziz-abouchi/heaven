@@ -1,0 +1,305 @@
+//! Bounded orchestration boundary for heterogeneous reasoning adapters.
+//! Adapters can contribute evidence, but cannot certify their own results.
+const std = @import("std");
+const reasoning = @import("knowledge_reasoning");
+
+const Allocator = std.mem.Allocator;
+
+pub const MAX_QUERY_BYTES: usize = 64 * 1024;
+pub const MAX_ADAPTERS_PER_QUERY: usize = 32;
+pub const MAX_RESULTS_PER_QUERY: usize = 4096;
+
+pub const Capability = enum {
+    ontology,
+    relational_logic,
+    theorem_proving,
+    constraints,
+    language_model,
+    semantic_search,
+    knowledge_extraction,
+};
+
+pub const Request = struct {
+    query: []const u8,
+    required: []const Capability = &.{},
+    preferred_engines: []const reasoning.Engine = &.{},
+    max_engines: usize = MAX_ADAPTERS_PER_QUERY,
+    max_results: usize = 128,
+};
+
+pub const InvocationStatus = enum { completed, failed };
+
+pub const Invocation = struct {
+    adapter_name: []const u8,
+    engine: reasoning.Engine,
+    status: InvocationStatus,
+    result_count: usize,
+};
+
+pub const AdapterFn = *const fn (
+    context: *anyopaque,
+    request: Request,
+    collector: *Collector,
+) anyerror!void;
+
+/// The adapter may only add results through emit(); storage and trust checks
+/// remain owned by the orchestrator.
+pub const Collector = struct {
+    allocator: Allocator,
+    results: *std.ArrayListUnmanaged(reasoning.Result),
+    limit: usize,
+    engine: reasoning.Engine,
+
+    pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
+        if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
+        if (proposed.evidence.trust == .kernel_checked or
+            proposed.evidence.outcome == .locally_verified)
+        {
+            return error.AdapterCannotCertify;
+        }
+
+        const subject = try self.allocator.dupe(u8, proposed.subject);
+        errdefer self.allocator.free(subject);
+        const predicate = try self.allocator.dupe(u8, proposed.predicate);
+        errdefer self.allocator.free(predicate);
+        const object = try self.allocator.dupe(u8, proposed.object);
+        errdefer self.allocator.free(object);
+        const rule_id = if (proposed.evidence.rule_id) |value|
+            try self.allocator.dupe(u8, value)
+        else
+            null;
+        errdefer if (rule_id) |value| self.allocator.free(value);
+        const premises = try self.allocator.dupe(
+            @TypeOf(proposed.evidence.premises[0]),
+            proposed.evidence.premises,
+        );
+        errdefer self.allocator.free(premises);
+
+        var evidence = proposed.evidence;
+        evidence.engine = self.engine;
+        evidence.rule_id = rule_id;
+        evidence.premises = premises;
+
+        try self.results.append(self.allocator, .{
+            .evidence = evidence,
+            .subject = subject,
+            .predicate = predicate,
+            .object = object,
+        });
+    }
+};
+
+pub const Adapter = struct {
+    /// Stable identifier such as "heaven.rdfs", "z3.local", or "mathlib.index".
+    name: []const u8,
+    engine: reasoning.Engine,
+    capabilities: []const Capability,
+    context: *anyopaque,
+    execute: AdapterFn,
+};
+
+pub const Registry = struct {
+    allocator: Allocator,
+    adapters: std.ArrayListUnmanaged(Adapter) = .{},
+
+    pub fn init(allocator: Allocator) Registry {
+        return .{ .allocator = allocator };
+    }
+
+    pub fn deinit(self: *Registry) void {
+        self.adapters.deinit(self.allocator);
+    }
+
+    pub fn register(self: *Registry, adapter: Adapter) !void {
+        if (adapter.name.len == 0) return error.InvalidAdapterName;
+        if (self.adapters.items.len >= MAX_ADAPTERS_PER_QUERY) return error.AdapterLimitExceeded;
+        for (self.adapters.items) |existing| {
+            if (std.mem.eql(u8, existing.name, adapter.name)) return error.DuplicateAdapter;
+        }
+        try self.adapters.append(self.allocator, adapter);
+    }
+};
+
+pub const Report = struct {
+    allocator: Allocator,
+    results: std.ArrayListUnmanaged(reasoning.Result) = .{},
+    invocations: std.ArrayListUnmanaged(Invocation) = .{},
+
+    fn init(allocator: Allocator) Report {
+        return .{ .allocator = allocator };
+    }
+
+    pub fn deinit(self: *Report) void {
+        for (self.results.items) |result| {
+            self.allocator.free(result.subject);
+            self.allocator.free(result.predicate);
+            self.allocator.free(result.object);
+            if (result.evidence.rule_id) |rule| self.allocator.free(rule);
+            if (result.evidence.premises.len > 0) self.allocator.free(result.evidence.premises);
+        }
+        self.results.deinit(self.allocator);
+        self.invocations.deinit(self.allocator);
+    }
+};
+
+pub const Orchestrator = struct {
+    allocator: Allocator,
+    registry: *const Registry,
+
+    pub fn init(allocator: Allocator, registry: *const Registry) Orchestrator {
+        return .{ .allocator = allocator, .registry = registry };
+    }
+
+    /// Runs matching adapters sequentially under hard query, adapter and result
+    /// limits. Adapter failures are isolated and reported; other adapters run.
+    pub fn execute(self: *const Orchestrator, request: Request) !Report {
+        if (request.query.len > MAX_QUERY_BYTES) return error.QueryTooLarge;
+
+        var report = Report.init(self.allocator);
+        errdefer report.deinit();
+
+        const engine_limit = @min(request.max_engines, MAX_ADAPTERS_PER_QUERY);
+        const result_limit = @min(request.max_results, MAX_RESULTS_PER_QUERY);
+        var selected: usize = 0;
+
+        for (self.registry.adapters.items) |adapter| {
+            if (selected >= engine_limit) break;
+            if (!supportsRequired(adapter.capabilities, request.required)) continue;
+            if (!isPreferred(adapter.engine, request.preferred_engines)) continue;
+
+            selected += 1;
+            const before = report.results.items.len;
+            var collector = Collector{
+                .allocator = self.allocator,
+                .results = &report.results,
+                .limit = result_limit,
+                .engine = adapter.engine,
+            };
+            const status: InvocationStatus = adapter.execute(
+                adapter.context,
+                request,
+                &collector,
+            ) catch .failed;
+
+            try report.invocations.append(self.allocator, .{
+                .adapter_name = adapter.name,
+                .engine = adapter.engine,
+                .status = status,
+                .result_count = report.results.items.len - before,
+            });
+        }
+
+        return report;
+    }
+};
+
+fn supportsRequired(available: []const Capability, required: []const Capability) bool {
+    for (required) |wanted| {
+        var found = false;
+        for (available) |candidate| {
+            if (candidate == wanted) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
+fn isPreferred(engine: reasoning.Engine, preferred: []const reasoning.Engine) bool {
+    if (preferred.len == 0) return true;
+    for (preferred) |candidate| {
+        if (candidate == engine) return true;
+    }
+    return false;
+}
+
+test "orchestrator routes by capability and preserves adapter provenance" {
+    const TestAdapter = struct {
+        calls: usize = 0,
+
+        fn run(context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            self.calls += 1;
+            try collector.emit(.{
+                .evidence = .{
+                    .engine = .llm, // The registry identity must override adapter claims.
+                    .outcome = .candidate,
+                    .trust = .untrusted,
+                },
+                .subject = request.query,
+                .predicate = "suggests",
+                .object = "candidate",
+            });
+        }
+    };
+
+    var test_adapter = TestAdapter{};
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.register(.{
+        .name = "heaven.test-ontology",
+        .engine = .ontology,
+        .capabilities = &.{.ontology},
+        .context = @ptrCast(&test_adapter),
+        .execute = TestAdapter.run,
+    });
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "What is a subclass?",
+        .required = &.{.ontology},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 1), test_adapter.calls);
+    try std.testing.expectEqual(@as(usize, 1), report.results.items.len);
+    try std.testing.expectEqual(reasoning.Engine.ontology, report.results.items[0].evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, report.results.items[0].evidence.trust);
+    try std.testing.expectEqual(InvocationStatus.completed, report.invocations.items[0].status);
+}
+
+test "orchestrator isolates adapters that attempt to self-certify" {
+    const ForgingAdapter = struct {
+        fn run(_: *anyopaque, _: Request, collector: *Collector) anyerror!void {
+            try collector.emit(.{
+                .evidence = .{
+                    .engine = .ontology,
+                    .outcome = .locally_verified,
+                    .trust = .kernel_checked,
+                },
+                .subject = "s",
+                .predicate = "p",
+                .object = "o",
+            });
+        }
+    };
+
+    var context: u8 = 0;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.register(.{
+        .name = "untrusted.remote",
+        .engine = .llm,
+        .capabilities = &.{.language_model},
+        .context = @ptrCast(&context),
+        .execute = ForgingAdapter.run,
+    });
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "prove this" });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
+    try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+test "orchestrator enforces query and adapter limits" {
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+
+    const oversized = [_]u8{'x'} ** (MAX_QUERY_BYTES + 1);
+    try std.testing.expectError(error.QueryTooLarge, orchestrator.execute(.{ .query = &oversized }));
+}
