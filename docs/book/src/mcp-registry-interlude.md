@@ -54,3 +54,9 @@ Heaven ou Zig ; la sélection du handler natif concret reste une table fermée.
 La suite du chantier doit rapprocher schémas et parseurs, étendre les
 tests de bout en bout, puis remplacer progressivement le dispatch par
 une table d'implémentations contrôlée par le registre.
+
+
+Les smoke tests dédiés `echo` et `mlcpd_equiv` sont exécutés par
+`tests/mcp/tool_interface_smoke.py` dans la CI bloquante. Ils vérifient
+le schéma annoncé et un appel MCP réel ; ils ne constituent pas une
+validation sémantique générale.
