@@ -496,3 +496,10 @@ Cinq modules de test en Heaven pur, zéro Zig. 43 tests verts au total.
 | `core/std/loadtest.hvn` | Charge in-process (loadtest_run, loadtest_iter, max 50) | 4 |
 
 Voir ch. 23 (Validation) du livre pour l'usage détaillé.
+
+
+**Limite de sécurité FS :** `fs_read_public` est un wrapper de chemin,
+pas encore une sandbox. Le magic `@fs_read` consomme actuellement son
+argument de capability sans appeler `checkCap` ; le contrôle de scope et
+la protection contre les chemins absolus/traversants restent à implémenter
+([issue #100](https://github.com/aziz-abouchi/heaven/issues/100)).
