@@ -36,10 +36,12 @@ frontière d'autorisation/sandbox :
 3. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
 4. **Couverture à auditer** : chaque primitive d'effet doit être reliée à
    une capability, notamment TLS, les syscalls bruts et les chemins d'accès indirects.
-5. **Liaison ressource/objet incomplète** : vérifier un kind et une
-   destination ne prouve pas encore que le fd utilisé a été créé sous
-   cette capability. Les handles de socket doivent être associés à leur
-   autorité d'origine.
+5. **Portée de l'autorité** : les handles TCP sont désormais opaques,
+   Engine-owned et associés à une ressource (IP:port pour un client,
+   port d'écoute pour un serveur). Les opérations accept/read/write/close
+   vérifient leur capability contre cette ressource. L'acquisition reste
+   self-service et les capabilities TLS dédiées ne sont pas encore
+   raccordées.
 6. **Filesystem** : les segments `..` et les octets NUL sont refusés,
    mais canonicalisation, symlinks et courses TOCTOU restent à traiter.
 7. **Ressources par préfixe** : chaque API doit définir explicitement si
