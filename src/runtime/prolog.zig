@@ -339,7 +339,7 @@ pub const PrologEngine = struct {
         return self.solveChecked(goal, alloc) catch .{};
     }
 
-    fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator) !void {
+    fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator) std.mem.Allocator.Error!void {
         if (depth > 30) return;
         if (results.items.len >= 20) return;
 
@@ -368,7 +368,7 @@ pub const PrologEngine = struct {
         }
     }
 
-    fn solveBody(self: *PrologEngine, goals: []const PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, original_goal: PrologAtom) !void {
+    fn solveBody(self: *PrologEngine, goals: []const PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, original_goal: PrologAtom) std.mem.Allocator.Error!void {
         _ = original_goal;
         if (goals.len == 0) {
             try results.append(alloc, sub.*);
