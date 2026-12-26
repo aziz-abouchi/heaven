@@ -8,9 +8,9 @@
 | Rail | Périmètre | Critère de passage |
 |---|---|---|
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée |
-| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, types, QTT, stdlib, preuves | exemples exécutables ou rejets précis ; exhaustivité et multiplicités testées |
+| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, types, QTT, stdlib, preuves et formalisation auto-hébergée | exemples exécutables ou rejets précis ; règles mécanisées contre le noyau réel ; exhaustivité et multiplicités testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, supervision, préemption, distribution, observabilité et atelier | un parcours local de bout en bout, avec ownership, annulation, budgets et traces vérifiables |
-| **D — Recherche** | HoTT, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
 
 ## Contrats de convergence
 
@@ -47,7 +47,9 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
 | Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
-| PR #107 — contrats d'intégration | ouverte, branche recréée depuis le `main` post-#105 ; CI en cours sur le HEAD `302bd0b` | attendre les deux jobs CI puis revue finale et fusion |
+| PR #107 — contrats d'intégration | fusionnée dans `main` (`6eb7d55`) ; les deux jobs CI étaient verts sur le HEAD exact | appliquer les contrats aux parcours verticaux réels |
+| Formalisation Heaven-native | architecture spécifiée ; aucun checker Heaven auto-hébergé et aucune liaison générale `.hvn → certificat` | mécaniser d'abord le fragment Peano réellement vérifié, puis le typer et le relier au source |
+| Interop Erlang / Pony | contrats d'adaptateurs spécifiés ; aucun codec ou gateway livré par cette tranche | commencer par fixtures de messages et passerelles explicites, préserver les sémantiques natives |
 
 Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
 
