@@ -659,18 +659,10 @@ pub const Store = struct {
     interner: StringInterner,
     function_signatures: std.ArrayListUnmanaged(FunctionSignature) = .{},
 
+    /// Construct a Store without hidden best-effort reservations.
+    /// All later growth happens through fallible append/reserve operations.
     pub fn init(allocator: Allocator) Store {
-        // 2026-10-28 : WORKAROUND documenté (dette, pas fix).
-        // Crash SIGSEGV à ~43 requêtes HTTP : ArrayListUnmanaged
-        // realloc à 2048->4096 nœuds fait pendant qu'un *Node
-        // retenu (cf. get() call sites) devient dangling = UAF.
-        // Le commentaire "Snapshot d'une slice d'Ids... À utiliser
-        // AVANT tout appel qui peut réallouer" (voir snapshot()
-        // ci-dessous) confirme que le problème est connu. Le vrai
-        // fix = audit des pointeurs retenus à travers evaluate().
-        // En attendant : pre-allocation suffisante pour ~1000
-        // requêtes serveur. Voir dette Phase 7.
-        var s = Store{
+        return .{
             .allocator = allocator,
             .nodes = .{},
             .pool = .{},
@@ -678,10 +670,23 @@ pub const Store = struct {
             .interner = StringInterner.init(allocator),
             .function_signatures = .{},
         };
-        s.nodes.ensureTotalCapacity(allocator, 200_000) catch {};
-        s.pool.ensureTotalCapacity(allocator, 50_000) catch {};
-        s.lits.ensureTotalCapacity(allocator, 100_000) catch {};
-        return s;
+    }
+
+    /// Fallible capacity reservation for long-lived/high-throughput Stores.
+    /// Unlike the old init-time catch {}, allocation failure is returned to
+    /// the caller and no partially initialized Store escapes.
+    pub fn initWithCapacity(
+        allocator: Allocator,
+        node_capacity: usize,
+        pool_capacity: usize,
+        lit_capacity: usize,
+    ) !Store {
+        var store = Store.init(allocator);
+        errdefer store.deinit();
+        try store.nodes.ensureTotalCapacity(allocator, node_capacity);
+        try store.pool.ensureTotalCapacity(allocator, pool_capacity);
+        try store.lits.ensureTotalCapacity(allocator, lit_capacity);
+        return store;
     }
 
     pub fn deinit(self: *Store) void {
@@ -698,7 +703,7 @@ pub const Store = struct {
     /// (apply, pushSpan, reserveSpan, lowerRec, evaluate, etc.).
     ///
     /// Libération : `self.allocator.free(snapshot)`, ou via `defer`.
-    pub fn snapshotArgs(self: *Store, allocator: Allocator, args: []const Id) ![]Id {
+    pub fn snapshotArgs(self: *const Store, allocator: Allocator, args: []const Id) ![]Id {
         _ = self;
         assertNoDangling(args);
         const copy = try allocator.alloc(Id, args.len);
@@ -3334,9 +3339,9 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
     try std.testing.expectEqual(@as(usize, 0), before.lits_len);
     try std.testing.expectEqual(@as(usize, 0), before.symbols_len);
     try std.testing.expectEqual(@as(usize, 0), before.interner_map_len);
-    try std.testing.expect(before.nodes_capacity >= 200_000);
-    try std.testing.expect(before.pool_capacity >= 50_000);
-    try std.testing.expect(before.lits_capacity >= 100_000);
+    try std.testing.expectEqual(@as(usize, 0), before.nodes_capacity);
+    try std.testing.expectEqual(@as(usize, 0), before.pool_capacity);
+    try std.testing.expectEqual(@as(usize, 0), before.lits_capacity);
 
     _ = try store.int(42);
     _ = try store.sym("heaven");
@@ -3348,6 +3353,8 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
     try std.testing.expectEqual(@as(usize, 1), after.symbols_len);
     try std.testing.expectEqual(@as(usize, 1), after.interner_map_len);
     try std.testing.expectEqual(@as(usize, 6), after.interned_string_bytes);
+    try std.testing.expect(after.nodes_capacity >= after.nodes_len);
+    try std.testing.expect(after.lits_capacity >= after.lits_len);
 
     try std.testing.expectEqual(
         after.nodes_len * @sizeOf(Node) +
@@ -3424,4 +3431,21 @@ test "Env.clone reserves and preserves an independent binding snapshot" {
     try std.testing.expectEqual(@as(?Id, 1001), source.get(2));
     try std.testing.expectEqual(@as(?Id, 9999), snapshot.get(1));
     try std.testing.expectEqual(@as(?Id, null), snapshot.get(2));
+}
+
+
+test "Store.init does not hide failed best-effort reservations" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    try std.testing.expectEqual(@as(usize, 0), store.nodes.capacity);
+    try std.testing.expectEqual(@as(usize, 0), store.pool.capacity);
+    try std.testing.expectEqual(@as(usize, 0), store.lits.capacity);
+}
+
+test "Store.initWithCapacity reserves all requested buffers" {
+    var store = try Store.initWithCapacity(std.testing.allocator, 32, 64, 16);
+    defer store.deinit();
+    try std.testing.expect(store.nodes.capacity >= 32);
+    try std.testing.expect(store.pool.capacity >= 64);
+    try std.testing.expect(store.lits.capacity >= 16);
 }
