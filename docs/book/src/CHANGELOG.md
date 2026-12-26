@@ -1,5 +1,13 @@
 # Changelog du langage
 
+### 2026-12-26 — Intégrité des benchmarks
+
+- Le harness `bench/representation/measure.py` utilise désormais la médiane des répétitions et publie min/max.
+- Les codes de sortie, la stabilité des sorties, les résultats attendus et l'accord natif/MIR sont des conditions bloquantes.
+- La documentation précise que ces mesures ne constituent pas encore une comparaison compilée Heaven/Zig.
+- Aucun résultat de performance n'est revendiqué par ce changement ; la CI valide le script, pas une campagne de mesures sur matériel dédié.
+
+
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
 ## 2026-12-11 — Motifs imbriqués récursifs en MIR
