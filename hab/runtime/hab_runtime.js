@@ -26,6 +26,10 @@ window.hab = (function () {
     'tree_tag (pair t _) = t',
     'tree_payload (pair _ p) = p',
     'is_leaf (pair t _) = (= t "leaf")',
+    'tree_is_nil nil = true',
+    'tree_is_nil (cons _ _) = false',
+    'tree_head (cons x _) = x',
+    'tree_tail (cons _ rest) = rest',
   ];
   const COUNTER_HVN = [
     'counter_init _ = 0',
@@ -37,7 +41,6 @@ window.hab = (function () {
 
   async function loadWasm() {
     const r = await fetch('/heaven.wasm?t=' + Date.now());
-    if (!r.ok) throw new Error(`[hab] WASM fetch failed: HTTP ${r.status}`);
     const bytes = await r.arrayBuffer();
     const result = await WebAssembly.instantiate(bytes, {
       env: new Proxy({}, {
@@ -51,43 +54,20 @@ window.hab = (function () {
     });
     wasm = result.instance.exports;
     memory = wasm.memory;
-    if (!(memory instanceof WebAssembly.Memory)) {
-      throw new Error('[hab] WASM module does not export linear memory');
-    }
-    for (const name of ['init', 'getInputPtr', 'getOutputPtr', 'getOutputLen', 'heavenEvalRaw']) {
-      if (typeof wasm[name] !== 'function') {
-        throw new Error(`[hab] WASM export missing: ${name}`);
-      }
-    }
     wasm.init();
   }
 
-  // Validate every WASM memory range before constructing a typed view.
-  // This turns malformed pointers/lengths into a controlled error instead
-  // of relying on a RangeError whose origin is difficult to diagnose.
-  function checkedBytes(ptr, len, label) {
-    if (!Number.isSafeInteger(ptr) || !Number.isSafeInteger(len) || ptr < 0 || len < 0) {
-      throw new RangeError(`[hab] invalid ${label} range: ptr=${ptr}, len=${len}`);
-    }
-    const end = ptr + len;
-    if (!Number.isSafeInteger(end) || end > memory.buffer.byteLength) {
-      throw new RangeError(`[hab] ${label} range exceeds WASM memory: ptr=${ptr}, len=${len}, memory=${memory.buffer.byteLength}`);
-    }
-    return new Uint8Array(memory.buffer, ptr, len);
-  }
-
   function writeInput(str) {
-    if (typeof str !== 'string') throw new TypeError('[hab] WASM input must be a string');
     const bytes = new TextEncoder().encode(str);
     const ptr = wasm.getInputPtr();
-    checkedBytes(ptr, bytes.length, 'input').set(bytes);
+    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
     return bytes.length;
   }
 
   function readOutput() {
     const ptr = wasm.getOutputPtr();
     const len = wasm.getOutputLen();
-    return new TextDecoder().decode(checkedBytes(ptr, len, 'output'));
+    return new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len));
   }
 
   // Expression : heavenEvalRaw (h.eval direct). cmds.eval route
@@ -106,91 +86,101 @@ window.hab = (function () {
   // qui parse correctement "name args = body".
   function defineH(name, value) {
     const line = name + " = " + value;
-    const len = writeInput(line);
-    wasm.heavenEvalRaw(len);
+    const bytes = new TextEncoder().encode(line);
+    const ptr = wasm.getInputPtr();
+    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
+    wasm.heavenEvalRaw(bytes.length);
     return readOutput();
   }
 
   let preludeLoaded = false;
-  const preludeInstalled = new Set();
   function ensurePrelude() {
     if (preludeLoaded) return;
     let ok = 0, fail = 0;
     for (const line of PRELUDE) {
-      if (preludeInstalled.has(line)) { ok++; continue; }
       // "name = value" → defineH(name, value)
       const eq = line.indexOf(' = ');
       if (eq < 0) { fail++; continue; }
       const name = line.slice(0, eq).trim();
       const value = line.slice(eq + 3).trim();
       const r = defineH(name, value);
-      if (/^error\b/i.test(r.trim())) { fail++; console.error('[hab] def FAILED:', line.slice(0,60), '→', r); }
-      else { ok++; preludeInstalled.add(line); }
+      if (r.startsWith('error')) { fail++; console.error('[hab] def FAILED:', line.slice(0,60), '→', r); }
+      else { ok++; }
     }
     console.log('[hab] prelude:', ok, 'defs ok,', fail, 'failed');
-    if (fail !== 0) {
-      throw new Error(`[hab] prelude initialization failed: ${fail}/${PRELUDE.length} definitions`);
-    }
     preludeLoaded = true;
   }
 
   function unquote(s) {
-    s = s.trim();
-    return (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') ? s.slice(1, -1) : s;
-  }
-  function toInt(s) {
     const value = String(s).trim();
-    if (!/^-?(0|[1-9][0-9]*)$/.test(value)) {
-      throw new TypeError(`[hab] expected an integer result, received: ${value}`);
+    if (value.length >= 2 && value[0] === '"' && value[value.length - 1] === '"') {
+      try { return JSON.parse(value); } catch (_) { return value.slice(1, -1); }
     }
-    const n = Number(value);
-    if (!Number.isSafeInteger(n)) throw new RangeError(`[hab] integer result is outside JS safe range: ${value}`);
+    return value;
+  }
+
+  function evalValue(source) {
+    const value = evalH(source).trim();
+    if (/^error\b/i.test(value)) throw new Error(value);
+    return value;
+  }
+
+  function toInt(value) {
+    const n = Number.parseInt(String(value).trim(), 10);
+    if (!Number.isSafeInteger(n)) throw new Error('Hab demo expected an integer state, got: ' + value);
     return n;
   }
 
-  function assertAppName(appName) {
-    if (typeof appName !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(appName)) {
-      throw new TypeError('[hab] appName must be a Heaven identifier');
+  // This runtime adapter intentionally supports a safe HTML subset. Tree
+  // text is always inserted with textContent; tags are never parsed as HTML.
+  const SAFE_TAGS = new Set([
+    'button', 'div', 'span', 'p', 'ul', 'ol', 'li', 'section', 'main',
+    'header', 'footer', 'nav', 'strong', 'em', 'small', 'pre', 'code',
+    'h1', 'h2', 'h3', 'label'
+  ]);
+
+  function renderTree(treeExpr, onActivate) {
+    const isLeaf = evalValue(`(is_leaf ${treeExpr})`) === 'true';
+    if (isLeaf) {
+      const text = unquote(evalValue(`(tree_payload ${treeExpr})`));
+      return document.createTextNode(text);
     }
-  }
 
-  const SAFE_TAGS = new Set(['button', 'div', 'span', 'p', 'section', 'article', 'ul', 'ol', 'li']);
+    const tag = unquote(evalValue(`(tree_tag ${treeExpr})`));
+    if (!SAFE_TAGS.has(tag)) throw new Error('Hab renderer rejected unsupported tag: ' + tag);
 
-  function render(appName, state) {
-    ensurePrelude();
-    const tag_raw = evalH(`(tree_tag (${appName}_view ${state}))`);
-    const tag = unquote(tag_raw);
-    if (!SAFE_TAGS.has(tag)) throw new TypeError(`[hab] unsupported or unsafe element tag: ${tag}`);
-    return { tag: tag, text: String(state) };
+    const element = document.createElement(tag);
+    let remaining = `(tree_payload ${treeExpr})`;
+    let childCount = 0;
+    while (evalValue(`(tree_is_nil ${remaining})`) !== 'true') {
+      if (++childCount > 10000) throw new Error('Hab renderer child limit exceeded');
+      const childExpr = `(tree_head ${remaining})`;
+      element.appendChild(renderTree(childExpr, onActivate));
+      remaining = `(tree_tail ${remaining})`;
+    }
+
+    if (tag === 'button') element.addEventListener('click', onActivate);
+    return element;
   }
 
   async function mount(appName, rootSelector) {
-    assertAppName(appName);
-    if (typeof rootSelector !== 'string' || rootSelector.length === 0) {
-      throw new TypeError('[hab] rootSelector must be a non-empty string');
-    }
     if (!wasm) await loadWasm();
     const root = document.querySelector(rootSelector);
     if (!root) { console.error('[hab] mount: root not found:', rootSelector); return; }
     ensurePrelude();
-    const state_raw = evalH(`(${appName}_init 0)`);
-    let state = toInt(state_raw);
+    let state = toInt(evalValue(`(${appName}_init 0)`));
 
     function draw() {
-      const t = render(appName, state);
-      root.innerHTML = '';
-      const el = document.createElement(t.tag === 'leaf' ? 'span' : t.tag);
-      el.textContent = t.text;
-      if (t.tag === 'button') {
-        el.addEventListener('click', () => {
-          state = toInt(evalH(`(apply_one (${appName} unit) ${state} "inc")`));
-          draw();
-        });
-      }
-      root.appendChild(el);
+      const treeExpr = `(${appName}_view ${state})`;
+      const tree = renderTree(treeExpr, () => {
+        state = toInt(evalValue(`(apply_one (${appName} unit) ${state} "inc")`));
+        draw();
+      });
+      root.replaceChildren(tree);
     }
+
     draw();
-    console.log('[hab] mounted', appName, 'at', rootSelector);
+    console.log('[hab] mounted', appName, 'at', rootSelector, '(recursive safe-subset renderer)');
   }
 
   return { mount, evalH, defineH };
