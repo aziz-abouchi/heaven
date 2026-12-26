@@ -20,6 +20,7 @@ env:
   ZIG_VERSION: 0.15.2
   ZIG_SHA256: 02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
   WASMTIME_VERSION: v52.0.1
+  WIT_BINDGEN_VERSION: 0.64.1
   HEAVEN_NO_LEAK_CHECK: "1"
 
 jobs:
@@ -67,11 +68,17 @@ jobs:
           echo "$HOME/.wasmtime/bin" >> "$GITHUB_PATH"
           "$HOME/.wasmtime/bin/wasmtime" --version | grep -F "${WASMTIME_VERSION#v}"
 
+      - name: Install pinned wit-bindgen CLI
+        run: cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
+
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
 
       - name: Validate backend-neutral WIT and C interop projections
         run: bash tests/interop_codegen.sh
+
+      - name: Validate WIT with upstream Canonical ABI bindings
+        run: bash tests/wit_bindgen_c.sh
 
       - name: Canonical dump-sexpr CLI (including explicit rejects)
         run: bash tests/dump_sexpr_cli.sh

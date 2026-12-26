@@ -44,8 +44,7 @@ fn validPackage(name: []const u8) bool {
 }
 
 fn witType(name: []const u8) ![]const u8 {
-    if (std.mem.eql(u8, name, "f32")) return "float32";
-    if (std.mem.eql(u8, name, "f64")) return "float64";
+    if (std.mem.eql(u8, name, "f32") or std.mem.eql(u8, name, "f64")) return name;
     const allowed = [_][]const u8{
         "bool", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64",
     };
@@ -251,7 +250,7 @@ test "WIT and C emitters share a validated scalar contract" {
     const wit = try emitWit(std.testing.allocator, source);
     defer std.testing.allocator.free(wit);
     try std.testing.expect(std.mem.indexOf(u8, wit, "add: func(lhs: s64, rhs: s64) -> s64;") != null);
-    try std.testing.expect(std.mem.indexOf(u8, wit, "scale: func(value: float32) -> float64;") != null);
+    try std.testing.expect(std.mem.indexOf(u8, wit, "scale: func(value: f32) -> f64;") != null);
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);

@@ -47,3 +47,10 @@ Les constructions non représentables sont rejetées. Les mappings complexes né
 ## État WASI
 
 WASI 0.3.3 est un backend Component Model optionnel, pas une couche d'exécution obligatoire de Heaven. Les versions de WIT, Canonical ABI, toolchain et runtime doivent être épinglées ensemble. Le support de threads coopératifs adopté en 0.3.3 doit être distingué de la préemption River et du parallélisme matériel.
+
+
+## Validation par l'outillage Component Model amont
+
+Le test CI `tests/wit_bindgen_c.sh` utilise la version épinglée de `wit-bindgen-cli` pour parser le WIT généré et produire les bindings C ainsi que l'objet de métadonnées Component Model du world. Le C généré est ensuite vérifié syntaxiquement par le compilateur C hôte.
+
+Cette étape valide le WIT avec l'implémentation amont du générateur et produit les métadonnées Canonical ABI. Elle ne compile pas encore le corps Heaven en module Core WASM et ne fabrique donc pas un composant exécutable. Cette dernière étape reste un jalon distinct, avec toolchain WASI SDK et `wasm-tools` épinglées.
