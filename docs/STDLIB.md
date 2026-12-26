@@ -503,3 +503,8 @@ pas encore une sandbox. Le magic `@fs_read` consomme actuellement son
 argument de capability sans appeler `checkCap` ; le contrôle de scope et
 la protection contre les chemins absolus/traversants restent à implémenter
 ([issue #100](https://github.com/aziz-abouchi/heaven/issues/100)).
+
+
+**Limites de sécurité des effets réseau et fichiers (2026-12-26) :**
+les wrappers `net_*` et `fs_read_public` ne garantissent pas encore un
+confinement par capability. `@fs_read` ignore son handle ([issue #100](https://github.com/aziz-abouchi/heaven/issues/100)); les magics TCP/TLS n'appliquent pas encore `checkCap` de façon cohérente ([issue #123](https://github.com/aziz-abouchi/heaven/issues/123)). Certaines opérations UDP appellent `checkCap`, mais `cap_acquire` reste self-service et `any` universel. Ne pas présenter ces wrappers comme une sandbox.
