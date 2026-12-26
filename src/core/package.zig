@@ -392,3 +392,12 @@ test "content verification uses cryptographic BLAKE3" {
         &digestHex(expected),
     );
 }
+
+
+test "manifest and lockfile identities use distinct domains" {
+    const manifest = Manifest{ .name = "app", .version = "1.0.0" };
+    const lockfile = Lockfile{ .packages = &.{} };
+    const manifest_digest = try manifest.digest();
+    const lockfile_digest = try lockfile.digest();
+    try std.testing.expect(!std.mem.eql(u8, &manifest_digest, &lockfile_digest));
+}
