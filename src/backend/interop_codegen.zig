@@ -36,9 +36,10 @@ fn validPackage(name: []const u8) bool {
 }
 
 fn witType(name: []const u8) ![]const u8 {
+    if (std.mem.eql(u8, name, "f32")) return "float32";
+    if (std.mem.eql(u8, name, "f64")) return "float64";
     const allowed = [_][]const u8{
         "bool", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64",
-        "f32", "f64",
     };
     for (allowed) |candidate| {
         if (std.mem.eql(u8, name, candidate)) return name;
@@ -235,6 +236,7 @@ test "WIT and C emitters share a validated scalar contract" {
         \\  "functions": [
         \\    {"name":"add","params":[{"name":"lhs","type":"s64"},{"name":"rhs","type":"s64"}],"result":"s64"},
         \\    {"name":"negate","params":[{"name":"value","type":"s32"}],"result":"s32"},
+        \\    {"name":"scale","params":[{"name":"value","type":"f32"}],"result":"f64"},
         \\    {"name":"reset","params":[],"result":null}
         \\  ]
         \\}
@@ -242,6 +244,7 @@ test "WIT and C emitters share a validated scalar contract" {
     const wit = try emitWit(std.testing.allocator, source);
     defer std.testing.allocator.free(wit);
     try std.testing.expect(std.mem.indexOf(u8, wit, "add: func(lhs: s64, rhs: s64) -> s64;") != null);
+    try std.testing.expect(std.mem.indexOf(u8, wit, "scale: func(value: float32) -> float64;") != null);
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
