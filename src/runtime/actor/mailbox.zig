@@ -29,9 +29,16 @@ pub const Limits = struct {
     max_queued_bytes: ?usize = 1024 * 1024,
 };
 
+/// FIFO mailbox with amortized O(1) dequeue.
+///
+/// Consumed entries form a prefix [0, head). The prefix is compacted only
+/// occasionally, rather than shifting every remaining message on receive().
+/// Payload ownership is unchanged: queued messages belong to the mailbox;
+/// receive() transfers the payload to the caller.
 pub const Mailbox = struct {
     allocator: std.mem.Allocator,
     messages: std.ArrayListUnmanaged(Message) = .{},
+    head: usize = 0,
     next_id: MessageId = 1,
     limits: Limits = .{},
     queued_bytes: usize = 0,
@@ -48,19 +55,20 @@ pub const Mailbox = struct {
     }
 
     pub fn deinit(self: *Mailbox) void {
-        for (self.messages.items) |message| {
+        for (self.messages.items[self.head..]) |message| {
             self.allocator.free(message.payload);
         }
         self.messages.deinit(self.allocator);
+        self.head = 0;
         self.queued_bytes = 0;
     }
 
     pub fn len(self: *const Mailbox) usize {
-        return self.messages.items.len;
+        return self.messages.items.len - self.head;
     }
 
     pub fn isEmpty(self: *const Mailbox) bool {
-        return self.messages.items.len == 0;
+        return self.head == self.messages.items.len;
     }
 
     pub fn queuedBytes(self: *const Mailbox) usize {
@@ -73,7 +81,7 @@ pub const Mailbox = struct {
         payload: []const u8,
     ) !MessageId {
         if (self.limits.max_messages) |limit| {
-            if (self.messages.items.len >= limit) return MailboxError.Full;
+            if (self.len() >= limit) return MailboxError.Full;
         }
         if (self.limits.max_payload_bytes) |limit| {
             if (payload.len > limit) return MailboxError.PayloadTooLarge;
@@ -103,23 +111,47 @@ pub const Mailbox = struct {
     }
 
     pub fn receive(self: *Mailbox) !Message {
-        if (self.messages.items.len == 0) return MailboxError.Empty;
+        if (self.isEmpty()) return MailboxError.Empty;
 
-        const message = self.messages.orderedRemove(0);
+        const message = self.messages.items[self.head];
+        self.head += 1;
         self.queued_bytes -= message.payload.len;
+        self.compactIfNeeded();
         return message;
     }
 
+    /// Keep the consumed prefix until it is large enough to justify one
+    /// linear compaction. A fully drained queue is reset without moving data.
+    fn compactIfNeeded(self: *Mailbox) void {
+        if (self.head == self.messages.items.len) {
+            self.messages.clearRetainingCapacity();
+            self.head = 0;
+            return;
+        }
+
+        if (self.head < 64 or self.head < self.messages.items.len - self.head) return;
+
+        const remaining = self.messages.items.len - self.head;
+        std.mem.copyForwards(
+            Message,
+            self.messages.items[0..remaining],
+            self.messages.items[self.head..],
+        );
+        self.messages.items.len = remaining;
+        self.head = 0;
+    }
+
     pub fn peek(self: *const Mailbox) ?*const Message {
-        if (self.messages.items.len == 0) return null;
-        return &self.messages.items[0];
+        if (self.isEmpty()) return null;
+        return &self.messages.items[self.head];
     }
 
     pub fn clear(self: *Mailbox) void {
-        for (self.messages.items) |message| {
+        for (self.messages.items[self.head..]) |message| {
             self.allocator.free(message.payload);
         }
         self.messages.clearRetainingCapacity();
+        self.head = 0;
         self.queued_bytes = 0;
     }
 };
@@ -209,6 +241,53 @@ test "mailbox — message identifiers fail before wrapping" {
     mailbox.next_id = std.math.maxInt(MessageId);
 
     try std.testing.expectError(MailboxError.IdExhausted, mailbox.send(null, "never queued"));
+    try std.testing.expect(mailbox.isEmpty());
+    try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
+}
+
+test "mailbox — dequeue is FIFO across repeated amortized compaction" {
+    var mailbox = Mailbox.initWithLimits(std.testing.allocator, .{
+        .max_messages = 256,
+        .max_payload_bytes = 8,
+        .max_queued_bytes = 2048,
+    });
+    defer mailbox.deinit();
+
+    for (0..192) |i| {
+        const payload = try std.fmt.allocPrint(std.testing.allocator, "{d}", .{i});
+        defer std.testing.allocator.free(payload);
+        const id = try mailbox.send(null, payload);
+        try std.testing.expectEqual(@as(MessageId, @intCast(i + 1)), id);
+    }
+
+    for (0..192) |i| {
+        const message = try mailbox.receive();
+        defer std.testing.allocator.free(message.payload);
+        const expected = try std.fmt.allocPrint(std.testing.allocator, "{d}", .{i});
+        defer std.testing.allocator.free(expected);
+        try std.testing.expectEqual(@as(MessageId, @intCast(i + 1)), message.id);
+        try std.testing.expectEqualStrings(expected, message.payload);
+    }
+
+    try std.testing.expect(mailbox.isEmpty());
+    try std.testing.expectEqual(@as(usize, 0), mailbox.len());
+    try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
+    try std.testing.expectEqual(@as(usize, 0), mailbox.head);
+    try std.testing.expectEqual(@as(usize, 0), mailbox.messages.items.len);
+}
+test "mailbox — clear and deinit free only live suffix after partial drain" {
+    var mailbox = Mailbox.init(std.testing.allocator);
+    defer mailbox.deinit();
+
+    _ = try mailbox.send(null, "first");
+    _ = try mailbox.send(null, "second");
+    _ = try mailbox.send(null, "third");
+
+    const first = try mailbox.receive();
+    std.testing.allocator.free(first.payload);
+
+    try std.testing.expectEqual(@as(usize, 2), mailbox.len());
+    mailbox.clear();
     try std.testing.expect(mailbox.isEmpty());
     try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
 }
