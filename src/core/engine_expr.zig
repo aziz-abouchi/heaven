@@ -444,6 +444,36 @@ test "TCP socket roles are enforced by the Engine handle table" {
     try std.testing.expect(!Engine.tcpRoleMatches(.unbound, .listener));
 }
 
+test "TCP socket handles reject unknown, wrong-role, and TLS-attached use" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try std.testing.expectError(error.InvalidInput, engine.tcpSocketRecord(99, null));
+
+    const resource = try allocator.dupe(u8, "127.0.0.1:8080");
+    try engine.tcp_sockets.put(allocator, 7, .{
+        .fd = -1,
+        .role = .listener,
+        .resource = resource,
+    });
+    try std.testing.expectError(error.InvalidInput, engine.tcpSocketRecord(7, .connected));
+    const listener = try engine.tcpSocketRecord(7, .listener);
+    try std.testing.expectEqualStrings("127.0.0.1:8080", listener.resource);
+
+    listener.tls_attached = true;
+    try std.testing.expectError(error.InvalidInput, engine.tcpSocketRecord(7, null));
+    try std.testing.expectError(error.InvalidInput, engine.closeTcpSocket(7));
+    listener.tls_attached = false;
+
+    const removed = engine.tcp_sockets.fetchRemove(7).?;
+    allocator.free(removed.value.resource);
+}
+
 test "capability grants reject cross-kind and out-of-scope use" {
     try std.testing.expect(capabilityGrantAllows(.net_read, "", .net_read, ""));
     try std.testing.expect(!capabilityGrantAllows(.net_read, "", .net_write, ""));
