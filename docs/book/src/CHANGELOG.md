@@ -10,6 +10,12 @@
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
+## 2026-12-26 — Convergence Heaven / River / Hab
+
+- Ajout du contrat d'intégration reliant les artefacts conversationnels, le compilateur, River et Hab sans créer de second magasin ni de moteur parallèle.
+- PR #105 fusionnée : contrats d'intégrité épistémique et de développement conversationnel, avec distinction explicite entre preuves formelles, observations, hypothèses et propositions.
+- Le premier parcours conversationnel reste limité au raccordement CLI Agent → CAS ; l'intégration complète dans Hab n'est pas revendiquée.
+
 ## 2026-12-26 — File FIFO de mailbox à dequeue amorti
 
 - `Mailbox.receive()` avance désormais un index de tête au lieu de décaler tous les messages à chaque lecture.
