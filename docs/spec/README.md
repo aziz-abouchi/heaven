@@ -116,7 +116,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Raisonnement et assistance au développement
 
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — contrat commun des résultats miniKanren/Prolog/ontologie, provenance et frontières de confiance ; orchestration des solveurs encore à construire.
-- [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d’adaptateurs, sélection par capacités, adaptateur RDFS natif, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
+- [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d’adaptateurs, sélection par capacités, adaptateurs RDFS et Prolog natifs, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
 
 ## Compilation certifiée
 
