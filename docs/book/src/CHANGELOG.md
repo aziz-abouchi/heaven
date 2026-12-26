@@ -7,6 +7,11 @@
 - Une régression écrit un global avec une première Machine et le relit avec une seconde, en vérifiant aussi la continuité de la mémoire guest.
 - La persistance est limitée à la durée de vie de `Commands` et au `Store` associé ; aucune persistance disque ni valeur Heaven structurée n'est revendiquée.
 
+## 2026-12-26 — Validation MIR du chemin compile-c
+
+- Le builder direct `compile-c` marque sa fonction racine, vide les lambdas liftées avant exposition et valide le MIR racine ainsi que chaque fonction liftée.
+- Le test de régression couvre une closure locale, le lambda-lifting et la validation structurelle de toutes les fonctions produites.
+
 ## 2026-12-26 — Formalisation auto-hébergée et interopérabilité Erlang/Pony
 
 - Ajout du contrat de spécification formelle écrite en Heaven et d'un inventaire descriptif du noyau Peano.
