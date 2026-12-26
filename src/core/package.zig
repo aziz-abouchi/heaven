@@ -188,6 +188,9 @@ fn validVersion(version: []const u8) bool {
     var count: usize = 0;
     while (parts.next()) |part| {
         if (part.len == 0 or (part.len > 1 and part[0] == '0')) return false;
+        for (part) |digit| {
+            if (!std.ascii.isDigit(digit)) return false;
+        }
         _ = std.fmt.parseInt(u64, part, 10) catch return false;
         count += 1;
     }
@@ -309,6 +312,8 @@ test "manifest rejects invalid names versions and capability identifiers" {
     try std.testing.expectError(error.InvalidPackageName, bad_name.validate());
     const bad_version = Manifest{ .name = "app", .version = "01.0.0" };
     try std.testing.expectError(error.InvalidVersion, bad_version.validate());
+    const signed_version = Manifest{ .name = "app", .version = "+1.0.0" };
+    try std.testing.expectError(error.InvalidVersion, signed_version.validate());
     const bad_cap = [_][]const u8{"filesystem:*"};
     const bad_cap_manifest = Manifest{
         .name = "app",
