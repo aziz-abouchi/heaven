@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-26  
-**Baseline :** `main` après fusion des PR #110, #113 et #114, commit `15f58b2`.  
+**Baseline :** `main` au commit `15f58b2` ; PR #117, #118 et #120 sont des branches ouvertes au-dessus de cette baseline.  
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
