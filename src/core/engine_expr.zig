@@ -5880,21 +5880,19 @@ test "first-class lambda snapshots body across argument evaluation growth" {
     defer engine.deinit();
 
     const sym_f = try store.interner.intern("f");
-    const sym_y = try store.interner.intern("y");
-    const lambda_body = try store.sym("x");
+    const x_ref = try store.sym("x");
+    const one = try store.int(1);
+    const plus = try store.sym("+");
+    const lambda_body = try store.apply(plus, &.{ x_ref, one });
     const lambda = try store.lambda(&.{"x"}, lambda_body);
     const f_ref = try store.sym("f");
     const operator = try store.bindSymWithBody(sym_f, lambda, f_ref);
 
-    const one = try store.int(1);
-    const two = try store.int(2);
-    const plus = try store.sym("+");
-    const bound_argument = try store.apply(plus, &.{ one, two });
-    try env.put(sym_y, bound_argument);
-    const y_ref = try store.sym("y");
-    const application = try store.apply(operator, &.{y_ref});
+    // Evaluating the argument performs another first-class lambda call.
+    // Its substitution rebuilds the body application and grows Store.pool.
+    const inner_argument = try store.apply(operator, &.{one});
+    const application = try store.apply(operator, &.{inner_argument});
 
-    // Evaluating y reconstructs its bound application and must grow pool.
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
     const capacity_before = store.pool.capacity;
     const result = try engine.eval(application);
