@@ -6,6 +6,14 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
 
+const Manifest = struct {
+    package: []const u8,
+    world: []const u8,
+    interface: []const u8,
+    direction: []const u8,
+    functions: []const Value,
+};
+
 fn fieldString(value: Value, key: []const u8) ![]const u8 {
     if (value != .object) return error.ExpectedObject;
     const field = value.object.get(key) orelse return error.MissingField;
@@ -178,7 +186,6 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
 
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(allocator);
-    try appendFmt(allocator, &out, "/* Generated from WIT package {s}, world {s}, interface {s}; direction: {s}. */\n", .{ manifest.package, manifest.world, manifest.interface, manifest.direction });
     const package_colon = std.mem.indexOfScalar(u8, manifest.package, ':').?;
     const namespace = manifest.package[0..package_colon];
     const package_name = manifest.package[package_colon + 1 ..];
