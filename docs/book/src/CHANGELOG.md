@@ -9,6 +9,11 @@
 
 
 
+## 2026-12-26 — Validation MIR du chemin compile-c
+
+- Le builder direct `compile-c` marque sa fonction racine, vide les lambdas liftées avant exposition et valide le MIR racine ainsi que chaque fonction liftée.
+- Le test de régression couvre une closure locale, le lambda-lifting et la validation structurelle de toutes les fonctions produites.
+
 ### 2026-12-26 — Intégrité des benchmarks
 
 - Le harness `bench/representation/measure.py` utilise désormais la médiane des répétitions et publie min/max.
