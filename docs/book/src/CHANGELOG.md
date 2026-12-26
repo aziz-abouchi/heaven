@@ -16,6 +16,13 @@
 - La documentation précise que ces mesures ne constituent pas encore une comparaison compilée Heaven/Zig.
 - Aucun résultat de performance n'est revendiqué par ce changement ; la CI valide le script, pas une campagne de mesures sur matériel dédié.
 
+## 2026-12-26 — Durée de vie EGraph et statut des équivalences
+
+- Les boucles CAS et Transform copient désormais les IDs de classe avant `addExpr` / `merge`, qui peuvent réallouer le buffer représentant.
+- Ajout de `EGraph.snapshotClassNodes` et d'un test qui force la croissance du buffer pendant une fusion.
+- Ajout du contrat `docs/spec/_egraph_invariants.md` et d'une illustration du snapshot.
+- Le chapitre 21 précise que la saturation est bornée et qu'une classe EGraph n'est pas, à elle seule, une preuve acceptée par le noyau Peano.
+
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
