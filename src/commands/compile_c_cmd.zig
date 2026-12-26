@@ -143,6 +143,8 @@ pub fn buildMirFunctionFromStore(
     root_id: expr.Id,
 ) !MirFunction {
     var mf = MirFunction.initWithStore(alloc, store);
+    // This builder is a root compilation entry point; lambda lifting relies on it.
+    mf.is_root = true;
     errdefer mf.deinit();
     try mf.precompileUserFns();
 
@@ -151,8 +153,18 @@ pub fn buildMirFunctionFromStore(
     defer locals.deinit();
 
     const result = try mf.compileExpr(store, root_id, &cur_block, locals);
+    // compileExpr may enqueue lifted closures; make them visible to validation/backends.
+    try mf.flushLifted();
     if (mf.blocks.items[cur_block].terminator == .fallthrough) {
         mf.blocks.items[cur_block].terminator = .{ .ret = result };
+    }
+
+    // This direct C compilation path bypasses mir_lower.compileRoot.
+    // Apply the same structural gate before exposing MIR to QBE/WAT.
+    try mir.mir_validate.validate(&mf);
+    var fn_it = mf.fn_defs.iterator();
+    while (fn_it.next()) |entry| {
+        try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
     }
     return mf;
 }
@@ -374,4 +386,28 @@ test "infix mixed precedence a + b * c ^ d and lowering" {
     const pow_node = heaven.store.get(mul_args[1]);
     try std.testing.expectEqual(expr.Tag.apply, pow_node.tag);
     try std.testing.expectEqualStrings("^", heaven.store.interner.resolve(heaven.store.get(pow_node.payload).payload));
+}
+
+
+test "direct C MIR builder validates root and lifted functions" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const lambda_body = try store.sym("x");
+    const lambda = try store.lambda(&.{"x"}, lambda_body);
+    const f_sym = try store.sym("f");
+    const two = try store.int(2);
+    const call = try store.apply(f_sym, &.{two});
+    const root = try store.bind("f", lambda, call);
+
+    var mf = try buildMirFunctionFromStore(allocator, &store, root);
+    defer mf.deinit();
+
+    try std.testing.expect(mf.fn_defs.count() > 0);
+    try mir.mir_validate.validate(&mf);
+    var fn_it = mf.fn_defs.iterator();
+    while (fn_it.next()) |entry| {
+        try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
+    }
 }
