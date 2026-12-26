@@ -212,19 +212,19 @@ pub const SimplifyEngine = struct {
 
                 if (left_val != .int or right_val != .int) return null;
 
-                var result: i64 = 0;
-                if (std.mem.eql(u8, op_name, "+")) {
-                    result = left_val.int + right_val.int;
-                } else if (std.mem.eql(u8, op_name, "*")) {
-                    result = left_val.int * right_val.int;
-                } else if (std.mem.eql(u8, op_name, "-")) {
-                    result = left_val.int - right_val.int;
-                } else if (std.mem.eql(u8, op_name, "/")) {
+                const result: i64 = if (std.mem.eql(u8, op_name, "+"))
+                    std.math.add(i64, left_val.int, right_val.int) catch return null
+                else if (std.mem.eql(u8, op_name, "*"))
+                    std.math.mul(i64, left_val.int, right_val.int) catch return null
+                else if (std.mem.eql(u8, op_name, "-"))
+                    std.math.sub(i64, left_val.int, right_val.int) catch return null
+                else if (std.mem.eql(u8, op_name, "/")) blk: {
                     if (right_val.int == 0) return null;
-                    result = @divTrunc(left_val.int, right_val.int);
+                    if (left_val.int == std.math.minInt(i64) and right_val.int == -1) return null;
+                    break :blk @divTrunc(left_val.int, right_val.int);
                 } else {
                     return null;
-                }
+                };
 
                 return self.store.lit(.{ .int = result }) catch null;
             },
@@ -389,4 +389,46 @@ test "SimplifyEngine recursive and one-pass snapshots survive Store growth" {
     const one_pass_result = try simplifier.simplifyOnePass(leaf, &buf, &step);
     try std.testing.expectEqual(expr.Tag.apply, store.get(one_pass_result).tag);
     try std.testing.expect(store.pool.capacity > one_pass_capacity);
+}
+
+
+test "evaluateLiteral rejects signed arithmetic overflow" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try engine_expr.Env.create(allocator);
+    defer env.unref();
+    var engine = engine_expr.Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+    var kb = transform_mod.KnowledgeBase.init(allocator);
+    defer kb.deinit(allocator);
+    var simplifier = SimplifyEngine{
+        .allocator = allocator,
+        .store = &store,
+        .engine = &engine,
+        .env = env,
+        .kb = &kb,
+    };
+
+    const add = try store.sym("+");
+    const mul = try store.sym("*");
+    const div = try store.sym("/");
+    const max = try store.int(std.math.maxInt(i64));
+    const min = try store.int(std.math.minInt(i64));
+    const minus_one = try store.int(-1);
+    const one = try store.int(1);
+
+    const add_overflow = try store.apply(add, &.{ max, one });
+    const mul_overflow = try store.apply(mul, &.{ min, minus_one });
+    const div_overflow = try store.apply(div, &.{ min, minus_one });
+
+    try std.testing.expect(simplifier.evaluateLiteral(add_overflow) == null);
+    try std.testing.expect(simplifier.evaluateLiteral(mul_overflow) == null);
+    try std.testing.expect(simplifier.evaluateLiteral(div_overflow) == null);
+
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const add_ok = try store.apply(add, &.{ two, three });
+    const result = simplifier.evaluateLiteral(add_ok) orelse return error.TestUnexpectedResult;
+    try std.testing.expect(store.lits.items[store.get(result).aux].eql(.{ .int = 5 }));
 }
