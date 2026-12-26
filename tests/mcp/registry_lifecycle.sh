@@ -66,6 +66,7 @@ failure_ids = {
 disabled_expand = add("tools/call", {"name": "heaven_expand", "arguments": {"expression": "x"}})
 disabled_egraph = add("tools/call", {"name": "egraph_query", "arguments": {"expr": "x"}})
 unknown = add("tools/call", {"name": "not_a_tool", "arguments": {}})
+malformed_params = add("tools/call", "not-an-object")
 
 payload = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in requests)
 proc = subprocess.run([binary, "mcp"], input=payload, capture_output=True, text=True, timeout=90, cwd=repo_root)
@@ -148,6 +149,8 @@ for name, request_id in failure_ids.items():
 for request_id in (disabled_expand, disabled_egraph, unknown):
     if by_id[request_id]["result"].get("isError") is not True:
         raise SystemExit(f"disabled/unknown tool was not rejected: {by_id[request_id]!r}")
+if not any(frame.get("error", {}).get("code") == -32602 for frame in frames):
+    raise SystemExit("malformed tools/call params must return JSON-RPC Invalid params")
 
 print("OK: 14 schemas, all valid calls, missing/type rejection, execution failures, lifecycle and JSON-RPC continuation")
 PY
