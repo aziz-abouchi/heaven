@@ -68,6 +68,13 @@ pub fn compileRoot(
         mf.allocator.free(scc_infos);
     }
 
+    // Reject incomplete CFGs before any MIR consumer sees them.
+    try mir.mir_validate.validate(&mf);
+    var fn_it = mf.fn_defs.iterator();
+    while (fn_it.next()) |entry_fn| {
+        try mir.mir_validate.validate(&entry_fn.value_ptr.fn_mir);
+    }
+
     return mf;
 }
 
