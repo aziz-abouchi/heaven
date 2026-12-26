@@ -14,6 +14,21 @@ const SwarmTestHeaven = struct {
     pub fn simplify(self: *SwarmTestHeaven, input: []const u8) ![]u8 {
         return self.allocator.dupe(u8, input);
     }
+
+    // Keep the fake aligned with every operation dispatched by tryResolve.
+    // These branches are not exercised by the ownership tests below, but Zig
+    // still type-checks the complete switch when the generic method is used.
+    pub fn solve(self: *SwarmTestHeaven, input: []const u8, _: []const u8) ![]u8 {
+        return self.allocator.dupe(u8, input);
+    }
+
+    pub fn derive(self: *SwarmTestHeaven, input: []const u8, _: []const u8) ![]u8 {
+        return self.allocator.dupe(u8, input);
+    }
+
+    pub fn integrate(self: *SwarmTestHeaven, input: []const u8, _: []const u8) ![]u8 {
+        return self.allocator.dupe(u8, input);
+    }
 };
 
 test "tryResolve releases allocated result and task log buffers" {
