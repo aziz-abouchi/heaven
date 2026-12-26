@@ -405,8 +405,20 @@ fn capabilityResourceMatches(granted: []const u8, requested: []const u8) bool {
     if (granted[granted.len - 1] == '*') {
         return std.mem.startsWith(u8, requested, granted[0 .. granted.len - 1]);
     }
-    return std.mem.eql(u8, granted, requested) or
-        std.mem.startsWith(u8, requested, granted);
+    if (std.mem.eql(u8, granted, requested)) return true;
+    // Legacy network scopes may authorize an address followed by :port.
+    // Do not treat arbitrary path/string prefixes as grants.
+    return requested.len > granted.len and
+        std.mem.startsWith(u8, requested, granted) and
+        requested[granted.len] == ':';
+}
+
+fn containsParentPathSegment(path: []const u8) bool {
+    var parts = std.mem.tokenizeAny(u8, path, "/\\");
+    while (parts.next()) |part| {
+        if (std.mem.eql(u8, part, "..")) return true;
+    }
+    return false;
 }
 
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
@@ -420,8 +432,14 @@ test "capability resource scopes support explicit prefix wildcard" {
     try std.testing.expect(capabilityResourceMatches("", "anything"));
     try std.testing.expect(capabilityResourceMatches("src/public/*", "src/public/index.html"));
     try std.testing.expect(!capabilityResourceMatches("src/public/*", "src/private/index.html"));
+    try std.testing.expect(!capabilityResourceMatches("src/public", "src/publicity/index.html"));
     try std.testing.expect(capabilityResourceMatches("8.8.8.8", "8.8.8.8:53"));
     try std.testing.expect(!capabilityResourceMatches("8.8.8.8", "1.1.1.1:53"));
+    try std.testing.expect(!containsParentPathSegment("src/vessel/public/../private/secret"));
+    try std.testing.expect(!containsParentPathSegment("src\\vessel\\public\\..\\private"));
+    try std.testing.expect(!containsParentPathSegment("src/vessel/public/index.html"));
+    try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
+    try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══
@@ -3826,6 +3844,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (lit_val != .str) return error.TypeError;
 
         const path_str = store.interner.resolve(lit_val.str);
+        if (std.mem.indexOfScalar(u8, path_str, 0) != null or containsParentPathSegment(path_str))
+            return error.CapabilityDenied;
         try checkCap(engine, @intCast(cap_lit.int), .fs_read, path_str);
         const content = platform.readFileAllocCwd(engine.allocator, path_str, 1024 * 1024) catch {
             const err_str = "ERROR: File not found or unreadable";
