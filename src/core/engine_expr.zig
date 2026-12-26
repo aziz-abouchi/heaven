@@ -381,6 +381,8 @@ fn parseCapKind(s: []const u8) ?CapKind {
         .{"net:sendto", CapKind.net_sendto},
         .{"net:recvfrom", CapKind.net_recvfrom},
         .{"net:socket_udp", CapKind.net_socket_udp},
+        .{"net:socket", CapKind.net_socket_tcp},
+        .{"net:socket_tcp", CapKind.net_socket_tcp},
         .{"net:connect", CapKind.net_connect},
         .{"net:listen", CapKind.net_listen},
         .{"net:accept", CapKind.net_accept},
@@ -3438,7 +3440,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     // HEAVEN:MAGIC_NET_CONNECT — client TCP
     if (std.mem.eql(u8, op, "@net_socket")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
-        if (args_snap.len != 0) return error.ArityMismatch;
+        if (args_snap.len != 1) return error.ArityMismatch;
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_socket_tcp, "");
         const fd = platform.net.socketTcp();
         return try store.lit(.{ .int = fd });
     }
@@ -3533,7 +3541,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_connect")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // cap
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         const ip_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const ip_node = store.get(ip_val);
@@ -3543,7 +3555,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const port_lit = store.lits.items[port_node.aux];
         if (ip_lit != .str or port_lit != .int) return error.TypeError;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
+        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
+        const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
+        defer engine.allocator.free(resource);
+        try checkCap(engine, @intCast(cap_lit.int), .net_connect, resource);
         const fd = platform.net.connectTcp(ip_str, port) catch return try store.lit(.{ .int = -1 });
         return try store.lit(.{ .int = fd });
     }
@@ -3551,14 +3567,22 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_listen")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         const port_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const port_node = store.get(port_val);
         if (port_node.tag != .lit) return error.TypeError;
         const port_lit = store.lits.items[port_node.aux];
         debugPrint("[@net_listen] port_lit={any} aux={d}\n", .{ port_lit, port_node.aux });
         if (port_lit != .int) return error.TypeError;
+        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
+        const resource = try std.fmt.allocPrint(engine.allocator, "{d}", .{port});
+        defer engine.allocator.free(resource);
+        try checkCap(engine, @intCast(cap_lit.int), .net_listen, resource);
         if (platform.getenv("HEAVEN_DEBUG_NET") != null) {
             debugPrint("[@net_listen] port={d}\n", .{port});
         }
