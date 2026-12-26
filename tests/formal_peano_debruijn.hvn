@@ -27,8 +27,8 @@ shift (PSucc value) cutoff delta = PSucc (shift value cutoff delta)
 shift (PEq lhs rhs) cutoff delta =
     PEq (shift lhs cutoff delta) (shift rhs cutoff delta)
 shift (PRefl value) cutoff delta = PRefl (shift value cutoff delta)
-shift (PType _) cutoff delta = (PType 0)
-shift (PRef _) cutoff delta = (PRef "")
+shift (PType level) cutoff delta = (PType level)
+shift (PRef name) cutoff delta = (PRef name)
 shift PZero cutoff delta = PZero
 
 -- Substitute replacement for target and remove the discharged binder.
@@ -49,8 +49,8 @@ subst (PEq lhs rhs) target replacement =
     PEq (subst lhs target replacement) (subst rhs target replacement)
 subst (PRefl value) target replacement =
     PRefl (subst value target replacement)
-subst (PType _) target replacement = (PType 0)
-subst (PRef _) target replacement = (PRef "")
+subst (PType level) target replacement = (PType level)
+subst (PRef name) target replacement = (PRef name)
 subst PZero target replacement = PZero
 
 test "shift increments a free variable at cutoff":
