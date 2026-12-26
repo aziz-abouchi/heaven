@@ -1,8 +1,8 @@
 # Backends — architecture cible et état réel
 
-> État au 2026-12-03 : QBE et WASM/MIR sont implémentés ; LLVM reste
-> prospectif. Ce document distingue les composants opérationnels,
-> les limitations connues et les objectifs architecturaux.
+> État documentaire révisé le 2026-12-26 : QBE et WASM/MIR sont implémentés ;
+> LLVM, JVM et BEAM restent prospectifs comme backends Heaven. Ce document
+> distingue les composants opérationnels, les limitations connues et les objectifs.
 
 ## 1. Vision
 
@@ -35,11 +35,28 @@ jamais de pipeline parallèle. On rebranche l'existant sur le hub.
 | WASM/WAT | portable, Web, distribué | **immédiate** |
 | QBE | natif rapide, rapport effort/gain (x86-64/ARM64/RISC-V) | native |
 | LLVM | optimisation avancée (PGO, vectorisation) | ultérieure |
+| JVM | bytecode, bibliothèques et services natifs JVM | prospectif, MIR-JVM requis |
+| BEAM | processus, OTP, supervision et distribution | prospectif, MIR-BEAM requis |
 | C (+TCC) | bootstrap, portabilité, FFI | conservé |
 | JS / LaTeX | transpilation, représentation | maintenus, hors Green/Fast |
 | x86/ARM Heaven natifs | recherche, optimisation ciblée | ultérieure |
 
-Zig reste runtime et infrastructure, pas un backend de production.
+Zig est le bootstrap et l'adaptateur hôte transitoire, pas une dépendance durable
+ni un backend de production. Toute capacité River actuellement portée par Zig
+doit avoir une trajectoire Heaven-native ou être justifiée comme primitive hôte.
+
+Les profils documentaires JVM/JDK 25 et BEAM/OTP 29 sont décrits dans
+`docs/spec/_jvm_beam_capability_research.md`. Ils sont sourcés mais ne sont
+ni des profils de build validés ni des backends exécutables. En particulier,
+les virtual threads JVM ciblent surtout les opérations bloquantes et ne
+garantissent pas la préemption CPU Heaven ; Structured Concurrency reste
+preview en JDK 25. BEAM fournit processus et OTP natifs, mais son receive
+sélectif n'est pas une mailbox FIFO stricte et son GC ne fournit pas QTT.
+
+La stratégie de sélection n'est pas de réimplémenter chaque runtime : appliquer
+**Target-Native First Compilation** ([contrat détaillé](spec/_target_native_compilation.md)).
+Analyser les capacités et leur version, vérifier la compatibilité sémantique,
+puis choisir Reuse, Adapt, Lower ou Implement capacité par capacité.
 
 ## 3. Stratégie Green/Fast
 
@@ -191,3 +208,18 @@ Validation :
 
 Cette extension ne couvre ni les définitions à arités mixtes ni toutes les
 formes de motifs et de gardes.
+
+
+## 8. Compilation multi-cible et réutilisation native
+
+Le Core/MIR générique actuel reste un point de départ commun, pas un IR universel déjà typé. Les représentations et ABI spécifiques sont introduites dans des couches MIR ciblées sans contaminer le Core. MIR-JVM et MIR-BEAM sont des objectifs architecturaux, pas des composants présents. Les capacités de la JVM (JIT, bibliothèques, concurrence, heap) et de BEAM (processus, scheduler, OTP, distribution) ne sont réutilisées qu'après vérification de leur contrat : par exemple, thread JVM ≠ acteur River, et réception sélective BEAM ≠ dequeue FIFO.
+
+Pour le statut des profils, des tests de compatibilité et des coûts, voir le contrat Target-Native First. Toute mesure doit comparer des sémantiques équivalentes et une baseline native de la cible.
+
+## Bidirectional contract
+
+Every backend and transpilation format must define both forward compilation and reverse reconstruction/import. A target emitter without a corresponding reverse path is incomplete as a bidirectional integration.
+
+The reverse path may be exact only when the target representation retains enough information. Otherwise it must classify the result as Normalized, Partial or Lossy, preserve unsupported constructs as explicit foreign/opaque nodes, and report missing information rather than inventing Heaven semantics. Source/target round trips, semantic differential tests, provenance, metadata versioning and loss diagnostics are mandatory. The normative contract and fidelity classes are specified in docs/spec/_target_native_compilation.md, section 11.
+
+This requirement does not promise byte-for-byte recovery of arbitrary machine code or stripped bytecode. It requires an honest, testable reverse transformation for every supported subset and a precise account of what cannot be recovered.
