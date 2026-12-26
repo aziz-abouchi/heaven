@@ -3927,11 +3927,15 @@ fn evalBinary(store: *Store, a: Id, b: Id, op: BinOp) EvalError!Id {
 /// enfant courant et résultat en attente) survit entre les appels. Cette
 /// machine n'appelle jamais evaluate(): une expression hors sous-ensemble
 /// est signalée comme unsupported, sans fallback récursif ni effet caché.
-const R1StepState = enum { running, completed, unsupported, failed };
+fn checkedR1TupleStorageLen(count: usize) ?usize {
+    return std.math.mul(usize, count, 2) catch null;
+}
+
+const R1StepState = enum { running, completed, unsupported, failed, suspended };
 
 const R1StepFrame = struct {
-    kind: enum { binary, comparison, conditional, sequence },
-    phase: enum { arguments, condition, branch, sequence } = .arguments,
+    kind: enum { binary, comparison, conditional, sequence, binding, tuple },
+    phase: enum { arguments, condition, branch, sequence, binding_value, binding_body } = .arguments,
     op: BinOp = .add,
     cmp_op: CmpOp = .eq,
     // Binary frames use args[0..2]; conditional frames use
@@ -3942,11 +3946,24 @@ const R1StepFrame = struct {
     /// Owned children for n-ary seq/block; independent of Store.pool growth.
     sequence_args: ?[]Id = null,
     sequence_index: usize = 0,
+    /// A bind frame owns its child environment until it is popped.
+    binding_symbol: Sym = 0,
+    binding_has_body: bool = false,
+    parent_env: ?*Env = null,
+    child_env: ?*Env = null,
+    /// One owned allocation: child IDs followed by evaluated values.
+    tuple_args: ?[]Id = null,
+    tuple_values: ?[]Id = null,
+    tuple_storage: ?[]Id = null,
+    tuple_index: usize = 0,
 };
 
 const R1StepMachine = struct {
     allocator: std.mem.Allocator,
     store: *Store,
+    /// Borrowed for the machine lifetime; retained through root_env.
+    current_env: ?*Env = null,
+    root_env: ?*Env = null,
     frames: std.ArrayListUnmanaged(R1StepFrame) = .{},
     current: Id,
     result: ?Id = null,
@@ -3960,17 +3977,38 @@ const R1StepMachine = struct {
         return .{ .allocator = allocator, .store = store, .current = root };
     }
 
+    fn initWithEnv(allocator: std.mem.Allocator, store: *Store, root: Id, env: *Env) R1StepMachine {
+        env.ref();
+        return .{
+            .allocator = allocator,
+            .store = store,
+            .current_env = env,
+            .root_env = env,
+            .current = root,
+        };
+    }
+
     fn deinit(self: *R1StepMachine) void {
         for (self.frames.items) |frame| {
             if (frame.sequence_args) |items| self.allocator.free(items);
+            if (frame.child_env) |child| child.unref();
+            if (frame.tuple_storage) |items| self.allocator.free(items);
         }
         self.frames.deinit(self.allocator);
+        if (self.root_env) |root| root.unref();
         self.* = undefined;
     }
 
     fn popFrame(self: *R1StepMachine) void {
         const frame = self.frames.pop().?;
         if (frame.sequence_args) |items| self.allocator.free(items);
+        if (frame.tuple_storage) |items| self.allocator.free(items);
+        if (frame.kind == .binding) {
+            if (frame.child_env) |child| {
+                self.current_env = frame.parent_env;
+                child.unref();
+            }
+        }
     }
 
     /// Effectue au plus une transition de contrôle. L'appelant peut suspendre
@@ -4000,6 +4038,69 @@ const R1StepMachine = struct {
                 return self.state;
             }
 
+            if (frame.kind == .tuple) {
+                const tuple_args = frame.tuple_args orelse unreachable;
+                const tuple_values = frame.tuple_values orelse unreachable;
+                tuple_values[frame.tuple_index] = completed_value;
+                frame.tuple_index += 1;
+                if (frame.tuple_index < tuple_args.len) {
+                    self.current = tuple_args[frame.tuple_index];
+                    self.result = null;
+                    return self.state;
+                }
+                const tuple_sym = self.store.sym("tuple") catch {
+                    self.failure = error.OutOfMemory;
+                    self.state = .failed;
+                    return self.state;
+                };
+                const tuple_value = self.store.apply(tuple_sym, tuple_values) catch {
+                    self.failure = error.OutOfMemory;
+                    self.state = .failed;
+                    return self.state;
+                };
+                self.popFrame();
+                self.result = tuple_value;
+                return self.state;
+            }
+
+            if (frame.kind == .binding) {
+                switch (frame.phase) {
+                    .binding_value => {
+                        if (!frame.binding_has_body) {
+                            self.popFrame();
+                            return self.state;
+                        }
+                        const parent_env = self.current_env orelse {
+                            self.state = .unsupported;
+                            return self.state;
+                        };
+                        const child_env = parent_env.clone(self.allocator) catch {
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        child_env.put(frame.binding_symbol, completed_value) catch {
+                            child_env.unref();
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        frame.parent_env = parent_env;
+                        frame.child_env = child_env;
+                        frame.phase = .binding_body;
+                        self.current_env = child_env;
+                        self.current = frame.args[1];
+                        self.result = null;
+                        return self.state;
+                    },
+                    .binding_body => {
+                        self.popFrame();
+                        return self.state;
+                    },
+                    else => unreachable,
+                }
+            }
+
             if (frame.kind == .conditional) {
                 switch (frame.phase) {
                     .condition => {
@@ -4021,7 +4122,7 @@ const R1StepMachine = struct {
                         self.popFrame();
                         return self.state;
                     },
-                    .arguments, .sequence => unreachable,
+                    .arguments, .sequence, .binding_value, .binding_body => unreachable,
                 }
             }
 
@@ -4048,7 +4149,7 @@ const R1StepMachine = struct {
                         frame.values[1],
                         frame.cmp_op,
                     ),
-                    .conditional, .sequence => unreachable,
+                    .conditional, .sequence, .binding, .tuple => unreachable,
                 };
                 break :blk evaluated catch |err| {
                     self.failure = err;
@@ -4068,6 +4169,39 @@ const R1StepMachine = struct {
                 self.result = self.current;
                 return self.state;
             },
+            .sym => {
+                const env = self.current_env orelse {
+                    self.state = .unsupported;
+                    return self.state;
+                };
+                const bound = env.get(node.payload) orelse {
+                    self.state = .unsupported;
+                    return self.state;
+                };
+                self.leaf_evaluations += 1;
+                self.result = bound;
+                return self.state;
+            },
+            .bind => {
+                const children = self.store.spanSliceConst(node.span_a);
+                if (children.len != 1 and children.len != 2) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+                if (children.len == 2 and self.current_env == null) {
+                    self.state = .unsupported;
+                    return self.state;
+                }
+                try self.frames.append(self.allocator, .{
+                    .kind = .binding,
+                    .phase = .binding_value,
+                    .binding_symbol = node.payload,
+                    .binding_has_body = children.len >= 2,
+                    .args = .{ children[0], if (children.len >= 2) children[1] else undefined, undefined },
+                });
+                self.current = children[0];
+                return self.state;
+            },
             .apply => {
                 const children = self.store.spanSliceConst(node.span_a);
                 const op_node = self.store.get(node.payload);
@@ -4076,6 +4210,68 @@ const R1StepMachine = struct {
                     return self.state;
                 }
                 const name = self.store.interner.resolve(op_node.payload);
+
+                if (std.mem.eql(u8, name, "tuple")) {
+                    if (children.len == 0) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    const tuple_source = children[1..];
+                    if (tuple_source.len == 0) {
+                        const tuple_sym = self.store.sym("tuple") catch {
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        self.result = self.store.apply(tuple_sym, &.{}) catch {
+                            self.failure = error.OutOfMemory;
+                            self.state = .failed;
+                            return self.state;
+                        };
+                        return self.state;
+                    }
+                    // A single owned allocation keeps source IDs stable across
+                    // Store.pool growth and reserves the result slots alongside them.
+                    const storage_len = checkedR1TupleStorageLen(tuple_source.len) orelse {
+                        self.failure = error.OutOfMemory;
+                        self.state = .failed;
+                        return self.state;
+                    };
+                    const storage = try self.allocator.alloc(Id, storage_len);
+                    errdefer self.allocator.free(storage);
+                    const tuple_args = storage[0..tuple_source.len];
+                    const tuple_values = storage[tuple_source.len..];
+                    @memcpy(tuple_args, tuple_source);
+                    try self.frames.append(self.allocator, .{
+                        .kind = .tuple,
+                        .tuple_args = tuple_args,
+                        .tuple_values = tuple_values,
+                        .tuple_storage = storage,
+                    });
+                    self.current = tuple_args[0];
+                    return self.state;
+                }
+
+                if (std.mem.eql(u8, name, "let")) {
+                    if (children.len != 4) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    const binder = self.store.get(children[1]);
+                    if (binder.tag != .sym or self.current_env == null) {
+                        self.state = .unsupported;
+                        return self.state;
+                    }
+                    try self.frames.append(self.allocator, .{
+                        .kind = .binding,
+                        .phase = .binding_value,
+                        .binding_symbol = binder.payload,
+                        .binding_has_body = true,
+                        .args = .{ children[2], children[3], undefined },
+                    });
+                    self.current = children[2];
+                    return self.state;
+                }
 
                 if (std.mem.eql(u8, name, "seq") or std.mem.eql(u8, name, "block")) {
                     // The evaluator's seq/block forms are n-ary and strictly
@@ -4176,6 +4372,167 @@ const R1StepMachine = struct {
         return self.failure;
     }
 };
+
+/// One-shot owner for a suspended R1 machine. The Store remains borrowed and
+/// must outlive this handle; frames, root Env and all frame-owned allocations
+/// move without cloning. This is deliberately separate from symbolic
+/// continuation.Frame until both representations share an executable contract.
+const R1Continuation = struct {
+    allocator: std.mem.Allocator,
+    store: *Store,
+    current_env: ?*Env,
+    root_env: ?*Env,
+    frames: std.ArrayListUnmanaged(R1StepFrame),
+    current: Id,
+    result: ?Id,
+    failure: ?EvalError,
+    leaf_evaluations: usize,
+    consumed: bool = false,
+
+    fn capture(machine: *R1StepMachine) error{InvalidContinuation}!R1Continuation {
+        if (machine.state != .running) return error.InvalidContinuation;
+        var captured = R1Continuation{
+            .allocator = machine.allocator,
+            .store = machine.store,
+            .current_env = machine.current_env,
+            .root_env = machine.root_env,
+            .frames = machine.frames,
+            .current = machine.current,
+            .result = machine.result,
+            .failure = machine.failure,
+            .leaf_evaluations = machine.leaf_evaluations,
+        };
+        // Transfer, do not duplicate. The source machine becomes inert and
+        // its deinit cannot release resources now owned by the continuation.
+        machine.frames = .{};
+        machine.current_env = null;
+        machine.root_env = null;
+        machine.state = .suspended;
+        captured.consumed = false;
+        return captured;
+    }
+
+    fn resumeOwned(self: *R1Continuation) error{InvalidContinuation}!R1StepMachine {
+        if (self.consumed) return error.InvalidContinuation;
+        self.consumed = true;
+        const machine = R1StepMachine{
+            .allocator = self.allocator,
+            .store = self.store,
+            .current_env = self.current_env,
+            .root_env = self.root_env,
+            .frames = self.frames,
+            .current = self.current,
+            .result = self.result,
+            .state = .running,
+            .failure = self.failure,
+            .leaf_evaluations = self.leaf_evaluations,
+        };
+        self.current_env = null;
+        self.root_env = null;
+        self.frames = .{};
+        return machine;
+    }
+
+    fn deinit(self: *R1Continuation) void {
+        if (!self.consumed) {
+            var abandoned = R1StepMachine{
+                .allocator = self.allocator,
+                .store = self.store,
+                .current_env = self.current_env,
+                .root_env = self.root_env,
+                .frames = self.frames,
+                .current = self.current,
+                .result = self.result,
+                .state = .suspended,
+                .failure = self.failure,
+                .leaf_evaluations = self.leaf_evaluations,
+            };
+            abandoned.deinit();
+        }
+        self.consumed = true;
+        self.current_env = null;
+        self.root_env = null;
+        self.frames = .{};
+    }
+};
+
+test "R1 continuation transfers frames and resumes one-shot without replay" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const plus = try store.sym("+");
+    const inner_args = [_]Id{ two, three };
+    const inner = try store.apply(plus, &inner_args);
+    const outer_args = [_]Id{ one, inner };
+    const root = try store.apply(plus, &outer_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    const owned_frames = machine.frames.items.ptr;
+
+    var saved_continuation = try R1Continuation.capture(&machine);
+    defer saved_continuation.deinit();
+    try std.testing.expectEqual(R1StepState.suspended, machine.state);
+    try std.testing.expectEqual(@as(usize, 0), machine.frames.items.len);
+    try std.testing.expect(saved_continuation.frames.items.ptr == owned_frames);
+
+    var resumed = try saved_continuation.resumeOwned();
+    defer resumed.deinit();
+    try std.testing.expectError(error.InvalidContinuation, saved_continuation.resumeOwned());
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try resumed.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 3), resumed.leaf_evaluations);
+    const result_node = store.get(resumed.value().?);
+    try std.testing.expectEqual(@as(i64, 6), store.lits.items[result_node.aux].int);
+}
+
+test "R1 continuation drop releases suspended tuple storage" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const tuple_sym = try store.sym("tuple");
+    const tuple_args = [_]Id{ one, two, three };
+    const root = try store.apply(tuple_sym, &tuple_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 16) : (fuel += 1) {
+        state = try machine.step();
+        if (machine.frames.items.len == 1 and
+            machine.frames.items[0].kind == .tuple and
+            machine.frames.items[0].tuple_index == 1 and
+            machine.result == null)
+        {
+            break;
+        }
+    }
+    try std.testing.expectEqual(@as(usize, 1), machine.frames.items.len);
+    try std.testing.expect(machine.frames.items[0].tuple_storage != null);
+
+    var saved_continuation = try R1Continuation.capture(&machine);
+    defer saved_continuation.deinit();
+    try std.testing.expectEqual(@as(usize, 1), saved_continuation.frames.items.len);
+    // Scope exit drops the unresumed continuation. std.testing.allocator
+    // verifies that tuple storage and frame buffers are released exactly once.
+}
 
 test "arithmetic step machine pauses and resumes nested applications" {
     const allocator = std.testing.allocator;
@@ -4430,6 +4787,205 @@ test "R1 sequence frame preserves first result boundary and resumes second expre
     const result_node = store.get(machine.value().?);
     try std.testing.expectEqual(.lit, result_node.tag);
     try std.testing.expectEqual(@as(i64, 4), store.lits.items[result_node.aux].int);
+}
+
+test "R1 tuple storage length rejects usize overflow" {
+    try std.testing.expectEqual(@as(?usize, 6), checkedR1TupleStorageLen(3));
+    try std.testing.expectEqual(@as(?usize, null), checkedR1TupleStorageLen(std.math.maxInt(usize)));
+    try std.testing.expectEqual(@as(?usize, null), checkedR1TupleStorageLen(std.math.maxInt(usize) / 2 + 1));
+}
+
+test "R1 tuple frame resumes n-ary element evaluation without replay" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const four = try store.int(4);
+    const plus = try store.sym("+");
+    const tuple_sym = try store.sym("tuple");
+    const first_args = [_]Id{ one, two };
+    const first = try store.apply(plus, &first_args);
+    const tuple_args = [_]Id{ first, three, four };
+    const root = try store.apply(tuple_sym, &tuple_args);
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    var paused = false;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+        if (machine.frames.items.len == 1 and
+            machine.frames.items[0].kind == .tuple and
+            machine.frames.items[0].tuple_index == 1 and
+            machine.result == null)
+        {
+            paused = true;
+            break;
+        }
+    }
+    try std.testing.expect(paused);
+    try std.testing.expectEqual(@as(usize, 2), machine.leaf_evaluations);
+
+    fuel = 0;
+    while (state == .running and fuel < 32) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 4), machine.leaf_evaluations);
+    const tuple_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.apply, tuple_node.tag);
+    const tuple_head = store.get(tuple_node.payload);
+    try std.testing.expectEqualStrings("tuple", store.interner.resolve(tuple_head.payload));
+    const values = store.spanSliceConst(tuple_node.span_a);
+    try std.testing.expectEqual(@as(usize, 4), values.len);
+    const first_value = store.get(values[1]);
+    try std.testing.expectEqual(@as(i64, 3), store.lits.items[first_value.aux].int);
+    try std.testing.expectEqual(@as(i64, 3), store.lits.items[store.get(values[2]).aux].int);
+    try std.testing.expectEqual(@as(i64, 4), store.lits.items[store.get(values[3]).aux].int);
+}
+
+test "R1 binding frame rejects unsupported arity without ignoring children" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const binder = try store.interner.intern("x");
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const span = try store.pushSpan(&.{ one, two, three });
+    const root = try store.addNode(.{
+        .tag = .bind,
+        .payload = binder,
+        .aux = 0,
+        .span_a = span,
+        .span_b = Span.EMPTY,
+    });
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+
+    try std.testing.expectEqual(R1StepState.unsupported, try machine.step());
+}
+
+test "R1 binding frame isolates lexical environments across suspension" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x = try store.sym("x");
+    const plus = try store.sym("+");
+    const seven = try store.int(7);
+    const nine = try store.int(9);
+    const one = try store.int(1);
+
+    // Inner scope shadows x=7 with x=9, then returns 10. The outer
+    // expression adds its own x=7 and must therefore produce 17.
+    const inner_sum_args = [_]Id{ x, one };
+    const inner_sum = try store.apply(plus, &inner_sum_args);
+    const inner_span = try store.pushSpan(&.{ nine, inner_sum });
+    const inner_bind = try store.addNode(.{
+        .tag = .bind,
+        .payload = x_sym,
+        .aux = 0,
+        .span_a = inner_span,
+        .span_b = Span.EMPTY,
+    });
+    const outer_sum_args = [_]Id{ x, inner_bind };
+    const outer_sum = try store.apply(plus, &outer_sum_args);
+    const outer_span = try store.pushSpan(&.{ seven, outer_sum });
+    const root = try store.addNode(.{
+        .tag = .bind,
+        .payload = x_sym,
+        .aux = 0,
+        .span_a = outer_span,
+        .span_b = Span.EMPTY,
+    });
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+    const original = try store.int(100);
+    try env.put(x_sym, original);
+
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+
+    // Suspend once the inner environment is installed. Both binding values
+    // have been evaluated exactly once; resumption must start in the body.
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    var reached_inner_body = false;
+    while (state == .running and fuel < 48) : (fuel += 1) {
+        state = try machine.step();
+        if (machine.frames.items.len >= 2) {
+            const top = machine.frames.items[machine.frames.items.len - 1];
+            if (top.kind == .binding and top.phase == .binding_body) {
+                reached_inner_body = true;
+                break;
+            }
+        }
+    }
+    try std.testing.expect(reached_inner_body);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+    try std.testing.expectEqual(@as(?Id, nine), machine.current_env.?.get(x_sym));
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+
+    fuel = 0;
+    while (state == .running and fuel < 64) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 5), machine.leaf_evaluations);
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 17), store.lits.items[result_node.aux].int);
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+    try std.testing.expect(machine.current_env.? == env);
+}
+
+test "R1 let magic uses an isolated lexical environment" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x = try store.sym("x");
+    const let_sym = try store.sym("let");
+    const plus = try store.sym("+");
+    const seven = try store.int(7);
+    const one = try store.int(1);
+    const body_args = [_]Id{ x, one };
+    const body = try store.apply(plus, &body_args);
+    const let_args = [_]Id{ x, seven, body };
+    const root = try store.apply(let_sym, &let_args);
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+    const original = try store.int(100);
+    try env.put(x_sym, original);
+
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 48) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    const result_node = store.get(machine.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 8), store.lits.items[result_node.aux].int);
+    // Unlike the historical mutating let handler, shadowing cannot delete
+    // or overwrite the caller's existing binding.
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+    try std.testing.expect(machine.current_env.? == env);
 }
 
 test "R1 block frame resumes n-ary children without replay" {
@@ -5280,3 +5836,32 @@ test "schedule budget rejects negative and overflowing values" {
     );
 }
 
+
+
+test "R1 binding without a body returns its value without an environment" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const value = try store.int(23);
+    const symbol = try store.interner.intern("unused");
+    const span = try store.pushSpan(&.{value});
+    const root = try store.addNode(.{
+        .tag = .bind,
+        .payload = symbol,
+        .aux = 0,
+        .span_a = span,
+        .span_b = Span.EMPTY,
+    });
+
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 16) : (fuel += 1) {
+        state = try machine.step();
+    }
+
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(value, machine.value().?);
+}
