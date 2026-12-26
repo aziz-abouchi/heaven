@@ -453,6 +453,10 @@ test "capability resource scopes support explicit prefix wildcard" {
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
     try std.testing.expect(parseCapKind("any") == null);
+    try std.testing.expectEqual(@as(?CapKind, .tls_connect), parseCapKind("tls:connect"));
+    try std.testing.expectEqual(@as(?CapKind, .tls_read), parseCapKind("tls:read"));
+    try std.testing.expectEqual(@as(?CapKind, .tls_write), parseCapKind("tls:write"));
+    try std.testing.expectEqual(@as(?CapKind, .tls_close), parseCapKind("tls:close"));
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══
