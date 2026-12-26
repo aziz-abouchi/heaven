@@ -1426,4 +1426,5 @@ sont déjà intégrées dans les chapitres :
 
 - Les substituteurs de patterns et de bêta-réduction E-graph snapshotent désormais les arguments d'une application avant de substituer récursivement son callee.
 - Deux tests réduisent la capacité du pool et forcent une réallocation pendant la substitution du callee, puis vérifient les arguments du parent et du sous-arbre.
+- Le substituteur E-graph exclut explicitement `span_a[0]` : `Store.apply` préfixe déjà le callee, qui ne doit pas être dupliqué dans les arguments.
 - L'audit S0 global reste ouvert.
