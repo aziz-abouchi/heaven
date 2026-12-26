@@ -45,7 +45,7 @@ Zig est le bootstrap et l'adaptateur hôte transitoire, pas une dépendance dura
 ni un backend de production. Toute capacité River actuellement portée par Zig
 doit avoir une trajectoire Heaven-native ou être justifiée comme primitive hôte.
 
-La stratégie de sélection n'est pas de réimplémenter chaque runtime : appliquer
+Les profils documentaires JVM/JDK 25 et BEAM/OTP 29 sont décrits dans\n`docs/spec/_jvm_beam_capability_research.md`. Ils sont sourcés mais ne sont\nni des profils de build validés ni des backends exécutables. En particulier,\nles virtual threads JVM ciblent surtout les opérations bloquantes et ne\ngarantissent pas la préemption CPU Heaven ; Structured Concurrency reste\npreview en JDK 25. BEAM fournit processus et OTP natifs, mais son receive\nsélectif n'est pas une mailbox FIFO stricte et son GC ne fournit pas QTT.\n\nLa stratégie de sélection n'est pas de réimplémenter chaque runtime : appliquer
 **Target-Native First Compilation** ([contrat détaillé](spec/_target_native_compilation.md)).
 Analyser les capacités et leur version, vérifier la compatibilité sémantique,
 puis choisir Reuse, Adapt, Lower ou Implement capacité par capacité.
