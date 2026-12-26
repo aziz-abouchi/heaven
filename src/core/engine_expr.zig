@@ -5945,6 +5945,57 @@ test "schedule budget rejects negative and overflowing values" {
 
 
 
+test "R1 continuation preserves lexical binding environment across transfer" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+
+    const value = try store.int(23);
+    const symbol = try store.interner.intern("answer");
+    const body = try store.sym("answer");
+    const span = try store.pushSpan(&.{ value, body });
+    const root = try store.addNode(.{
+        .tag = .bind,
+        .payload = symbol,
+        .aux = 0,
+        .span_a = span,
+        .span_b = Span.EMPTY,
+    });
+
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+
+    // Advance through bind setup, value evaluation, and environment creation.
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expect(machine.current_env != env);
+    try std.testing.expectEqual(@as(usize, 1), machine.frames.items.len);
+    try std.testing.expect(machine.frames.items[0].child_env != null);
+
+    var saved = try R1Continuation.capture(&machine);
+    defer saved.deinit();
+    try std.testing.expectEqual(R1StepState.suspended, machine.state);
+    try std.testing.expect(saved.current_env != null);
+    try std.testing.expect(saved.root_env != null);
+
+    var resumed = try saved.resumeOwned();
+    defer resumed.deinit();
+    try std.testing.expectError(error.InvalidContinuation, saved.resumeOwned());
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 16) : (fuel += 1) {
+        state = try resumed.step();
+    }
+
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(value, resumed.value().?);
+    try std.testing.expectEqual(@as(usize, 2), resumed.leaf_evaluations);
+}
+
 test "R1 binding without a body returns its value without an environment" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
