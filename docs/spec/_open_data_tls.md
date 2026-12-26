@@ -54,11 +54,13 @@ A eviter si `http_get` peut tester online (binaire natif, HTTP).
 SSL_new, SSL_set_fd, SSL_connect, SSL_read, SSL_write, SSL_shutdown).
 2 tests linkage passent (`TLS_client_method`, `SSL_CTX_new`).
 
-**4 magics** dans `engine_expr.zig` :
-- `@tls_connect fd host` -> handle (pointer TlsConn)
-- `@tls_write handle data` -> n bytes
-- `@tls_read handle` -> response string (max 64KB)
-- `@tls_close handle`
+**4 magics** dans `engine_expr.zig`, toutes protégées par une capability dédiée :
+- `@tls_connect cap fd host` -> handle (capability `tls:connect:host`, scope sur le nom d'hôte)
+- `@tls_write cap handle data` -> n bytes (`tls:write`)
+- `@tls_read cap handle` -> response string (`tls:read`)
+- `@tls_close cap handle` (`tls:close`)
+
+Les opérations read/write/close vérifient leur kind ; leurs scopes sont globaux dans ce V0. Le handle TLS n'est pas encore lié à l'autorité du fd TCP d'origine.
 
 **Linkage** : `build.zig` lie `libssl` + `libcrypto` (Nix/Guix store,
 pkg-config). `tls_mod.link_libc = true`.
