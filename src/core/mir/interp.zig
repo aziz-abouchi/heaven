@@ -1150,3 +1150,23 @@ test "MIR runtime state persists globals and guest memory across machines" {
     );
     try std.testing.expectEqual(used_after_write, state.data_stack.used());
 }
+
+
+test "MIR persistent state does not freeze Env fallback values" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+    const env = try expr_mod.Env.create(allocator);
+    defer env.unref();
+
+    const sym = try store.interner.intern("mutable_env_value");
+    try env.put(sym, try store.int(11));
+    var state = try RuntimeState.init(allocator, 256);
+    defer state.deinit();
+    var root = try testLoadRoot(allocator, &store, sym);
+    defer root.deinit();
+
+    try std.testing.expectEqual(@as(i64, 11), try runRoot(allocator, &root, .{ .env = env, .state = &state }));
+    try env.put(sym, try store.int(12));
+    try std.testing.expectEqual(@as(i64, 12), try runRoot(allocator, &root, .{ .env = env, .state = &state }));
+}
