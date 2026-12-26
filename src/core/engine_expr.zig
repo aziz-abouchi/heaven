@@ -5971,7 +5971,7 @@ test "R1 continuation preserves lexical binding environment across transfer" {
     try std.testing.expectEqual(R1StepState.running, try machine.step());
     try std.testing.expectEqual(R1StepState.running, try machine.step());
     try std.testing.expectEqual(R1StepState.running, try machine.step());
-    try std.testing.expect(machine.current_env != env);
+    try std.testing.expect(machine.current_env.? != env);
     try std.testing.expectEqual(@as(usize, 1), machine.frames.items.len);
     try std.testing.expect(machine.frames.items[0].child_env != null);
 
