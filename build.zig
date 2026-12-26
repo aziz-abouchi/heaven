@@ -1371,7 +1371,7 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "platform", .module = platform_mod },
                     .{ .name = "exiting", .module = exiting_mod },
                     .{ .name = "triple_store", .module = triple_store_mod },
-                .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },                    .{ .name = "turtle_parser", .module = turtle_parser_mod },
+                    .{ .name = "turtle_parser", .module = turtle_parser_mod },
                     .{ .name = "proof", .module = proof_mod },
                     .{ .name = "proof_status", .module = proof_status_mod },
                     .{ .name = "skill", .module = skill_mod },
@@ -2082,6 +2082,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
                 .{ .name = "rdf_bridge", .module = rdf_bridge_mod },
                 .{ .name = "triple_store", .module = triple_store_mod },
+                .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
             },
         }),
     });
