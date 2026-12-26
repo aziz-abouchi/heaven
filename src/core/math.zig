@@ -1632,17 +1632,40 @@ pub const Math = struct {
                 const fnode = self.store.get(node.payload);
                 if (fnode.tag != .sym) return expr_id;
                 const op = self.store.interner.resolve(fnode.payload);
-                const all = self.store.spanSliceConst(node.span_a);
-                if (all.len != 3) return expr_id;
-                const a_f = try self.foldConstants(all[1]);
-                const b_f = try self.foldConstants(all[2]);
+                // Recursive folding can append to Store.pool and invalidate borrowed spans.
+                const args = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(args);
+                if (args.len != 3) return expr_id;
+                const a_f = try self.foldConstants(args[1]);
+                const b_f = try self.foldConstants(args[2]);
                 if (self.getIntLit(a_f)) |a| {
                     if (self.getIntLit(b_f)) |b| {
-                        if (std.mem.eql(u8, op, "+")) return try self.store.int(a + b);
-                        if (std.mem.eql(u8, op, "-")) return try self.store.int(a - b);
-                        if (std.mem.eql(u8, op, "*")) return try self.store.int(a * b);
-                        if (std.mem.eql(u8, op, "/") and b != 0) return try self.store.int(@divTrunc(a, b));
-                        if (std.mem.eql(u8, op, "^") and b >= 0 and b < 16) return try self.store.int(std.math.pow(i64, a, b));
+                        if (std.mem.eql(u8, op, "+")) {
+                            const value = @addWithOverflow(a, b);
+                            if (value[1] == 0) return try self.store.int(value[0]);
+                        } else if (std.mem.eql(u8, op, "-")) {
+                            const value = @subWithOverflow(a, b);
+                            if (value[1] == 0) return try self.store.int(value[0]);
+                        } else if (std.mem.eql(u8, op, "*")) {
+                            const value = @mulWithOverflow(a, b);
+                            if (value[1] == 0) return try self.store.int(value[0]);
+                        } else if (std.mem.eql(u8, op, "/")) {
+                            if (b != 0 and !(a == std.math.minInt(i64) and b == -1))
+                                return try self.store.int(@divTrunc(a, b));
+                        } else if (std.mem.eql(u8, op, "^") and b >= 0 and b < 16) {
+                            var value: i64 = 1;
+                            var exponent: i64 = 0;
+                            var overflow = false;
+                            while (exponent < b) : (exponent += 1) {
+                                const product = @mulWithOverflow(value, a);
+                                if (product[1] != 0) {
+                                    overflow = true;
+                                    break;
+                                }
+                                value = product[0];
+                            }
+                            if (!overflow) return try self.store.int(value);
+                        }
                     }
                 }
                 const f = try self.store.sym(op);
@@ -1684,4 +1707,46 @@ test "deriveExpr snapshots arguments across forced pool growth" {
     try std.testing.expect(store.pool.capacity > capacity_before);
     try std.testing.expectEqual(expr.Tag.apply, store.get(derived_args[0]).tag);
     try std.testing.expectEqual(expr.Tag.apply, store.get(derived_args[count - 1]).tag);
+}
+
+
+test "foldConstants preserves signed overflow and division edge cases" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var math = Math{
+        .store = &store,
+        .engine = undefined,
+        .bridge = undefined,
+        .parser = undefined,
+        .allocator = allocator,
+    };
+
+    const plus = try store.sym("+");
+    const minus = try store.sym("-");
+    const mul = try store.sym("*");
+    const div = try store.sym("/");
+    const pow = try store.sym("^");
+    const max = try store.int(std.math.maxInt(i64));
+    const min = try store.int(std.math.minInt(i64));
+    const one = try store.int(1);
+    const minus_one = try store.int(-1);
+    const two = try store.int(2);
+
+    const add_overflow = try store.apply(plus, &.{ max, one });
+    const sub_overflow = try store.apply(minus, &.{ min, one });
+    const mul_overflow = try store.apply(mul, &.{ min, minus_one });
+    const div_overflow = try store.apply(div, &.{ min, minus_one });
+    const pow_overflow = try store.apply(pow, &.{ two, try store.int(15) });
+
+    try std.testing.expectEqual(add_overflow, try math.foldConstants(add_overflow));
+    try std.testing.expectEqual(sub_overflow, try math.foldConstants(sub_overflow));
+    try std.testing.expectEqual(mul_overflow, try math.foldConstants(mul_overflow));
+    try std.testing.expectEqual(div_overflow, try math.foldConstants(div_overflow));
+    try std.testing.expectEqual(pow_overflow, try math.foldConstants(pow_overflow));
+
+    const safe_add = try store.apply(plus, &.{ two, one });
+    const folded = try math.foldConstants(safe_add);
+    try std.testing.expectEqual(@as(?i64, 3), math.getIntLit(folded));
 }
