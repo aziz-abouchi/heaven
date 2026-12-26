@@ -242,4 +242,4 @@ Ce contrat décrit le MIR actuellement présent dans le dépôt. Il ne constitue
 
 Le MIR générique doit rester indépendant des détails de chaque cible. Les choix propres à une ABI, aux layouts, aux exceptions, à l'ordonnanceur, à la mémoire ou aux appels natifs appartiennent à des couches MIR-JVM, MIR-BEAM ou MIR-native dérivées du Core/MIR et d'un profil de capacités versionné. Ces couches sont prospectives : aucune n'est déclarée implémentée ici.
 
-Un lowering ciblé doit être justifié par l'une des stratégies Reuse, Adapt, Lower ou Implement, et satisfaire les tests de compatibilité sémantique. Il doit conserver les informations de source nécessaires aux diagnostics et aux vérifications différentielles. Voir `docs/spec/_target_native_compilation.md`.
+Un lowering ciblé doit être justifié par l'une des stratégies Reuse, Adapt, Lower ou Implement, et satisfaire les tests de compatibilité sémantique. Il doit conserver les informations de source nécessaires aux diagnostics et aux vérifications différentielles. Voir `spec/_target_native_compilation.md`.
