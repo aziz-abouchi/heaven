@@ -171,7 +171,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
 
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(allocator);
-    try appendFmt(allocator, &out, "/* Generated from WIT package {s}, world {s}, interface {s}; direction: {s}. */\\n", .{ manifest.package, manifest.world, manifest.interface, manifest.direction });
+    try appendFmt(allocator, &out, "/* Generated from WIT package {s}, world {s}, interface {s}; direction: {s}. */\n", .{ manifest.package, manifest.world, manifest.interface, manifest.direction });
     try append(allocator, &out,
         "#ifndef HEAVEN_INTEROP_GENERATED_H\n#define HEAVEN_INTEROP_GENERATED_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n",
     );
