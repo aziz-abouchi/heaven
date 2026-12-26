@@ -178,6 +178,7 @@ Cette primitive ne réveille pas encore automatiquement une tâche à l'arrivée
 `Scheduler.wakeActor(actor_id)` permet au coordinateur runtime de signaler qu'un message vient d'être ajouté avec succès à la mailbox de l'acteur. La transition `.blocked -> .ready` n'est autorisée que si un unique task est associé à cet acteur.
 
 Les cas acteur absent, tâche déjà runnable/non bloquée et association ambiguë sont rejetés sans mutation. L'unicité évite de lancer deux handlers simultanément pour un même acteur isolé. L'appel reste explicite côté coordinateur : `Mailbox.send` ne dépend pas directement du scheduler.
+
 ### 2.7 — Comptabilisation CPU par tâche (2026-12-26)
 
 Le scheduler expose désormais un compteur `Task.cpu_consumed_ns` et `Scheduler.chargeCpu(index, elapsed_ns)`. L'appelant fournit une durée CPU mesurée pour la tâche ; le scheduler l'accumule avec détection de débordement et indique `unbudgeted`, `within_budget` ou `exhausted`.
