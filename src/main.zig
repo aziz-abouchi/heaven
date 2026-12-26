@@ -340,6 +340,9 @@ pub fn main() !void {
             \\  repl                                       Interactive REPL
             \\
             \\Backends:
+            \\  interop validate <contract.json>               Validate a neutral ABI contract
+            \\  interop emit-wit <contract.json> -o <out.wit> Emit WIT from the contract
+            \\  interop emit-c <contract.json> -o <out.h>     Emit a native C ABI header
             \\  compile <file.hvn>                        Generate C code (output.c)
             \\  compile-qbe  <src.hvn> -o <bin>  [--target <name>]  Native via QBE
             \\  compile-wasm <src.hvn> -o <out.wat>                 WebAssembly
