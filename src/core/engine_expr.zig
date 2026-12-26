@@ -2674,12 +2674,19 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             if (env.get(op_sym)) |bound| {
                 const bound_node = store.get(bound);
                 if (bound_node.tag == .lambda) {
-                    const lam_span = bound_node.span_a.slice(store.pool.items);
-                    if (lam_span.len == 1) {
+                    // L'argument peut créer des nœuds et réallouer store.pool.
+                    // Copier le corps avant cette évaluation évite de réutiliser
+                    // une slice empruntée après mutation du Store.
+                    const lam_body = try store.snapshotArgs(
+                        engine.allocator,
+                        bound_node.span_a.slice(store.pool.items),
+                    );
+                    defer engine.allocator.free(lam_body);
+                    if (lam_body.len == 1) {
                         const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
                         try env.put(bound_node.payload, arg_val);
                         // (defer delete retiré : thunk)
-                        return evaluate(store, env, engine, lam_span[0], depth + 1);
+                        return evaluate(store, env, engine, lam_body[0], depth + 1);
                     }
                 }
                 // NOUVEAU : symbole lié à un autre symbole de fonction
@@ -2697,9 +2704,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     // ═══ MACROS ═══
     if (store.interner.lookup(op)) |op_sym| {
         if (engine.macros.get(op_sym)) |m| {
-            const params = m.params_span.slice(store.pool.items);
+            // expandMacro peut construire des nœuds et réallouer store.pool.
+            // Les paramètres doivent donc être copiés avant l'expansion.
+            const params = try store.snapshotArgs(
+                engine.allocator,
+                m.params_span.slice(store.pool.items),
+            );
+            defer engine.allocator.free(params);
             if (args_snap.len != params.len) {
-                platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\n", .{ params.len, args_snap.len });
+                platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\\n", .{ params.len, args_snap.len });
                 return error.ArityMismatch;
             }
             const expansion = try expandMacro(store, engine.allocator, m.body, params, args_snap);
