@@ -164,9 +164,10 @@ Exemple (testé dans `stdlib/http_body.hvn`) :
     test "read_index": (string_length (fs_read_public "index.html")) > 100
 
 Pour lire hors de `src/vessel/public/`, acquérir explicitement un scope
-correspondant au chemin relatif. Les chemins absolus et traversants sont
-refusés par la couche de validation ; ne pas utiliser ce mécanisme comme
-substitut à une politique de grants hôte.
+correspondant à la ressource demandée. Les segments `..` et les octets NUL
+sont refusés ; les chemins absolus ne doivent être utilisés qu'avec un scope
+qui les autorise explicitement. Ne pas utiliser ce mécanisme comme substitut
+à une politique de grants hôte.
 
 Note : `fs_write` n'a **pas** de variante `_public` (pas d'écriture
 publique par défaut, volontairement).
