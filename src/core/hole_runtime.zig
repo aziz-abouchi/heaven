@@ -36,9 +36,10 @@ pub const HoleRuntime = struct {
     }
 
     pub fn fresh(self: *HoleRuntime) !Id {
-        const id = try self.hole_state.fresh(self.store);
+        // Capture the active root before HoleState records the new hole's
+        // provenance in HoleInfo.seen_in.
         self.hole_state.last_root_expr = self.last_root_expr.*;
-        return id;
+        return self.hole_state.fresh(self.store);
     }
 
     pub fn refine(self: *HoleRuntime, hole_id: u32, expr_id: Id) !void {
@@ -156,3 +157,24 @@ pub const HoleRuntime = struct {
         }
         return buf.toOwnedSlice(self.allocator);
     }};
+
+
+test "fresh hole captures the current root expression" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+
+    const first_root = try store.lit(.{ .int = 1 });
+    var active_root: ?Id = first_root;
+    var runtime = HoleRuntime.init(&store, allocator, &holes, &active_root);
+
+    _ = try runtime.fresh();
+    try std.testing.expectEqual(@as(?Id, first_root), holes.holes.get(0).?.seen_in);
+
+    const second_root = try store.lit(.{ .int = 2 });
+    active_root = second_root;
+    _ = try runtime.fresh();
+    try std.testing.expectEqual(@as(?Id, second_root), holes.holes.get(1).?.seen_in);
+}
