@@ -420,6 +420,14 @@ fn containsParentPathSegment(path: []const u8) bool {
     return false;
 }
 
+fn timeoutSecondsToNs(seconds: i64) !u64 {
+    if (seconds < 0) return error.InvalidInput;
+    const value: u64 = @intCast(seconds);
+    const scale: u64 = 1_000_000_000;
+    if (value > std.math.maxInt(u64) / scale) return error.InvalidInput;
+    return value * scale;
+}
+
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
@@ -3565,23 +3573,25 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
     // HEAVEN:MAGIC_TIMEOUT
     if (std.mem.eql(u8, op, "@net_set_timeout")) {
+        if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_recvfrom, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_recvfrom, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const sec_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_node = store.get(fd_val);
         const sec_node = store.get(sec_val);
         if (fd_node.tag != .lit or sec_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
-        const secs: i64 = store.lits.items[sec_node.aux].int;
-        if (secs > 0) {
-            const ns: u64 = @intCast(secs * 1_000_000_000);
-            platform.net.setRecvTimeout(fd, ns);
-        }
+        const fd_lit = store.lits.items[fd_node.aux];
+        const sec_lit = store.lits.items[sec_node.aux];
+        if (fd_lit != .int or sec_lit != .int) return error.TypeError;
+        if (fd_lit.int < 0) return error.InvalidInput;
+        const ns = try timeoutSecondsToNs(sec_lit.int);
+        if (ns > 0) platform.net.setRecvTimeout(fd_lit.int, ns);
         return try store.unitLit();
     }
 
@@ -6210,4 +6220,12 @@ test "first-class lambda snapshots body across argument evaluation growth" {
         else => return error.TestUnexpectedResult,
     }
     try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+
+test "network timeout conversion rejects negative and overflowing seconds" {
+    try std.testing.expectEqual(@as(u64, 0), try timeoutSecondsToNs(0));
+    try std.testing.expectEqual(@as(u64, 1_000_000_000), try timeoutSecondsToNs(1));
+    try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(-1));
+    try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(std.math.maxInt(i64)));
 }
