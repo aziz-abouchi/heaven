@@ -11,9 +11,9 @@ Heaven doit pouvoir solliciter plusieurs moteurs spécialisés sans fusionner le
 ## Contrat d'un adaptateur
 
 Chaque adaptateur déclare :
-- un identifiant stable ;
+- un identifiant stable (128 octets maximum, copié et possédé par le registre) ;
 - une identité de moteur ;
-- les capacités qu'il sait fournir ;
+- les capacités qu'il sait fournir (copiées par le registre, 16 maximum) ;
 - un contexte opaque et une fonction d'exécution.
 
 Les adaptateurs ne peuvent publier des résultats qu'au moyen du `Collector`. Celui-ci :
