@@ -6469,6 +6469,7 @@ test "TLS operation capabilities gate connect read write and close on opaque TCP
     try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_write"), &.{ wrong_write, tls_handle, payload })));
     try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_close"), &.{ wrong_close, tls_handle })));
 
+    try std.testing.expectEqual(@as(usize, 1), engine.tls_connections.count());
     const removed_tls = engine.tls_connections.fetchRemove(12345) orelse return error.TestUnexpectedResult;
     allocator.free(removed_tls.value.resource);
     try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
