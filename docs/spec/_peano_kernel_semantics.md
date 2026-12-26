@@ -160,7 +160,13 @@ Ce fragment ne fournit pas : un CIC complet, Prop imprédicatif, Sigma, inductif
 
 Le pont src/core/kernel_bridge.zig est partiel. Il ne prouve pas encore que les théorèmes déclarés dans les fichiers .hvn sont exactement ceux dont verify vérifie les termes.
 
-## 7. Obligations de mécanisation
+## 7. Modèle exécutable Heaven
+
+Le fichier tests/formal_peano_debruijn.hvn contient une première représentation Heaven des constructeurs de termes Peano ainsi que des fonctions shift et subst. Huit tests vérifient des cas de base, notamment la préservation des variables liées et l'absence de capture lors d'une substitution sous binder.
+
+Ce modèle est volontairement qualifié d'exécutable et testé, pas de preuve formelle : il n'est pas encore vérifié par un kernel Heaven, et il ne certifie pas l'implémentation Zig. Les tests doivent rester différentiels avec les règles de src/kernel/peano.zig. Les cas non couverts ne sont pas réputés corrects.
+
+## 8. Obligations de mécanisation
 
 1. Formaliser la représentation, les contextes et les opérations De Bruijn.
 2. Formaliser les règles d'inférence et l'algorithme de conversion.
