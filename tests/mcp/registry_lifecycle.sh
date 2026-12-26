@@ -74,6 +74,8 @@ disabled_expand = add("tools/call", {"name": "heaven_expand", "arguments": {"exp
 disabled_egraph = add("tools/call", {"name": "egraph_query", "arguments": {"expr": "x"}})
 unknown = add("tools/call", {"name": "not_a_tool", "arguments": {}})
 malformed_params = add("tools/call", "not-an-object")
+malformed_string_id = "bad-params-string-id"
+requests.append({"jsonrpc": "2.0", "id": malformed_string_id, "method": "tools/call", "params": "not-an-object"})
 
 payload = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in requests)
 proc = subprocess.run([binary, "mcp"], input=payload, capture_output=True, text=True, timeout=90, cwd=repo_root)
@@ -167,6 +169,9 @@ if invalid_params_frame is None:
     raise SystemExit("malformed tools/call params must return JSON-RPC Invalid params")
 if invalid_params_frame.get("id") != malformed_params:
     raise SystemExit(f"Invalid params response must preserve request id: {invalid_params_frame!r}")
+invalid_string_id_frame = next((frame for frame in frames if frame.get("id") == malformed_string_id), None)
+if invalid_string_id_frame is None or invalid_string_id_frame.get("error", {}).get("code") != -32602:
+    raise SystemExit("string-id invalid params response must preserve its request id")
 
 print("OK: 14 schemas, all valid calls, missing/type rejection, execution failures, lifecycle and JSON-RPC continuation")
 PY
