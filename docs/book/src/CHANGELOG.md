@@ -1,5 +1,12 @@
 # Changelog du langage
 
+## 2026-12-26 — Correction de l'évaluation arithmétique de l'unification
+
+- Les littéraux entiers sont lus via `Node.aux` et `Store.lits`, conformément à la représentation du Core Store ; `Node.payload` n'est pas leur index.
+- Les réductions `add`, `mul` et `succ` sont couvertes par des régressions d'unification.
+- Les opérations entières vérifient les débordements signés et laissent l'expression non réduite en cas de dépassement.
+
+
 ## 2026-12-26 — Etat d'exécution MIR persistant
 
 - `Commands` alloue paresseusement un `RuntimeState` de 16 Mio au premier `run-mir` ; deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui le partagent (sans opération sur WASM mono-thread) (verrou sans opération sur WASM mono-thread).
