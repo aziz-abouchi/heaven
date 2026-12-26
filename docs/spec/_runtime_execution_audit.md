@@ -168,11 +168,6 @@ La distribution d'acteurs avec état exige donc au préalable :
 
 Ne pas confondre « envoyer une tâche sans état à un worker » avec « migrer un acteur et son état ».
 
-### 2.8 — Réveil explicite des tâches bloquées (2026-12-26)
-
-`Scheduler.wake(index)` fournit une transition contrôlée `.blocked -> .ready` après l'arrivée de l'événement attendu. Un index invalide ou un état autre que `.blocked` est rejeté sans mutation.
-
-Cette primitive ne réveille pas encore automatiquement une tâche à l'arrivée d'un message dans une mailbox. Elle ne transforme jamais `.preempted` en `.ready` : une tâche préemptée exige d'abord la restauration de sa continuation possédée. Le branchement mailbox/actor reste un lot distinct.
 ### 2.7 — Comptabilisation CPU par tâche (2026-12-26)
 
 Le scheduler expose désormais un compteur `Task.cpu_consumed_ns` et `Scheduler.chargeCpu(index, elapsed_ns)`. L'appelant fournit une durée CPU mesurée pour la tâche ; le scheduler l'accumule avec détection de débordement et indique `unbudgeted`, `within_budget` ou `exhausted`.
@@ -187,6 +182,18 @@ Ce mécanisme est strictement comptable :
 Il s'agit d'une primitive de mesure/attribution, pas d'un timer, d'un quota appliqué automatiquement, ni d'une préemption. Le raccordement au provider de temps CPU et au contrat de suspension reste à faire.
 
 Le profiler existant (`src/core/profiler.zig`) calcule `cpu_time_ns` à partir de `getResourceUsage()` du **processus entier** (`RUSAGE_SELF` sur Linux/Darwin), pas d'une tâche ni d'un thread isolé. Cette valeur ne doit donc pas être passée telle quelle à `chargeCpu` pour une tâche particulière lorsque plusieurs tâches ou workers partagent le processus : cela attribuerait plusieurs fois le même CPU. Un provider task-scoped devra utiliser une source réellement attribuable (par exemple une horloge CPU de thread lorsque le worker est dédié), ou annoncer `unavailable` ; la somme des durées murales ou un delta de processus ne constitue pas une mesure CPU par tâche.
+
+
+### 2.8 — Réveil explicite des tâches bloquées (2026-12-26)
+
+`Scheduler.wake(index)` fournit une transition contrôlée `.blocked -> .ready` après l'arrivée de l'événement attendu. Un index invalide ou un état autre que `.blocked` est rejeté sans mutation.
+
+Cette primitive ne réveille pas encore automatiquement une tâche à l'arrivée d'un message dans une mailbox. Elle ne transforme jamais `.preempted` en `.ready` : une tâche préemptée exige d'abord la restauration de sa continuation possédée. Le branchement mailbox/actor reste un lot distinct.
+### 2.9 — Pont mailbox → scheduler par identité d'acteur (2026-12-26)
+
+`Scheduler.wakeActor(actor_id)` permet au coordinateur runtime de signaler qu'un message vient d'être ajouté avec succès à la mailbox de l'acteur. La transition `.blocked -> .ready` n'est autorisée que si un unique task non terminal est associé à cet acteur ; les tâches `.finished` et `.cancelled` historiques sont ignorées.
+
+Les cas acteur absent, tâche déjà runnable/non bloquée et association ambiguë sont rejetés sans mutation. Les tâches terminales historiques sont ignorées ; l'unicité porte sur les tâches vivantes et évite de lancer deux handlers simultanément pour un même acteur isolé. `Actor.makeTask` reflète désormais le cycle de vie et la présence de messages (`blocked` sans travail, `ready` avec travail, états terminaux dédiés) ; `Actor.send` refuse les acteurs arrêtés ou en échec. L'appel de réveil reste explicite côté coordinateur : `Mailbox.send` ne dépend pas directement du scheduler.
 
 ## 3. Modèle cible unifié
 
