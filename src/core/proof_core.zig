@@ -325,9 +325,11 @@ pub const ProofCore = struct {
                 }
             },
             .apply => {
-                const new_func = try normalizeNatNames(store, allocator, node.payload);
+                // Normalize the function first only after owning the span:
+                // a curried function can itself be rebuilt in this Store.
                 const all_snap = try allocator.dupe(Id, node.span_a.slice(pool));
                 defer allocator.free(all_snap);
+                const new_func = try normalizeNatNames(store, allocator, node.payload);
                 const args_only: []const Id = if (all_snap.len > 0 and all_snap[0] == node.payload) all_snap[1..] else all_snap;
                 var new_args: std.ArrayListUnmanaged(Id) = .{};
                 defer new_args.deinit(allocator);
@@ -521,4 +523,24 @@ fn normalizeLoweredOps(input: []const u8, allocator: std.mem.Allocator) ![]const
         }
     }
     return out[0..out_len];
+}
+
+
+test "normalizeNatNames snapshots parent application before recursive function normalization" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const add = try store.sym("Add");
+    const x = try store.sym("x");
+    const zero = try store.int(0);
+    const partial = try store.apply(add, &.{x});
+    const root = try store.apply(partial, &.{zero});
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const normalized = try ProofCore.normalizeNatNames(&store, allocator, root);
+
+    try std.testing.expectEqual(expr.Tag.apply, store.get(normalized).tag);
+    try std.testing.expect(store.pool.capacity > capacity_before);
 }
