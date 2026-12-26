@@ -6179,6 +6179,14 @@ test "TCP operation capability kinds are enforced before resource use" {
         .kind = .net_read,
         .resource = try allocator.dupe(u8, ""),
     });
+    try engine.capabilities.put(allocator, 3, .{
+        .kind = .net_write,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try engine.capabilities.put(allocator, 4, .{
+        .kind = .net_close,
+        .resource = try allocator.dupe(u8, ""),
+    });
 
     try checkCap(&engine, 1, .net_accept, "");
     try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_read, ""));
@@ -6207,6 +6215,26 @@ test "TCP operation capability kinds are enforced before resource use" {
 
     const http_call = try store.apply(try store.sym("@net_http_respond"), &.{ fd, fd, payload });
     try std.testing.expectError(error.NotSupported, engine.eval(http_call));
+
+    const bad_fd_sym = try store.interner.intern("not-an-fd");
+    const bad_fd = try store.lit(.{ .str = bad_fd_sym });
+    const cap_accept = try store.int(1);
+    const cap_read = try store.int(2);
+    const cap_write = try store.int(3);
+    const cap_close = try store.int(4);
+    const bad_payload = try store.int(9);
+
+    const accept_bad_fd = try store.apply(try store.sym("@net_accept"), &.{ cap_accept, bad_fd });
+    try std.testing.expectError(error.TypeError, engine.eval(accept_bad_fd));
+
+    const read_bad_fd = try store.apply(try store.sym("@net_read"), &.{ cap_read, bad_fd });
+    try std.testing.expectError(error.TypeError, engine.eval(read_bad_fd));
+
+    const write_bad_payload = try store.apply(try store.sym("@net_write"), &.{ cap_write, fd, bad_payload });
+    try std.testing.expectError(error.TypeError, engine.eval(write_bad_payload));
+
+    const close_bad_fd = try store.apply(try store.sym("@net_close"), &.{ cap_close, bad_fd });
+    try std.testing.expectError(error.TypeError, engine.eval(close_bad_fd));
 }
 
 
