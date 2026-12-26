@@ -248,8 +248,9 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t heaven_heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t heaven_heaven_calculator_api_negate(int32_t value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t hvn_heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_heaven_calculator_api_negate(int32_t value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float value);") != null);
 }
 
 test "unsupported ABI types are rejected, never approximated" {
