@@ -615,7 +615,36 @@ Le rebuild est donc une étape distincte du hash-consing initial.
 
 ---
 
-## 15. DAG du Core et graphe d'équivalence
+## 15. Durée de vie des buffers EGraph
+
+Les tableaux `classes.items` et `EClass.nodes.items` sont des buffers
+dynamiques. Toute mutation susceptible de les faire croître invalide les
+pointeurs ou slices empruntés au buffer concerné.
+
+Règles obligatoires :
+
+1. Ne jamais conserver `EClass.nodes.items` pendant un appel à
+   `addExpr()` ou `merge()` : copier les IDs avec
+   `snapshotClassNodes()` avant le parcours.
+2. Ne jamais conserver un pointeur `*EClass` à travers `addExpr()`
+   ou toute mutation de `classes` ; réacquérir la classe par son ID
+   canonique après l'opération.
+3. Dans `rebuild()`, interrompre le parcours et recommencer après une
+   fusion qui peut changer les représentants ou leurs buffers.
+4. Les parcours d'extraction et de consultation peuvent emprunter
+   `nodes.items` tant que leurs callbacks ne mutent pas l'EGraph.
+5. Les tests de durée de vie doivent forcer une vraie croissance de capacité,
+   pas seulement vérifier la longueur du snapshot.
+
+Les parcours de saturation de `commands/cas.zig` et `transform.zig`
+utilisent des snapshots explicites. Le test
+`egraph class-node snapshot survives forced merge growth` force
+l'agrandissement du buffer représentant et vérifie que le snapshot initial
+reste valide. L'audit reste obligatoire pour tout nouveau parcours mutateur.
+
+---
+
+## 16. DAG du Core et graphe d'équivalence
 
 Le `Store` contient des expressions.
 
@@ -641,7 +670,7 @@ e-classes et le Union-Find plutôt que supposer que le graphe est un DAG.
 
 ---
 
-## 16. Invariants P0.1
+## 17. Invariants P0.1
 
 P0.1 est considéré terminé lorsque les invariants suivants sont
 respectés.
@@ -712,7 +741,7 @@ qu'elle n'a pas été reconstruite puis vérifiée par le kernel.
 
 ---
 
-## 17. Ce que P0.1 ne fait pas
+## 18. Ce que P0.1 ne fait pas
 
 P0.1 ne doit pas implémenter :
 
