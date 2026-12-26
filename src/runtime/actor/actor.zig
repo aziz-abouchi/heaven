@@ -2,7 +2,9 @@ const std = @import("std");
 
 const lifecycle = @import("lifecycle");
 const mailbox_mod = @import("mailbox");
-const Task = @import("scheduler_task").Task;
+const scheduler_task = @import("scheduler_task");
+const Task = scheduler_task.Task;
+const TaskState = scheduler_task.TaskState;
 
 pub const ActorId = mailbox_mod.ActorId;
 pub const ActorState = lifecycle.ActorState;
@@ -73,6 +75,7 @@ pub const Actor = struct {
         sender: ?ActorId,
         payload: []const u8,
     ) !mailbox_mod.MessageId {
+        if (self.lifecycle.isTerminal()) return error.ActorTerminated;
         return self.mailbox.send(sender, payload);
     }
 
@@ -92,7 +95,14 @@ pub const Actor = struct {
             .id = task_id,
             .actor_id = self.id,
             .priority = self.priority,
-            .state = .ready,
+            .state = switch (self.lifecycle.state) {
+                .created => .blocked,
+                .ready => if (self.hasWork()) .ready else .blocked,
+                .running => .running,
+                .blocked => if (self.hasWork()) .ready else .blocked,
+                .stopped => .finished,
+                .failed => .cancelled,
+            },
         };
     }
 };
@@ -134,6 +144,37 @@ test "actor — lifecycle and mailbox" {
     );
 }
 
+
+test "actor — task state reflects lifecycle and mailbox readiness" {
+    var actor = Actor.init(std.testing.allocator, 17);
+    defer actor.deinit();
+    try std.testing.expectEqual(TaskState.blocked, actor.makeTask(1).state);
+    try actor.start();
+    try std.testing.expectEqual(TaskState.blocked, actor.makeTask(1).state);
+    _ = try actor.send(null, "wake");
+    try std.testing.expectEqual(TaskState.ready, actor.makeTask(1).state);
+    try actor.run();
+    try std.testing.expectEqual(TaskState.running, actor.makeTask(1).state);
+    try actor.block();
+    try std.testing.expectEqual(TaskState.ready, actor.makeTask(1).state);
+    try actor.stop();
+    try std.testing.expectEqual(TaskState.finished, actor.makeTask(1).state);
+}
+
+test "actor — terminal lifecycle rejects messages without mailbox mutation" {
+    var actor = Actor.init(std.testing.allocator, 18);
+    defer actor.deinit();
+    try actor.start();
+    try actor.stop();
+    try std.testing.expectError(error.ActorTerminated, actor.send(null, "late"));
+    try std.testing.expectEqual(@as(usize, 0), actor.mailboxLen());
+    var failed = Actor.init(std.testing.allocator, 19);
+    defer failed.deinit();
+    try failed.start();
+    try failed.fail();
+    try std.testing.expectError(error.ActorTerminated, failed.send(null, "late"));
+    try std.testing.expectEqual(@as(usize, 0), failed.mailboxLen());
+}
 
 test "actor — mailbox limits are configurable and enforced" {
     var actor = Actor.initWithMailboxLimits(std.testing.allocator, 9, .{
