@@ -91,7 +91,9 @@
     const element = global.document.createElement(name);
     if (properties != null) {
       for (const [key, value] of Object.entries(properties)) {
-        if (key === "innerHTML" || key === "outerHTML" || key === "srcdoc") {
+        if (key === "__proto__" || key === "prototype" || key === "constructor" ||
+            key === "innerHTML" || key === "outerHTML" || key === "srcdoc" ||
+            key === "style" || /^on/i.test(key)) {
           throw new TypeError("[hab] unsafe HTML properties are forbidden");
         }
         element[key] = value;
