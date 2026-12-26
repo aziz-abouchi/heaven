@@ -133,7 +133,8 @@ pub fn simplifyRec(cmds: anytype, id: Id, depth: u32) !Id {
     if (node.tag == .apply) {
         const func_id = node.payload;
         // span_a = [func, arg0, arg1, ...] — applyArgs skip [0].
-        const old_args = cmds.store.applyArgs(node);
+        const old_args = try cmds.store.snapshotArgs(cmds.allocator, cmds.store.applyArgs(node));
+        defer cmds.allocator.free(old_args);
         if (old_args.len == 2) {
             const arg0 = old_args[0];
             const arg1 = old_args[1];
@@ -220,6 +221,7 @@ pub fn simplifyOnePass(cmds: anytype, id: Id, buf: *std.ArrayListUnmanaged(u8), 
         const args_span = node.span_a;
         const old_args = args_span.slice(cmds.store.pool.items);
         if (old_args.len == 2) {
+            // Copy both IDs before recursive calls can grow the Store pool.
             const arg0 = old_args[0];
             const arg1 = old_args[1];
             const new_l = try cmds.simplify_eng.simplifyOnePass(arg0, buf, step);
@@ -294,3 +296,81 @@ pub fn simplifyOnePass(cmds: anytype, id: Id, buf: *std.ArrayListUnmanaged(u8), 
     return current;
 }
 
+
+test "CAS recursive and one-pass simplification snapshot arguments across pool growth" {
+    const DummySimplifier = struct {
+        store: *Store,
+
+        fn simplifyOnePass(
+            self: *@This(),
+            id: Id,
+            buf: *std.ArrayListUnmanaged(u8),
+            step: *u32,
+        ) !Id {
+            _ = buf;
+            step.* += 1;
+            const marker = try self.store.sym("growth_marker");
+            return try self.store.apply(marker, &.{id});
+        }
+
+        fn isFullyNumeric(self: *@This(), id: Id) bool {
+            _ = self;
+            _ = id;
+            return false;
+        }
+    };
+    const DummyKnowledgeBase = struct {
+        rules: std.ArrayListUnmanaged(Id) = .{},
+    };
+
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try engine_expr.Env.create(allocator);
+    defer env.unref();
+    var engine = engine_expr.Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+    var simplifier = DummySimplifier{ .store = &store };
+    var kb = DummyKnowledgeBase{};
+    var cmds = .{
+        .store = &store,
+        .allocator = allocator,
+        .engine = &engine,
+        .env = env,
+        .kb = &kb,
+        .simplify_eng = &simplifier,
+    };
+
+    const func = try store.sym("f");
+    const one = try store.int(1);
+    var leaf = one;
+    var level: usize = 0;
+    while (level < 8) : (level += 1) {
+        const left = try store.apply(func, &.{ leaf, leaf });
+        const right = try store.apply(func, &.{ leaf, leaf });
+        leaf = try store.apply(func, &.{ left, right });
+    }
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const recursive_capacity = store.pool.capacity;
+    const recursive_result = try simplifyRec(&cmds, leaf, 0);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(recursive_result).tag);
+    try std.testing.expect(store.pool.capacity > recursive_capacity);
+
+    // Rebuild a fresh nested tree, then let the dummy recursive simplifier
+    // append into the same Store between reads of the two outer arguments.
+    leaf = one;
+    level = 0;
+    while (level < 8) : (level += 1) {
+        const partial = try store.apply(func, &.{leaf});
+        leaf = try store.apply(partial, &.{leaf});
+    }
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const one_pass_capacity = store.pool.capacity;
+    var buf = std.ArrayListUnmanaged(u8){};
+    defer buf.deinit(allocator);
+    var step: u32 = 0;
+    const one_pass_result = try simplifyOnePass(&cmds, leaf, &buf, &step);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(one_pass_result).tag);
+    try std.testing.expect(store.pool.capacity > one_pass_capacity);
+}

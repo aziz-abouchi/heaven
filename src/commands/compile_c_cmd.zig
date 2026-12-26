@@ -114,13 +114,16 @@ pub fn lowerHpToStore(
             return try store.sym(name);
         },
         .bind => {
-            const val_id = try lowerHpToStore(alloc, store, store.pool.items[n.span_a.start]);
-            const body_id = try lowerHpToStore(alloc, store, store.pool.items[n.span_a.start + 1]);
+            const bind_args = try store.snapshotArgs(alloc, store.spanSliceConst(n.span_a));
+            defer alloc.free(bind_args);
+            const val_id = try lowerHpToStore(alloc, store, bind_args[0]);
+            const body_id = try lowerHpToStore(alloc, store, bind_args[1]);
             return try store.bindSymWithBody(n.payload, val_id, body_id);
         },
         .apply => {
             const f_id = try lowerHpToStore(alloc, store, n.payload);
-            const source_args = store.applyArgs(n);
+            const source_args = try store.snapshotArgs(alloc, store.applyArgs(n));
+            defer alloc.free(source_args);
             const lowered_args = try alloc.alloc(expr.Id, source_args.len);
             defer alloc.free(lowered_args);
 

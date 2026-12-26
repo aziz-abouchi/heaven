@@ -876,6 +876,8 @@ pub const TypeChecker = struct {
                     return try self.inferPiSortOrNull(ctx, id);
                 }
                 if (std.mem.eql(u8, fname, "->")) {
+                    // inferSortOrNull is read-only over Store; its recursion
+                    // cannot relocate the borrowed argument span.
                     const args = self.store.applyArgs(node);
                     if (args.len != 2) return null;
                     const i = (try self.inferSortOrNull(ctx, args[0])) orelse return null;
@@ -900,6 +902,7 @@ pub const TypeChecker = struct {
         const fname = self.store.interner.resolve(fnode.payload);
         if (!std.mem.eql(u8, fname, "Pi")) return null;
 
+        // This path only inspects the Store: inferSortOrNull is read-only.
         const args = self.store.applyArgs(node);
         if (args.len != 2) return null;
 
@@ -942,6 +945,7 @@ pub const TypeChecker = struct {
                 );
             }
             if (std.mem.eql(u8, func_name, "->")) {
+                // Read both arguments before getUniverse mutates Store.
                 const args = self.store.applyArgs(apply_node);
                 if (args.len != 2) return TypeError.NotAFunction;
                 const i = (try self.inferSortOrNull(ctx, args[0])) orelse return TypeError.NotAFunction;

@@ -148,12 +148,14 @@ pub fn copyIdBetweenStores(src: *Store, dst: *Store, id: Id) !Id {
             defer args.deinit(dst.allocator);
             // CONVENTION span_a : [0] = func_id (déjà recopié dans payload).
             // Le helper skip [0] pour éviter la duplication.
-            const args_only = src.applyArgs(node);
+            const args_only = try src.snapshotArgs(src.allocator, src.applyArgs(node));
+            defer src.allocator.free(args_only);
             for (args_only) |arg| try args.append(dst.allocator, try copyIdBetweenStores(src, dst, arg));
             return dst.apply(func, args.items);
         },
         .bind => {
-            const children = node.span_a.slice(pool);
+            const children = try src.snapshotArgs(src.allocator, node.span_a.slice(pool));
+            defer src.allocator.free(children);
             if (children.len != 2) return error.InvalidExpr;
 
             const val = try copyIdBetweenStores(src, dst, children[0]);
@@ -170,4 +172,32 @@ pub fn copyIdBetweenStores(src: *Store, dst: *Store, id: Id) !Id {
         },
         else => return dst.sym("<unsupported>"),
     }
+}
+
+
+test "copyIdBetweenStores tolerates same-Store pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const count = 20_000;
+    const func = try store.sym("f");
+    const arg = try store.int(1);
+    const children = try allocator.alloc(Id, count);
+    defer allocator.free(children);
+
+    for (children) |*child| {
+        child.* = try store.apply(func, &.{arg});
+    }
+    const root = try store.apply(func, children);
+    const capacity_before = store.pool.capacity;
+
+    // This public helper normally copies between two Stores. Same-Store
+    // use deliberately makes the destination append into the source pool.
+    const copied = try copyIdBetweenStores(&store, &store, root);
+    const copied_args = store.applyArgs(store.get(copied));
+    try std.testing.expectEqual(@as(usize, count), copied_args.len);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(copied_args[0]).tag);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(copied_args[count - 1]).tag);
 }

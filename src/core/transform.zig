@@ -395,8 +395,9 @@ pub const Transform = struct {
     fn rewriteBottomUp(self: *Transform, id: Id) !Id {
         if (id >= self.store.len()) return id;
         const node = self.store.get(id);
-        const pool = self.store.pool.items;
-        const children = node.span_a.slice(pool);
+        // Recursive rewrites may append spans into this same Store.
+        const children = try self.store.snapshotArgs(self.allocator, node.span_a.slice(self.store.pool.items));
+        defer self.allocator.free(children);
 
         // 1. Réécrire les enfants d'abord (Bottom-Up)
         var new_children = std.ArrayListUnmanaged(Id){};
@@ -570,3 +571,35 @@ pub const Planner = struct {
         return plan;
     }
 };
+
+
+test "Transform.rewriteBottomUp snapshots children across forced Store growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var kb = KnowledgeBase.init(allocator);
+    defer kb.deinit(allocator);
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const rule = try store.relation("=>", &.{one}, &.{two});
+    try kb.rules.append(allocator, rule);
+    var transform_engine = Transform.init(allocator, &store, &kb);
+    defer transform_engine.tracer.deinit(allocator);
+
+    const func = try store.sym("f");
+    var leaf = one;
+    var level: usize = 0;
+    while (level < 8) : (level += 1) {
+        const left = try store.apply(func, &.{ leaf, leaf });
+        const right = try store.apply(func, &.{ leaf, leaf });
+        leaf = try store.apply(func, &.{ left, right });
+    }
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try transform_engine.rewriteBottomUp(leaf);
+
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result).tag);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+}
