@@ -1,6 +1,6 @@
 # Capabilities : état réel et dette restante (C5)
 
-**État vérifié** : 2026-12-25
+**État vérifié** : 2026-12-26
 
 ## Implémentation présente
 
@@ -8,47 +8,59 @@
   dans `Engine.capabilities` et met en cache le couple kind/ressource.
   Une acquisition identique dans le même Engine renvoie le même ID.
 - `checkCap(engine, id, kind, resource)` rejette les ID inconnus, les
-  types incompatibles et les ressources hors du préfixe autorisé.
-- Plusieurs magics réseau et fichiers vérifient ce handle avant l'effet.
-- Le chemin `@egraph_snapshot` n'est pas encore relié à `checkCap` :
-  il renvoie encore un JSON codé en dur et ne fait qu'évaluer son argument.
-  Le branchement au vrai snapshot et au contrôle `egraph_snapshot` reste
-  à livrer dans le chantier Workbench.
+  types incompatibles et les ressources hors du scope autorisé.
+- Les kinds sont désormais strictement typés : le kind universel `any`
+  n'est plus accepté par `parseCapKind` et ne peut plus être créé via
+  `cap_acquire`. Un handle ne peut autoriser qu'un seul kind.
+- Les chemins `@net_socket`, `@net_socket_udp`, `@net_connect`,
+  `@net_listen`, les opérations UDP vérifiées, `@fs_read` et
+  `@egraph_snapshot` appellent `checkCap` avant l'effet. Le snapshot
+  E-Graph valide son handle puis retourne `NotSupported` tant que le
+  snapshot réel n'est pas raccordé.
+- Les scopes de ressource exacts sont privilégiés ; le wildcard explicite
+  `*` autorise un préfixe. Le cas historique IP:port reste limité au
+  séparateur `:`.
 
 ## Limites de sécurité restantes
 
-Ce mécanisme est une vérification de handles typés, pas encore une
+Ce mécanisme est une vérification dynamique de handles, pas encore une
 frontière d'autorisation/sandbox :
 
-1. **Acquisition self-service** : tout programme Heaven peut appeler
+1. **Acquisition self-service** : tout programme Heaven peut encore appeler
    `cap_acquire` pour tout scope reconnu ; aucune politique de grants
-   externe n'autorise ou ne refuse l'acquisition.
-2. **Scope universel** : `cap_acquire "any"` crée un handle accepté par
-   tous les types dans `checkCap`. Il ne doit pas être exposé à du code
-   non fiable.
-3. **Pas de linéarité** : les handles ne sont pas consommés après usage.
-4. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
-5. **Couverture incomplète** : certaines APIs, dont `@net_socket`,
-   n'appellent pas encore `checkCap`. L'audit doit être exhaustif.
-6. **Ressources par préfixe** : le contrôle autorise volontairement un
-   préfixe de ressource (ex. IP couvrant IP:port) ; les frontières
-   d'autorité doivent être documentées par API.
+   fournie par l'hôte ne décide encore qui peut obtenir ces droits.
+2. **Pas de linéarité** : les handles ne sont pas consommés après usage.
+3. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
+4. **Couverture à auditer** : chaque primitive d'effet doit être reliée à
+   une capability, notamment les variantes TCP accept/read/write/close,
+   TLS, les syscalls bruts et les chemins d'accès indirects.
+5. **Liaison ressource/objet incomplète** : vérifier un kind et une
+   destination ne prouve pas encore que le fd utilisé a été créé sous
+   cette capability. Les handles de socket doivent être associés à leur
+   autorité d'origine.
+6. **Filesystem** : les segments `..` et les octets NUL sont refusés,
+   mais canonicalisation, symlinks et courses TOCTOU restent à traiter.
+7. **Ressources par préfixe** : chaque API doit définir explicitement si
+   son scope est exact, hiérarchique ou wildcard.
 
 ## Conséquence
 
-Un handle erroné ou d'un autre type est rejeté sur les chemins vérifiés,
-mais un programme peut s'auto-acquérir les droits connus. Ne pas présenter
-ce mécanisme comme un sandbox hostile ni comme une sécurité de processus.
-La vérification explicite reste utile pour typer les effets et préparer
-une politique d'autorisation réelle.
+La suppression du kind universel ferme une voie d'élévation triviale entre
+kinds. Elle ne ferme pas l'acquisition autonome des droits : un programme
+peut toujours demander séparément les kinds connus. Ne pas présenter le
+mécanisme actuel comme un sandbox hostile ni comme une sécurité de processus.
+La frontière de confiance doit être imposée par l'hôte et, pour du code
+non fiable, par l'OS ou un runtime réellement isolé.
 
 ## Suite nécessaire
 
-- Politique d'acquisition fournie par l'hôte/runtime, distincte du code
-  Heaven qui demande le handle.
-- Refuser le scope `any` hors tests privilégiés.
-- Linéarité QTT ou révocation explicite.
-- Couvrir toutes les magics réseau, fichiers et snapshots.
-- Tests négatifs par kind, ressource, révocation et expiration.
+- Politique de grants fournie par l'hôte, distincte du code Heaven qui
+  demande un handle ; les programmes importés commencent avec zéro droit.
+- Capacités transférables par dérivation restrictive, avec révocation et
+  durée de vie explicites.
+- Associer les handles de ressources (fd, TLS, fichiers) à leur capability
+  d'origine et vérifier cette association à chaque opération.
+- Auditer toutes les magics, FFI, syscalls et opérations indirectes.
+- Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 
 Voir D31 et C5 dans `DECISIONS.md`.
