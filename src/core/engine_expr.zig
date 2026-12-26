@@ -5055,6 +5055,95 @@ test "R1 binding frame isolates lexical environments across suspension" {
     try std.testing.expect(machine.current_env.? == env);
 }
 
+test "R1 continuation preserves nested lexical environments across transfer" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x = try store.sym("x");
+    const plus = try store.sym("+");
+    const seven = try store.int(7);
+    const nine = try store.int(9);
+    const one = try store.int(1);
+
+    const inner_sum_args = [_]Id{ x, one };
+    const inner_sum = try store.apply(plus, &inner_sum_args);
+    const inner_span = try store.pushSpan(&.{ nine, inner_sum });
+    const inner_bind = try store.addNode(.{
+        .tag = .bind,
+        .payload = x_sym,
+        .aux = 0,
+        .span_a = inner_span,
+        .span_b = Span.EMPTY,
+    });
+    const outer_sum_args = [_]Id{ x, inner_bind };
+    const outer_sum = try store.apply(plus, &outer_sum_args);
+    const outer_span = try store.pushSpan(&.{ seven, outer_sum });
+    const root = try store.addNode(.{
+        .tag = .bind,
+        .payload = x_sym,
+        .aux = 0,
+        .span_a = outer_span,
+        .span_b = Span.EMPTY,
+    });
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+    const original = try store.int(100);
+    try env.put(x_sym, original);
+
+    var machine = R1StepMachine.initWithEnv(allocator, &store, root, env);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    var reached_inner_body = false;
+    while (state == .running and fuel < 48) : (fuel += 1) {
+        state = try machine.step();
+        if (machine.frames.items.len >= 2) {
+            const top = machine.frames.items[machine.frames.items.len - 1];
+            if (top.kind == .binding and top.phase == .binding_body) {
+                reached_inner_body = true;
+                break;
+            }
+        }
+    }
+
+    try std.testing.expect(reached_inner_body);
+    try std.testing.expectEqual(@as(usize, 3), machine.leaf_evaluations);
+    const active_env = machine.current_env.?;
+    try std.testing.expect(active_env != env);
+    try std.testing.expectEqual(@as(?Id, nine), active_env.get(x_sym));
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+
+    var saved = try R1Continuation.capture(&machine);
+    defer saved.deinit();
+    try std.testing.expectEqual(R1StepState.suspended, machine.state);
+    try std.testing.expect(machine.current_env == null);
+    try std.testing.expect(saved.current_env.? == active_env);
+    try std.testing.expectEqual(@as(usize, 3), saved.frames.items.len);
+
+    var resumed = try saved.resumeOwned();
+    defer resumed.deinit();
+    try std.testing.expect(resumed.current_env.? == active_env);
+    try std.testing.expectError(error.InvalidContinuation, saved.resumeOwned());
+
+    state = .running;
+    fuel = 0;
+    while (state == .running and fuel < 64) : (fuel += 1) {
+        state = try resumed.step();
+    }
+
+    try std.testing.expectEqual(R1StepState.completed, state);
+    try std.testing.expectEqual(@as(usize, 5), resumed.leaf_evaluations);
+    const result_node = store.get(resumed.value().?);
+    try std.testing.expectEqual(.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 17), store.lits.items[result_node.aux].int);
+    try std.testing.expectEqual(@as(?Id, original), env.get(x_sym));
+    try std.testing.expect(resumed.current_env.? == env);
+}
+
 test "R1 let magic uses an isolated lexical environment" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
