@@ -46,8 +46,8 @@ pub const X509_V_OK: c_long = 0;
 pub const SSL_CTRL_SET_TLSEXT_HOSTNAME: c_int = 55;
 pub const TLSEXT_NAMETYPE_host_name: c_long = 0;
 
-pub fn setSni(ssl: *SSL, hostname: [*:0]const u8) void {
-    _ = SSL_ctrl(ssl, SSL_CTRL_SET_TLSEXT_HOSTNAME, TLSEXT_NAMETYPE_host_name, @constCast(@ptrCast(hostname)));
+pub fn setSni(ssl: *SSL, hostname: [*:0]const u8) bool {
+    return SSL_ctrl(ssl, SSL_CTRL_SET_TLSEXT_HOSTNAME, TLSEXT_NAMETYPE_host_name, @constCast(@ptrCast(hostname))) == 1;
 }
 
 // Test : TLS_client_method doit etre non-null. Linkage = OK.
@@ -99,7 +99,7 @@ pub fn connect(fd: i64, hostname: [*:0]const u8) TlsError!TlsConn {
 
     // Require a trusted certificate chain and an exact hostname match.
     _ = SSL_ctrl(ssl, SSL_CTRL_SET_VERIFY, SSL_VERIFY_PEER, null);
-    setSni(ssl, hostname);
+    if (!setSni(ssl, hostname)) return error.ConnectFailed;
     if (SSL_set1_host(ssl, hostname) != 1) return error.ConnectFailed;
 
     if (SSL_set_fd(ssl, @intCast(fd)) != 1) return error.ConnectFailed;
