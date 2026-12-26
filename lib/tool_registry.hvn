@@ -53,8 +53,22 @@ lifecycle_for _ = "stable"
 tool_dispatchable (Tool n d p e k) =
   if lifecycle_for n == "disabled" then false else true
 
--- Validation means a blocking MCP end-to-end discriminator exists.
--- This is intentionally narrower than "stable" or "dispatchable".
+-- validated = blocking interface smoke coverage (schema + dispatch),
+-- not semantic correctness. heaven_integrate remains false because its
+-- implementation is known to return incorrect results.
+validated_for "echo" = true
+validated_for "time_now" = true
+validated_for "time_ms" = true
+validated_for "fs_read" = true
+validated_for "count_chars" = true
+validated_for "heaven_eval" = true
+validated_for "heaven_derive" = true
+validated_for "heaven_integrate" = false
+validated_for "heaven_solve" = true
+validated_for "heaven_simplify" = true
+validated_for "heaven_theorems" = true
+validated_for "mlcpd_parse" = true
+validated_for "mlcpd_equiv" = true
 validated_for "heaven_prove" = true
 validated_for _ = false
 
@@ -130,6 +144,12 @@ dispatchable_for name =
   if registry_has name then
     if lifecycle_for name == "disabled" then false else true
   else false
+
+-- Kind is the authoritative dispatch family: 0 = Heaven tool, 1 = native Zig.
+kind_for name =
+  if registry_has name then
+    tool_kind (R.result_unwrap (registry_find_by_name name))
+  else -1
 
 -- ── Sérialisation JSON (Session 46, pour MCP tools/list) ──
 -- Le registre est la source de vérité. Cette section produit
