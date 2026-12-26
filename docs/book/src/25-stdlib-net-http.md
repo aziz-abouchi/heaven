@@ -69,6 +69,8 @@ Même sur les chemins où `checkCap` est appelé, l'acquisition reste
 self-service, le scope `any` existe et aucune politique de grants hôte
 n'est appliquée : ce mécanisme ne constitue pas un sandbox.
 
+![État réel de l'application des capabilities](images/25-capability-enforcement.svg)
+
 ## 3. Serveur HTTP
 
 Le serveur repose sur deux briques : `net_accept` (écoute, bloque
