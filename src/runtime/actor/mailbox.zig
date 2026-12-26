@@ -75,10 +75,27 @@ pub const Mailbox = struct {
         return self.queued_bytes;
     }
 
+    /// Copying convenience API. The mailbox owns its copy after success.
     pub fn send(
         self: *Mailbox,
         sender: ?ActorId,
         payload: []const u8,
+    ) !MessageId {
+        const owned = try self.allocator.dupe(u8, payload);
+        errdefer self.allocator.free(owned);
+        return self.sendOwned(sender, owned);
+    }
+
+    /// Transfer an already-owned payload into the mailbox without copying.
+    ///
+    /// The caller must allocate the buffer with an allocator compatible with
+    /// this mailbox's allocator. Ownership transfers only when this returns
+    /// successfully. On any error, the caller still owns the payload and must
+    /// release it.
+    pub fn sendOwned(
+        self: *Mailbox,
+        sender: ?ActorId,
+        payload: []u8,
     ) !MessageId {
         if (self.limits.max_messages) |limit| {
             if (self.len() >= limit) return MailboxError.Full;
@@ -95,13 +112,11 @@ pub const Mailbox = struct {
 
         const following_id = std.math.add(MessageId, self.next_id, 1) catch
             return MailboxError.IdExhausted;
-        const owned = try self.allocator.dupe(u8, payload);
-        errdefer self.allocator.free(owned);
 
         try self.messages.append(self.allocator, .{
             .id = self.next_id,
             .sender = sender,
-            .payload = owned,
+            .payload = payload,
         });
 
         const id = self.next_id;
@@ -290,4 +305,38 @@ test "mailbox — clear and deinit free only live suffix after partial drain" {
     mailbox.clear();
     try std.testing.expect(mailbox.isEmpty());
     try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
+}
+
+test "mailbox — sendOwned transfers the original buffer without copying" {
+    var mailbox = Mailbox.init(std.testing.allocator);
+    defer mailbox.deinit();
+
+    const owned = try std.testing.allocator.dupe(u8, "owned payload");
+    const original_ptr = owned.ptr;
+    const id = try mailbox.sendOwned(7, owned);
+
+    const queued = mailbox.peek().?;
+    try std.testing.expectEqual(original_ptr, queued.payload.ptr);
+    try std.testing.expectEqual(id, queued.id);
+
+    const received = try mailbox.receive();
+    try std.testing.expectEqual(original_ptr, received.payload.ptr);
+    try std.testing.expectEqualStrings("owned payload", received.payload);
+    std.testing.allocator.free(received.payload);
+}
+
+test "mailbox — sendOwned retains caller ownership when admission fails" {
+    var mailbox = Mailbox.initWithLimits(std.testing.allocator, .{
+        .max_messages = 0,
+    });
+    defer mailbox.deinit();
+
+    const owned = try std.testing.allocator.dupe(u8, "still mine");
+    const original_ptr = owned.ptr;
+    try std.testing.expectError(MailboxError.Full, mailbox.sendOwned(null, owned));
+
+    try std.testing.expectEqual(original_ptr, owned.ptr);
+    try std.testing.expect(mailbox.isEmpty());
+    try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
+    std.testing.allocator.free(owned);
 }
