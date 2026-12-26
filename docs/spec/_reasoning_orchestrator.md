@@ -1,0 +1,61 @@
+# Orchestrateur des moteurs de raisonnement
+
+**Statut :** première infrastructure exécutable d'orchestration synchrone ; aucun adaptateur externe de production n'est encore fourni.
+
+## Objectif
+
+Heaven doit pouvoir solliciter plusieurs moteurs spécialisés sans fusionner leurs sémantiques : moteur ontologique, miniKanren, Prolog, solveurs SMT, index Mathlib/Lean, recherche sémantique et assistants LLM.
+
+`src/knowledge/orchestrator.zig` fournit un registre d'adaptateurs et un orchestrateur qui sélectionne les adaptateurs par capacités et moteurs préférés, leur transmet une requête bornée, collecte leurs résultats et rapporte les erreurs par adaptateur.
+
+## Contrat d'un adaptateur
+
+Chaque adaptateur déclare :
+- un identifiant stable ;
+- une identité de moteur ;
+- les capacités qu'il sait fournir ;
+- un contexte opaque et une fonction d'exécution.
+
+Les adaptateurs ne peuvent publier des résultats qu'au moyen du `Collector`. Celui-ci :
+- copie les champs textuels et les références de prémisses ;
+- impose l'identité du moteur enregistrée, plutôt que celle déclarée dans le résultat ;
+- rejette toute tentative de se déclarer `kernel_checked` ou `locally_verified` ;
+- applique une limite globale de résultats.
+
+L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les autres adaptateurs sélectionnés de s'exécuter.
+
+## Budgets V0
+
+- requête : 64 KiB maximum ;
+- registre : 32 adaptateurs maximum ;
+- exécution : limite configurable d'adaptateurs par requête ;
+- résultats : limite configurable, plafonnée à 4096.
+
+Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
+
+## Frontière de confiance
+
+Les résultats restent des propositions ou des assertions externes. L'identité de moteur et les champs de confiance ne constituent pas une authentification cryptographique. Les données provenant du réseau ou d'un solveur doivent être validées et leurs prémisses résolues dans le snapshot local avant toute utilisation sensible.
+
+Seul un vérificateur local indépendant peut attribuer le statut de preuve vérifiée. Le registre ne fournit aucun moyen à un adaptateur de s'auto-certifier.
+
+## État et prochaines étapes
+
+Implémenté :
+- registre borné et sélection par capacités ;
+- routage optionnel par moteurs préférés ;
+- collecte avec copie des données ;
+- provenance moteur imposée par le registre ;
+- isolation des échecs et rollback des sorties partielles ;
+- tests de routage, d'anti-auto-certification et de limite de requête.
+
+À construire :
+1. adaptateur natif RDFS/OWL sur le `KnowledgeStore` ;
+2. adaptateurs Heaven miniKanren et Prolog, avec leurs limites explicites ;
+3. pont de processus SMT-LIB vers Z3/cvc5 avec timeout, annulation et extraction de modèles ;
+4. index Mathlib/Lean (déclarations, types, dépendances et provenance) ;
+5. connecteurs de recherche sémantique et LLM, locaux puis distants ;
+6. validation locale des résultats et conversion en obligations de preuve ;
+7. transport distant via WebRTC avec authentification, quotas et validation des pairs.
+
+Les connecteurs externes ne doivent pas devenir des dépendances obligatoires du compilateur ou du noyau.
