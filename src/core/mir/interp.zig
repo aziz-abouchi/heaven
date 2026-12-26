@@ -223,9 +223,11 @@ pub const Machine = struct {
     }
 
     fn globalGet(self: *const Machine, sym: u32) ?i64 {
-        if (self.globals.get(sym)) |value| return value;
-        if (self.runtime_state) |state| return state.globals.get(sym);
-        return null;
+        // Les écritures MIR persistantes sont prioritaires sur le fallback Env local.
+        if (self.runtime_state) |state| {
+            if (state.globals.get(sym)) |value| return value;
+        }
+        return self.globals.get(sym);
     }
 
     fn globalPut(self: *Machine, sym: u32, value: i64) !void {
