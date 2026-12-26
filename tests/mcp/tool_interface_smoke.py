@@ -15,7 +15,7 @@ requests = [
     {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
      "params": {"name": "mlcpd_equiv", "arguments": {"json1": fixture, "json2": fixture}}},
 ]
-payload = "".join(json.dumps(item, separators=(",", ":")) + "\\n" for item in requests)
+payload = "".join(json.dumps(item, separators=(",", ":")) + "\n" for item in requests)
 proc = subprocess.run([binary, "mcp"], input=payload, capture_output=True,
                       text=True, timeout=30)
 if proc.returncode:
