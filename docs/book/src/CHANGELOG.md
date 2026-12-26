@@ -1408,3 +1408,10 @@ sont déjà intégrées dans les chapitres :
 
 ### Documentation
 - SUMMARY.md : ajout des annexes H et I
+
+
+## 2026-12-26 — Substitution sûre des applications imbriquées
+
+- Les substituteurs de patterns et de bêta-réduction E-graph snapshotent maintenant Store.applyArgs(node) avant de substituer récursivement le callee.
+- Deux tests réduisent la capacité du pool et forcent une réallocation pendant la substitution du callee, puis vérifient les arguments du parent et du sous-arbre.
+- L'audit S0 global reste ouvert.
