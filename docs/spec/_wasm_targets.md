@@ -1,9 +1,9 @@
-# Cibles WebAssembly : freestanding vs wasi
+# Cibles WebAssembly : freestanding, WASI et composants
 
 **Date** : 2026-12-26
 **Statut** : analyse des profils existants ; décision d'adopter WASI 0.3.3 comme cible Component Model de référence. Voir [`_wasi_component_model.md`](./_wasi_component_model.md).
 
-## Deux cibles, deux modeles
+## Plusieurs profils, un contrat Heaven
 
 | Cible | Provider | Modele |
 |---|---|---|
@@ -11,7 +11,7 @@
 | wasm32-wasi (module historique) | **WASI Preview 1** | imports `wasi_snapshot_preview1` |
 | wasm32-wasi (profil composant cible) | **WASI 0.3.3** | Component Model, WIT, Canonical ABI, async natif |
 
-Le code source est identique. Seul le fichier platform differe :
+Le code source Heaven reste indépendant du profil. Le backend sélectionne le provider natif approprié ; WASI n'est pas un provider obligatoire pour les cibles natives, BEAM, JVM ou navigateur :
 
     src/platform/native.zig            -- natif (Linux, macOS, Windows)
     src/platform/wasm32_freestanding.zig -- navigateur/Node via JS
@@ -52,7 +52,7 @@ Ne pas déduire la compatibilité WASI 0.3.3 du seul fait qu'un module `wasm32-w
 
 Runtime : vérifier la prise en charge du profil exact avant exécution. La documentation WASI actuelle identifie Wasmtime 46+ comme prenant en charge WASI 0.3 ; les autres runtimes/toolchains doivent être vérifiés individuellement. Preview 1 reste distinct.
 
-## Etat actuel (2026-10-15)
+## État actuel (2026-12-26)
 
 - wasm32-freestanding : stub minimal pour compiler. Les `js_*`
   sont declares en stub no-op. Le JS host reel n'existe pas encore.
@@ -70,8 +70,8 @@ Runtime : vérifier la prise en charge du profil exact avant exécution. La docu
 
 ## Hors scope
 
-- wasm64 (memoire > 4 GB) : pas necessaire V0.
-- WASI 0.3.3 / Component Model : profil cible documenté dans `_wasi_component_model.md`, non encore implémenté.
+- wasm64 (mémoire > 4 GB) : pas nécessaire V0.
+- WASI 0.3.3 / Component Model : backend documenté dans `_wasi_component_model.md`, non encore implémenté.
 - Threads coopératifs Component Model : adoptés en 0.3.3 ; ne pas les confondre avec les threads OS parallèles ou la préemption River.
 
 ## Ecart stub Zig vs JS host (2026-10-15)
