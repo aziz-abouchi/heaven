@@ -297,7 +297,7 @@ test "orchestrator routes by capability and preserves adapter provenance" {
                 .evidence = .{
                     .engine = .llm, // The registry identity must override adapter claims.
                     .outcome = .candidate,
-                    .trust = .untrusted,
+                    .trust = .inferred, // Must be clamped by the host policy.
                 },
                 .subject = request.query,
                 .predicate = "suggests",
