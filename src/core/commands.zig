@@ -106,6 +106,8 @@ pub const Commands = struct {
     pending_proof_request: *?[]const u8,
     proof_helpers: proof_helpers_mod.ProofHelpers,
     simplify_eng: simplify_engine_mod.SimplifyEngine,
+    /// Etat MIR partage entre les commandes : globals + memoire guest stable.
+    mir_state: mir.mir_interp.RuntimeState,
     shell_parser: ShellParser,
 
     pub fn init(
@@ -124,7 +126,13 @@ pub const Commands = struct {
         active_theorem: *?[]const u8,
         pending_proof_request: *?[]const u8,
     ) !Commands {
+        var mir_state = try mir.mir_interp.RuntimeState.init(
+            allocator,
+            mir.mir_interp.RuntimeState.DEFAULT_DATA_BYTES,
+        );
+        errdefer mir_state.deinit();
         const shell_parser = try ShellParser.init(allocator);
+        errdefer shell_parser.deinit();
         parser.* = parse_mod.Parser.init(store, engine, env, allocator);
         return .{
             .store = store,
@@ -143,6 +151,7 @@ pub const Commands = struct {
             .pending_proof_request = pending_proof_request,
             .proof_helpers = proof_helpers_mod.ProofHelpers.init(store, allocator),
             .simplify_eng = simplify_engine_mod.SimplifyEngine.init(store, engine, env, kb, allocator),
+            .mir_state = mir_state,
             .shell_parser = shell_parser,
         };
     }
@@ -154,6 +163,7 @@ pub const Commands = struct {
         }
 
         self.shell_parser.deinit();
+        self.mir_state.deinit();
     }
 
     pub fn initDefaultRules(self: *Commands) !void {
