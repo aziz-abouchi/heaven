@@ -33,7 +33,14 @@ const window = {
 vm.runInNewContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), { window });
 const api = window.habComponents;
 class CounterElement extends api.HabElement {
-  static get properties() { return { value: { type: String, default: "0" } }; }
+  static get properties() {
+    return {
+      value: { type: String, default: "0" },
+      amount: { type: Number, attribute: "data-amount", default: 4 },
+      active: { type: Boolean, attribute: "is-active", default: false },
+      ignored: { type: String, attribute: false }
+    };
+  }
   onConnect() { this.connected = true; }
   onDisconnect() { this.disconnected = true; }
   render() { return new FakeNode("span", this.value || "0"); }
@@ -42,7 +49,31 @@ api.define("hab-counter", CounterElement);
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
 assert.equal(element.children.length, 1);
-assert.equal(Array.from(CounterElement.observedAttributes).join(","), "value");
+assert.equal(
+  Array.from(CounterElement.observedAttributes).join(","),
+  "value,data-amount,is-active"
+);
+element.attributeChangedCallback("data-amount", null, "12.5");
+assert.equal(element.amount, 12.5);
+element.attributeChangedCallback("data-amount", "12.5", null);
+assert.equal(element.amount, 4);
+element.attributeChangedCallback("is-active", null, "");
+assert.equal(element.active, true);
+element.attributeChangedCallback("is-active", "", null);
+assert.equal(element.active, false);
+assert.throws(
+  () => element.attributeChangedCallback("data-amount", null, "NaN"),
+  /invalid numeric attribute/
+);
+assert.equal(element.amount, 4);
+assert.throws(() => api.define("hab-duplicate-attributes", class extends api.HabElement {
+  static get properties() {
+    return {
+      first: { type: String, attribute: "shared-name" },
+      second: { type: String, attribute: "shared-name" }
+    };
+  }
+}), /duplicate observed attribute/);
 element.isConnected = true;
 element.connectedCallback();
 element.connectedCallback();
