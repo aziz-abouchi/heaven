@@ -108,9 +108,9 @@ décrit plus haut.
   close sont vérifiées contre cette ressource. TLS verrouille le handle TCP
   pendant la session ; `@tls_close` le libère, puis `@net_close` doit le
   fermer avec la capability réseau correspondante. `@tls_connect/read/write/close` exigent maintenant leurs kinds TLS dédiés ;
-  le scope de connexion peut être limité au hostname, tandis que les
-  scopes read/write/close restent globaux dans ce V0. La provenance UDP
-  reste à traiter.
+  chaque opération TLS peut être limitée au hostname associé à la connexion
+  (`tls:read:<host>`, `tls:write:<host>`, `tls:close:<host>`). Un scope vide
+  reste volontairement global pour compatibilité. La provenance UDP reste à traiter.
 - `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
   tant qu'aucun snapshot réel n'est raccordé au moteur.
 
