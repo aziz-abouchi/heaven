@@ -212,3 +212,8 @@ promesses de version.
 ## Formalisation et interopérabilité hétérogène (2026-12-26)
 
 La spécification formelle écrite en Heaven, le modèle De Bruijn exécutable et l'interopérabilité River avec Erlang/OTP et Pony sont décrits dans `docs/spec/_formal_specification.md`, `docs/spec/_peano_kernel_semantics.md` et `docs/spec/_actor_interop_otp_pony.md`. Ces artefacts définissent une trajectoire et des contrats ; ils ne signifient ni qu'un kernel checker auto-hébergé est livré, ni qu'une passerelle ETF/Pony ou la migration de processus est implémentée. Les critères de passage sont une vérification indépendante, des tests de compatibilité et un TCB explicite.
+
+
+## Interopérabilité : premier générateur exécutable (2026-12-26)
+
+Le dépôt contient maintenant un générateur expérimental qui projette un manifeste ABI neutre commun vers WIT et un en-tête C. Le périmètre initial est limité aux scalaires booléens, entiers et flottants ; les types complexes et les durées de vie non spécifiées sont rejetés. Cela fournit une première tranche de contrats partagés, mais ne constitue pas encore un sélecteur automatique de backend, un binding d'exécution ou un producteur de composants WASI. Voir `docs/spec/_interop_codegen.md`.
