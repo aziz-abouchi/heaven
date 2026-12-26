@@ -1,5 +1,12 @@
 # Changelog du langage
 
+## 2026-12-26 — Pont mailbox / scheduler par acteur
+
+- Scheduler.wakeActor(actor_id) réveille une tâche bloquée unique après admission d'un message ; les associations absentes, non bloquées ou ambiguës sont rejetées sans mutation.
+- Actor.makeTask() reflète le cycle de vie et la disponibilité de la mailbox ; Actor.send() refuse les acteurs terminés.
+- Le coordinateur doit encore appeler explicitement le scheduler. Ce jalon n'intègre pas encore Engine.Process et ne constitue pas un runtime préemptif complet.
+
+
 ## 2026-12-26 — Etat d'exécution MIR persistant
 
 - `Commands` alloue paresseusement un `RuntimeState` de 16 Mio au premier `run-mir` ; deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui le partagent (sans opération sur WASM mono-thread) (verrou sans opération sur WASM mono-thread).
