@@ -275,8 +275,8 @@ Schema actuellement utilisé (`object`, `properties`, `required` et
 `type`). Elle ne démontre ni l'exactitude sémantique des résultats ni une
 couverture exhaustive de tous les chemins d'exécution. Le statut
 `validated` reste indépendant de lifecycle : il indique un smoke test
-bloquant dédié schéma + dispatch, pas une preuve sémantique. Trois outils
-sur 14 portent ce marqueur : `echo`, `mlcpd_equiv` et `heaven_prove`.
+bloquant dédié schéma + dispatch, pas une preuve sémantique. Deux outils
+sur 14 portent ce marqueur : `mlcpd_equiv` et `heaven_prove`.
 Le scénario de cycle de vie exerce séparément les schémas et dispatchs des
 14 outils exposés. `false` signifie qu'aucun smoke test dédié n'est
 enregistré, pas que chaque résultat est incorrect. `heaven_prove` possède
