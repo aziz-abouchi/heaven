@@ -57,6 +57,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_epistemic_integrity.md`](./_epistemic_integrity.md) — contrat épistémique transversal : Claims, assertions, preuves formelles, observations, incertitude, contradictions, révisions et frontière de confiance. Spécification proposée, non implémentation.
 - [`_conversational_development.md`](./_conversational_development.md) — cible du développement conversationnel avec le philosophe : dialogue, formalisation, artefacts vérifiables, intégration Hab/River et critères D0-D8. Proposition, non implémentation.
 
+- [Formal specification](./_formal_specification.md) — architecture pour spécifier Heaven et ses programmes en Heaven, bootstrap non circulaire et première tranche ancrée sur le noyau Peano réellement exposé.
+- [Actor interop OTP/Pony](./_actor_interop_otp_pony.md) — contrat proposé d'interopérabilité River avec Erlang/OTP et Pony ; messages, acteurs et mobilité coopérative restent distincts.
+
 ## Fondements du noyau et HoTT
 
 - [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — trajectoire proposée du noyau CIC vers une théorie des types dépendants cubique, univalence computationnelle, HITs et intégration QTT. Proposition non implémentée.
