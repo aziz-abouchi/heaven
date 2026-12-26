@@ -6158,3 +6158,26 @@ test "env-bound lambda snapshots its body before argument evaluation grows Store
     const tuple_head = store.get(result_node.payload);
     try std.testing.expectEqualStrings("tuple", store.interner.resolve(tuple_head.payload));
 }
+
+
+test "TCP operation capability kinds are enforced before resource use" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try engine.capabilities.put(allocator, 1, .{
+        .kind = .net_accept,
+        .resource = try allocator.dupe(u8, ""),
+    });
+
+    try checkCap(&engine, 1, .net_accept, "");
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_read, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_write, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_close, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 0, .net_accept, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 99, .net_accept, ""));
+}
