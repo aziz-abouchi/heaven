@@ -26,6 +26,19 @@ Acteurs isolés communiquant par messages asynchrones. Les reference capabilitie
 
 Les contrats d'acteurs, ownership QTT, effets et supervision sont définis côté Heaven/River. Une mailbox FIFO River ne prétend pas reproduire la réception sélective Erlang. Un message externe ne reçoit pas automatiquement une garantie de propriété QTT.
 
+### Mapping prudent des capabilities Pony
+
+| Capability Pony | Sens côté Pony | Traitement à la frontière River |
+|---|---|---|
+| iso | référence isolée, transférable | sérialiser ou transférer selon un contrat de propriété explicite ; jamais partager le pointeur |
+| trn | référence temporairement mutable avec contrôle d'aliasing | convertir uniquement après fermeture/consommation conforme au contrat de transfert |
+| val | valeur immuable et partageable | candidate à un payload immuable, mais schéma et sérialisation restent nécessaires |
+| ref | référence mutable locale | non exportable directement ; exposer une API d'acteur/proxy |
+| box | lecture seule avec garanties d'aliasing Pony | ne devient pas automatiquement un type Heaven immuable ou une capacité distante |
+| tag | identité d'acteur / capacité d'envoi | encoder comme handle distant opaque, limité par autorisation |
+
+Ce tableau est un mapping de frontière, pas une équivalence de types. Les capacités Pony protègent aussi les alias et les transitions de propriété à l'intérieur du runtime Pony. River ne doit jamais élargir ces droits en important une valeur dans son propre modèle.
+
 ## 3. Enveloppe commune minimale
 
 Le protocole transporte une enveloppe versionnée indépendante de l'AST et du layout mémoire de chaque runtime :
