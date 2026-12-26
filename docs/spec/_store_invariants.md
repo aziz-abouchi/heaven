@@ -208,3 +208,12 @@ issues de `Store.pool` pendant la récursion. Les IDs frères sont copiés
 avant de descendre dans les sous-expressions, car chaque branche peut
 ajouter des spans et déplacer le pool. Deux tests réduisent explicitement
 la capacité du pool et vérifient sa croissance pendant ces transformations.
+
+
+### TypeChecker : codomain de flèche après vérification d'argument
+
+Dans `TypeChecker.inferApply`, le chemin des types de fonction `A -> B`
+copie maintenant l'argument, le domaine et le codomaine avant `checkType`.
+Cette vérification peut appeler `inferType` et construire des univers dans
+le Store, donc déplacer `pool.items`. Une régression force cette croissance
+et vérifie que le type retourné reste exactement le codomaine déclaré.
