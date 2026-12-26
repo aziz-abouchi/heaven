@@ -444,6 +444,14 @@ pub const EGraph = struct {
         return null;
     }
 
+    /// Snapshot class nodes before an iteration that may add expressions or merge classes.
+    /// EGraph mutations can grow the representative's node array and invalidate borrowed slices.
+    pub fn snapshotClassNodes(self: *EGraph, class: ClassId) ![]Id {
+        const canonical = self.uf.find(class);
+        if (canonical >= self.classes.items.len) return error.InvalidClass;
+        return self.allocator.dupe(Id, self.classes.items[canonical].nodes.items);
+    }
+
     pub fn areEqual(self: *EGraph, a: Id, b: Id) bool {
         const ca = self.find(a) orelse return false;
         const cb = self.find(b) orelse return false;
@@ -1021,4 +1029,30 @@ test "egraph — exportToJson génère un JSON valide" {
     // a ete retiree. Ce fichier statique a ete supprime au profit de
     // /telemetry (live Store), qui inclut label + couleurs par tag.
     // Le test ne valide plus que le format JSON.
+}
+
+
+test "egraph class-node snapshot survives representative growth during merge" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var egraph = EGraph.init(&store, allocator);
+    defer egraph.deinit();
+
+    const left = try store.sym("left");
+    const right = try store.sym("right");
+    const left_class = try egraph.addExpr(left);
+    const right_class = try egraph.addExpr(right);
+
+    // Reduce the representative's node buffer to one slot so merge must grow it.
+    egraph.classes.items[left_class].nodes.shrinkAndFree(allocator, 1);
+    const snapshot = try egraph.snapshotClassNodes(left_class);
+    defer allocator.free(snapshot);
+    const capacity_before = egraph.classes.items[left_class].nodes.capacity;
+
+    const representative = try egraph.merge(left_class, right_class);
+    try std.testing.expectEqual(left_class, representative);
+    try std.testing.expect(egraph.classes.items[representative].nodes.capacity > capacity_before);
+    try std.testing.expectEqual(@as(usize, 1), snapshot.len);
+    try std.testing.expectEqual(left, snapshot[0]);
 }
