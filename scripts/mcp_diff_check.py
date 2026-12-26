@@ -77,7 +77,7 @@ CASES = [
     ("count_chars",  {"text": ""},                      "exact"),
     ("time_now",     {},                                "ts_sec"),
     ("time_ms",      {},                                "ts_ms"),
-    ("fs_read",      {"path": "/etc/hostname"},         "exact"),
+    ("fs_read",      {"path": os.path.abspath("src/core/test_data/age_check_python.json")}, "exact"),
     ("fs_read",      {"path": "/nonexistent_xyz_404"},  "exact"),
 ]
 
