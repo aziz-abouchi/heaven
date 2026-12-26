@@ -154,6 +154,14 @@ pub fn buildMirFunctionFromStore(
     if (mf.blocks.items[cur_block].terminator == .fallthrough) {
         mf.blocks.items[cur_block].terminator = .{ .ret = result };
     }
+
+    // The direct C compilation path bypasses mir_lower.compileRoot.
+    // Apply the same structural validation before exposing MIR to backends.
+    try mir.mir_validate.validate(&mf);
+    var fn_it = mf.fn_defs.iterator();
+    while (fn_it.next()) |entry| {
+        try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
+    }
     return mf;
 }
 
@@ -374,4 +382,25 @@ test "infix mixed precedence a + b * c ^ d and lowering" {
     const pow_node = heaven.store.get(mul_args[1]);
     try std.testing.expectEqual(expr.Tag.apply, pow_node.tag);
     try std.testing.expectEqualStrings("^", heaven.store.interner.resolve(heaven.store.get(pow_node.payload).payload));
+}
+
+
+test "direct C MIR builder validates root and lifted functions" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const plus = try store.sym("+");
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const root = try store.apply(plus, &.{ two, three });
+
+    var mf = try buildMirFunctionFromStore(allocator, &store, root);
+    defer mf.deinit();
+
+    try mir.mir_validate.validate(&mf);
+    var fn_it = mf.fn_defs.iterator();
+    while (fn_it.next()) |entry| {
+        try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
+    }
 }
