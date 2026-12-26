@@ -109,11 +109,11 @@ Utile pour tester `curl localhost:8080` sans boucle.
 
 | magic | rôle |
 |---|---|
-| `@net_listen cap port` | fd serveur, écoute sur `port` |
-| `@net_accept cap fd` | fd client, bloque jusqu'à connexion |
-| `@net_read cap fd` | lit jusqu'à 4096 octets ; exige `net:read` |
-| `@net_write cap fd body` | écrit, retourne 0 ; exige `net:write` |
-| `@net_close cap fd` | ferme ; exige `net:close` |
+| `@net_listen cap port` | handle opaque serveur, écoute sur `port` |
+| `@net_accept cap handle` | nouveau handle client, bloque jusqu'à connexion |
+| `@net_read cap handle` | lit jusqu'à 4096 octets ; exige `net:read` sur la ressource |
+| `@net_write cap handle body` | écrit, retourne 0 ; exige `net:write` sur la ressource |
+| `@net_close cap handle` | ferme ; exige `net:close` sur la ressource |
 | `@net_http_respond` | désactivé (`NotSupported`) : contournait les contrôles TCP par opération |
 
 Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
