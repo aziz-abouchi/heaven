@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-26  
-**Baseline :** `main` après fusion de PR #112, commit `dd99aa0`.  
+**Baseline :** `main` après fusion des PR #110, #113 et #114, commit `15f58b2`.  
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -54,6 +54,9 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #112 — fondation HoTT cubique computationnelle | fusionnée (`dd99aa0`), CI verte sur le HEAD exact | commencer l'audit technique du noyau |
 | #113 — Heaven OTP, HKT et HIT | fusionnée (`15f58b2`) ; CI verte sur le HEAD exact `1dbf825` | intégrer les comportements dans les parcours River/Hab et mécaniser HKT/HIT |
 | #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact `8c4c929` | corriger application, conversion et règles cubiques avant extension du noyau |
+| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `81831e9` ; CI en cours | vérifier les 16 cas De Bruijn et les liens du livre |
+| #118 — Target-Native First JVM/BEAM | ouverte ; HEAD `6e22c30` ; CI en cours | valider la CI puis prototyper le premier profil JVM/BEAM |
+| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `81831e9` ; CI en cours | vérifier les 16 cas De Bruijn et les liens du livre |
 | #115 — Target-Native First JVM/BEAM | ouverte ; profils et stratégie Reuse/Adapt/Lower/Implement spécifiés ; CI à valider sur le HEAD courant | premier prototype MIR-JVM/MIR-BEAM avec tests différentiels et baseline native |
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
