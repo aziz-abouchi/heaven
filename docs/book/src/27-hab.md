@@ -188,3 +188,23 @@ Un premier raccordement CLI existe déjà : `ask` reconnaît un sous-ensemble d�
 Le prochain jalon consiste à rendre ce parcours observable dans Hab : afficher l'intention et sa provenance, présenter le résultat et les diagnostics, puis relier les décisions et révisions. Les modifications du dépôt, créations de branches et fusions restent soumises à des permissions distinctes. L'agent actuel ne comprend pas le langage humain de manière générale et aucune commande arbitraire issue du LLM ne doit être exécutée.
 
 La cible d'architecture et ses critères d'acceptation sont décrits dans `docs/spec/_integration_contracts.md`. Ce parcours n'est pas encore implémenté de bout en bout.
+
+
+## 10. Heaven OTP : atelier des comportements
+
+Heaven OTP est le modèle de comportements réutilisables inspiré d'OTP. Il relie les contrats du langage à l'exécution River et aux outils Hab sans introduire un runtime parallèle.
+
+Les HKT servent à abstraire les constructeurs utilisés par les services, flux, effets et protocoles. Les HIT, lorsqu'ils seront disponibles dans le noyau cubique, pourront exprimer des états, chemins et invariants de protocoles. Ces deux capacités ont des rôles distincts et ne sont pas encore des fonctionnalités intégrées du compilateur.
+
+Les outils Hab visés sont :
+
+- **Type Studio** : kinds, constructeurs HKT, contraintes et spécialisations.
+- **Protocol Studio** : états, transitions, protocoles multipartenaires et preuves vérifiées.
+- **Supervisor Studio** : arbres de supervision, dépendances, politiques de reprise et scénarios de défaillance.
+- **Runtime Observatory** : acteurs, tâches, mailboxes, continuations, événements et ressources.
+
+Ces vues réutilisent les événements et snapshots versionnés des services Heaven/River, les artefacts communs et les quatre surfaces du Workbench. Une simulation de défaillance doit être identifiée comme simulation ; elle ne doit jamais être confondue avec une observation réelle.
+
+Les premiers comportements ciblés sont Service (inspiré de `gen_server`), StateMachine (inspiré de `gen_statem`), Supervisor, Application et EventStream. Les contrats doivent couvrir les messages, transitions, erreurs, délais, arrêt, annulation, ownership, budgets et backpressure.
+
+La spécification et le séquencement sont décrits dans `docs/spec/_heaven_otp_hkt_hit.md`. À ce stade, Heaven OTP reste une architecture proposée : les prototypes River existants ne forment pas encore une implémentation intégrée.
