@@ -70,6 +70,9 @@ jobs:
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
 
+      - name: Validate backend-neutral WIT and C interop projections
+        run: bash tests/interop_codegen.sh
+
       - name: Canonical dump-sexpr CLI (including explicit rejects)
         run: bash tests/dump_sexpr_cli.sh
 

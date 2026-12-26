@@ -1558,6 +1558,13 @@ pub fn build(b: *std.Build) void {
     }) });
     const run_test_mir_wat = b.addRunArtifact(test_mir_wat);
 
+    const test_interop_codegen = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/backend/interop_codegen.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const run_test_interop_codegen = b.addRunArtifact(test_interop_codegen);
+
     const test_expr = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/expr.zig"),
         .target = target,
@@ -2226,6 +2233,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_test_knowledge.step);
     test_step.dependOn(&b.addRunArtifact(test_expr).step);
     test_step.dependOn(&run_test_mir_wat.step);
+    test_step.dependOn(&run_test_interop_codegen.step);
     test_step.dependOn(&b.addRunArtifact(test_mir_qbe).step);
 
     // TCO MUTUAL test registration v2 (2026-11-12)
