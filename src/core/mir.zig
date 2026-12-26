@@ -1308,7 +1308,7 @@ pub const MirFunction = struct {
                     if (r >= self.values.items.len) return error.ValueNotDefined;
                     return self.values.items[r];
                 },
-                .fallthrough => return 0,
+                .fallthrough => return error.UnresolvedFallthrough,
             }
         }
     }
