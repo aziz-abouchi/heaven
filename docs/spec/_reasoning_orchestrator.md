@@ -1,6 +1,6 @@
 # Orchestrateur des moteurs de raisonnement
 
-**Statut :** première infrastructure exécutable d'orchestration synchrone ; aucun adaptateur externe de production n'est encore fourni.
+**Statut :** première infrastructure exécutable d'orchestration synchrone ; un adaptateur natif RDFS est branché ; les adaptateurs de services externes ne sont pas encore fournis.
 
 ## Objectif
 
@@ -43,6 +43,7 @@ Seul un vérificateur local indépendant peut attribuer le statut de preuve vér
 
 Implémenté :
 - registre borné et sélection par capacités ;
+- adaptateur natif RDFS connecté au `KnowledgeStore`, avec prémisses conservées ;
 - routage optionnel par moteurs préférés ;
 - collecte avec copie des données ;
 - provenance moteur imposée par le registre ;
@@ -50,7 +51,7 @@ Implémenté :
 - tests de routage, d'anti-auto-certification et de limite de requête.
 
 À construire :
-1. adaptateur natif RDFS/OWL sur le `KnowledgeStore` ;
+1. étendre l'adaptateur ontologique à OWL et aux explications de plusieurs chemins ;
 2. adaptateurs Heaven miniKanren et Prolog, avec leurs limites explicites ;
 3. pont de processus SMT-LIB vers Z3/cvc5 avec timeout, annulation et extraction de modèles ;
 4. index Mathlib/Lean (déclarations, types, dépendances et provenance) ;
