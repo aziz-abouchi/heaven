@@ -65,7 +65,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Fondements du noyau et HoTT
 
-- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — trajectoire proposée du noyau CIC vers une théorie des types dépendants cubique, univalence computationnelle, HITs et intégration QTT. Proposition non implémentée.\n- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
+- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.\n- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
