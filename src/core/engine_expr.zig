@@ -3641,7 +3641,12 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_accept")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_accept, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
@@ -3655,7 +3660,12 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
         debugPrint("[net_read] handler entrée nodes={d}\\n", .{store.nodes.items.len});
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_read, "");
         debugPrint("[net_read] après cap nodes={d}\\n", .{store.nodes.items.len});
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         debugPrint("[net_read] après fd nodes={d}\\n", .{store.nodes.items.len});
@@ -3681,34 +3691,21 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
 
     if (std.mem.eql(u8, op, "@net_http_respond")) {
-        if (args_snap.len != 3) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const port_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
-        const port_node = store.get(port_val);
-        if (port_node.tag != .lit) return error.TypeError;
-        const port: u16 = @intCast(store.lits.items[port_node.aux].int);
-        const response_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
-        const response_node = store.get(response_val);
-        if (response_node.tag != .lit) return error.TypeError;
-        const response_str = store.interner.resolve(store.lits.items[response_node.aux].str);
-
-        const listen_fd = try platform.net.listenTcp(port);
-        const client_fd = try platform.net.accept(listen_fd);
-        var buf: [4096]u8 = undefined;
-        const len = try platform.net.read(client_fd, &buf);
-        _ = try platform.net.write(client_fd, response_str);
-        platform.net.close(client_fd);
-        platform.net.close(listen_fd);
-
-        const req_sym = try store.interner.intern(buf[0..len]);
-        return try store.lit(.{ .str = req_sym });
+        // Legacy aggregate primitive bypassed operation-specific TCP capabilities.
+        // Fail closed until reimplemented with the checked composable magics.
+        return error.NotSupported;
     }
 
 
     if (std.mem.eql(u8, op, "@net_write")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_write, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const str_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_node = store.get(fd_val);
@@ -3724,7 +3721,12 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_close")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_close, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
