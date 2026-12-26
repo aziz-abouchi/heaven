@@ -188,6 +188,12 @@ Il s'agit d'une primitive de mesure/attribution, pas d'un timer, d'un quota appl
 
 Le profiler existant (`src/core/profiler.zig`) calcule `cpu_time_ns` à partir de `getResourceUsage()` du **processus entier** (`RUSAGE_SELF` sur Linux/Darwin), pas d'une tâche ni d'un thread isolé. Cette valeur ne doit donc pas être passée telle quelle à `chargeCpu` pour une tâche particulière lorsque plusieurs tâches ou workers partagent le processus : cela attribuerait plusieurs fois le même CPU. Un provider task-scoped devra utiliser une source réellement attribuable (par exemple une horloge CPU de thread lorsque le worker est dédié), ou annoncer `unavailable` ; la somme des durées murales ou un delta de processus ne constitue pas une mesure CPU par tâche.
 
+### 2.9 — Pont mailbox vers scheduler par identité d'acteur
+
+Scheduler.wakeActor(actor_id) permet au coordinateur runtime de signaler qu'un message vient d'être admis dans la mailbox. La transition blocked vers ready n'est autorisée que si un unique task non terminal est associé à cet acteur ; les tâches finished et cancelled historiques sont ignorées.
+
+Les associations absentes, déjà runnable ou ambiguës sont rejetées sans mutation. Actor.makeTask reflète le cycle de vie et la présence de messages ; Actor.send refuse les acteurs terminés. Le réveil reste explicite côté coordinateur : cette étape ne câble pas encore automatiquement Mailbox.send à Scheduler.wakeActor, ni à Engine.Process.
+
 ## 3. Modèle cible unifié
 
 Le modèle d'exécution doit être organisé en couches, avec des contrats explicites :
