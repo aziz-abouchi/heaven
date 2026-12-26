@@ -185,7 +185,7 @@ if "pub fn declareAxiom(" in peano or "pub fn registerDelta(" in peano:
 if "pub fn initNatAxioms(" not in peano:
     errors.append("the only public Peano signature initializer must remain explicit")
 verify_start = peano.find("pub fn verify(")
-verify_end = peano.find("\\ntest ", verify_start)
+verify_end = peano.find("\ntest ", verify_start)
 verify_fn = peano[verify_start:verify_end] if verify_start >= 0 and verify_end > verify_start else ""
 if "for (pool.inner().axioms.items) |axiom|" not in verify_fn or "checkIsType(pool, &ctx, axiom.type_idx)" not in verify_fn:
     errors.append("verify must revalidate the declared axiom signature before checking the proof")
