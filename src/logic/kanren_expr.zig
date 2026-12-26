@@ -142,9 +142,13 @@ pub const Kanren = struct {
             var subst = Subst.init(self.allocator);
             var ok = true;
             for (pat_args, fact_args) |pa, fa| {
-                unify(self.store, &subst, pa, fa) catch {
-                    ok = false;
-                    break;
+                unify(self.store, &subst, pa, fa) catch |err| {
+                    if (err == error.Failure or err == error.OccursCheck) {
+                        ok = false;
+                        break;
+                    }
+                    subst.deinit();
+                    return err;
                 };
             }
             if (ok) {
