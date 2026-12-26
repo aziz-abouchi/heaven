@@ -1430,3 +1430,9 @@ sont déjà intégrées dans les chapitres :
 - `TypeChecker.typesEqual` snapshotte les arguments des applications et conserve les codomaines `Pi` sous forme d'IDs scalaires avant la substitution alpha-équivalente.
 - Trois régressions forcent la croissance du pool pendant les substitutions d'applications, de binds et la comparaison de types dépendants.
 - L'audit S0 global reste ouvert.
+
+
+## 2026-12-26 — Cohérence du callee après abaissement
+
+- `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
+- Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
