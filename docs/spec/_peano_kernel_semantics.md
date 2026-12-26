@@ -164,7 +164,7 @@ Le pont src/core/kernel_bridge.zig est partiel. Il ne prouve pas encore que les 
 
 Le fichier tests/formal_peano_debruijn.hvn contient une première représentation Heaven des constructeurs de termes Peano ainsi que des fonctions shift et subst. Huit tests vérifient des cas de base, notamment la préservation des variables liées et l'absence de capture lors d'une substitution sous binder.
 
-Ce modèle est volontairement qualifié d'exécutable et testé, pas de preuve formelle : il n'est pas encore vérifié par un kernel Heaven, et il ne certifie pas l'implémentation Zig. Les tests doivent rester différentiels avec les règles de src/kernel/peano.zig. Les cas non couverts ne sont pas réputés corrects.
+Ce modèle est volontairement qualifié d'exécutable et testé, pas de preuve formelle : il n'est pas encore vérifié par un kernel Heaven, et il ne certifie pas l'implémentation Zig. Les tests doivent rester différentiels avec les règles de src/kernel/peano.zig. Les cas non couverts ne sont pas réputés corrects. Il ne reproduit pas encore les erreurs de décalage invalide, les limites de profondeur/fuel, la validation globale du pool ni l'algorithme de conversion ; ses tests portent uniquement sur les transformations de termes bien formées.
 
 ## 8. Obligations de mécanisation
 
