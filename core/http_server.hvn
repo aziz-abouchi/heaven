@@ -80,9 +80,9 @@ handle_static p =
 -- En V0, @spawn est un dummy (retourne un id sans executer le
 -- thunk). On traite donc le client sequentiellement, un a la fois.
 -- C'est suffisant pour servir les fichiers statiques.
-handle_client cap listen_fd =
-  let client_fd = (net_accept cap listen_fd) in
-  (if (>= client_fd 0) (handle_one_client cap client_fd) unit)
+handle_client accept_cap read_cap write_cap close_cap listen_fd =
+  let client_fd = (net_accept accept_cap listen_fd) in
+  (if (>= client_fd 0) (handle_one_client read_cap write_cap close_cap client_fd) unit)
 
 -- Recherche directe de CR LF CR LF, sans split ni sous-chaînes intermédiaires.
 _find_body_sep_from raw i =
@@ -116,8 +116,8 @@ handle_api_test raw =
   let _ = (@store_stats) in
   (pair 200 content)
 
-handle_one_client cap client_fd =
-  let raw = (net_read cap client_fd) in
+handle_one_client read_cap write_cap close_cap client_fd =
+  let raw = (net_read read_cap client_fd) in
   let _ = (@store_stats) in
   let req = (parse_request raw) in
   let _ = (@store_stats) in
@@ -127,22 +127,26 @@ handle_one_client cap client_fd =
   let _ = (@store_stats) in
   let response = (format_response_ct resp) in
   let _ = (@store_stats) in
-  let _ = (net_write cap client_fd response) in
+  let _ = (net_write write_cap client_fd response) in
   let _ = (@store_stats) in
   let _ = (@clear_thunks) in
   let _ = (@store_stats) in
-  (net_close cap client_fd)
+  (net_close close_cap client_fd)
 
 -- 2026-10-28 (Phase 7) : self-call direct via seq. TCO marche pour
 -- if + seq + block. `let` + self-call crashe (Phase 7b, dette).
 -- Forme : (if @exiting unit (seq (handle_client ...) (server_loop ...))).
 -- Le self-call est en queue du seq, collecte par collectTailSpine.
 -- @loop_until n'est plus necessaire.
-server_loop cap listen_fd =
-  (if (@exiting) unit (seq (handle_client cap listen_fd) (server_loop cap listen_fd)))
+server_loop accept_cap read_cap write_cap close_cap listen_fd =
+  (if (@exiting) unit (seq (handle_client accept_cap read_cap write_cap close_cap listen_fd) (server_loop accept_cap read_cap write_cap close_cap listen_fd)))
 
 hvn_http_serve_v2 port =
-  let cap = (cap_acquire (string_concat "net:listen:" (int_to_string port))) in
-  let listen_fd = (net_listen cap port) in
+  let listen_cap = (cap_acquire (string_concat "net:listen:" (int_to_string port))) in
+  let accept_cap = (cap_acquire "net:accept") in
+  let read_cap = (cap_acquire "net:read") in
+  let write_cap = (cap_acquire "net:write") in
+  let close_cap = (cap_acquire "net:close") in
+  let listen_fd = (net_listen listen_cap port) in
   let _ = (print (string_concat "🌌 Heaven HTTP on http://127.0.0.1:" (int_to_string port))) in
-  (server_loop cap listen_fd)
+  (server_loop accept_cap read_cap write_cap close_cap listen_fd)
