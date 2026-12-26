@@ -193,7 +193,7 @@ Cette primitive ne réveille pas encore automatiquement une tâche à l'arrivée
 
 `Scheduler.wakeActor(actor_id)` permet au coordinateur runtime de signaler qu'un message vient d'être ajouté avec succès à la mailbox de l'acteur. La transition `.blocked -> .ready` n'est autorisée que si un unique task non terminal est associé à cet acteur ; les tâches `.finished` et `.cancelled` historiques sont ignorées.
 
-Les cas acteur absent, tâche déjà runnable/non bloquée et association ambiguë sont rejetés sans mutation. L'unicité évite de lancer deux handlers simultanément pour un même acteur isolé. L'appel reste explicite côté coordinateur : `Mailbox.send` ne dépend pas directement du scheduler.
+Les cas acteur absent, tâche déjà runnable/non bloquée et association ambiguë sont rejetés sans mutation. Les tâches terminales historiques sont ignorées ; l'unicité porte sur les tâches vivantes et évite de lancer deux handlers simultanément pour un même acteur isolé. `Actor.makeTask` reflète désormais le cycle de vie et la présence de messages (`blocked` sans travail, `ready` avec travail, états terminaux dédiés) ; `Actor.send` refuse les acteurs arrêtés ou en échec. L'appel de réveil reste explicite côté coordinateur : `Mailbox.send` ne dépend pas directement du scheduler.
 
 ## 3. Modèle cible unifié
 
