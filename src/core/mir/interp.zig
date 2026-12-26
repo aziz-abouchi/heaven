@@ -266,7 +266,7 @@ pub const Machine = struct {
             else => return error.UnsupportedGlobalValue,
         };
 
-        try self.globals.put(sym, value);
+        try self.globalPut(sym, value);
         return value;
     }
 
