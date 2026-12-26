@@ -19,6 +19,7 @@ pub const MAX_ADAPTER_NAME_BYTES: usize = 128;
 pub const MAX_CAPABILITIES_PER_ADAPTER: usize = 16;
 pub const MAX_RDFS_SOURCE_ASSERTIONS: usize = 4096;
 pub const MAX_RDFS_EDGE_INSPECTIONS: usize = 250_000;
+pub const MAX_PROLOG_CLAUSE_INSPECTIONS: usize = 100_000;
 
 pub const Capability = enum {
     ontology,
@@ -604,7 +605,7 @@ pub fn registerProlog(registry: *Registry, context: *PrologContext) !void {
 fn runProlog(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
     const context: *PrologContext = @ptrCast(@alignCast(raw_context));
     const goal = context.engine.parseAtom(request.query) orelse return error.InvalidPrologQuery;
-    var solutions = try context.engine.solveChecked(goal, context.allocator);
+    var solutions = try context.engine.solveCheckedBounded(goal, context.allocator, MAX_PROLOG_CLAUSE_INSPECTIONS);
     defer solutions.deinit(context.allocator);
 
     for (solutions.items) |solution| {
