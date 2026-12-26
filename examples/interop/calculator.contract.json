@@ -18,6 +18,11 @@
       "result": "s32"
     },
     {
+      "name": "scale",
+      "params": [{"name": "value", "type": "f32"}],
+      "result": "f64"
+    },
+    {
       "name": "reset",
       "params": [],
       "result": null
