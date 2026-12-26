@@ -13,4 +13,6 @@ trap 'rm -rf "$TMP"' EXIT
 cmp "$TMP/calculator.wit" examples/interop/calculator.wit
 cmp "$TMP/calculator.h" examples/interop/calculator.h
 
+cc -std=c11 -Wall -Wextra -Werror -fsyntax-only -Iexamples/interop examples/interop/calculator.c
+
 echo "[interop] WIT and C projections match the shared contract"
