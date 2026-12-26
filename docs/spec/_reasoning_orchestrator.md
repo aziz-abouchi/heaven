@@ -14,7 +14,7 @@ Chaque adaptateur déclare :
 - un identifiant stable (128 octets maximum, copié et possédé par le registre) ;
 - une identité de moteur ;
 - les capacités qu'il sait fournir (copiées par le registre, 16 maximum) ;
-- un contexte opaque et une fonction d'exécution.
+- un contexte opaque emprunté (le déclarant doit le maintenir vivant tant que le registre peut exécuter l'adaptateur) et une fonction d'exécution.
 
 Les adaptateurs ne peuvent publier des résultats qu'au moyen du `Collector`. Celui-ci :
 - copie les champs textuels et les références de prémisses ;
