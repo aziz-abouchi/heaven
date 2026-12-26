@@ -1,0 +1,12 @@
+package heaven:calculator;
+
+interface api {
+  add: func(lhs: s64, rhs: s64) -> s64;
+  negate: func(value: s32) -> s32;
+  scale: func(value: float32) -> float64;
+  reset: func();
+}
+
+world calculator {
+  export api;
+}
