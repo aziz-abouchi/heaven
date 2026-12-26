@@ -91,14 +91,18 @@ décrit plus haut.
   segments `..` et les octets NUL sont refusés. La résolution des symlinks,
   la canonicalisation réelle et la protection contre les courses TOCTOU
   ne sont pas encore garanties.
-- `@net_socket`, `@net_connect` et `@net_listen` vérifient leur
-  capability. UDP vérifie les kinds socket/send/receive et `@net_sendto`
-  contrôle aussi la destination IP:port. `@egraph_snapshot` vérifie le
-  handle puis échoue fermé avec `NotSupported` tant que le vrai snapshot
-  n'est pas raccordé.
-- Le binding des capabilities aux handles TCP pour accept/read/write/close
-  et l'héritage des droits à travers TLS restent incomplets. UDP receive
-  ne limite pas encore la source distante.
+- Les magics TCP `@net_socket`, `@net_connect`, `@net_listen`,
+  `@net_accept`, `@net_read`, `@net_write` et `@net_close`
+  vérifient chacune leur kind avant l'opération. L'ancienne primitive
+  agrégée `@net_http_respond` échoue fermé avec `NotSupported`, car elle
+  contournait ces contrôles. UDP vérifie les kinds socket/send/receive et
+  `@net_sendto` contrôle aussi la destination IP:port. `@egraph_snapshot`
+  vérifie le handle puis échoue fermé avec `NotSupported` tant que le
+  vrai snapshot n'est pas raccordé.
+- Les kinds TCP sont contrôlés, mais la provenance et la liaison entre
+  capability et fd ne sont pas encore vérifiées. L'héritage des droits à
+  travers TLS reste incomplet. UDP receive ne limite pas encore la source
+  distante.
 - `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
   tant qu'aucun snapshot réel n'est raccordé au moteur.
 

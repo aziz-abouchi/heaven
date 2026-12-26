@@ -3,17 +3,20 @@
 Heaven est a evaluation paresseuse.
 
 ## Regle d'Or
-Les handles `cap_acquire` sont typés et vérifiés par les magics couvertes,
-mais l'acquisition reste self-service ; le scope `any` existe et toutes
-les magics ne vérifient pas encore leur handle. Ce mécanisme n'est pas une
-frontière de sécurité. Utilisez des expressions sequentielles :
+Les handles `cap_acquire` sont typés et les magics TCP exigent maintenant
+un kind distinct pour listen/accept/read/write/close. L'acquisition reste
+self-service et le fd n'est pas encore lié à son autorité d'origine :
+ce mécanisme n'est pas une frontière de sécurité. Utilisez des expressions
+séquentielles :
 
 ```heaven
 let cap=(cap_acquire "net:listen:8080") in
 let sock=(@net_listen cap 8080) in
 (print "OO")
-let client=(@net_accept cap sock) in
-(@net_close cap client)
+let accept_cap=(cap_acquire "net:accept") in
+let close_cap=(cap_acquire "net:close") in
+let client=(@net_accept accept_cap sock) in
+(@net_close close_cap client)
 ```
 ## Cycle de vie des messages réseau (17 décembre 2026)
 

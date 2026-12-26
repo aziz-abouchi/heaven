@@ -13,10 +13,13 @@
   n'est plus accepté par `parseCapKind` et ne peut plus être créé via
   `cap_acquire`. Un handle ne peut autoriser qu'un seul kind.
 - Les chemins `@net_socket`, `@net_socket_udp`, `@net_connect`,
-  `@net_listen`, les opérations UDP vérifiées, `@fs_read` et
-  `@egraph_snapshot` appellent `checkCap` avant l'effet. Le snapshot
-  E-Graph valide son handle puis retourne `NotSupported` tant que le
-  snapshot réel n'est pas raccordé.
+  `@net_listen`, `@net_accept`, `@net_read`, `@net_write`,
+  `@net_close`, les opérations UDP vérifiées, `@fs_read` et
+  `@egraph_snapshot` appellent `checkCap` avant l'effet. La primitive
+  agrégée `@net_http_respond`, qui contournait les contrôles TCP, échoue
+  désormais fermé avec `NotSupported`. Le snapshot E-Graph valide son
+  handle puis retourne `NotSupported` tant que le snapshot réel n'est
+  pas raccordé.
 - Les scopes de ressource exacts sont privilégiés ; le wildcard explicite
   `*` autorise un préfixe. Le cas historique IP:port reste limité au
   séparateur `:`.
@@ -32,8 +35,7 @@ frontière d'autorisation/sandbox :
 2. **Pas de linéarité** : les handles ne sont pas consommés après usage.
 3. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
 4. **Couverture à auditer** : chaque primitive d'effet doit être reliée à
-   une capability, notamment les variantes TCP accept/read/write/close,
-   TLS, les syscalls bruts et les chemins d'accès indirects.
+   une capability, notamment TLS, les syscalls bruts et les chemins d'accès indirects.
 5. **Liaison ressource/objet incomplète** : vérifier un kind et une
    destination ne prouve pas encore que le fd utilisé a été créé sous
    cette capability. Les handles de socket doivent être associés à leur
@@ -59,7 +61,8 @@ non fiable, par l'OS ou un runtime réellement isolé.
 - Capacités transférables par dérivation restrictive, avec révocation et
   durée de vie explicites.
 - Associer les handles de ressources (fd, TLS, fichiers) à leur capability
-  d'origine et vérifier cette association à chaque opération.
+  d'origine et vérifier cette association à chaque opération. Les contrôles
+  TCP actuels valident le kind mais ne prouvent pas encore la provenance du fd.
 - Auditer toutes les magics, FFI, syscalls et opérations indirectes.
 - Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 

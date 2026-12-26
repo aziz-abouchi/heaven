@@ -1,3 +1,10 @@
+## 2026-12-26 — Enforcement des opérations TCP
+
+- Chaque primitive TCP `accept/read/write/close` vérifie maintenant son kind dédié avant l'appel système ; le serveur HTTP Hab acquiert les droits séparément.
+- `@net_http_respond`, primitive agrégée qui contournait les contrôles, échoue fermé avec `NotSupported`.
+- Tests unitaires ajoutés pour le rejet des kinds croisés et des scopes incompatibles.
+- La provenance capability/fd, l'acquisition self-service et l'héritage des droits TLS restent des limites explicites ; aucun sandbox complet n'est revendiqué.
+
 # Changelog du langage
 
 ## 2026-12-26 — Bêta-réduction des lambdas de premier ordre

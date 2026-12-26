@@ -59,11 +59,11 @@ serveur. Pas de framework caché.
         let body   = parse_body resp in
           (handle_response status body)
 
-L'accès à `net_connect` utilise un handle typé : sans
-`cap_acquire "net:connect"`, l'appel vérifié échoue. Cette vérification
-explicite ne constitue toutefois pas encore une politique de sécurité :
-l'acquisition est self-service, le scope `any` existe et toutes les
-magics réseau ne vérifient pas encore leur handle.
+Chaque opération TCP exige maintenant son kind dédié :
+`net:connect`, `net:listen`, `net:accept`, `net:read`,
+`net:write` et `net:close`. La vérification ne constitue toutefois
+pas encore une politique de sécurité : l'acquisition reste self-service
+et la provenance du fd n'est pas encore liée à la capability.
 
 ## 3. Serveur HTTP
 
@@ -73,15 +73,15 @@ connexion, laisse le handler décider quoi faire).
 
 ### Forme cible (handle_rec)
 
-    serve : (NetCap) -> (Stream Request)
-    serve cap =
+    serve : ListenCap -> AcceptCap -> ReadCap -> WriteCap -> CloseCap -> Stream Request
+    serve listen_cap accept_cap read_cap write_cap close_cap =
       handle_rec
-        (lambda _ -> perform (Accept cap) unit)
+        (lambda _ -> perform (Accept accept_cap) unit)
         (lambda fd k ->
-          let req  = read fd cap in
+          let req  = read fd read_cap in
             let resp = handle req in
-              let _    = write fd (format_response resp) cap in
-                k (serve cap))
+              let _    = write fd (format_response resp) write_cap in
+                k (serve listen_cap accept_cap read_cap write_cap close_cap))
         0
 
 Chaque `perform (Accept cap) unit` remonte au handler, qui reçoit
@@ -91,14 +91,14 @@ serveur est **une stream paresseuse de requêtes** — pas une boucle
 
 ### Réponse unique
 
-    respond_once : (NetCap) -> Int -> Body -> Response
-    respond_once cap port body =
-      let listen_fd = listen port cap in
-        let client    = accept listen_fd cap in
-          let req     = read client cap in
-            let _     = write client (format_response (Pair 200 (Pair body nil))) cap in
-              let _   = close client cap in
-                close listen_fd cap
+    respond_once : ListenCap -> AcceptCap -> ReadCap -> WriteCap -> CloseCap -> Int -> Body -> Response
+    respond_once listen_cap accept_cap read_cap write_cap close_cap port body =
+      let listen_fd = listen port listen_cap in
+        let client = accept listen_fd accept_cap in
+          let req = read client read_cap in
+            let _ = write client (format_response (Pair 200 (Pair body nil))) write_cap in
+              let _ = close client close_cap in
+                close listen_fd close_cap
 
 C'est la version la plus simple — un client, une réponse, fin.
 Utile pour tester `curl localhost:8080` sans boucle.
@@ -109,10 +109,10 @@ Utile pour tester `curl localhost:8080` sans boucle.
 |---|---|
 | `@net_listen cap port` | fd serveur, écoute sur `port` |
 | `@net_accept cap fd` | fd client, bloque jusqu'à connexion |
-| `@net_read cap fd` | lit jusqu'à 4096 octets |
-| `@net_write cap fd body` | écrit, retourne 0 |
-| `@net_close cap fd` | ferme |
-| `@net_http_respond cap fd port body` | listen+accept+read+write+close en un |
+| `@net_read cap fd` | lit jusqu'à 4096 octets ; exige `net:read` |
+| `@net_write cap fd body` | écrit, retourne 0 ; exige `net:write` |
+| `@net_close cap fd` | ferme ; exige `net:close` |
+| `@net_http_respond` | désactivé (`NotSupported`) : contournait les contrôles TCP par opération |
 
 Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
@@ -272,6 +272,10 @@ avec `curl` × 3 (`hi` sur chaque requête).
 Lancement : `./zig-out/bin/heaven run http_server.hvn`
 Test : `curl http://127.0.0.1:8080/` → `hi`
 
+L'extrait historique ci-dessus est mis à jour conceptuellement : depuis
+l'enforcement TCP, les appels avec `unit` ou un handle d'un autre kind
+échouent avec `CapabilityDenied`.
+
 C'est la preuve concrète que la cible du §3 (`handle_rec` +
 stream) est faisable en Heaven pur, version récursive au lieu de
 `handle_rec` (qui viendra après `effects-consolidation`).
@@ -297,6 +301,10 @@ Dans `src/main.zig`, le flag instancie un `Heaven` dédié et appelle
 2. le découpe en 14 statements via `splitStatements`, évalue chacun ;
 3. arme le fuel (`@set_fuel 0`, infini) ;
 4. évalue `(hvn_http_serve_v2 18080)`.
+
+`hvn_http_serve_v2` acquiert désormais des capabilities distinctes
+pour listen/accept/read/write/close. Les kinds TCP sont vérifiés avant
+chaque opération ; le lien capability/fd reste une dette explicite.
 
 `hvn_http_serve_v2` :
 

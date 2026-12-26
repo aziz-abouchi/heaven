@@ -109,9 +109,9 @@ illisible et fragile. Un essai a ete rollback.
        do_path_of req _ = (do_path (H.req_path req))
        do_mime_of path _ = (do_mime path)
        do_body_of path _ = (FS.fs_read_public path)
-       do_respond client req _ = (seq (@net_write unit client
+       do_respond write_cap close_cap client req _ = (seq (@net_write write_cap client
          (do_http_response (do_path_of req 0) (do_body_of (do_path_of req 0) 0) 0))
-         (@net_close unit client))
+         (@net_close close_cap client))
        -- 6 petites fonctions, pas de let chain.
     Verbeux mais lisible.
 
@@ -196,3 +196,13 @@ dans la session, v0 est un jalon propre.
 - Bascule `main.zig` -> `heaven.eval("(serve_listen 8080)")`.
 - Suppression Vessel Zig (routes statiques historiques).
 
+
+
+## Mise à jour sécurité réseau — 2026-12-26
+
+Les anciens exemples qui passent `unit` à `@net_accept/read/write/close`
+ne sont plus exécutables : chaque opération vérifie désormais son kind
+(`net:accept`, `net:read`, `net:write`, `net:close`). Le serveur Hab
+acquiert ces droits séparément. La provenance du fd et son association
+à la capability restent une étape distincte ; voir
+`docs/spec/_capabilities_gap.md`.

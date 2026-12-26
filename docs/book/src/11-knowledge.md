@@ -371,7 +371,7 @@ le montre `examples/open_data/wikidata_live.hvn`.
                  let _ = (@tls_write h (req unit)) in
                  let resp = (@tls_read h) in
                  let _ = (@tls_close h) in
-                 let _ = (@net_close unit fd) in resp
+                 let _ = (@net_close close_cap fd) in resp
 
     -- Test : "HTTP/1.1 200 OK" dans la reponse brute.
     test "wikidata_200":
