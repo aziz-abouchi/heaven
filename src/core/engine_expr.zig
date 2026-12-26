@@ -444,6 +444,53 @@ test "TCP socket roles are enforced by the Engine handle table" {
     try std.testing.expect(!Engine.tcpRoleMatches(.unbound, .listener));
 }
 
+test "TCP network magics reject raw OS descriptor values" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const grants = [_]struct { id: u32, kind: CapKind }{
+        .{ .id = 1, .kind = .net_accept },
+        .{ .id = 2, .kind = .net_read },
+        .{ .id = 3, .kind = .net_write },
+        .{ .id = 4, .kind = .net_close },
+    };
+    for (grants) |grant| {
+        try engine.capabilities.put(allocator, grant.id, .{
+            .kind = grant.kind,
+            .resource = try allocator.dupe(u8, ""),
+        });
+    }
+
+    const cap_accept = try store.int(1);
+    const cap_read = try store.int(2);
+    const cap_write = try store.int(3);
+    const cap_close = try store.int(4);
+    const raw_fd = try store.int(777);
+    const payload_sym = try store.interner.intern("payload");
+    const payload = try store.lit(.{ .str = payload_sym });
+
+    const accept_fn = try store.sym("@net_accept");
+    const accept_call = try store.apply(accept_fn, &.{ cap_accept, raw_fd });
+    try std.testing.expectError(error.InvalidInput, engine.eval(accept_call));
+
+    const read_fn = try store.sym("@net_read");
+    const read_call = try store.apply(read_fn, &.{ cap_read, raw_fd });
+    try std.testing.expectError(error.InvalidInput, engine.eval(read_call));
+
+    const write_fn = try store.sym("@net_write");
+    const write_call = try store.apply(write_fn, &.{ cap_write, raw_fd, payload });
+    try std.testing.expectError(error.InvalidInput, engine.eval(write_call));
+
+    const close_fn = try store.sym("@net_close");
+    const close_call = try store.apply(close_fn, &.{ cap_close, raw_fd });
+    try std.testing.expectError(error.InvalidInput, engine.eval(close_call));
+}
+
 test "TCP socket handles reject unknown, wrong-role, and TLS-attached use" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
