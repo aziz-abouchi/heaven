@@ -208,6 +208,26 @@ Les motifs dépendants pourront établir des contraintes ou des impossibilités 
 
 Le dispatch des clauses conserve la sémantique de première clause applicable décrite dans `docs/spec/pattern-dispatch.md`. Les opérations avec effets, notamment `receive`, gardent leurs contrats spécifiques.
 
+### 9.1 État du langage constaté le 2026-12-26
+
+L'audit de `vendor/tree-sitter-heaven/grammar.js` confirme que la grammaire possède déjà :
+
+- `eq_decl` : clauses équationnelles avec motifs, gardes optionnelles et plusieurs opérateurs d'équation ;
+- `match_expr` : expression de matching avec motifs et gardes ;
+- `if_expr` : expression conditionnelle encore présente comme forme de premier ordre dans la grammaire.
+
+Le document `docs/spec/mir-nested-patterns.md` décrit un abaissement MIR déjà implémenté pour un sous-ensemble de motifs imbriqués, avec une profondeur bornée et un repli hors de ce sous-ensemble. `docs/spec/pattern-dispatch.md` décrit encore la mutualisation en arbre de décision comme une cible, la cascade ordonnée restant la référence sémantique.
+
+La direction à instruire est donc une **convergence**, pas l'invention d'un second système :
+
+1. faire des clauses équationnelles la forme canonique privilégiée des définitions ;
+2. traiter `match` comme une expression de décomposition locale, avec la même sémantique de motifs ;
+3. à terme, réduire `if c then a else b` au matching booléen, si les effets, l'ordre d'évaluation et les diagnostics restent strictement préservés ;
+4. ne retirer aucune forme existante avant d'avoir aligné parser Zig, Tree-sitter, interpréteur, MIR, QBE, WASM, LSP et corpus différentiel.
+
+L'existence de `eq_decl` ou de motifs imbriqués ne démontre ni l'exhaustivité générale, ni la prise en charge complète des motifs dépendants, ni l'absence de coût runtime. Ces propriétés nécessitent des contrats et des tests propres.
+
+
 ## 10. Frontière de confiance et interdictions
 
 - Le contenu de Knowledge, les documents importés et les sorties LLM sont des données non fiables.
