@@ -73,15 +73,15 @@ connexion, laisse le handler décider quoi faire).
 
 ### Forme cible (handle_rec)
 
-    serve : (NetCap) -> (Stream Request)
-    serve cap =
+    serve : ListenCap -> AcceptCap -> ReadCap -> WriteCap -> CloseCap -> Stream Request
+    serve listen_cap accept_cap read_cap write_cap close_cap =
       handle_rec
-        (lambda _ -> perform (Accept cap) unit)
+        (lambda _ -> perform (Accept accept_cap) unit)
         (lambda fd k ->
-          let req  = read fd cap in
+          let req  = read fd read_cap in
             let resp = handle req in
-              let _    = write fd (format_response resp) cap in
-                k (serve cap))
+              let _    = write fd (format_response resp) write_cap in
+                k (serve listen_cap accept_cap read_cap write_cap close_cap))
         0
 
 Chaque `perform (Accept cap) unit` remonte au handler, qui reçoit
@@ -91,14 +91,14 @@ serveur est **une stream paresseuse de requêtes** — pas une boucle
 
 ### Réponse unique
 
-    respond_once : (NetCap) -> Int -> Body -> Response
-    respond_once cap port body =
-      let listen_fd = listen port cap in
-        let client    = accept listen_fd cap in
-          let req     = read client cap in
-            let _     = write client (format_response (Pair 200 (Pair body nil))) cap in
-              let _   = close client cap in
-                close listen_fd cap
+    respond_once : ListenCap -> AcceptCap -> ReadCap -> WriteCap -> CloseCap -> Int -> Body -> Response
+    respond_once listen_cap accept_cap read_cap write_cap close_cap port body =
+      let listen_fd = listen port listen_cap in
+        let client = accept listen_fd accept_cap in
+          let req = read client read_cap in
+            let _ = write client (format_response (Pair 200 (Pair body nil))) write_cap in
+              let _ = close client close_cap in
+                close listen_fd close_cap
 
 C'est la version la plus simple — un client, une réponse, fin.
 Utile pour tester `curl localhost:8080` sans boucle.
@@ -109,9 +109,9 @@ Utile pour tester `curl localhost:8080` sans boucle.
 |---|---|
 | `@net_listen cap port` | fd serveur, écoute sur `port` |
 | `@net_accept cap fd` | fd client, bloque jusqu'à connexion |
-| `@net_read cap fd` | lit jusqu'à 4096 octets |
-| `@net_write cap fd body` | écrit, retourne 0 |
-| `@net_close cap fd` | ferme |
+| `@net_read cap fd` | lit jusqu'à 4096 octets ; exige `net:read` |
+| `@net_write cap fd body` | écrit, retourne 0 ; exige `net:write` |
+| `@net_close cap fd` | ferme ; exige `net:close` |
 | `@net_http_respond` | désactivé (`NotSupported`) : contournait les contrôles TCP par opération |
 
 Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
