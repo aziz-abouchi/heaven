@@ -4,7 +4,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
-- [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First : analyse des capacités, compatibilité sémantique, stratégies Reuse/Adapt/Lower/Implement et trajectoires JVM/BEAM.
+- [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First : analyse des capacités, compatibilité sémantique, stratégies Reuse/Adapt/Lower/Implement et trajectoires JVM/BEAM.\n- [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — profils de capacités JVM/JDK 25 et BEAM/OTP 29, sources officielles, limites sémantiques et premières vertical slices ; recherche documentaire, non implémentée.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
