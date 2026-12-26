@@ -315,6 +315,13 @@ pub const EGraph = struct {
         return class;
     }
 
+    /// Copy the node IDs before a caller performs addExpr/merge operations.
+    /// Both operations can append to a representative EClass and reallocate
+    /// its node buffer, invalidating a borrowed `nodes.items` slice.
+    pub fn snapshotClassNodes(self: *EGraph, class: ClassId) ![]Id {
+        return try self.allocator.dupe(Id, self.classes.items[class].nodes.items);
+    }
+
     pub fn addExpr(self: *EGraph, id: Id) !ClassId {
         if (id >= self.store.nodes.items.len) {
             platform.dbg(
@@ -1021,4 +1028,32 @@ test "egraph — exportToJson génère un JSON valide" {
     // a ete retiree. Ce fichier statique a ete supprime au profit de
     // /telemetry (live Store), qui inclut label + couleurs par tag.
     // Le test ne valide plus que le format JSON.
+}
+
+
+test "egraph class-node snapshot survives forced merge growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var egraph = EGraph.init(&store, allocator);
+    defer egraph.deinit();
+
+    const root_id = try store.sym("root");
+    const root_class = try egraph.addExpr(root_id);
+    const snapshot = try egraph.snapshotClassNodes(root_class);
+    defer allocator.free(snapshot);
+    const old_capacity = egraph.classes.items[root_class].nodes.capacity;
+
+    var index: i64 = 0;
+    while (index < 32) : (index += 1) {
+        const value = try store.int(index + 1);
+        const value_class = try egraph.addExpr(value);
+        _ = try egraph.merge(root_class, value_class);
+    }
+
+    try std.testing.expect(egraph.classes.items[root_class].nodes.capacity > old_capacity);
+    try std.testing.expectEqual(@as(usize, 1), snapshot.len);
+    try std.testing.expectEqual(root_id, snapshot[0]);
+    try std.testing.expect(egraph.classes.items[root_class].nodes.items.len > snapshot.len);
 }
