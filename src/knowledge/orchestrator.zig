@@ -7,6 +7,8 @@ const triple = @import("triple");
 const knowledge_store = @import("knowledge_store");
 const rdfs = @import("knowledge_rdfs");
 const prolog = @import("prolog");
+const kanren_expr = @import("kanren_expr");
+const expr = @import("expr");
 
 const Allocator = std.mem.Allocator;
 
@@ -558,4 +560,92 @@ test "Prolog adapter rejects malformed query without publishing results" {
 
     try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
     try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+/// A miniKanren adapter receives a pre-built Core relation pattern. Keeping
+/// pattern construction outside this adapter avoids inventing a second parser.
+pub const KanrenContext = struct {
+    engine: *kanren_expr.Kanren,
+    pattern: expr.Id,
+};
+
+pub fn registerKanren(registry: *Registry, context: *KanrenContext) !void {
+    try registry.register(.{
+        .name = "heaven.minikanren",
+        .engine = .minikanren,
+        .capabilities = &.{.relational_logic},
+        .context = @ptrCast(context),
+        .execute = runKanren,
+    });
+}
+
+fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+    const context: *KanrenContext = @ptrCast(@alignCast(raw_context));
+    var stream = try context.engine.queryPattern(context.pattern);
+    defer stream.deinit();
+
+    for (stream.answers.items) |substitution| {
+        var rendered: std.ArrayListUnmanaged(u8) = .{};
+        defer rendered.deinit(context.engine.allocator);
+        var iterator = substitution.map.iterator();
+        var visible: usize = 0;
+        while (iterator.next()) |entry| {
+            const value = try context.engine.store.toString(entry.value_ptr.*, context.engine.allocator);
+            defer context.engine.allocator.free(value);
+            if (visible > 0) try rendered.appendSlice(context.engine.allocator, ", ");
+            try rendered.appendSlice(context.engine.allocator, "?");
+            try rendered.append(context.engine.allocator, try std.fmt.allocPrint(
+                context.engine.allocator,
+                "{d}",
+                .{entry.key_ptr.*},
+            ));
+            try rendered.appendSlice(context.engine.allocator, " = ");
+            try rendered.appendSlice(context.engine.allocator, value);
+            visible += 1;
+        }
+        if (visible == 0) try rendered.appendSlice(context.engine.allocator, "true");
+        const object = try rendered.toOwnedSlice(context.engine.allocator);
+        defer context.engine.allocator.free(object);
+
+        try collector.emit(.{
+            .evidence = .{
+                .engine = .minikanren,
+                .outcome = .candidate,
+                .trust = .untrusted,
+            },
+            .subject = request.query,
+            .predicate = "minikanren.solution",
+            .object = object,
+        });
+    }
+}
+
+test "orchestrator invokes miniKanren adapter over a Core relation pattern" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+    var engine = kanren_expr.Kanren.init(&store, std.testing.allocator);
+    defer engine.deinit();
+    try engine.assertFact(try store.relation("human", &.{try store.sym("socrate")}, &.{}));
+    try engine.assertFact(try store.relation("human", &.{try store.sym("platon")}, &.{}));
+    const query_hole = try store.hole(0);
+    const pattern = try store.relation("human", &.{query_hole}, &.{});
+
+    var context = KanrenContext{ .engine = &engine, .pattern = pattern };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerKanren(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "human(?0)",
+        .required = &.{.relational_logic},
+        .preferred_engines = &.{.minikanren},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 2), report.results.items.len);
+    try std.testing.expectEqual(reasoning.Engine.minikanren, report.results.items[0].evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, report.results.items[0].evidence.trust);
+    try std.testing.expect(std.mem.indexOf(u8, report.results.items[0].object, "socrate") != null or
+        std.mem.indexOf(u8, report.results.items[1].object, "socrate") != null);
 }
