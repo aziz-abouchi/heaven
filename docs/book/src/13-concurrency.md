@@ -305,3 +305,24 @@ Le **vrai fix** (Phase 7) = étendre la détection TCO pour traverser
 pas un workaround caché. Voir aussi `core/std/loadtest.hvn` limité à
 50 iters et `core/std/fuzzer.hvn` qui utilise `Q.check` au lieu d'une
 récursion manuelle — même dette.
+
+
+## Prototype R1 — frames explicites et reprise locale (2026-12-26)
+
+Le dépôt contient maintenant un prototype interne de machine d'évaluation à frames explicites, testé séparément de `Engine.eval`. Il ne faut pas le confondre avec le scheduler coopératif ni avec une continuation générale déjà intégrée.
+
+Le sous-ensemble testé comprend les opérations binaires et comparaisons, les branches conditionnelles, les séquences `seq/block`, les bindings Core et le `let` S-expression, ainsi que la construction du tuple builtin.
+
+Pour un binding avec corps, la machine évalue d'abord la valeur dans l'environnement parent, clone la table de bindings, installe le nom dans le clone puis exécute le corps. La frame conserve les deux environnements ; à la sortie, le parent est restauré et le clone est libéré. Le shadowing imbriqué ne modifie donc pas l'environnement appelant. Un binding sans corps retourne seulement sa valeur.
+
+La frame `tuple` possède les identifiants source et les valeurs calculées dans une allocation contiguë. Elle évalue les éléments de gauche à droite et conserve l'index lors d'une suspension : les éléments déjà évalués ne sont pas rejoués.
+
+![Prototype R1 : pile de frames et environnements lexicaux possédés](images/13-r1-step-machine.svg)
+
+**Portée réelle :** tests unitaires de progression, de suspension/reprise locale, de shadowing et de non-rejeu. Les appels utilisateur, constructeurs ADT, closures générales, `letrec`, effets et intégration dans le chemin normal `Engine.eval` restent hors périmètre. Ce prototype ne prouve pas encore la reprise d'un programme Heaven complet.
+
+### Continuation R1 possédée : premier prototype
+
+La machine R1 peut maintenant transférer son état vers un handle one-shot sans cloner sa pile de frames. Le transfert conserve les valeurs déjà calculées, les compteurs et les environnements détenus. La reprise consomme le handle ; une seconde reprise est rejetée. Abandonner le handle libère les buffers de frames et les allocations des frames suspendues.
+
+Ce prototype reste local au moteur R1 : le Store demeure emprunté, et le scheduler, les effets et la distribution ne consomment pas encore ce handle. Il ne constitue donc pas encore une préemption runtime générale.
