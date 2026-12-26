@@ -165,3 +165,16 @@ Ces tests vérifient les chemins ciblés, pas l'ensemble des emprunts transitifs
 - Tests : croissance forcée du pool pendant la substitution du callee, vérification des arguments du sous-arbre et du parent, et vérification de l'arité reconstruite.
 
 Cette tranche ne clôt pas l'audit S0. Les emprunts restants et leurs effets transitifs doivent encore être classés.
+
+
+### Complément de l'audit #38 — TypeChecker dépendant (2026-12-26)
+
+Le `TypeChecker` de `elab.zig` peut construire des nœuds pendant la substitution et la réduction WHNF ; ses vues du pool ne sont donc pas implicitement stables.
+
+| Chemin | Risque | Protection / preuve |
+|---|---|---|
+| `TypeChecker.substituteVariable` — `apply` / `bind` / `lambda` | La substitution d'un enfant peut pousser un span avant la lecture des frères. | Snapshot des arguments/enfants avant le premier appel récursif. |
+| `TypeChecker.substVar` — `apply` / `bind` / `lambda` | Même risque ; le chemin `apply` doit effectivement itérer sur la copie, pas relire `applyArgs(node)`. | Snapshot avant substitution du callee et utilisation exclusive de la copie. |
+| `TypeChecker.typesEqual` — `apply` / `Pi` | La comparaison d'un enfant `Pi` peut appeler `substVar` et réallouer le pool avant la lecture des arguments frères ou du codomaine. | Snapshot des arguments ; codomaines copiés en IDs scalaires avant substitution. |
+
+Tests avec `pool.shrinkAndFree` couvrent les arguments frères d'une application, les deux enfants d'un bind et la comparaison alpha-équivalente de types dépendants sous une application parent.
