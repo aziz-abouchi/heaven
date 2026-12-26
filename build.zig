@@ -294,6 +294,16 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const knowledge_orchestrator_mod = b.addModule("knowledge_orchestrator", .{
+        .root_source_file = b.path("src/knowledge/orchestrator.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "assertion", .module = knowledge_assertion_mod },
+            .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
+        },
+    });
+
     const abi_mod = b.addModule("abi", .{
         .root_source_file = b.path("src/platform/abi/abi.zig"),
         .target = target,
@@ -2083,6 +2093,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "rdf_bridge", .module = rdf_bridge_mod },
                 .{ .name = "triple_store", .module = triple_store_mod },
                 .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
+                .{ .name = "knowledge_orchestrator", .module = knowledge_orchestrator_mod },
             },
         }),
     });
