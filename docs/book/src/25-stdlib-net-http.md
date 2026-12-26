@@ -116,7 +116,7 @@ Utile pour tester `curl localhost:8080` sans boucle.
 | `@net_close cap handle` | ferme ; exige `net:close` sur la ressource |
 | `@net_http_respond` | désactivé (`NotSupported`) : contournait les contrôles TCP par opération |
 
-Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
+Les handles sont opaques et propres à leur Engine ; ils ne sont pas des fd OS. Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
 
 ### Encart — état de compilation au 2026-10-19
