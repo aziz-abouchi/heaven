@@ -2,6 +2,13 @@
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
+## 2026-12-26 — File FIFO de mailbox à dequeue amorti
+
+- `Mailbox.receive()` avance désormais un index de tête au lieu de décaler tous les messages à chaque lecture.
+- Compactage linéaire occasionnel du préfixe consommé ; remise à zéro sans copie lorsque la file est entièrement drainée.
+- Les limites en nombre de messages et en octets, le FIFO, le transfert d'ownership des payloads et la comptabilité `queuedBytes()` sont conservés.
+- Ajout d'un test FIFO avec 192 messages traversant plusieurs seuils de compactage, ainsi que d'un test de `clear()` après lecture partielle.
+- Optimisation algorithmique ciblée : aucun gain chiffré n'est revendiqué avant mesure comparative.
 ## 2026-12-11 — Motifs imbriqués récursifs en MIR
 
 - ✅ `desugarClauses` accepte les motifs de constructeurs imbriqués récursivement, jusqu'à 8 niveaux.
