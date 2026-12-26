@@ -1,5 +1,8 @@
 # Scheduler préemptif — conception (C3)
 
+> **État courant au 2026-12-26 :** les sections datées du 2026-10-14 ci-dessous sont historiques et ne décrivent plus à elles seules le comportement courant. Le chemin `schedule` annule une tâche dont le budget de réductions expire sans `pending_capture.yield_task` ; il ne la remet pas automatiquement en file et ne redémarre pas son corps. `TaskState.preempted` reste réservé à une continuation réellement reprenable. Voir `docs/spec/_runtime_execution_audit.md` pour l'audit normatif. Le compteur `cpu_consumed_ns` et `Scheduler.chargeCpu` ajoutés le 2026-12-26 ne mesurent pas eux-mêmes le temps CPU et ne déclenchent aucune préemption : ils comptabilisent une durée mesurée fournie par l'appelant.
+
+
 **Date** : 2026-10-14
 **Statut** : analyse + décision. Implémentation partielle.
 **But** : clarifier l'état de C3 (préemption native), ce qui
