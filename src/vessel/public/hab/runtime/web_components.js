@@ -1,9 +1,13 @@
-// Hab Web Components adapter. The component model remains in Heaven;
-// this module only binds it to the browser's native Custom Elements contract.
+// Hab Web Components adapter. Heaven owns component semantics; this module
+// exposes the browser-native Custom Elements boundary.
 (function (global) {
   "use strict";
 
   const definitions = new Map();
+  const FORBIDDEN_PROPERTIES = new Set([
+    "__proto__", "prototype", "constructor", "innerHTML", "outerHTML",
+    "insertAdjacentHTML", "srcdoc", "style", "onload", "onclick"
+  ]);
 
   class HabElement extends global.HTMLElement {
     #root;
@@ -16,22 +20,45 @@
     }
 
     connectedCallback() {
-      this.#connected = true;
-      if (typeof this.onConnect === "function") this.onConnect();
+      if (!this.#connected) {
+        this.#connected = true;
+        if (typeof this.onConnect === "function") this.onConnect();
+      }
       this.requestUpdate();
     }
 
     disconnectedCallback() {
+      if (!this.#connected) return;
       this.#connected = false;
       if (typeof this.onDisconnect === "function") this.onDisconnect();
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
       if (oldValue === newValue) return;
+      const declarations = this.constructor.properties || {};
+      const declaration = declarations[name];
+      if (declaration && declaration.attribute !== false) {
+        const type = declaration.type || String;
+        this[name] = newValue === null
+          ? (Object.prototype.hasOwnProperty.call(declaration, "default") ? declaration.default : null)
+          : type === Boolean ? true
+          : type === Number ? Number(newValue)
+          : type === String ? newValue
+          : newValue;
+        if (type === Number && newValue !== null && !Number.isFinite(this[name])) {
+          throw new TypeError("[hab] invalid numeric attribute: " + name);
+        }
+      }
       if (typeof this.attributeChanged === "function") {
         this.attributeChanged(name, oldValue, newValue);
       }
       this.requestUpdate();
+    }
+
+    static get observedAttributes() {
+      return Object.entries(this.properties || {})
+        .filter(([, declaration]) => declaration.attribute !== false)
+        .map(([name, declaration]) => declaration.attribute || name.replace(/[A-Z]/g, c => "-" + c.toLowerCase()));
     }
 
     requestUpdate() {
@@ -40,17 +67,23 @@
       global.queueMicrotask(() => {
         this.#pending = false;
         if (!this.#connected || !this.isConnected) return;
-        const output = this.render();
-        if (!(output instanceof global.Node)) {
-          throw new TypeError("[hab] render() must return a DOM Node");
+        try {
+          const output = this.render();
+          if (!(output instanceof global.Node)) {
+            throw new TypeError("[hab] render() must return a DOM Node");
+          }
+          this.#root.replaceChildren(output);
+          if (typeof this.afterRender === "function") this.afterRender(this.#root);
+        } catch (error) {
+          this.dispatchEvent(new global.CustomEvent("hab-render-error", {
+            detail: { message: String(error && error.message || error) },
+            bubbles: true,
+            composed: true
+          }));
         }
-        this.#root.replaceChildren(output);
-        if (typeof this.afterRender === "function") this.afterRender(this.#root);
       });
     }
 
-    // Subclasses return DOM nodes, never HTML strings. Text must be created
-    // with document.createTextNode; attributes must pass the renderer policy.
     render() {
       throw new Error("[hab] HabElement.render() is abstract");
     }
@@ -60,15 +93,11 @@
         throw new TypeError("[hab] invalid custom event name");
       }
       this.dispatchEvent(new global.CustomEvent(type, {
-        detail,
-        bubbles: true,
-        composed: true,
+        detail, bubbles: true, composed: true
       }));
     }
 
-    get renderRoot() {
-      return this.#root;
-    }
+    get renderRoot() { return this.#root; }
   }
 
   function define(name, ElementClass) {
@@ -79,6 +108,17 @@
         !(ElementClass.prototype instanceof HabElement)) {
       throw new TypeError("[hab] custom elements must extend HabElement");
     }
+    const properties = ElementClass.properties || {};
+    for (const [key, declaration] of Object.entries(properties)) {
+      if (!/^[a-z][a-zA-Z0-9]*$/.test(key) || FORBIDDEN_PROPERTIES.has(key) ||
+          /^on/i.test(key) || !declaration || typeof declaration !== "object") {
+        throw new TypeError("[hab] invalid component property declaration: " + key);
+      }
+      if (declaration.type !== undefined &&
+          ![String, Number, Boolean].includes(declaration.type)) {
+        throw new TypeError("[hab] unsupported property type: " + key);
+      }
+    }
     if (definitions.has(name) || global.customElements.get(name)) {
       throw new Error("[hab] custom element already defined: " + name);
     }
@@ -88,19 +128,41 @@
   }
 
   function create(name, properties, children) {
-    if (!definitions.has(name)) throw new Error("[hab] unknown component: " + name);
+    const ElementClass = definitions.get(name);
+    if (!ElementClass) throw new Error("[hab] unknown component: " + name);
     const element = global.document.createElement(name);
     if (properties != null) {
-      for (const [key, value] of Object.entries(properties)) {
-        if (key === "__proto__" || key === "prototype" || key === "constructor" ||
-            key === "innerHTML" || key === "outerHTML" || key === "srcdoc" ||
-            key === "style" || /^on/i.test(key)) {
+      if (typeof properties !== "object" || Array.isArray(properties)) {
+        throw new TypeError("[hab] component properties must be an object");
+      }
+      const declarations = ElementClass.properties || {};
+      for (const key of Reflect.ownKeys(properties)) {
+        if (typeof key !== "string" || FORBIDDEN_PROPERTIES.has(key) || /^on/i.test(key)) {
           throw new TypeError("[hab] unsafe HTML properties are forbidden");
+        }
+        const descriptor = Object.getOwnPropertyDescriptor(properties, key);
+        if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+          throw new TypeError("[hab] accessor properties are forbidden: " + key);
+        }
+        if (!Object.prototype.hasOwnProperty.call(declarations, key)) {
+          throw new TypeError("[hab] undeclared component property: " + key);
+        }
+        const declaration = declarations[key];
+        const value = descriptor.value;
+        if (value !== null && declaration.type === Number && !Number.isFinite(value)) {
+          throw new TypeError("[hab] numeric property must be finite: " + key);
+        }
+        if (value !== null && declaration.type === String && typeof value !== "string") {
+          throw new TypeError("[hab] string property has wrong type: " + key);
+        }
+        if (value !== null && declaration.type === Boolean && typeof value !== "boolean") {
+          throw new TypeError("[hab] boolean property has wrong type: " + key);
         }
         element[key] = value;
       }
     }
     if (children != null) {
+      if (!Array.isArray(children)) throw new TypeError("[hab] component children must be an array");
       for (const child of children) {
         if (!(child instanceof global.Node)) {
           throw new TypeError("[hab] component children must be DOM Nodes");
@@ -112,10 +174,8 @@
   }
 
   global.habComponents = Object.freeze({
-    HabElement,
-    define,
-    create,
-    get: (name) => definitions.get(name) || null,
-    names: () => Array.from(definitions.keys()),
+    HabElement, define, create,
+    get: name => definitions.get(name) || null,
+    names: () => Array.from(definitions.keys())
   });
 })(window);
