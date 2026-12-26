@@ -215,9 +215,7 @@ confiance jusqu'à correction de la primitive et politique de grants hôte.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Trois outils exposés portent validated=true : echo, mlcpd_equiv et
-heaven_prove disposent d'un smoke test MCP bloquant dédié pour leur schéma
-et leur dispatch. Le scénario de cycle de vie exerce séparément les schémas
+Deux outils exposés portent validated=true : mlcpd_equiv et heaven_prove disposent d'un smoke test MCP bloquant dédié pour leur schéma et leur dispatch. echo reste non validé après un résultat vide sur le transport JSON-RPC (issue #116). Le scénario de cycle de vie exerce séparément les schémas
 et chemins de dispatch des 14 outils. Les autres outils et les deux outils
 disabled restent false faute de smoke test dédié. heaven_prove bénéficie
 en plus de tests/proofs/mcp_soundness.sh. validated ne signifie pas
