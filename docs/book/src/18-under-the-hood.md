@@ -112,8 +112,10 @@ fonction `snapshotArgs` du Store encapsule ce pattern.
 
 Ce n'est pas une règle réservée à l'évaluateur principal. Elle s'applique
 aussi aux chemins secondaires : `Heaven.interpForAssert` conserve des
-spans pendant l'évaluation de lambdas et de commandes intégrées ;
-`Math.deriveExpr` descend récursivement dans les arguments tout en
+spans pendant l'évaluation de lambdas et de commandes intégrées ; la
+bêta-réduction des lambdas de premier ordre dans `engine_expr.zig` snapshotte
+le corps avant l'évaluation de l'argument, qui peut reconstruire une
+application et déplacer le pool ; `Math.deriveExpr` descend récursivement dans les arguments tout en
 ajoutant les résultats dérivés ; `lowerHpToStore` abaisse récursivement
 les enfants dans le Store qu'il est en train de lire. Ces chemins copient
 désormais les identifiants avant les appels qui peuvent faire croître
