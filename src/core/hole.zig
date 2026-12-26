@@ -59,7 +59,10 @@ pub const HoleState = struct {
     /// The substitution is monotonic: an already refined hole cannot be replaced.
     pub fn refine(self: *HoleState, store: *const Store, hole_id: u32, expr_id: Id) Error!void {
         if (!self.holes.contains(hole_id)) return Error.UnknownHole;
-        if (self.subst.contains(hole_id)) return Error.AlreadyRefined;
+        if (self.subst.get(hole_id)) |existing| {
+            if (existing == expr_id) return;
+            return Error.AlreadyRefined;
+        }
         if (expr_id >= store.len()) return Error.InvalidExpression;
 
         var visited = std.AutoHashMapUnmanaged(Id, void){};
@@ -255,7 +258,9 @@ test "hole refinement is monotonic and rejects invalid expressions" {
     const value = try store.lit(.{ .int = 42 });
     try std.testing.expectError(error.InvalidExpression, hs.refine(&store, 0, std.math.maxInt(Id)));
     try hs.refine(&store, 0, value);
-    try std.testing.expectError(error.AlreadyRefined, hs.refine(&store, 0, value));
+    try hs.refine(&store, 0, value);
+    const other = try store.lit(.{ .int = 43 });
+    try std.testing.expectError(error.AlreadyRefined, hs.refine(&store, 0, other));
 }
 
 
