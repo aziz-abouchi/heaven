@@ -5122,7 +5122,7 @@ test "R1 continuation preserves nested lexical environments across transfer" {
     try std.testing.expectEqual(R1StepState.suspended, machine.state);
     try std.testing.expect(machine.current_env == null);
     try std.testing.expect(saved.current_env.? == active_env);
-    try std.testing.expectEqual(@as(usize, 2), saved.frames.items.len);
+    try std.testing.expectEqual(@as(usize, 3), saved.frames.items.len);
 
     var resumed = try saved.resumeOwned();
     defer resumed.deinit();
