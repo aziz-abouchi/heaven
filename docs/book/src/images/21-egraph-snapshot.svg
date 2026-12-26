@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="500" viewBox="0 0 1100 500" role="img" aria-labelledby="title desc">
+  <title id="title">Snapshot d'une e-classe avant mutation</title>
+  <desc id="desc">Une copie possédée des IDs est parcourue pendant que addExpr et merge peuvent réallouer le buffer de la classe représentante. Le snapshot reste stable et les nouveaux nœuds sont traités à l'itération suivante.</desc>
+  <defs>
+    <style>
+      .h{font:700 22px sans-serif;fill:#172033}.p{font:16px sans-serif;fill:#263449}.s{font:14px sans-serif;fill:#40516a}
+      .borrow{fill:#fff1f2;stroke:#e11d48;stroke-width:2}.copy{fill:#ecfdf5;stroke:#059669;stroke-width:2}
+      .mut{fill:#eef5ff;stroke:#3b82f6;stroke-width:2}.line{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#a)}
+    </style>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#64748b"/></marker>
+  </defs>
+  <text x="550" y="42" text-anchor="middle" class="h">EGraph : ne pas itérer sur un buffer muté</text>
+  <rect x="45" y="90" width="290" height="115" rx="14" class="borrow"/>
+  <text x="190" y="128" text-anchor="middle" class="h">nodes.items emprunté</text>
+  <text x="190" y="160" text-anchor="middle" class="p">[id₀, id₁, …]</text>
+  <text x="190" y="185" text-anchor="middle" class="s">dangereux si merge append ici</text>
+  <rect x="405" y="90" width="290" height="115" rx="14" class="copy"/>
+  <text x="550" y="128" text-anchor="middle" class="h">snapshotClassNodes</text>
+  <text x="550" y="160" text-anchor="middle" class="p">copie possédée [id₀, id₁, …]</text>
+  <text x="550" y="185" text-anchor="middle" class="s">stable pendant la passe</text>
+  <path d="M335 147 H405" class="line"/>
+  <rect x="765" y="90" width="290" height="115" rx="14" class="mut"/>
+  <text x="910" y="128" text-anchor="middle" class="h">addExpr / merge</text>
+  <text x="910" y="160" text-anchor="middle" class="p">réallocation possible</text>
+  <text x="910" y="185" text-anchor="middle" class="s">nouveaux IDs traités ensuite</text>
+  <path d="M695 147 H765" class="line"/>
+  <path d="M910 205 V265 H550 V300" class="line"/>
+  <rect x="330" y="300" width="440" height="115" rx="14" class="copy"/>
+  <text x="550" y="340" text-anchor="middle" class="h">Parcourir la copie</text>
+  <text x="550" y="372" text-anchor="middle" class="p">aucun pointeur EClass retenu après mutation</text>
+  <text x="550" y="397" text-anchor="middle" class="s">recanonicaliser / resnapshot à l'itération suivante</text>
+  <text x="550" y="465" text-anchor="middle" class="s">Le snapshot garantit la durée de vie mémoire, pas la correction sémantique des règles.</text>
+</svg>
