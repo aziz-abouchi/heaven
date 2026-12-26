@@ -252,4 +252,4 @@ Apache-2.0.
 
 ### Bidirectional compilation
 
-Heaven treats compilation and transpilation as bidirectional integrations: each supported target has a forward lowering path and a reverse reconstruction/import path. Round trips are classified as exact, normalized, partial or lossy. Source provenance, semantic compatibility, erased information and foreign target constructs remain explicit; arbitrary native binaries are not claimed to be exactly reversible. See the Target-Native First and bidirectional compilation contract in docs/spec/_target_native_compilation.md.
+The target-integration policy requires bidirectional contracts for every supported subset: a forward lowering path and a reverse reconstruction/import path. Round trips are classified as exact, normalized, partial or lossy. Source provenance, semantic compatibility, erased information and foreign target constructs remain explicit; arbitrary native binaries are not claimed to be exactly reversible. See the Target-Native First and bidirectional compilation contract in docs/spec/_target_native_compilation.md.
