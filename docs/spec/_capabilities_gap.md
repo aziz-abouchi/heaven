@@ -40,8 +40,11 @@ frontière d'autorisation/sandbox :
    Engine-owned et associés à une ressource (IP:port pour un client,
    port d'écoute pour un serveur). Les opérations accept/read/write/close
    vérifient leur capability contre cette ressource. L'acquisition reste
-   self-service et les capabilities TLS dédiées ne sont pas encore
-   raccordées.
+   self-service. `@tls_connect/read/write/close` exigent désormais leurs
+   kinds dédiés ; le scope de chaque opération peut cibler le hostname
+   associé au handle TLS. Un scope vide reste global pour compatibilité.
+   Le backend vérifie également la chaîne de certificats via les CA système
+   et le hostname du certificat ; les échecs de vérification ferment la connexion.
 6. **Filesystem** : les segments `..` et les octets NUL sont refusés,
    mais canonicalisation, symlinks et courses TOCTOU restent à traiter.
 7. **Ressources par préfixe** : chaque API doit définir explicitement si
@@ -63,8 +66,8 @@ non fiable, par l'OS ou un runtime réellement isolé.
 - Capacités transférables par dérivation restrictive, avec révocation et
   durée de vie explicites.
 - Étendre l'ownership opaque aux handles UDP, fichiers et ressources
-  natives ; ajouter des capabilities TLS dédiées et leur liaison aux
-  handles TCP sous-jacents.
+  natives ; auditer les scopes TLS et leur liaison à l'autorité du handle
+  TCP sous-jacent.
 - Auditer toutes les magics, FFI, syscalls et opérations indirectes.
 - Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 

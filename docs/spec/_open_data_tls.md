@@ -52,13 +52,26 @@ A eviter si `http_get` peut tester online (binaire natif, HTTP).
 
 **`src/platform/tls.zig`** : wrappers OpenSSL FFI (SSL_CTX_new,
 SSL_new, SSL_set_fd, SSL_connect, SSL_read, SSL_write, SSL_shutdown).
-2 tests linkage passent (`TLS_client_method`, `SSL_CTX_new`).
+La connexion exige désormais les chemins CA système, `SSL_VERIFY_PEER`,
+`SSL_set1_host` et un résultat `X509_V_OK` ; SNI et vérification du nom
+échouent en mode fermé. Les tests de linkage couvrent aussi les API de
+confiance et de vérification du hostname.
 
-**4 magics** dans `engine_expr.zig` :
-- `@tls_connect fd host` -> handle (pointer TlsConn)
-- `@tls_write handle data` -> n bytes
-- `@tls_read handle` -> response string (max 64KB)
-- `@tls_close handle`
+**4 magics** dans `engine_expr.zig`, avec capabilities par opération :
+- `@tls_connect cap tcp_handle host` -> handle TLS ; exige `tls:connect:<hostname>`
+- `@tls_write cap handle data` -> n bytes ; exige `tls:write:<hostname>`
+- `@tls_read cap handle` -> response string ; exige `tls:read:<hostname>`
+- `@tls_close cap handle` -> ferme la session TLS ; exige `tls:close:<hostname>`
+
+Le handle TCP transmis à `@tls_connect` est un handle opaque Engine, pas un
+descripteur OS. Le hostname est conservé dans le handle TLS et vérifié pour
+chaque opération. OpenSSL vérifie aussi la chaîne jusqu'à une CA système
+et le hostname du certificat ; SNI seul ne suffit pas. L'absence de magasin
+CA ou une erreur de correspondance entraîne un refus. Un scope vide reste
+global pour compatibilité explicite.
+La fermeture TLS libère l'attachement ; le socket doit ensuite être fermé
+explicitement avec `@net_close net:close`. `cap_acquire` reste self-service :
+ces contrôles dynamiques ne constituent pas une sandbox hostile.
 
 **Linkage** : `build.zig` lie `libssl` + `libcrypto` (Nix/Guix store,
 pkg-config). `tls_mod.link_libc = true`.
