@@ -744,3 +744,16 @@ Le bootstrap et le runtime préemptif progressent en parallèle, mais le compila
 ### B0.1b — état d'implémentation au 2026-12-25
 
 Le writer de module versionné est maintenant présent dans `src/core/module_dump.zig` et son test est branché à `zig build test`. Il sérialise types, paramètres, constructeurs, métadonnées runtime et clauses ordonnées en réutilisant le dumper Core d'expressions. La lecture/reconstruction et le round-trip restent ouverts ; le CLI `dump-sexpr` ne prétend pas encore dumper les déclarations.
+
+
+---
+
+## Décision de frontière — Zig bootstrap, Heaven cible (2026-12-26)
+
+La roadmap historique doit désormais être lue avec [\`_zig_bootstrap_boundary.md\`](./_zig_bootstrap_boundary.md).
+
+**Règle normative :** Zig est un langage de bootstrap transitoire, pas la définition permanente de la sémantique du compilateur ou du runtime. Toute nouvelle brique Zig qui porte une politique Heaven doit avoir un contrat indépendant du langage hôte, une cible Heaven-native identifiée et des tests de conformité/différentiels.
+
+Le portage ne signifie pas réécrire en Heaven les opérations strictement dépendantes de la machine. Les syscalls, horloges, threads, mémoire OS, sockets et ABI peuvent rester derrière des adaptateurs hôtes minimaux. Les règles du langage, l'élaboration, le Core, le MIR, QTT, les continuations, les politiques du scheduler, les acteurs, la supervision et les protocoles doivent converger vers des implémentations Heaven.
+
+**Statut actuel :** décision d'architecture seulement. Les prototypes Zig existants, notamment R1, ne sont pas déclarés Heaven-native. Les critères de portage, d'auto-hébergement et de réduction du bootstrap sont distincts.
