@@ -93,9 +93,10 @@ décrit plus haut.
 - `@net_socket`, `@net_connect` et `@net_listen` vérifient leur
   capability. UDP vérifie les kinds socket/send/receive et `@net_sendto`
   contrôle aussi la destination IP:port.
-- Le binding des capabilities aux handles TCP pour accept/read/write/close
-  et l'héritage des droits à travers TLS restent incomplets. UDP receive
-  ne limite pas encore la source distante.
+- Les magics TCP accept/read/write/close doivent encore valider leur
+  kind avant chaque appel système ; le binding entre capability et fd reste
+  également incomplet. L'héritage des droits à travers TLS reste à traiter.
+  UDP receive ne limite pas encore complètement la source distante.
 - `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
   tant qu'aucun snapshot réel n'est raccordé au moteur.
 
