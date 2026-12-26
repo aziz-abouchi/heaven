@@ -1036,11 +1036,12 @@ pub const Math = struct {
                 return self.store.binop("*", expr_id, try self.store.sym(self.store.interner.resolve(var_sym)));
             },
             .apply => {
-                const p = self.store.pool.items;
-                const raw = node.span_a.slice(p);
-                // span_a = [func_id, arg1, arg2, ...] — on saute le func
+                const raw = node.span_a.slice(self.store.pool.items);
+                // Snapshot avant intégration récursive : chaque branche peut
+                // ajouter des nœuds/spans et déplacer Store.pool.
                 if (raw.len < 2) return self.store.int(0);
-                const args = raw[1..];
+                const args = try self.store.snapshotArgs(self.allocator, raw[1..]);
+                defer self.allocator.free(args);
                 const op_node = self.store.get(node.payload);
                 if (op_node.tag != .sym) return self.store.int(0);
                 const op = self.store.interner.resolve(op_node.payload);
@@ -1315,10 +1316,11 @@ pub const Math = struct {
                 const func_node = self.store.get(node.payload);
                 if (func_node.tag != .sym) return id;
                 const op = self.store.interner.resolve(func_node.payload);
-                const p = self.store.pool.items;
-                const raw = node.span_a.slice(p);
+                const raw = node.span_a.slice(self.store.pool.items);
                 if (raw.len != 3) return id; // func + 2 args
-                const args = raw[1..]; // skip func
+                // Recursive simplification can append to Store.pool.
+                const args = try self.store.snapshotArgs(self.allocator, raw[1..]);
+                defer self.allocator.free(args);
 
                 const left = try self.simplifyMath(args[0]);
                 const right = try self.simplifyMath(args[1]);
@@ -1726,5 +1728,64 @@ test "foldConstants snapshots sibling IDs across recursive Store pool growth" {
     const result_args = store.spanSliceConst(result_node.span_a);
     try std.testing.expectEqual(@as(usize, 3), result_args.len);
     try std.testing.expectEqual(y, result_args[2]);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result_args[1]).tag);
+}
+
+
+test "integrateExpr snapshots sibling IDs across recursive Store pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var math = Math{
+        .store = &store,
+        .engine = undefined,
+        .bridge = undefined,
+        .parser = undefined,
+        .allocator = allocator,
+    };
+
+    const plus = try store.sym("+");
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const root = try store.apply(plus, &.{ x, one });
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try math.integrateExpr(root, x);
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result).tag);
+}
+
+test "simplifyMath snapshots sibling IDs across recursive Store pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var math = Math{
+        .store = &store,
+        .engine = undefined,
+        .bridge = undefined,
+        .parser = undefined,
+        .allocator = allocator,
+    };
+
+    const plus = try store.sym("+");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const a = try store.sym("a");
+    const b = try store.sym("b");
+    const left = try store.apply(plus, &.{ x, y });
+    const right = try store.apply(plus, &.{ a, b });
+    const root = try store.apply(plus, &.{ left, right });
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try math.simplifyMath(root);
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result).tag);
+    const result_args = store.applyArgs(store.get(result));
+    try std.testing.expectEqual(@as(usize, 2), result_args.len);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result_args[0]).tag);
     try std.testing.expectEqual(expr.Tag.apply, store.get(result_args[1]).tag);
 }
