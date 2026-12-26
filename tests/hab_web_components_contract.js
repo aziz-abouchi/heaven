@@ -48,8 +48,21 @@ class CounterElement extends api.HabElement {
   render() { return new FakeNode("span", this.value || "0"); }
 }
 api.define("hab-counter", CounterElement);
+class ImplicitStringElement extends api.HabElement {
+  static get properties() { return { label: {} }; }
+  render() { return new FakeNode("span", this.label || ""); }
+}
+api.define("hab-implicit-string", ImplicitStringElement);
+assert.throws(
+  () => api.create("hab-implicit-string", { label: 42 }),
+  /string property has wrong type/
+);
+assert.equal(api.create("hab-implicit-string", { label: "ok" }).label, "ok");
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
+assert.equal(element.amount, 4);
+assert.equal(element.active, false);
+assert.equal(element.ignored, null);
 assert.equal(element.children.length, 1);
 assert.equal(
   Array.from(CounterElement.observedAttributes).join(","),
