@@ -72,7 +72,7 @@ fn appendFmt(allocator: Allocator, out: *std.ArrayList(u8), comptime fmt: []cons
 }
 
 fn parseManifest(allocator: Allocator, source: []const u8) !std.json.Parsed(Value) {
-    return std.json.parseFromSlice(Value, allocator, source, .{ .allocate = .alloc_always });
+    return std.json.parseFromSlice(Value, allocator, source, .{});
 }
 
 fn manifestFields(root: Value) !Manifest {
