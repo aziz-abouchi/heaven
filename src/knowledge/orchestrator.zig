@@ -546,7 +546,7 @@ pub fn registerProlog(registry: *Registry, context: *PrologContext) !void {
 fn runProlog(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
     const context: *PrologContext = @ptrCast(@alignCast(raw_context));
     const goal = context.engine.parseAtom(request.query) orelse return error.InvalidPrologQuery;
-    var solutions = context.engine.solve(goal, context.allocator);
+    var solutions = try context.engine.solveChecked(goal, context.allocator);
     defer solutions.deinit(context.allocator);
 
     for (solutions.items) |solution| {
