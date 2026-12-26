@@ -141,3 +141,20 @@ Ces statuts ne sont pas interchangeables. En particulier, « porté en Heaven »
 - _r1_eval_machine.md : contrat de la machine d'évaluation et de la continuation R1.
 - _green_fast.md : arbitrages de coûts et d'allocations.
 - _workstreams.md : gouvernance des chantiers parallèles.
+
+
+## 10. Cas d'application : budget CPU par tâche
+
+La comptabilisation CPU illustre la séparation entre mesure hôte et politique Heaven. Le prototype Zig courant ajoute `Task.cpu_consumed_ns` et `Scheduler.chargeCpu(index, elapsed_ns)`. Cette primitive cumule une durée fournie par l'appelant, détecte le débordement et classe le budget (`unbudgeted`, `within_budget`, `exhausted`). Elle ne mesure pas elle-même le CPU, n'applique aucun quota et ne préempte pas.
+
+La migration cible doit séparer trois contrats :
+
+1. **Provider hôte** : retourne une durée CPU attribuable à l'unité d'exécution concernée, ou `unavailable`. Une mesure `RUSAGE_SELF` du processus entier ne peut pas être attribuée à chaque tâche lorsque plusieurs tâches partagent le processus. Le temps mural n'est pas une mesure CPU.
+2. **Comptabilité Heaven** : fonction déterministe qui reçoit une quantité mesurée et l'état de budget, calcule le nouvel état et retourne un résultat explicite. Elle définit les bornes, le traitement des entrées invalides et le débordement sans dépendre d'un type Zig ou d'un allocateur hôte.
+3. **Politique Heaven** : décide quoi faire d'un budget épuisé (continuer, refuser une nouvelle tranche, demander une suspension ou annuler selon le contrat). Une décision de suspension n'est valide que si une continuation exécutable possédée a été capturée ; le compteur CPU ne peut pas fabriquer cet état.
+
+Le provider peut rester un adaptateur par plateforme. Les règles de cumul, de budget et de transition de tâche doivent être portées en Heaven. Le même contrat doit s'appliquer aux backends natif et WASM ; si une cible ne peut pas fournir une mesure attribuable, elle publie explicitement cette indisponibilité au lieu de substituer une approximation silencieuse.
+
+**Fixtures de conformité minimales** : cumul sous budget ; égalité exacte au budget ; dépassement ; budget nul ; absence de budget ; durée nulle ; entrée négative rejetée ; overflow transactionnel ; index de tâche invalide ; état de tâche inchangé par la seule comptabilité. Ces cas doivent être exécutés contre le prototype bootstrap et l'implémentation Heaven, avec comparaison des résultats et des erreurs.
+
+**Statut au 2026-12-26** : prototype de comptabilité Zig présent et CI verte sur sa branche ; provider CPU par tâche absent ; politique d'application du budget absente ; implémentation Heaven-native absente. Ne pas annoncer une préemption CPU opérationnelle.
