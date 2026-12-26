@@ -42,7 +42,7 @@ pub const HoleRuntime = struct {
     }
 
     pub fn refine(self: *HoleRuntime, hole_id: u32, expr_id: Id) !void {
-        try self.hole_state.refine(hole_id, expr_id);
+        try self.hole_state.refine(self.store, hole_id, expr_id);
     }
 
     pub fn hasUnresolved(self: *HoleRuntime, id: Id) bool {
