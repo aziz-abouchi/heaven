@@ -6049,3 +6049,41 @@ test "env-bound lambda snapshots its body before argument evaluation grows Store
     const tuple_head = store.get(result_node.payload);
     try std.testing.expectEqualStrings("tuple", store.interner.resolve(tuple_head.payload));
 }
+
+
+
+test "first-class lambda snapshots body across argument evaluation growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const sym_f = try store.interner.intern("f");
+    const x_ref = try store.sym("x");
+    const one = try store.int(1);
+    const plus = try store.sym("+");
+    const lambda_body = try store.apply(plus, &.{ x_ref, one });
+    const lambda = try store.lambda(&.{"x"}, lambda_body);
+    const f_ref = try store.sym("f");
+    const operator = try store.bindSymWithBody(sym_f, lambda, f_ref);
+
+    // Evaluating the argument performs another first-class lambda call.
+    // Its substitution rebuilds the body application and grows Store.pool.
+    const inner_argument = try store.apply(operator, &.{one});
+    const application = try store.apply(operator, &.{inner_argument});
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try engine.eval(application);
+
+    const result_node = store.get(result);
+    try std.testing.expectEqual(Tag.lit, result_node.tag);
+    switch (store.getLit(result_node.aux)) {
+        .int => |value| try std.testing.expectEqual(@as(i64, 3), value),
+        else => return error.TestUnexpectedResult,
+    }
+    try std.testing.expect(store.pool.capacity > capacity_before);
+}
