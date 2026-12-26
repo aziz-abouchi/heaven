@@ -347,7 +347,7 @@ pub const Transform = struct {
                     if (platform.time.nanoTimestamp() - start > budget_ns) break;
                     // addExpr/merge can append to a representative class and
                     // reallocate its node buffer. Iterate over a stable snapshot.
-                    const node_ids = try self.allocator.dupe(Id, egraph.classes.items[class_idx].nodes.items);
+                    const node_ids = try egraph.snapshotClassNodes(class_idx);
                     defer self.allocator.free(node_ids);
 
                     for (node_ids) |node_id| {
