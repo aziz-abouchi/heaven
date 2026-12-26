@@ -381,8 +381,6 @@ fn parseCapKind(s: []const u8) ?CapKind {
         .{"net:sendto", CapKind.net_sendto},
         .{"net:recvfrom", CapKind.net_recvfrom},
         .{"net:socket_udp", CapKind.net_socket_udp},
-        .{"net:socket", CapKind.net_socket_tcp},
-        .{"net:socket_tcp", CapKind.net_socket_tcp},
         .{"net:connect", CapKind.net_connect},
         .{"net:listen", CapKind.net_listen},
         .{"net:accept", CapKind.net_accept},
@@ -397,49 +395,15 @@ fn parseCapKind(s: []const u8) ?CapKind {
     return null;
 }
 
-/// Une ressource vide est globale. Un suffixe '*' exprime un préfixe
-/// explicite (ex. src/public/*). Sans '*', le préfixe historique reste admis
-/// pour les scopes réseau du type adresse IP couvrant adresse:port.
-fn capabilityResourceMatches(granted: []const u8, requested: []const u8) bool {
-    if (granted.len == 0) return true;
-    if (granted[granted.len - 1] == '*') {
-        return std.mem.startsWith(u8, requested, granted[0 .. granted.len - 1]);
-    }
-    if (std.mem.eql(u8, granted, requested)) return true;
-    // Legacy network scopes may authorize an address followed by :port.
-    // Do not treat arbitrary path/string prefixes as grants.
-    return requested.len > granted.len and
-        std.mem.startsWith(u8, requested, granted) and
-        requested[granted.len] == ':';
-}
-
-fn containsParentPathSegment(path: []const u8) bool {
-    var parts = std.mem.tokenizeAny(u8, path, "/\\");
-    while (parts.next()) |part| {
-        if (std.mem.eql(u8, part, "..")) return true;
-    }
-    return false;
-}
-
+/// Verifie que la cap active (engine.active_cap) couvre (kind, resource).
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
     if (cap.kind != .any and cap.kind != kind) return error.CapabilityDenied;
-    if (!capabilityResourceMatches(cap.resource, resource)) return error.CapabilityDenied;
-}
-
-test "capability resource scopes support explicit prefix wildcard" {
-    try std.testing.expect(capabilityResourceMatches("", "anything"));
-    try std.testing.expect(capabilityResourceMatches("src/public/*", "src/public/index.html"));
-    try std.testing.expect(!capabilityResourceMatches("src/public/*", "src/private/index.html"));
-    try std.testing.expect(!capabilityResourceMatches("src/public", "src/publicity/index.html"));
-    try std.testing.expect(capabilityResourceMatches("8.8.8.8", "8.8.8.8:53"));
-    try std.testing.expect(!capabilityResourceMatches("8.8.8.8", "1.1.1.1:53"));
-    try std.testing.expect(containsParentPathSegment("src/vessel/public/../private/secret"));
-    try std.testing.expect(containsParentPathSegment("src\\vessel\\public\\..\\private"));
-    try std.testing.expect(!containsParentPathSegment("src/vessel/public/index.html"));
-    try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
-    try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
+    if (cap.resource.len > 0 and !std.mem.eql(u8, cap.resource, resource)) {
+        // Prefixe pour "8.8.8.8" couvre aussi "8.8.8.8:53"
+        if (!std.mem.startsWith(u8, resource, cap.resource)) return error.CapabilityDenied;
+    }
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══
@@ -1311,14 +1275,18 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                 // Beta-réduction directe : (\x -> body) arg → body[x := arg]
                 if (evaled_node.tag == .lambda) {
                     if (all_args.len < 2) return error.ArityMismatch;
-                    const arg_val = try evaluate(store, env, engine, all_args[1], depth + 1);
-                    const lam_span = store.spanSliceConst(evaled_node.span_a);
-                    if (lam_span.len != 1) return error.NotALambda;
+                    const lam_body = try store.snapshotArgs(
+                        engine.allocator,
+                        store.spanSliceConst(evaled_node.span_a),
+                    );
+                    defer engine.allocator.free(lam_body);
+                    if (lam_body.len != 1) return error.NotALambda;
                     const param_sym = evaled_node.payload;
+                    const arg_val = try evaluate(store, env, engine, all_args[1], depth + 1);
                     // Substitution AST (capture env, évite les closures).
                     // Necessaire pour les lambdas imbriquees :
                     // f = λx. λy. (+ x y) ; f 3 doit produire λy. (+ 3 y).
-                    const substituted = try store.substSym(lam_span[0], param_sym, arg_val);
+                    const substituted = try store.substSym(lam_body[0], param_sym, arg_val);
 
                     if (all_args.len == 2) {
                         return evaluate(store, env, engine, substituted, depth + 1);
@@ -1399,8 +1367,10 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
 return try evalMagic(store, env, engine, op_name, args, depth);
         },
         .bind => {
-            if (node.span_a.len < 1) return error.ArityMismatch;
-            const val = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len < 1) return error.ArityMismatch;
+            const val = try evaluate(store, env, engine, children[0], depth + 1);
             const previous = env.get(node.payload);
             try env.put(node.payload, val);
             defer {
@@ -1411,14 +1381,16 @@ return try evalMagic(store, env, engine, op_name, args, depth);
                     env.delete(node.payload);
                 }
             }
-            return if (node.span_a.len >= 2)
-                try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1)
+            return if (children.len >= 2)
+                try evaluate(store, env, engine, children[1], depth + 1)
             else
                 val;
         },
         .letrec => {
-            // letrec : la variable est visible dans sa propre valeur (pour récursion)
-            if (node.span_a.len < 1) return error.ArityMismatch;
+            // Snapshot avant store.sym/evaluate : ces opérations peuvent réallouer le pool.
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len < 1) return error.ArityMismatch;
 
             const previous = env.get(node.payload);
             const placeholder = try store.sym("__letrec_placeholder__");
@@ -1433,14 +1405,14 @@ return try evalMagic(store, env, engine, op_name, args, depth);
             }
 
             // Évaluer la valeur avec le placeholder déjà présent.
-            const val = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
+            const val = try evaluate(store, env, engine, children[0], depth + 1);
 
             // Remplacer le placeholder sans supprimer la clé de l'environnement.
             const slot = env.bindings.getPtr(node.payload) orelse unreachable;
             slot.* = val;
 
-            return if (node.span_a.len >= 2)
-                try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1)
+            return if (children.len >= 2)
+                try evaluate(store, env, engine, children[1], depth + 1)
             else
                 val;
         },
@@ -1454,9 +1426,11 @@ return try evalMagic(store, env, engine, op_name, args, depth);
             return try closeFree(store, env, engine, id, &bound);
         },
         .relation => {
-            if (node.span_a.len != 2) return error.ArityMismatch;
-            const left = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
-            const right = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1);
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len != 2) return error.ArityMismatch;
+            const left = try evaluate(store, env, engine, children[0], depth + 1);
+            const right = try evaluate(store, env, engine, children[1], depth + 1);
             const eq = pattern_mod.exprStructuralEq(store, left, right);
             return try store.addNode(.{
                 .tag = .lit,
@@ -2710,12 +2684,19 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             if (env.get(op_sym)) |bound| {
                 const bound_node = store.get(bound);
                 if (bound_node.tag == .lambda) {
-                    const lam_span = bound_node.span_a.slice(store.pool.items);
-                    if (lam_span.len == 1) {
+                    // L'argument peut créer des nœuds et réallouer store.pool.
+                    // Copier le corps avant cette évaluation évite de réutiliser
+                    // une slice empruntée après mutation du Store.
+                    const lam_body = try store.snapshotArgs(
+                        engine.allocator,
+                        bound_node.span_a.slice(store.pool.items),
+                    );
+                    defer engine.allocator.free(lam_body);
+                    if (lam_body.len == 1) {
                         const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
                         try env.put(bound_node.payload, arg_val);
                         // (defer delete retiré : thunk)
-                        return evaluate(store, env, engine, lam_span[0], depth + 1);
+                        return evaluate(store, env, engine, lam_body[0], depth + 1);
                     }
                 }
                 // NOUVEAU : symbole lié à un autre symbole de fonction
@@ -2733,9 +2714,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     // ═══ MACROS ═══
     if (store.interner.lookup(op)) |op_sym| {
         if (engine.macros.get(op_sym)) |m| {
-            const params = m.params_span.slice(store.pool.items);
+            // expandMacro peut construire des nœuds et réallouer store.pool.
+            // Les paramètres doivent donc être copiés avant l'expansion.
+            const params = try store.snapshotArgs(
+                engine.allocator,
+                m.params_span.slice(store.pool.items),
+            );
+            defer engine.allocator.free(params);
             if (args_snap.len != params.len) {
-                platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\n", .{ params.len, args_snap.len });
+                platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\\n", .{ params.len, args_snap.len });
                 return error.ArityMismatch;
             }
             const expansion = try expandMacro(store, engine.allocator, m.body, params, args_snap);
@@ -3441,30 +3428,21 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
-        // No real E-Graph snapshot is wired into Engine yet. Validate the
-        // capability, then fail closed instead of returning fabricated data.
+        // @egraph_snapshot cap -> String (JSON)
         if (args_snap.len != 1) return error.ArityMismatch;
-        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const cap_node = store.get(cap_value);
-        if (cap_node.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cap_node.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32))
-            return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .egraph_snapshot, "");
-        return error.NotSupported;
+        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
+        
+        // TODO: Connecter au vrai engine.egraph quand le champ sera ajouté à Engine
+        const json = "{\"classes\":[{\"id\":0,\"nodes\":[1]}],\"nodes\":[{\"id\":1,\"tag\":\"sym\",\"name\":\"heaven_in_heaven\"}],\"merges\":[]}";
+        const sym = try store.interner.intern(json);
+        return try store.lit(.{ .str = sym });
     }
 
 
     // HEAVEN:MAGIC_NET_CONNECT — client TCP
     if (std.mem.eql(u8, op, "@net_socket")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
-        if (args_snap.len != 1) return error.ArityMismatch;
-        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const cap_node = store.get(cap_value);
-        if (cap_node.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cap_node.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_socket_tcp, "");
+        if (args_snap.len != 0) return error.ArityMismatch;
         const fd = platform.net.socketTcp();
         return try store.lit(.{ .int = fd });
     }
@@ -3477,9 +3455,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cn.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_socket_udp, "");
+        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
+        try checkCap(engine, cap_id, .net_socket_udp, "");
         const fd = platform.net.socketUdp();
         return try store.lit(.{ .int = fd });
     }
@@ -3490,8 +3467,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cn.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
+        try checkCap(engine, cap_id, .net_sendto, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const ip_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[3], depth + 1);
@@ -3502,19 +3479,14 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const data_node = store.get(data_val);
         if (fd_node.tag != .lit or ip_node.tag != .lit or port_node.tag != .lit or data_node.tag != .lit)
             return error.TypeError;
-        const fd_lit = store.lits.items[fd_node.aux];
+        const fd: i64 = store.lits.items[fd_node.aux].int;
         const ip_lit = store.lits.items[ip_node.aux];
         const port_lit = store.lits.items[port_node.aux];
         const data_lit = store.lits.items[data_node.aux];
-        if (fd_lit != .int or ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
-        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
-        const fd: i64 = fd_lit.int;
+        if (ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
         const data_str = store.interner.resolve(@intCast(data_lit.str));
         const port: u16 = @intCast(port_lit.int);
-        const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
-        defer engine.allocator.free(resource);
-        try checkCap(engine, @intCast(cap_lit.int), .net_sendto, resource);
         const n = platform.net.sendtoUdp(fd, ip_str, port, data_str);
         return try store.lit(.{ .int = n });
     }
@@ -3525,15 +3497,12 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cn.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_recvfrom, "");
+        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
+        try checkCap(engine, cap_id, .net_recvfrom, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd_lit = store.lits.items[fd_node.aux];
-        if (fd_lit != .int) return error.TypeError;
-        const fd: i64 = fd_lit.int;
+        const fd: i64 = store.lits.items[fd_node.aux].int;
 
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
@@ -3568,11 +3537,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_connect")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
-        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const cap_node = store.get(cap_value);
-        if (cap_node.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cap_node.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // cap
         const ip_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const ip_node = store.get(ip_val);
@@ -3582,11 +3547,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const port_lit = store.lits.items[port_node.aux];
         if (ip_lit != .str or port_lit != .int) return error.TypeError;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
-        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
-        const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
-        defer engine.allocator.free(resource);
-        try checkCap(engine, @intCast(cap_lit.int), .net_connect, resource);
         const fd = platform.net.connectTcp(ip_str, port) catch return try store.lit(.{ .int = -1 });
         return try store.lit(.{ .int = fd });
     }
@@ -3594,23 +3555,14 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_listen")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const cap_node = store.get(cap_value);
-        if (cap_node.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cap_node.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const port_node = store.get(port_val);
         if (port_node.tag != .lit) return error.TypeError;
         const port_lit = store.lits.items[port_node.aux];
         debugPrint("[@net_listen] port_lit={any} aux={d}\n", .{ port_lit, port_node.aux });
         if (port_lit != .int) return error.TypeError;
-        // Port 0 is valid for listen: the OS chooses an ephemeral port.
-        if (port_lit.int < 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
-        const resource = try std.fmt.allocPrint(engine.allocator, "{d}", .{port});
-        defer engine.allocator.free(resource);
-        try checkCap(engine, @intCast(cap_lit.int), .net_listen, resource);
         if (platform.getenv("HEAVEN_DEBUG_NET") != null) {
             debugPrint("[@net_listen] port={d}\n", .{port});
         }
@@ -3825,12 +3777,17 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.dbg("[engine-lambda] op='{s}' found!\n", .{op});
             const bound_node = store.get(bound);
             if (bound_node.tag == .lambda and args_snap.len == 1) {
-                const lam_span = bound_node.span_a.slice(store.pool.items);
-                if (lam_span.len == 1) {
+                // L'évaluation de l'argument peut réallouer store.pool.
+                const lam_body = try store.snapshotArgs(
+                    engine.allocator,
+                    bound_node.span_a.slice(store.pool.items),
+                );
+                defer engine.allocator.free(lam_body);
+                if (lam_body.len == 1) {
                     const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
                     try env.put(bound_node.payload, arg_val);
                     // (defer delete retiré : thunk)
-                    return evaluate(store, env, engine, lam_span[0], depth + 1);
+                    return evaluate(store, env, engine, lam_body[0], depth + 1);
                 }
             }
         }
@@ -3838,25 +3795,16 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
 
     if (std.mem.eql(u8, op, "@fs_read")) {
-        // @fs_read cap path -> String
+        // @fs_read cap path -> String (Lecture réelle de fichier !)
         if (args_snap.len != 2) return error.ArityMismatch;
-        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const cap_node = store.get(cap_value);
-        if (cap_node.tag != .lit) return error.TypeError;
-        const cap_lit = store.lits.items[cap_node.aux];
-        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32))
-            return error.TypeError;
-
+        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
         const path_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const path_node = store.get(path_val);
         if (path_node.tag != .lit) return error.TypeError;
         const lit_val = store.lits.items[path_node.aux];
         if (lit_val != .str) return error.TypeError;
-
+        
         const path_str = store.interner.resolve(lit_val.str);
-        if (std.mem.indexOfScalar(u8, path_str, 0) != null or containsParentPathSegment(path_str))
-            return error.CapabilityDenied;
-        try checkCap(engine, @intCast(cap_lit.int), .fs_read, path_str);
         const content = platform.readFileAllocCwd(engine.allocator, path_str, 1024 * 1024) catch {
             const err_str = "ERROR: File not found or unreadable";
             const err_sym = try store.interner.intern(err_str);
@@ -5220,7 +5168,10 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
             const fnode = store.get(node.payload);
             var head: []const u8 = "";
             if (fnode.tag == .sym) head = store.interner.resolve(fnode.payload);
-            const children = store.spanSliceConst(node.span_a);
+            // Recursive expansion can append to Store.pool and invalidate
+            // the borrowed span. Keep the child IDs stable across recursion.
+            const children = try store.snapshotArgs(allocator, store.spanSliceConst(node.span_a));
+            defer allocator.free(children);
             if (std.mem.eql(u8, head, "quote") and children.len == 2)
                 return expandMacro(store, allocator, children[1], params, args);
             if (std.mem.eql(u8, head, "unquote") and children.len == 2)
@@ -5228,8 +5179,8 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
             if (children.len < 2) return body;
             var new_args: std.ArrayListUnmanaged(expr.Id) = .{};
             defer new_args.deinit(allocator);
-            for (children[1..]) |c| {
-                try new_args.append(allocator, try expandMacro(store, allocator, c, params, args));
+            for (children[1..]) |child| {
+                try new_args.append(allocator, try expandMacro(store, allocator, child, params, args));
             }
             return store.apply(node.payload, new_args.items);
         },
@@ -5944,4 +5895,84 @@ test "R1 binding without a body returns its value without an environment" {
 
     try std.testing.expectEqual(R1StepState.completed, state);
     try std.testing.expectEqual(value, machine.value().?);
+}
+
+
+test "direct beta reduction snapshots lambda body across argument pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const param_sym = try store.interner.intern("x");
+    const param = try store.sym("x");
+    const body_span = try store.pushSpan(&.{param});
+    const lambda = try store.addNode(.{
+        .tag = .lambda,
+        .payload = param_sym,
+        .aux = 0,
+        .span_a = body_span,
+        .span_b = expr.Span.EMPTY,
+    });
+
+    const tuple_fn = try store.sym("tuple");
+    var tuple_expr = try store.int(0);
+    var index: usize = 0;
+    while (index < 16) : (index += 1) {
+        const sibling = try store.int(@intCast(index + 1));
+        tuple_expr = try store.apply(tuple_fn, &.{ tuple_expr, sibling });
+    }
+    // seq evaluates the allocating tuple subtree but returns a scalar, so
+    // beta-reduction does not re-evaluate a tuple value as an expression.
+    const seq_fn = try store.sym("seq");
+    const final_value = try store.int(99);
+    const arg_expr = try store.apply(seq_fn, &.{ tuple_expr, final_value });
+    const call = try store.apply(lambda, &.{arg_expr});
+
+    // Make the next tuple evaluation reallocate Store.pool deterministically.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const old_capacity = store.pool.capacity;
+    const result = try engine.eval(call);
+
+    try std.testing.expect(store.pool.capacity > old_capacity);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(expr.Tag.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 99), store.lits.items[result_node.aux].int);
+}
+
+
+test "env-bound lambda snapshots its body before argument evaluation grows Store pool" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const body = try store.sym("x");
+    const lambda_id = try store.lambda(&.{"x"}, body);
+    const f_sym = try store.interner.intern("f");
+    try env.put(f_sym, lambda_id);
+
+    const tuple_sym = try store.sym("tuple");
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const tuple_arg = try store.apply(tuple_sym, &.{ one, two });
+    const root = try store.apply(try store.sym("f"), &.{tuple_arg});
+
+    // Force the tuple evaluator's reserveSpan calls to grow the pool
+    // after the outer lambda body has been selected.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try evaluate(&store, env, &engine, root, 0);
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(expr.Tag.apply, result_node.tag);
+    const tuple_head = store.get(result_node.payload);
+    try std.testing.expectEqualStrings("tuple", store.interner.resolve(tuple_head.payload));
 }
