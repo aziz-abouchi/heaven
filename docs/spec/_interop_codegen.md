@@ -13,7 +13,7 @@ Chaque fonction a des paramètres nommés et typés. Le sous-ensemble initial ac
 | `bool` | `bool` | `uint32_t`, valeurs 0 ou 1 |
 | `u8/u16/u32/u64` | mêmes types | `uint8_t/uint16_t/uint32_t/uint64_t` |
 | `s8/s16/s32/s64` | mêmes types | `int8_t/int16_t/int32_t/int64_t` |
-| `f32/f64` | mêmes types | `float/double` |
+| `f32/f64` | `float32/float64` | `float/double` |
 | résultat absent ou `null` | pas de résultat | `void` |
 
 Les chaînes, listes, ressources, résultats sum-types, async/futures/streams, callbacks et ownership ne sont volontairement pas acceptés dans cette première tranche. Le générateur échoue avec `UnsupportedType` au lieu d'inventer une convention de durée de vie ou d'allocation.
