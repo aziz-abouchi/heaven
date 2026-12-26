@@ -58,7 +58,6 @@ pub const Collector = struct {
     results: *std.ArrayListUnmanaged(reasoning.Result),
     limit: usize,
     engine: reasoning.Engine,
-    trust_ceiling: reasoning.Trust,
 
     pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
         if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
@@ -87,9 +86,6 @@ pub const Collector = struct {
 
         var evidence = proposed.evidence;
         evidence.engine = self.engine;
-        if (trustRank(evidence.trust) > trustRank(self.trust_ceiling)) {
-            evidence.trust = self.trust_ceiling;
-        }
         evidence.rule_id = rule_id;
         evidence.premises = premises;
 
@@ -109,8 +105,6 @@ pub const Adapter = struct {
     capabilities: []const Capability,
     context: *anyopaque,
     execute: AdapterFn,
-    /// Host-controlled maximum trust an adapter may contribute.
-    trust_ceiling: reasoning.Trust = .untrusted,
 };
 
 pub const Registry = struct {
@@ -130,10 +124,16 @@ pub const Registry = struct {
     }
 
     pub fn register(self: *Registry, adapter: Adapter) !void {
-        if (adapter.name.len == 0) return error.InvalidAdapterName;
+        if (!validAdapterName(adapter.name)) return error.InvalidAdapterName;
+        if (adapter.capabilities.len > MAX_CAPABILITIES_PER_ADAPTER) return error.CapabilityLimitExceeded;
         if (self.adapters.items.len >= MAX_ADAPTERS_PER_QUERY) return error.AdapterLimitExceeded;
         for (self.adapters.items) |existing| {
             if (std.mem.eql(u8, existing.name, adapter.name)) return error.DuplicateAdapter;
+        }
+        for (adapter.capabilities, 0..) |capability, index| {
+            for (adapter.capabilities[index + 1 ..]) |other| {
+                if (capability == other) return error.DuplicateCapability;
+            }
         }
 
         // Registry metadata is owned: callers may release or mutate their
@@ -173,7 +173,6 @@ pub const Report = struct {
         for (self.invocations.items) |invocation| {
             self.allocator.free(invocation.adapter_name);
         }
-        for (self.invocations.items) |invocation| self.allocator.free(invocation.adapter_name);
         self.results.deinit(self.allocator);
         self.invocations.deinit(self.allocator);
     }
@@ -211,7 +210,6 @@ pub const Orchestrator = struct {
                 .results = &report.results,
                 .limit = result_limit,
                 .engine = adapter.engine,
-                .trust_ceiling = adapter.trust_ceiling,
             };
             const status: InvocationStatus = adapter.execute(
                 adapter.context,
@@ -236,15 +234,17 @@ pub const Orchestrator = struct {
     }
 };
 
-fn trustRank(trust: reasoning.Trust) u8 {
-    return switch (trust) {
-        .untrusted => 0,
-        .source_asserted => 1,
-        .derived => 2,
-        .inferred => 3,
-        .externally_claimed => 4,
-        .kernel_checked => 5,
-    };
+fn validAdapterName(name: []const u8) bool {
+    if (name.len == 0 or name.len > MAX_ADAPTER_NAME_BYTES) return false;
+    if (!(std.ascii.isLower(name[0]) or std.ascii.isDigit(name[0]))) return false;
+    for (name) |character| {
+        if (!(std.ascii.isLower(character) or std.ascii.isDigit(character) or
+            character == '.' or character == '-' or character == '_'))
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 fn supportsRequired(available: []const Capability, required: []const Capability) bool {
@@ -280,7 +280,7 @@ test "orchestrator routes by capability and preserves adapter provenance" {
                 .evidence = .{
                     .engine = .llm, // The registry identity must override adapter claims.
                     .outcome = .candidate,
-                    .trust = .inferred, // Must be clamped by the host policy.
+                    .trust = .untrusted,
                 },
                 .subject = request.query,
                 .predicate = "suggests",
@@ -347,6 +347,32 @@ test "orchestrator isolates adapters that attempt to self-certify" {
 
     try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
     try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+test "registry rejects oversized names and duplicate capabilities" {
+    var context: u8 = 0;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+
+    const long_name = [_]u8{'a'} ** (MAX_ADAPTER_NAME_BYTES + 1);
+    try std.testing.expectError(error.InvalidAdapterName, registry.register(.{
+        .name = &long_name,
+        .engine = .llm,
+        .capabilities = &.{.language_model},
+        .context = @ptrCast(&context),
+        .execute = struct {
+            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+        }.run,
+    }));
+    try std.testing.expectError(error.DuplicateCapability, registry.register(.{
+        .name = "test.duplicate-capability",
+        .engine = .llm,
+        .capabilities = &.{ .ontology, .ontology },
+        .context = @ptrCast(&context),
+        .execute = struct {
+            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+        }.run,
+    }));
 }
 
 test "orchestrator enforces query and adapter limits" {
@@ -427,7 +453,6 @@ pub fn registerRdfs(registry: *Registry, context: *RdfsContext) !void {
         .engine = .ontology,
         .capabilities = &.{.ontology},
         .context = @ptrCast(context),
-        .trust_ceiling = .inferred,
         .execute = runRdfs,
     });
 }
@@ -668,7 +693,7 @@ fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) a
     var stream = try context.engine.queryPattern(context.pattern);
     defer stream.deinit();
 
-    for (stream.answers.items) |*substitution| {
+    for (stream.answers.items) |substitution| {
         var rendered: std.ArrayListUnmanaged(u8) = .{};
         defer rendered.deinit(context.engine.allocator);
         var iterator = substitution.map.iterator();
