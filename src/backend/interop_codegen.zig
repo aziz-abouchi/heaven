@@ -46,16 +46,16 @@ fn validPackage(name: []const u8) bool {
 fn witType(name: []const u8) ![]const u8 {
     const allowed = [_][]const u8{
         "bool", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64",
-        "f32", "f64", "string", "bytes",
+        "f32", "f64",
     };
     for (allowed) |candidate| {
-        if (std.mem.eql(u8, name, candidate)) return if (std.mem.eql(u8, name, "bytes")) "list<u8>" else name;
+        if (std.mem.eql(u8, name, candidate)) return name;
     }
     return error.UnsupportedType;
 }
 
 fn cType(name: []const u8) ![]const u8 {
-    if (std.mem.eql(u8, name, "bool")) return "bool";
+    if (std.mem.eql(u8, name, "bool")) return "uint32_t"; // Canonical ABI bool is i32; values are restricted to 0 or 1.
     if (std.mem.eql(u8, name, "u8")) return "uint8_t";
     if (std.mem.eql(u8, name, "u16")) return "uint16_t";
     if (std.mem.eql(u8, name, "u32")) return "uint32_t";
@@ -66,8 +66,6 @@ fn cType(name: []const u8) ![]const u8 {
     if (std.mem.eql(u8, name, "s64")) return "int64_t";
     if (std.mem.eql(u8, name, "f32")) return "float";
     if (std.mem.eql(u8, name, "f64")) return "double";
-    if (std.mem.eql(u8, name, "string")) return "heaven_string_t";
-    if (std.mem.eql(u8, name, "bytes")) return "heaven_bytes_t";
     return error.UnsupportedType;
 }
 
@@ -184,23 +182,6 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
     try append(allocator, &out,
         "#ifndef HEAVEN_INTEROP_GENERATED_H\n#define HEAVEN_INTEROP_GENERATED_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n",
     );
-    var needs_string = false;
-    var needs_bytes = false;
-    for (manifest.functions) |function| {
-        const params = function.object.get("params").?.array.items;
-        for (params) |param| {
-            const ty = try fieldString(param, "type");
-            if (std.mem.eql(u8, ty, "string")) needs_string = true;
-            if (std.mem.eql(u8, ty, "bytes")) needs_bytes = true;
-        }
-        if (function.object.get("result")) |result| if (result == .string) {
-            if (std.mem.eql(u8, result.string, "string")) needs_string = true;
-            if (std.mem.eql(u8, result.string, "bytes")) needs_bytes = true;
-        };
-    }
-    if (needs_string) try append(allocator, &out, "typedef struct { const uint8_t *ptr; size_t len; } heaven_string_t;\n");
-    if (needs_bytes) try append(allocator, &out, "typedef struct { const uint8_t *ptr; size_t len; } heaven_bytes_t;\n");
-    if (needs_string or needs_bytes) try append(allocator, &out, "\n");
     try append(allocator, &out, "#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
 
     for (manifest.functions) |function| {
@@ -240,7 +221,7 @@ test "WIT and C emitters share a validated scalar contract" {
         \\  "direction": "export",
         \\  "functions": [
         \\    {"name":"add","params":[{"name":"lhs","type":"s64"},{"name":"rhs","type":"s64"}],"result":"s64"},
-        \\    {"name":"label","params":[{"name":"id","type":"u32"}],"result":"string"},
+        \\    {"name":"negate","params":[{"name":"value","type":"s32"}],"result":"s32"},
         \\    {"name":"reset","params":[],"result":null}
         \\  ]
         \\}
@@ -252,7 +233,7 @@ test "WIT and C emitters share a validated scalar contract" {
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
     try std.testing.expect(std.mem.indexOf(u8, header, "int64_t heaven_add(int64_t lhs, int64_t rhs);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "heaven_string_t heaven_label(uint32_t id);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t heaven_negate(int32_t value);") != null);
 }
 
 test "unsupported ABI types are rejected, never approximated" {
