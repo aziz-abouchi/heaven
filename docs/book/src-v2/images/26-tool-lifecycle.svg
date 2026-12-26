@@ -41,11 +41,11 @@
   <rect x="895" y="300" width="195" height="100" class="evidence"/>
   <text x="992" y="339" text-anchor="middle" class="h">Validation dédiée</text>
   <text x="992" y="366" text-anchor="middle" class="p">discriminateur CI bloquant</text>
-  <text x="992" y="386" text-anchor="middle" class="small">smoke test seul insuffisant</text>
+  <text x="992" y="386" text-anchor="middle" class="small">smoke test dédié : schéma + dispatch</text>
   <rect x="300" y="405" width="515" height="75" class="experimental"/>
   <text x="557" y="436" text-anchor="middle" class="h">Experimental reste appelable</text>
   <text x="557" y="460" text-anchor="middle" class="p">mais le client reçoit explicitement son statut provisoire</text>
   <path d="M405 295 V405" class="arrow"/>
   <text x="30" y="45" class="h">Quatre propriétés indépendantes</text>
-  <text x="30" y="75" class="p">Le schéma est contrôlé à chaque appel ; validated=true signifie smoke test bloquant schéma + dispatch, pas correction sémantique.</text>
+  <text x="30" y="75" class="p">Le schéma est contrôlé à chaque appel ; validated=true signifie smoke test bloquant dédié schéma + dispatch, pas preuve sémantique.</text>
 </svg>
