@@ -35,6 +35,8 @@ frontière d'autorisation/sandbox :
 5. **Association ressource/objet incomplète** : vérifier un kind et une
    destination ne prouve pas encore que le fd utilisé a été créé sous
    cette capability. Les sockets doivent être associés à leur autorité.
+   `@net_http_respond` est désactivé jusqu'à sa réécriture sur les magics
+   TCP composables.
 6. **TLS et syscalls bruts** : l'héritage des droits vers TLS et le contrôle
    de `raw_syscall` / `raw_syscall6` restent à traiter.
 7. **Filesystem** : la résolution des symlinks, la canonicalisation réelle
