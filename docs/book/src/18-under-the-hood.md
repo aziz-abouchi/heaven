@@ -437,8 +437,9 @@ L'interpréteur MIR distingue maintenant la durée de vie d'une exécution
 de celle de son état. Chaque commande construit une nouvelle `Machine`
 (registres et trames temporaires), tandis que `Commands` alloue paresseusement
 au premier `run-mir` un `RuntimeState` partagé : globals MIR et région guest
-bornée. Une adresse stockée dans un global reste donc valide entre deux
-évaluations du même `Commands`. Le fallback de lecture dans `Env` est mis en
+bornée de 16 Mio. Un verrou sérialise les Machines qui partagent cet état.
+Une adresse stockée dans un global reste donc valide entre deux évaluations
+du même `Commands`. Le fallback de lecture dans `Env` est mis en
 cache uniquement dans la Machine, afin que les mutations de `Env` restent
 visibles ; les écritures MIR persistent. L'état est détruit avec `Commands` ;
 il n'est ni persistant sur disque ni partagé entre processus. Les globals
