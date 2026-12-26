@@ -1408,3 +1408,31 @@ sont déjà intégrées dans les chapitres :
 
 ### Documentation
 - SUMMARY.md : ajout des annexes H et I
+
+
+## 2026-12-26 — Durcissement des substituteurs et correction E-graph
+
+- Les substituteurs de patterns et de bêta-réduction E-graph snapshotent les arguments avant toute récursion sur le callee ; les tests forcent une croissance du pool.
+- Le substituteur E-graph n'inclut plus `span_a[0]` dans les arguments passés à `Store.apply`, qui préfixe déjà le callee. La fonction n'est donc plus dupliquée dans l'application reconstruite.
+- Une régression couvre aussi la lambda liée à l'environnement dont l'argument fait croître le Store avant l'évaluation du corps.
+- L'audit S0 global reste ouvert.
+
+## 2026-12-26 — Pliage littéral sans débordement signé
+
+- `SimplifyEngine.evaluateLiteral` utilise les opérations arithmétiques vérifiées pour `+`, `-` et `*` ; le dépassement laisse l'expression non réduite.
+- La division rejette zéro et le cas `minInt(i64) / -1` avant `@divTrunc`.
+- Les tests couvrent les débordements positifs/négatifs et une addition ordinaire.
+
+
+## 2026-12-26 — Substitutions sûres dans le TypeChecker dépendant
+
+- `TypeChecker.substituteVariable` et `TypeChecker.substVar` snapshotent les arguments/enfants avant toute récursion qui peut reconstruire le Store.
+- `TypeChecker.typesEqual` snapshotte les arguments des applications et conserve les codomaines `Pi` sous forme d'IDs scalaires avant la substitution alpha-équivalente.
+- Trois régressions forcent la croissance du pool pendant les substitutions d'applications, de binds et la comparaison de types dépendants.
+- L'audit S0 global reste ouvert.
+
+
+## 2026-12-26 — Cohérence du callee après abaissement
+
+- `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
+- Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.

@@ -156,3 +156,30 @@ La tranche de correction reprend les chemins supplémentaires suivants :
 | Heaven.holesToEvars | La conversion récursive peut invalider les frères. | Snapshot complet avant la conversion du premier enfant ; test de croissance forcée. |
 
 Ces tests vérifient les chemins ciblés, pas l'ensemble des emprunts transitifs du Store. L'issue #38 reste ouverte jusqu'à audit des autres consommateurs de slices et des callees qu'ils invoquent.
+
+
+### Complément de l'audit #38 — substituteurs et reconstruction E-graph (2026-12-26)
+
+- `pattern.substitutePattern(.apply)` snapshotte maintenant le span du parent dès l'entrée dans la branche, avant toute récursion sur le callee. La relecture a confirmé que l'ordre précédent relisait le pool courant après la récursion ; aucun UAF n'était démontré. Ce snapshot anticipé rend néanmoins l'invariant explicite et résistant à une future réorganisation.
+- `Rewriter.substitute(.apply)` applique le même snapshot précoce. Lors de la reconstruction, il exclut `span_a[0]` lorsque cet élément est le callee : `Store.apply` le préfixe déjà. L'ancien code le retransmettait comme argument et dupliquait la fonction.
+- Tests : croissance forcée du pool pendant la substitution du callee, vérification des arguments du sous-arbre et du parent, et vérification de l'arité reconstruite.
+
+Cette tranche ne clôt pas l'audit S0. Les emprunts restants et leurs effets transitifs doivent encore être classés.
+
+
+### Complément de l'audit #38 — TypeChecker dépendant (2026-12-26)
+
+Le `TypeChecker` de `elab.zig` peut construire des nœuds pendant la substitution et la réduction WHNF ; ses vues du pool ne sont donc pas implicitement stables.
+
+| Chemin | Risque | Protection / preuve |
+|---|---|---|
+| `TypeChecker.substituteVariable` — `apply` / `bind` / `lambda` | La substitution d'un enfant peut pousser un span avant la lecture des frères. | Snapshot des arguments/enfants avant le premier appel récursif. |
+| `TypeChecker.substVar` — `apply` / `bind` / `lambda` | Même risque ; le chemin `apply` doit effectivement itérer sur la copie, pas relire `applyArgs(node)`. | Snapshot avant substitution du callee et utilisation exclusive de la copie. |
+| `TypeChecker.typesEqual` — `apply` / `Pi` | La comparaison d'un enfant `Pi` peut appeler `substVar` et réallouer le pool avant la lecture des arguments frères ou du codomaine. | Snapshot des arguments ; codomaines copiés en IDs scalaires avant substitution. |
+
+Tests avec `pool.shrinkAndFree` couvrent les arguments frères d'une application, les deux enfants d'un bind et la comparaison alpha-équivalente de types dépendants sous une application parent.
+
+
+### Cohérence du callee après `lowerRec`
+
+Un `.apply` normalisé stocke le callee à la fois dans `Node.payload` et dans `span_a[0]`. Si l'abaissement récursif transforme ce callee, le nouveau nœud doit reporter le même ID dans les deux emplacements. `Store.lowerRec` synchronise maintenant `payload` avec le premier enfant abaissé ; un test couvre un callee `.tuple` abaissé en application primitive.
