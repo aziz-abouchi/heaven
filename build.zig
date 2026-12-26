@@ -304,6 +304,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "knowledge_store", .module = knowledge_store_mod },
             .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
             .{ .name = "triple", .module = knowledge_triple_mod },
+            .{ .name = "prolog", .module = prolog_mod },
         },
     });
 
