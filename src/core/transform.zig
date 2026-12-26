@@ -345,9 +345,10 @@ pub const Transform = struct {
                 var class_idx: u32 = 0;
                 while (class_idx < egraph.classes.items.len) : (class_idx += 1) {
                     if (platform.time.nanoTimestamp() - start > budget_ns) break;
-                    const eclass = &egraph.classes.items[class_idx];
+                    const class_nodes = try egraph.snapshotClassNodes(class_idx);
+                    defer self.allocator.free(class_nodes);
 
-                    for (eclass.nodes.items) |node_id| {
+                    for (class_nodes) |node_id| {
                         var bindings = std.AutoHashMapUnmanaged(u32, Id){};
                         defer bindings.deinit(self.allocator);
 
