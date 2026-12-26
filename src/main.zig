@@ -677,7 +677,7 @@ pub fn main() !void {
     var eqsat_planner = EQSATPlanner.init(allocator);
 
     // ─── Nouveau noyau Expr (initialisé en parallèle) ───
-    var store = expr.Store.init(allocator);
+    var store = try expr.Store.initWithCapacity(allocator, 200_000, 50_000, 100_000);
     defer store.deinit();
 
     bobLog("CORE", "Noyau Expr (6 primitives) initialisé", .{});
