@@ -2,6 +2,7 @@
 //! Adapters can contribute evidence, but cannot certify their own results.
 const std = @import("std");
 const reasoning = @import("knowledge_reasoning");
+const assertion = @import("assertion");
 
 const Allocator = std.mem.Allocator;
 
@@ -70,7 +71,7 @@ pub const Collector = struct {
             null;
         errdefer if (rule_id) |value| self.allocator.free(value);
         const premises = try self.allocator.dupe(
-            @TypeOf(proposed.evidence.premises[0]),
+            assertion.PremiseRef,
             proposed.evidence.premises,
         );
         errdefer self.allocator.free(premises);
@@ -179,7 +180,10 @@ pub const Orchestrator = struct {
                 adapter.context,
                 request,
                 &collector,
-            ) catch .failed;
+            ) catch {
+                discardResultsFrom(self.allocator, &report.results, before);
+                .failed
+            };
 
             try report.invocations.append(self.allocator, .{
                 .adapter_name = adapter.name,
@@ -302,4 +306,21 @@ test "orchestrator enforces query and adapter limits" {
 
     const oversized = [_]u8{'x'} ** (MAX_QUERY_BYTES + 1);
     try std.testing.expectError(error.QueryTooLarge, orchestrator.execute(.{ .query = &oversized }));
+}
+
+/// Roll back partial output from a failed adapter so callers never mistake a
+/// partial stream for a complete result set.
+fn discardResultsFrom(
+    allocator: Allocator,
+    results: *std.ArrayListUnmanaged(reasoning.Result),
+    start: usize,
+) void {
+    for (results.items[start..]) |result| {
+        allocator.free(result.subject);
+        allocator.free(result.predicate);
+        allocator.free(result.object);
+        if (result.evidence.rule_id) |rule| allocator.free(rule);
+        if (result.evidence.premises.len > 0) allocator.free(result.evidence.premises);
+    }
+    results.items.len = start;
 }
