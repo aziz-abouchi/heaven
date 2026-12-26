@@ -65,9 +65,9 @@ Chaque opération TCP exige maintenant son kind dédié :
 opaques Engine, jamais les fd OS. Chaque handle conserve sa ressource
 (IP:port ou port d'écoute) ; les capabilities accept/read/write/close
 sont vérifiées contre cette ressource. Les magics TLS exigent également
-`tls:connect`, `tls:read`, `tls:write` et `tls:close` ; le scope de
-connexion peut cibler un hostname, mais les trois scopes TLS d'opération
-restent globaux dans ce V0. L'acquisition reste self-service : ce n'est
+`tls:connect`, `tls:read`, `tls:write` et `tls:close`. Chaque scope TLS
+peut cibler le hostname de la connexion ; un scope vide reste global pour
+compatibilité. L'acquisition reste self-service : ce n'est
 pas encore une sandbox hostile.
 
 ## 3. Serveur HTTP
