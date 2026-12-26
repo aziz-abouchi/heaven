@@ -60,3 +60,9 @@ Les smoke tests dédiés `echo` et `mlcpd_equiv` sont exécutés par
 `tests/mcp/tool_interface_smoke.py` dans la CI bloquante. Ils vérifient
 le schéma annoncé et un appel MCP réel ; ils ne constituent pas une
 validation sémantique générale.
+
+
+**Limite de sécurité :** l'outil `fs_read` lit avec les privilèges du
+processus local. Le magic `@fs_read` ne vérifie pas encore le handle ni le
+scope de ressource ; ne pas le considérer comme un sandbox. Voir
+[issue #100](https://github.com/aziz-abouchi/heaven/issues/100).
