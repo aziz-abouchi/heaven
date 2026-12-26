@@ -38,8 +38,8 @@ Le navigateur fournit déjà un modèle d'éléments, de sous-arbres et de cycle
 
 ## Trajectoire
 
-- **H1a, adaptateur natif** : base `HabElement`, registre, propriétés, événements et cycle de vie. Premier test Node avec DOM simulé.
-- **H1b, renderer Heaven** : convertir récursivement l'arbre Hab en DOM, sans HTML brut ; validation des tags, attributs, URLs, styles et événements.
+- **H1a, adaptateur natif** : première base `HabElement`, registre, propriétés, événements et cycle de vie ; test Node avec DOM simulé ajouté.
+- **H1b, renderer Heaven** : parcours récursif du sous-ensemble arbre/feuille vers DOM natif, limites de profondeur/nœuds, allowlist HTML et admission des Custom Elements Hab enregistrés. Restent les attributs, propriétés, URLs, styles, événements déclaratifs, accessibilité et tests navigateur automatisés.
 - **H1c, composants standards** : `hab-button`, `hab-panel`, `hab-tabs`, `hab-tree`, `hab-code-editor` et composants de métriques.
 - **H2, intégration Workbench** : remplacer progressivement les iframes et scripts spécifiques par des composants composables.
 - **H3, SSR/hydratation et accessibilité** : rendu serveur, reprise côté navigateur, clavier, focus, ARIA et tests multi-navigateurs.
