@@ -99,10 +99,15 @@ décrit plus haut.
   `@net_sendto` contrôle aussi la destination IP:port. `@egraph_snapshot`
   vérifie le handle puis échoue fermé avec `NotSupported` tant que le
   vrai snapshot n'est pas raccordé.
-- Les kinds TCP sont contrôlés, mais la provenance et la liaison entre
-  capability et fd ne sont pas encore vérifiées. L'héritage des droits à
-  travers TLS reste incomplet. UDP receive ne limite pas encore la source
-  distante.
+- Les descripteurs TCP OS ne sont plus exposés à Heaven : `@net_socket`,
+  `@net_connect` et `@net_listen` retournent des handles opaques Engine.
+  `@net_accept` crée un handle client distinct ; read/write/close résolvent
+  le handle dans la table Engine et refusent les handles inconnus, fermés,
+  de mauvais rôle ou déjà attachés à TLS. La table conserve la ressource
+  d'origine (IP:port ou port d'écoute) et les capabilities accept/read/write/
+  close sont vérifiées contre cette ressource. TLS conserve le handle TCP
+  associé et le ferme avec sa session. Les capabilities TLS dédiées et la
+  provenance UDP restent à traiter.
 - `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
   tant qu'aucun snapshot réel n'est raccordé au moteur.
 
