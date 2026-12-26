@@ -94,7 +94,7 @@ test "subst preserves reference names":
     (subst (PRef "succ") 0 (PRef "zero")) == (PRef "succ")
 
 test "shift traverses application and equality constructors":
-    (shift (PApp (PVar 0) (PEq (PVar 1) (PRefl (PSucc (PVar 2)))) 0 1)
+    (shift (PApp (PVar 0) (PEq (PVar 1) (PRefl (PSucc (PVar 2))))) 0 1)
     == (PApp (PVar 1) (PEq (PVar 2) (PRefl (PSucc (PVar 3)))))
 
 test "shift traverses dependent product bodies":
