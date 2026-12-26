@@ -209,9 +209,14 @@ pub const McpServer = struct {
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
-        if (id) |i| {
-            if (i == .integer) {
-                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{d}}}", .{ result_json, i.integer });
+        if (id) |value| {
+            if (value == .integer) {
+                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{d}}}", .{ result_json, value.integer });
+            }
+            if (value == .string) {
+                const escaped_id = try escapeJson(self.allocator, value.string);
+                defer self.allocator.free(escaped_id);
+                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":\"{s}\"}}", .{ result_json, escaped_id });
             }
         }
         return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":null}}", .{result_json});
