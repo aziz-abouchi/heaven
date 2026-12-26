@@ -26,9 +26,10 @@ frontière d'autorisation/sandbox :
 1. **Acquisition self-service** : tout programme Heaven peut appeler
    `cap_acquire` pour tout scope reconnu ; aucune politique de grants
    fournie par l'hôte ne décide encore qui peut obtenir ces droits.
-2. **TCP opérations** : `@net_accept`, `@net_read`, `@net_write` et
-   `@net_close` ne valident pas encore leur kind sur tous les chemins.
-   Le contrôle doit être ajouté avant chaque appel système.
+2. **Association ressource/objet incomplète** : les opérations TCP
+   vérifient maintenant leur kind avant l'appel système, mais un handle
+   de kind correct peut encore être présenté avec un fd arbitraire.
+   L'association fd/capability d'origine reste à implémenter.
 3. **Pas de linéarité** : les handles ne sont pas consommés après usage.
 4. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
 5. **Association ressource/objet incomplète** : vérifier un kind et une
