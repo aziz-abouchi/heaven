@@ -4,9 +4,11 @@
 **Cible stable** : WASI 0.3.3 (publié le 2026-12-08).  
 **Statut Heaven** : décision d'architecture et plan d'intégration. Le backend WASI actuel reste un module Preview 1 ; il ne produit pas encore de composants WASI 0.3.
 
-## 1. Décision
+## 1. Décision : WASI est un backend, jamais le centre de Heaven
 
-Heaven adopte **WASI 0.3.3 comme profil système de référence** pour les nouveaux composants WebAssembly. Le langage et River restent indépendants de la version WASI : WASI est une frontière d'interopérabilité, de capacités hôte et de déploiement, pas le modèle sémantique du langage ni l'ordonnanceur de River.
+Heaven adopte **le Component Model avec le profil WASI 0.3.3 comme backend WebAssembly de référence à intégrer**, pas comme architecture système universelle ni comme dépendance du langage. WASI est une cible parmi d'autres. Le compilateur doit d'abord détecter et réutiliser les mécanismes natifs de chaque cible lorsqu'ils satisfont le contrat demandé ; il doit s'effacer devant eux plutôt que les émuler dans Heaven.
+
+WASI est aussi une source d'inspiration : interfaces typées, composition de composants, ressources, async natif, futures et streams. Ces mécanismes peuvent informer les abstractions neutres de Heaven, mais leurs détails ne deviennent pas automatiquement la sémantique de Heaven.
 
 Le support doit être progressif et explicite :
 
@@ -17,7 +19,7 @@ Le support doit être progressif et explicite :
 | WASI 0.3.3 / Component Model | Profil de référence : async natif, streams, futures et fonctionnalités adoptées jusqu'à 0.3.3 | Cible normative de l'intégration |
 | WASI ultérieur | Évolution suivie par version stable | Ne devient la cible par défaut qu'après audit de compatibilité |
 
-La version de spécification, la version du Canonical ABI, les fonctionnalités adoptées du Component Model, les bindings WIT et la version du runtime hôte doivent être enregistrées séparément dans les artefacts de build.
+La version de spécification, la version du Canonical ABI, les fonctionnalités adoptées du Component Model, les bindings WIT et la version du runtime hôte doivent être enregistrées séparément dans les artefacts de build. La sélection du backend doit rester explicite, reproductible et remplaçable. Voir [`_backend_interoperability.md`](./_backend_interoperability.md).
 
 ## 2. Fonctionnalités pertinentes par version
 
@@ -40,22 +42,24 @@ Ne pas confondre ces threads coopératifs avec la préemption River, les threads
 | `map<K,V>` | dictionnaire typé | Conversion explicite et déterministe |
 | `implements` / `external-id` | identité d'interface et liaison de composants | Préserver l'identité externe et la provenance |
 
-River conserve la maîtrise de ses continuations, de la préemption aux safepoints, de la supervision, des budgets et de la distribution. Un composant WASI ne peut pas imposer ses hypothèses d'ordonnancement au runtime.
+River conserve la maîtrise de ses continuations, de la préemption aux safepoints, de la supervision, des budgets et de la distribution. Un composant WASI ne peut pas imposer ses hypothèses d'ordonnancement au runtime. Inversement, lorsque le contrat d'une cible native offre déjà l'opération requise, River/Heaven ne doit pas interposer un ordonnanceur, une boucle d'événements ou une copie mémoire supplémentaire sans nécessité sémantique.
 
 ## 4. Capabilities et sécurité
 
-WASI 0.3 exprime certaines autorisations via les imports du world plutôt que par une ressource réseau ambiante passée à chaque appel. Heaven doit donc maintenir deux niveaux distincts :
+WASI 0.3 exprime certaines autorisations via les imports du world plutôt que par une ressource réseau ambiante passée à chaque appel. C'est un mécanisme propre au backend WASI, pas un modèle de capability universel. Heaven doit donc maintenir deux niveaux distincts :
 
 1. les capabilities Heaven, typées et vérifiées avant l'appel ;
 2. les imports WIT effectivement accordés par l'hôte au composant.
 
-Le générateur de world doit dériver les imports autorisés du manifeste de capabilities, et le runtime doit refuser tout import non déclaré. La présence d'un import WASI ne prouve pas à elle seule que le scope Heaven est respecté. Les handles, chemins, destinations, ports, limites de flux et annulations doivent être contrôlés côté Heaven.
+Le générateur de world doit dériver les imports autorisés du manifeste de capabilities, et le runtime doit refuser tout import non déclaré. La présence d'un import WASI ne prouve pas à elle seule que le scope Heaven est respecté. Les handles, chemins, destinations, ports, limites de flux et annulations doivent être contrôlés côté Heaven. Pour les autres backends, le même contrat Heaven est projeté sur les mécanismes natifs (descripteurs, handles, permissions, sandbox, API hôte) sans forcer une couche WASI intermédiaire.
 
 ## 5. Compilation et interopérabilité bidirectionnelles
 
-La chaîne cible est :
+Pour le backend WASI uniquement, une chaîne possible est :
 
 `Heaven Core → MIR typé → représentation Component Model → WIT + Canonical ABI → composant WASM`
+
+Les autres backends suivent leurs propres ABI et formats. Le MIR et les contrats de provenance restent communs ; le Component Model n'est pas le format pivot obligatoire.
 
 Le chemin inverse doit importer les composants existants en conservant :
 
@@ -72,7 +76,7 @@ Les composants étrangers restent composables sans prétendre que leur code sour
 
 ### W0 — Contrat et inventaire
 
-- Geler WASI 0.3.3 comme profil de référence.
+- Épingler WASI 0.3.3 comme profil de référence du backend Component Model, sans en faire la cible par défaut de toutes les plateformes.
 - Maintenir Preview 1 comme compatibilité historique, sans le présenter comme Component Model.
 - Ajouter un manifeste de cible contenant versions WASI, WIT, Canonical ABI, features adoptées, runtime et toolchain.
 - Établir une matrice de support par runtime et toolchain, avec preuves de tests.
@@ -121,7 +125,7 @@ Au 2026-12-26, le dépôt utilise Zig 0.15.2 et possède un chemin `wasm32-wasi`
 
 Le passage à WASI 0.3.3 nécessite un backend composant et des outils qui prennent en charge le Canonical ABI et les fonctionnalités adoptées. Il ne faut pas simplement remplacer une chaîne de version ou renommer la cible Zig. La disponibilité des bindings Zig 0.15.2 doit être vérifiée avant de choisir entre bindings natifs, génération WIT externe ou un petit adaptateur hôte transitoire.
 
-## Références normatives et opérationnelles
+## 9. Références normatives et opérationnelles
 
 - [WASI releases](https://github.com/WebAssembly/WASI/releases)
 - [WASI release schedule](https://github.com/WebAssembly/WASI/blob/main/docs/Release.md)
