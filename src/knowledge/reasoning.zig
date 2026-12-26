@@ -4,7 +4,7 @@ const std = @import("std");
 const assertion = @import("assertion");
 const knowledge_store = @import("knowledge_store");
 
-pub const Engine = enum { knowledge_store, minikanren, prolog, ontology, typechecker, egraph, llm };
+pub const Engine = enum { knowledge_store, minikanren, prolog, ontology, typechecker, egraph, smt_solver, lean, rocq, semantic_search, knowledge_extraction, llm, external_tool };
 pub const Outcome = enum { candidate, logical_consequence, ontology_inference, rejected, locally_verified };
 pub const Trust = enum { untrusted, source_asserted, derived, inferred, externally_claimed, kernel_checked };
 
@@ -33,6 +33,9 @@ pub const Evidence = struct {
         return .{
             .engine = switch (item.provenance.source) {
                 .rdfs, .owl => .ontology,
+                .smt => .smt_solver,
+                .lean => .lean,
+                .rocq => .rocq,
                 .llm => .llm,
                 else => .knowledge_store,
             },
@@ -94,6 +97,14 @@ test "imported and inferred assertions preserve distinct trust levels" {
     try std.testing.expectEqual(Trust.inferred, Evidence.fromAssertion(inferred).trust);
     try std.testing.expectEqual(Trust.externally_claimed, Evidence.fromAssertion(claimed).trust);
     try std.testing.expect(!Evidence.fromAssertion(claimed).isKernelChecked());
+    try std.testing.expectEqual(Engine.lean, Evidence.fromAssertion(claimed).engine);
+
+    const smt_claim = assertion.Assertion{
+        .triple = undefined,
+        .status = .certified,
+        .provenance = .{ .source = .smt, .rule_id = "z3-result" },
+    };
+    try std.testing.expectEqual(Engine.smt_solver, Evidence.fromAssertion(smt_claim).engine);
 }
 
 test "knowledge view exposes provenance without mutating store" {
