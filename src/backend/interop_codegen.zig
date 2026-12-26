@@ -95,15 +95,21 @@ fn manifestFields(root: Value) !Manifest {
 }
 
 fn validateFunctions(functions: []const Value) !void {
-    for (functions) |function| {
+    for (functions, 0..) |function, function_index| {
         const name = try fieldString(function, "name");
         if (!validKebab(name)) return error.InvalidIdentifier;
+        for (functions[0..function_index]) |previous| {
+            if (std.mem.eql(u8, name, try fieldString(previous, "name"))) return error.DuplicateFunction;
+        }
         const params_value = function.object.get("params") orelse return error.MissingField;
         if (params_value != .array) return error.ExpectedArray;
-        for (params_value.array.items) |param| {
+        for (params_value.array.items, 0..) |param, param_index| {
             const param_name = try fieldString(param, "name");
             const param_type = try fieldString(param, "type");
             if (!validKebab(param_name)) return error.InvalidIdentifier;
+            for (params_value.array.items[0..param_index]) |previous| {
+                if (std.mem.eql(u8, param_name, try fieldString(previous, "name"))) return error.DuplicateParameter;
+            }
             _ = try witType(param_type);
         }
         if (function.object.get("result")) |result| {
@@ -172,9 +178,23 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(allocator);
     try appendFmt(allocator, &out, "/* Generated from WIT package {s}, world {s}, interface {s}; direction: {s}. */\n", .{ manifest.package, manifest.world, manifest.interface, manifest.direction });
-    try append(allocator, &out,
-        "#ifndef HEAVEN_INTEROP_GENERATED_H\n#define HEAVEN_INTEROP_GENERATED_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n",
-    );
+    const package_colon = std.mem.indexOfScalar(u8, manifest.package, ':').?;
+    const namespace = manifest.package[0..package_colon];
+    const package_name = manifest.package[package_colon + 1 ..];
+    const c_namespace = try cIdentifier(allocator, namespace);
+    const c_package_name = try cIdentifier(allocator, package_name);
+    const c_interface_name = try cIdentifier(allocator, manifest.interface);
+    defer allocator.free(c_namespace);
+    defer allocator.free(c_package_name);
+    defer allocator.free(c_interface_name);
+    const guard = try std.fmt.allocPrint(allocator, "HEAVEN_{s}_{s}_{s}_H", .{ c_namespace, c_package_name, c_interface_name });
+    defer allocator.free(guard);
+    const upper_guard = try allocator.dupe(u8, guard);
+    defer allocator.free(upper_guard);
+    for (upper_guard) |*ch| ch.* = std.ascii.toUpper(ch.*);
+    try appendFmt(allocator, &out, "/* Generated from WIT package {s}, world {s}, interface {s}; direction: {s}. */\n#ifndef {s}\n#define {s}\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n", .{
+        manifest.package, manifest.world, manifest.interface, manifest.direction, upper_guard, upper_guard,
+    });
     try append(allocator, &out, "#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n");
 
     for (manifest.functions) |function| {
@@ -186,12 +206,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
         if (function.object.get("result")) |result| {
             if (result == .string) result_type = try cType(result.string);
         }
-        const package_name = manifest.package[std.mem.indexOfScalar(u8, manifest.package, ':').? + 1 ..];
-        const c_package = try cIdentifier(allocator, package_name);
-        const c_interface = try cIdentifier(allocator, manifest.interface);
-        defer allocator.free(c_package);
-        defer allocator.free(c_interface);
-        try appendFmt(allocator, &out, "{s} heaven_{s}_{s}_{s}(", .{ result_type, c_package, c_interface, c_name });
+        try appendFmt(allocator, &out, "{s} heaven_{s}_{s}_{s}_{s}(", .{ result_type, c_namespace, c_package_name, c_interface_name, c_name });
         if (params.len == 0) {
             try append(allocator, &out, "void");
         } else {
@@ -206,7 +221,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
         }
         try append(allocator, &out, ");\n");
     }
-    try append(allocator, &out, "\n#ifdef __cplusplus\n}\n#endif\n\n#endif /* HEAVEN_INTEROP_GENERATED_H */\n");
+    try appendFmt(allocator, &out, "\n#ifdef __cplusplus\n}}\n#endif\n\n#endif /* {s} */\n", .{upper_guard});
     return out.toOwnedSlice(allocator);
 }
 
@@ -230,8 +245,8 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t heaven_calculator_api_negate(int32_t value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t heaven_heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t heaven_heaven_calculator_api_negate(int32_t value);") != null);
 }
 
 test "unsupported ABI types are rejected, never approximated" {
@@ -239,6 +254,13 @@ test "unsupported ABI types are rejected, never approximated" {
         \\{"package":"heaven:demo","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[{"name":"x","type":"decimal128"}],"result":null}]}
     ;
     try std.testing.expectError(error.UnsupportedType, emitWit(std.testing.allocator, source));
+}
+
+test "duplicate functions and parameters are rejected" {
+    const source =
+        \\{"package":"heaven:demo","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[{"name":"x","type":"s32"},{"name":"x","type":"s32"}],"result":null}]}
+    ;
+    try std.testing.expectError(error.DuplicateParameter, validate(std.testing.allocator, source));
 }
 
 test "invalid WIT identifiers are rejected" {
