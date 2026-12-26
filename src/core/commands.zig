@@ -106,6 +106,10 @@ pub const Commands = struct {
     pending_proof_request: *?[]const u8,
     proof_helpers: proof_helpers_mod.ProofHelpers,
     simplify_eng: simplify_engine_mod.SimplifyEngine,
+    /// Etat MIR alloue au premier run-mir, puis partage entre les commandes.
+    mir_state: ?*mir.mir_interp.RuntimeState = null,
+    /// Protège l'initialisation paresseuse de l'état MIR lors du premier run concurrent.
+    mir_state_mutex: mir.mir_interp.RuntimeMutex = .{},
     shell_parser: ShellParser,
 
     pub fn init(
@@ -143,6 +147,7 @@ pub const Commands = struct {
             .pending_proof_request = pending_proof_request,
             .proof_helpers = proof_helpers_mod.ProofHelpers.init(store, allocator),
             .simplify_eng = simplify_engine_mod.SimplifyEngine.init(store, engine, env, kb, allocator),
+            .mir_state = null,
             .shell_parser = shell_parser,
         };
     }
@@ -154,6 +159,27 @@ pub const Commands = struct {
         }
 
         self.shell_parser.deinit();
+        if (self.mir_state) |state| {
+            state.deinit();
+            self.allocator.destroy(state);
+            self.mir_state = null;
+        }
+    }
+
+    /// Alloue une seule fois l'etat MIR, uniquement si run-mir est utilise.
+    pub fn ensureMirState(self: *Commands) !*mir.mir_interp.RuntimeState {
+        self.mir_state_mutex.lock();
+        defer self.mir_state_mutex.unlock();
+
+        if (self.mir_state) |state| return state;
+        const state = try self.allocator.create(mir.mir_interp.RuntimeState);
+        errdefer self.allocator.destroy(state);
+        state.* = try mir.mir_interp.RuntimeState.init(
+            self.allocator,
+            mir.mir_interp.RuntimeState.DEFAULT_DATA_BYTES,
+        );
+        self.mir_state = state;
+        return state;
     }
 
     pub fn initDefaultRules(self: *Commands) !void {
