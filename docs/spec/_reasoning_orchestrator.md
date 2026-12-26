@@ -1,6 +1,6 @@
 # Orchestrateur des moteurs de raisonnement
 
-**Statut :** première infrastructure exécutable d'orchestration synchrone ; un adaptateur natif RDFS est branché ; les adaptateurs de services externes ne sont pas encore fournis.
+**Statut :** première infrastructure exécutable d'orchestration synchrone ; les adaptateurs natifs RDFS et Prolog sont branchés ; les connecteurs de services externes ne sont pas encore fournis.
 
 ## Objectif
 
@@ -31,7 +31,7 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 - exécution : limite configurable d'adaptateurs par requête ;
 - résultats : limite configurable, plafonnée à 4096.
 
-Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
+Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
 
 ## Frontière de confiance
 
@@ -44,6 +44,7 @@ Seul un vérificateur local indépendant peut attribuer le statut de preuve vér
 Implémenté :
 - registre borné et sélection par capacités ;
 - adaptateur natif RDFS connecté au `KnowledgeStore`, avec prémisses conservées ;
+- adaptateur Prolog connecté au moteur existant, avec requêtes textuelles strictes et résultats explicitement non certifiés ;
 - routage optionnel par moteurs préférés ;
 - collecte avec copie des données ;
 - provenance moteur imposée par le registre ;
@@ -52,7 +53,7 @@ Implémenté :
 
 À construire :
 1. étendre l'adaptateur ontologique à OWL et aux explications de plusieurs chemins ;
-2. adaptateurs Heaven miniKanren et Prolog, avec leurs limites explicites ;
+2. adapter miniKanren en respectant son modèle de Store/Id et ses limites d'unification actuelles ;
 3. pont de processus SMT-LIB vers Z3/cvc5 avec timeout, annulation et extraction de modèles ;
 4. index Mathlib/Lean (déclarations, types, dépendances et provenance) ;
 5. connecteurs de recherche sémantique et LLM, locaux puis distants ;
