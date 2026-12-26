@@ -41,13 +41,13 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | PR #102 — charte Green & Fast et streams resource-aware | fusionnée ; CI `vfs-manifest` et `build-and-test` vertes sur le HEAD fusionné | appliquer les budgets et protocoles aux implémentations réelles |
 | PR #104 — dequeue FIFO amorti | fusionnée ; CI verte ; optimisation algorithmique locale | mesurer le coût et réduire les copies/allocation à l'envoi |
 | PR #103 — harness de benchmark | fusionnée ; CI verte sur le HEAD testé | étendre le corpus et établir les baselines externes épinglées |
-| PR #105 — intégrité épistémique / développement conversationnel | ouverte, review ; `vfs-manifest` vert, `build-and-test` encore en cours au dernier contrôle | attendre la CI complète puis resynchroniser après les merges intervenus |
+| PR #105 — intégrité épistémique / développement conversationnel | fusionnée (`d846107`) ; `vfs-manifest` et `build-and-test` verts sur le HEAD exact | intégrer progressivement les contrats sans créer de systèmes parallèles |
 | Bootstrap Zig → Heaven | frontière documentée et migration CPU budget cadrée | inventaire par phase, Core/MIR/QBE Heaven-native, CI sans Zig |
 | Pattern dispatch | cascade ordonnée actuelle ; décision de mutualisation sûre documentée | Decision Plan minimal et tests de préservation de l'ordre |
 | QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
 | Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
-| PR #106 — contrats d'intégration | ouverte, review ; CI `vfs-manifest` verte et `build-and-test` en cours au dernier contrôle | attendre CI complète puis revue des liens et du contrat |
+| PR #106 — contrats d'intégration | ouverte, review ; `vfs-manifest` vert, `build-and-test` en cours au dernier contrôle ; HEAD `c362abb` | corriger le littéral de retour à la ligne, attendre CI complète puis revalider la mergeabilité après #105 |
 
 Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
 
