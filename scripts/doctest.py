@@ -80,6 +80,7 @@ def run_session(commands, timeout=30):
         import os as _os
         _env = dict(_os.environ)
         _env["HEAVEN_NO_REPL"] = "0"  # force REPL even on non-TTY stdin
+        _env["HEAVEN_NO_HTTP"] = "1"  # prevent a blocking listener from outliving EOF
         r = subprocess.run(
             [HEAVEN_BIN, "repl"],
             input=inp,
