@@ -139,7 +139,8 @@ pub const Scheduler = struct {
     pub fn wakeActor(self: *Scheduler, actor_id: scheduler_task.ActorId) ActorWakeError!usize {
         var found: ?usize = null;
         for (self.tasks.items, 0..) |task, index| {
-            if (task.actor_id != actor_id) continue;
+            const task_actor_id = task.actor_id orelse continue;
+            if (task_actor_id != actor_id) continue;
             if (found != null) return ActorWakeError.AmbiguousActorTasks;
             found = index;
         }
