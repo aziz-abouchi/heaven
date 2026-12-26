@@ -4,7 +4,7 @@ const std = @import("std");
 const assertion = @import("assertion");
 const knowledge_store = @import("knowledge_store");
 
-pub const Engine = enum { knowledge_store, minikanren, prolog, ontology, typechecker, egraph, llm };
+pub const Engine = enum { knowledge_store, minikanren, prolog, ontology, typechecker, egraph, smt_solver, lean_mathlib, semantic_search, knowledge_extraction, llm, external_tool };
 pub const Outcome = enum { candidate, logical_consequence, ontology_inference, rejected, locally_verified };
 pub const Trust = enum { untrusted, source_asserted, derived, inferred, externally_claimed, kernel_checked };
 
@@ -33,6 +33,8 @@ pub const Evidence = struct {
         return .{
             .engine = switch (item.provenance.source) {
                 .rdfs, .owl => .ontology,
+                .smt => .smt_solver,
+                .lean, .rocq => .lean_mathlib,
                 .llm => .llm,
                 else => .knowledge_store,
             },
