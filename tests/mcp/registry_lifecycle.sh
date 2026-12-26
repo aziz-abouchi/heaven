@@ -45,7 +45,8 @@ def add(method, params):
     return current
 
 list_id = add("tools/list", {})
-list_string_id = add("tools/list", {})
+list_string_id = "string-list-id"
+requests.append({"jsonrpc": "2.0", "id": list_string_id, "method": "tools/list", "params": {}})
 for name, (valid_args, required) in tools.items():
     add("tools/call", {"name": name, "arguments": valid_args})
     if required:
@@ -80,10 +81,10 @@ frames = [json.loads(line) for line in lines]
 if any(frame.get("jsonrpc") != "2.0" for frame in frames):
     raise SystemExit("non-JSON-RPC frame on stdout")
 by_id = {frame.get("id"): frame for frame in frames}
-if by_id.get("2") is None:
+if by_id.get(list_string_id) is None:
     raise SystemExit("string JSON-RPC request id was not preserved")
 listed = by_id[list_id]["result"]["tools"]
-if by_id["2"].get("result", {}).get("tools") != listed:
+if by_id[list_string_id].get("result", {}).get("tools") != listed:
     raise SystemExit("string-id tools/list response differs from numeric-id response")
 by_name = {tool["name"]: tool for tool in listed}
 if set(by_name) != set(tools):
