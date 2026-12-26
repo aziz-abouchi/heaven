@@ -107,8 +107,11 @@ pub fn simplifyWithEGraph(cmds: anytype, id: Id, qtt: ?*egraph_mod.QttCost) !Id 
             const rhs_id = lhs_rhs[1];
             var i: u32 = 0;
             while (i < egraph.classes.items.len) : (i += 1) {
-                const eclass = &egraph.classes.items[i];
-                for (eclass.nodes.items) |node_id| {
+                // Snapshot before addExpr/merge: either operation may grow
+                // the class-node buffer currently being traversed.
+                const node_ids = try cmds.allocator.dupe(Id, egraph.classes.items[i].nodes.items);
+                defer cmds.allocator.free(node_ids);
+                for (node_ids) |node_id| {
                     var bindings: std.AutoHashMapUnmanaged(u32, Id) = .{};
                     defer bindings.deinit(cmds.allocator);
                     if (pattern_mod.exprPatternMatch(cmds.store, lhs_id, node_id, &bindings, cmds.allocator)) {
