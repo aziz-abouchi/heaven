@@ -63,8 +63,7 @@ Le wrapper `net_connect` transmet un handle, mais le magic `@net_connect`
 l'évalue puis l'ignore actuellement : l'appel n'est donc **pas** protégé
 par `checkCap`. Même limite pour `@net_listen`, `@net_accept`,
 `@net_read`, `@net_write`, `@net_close` et `@net_http_respond` ;
-`@net_socket` ouvre un socket sans handle. Les opérations UDP ont une
-couverture partielle distincte. Voir l'issue [#123](https://github.com/aziz-abouchi/heaven/issues/123).
+`@net_socket` ouvre un socket sans handle. Les opérations UDP appellent `checkCap` pour le kind, mais passent une ressource vide et ne restreignent donc pas la destination IP/port. Voir l'issue [#123](https://github.com/aziz-abouchi/heaven/issues/123).
 
 Même sur les chemins où `checkCap` est appelé, l'acquisition reste
 self-service, le scope `any` existe et aucune politique de grants hôte
