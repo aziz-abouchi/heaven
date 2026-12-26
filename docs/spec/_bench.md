@@ -323,3 +323,17 @@ la CI. Le nombre d'allocations, les octets alloués et les instructions CPU ne
 sont toujours pas mesurés par ce collecteur. Le RSS n'est pas un substitut à
 ces métriques : il inclut le runtime, les bibliothèques et les autres coûts du
 processus.
+
+## Intégrité des mesures de représentation (2026-12-26)
+
+Le harness `bench/representation/run.sh` pilote `bench/representation/measure.py` pour comparer le natif QBE et l'interpréteur MIR sur un corpus de représentations et d'allocations. Il complète `bench/run.sh` ; il ne le remplace pas et ne constitue pas encore le comparateur compilé Heaven/Zig.
+
+Le protocole du harness impose désormais :
+- au moins une répétition (`--runs`) et publication du temps médian, avec min/max ;
+- vérification des codes de sortie et refus des sorties vides ou non déterministes ;
+- vérification des résultats attendus lorsqu'une fixture en définit un ;
+- arrêt immédiat si le résultat natif et MIR diverge sur la petite entrée de contrôle.
+
+Les anciens résultats produits avec la sélection du meilleur run ne doivent pas être mélangés avec les nouvelles séries médianes sans être réétiquetés. Le RSS reste une mesure de processus, pas un compteur d'allocations Heaven. Les résultats restent dépendants de la machine, du build et des outils utilisés.
+
+**Limite maintenue :** ce harness compare deux backends Heaven. Il ne mesure pas encore le temps de compilation isolé, ne fournit pas de baseline Zig équivalente et ne mesure pas directement les copies, branches, instructions ou énergie par tâche.
