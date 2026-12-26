@@ -395,15 +395,31 @@ fn parseCapKind(s: []const u8) ?CapKind {
     return null;
 }
 
-/// Verifie que la cap active (engine.active_cap) couvre (kind, resource).
+/// Une ressource vide est globale. Un suffixe '*' exprime un préfixe
+/// explicite (ex. src/public/*). Sans '*', le préfixe historique reste admis
+/// pour les scopes réseau du type adresse IP couvrant adresse:port.
+fn capabilityResourceMatches(granted: []const u8, requested: []const u8) bool {
+    if (granted.len == 0) return true;
+    if (granted[granted.len - 1] == '*') {
+        return std.mem.startsWith(u8, requested, granted[0 .. granted.len - 1]);
+    }
+    return std.mem.eql(u8, granted, requested) or
+        std.mem.startsWith(u8, requested, granted);
+}
+
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
     if (cap.kind != .any and cap.kind != kind) return error.CapabilityDenied;
-    if (cap.resource.len > 0 and !std.mem.eql(u8, cap.resource, resource)) {
-        // Prefixe pour "8.8.8.8" couvre aussi "8.8.8.8:53"
-        if (!std.mem.startsWith(u8, resource, cap.resource)) return error.CapabilityDenied;
-    }
+    if (!capabilityResourceMatches(cap.resource, resource)) return error.CapabilityDenied;
+}
+
+test "capability resource scopes support explicit prefix wildcard" {
+    try std.testing.expect(capabilityResourceMatches("", "anything"));
+    try std.testing.expect(capabilityResourceMatches("src/public/*", "src/public/index.html"));
+    try std.testing.expect(!capabilityResourceMatches("src/public/*", "src/private/index.html"));
+    try std.testing.expect(capabilityResourceMatches("8.8.8.8", "8.8.8.8:53"));
+    try std.testing.expect(!capabilityResourceMatches("8.8.8.8", "1.1.1.1:53"));
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══
@@ -3405,14 +3421,17 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
-        // @egraph_snapshot cap -> String (JSON)
+        // No real E-Graph snapshot is wired into Engine yet. Validate the
+        // capability, then fail closed instead of returning fabricated data.
         if (args_snap.len != 1) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
-        
-        // TODO: Connecter au vrai engine.egraph quand le champ sera ajouté à Engine
-        const json = "{\"classes\":[{\"id\":0,\"nodes\":[1]}],\"nodes\":[{\"id\":1,\"tag\":\"sym\",\"name\":\"heaven_in_heaven\"}],\"merges\":[]}";
-        const sym = try store.interner.intern(json);
-        return try store.lit(.{ .str = sym });
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32))
+            return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .egraph_snapshot, "");
+        return error.NotSupported;
     }
 
 
@@ -3767,16 +3786,23 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
 
     if (std.mem.eql(u8, op, "@fs_read")) {
-        // @fs_read cap path -> String (Lecture réelle de fichier !)
+        // @fs_read cap path -> String
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32))
+            return error.TypeError;
+
         const path_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const path_node = store.get(path_val);
         if (path_node.tag != .lit) return error.TypeError;
         const lit_val = store.lits.items[path_node.aux];
         if (lit_val != .str) return error.TypeError;
-        
+
         const path_str = store.interner.resolve(lit_val.str);
+        try checkCap(engine, @intCast(cap_lit.int), .fs_read, path_str);
         const content = platform.readFileAllocCwd(engine.allocator, path_str, 1024 * 1024) catch {
             const err_str = "ERROR: File not found or unreadable";
             const err_sym = try store.interner.intern(err_str);
