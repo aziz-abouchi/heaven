@@ -105,7 +105,7 @@ Depuis la tranche C1 (25-12-2026), `Mailbox.Limits` borne les files runtime Zig 
 - suivi exact de `queuedBytes()`, y compris après receive/clear ;
 - échec contrôlé avant débordement des identifiants de message.
 
-Cette borne limite l'accumulation mais ne supprime pas encore l'allocation par payload : `send` copie dans l'allocateur hôte, puis `receive` transfère la propriété du buffer au consommateur. Le stockage en région possédée et le transfert sans copie attendent le contrat mémoire commun et l'analyse d'ownership.
+Cette borne limite l'accumulation. `send` reste l'API de commodité qui copie le payload ; `sendOwned` (ajouté dans le lot de transfert explicite) accepte un buffer déjà alloué par un allocateur compatible et en transfère la propriété sans copie après admission réussie. En cas de rejet, le caller conserve la propriété. `receive` transfère ensuite le buffer au consommateur. Cela évite une copie à cette frontière pour les producteurs qui peuvent transférer un buffer, mais ne supprime pas les allocations éventuelles en amont ni ne constitue encore un stockage en région partagé.
 
 Ces deux modèles ne sont pas interchangeables : l'un transporte des identifiants Core liés à un Store, l'autre des buffers d'octets. Il ne faut ni supprimer l'un sur la seule base de son nom, ni maintenir deux sémantiques d'acteur concurrentes.
 
