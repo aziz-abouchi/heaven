@@ -41,6 +41,32 @@ A target profile records, at minimum:
 
 Each entry records: capability, source/version, availability, semantic properties, selected strategy, known gaps, adapter cost, and evidence status. Unknown is not equivalent to unsupported. Version-sensitive features must be guarded by an explicit target profile.
 
+A capability record has a stable identifier and separates facts from decisions. A minimal illustrative profile is:
+
+```yaml
+target:
+  id: beam
+  runtime: "OTP version pinned by the build"
+  abi: "BEAM external/runtime interfaces"
+capabilities:
+  actor.process:
+    availability: native
+    semantics: [isolated_heap, asynchronous_send, selective_receive]
+    strategy: Reuse
+    evidence: "versioned runtime documentation + conformance tests"
+  actor.fifo_mailbox:
+    availability: partial
+    semantics: [selective_receive]
+    strategy: Adapt
+    gap: "selective receive is not strict FIFO dequeue"
+  memory.linear_ownership:
+    availability: unsupported
+    strategy: Implement
+    gap: "BEAM process heaps do not express QTT ownership"
+```
+
+This is a schema illustration, not a checked-in capability profile or a claim that the mappings above have passed conformance tests. A production profile must also carry source links or artifact identifiers, target-version constraints, test identifiers, and the confidence/status of each fact.
+
 Capability analysis is compile-time metadata. It must not add discovery or dynamic dispatch to the ordinary runtime hot path.
 
 ## 4. Semantic compatibility gate
