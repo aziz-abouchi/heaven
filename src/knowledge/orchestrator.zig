@@ -336,6 +336,45 @@ test "orchestrator enforces query and adapter limits" {
     const oversized = [_]u8{'x'} ** (MAX_QUERY_BYTES + 1);
     try std.testing.expectError(error.QueryTooLarge, orchestrator.execute(.{ .query = &oversized }));
 }
+test "registry owns adapter metadata and reports outlive the registry" {
+    const TestAdapter = struct {
+        fn run(_: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+            try collector.emit(.{
+                .evidence = .{ .engine = .llm, .outcome = .candidate, .trust = .untrusted },
+                .subject = request.query,
+                .predicate = "suggests",
+                .object = "owned",
+            });
+        }
+    };
+
+    const allocator = std.testing.allocator;
+    var context: u8 = 0;
+    const source_name = try allocator.dupe(u8, "test.owned");
+    const source_capabilities = try allocator.dupe(Capability, &.{.ontology});
+    var registry = Registry.init(allocator);
+    var registry_deinitialized = false;
+    defer if (!registry_deinitialized) registry.deinit();
+
+    try registry.register(.{
+        .name = source_name,
+        .engine = .ontology,
+        .capabilities = source_capabilities,
+        .context = @ptrCast(&context),
+        .execute = TestAdapter.run,
+    });
+    allocator.free(source_name);
+    allocator.free(source_capabilities);
+
+    const orchestrator = Orchestrator.init(allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "owned metadata", .required = &.{.ontology} });
+    defer report.deinit();
+
+    registry.deinit();
+    registry_deinitialized = true;
+    try std.testing.expectEqualStrings("test.owned", report.invocations.items[0].adapter_name);
+    try std.testing.expectEqualStrings("owned metadata", report.results.items[0].subject);
+}
 
 /// Roll back partial output from a failed adapter so callers never mistake a
 /// partial stream for a complete result set.
