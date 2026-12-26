@@ -294,6 +294,20 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const knowledge_orchestrator_mod = b.addModule("knowledge_orchestrator", .{
+        .root_source_file = b.path("src/knowledge/orchestrator.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "assertion", .module = knowledge_assertion_mod },
+            .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
+            .{ .name = "knowledge_store", .module = knowledge_store_mod },
+            .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
+            .{ .name = "triple", .module = knowledge_triple_mod },
+            .{ .name = "expr", .module = expr_mod },
+        },
+    });
+
     const abi_mod = b.addModule("abi", .{
         .root_source_file = b.path("src/platform/abi/abi.zig"),
         .target = target,
@@ -697,6 +711,8 @@ pub fn build(b: *std.Build) void {
         },
     });
     prolog_mod.addImport("matrix_lib", matrix_mod);
+    knowledge_orchestrator_mod.addImport("prolog", prolog_mod);
+    knowledge_orchestrator_mod.addImport("kanren_expr", kanren_expr_mod);
 
     const synthesis_mod = b.createModule(.{
         .root_source_file = b.path("src/inference/neural/synthesis.zig"),
@@ -2083,6 +2099,7 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "rdf_bridge", .module = rdf_bridge_mod },
                 .{ .name = "triple_store", .module = triple_store_mod },
                 .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
+                .{ .name = "knowledge_orchestrator", .module = knowledge_orchestrator_mod },
             },
         }),
     });
