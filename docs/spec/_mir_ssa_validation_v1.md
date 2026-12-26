@@ -25,11 +25,14 @@ Constat de code : `MirFunction` ne porte pas actuellement la liste de ses param�
 
 Préconditions :
 1. le bloc d'entrée est explicitement identifié ; à défaut, le contrat historique doit confirmer que le bloc 0 est toujours l'entrée ;
-2. les paramètres sont des définitions de fonction, dans la plage `0..next_value`, sans doublon ;
-3. chaque bloc et chaque terminateur sont structurellement valides selon V0 ;
-4. la relation de successeur CFG est définie pour chaque terminateur, notamment `fallthrough`. V1 ne doit pas inventer une arête implicite.
+2. aucune fonction complète ne conserve un terminateur `fallthrough` non résolu ;
+3. les paramètres sont des définitions de fonction, dans la plage `0..next_value`, sans doublon ;
+4. chaque bloc et chaque terminateur sont structurellement valides selon V0 ;
+5. la relation de successeur CFG est définie pour chaque terminateur. V1 ne doit pas inventer une arête implicite.
 
 La validation échoue explicitement si ces informations ne sont pas disponibles. Elle ne transforme pas une absence de métadonnées en autorisation générale d'utiliser un registre.
+
+Constat important sur `fallthrough` : les consommateurs actuels ne lui donnent pas une sémantique cohérente. L'interpréteur MIR retourne `NoReturn`, tandis que les émetteurs QBE et WAT émettent un retour de zéro. Les producteurs finaux normalisent normalement le bloc courant en `ret`, mais le validateur V0 laisse encore passer `fallthrough`. V1 strict doit donc le rejeter dans une fonction complète tant que cette divergence n'est pas éliminée. Ce point est un défaut de cohérence du MIR existant, pas une invitation à inventer une arête vers le bloc suivant.
 
 ## 3. Graphe de flot de contrôle
 
@@ -37,7 +40,7 @@ Construire les prédécesseurs et successeurs à partir des terminateurs validé
 - `jump` : une arête vers la cible ;
 - `branch` : une arête vers chacune des deux cibles, en dédupliquant le cas où elles sont identiques ;
 - `ret` : aucune arête sortante ;
-- `fallthrough` : appliquer uniquement la règle documentée par le contrat MIR ; tant qu'elle n'est pas fixée, le mode strict V1 rejette cette forme.
+- `fallthrough` : aucun successeur CFG n'est défini. Le mode strict V1 rejette cette forme dans une fonction complète ; il ne faut surtout pas l'interpréter comme un saut implicite vers le bloc suivant. Les producteurs doivent la normaliser en `ret` ou en terminateur explicite avant validation.
 
 Le premier bloc (ou l'identifiant d'entrée explicite) est l'entrée. Un parcours DFS calcule l'ensemble atteignable et l'ordre postérieur inversé (RPO). Les blocs inatteignables sont signalés par un diagnostic distinct. La politique initiale recommandée est de les rejeter en mode strict : les conserver rend la dominance non définie pour leurs chemins sans entrée. Un mode d'inspection non bloquant pourra les rapporter sans prétendre les valider.
 
