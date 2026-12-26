@@ -438,10 +438,10 @@ fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !
 }
 
 test "TCP socket roles are enforced by the Engine handle table" {
-    try std.testing.expect(tcpRoleMatches(.connected, .connected));
-    try std.testing.expect(tcpRoleMatches(.listener, .listener));
-    try std.testing.expect(!tcpRoleMatches(.listener, .connected));
-    try std.testing.expect(!tcpRoleMatches(.unbound, .listener));
+    try std.testing.expect(Engine.tcpRoleMatches(.connected, .connected));
+    try std.testing.expect(Engine.tcpRoleMatches(.listener, .listener));
+    try std.testing.expect(!Engine.tcpRoleMatches(.listener, .connected));
+    try std.testing.expect(!Engine.tcpRoleMatches(.unbound, .listener));
 }
 
 test "capability grants reject cross-kind and out-of-scope use" {
