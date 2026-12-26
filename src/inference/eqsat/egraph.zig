@@ -447,8 +447,9 @@ pub const EGraph = struct {
     /// Snapshot class nodes before an iteration that may add expressions or merge classes.
     /// EGraph mutations can grow the representative's node array and invalidate borrowed slices.
     pub fn snapshotClassNodes(self: *EGraph, class: ClassId) ![]Id {
+        if (@as(usize, class) >= self.classes.items.len) return error.InvalidClass;
         const canonical = self.uf.find(class);
-        if (canonical >= self.classes.items.len) return error.InvalidClass;
+        if (@as(usize, canonical) >= self.classes.items.len) return error.InvalidClass;
         return self.allocator.dupe(Id, self.classes.items[canonical].nodes.items);
     }
 
@@ -1048,6 +1049,7 @@ test "egraph class-node snapshot survives representative growth during merge" {
     egraph.classes.items[left_class].nodes.shrinkAndFree(allocator, 1);
     const snapshot = try egraph.snapshotClassNodes(left_class);
     defer allocator.free(snapshot);
+    try std.testing.expectError(error.InvalidClass, egraph.snapshotClassNodes(99));
     const capacity_before = egraph.classes.items[left_class].nodes.capacity;
 
     const representative = try egraph.merge(left_class, right_class);
