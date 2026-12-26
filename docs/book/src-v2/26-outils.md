@@ -245,6 +245,11 @@ isError=true. Les erreurs d'arguments requis et les échecs d'exécution
 reconnus sont également signalés comme erreurs, sans arrêter la boucle
 JSON-RPC.
 
+**Limite de sécurité de `fs_read` :** l'outil est destiné à un usage
+local/de confiance. Le magic sous-jacent `@fs_read` n'applique pas encore
+le handle ni le scope de ressource ; `fs_read_public` n'est donc pas une
+sandbox. Voir [l'issue #100](https://github.com/aziz-abouchi/heaven/issues/100).
+
 Le champ `kind` est également lu depuis le registre au moment de l'appel :
 `0` route vers `TT.run_tool` (outils Heaven), `1` vers la table fermée
 des handlers Zig. Le transport ne maintient donc plus une seconde liste
