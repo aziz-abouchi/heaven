@@ -106,8 +106,8 @@ pub const Commands = struct {
     pending_proof_request: *?[]const u8,
     proof_helpers: proof_helpers_mod.ProofHelpers,
     simplify_eng: simplify_engine_mod.SimplifyEngine,
-    /// Etat MIR partage entre les commandes : globals + memoire guest stable.
-    mir_state: mir.mir_interp.RuntimeState,
+    /// Etat MIR alloue au premier run-mir, puis partage entre les commandes.
+    mir_state: ?*mir.mir_interp.RuntimeState = null,
     shell_parser: ShellParser,
 
     pub fn init(
@@ -126,13 +126,7 @@ pub const Commands = struct {
         active_theorem: *?[]const u8,
         pending_proof_request: *?[]const u8,
     ) !Commands {
-        var mir_state = try mir.mir_interp.RuntimeState.init(
-            allocator,
-            mir.mir_interp.RuntimeState.DEFAULT_DATA_BYTES,
-        );
-        errdefer mir_state.deinit();
         const shell_parser = try ShellParser.init(allocator);
-        errdefer shell_parser.deinit();
         parser.* = parse_mod.Parser.init(store, engine, env, allocator);
         return .{
             .store = store,
@@ -151,7 +145,7 @@ pub const Commands = struct {
             .pending_proof_request = pending_proof_request,
             .proof_helpers = proof_helpers_mod.ProofHelpers.init(store, allocator),
             .simplify_eng = simplify_engine_mod.SimplifyEngine.init(store, engine, env, kb, allocator),
-            .mir_state = mir_state,
+            .mir_state = null,
             .shell_parser = shell_parser,
         };
     }
@@ -163,7 +157,24 @@ pub const Commands = struct {
         }
 
         self.shell_parser.deinit();
-        self.mir_state.deinit();
+        if (self.mir_state) |state| {
+            state.deinit();
+            self.allocator.destroy(state);
+            self.mir_state = null;
+        }
+    }
+
+    /// Alloue une seule fois l'etat MIR, uniquement si run-mir est utilise.
+    pub fn ensureMirState(self: *Commands) !*mir.mir_interp.RuntimeState {
+        if (self.mir_state) |state| return state;
+        const state = try self.allocator.create(mir.mir_interp.RuntimeState);
+        errdefer self.allocator.destroy(state);
+        state.* = try mir.mir_interp.RuntimeState.init(
+            self.allocator,
+            mir.mir_interp.RuntimeState.DEFAULT_DATA_BYTES,
+        );
+        self.mir_state = state;
+        return state;
     }
 
     pub fn initDefaultRules(self: *Commands) !void {
