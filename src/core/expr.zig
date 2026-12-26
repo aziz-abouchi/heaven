@@ -1618,6 +1618,13 @@ pub const Store = struct {
                     new_span_a = try self.pushSpan(new_args); // pushSpan est déjà safe
                     changed = true;
                 }
+                // Un .apply stocke son callee à la fois dans payload et
+                // en span_a[0]. Si lowerRec transforme ce callee, les deux
+                // emplacements doivent rester synchronisés.
+                if (node.tag == .apply and old_snap.len > 0 and old_snap[0] == node.payload) {
+                    // payload sera mis à jour avec le premier enfant abaissé.
+                    // Le tableau new_args reste vivant jusqu'à la construction ci-dessous.
+                }
             }
 
             if (node.span_b.len > 0) {
@@ -1639,9 +1646,20 @@ pub const Store = struct {
             }
 
             if (!changed) return id;
+            const new_payload = if (node.tag == .apply and node.span_a.len > 0) blk: {
+                // Le span normalisé de Store.apply est [func, arg0, ...].
+                // Pour les formes legacy sans func en tête, conserver payload.
+                const lowered_head = new_span_a.slice(self.pool.items)[0];
+                if (node.span_a.start < self.pool.items.len and
+                    self.spanSliceConst(node.span_a)[0] == node.payload)
+                {
+                    break :blk lowered_head;
+                }
+                break :blk node.payload;
+            } else node.payload;
             return self.addNode(.{
                 .tag = node.tag,
-                .payload = node.payload,
+                .payload = new_payload,
                 .aux = node.aux,
                 .span_a = new_span_a,
                 .span_b = new_span_b,
@@ -3448,4 +3466,32 @@ test "Store.initWithCapacity reserves all requested buffers" {
     try std.testing.expect(store.nodes.capacity >= 32);
     try std.testing.expect(store.pool.capacity >= 64);
     try std.testing.expect(store.lits.capacity >= 16);
+}
+
+
+test "lowerRec updates apply payload when a non-primitive callee is lowered" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const arg = try store.int(1);
+    const tuple = try store.addNode(.{
+        .tag = .tuple,
+        .payload = 0,
+        .aux = 0,
+        .span_a = try store.singleSpan(arg),
+        .span_b = Span.EMPTY,
+    });
+    const outer = try store.apply(tuple, &.{arg});
+
+    const lowered = try store.lowerRec(outer);
+    const node = store.get(lowered);
+    try std.testing.expectEqual(Tag.apply, node.tag);
+    const all = store.spanSliceConst(node.span_a);
+    try std.testing.expectEqual(@as(usize, 2), all.len);
+    try std.testing.expectEqual(all[0], node.payload);
+    try std.testing.expectEqual(Tag.apply, store.get(node.payload).tag);
+    const args = store.applyArgs(node);
+    try std.testing.expectEqual(@as(usize, 1), args.len);
+    try std.testing.expectEqual(arg, args[0]);
 }
