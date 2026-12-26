@@ -1,8 +1,16 @@
 # Stratégie backend (2026-10-26)
 
-Synthèse des décisions D13, D14, D16, D17, D18. Chaque backend a un
+Synthèse historique des décisions D13, D14, D16, D17, D18. Chaque backend a un
 rôle distinct. Ce ne sont pas des concurrents, ils sont
 complémentaires.
+
+> **Révision nécessaire :** les pourcentages de performance, coûts en sessions
+> et évaluations de compatibilité ci-dessous sont des estimations historiques,
+> pas des mesures reproductibles ni des décisions normatives actuelles. La
+> politique normative est désormais Target-Native First Compilation, décrite
+> dans le document _target_native_compilation.md. Le choix d'une cible dépend
+> de l'analyse de ses capacités et de la compatibilité sémantique, pas d'un ordre
+> fixe de backends.
 
 ## Tableau comparatif
 
@@ -111,3 +119,45 @@ Voir `docs/book/src/39-selfhosting.md`.
 (SHA256 a6d50eb...5368225d) est identique a l upstream. Dette long terme :
 Wayback peut disparaitre aussi. Option durable : commiter
 `vendor/cache/qbe-1.2.tar.xz` (246 Ko) une fois, supprimer la dependance reseau.
+
+
+## Révision architecturale : Target-Native First (2026-12-26)
+
+Heaven est un transpileur universel. Le compilateur doit réutiliser les capacités
+natives d'une cible lorsqu'elles satisfont le contrat Heaven, au lieu de
+réimplémenter systématiquement ordonnanceur, acteurs, bibliothèques, mémoire,
+exceptions, réseau ou observabilité.
+
+Les quatre stratégies sont Reuse, Adapt, Lower et Implement. La décision est
+prise capacité par capacité, après analyse d'un profil cible versionné et
+vérification de compatibilité sémantique. Une ressemblance d'API ne suffit pas :
+ordre des messages, annulation, propriété, partage, garanties de supervision et
+coûts doivent être comparés.
+
+### JVM et BEAM
+
+- JVM : réutiliser bytecode vérifié, JIT, bibliothèques et primitives de
+  concurrence lorsque compatibles. La heap GC ne satisfait pas par défaut un
+  profil Heaven sans GC ; les représentations off-heap/FFI doivent expliciter
+  durée de vie, copie, boxing et transitions ABI.
+- BEAM : réutiliser processus, ordonnanceur, OTP, supervision, liens, monitors
+  et distribution lorsque leurs garanties conviennent. La réception sélective
+  BEAM n'est pas équivalente à une mailbox FIFO ; le transfert de processus
+  arbitraire et les garanties QTT ne sont pas fournis gratuitement.
+
+Le Core/MIR générique reste indépendant des cibles. Des couches MIR ciblées
+(MIR-JVM, MIR-BEAM, MIR-native) portent les choix de représentation, ABI et
+lowering. QBE et WAT restent des consommateurs existants de leurs chemins
+respectifs. Aucun backend JVM ou BEAM n'est déclaré implémenté par cette
+décision.
+
+### Critères de sélection
+
+Toute décision documente la version cible, le contrat sémantique, la stratégie,
+les adaptateurs, les allocations/copies/boxing, les transitions FFI, le code
+généré et les mesures comparées à une implémentation native équivalente. Un
+repli n'est autorisé que s'il préserve les garanties Heaven ; sinon la
+compilation doit produire un diagnostic précis.
+
+Voir le document _target_native_compilation.md pour le contrat complet, les
+tests d'acceptation et le séquencement.
