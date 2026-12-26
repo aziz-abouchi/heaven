@@ -1431,7 +1431,7 @@ pub const TypeChecker = struct {
                 const new_func = try self.substVar(node.payload, var_name, replacement);
                 var new_args: std.ArrayListUnmanaged(Id) = .{};
                 defer new_args.deinit(self.allocator);
-                for (self.store.applyArgs(node)) |arg| {
+                for (args) |arg| {
                     try new_args.append(self.allocator, try self.substVar(arg, var_name, replacement));
                 }
                 return self.store.apply(new_func, new_args.items);
