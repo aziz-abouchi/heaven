@@ -1100,7 +1100,7 @@ test "MIR runtime state persists globals and guest memory across machines" {
     var store = expr_mod.Store.init(allocator);
     defer store.deinit();
 
-    const sym = try store.interner.intern("persistent_answer");
+    const sym = try store.interner.intern("persistent_guest_pointer");
     var state = try RuntimeState.init(allocator, 256);
     defer state.deinit();
 
@@ -1116,7 +1116,10 @@ test "MIR runtime state persists globals and guest memory across machines" {
         .alloc = .{ .dest = ptr_reg, .size = 8 },
     });
     try writer.blocks.items[writer_block].instrs.append(allocator, .{
-        .store = .{ .sym = sym, .src = value_reg },
+        .store_at = .{ .base = ptr_reg, .offset = 0, .src = value_reg },
+    });
+    try writer.blocks.items[writer_block].instrs.append(allocator, .{
+        .store = .{ .sym = sym, .src = ptr_reg },
     });
     writer.blocks.items[writer_block].terminator = .{ .ret = ptr_reg };
 
@@ -1125,8 +1128,19 @@ test "MIR runtime state persists globals and guest memory across machines" {
     const used_after_write = state.data_stack.used();
     try std.testing.expectEqual(@as(usize, 8), used_after_write);
 
-    var reader = try testLoadRoot(allocator, &store, sym);
+    var reader = MirFunction.initWithStore(allocator, &store);
     defer reader.deinit();
+    const reader_block = try reader.newBlock();
+    const loaded_ptr = reader.newReg();
+    const loaded_value = reader.newReg();
+    try reader.blocks.items[reader_block].instrs.append(allocator, .{
+        .load = .{ .dest = loaded_ptr, .sym = sym },
+    });
+    try reader.blocks.items[reader_block].instrs.append(allocator, .{
+        .load_at = .{ .dest = loaded_value, .base = loaded_ptr, .offset = 0 },
+    });
+    reader.blocks.items[reader_block].terminator = .{ .ret = loaded_value };
+
     try std.testing.expectEqual(
         @as(i64, 73),
         try runRoot(allocator, &reader, .{ .state = &state }),
