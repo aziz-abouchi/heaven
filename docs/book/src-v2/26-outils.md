@@ -222,8 +222,7 @@ toutes équivalentes. Heaven sépare désormais quatre questions :
 2. **Exposé** : il apparaît dans la réponse MCP tools/list.
 3. **Appelable** : le registre autorise explicitement le dispatch.
 4. **Validé** : un smoke test MCP bloquant dédié exerce le schéma et le dispatch.
-   Trois outils sur 14 portent ce marqueur : `echo`, `mlcpd_equiv` et
-   `heaven_prove`. Le scénario de cycle de vie exerce séparément les schémas
+   Deux outils sur 14 portent ce marqueur : `mlcpd_equiv` et `heaven_prove`. `echo` reste non validé jusqu'à correction du résultat JSON-RPC (issue #116). Le scénario de cycle de vie exerce séparément les schémas
    et dispatchs des 14 outils exposés. `false` signifie qu'aucun smoke test
    dédié n'est enregistré, pas que chaque résultat est incorrect.
    `heaven_prove` possède en plus un discriminateur de soundness dédié.
@@ -288,9 +287,7 @@ en plus un discriminateur de soundness dédié.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Trois outils sur 14 sont actuellement marqués validated=true : echo,
-mlcpd_equiv et heaven_prove disposent d'un smoke test bloquant dédié pour
-leur schéma et leur dispatch. Le scénario de cycle de vie exerce séparément
+Deux outils sur 14 sont actuellement marqués validated=true : mlcpd_equiv et heaven_prove disposent d'un smoke test bloquant dédié pour leur schéma et leur dispatch. echo reste non validé (issue #116). Le scénario de cycle de vie exerce séparément
 les schémas et dispatchs des 14 outils exposés. Pour les autres outils,
 false signifie qu'aucun smoke test dédié n'est enregistré, pas que chaque
 résultat est incorrect.
