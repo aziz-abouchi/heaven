@@ -28,8 +28,10 @@ frontière d'autorisation/sandbox :
    non fiable.
 3. **Pas de linéarité** : les handles ne sont pas consommés après usage.
 4. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
-5. **Couverture incomplète** : certaines APIs, dont `@net_socket`,
-   n'appellent pas encore `checkCap`. L'audit doit être exhaustif.
+5. **Couverture incomplète** : `@fs_read` évalue actuellement son premier
+   argument puis le jette ; il ne vérifie ni le handle ni la ressource avec
+   `checkCap`. `@net_socket` n'appelle pas non plus `checkCap`. L'audit
+   doit être exhaustif. Voir l'issue [#100](https://github.com/aziz-abouchi/heaven/issues/100).
 6. **Ressources par préfixe** : le contrôle autorise volontairement un
    préfixe de ressource (ex. IP couvrant IP:port) ; les frontières
    d'autorité doivent être documentées par API.
