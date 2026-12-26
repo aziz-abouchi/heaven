@@ -435,8 +435,8 @@ test "capability resource scopes support explicit prefix wildcard" {
     try std.testing.expect(!capabilityResourceMatches("src/public", "src/publicity/index.html"));
     try std.testing.expect(capabilityResourceMatches("8.8.8.8", "8.8.8.8:53"));
     try std.testing.expect(!capabilityResourceMatches("8.8.8.8", "1.1.1.1:53"));
-    try std.testing.expect(!containsParentPathSegment("src/vessel/public/../private/secret"));
-    try std.testing.expect(!containsParentPathSegment("src\\vessel\\public\\..\\private"));
+    try std.testing.expect(containsParentPathSegment("src/vessel/public/../private/secret"));
+    try std.testing.expect(containsParentPathSegment("src\\vessel\\public\\..\\private"));
     try std.testing.expect(!containsParentPathSegment("src/vessel/public/index.html"));
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
