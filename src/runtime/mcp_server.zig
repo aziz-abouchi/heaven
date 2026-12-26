@@ -43,16 +43,21 @@ pub const JsonRpcRequest = struct {
     params: ?std.json.Value = null,
 };
 
-pub const McpTool = struct {
-    name: []const u8,
-    description: []const u8,
-    input_schema: []const u8, // JSON Schema string
-};
+
+fn jsonValueMatchesSchemaType(value: std.json.Value, schema_type: []const u8) bool {
+    if (std.mem.eql(u8, schema_type, "string")) return value == .string;
+    if (std.mem.eql(u8, schema_type, "integer")) return value == .integer;
+    if (std.mem.eql(u8, schema_type, "number")) return value == .integer or value == .float or value == .number_string;
+    if (std.mem.eql(u8, schema_type, "boolean")) return value == .bool;
+    if (std.mem.eql(u8, schema_type, "object")) return value == .object;
+    if (std.mem.eql(u8, schema_type, "array")) return value == .array;
+    if (std.mem.eql(u8, schema_type, "null")) return value == .null;
+    return false;
+}
 
 pub const McpServer = struct {
     allocator: Allocator,
     heaven: ?*heaven_expr_mod.Heaven,
-    tools: []const McpTool,
     /// Cache de la sérialisation JSON du registre 16 tools
     /// (`lib/tool_registry.hvn`). Rempli au premier `tools/list`
     /// (700ms), réutilisé ensuite. Libéré dans `deinit`. Session 46.
@@ -62,7 +67,6 @@ pub const McpServer = struct {
         return .{
             .allocator = allocator,
             .heaven = null,
-            .tools = &mcp_tools,
         };
     }
 
@@ -254,6 +258,67 @@ pub const McpServer = struct {
         return self.formatResponse(id, json);
     }
 
+
+    /// Validate arguments against the JSON Schema owned by the Heaven registry.
+    /// The current registry schemas use object/properties/required and primitive
+    /// types; unsupported schema shapes fail closed rather than bypassing checks.
+    fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Value) !?[]u8 {
+        const raw = try self.loadRegistryJson();
+        const parsed = try std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{});
+        defer parsed.deinit();
+
+        if (parsed.value != .object) return error.InvalidJson;
+        const tools_value = parsed.value.object.get("tools") orelse return error.InvalidJson;
+        if (tools_value != .array) return error.InvalidJson;
+
+        var schema_value: ?std.json.Value = null;
+        for (tools_value.array.items) |tool| {
+            if (tool != .object) continue;
+            const tool_name = tool.object.get("name") orelse continue;
+            if (tool_name == .string and std.mem.eql(u8, tool_name.string, name)) {
+                schema_value = tool.object.get("inputSchema");
+                break;
+            }
+        }
+        const schema = schema_value orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        if (schema != .object) return error.InvalidJson;
+        const schema_kind = schema.object.get("type") orelse return error.InvalidJson;
+        if (schema_kind != .string or !std.mem.eql(u8, schema_kind.string, "object")) return error.InvalidJson;
+        const properties = schema.object.get("properties") orelse return error.InvalidJson;
+        if (properties != .object) return error.InvalidJson;
+
+        const arg_object: ?std.json.ObjectMap = if (args) |value| blk: {
+            if (value != .object) return try self.allocator.dupe(u8, "arguments must be a JSON object");
+            break :blk value.object;
+        } else null;
+
+        if (schema.object.get("required")) |required| {
+            if (required != .array) return error.InvalidJson;
+            for (required.array.items) |required_name| {
+                if (required_name != .string) return error.InvalidJson;
+                const supplied = if (arg_object) |object| object.get(required_name.string) else null;
+                if (supplied == null) {
+                    return try std.fmt.allocPrint(self.allocator, "missing required argument '{s}'", .{required_name.string});
+                }
+            }
+        }
+
+        if (arg_object) |object| {
+            var property_it = properties.object.iterator();
+            while (property_it.next()) |entry| {
+                const supplied = object.get(entry.key_ptr.*) orelse continue;
+                const property_schema = entry.value_ptr.*;
+                if (property_schema != .object) return error.InvalidJson;
+                const expected = property_schema.object.get("type") orelse return error.InvalidJson;
+                if (expected != .string) return error.InvalidJson;
+                if (!jsonValueMatchesSchemaType(supplied, expected.string)) {
+                    return try std.fmt.allocPrint(self.allocator, "argument '{s}' must be {s}", .{ entry.key_ptr.*, expected.string });
+                }
+            }
+        }
+        return null;
+    }
+
     fn formatToolError(self: *McpServer, id: ?std.json.Value, message: []const u8) ![]const u8 {
         const escaped = try escapeJson(self.allocator, message);
         defer self.allocator.free(escaped);
@@ -289,38 +354,53 @@ pub const McpServer = struct {
             return self.formatToolError(id, "tool is unknown or disabled");
         }
 
+        const validation_error = self.validateToolArguments(name, args) catch {
+            return self.formatToolError(id, "tool schema unavailable or invalid");
+        };
+        if (validation_error) |message| {
+            defer self.allocator.free(message);
+            return self.formatToolError(id, message);
+        }
+
+        const kind_expr = try std.fmt.allocPrint(self.allocator, "(TR.kind_for \"{s}\")", .{name});
+        defer self.allocator.free(kind_expr);
+        const kind_raw = h.eval(kind_expr) catch {
+            return self.formatToolError(id, "tool registry kind unavailable");
+        };
+        defer self.allocator.free(kind_raw);
+        var kind_text = std.mem.trim(u8, kind_raw, " \t\r\n");
+        if (kind_text.len >= 2 and kind_text[0] == '"' and kind_text[kind_text.len - 1] == '"') {
+            kind_text = kind_text[1 .. kind_text.len - 1];
+        }
+        const kind = std.fmt.parseInt(i64, kind_text, 10) catch {
+            return self.formatToolError(id, "tool registry kind invalid");
+        };
+
         const result_text = blk: {
-            // 5 tools Heaven (kind=0 dans le registre) : dispatch via
-            // TT.run_tool (Session 46, B3). Liste fermée = 5 noms, cf.
-            // lib/tool_registry.hvn (kind=0).
-            if (std.mem.eql(u8, name, "echo") or
-                std.mem.eql(u8, name, "time_now") or
-                std.mem.eql(u8, name, "time_ms") or
-                std.mem.eql(u8, name, "fs_read") or
-                std.mem.eql(u8, name, "count_chars"))
-            {
-                break :blk try self.callHeavenTool(name, args);
-            }
+            // Dispatch family comes from the registry; the native branch
+            // below remains a closed per-tool implementation table.
+            if (kind == 0) break :blk try self.callHeavenTool(name, args);
+            if (kind != 1) break :blk try self.allocator.dupe(u8, "error: unsupported tool kind");
             if (std.mem.eql(u8, name, "heaven_eval")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
-                const res = h.eval(expr_str) catch break :blk "error: eval failed";
+                const res = h.eval(expr_str) catch break :blk try self.allocator.dupe(u8, "error: eval failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_derive")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
                 const var_name = getArgString(args, "variable") orelse "x";
-                const res = h.derive(expr_str, var_name) catch break :blk "error: derive failed";
+                const res = h.derive(expr_str, var_name) catch break :blk try self.allocator.dupe(u8, "error: derive failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_integrate")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
                 const var_name = getArgString(args, "variable") orelse "x";
-                const res = h.integrate(expr_str, var_name) catch break :blk "error: integrate failed";
+                const res = h.integrate(expr_str, var_name) catch break :blk try self.allocator.dupe(u8, "error: integrate failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_simplify")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
-                const res = h.simplify(expr_str) catch break :blk "error: simplify failed";
+                const res = h.simplify(expr_str) catch break :blk try self.allocator.dupe(u8, "error: simplify failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_expand")) {
@@ -329,19 +409,19 @@ pub const McpServer = struct {
             } else if (std.mem.eql(u8, name, "heaven_solve")) {
                 const expr_str = getArgString(args, "expression") orelse break :blk try self.allocator.dupe(u8, "error: missing 'expression'");
                 const var_name = getArgString(args, "variable") orelse "x";
-                const res = h.solve(expr_str, var_name) catch break :blk "no solution";
+                const res = h.solve(expr_str, var_name) catch break :blk try self.allocator.dupe(u8, "no solution");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "heaven_theorems")) {
                 // Correctif 2d8d8d2 (qui retournait les rewrite rules
                 // via describeKB — mauvais type). h.listTheorems() appelle
                 // proof_core.formatAll() : '═══ Axioms ═══' + '═══ Theorems ═══'.
-                const res = h.listTheorems() catch break :blk "error: theorems failed";
+                const res = h.listTheorems() catch break :blk try self.allocator.dupe(u8, "error: theorems failed");
                 defer self.allocator.free(res);
                 break :blk try self.allocator.dupe(u8, res);
             } else if (std.mem.eql(u8, name, "mlcpd_parse")) {
                 const json_data = getArgString(args, "json") orelse break :blk try self.allocator.dupe(u8, "error: missing 'json'");
-                var parsed = mlcpd_mod.parseMlcpdJson(self.allocator, json_data) catch break :blk "error: MLCPD parse failed";
+                var parsed = mlcpd_mod.parseMlcpdJson(self.allocator, json_data) catch break :blk try self.allocator.dupe(u8, "error: MLCPD parse failed");
                 defer parsed.deinit();
                 break :blk try std.fmt.allocPrint(self.allocator, "{{\"nodes\":{d},\"language\":\"{s}\"}}", .{
                     parsed.nodeCount(),
@@ -352,16 +432,16 @@ pub const McpServer = struct {
                 const json2 = getArgString(args, "json2") orelse break :blk try self.allocator.dupe(u8, "error: missing 'json2'");
                 var he = self.heaven.?;
 
-                var p1 = mlcpd_mod.parseMlcpdJson(self.allocator, json1) catch break :blk "error: parse failed for json1";
+                var p1 = mlcpd_mod.parseMlcpdJson(self.allocator, json1) catch break :blk try self.allocator.dupe(u8, "error: parse failed for json1");
                 defer p1.deinit();
                 p1.normalizeParsedFile();
 
-                var p2 = mlcpd_mod.parseMlcpdJson(self.allocator, json2) catch break :blk "error: parse failed for json2";
+                var p2 = mlcpd_mod.parseMlcpdJson(self.allocator, json2) catch break :blk try self.allocator.dupe(u8, "error: parse failed for json2");
                 defer p2.deinit();
                 p2.normalizeParsedFile();
 
-                const id1 = p1.toExprIr(he.store) catch break :blk "error: conversion failed for json1";
-                const id2 = p2.toExprIr(he.store) catch break :blk "error: conversion failed for json2";
+                const id1 = p1.toExprIr(he.store) catch break :blk try self.allocator.dupe(u8, "error: conversion failed for json1");
+                const id2 = p2.toExprIr(he.store) catch break :blk try self.allocator.dupe(u8, "error: conversion failed for json2");
 
                 var equiv_result = mlcpd_equiv_mod.proveEquivalence(self.allocator, he.store, id1, id2) catch |err| {
                     break :blk try std.fmt.allocPrint(self.allocator, "{{\"error\":\"equivalence proof failed: {}\"}}", .{err});
@@ -458,8 +538,11 @@ pub const McpServer = struct {
         const escaped = try escapeJson(self.allocator, result_text);
         defer self.allocator.free(escaped);
 
-        const is_error = std.mem.startsWith(u8, result_text, "error:") or
-                        std.mem.startsWith(u8, result_text, "{\"error\":");
+        const trimmed_result = std.mem.trimStart(u8, result_text, " \t\r\n");
+        const error_prefix = "error:";
+        const is_error = (trimmed_result.len >= error_prefix.len and
+            std.ascii.eqlIgnoreCase(trimmed_result[0..error_prefix.len], error_prefix)) or
+            std.mem.indexOf(u8, trimmed_result, "\"error\":") != null;
         const content = try std.fmt.allocPrint(self.allocator,
             \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":{s}}}
         , .{ escaped, if (is_error) "true" else "false" });
@@ -586,53 +669,7 @@ fn escapeJson(allocator: Allocator, s: []const u8) ![]const u8 {
 // Tool Definitions
 // ═══════════════════════════════════════════════════════════
 
-const mcp_tools = [_]McpTool{
-    .{
-        .name = "heaven_eval",
-        .description = "Evaluate a Heaven expression (arithmetic, symbolic, function calls)",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\",\"description\":\"Heaven expression to evaluate\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_derive",
-        .description = "Compute symbolic derivative of an expression",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_integrate",
-        .description = "WARNING EXPERIMENTAL: currently returns incorrect formulas (e.g. x^2 -> x^2*x instead of x^3/3). Do NOT use for verification. See docs/spec/_integrate_bug.md.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_solve",
-        .description = "WARNING EXPERIMENTAL: returns incorrect results (e.g. x+1=0 -> 'tout x'). Do NOT use for verification. See docs/spec/_tool_audit_2026-11-09.md.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_simplify",
-        .description = "Simplify expression using verified rewrite rules and EGraph",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"}},\"required\":[\"expression\"]}",
-    },
-    .{
-        .name = "heaven_theorems",
-        .description = "SUSPECT (audit 2026-11-09): returns the literal 'theorems' string, not the actual list. Do NOT use.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{}}",
-    },
-    .{
-        .name = "mlcpd_parse",
-        .description = "Parse code using MLCPD universal AST schema (supports C, C++, Go, Java, JS, Python, Ruby, Scala, TS, C#)",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"json\":{\"type\":\"string\",\"description\":\"MLCPD JSON data\"}},\"required\":[\"json\"]}",
-    },
-    .{
-        .name = "mlcpd_equiv",
-        .description = "Check structural equivalence of two MLCPD JSON files via EGraph canonization. Returns true if both normalize to the same canonical form.",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"json1\":{\"type\":\"string\",\"description\":\"First MLCPD JSON\"},\"json2\":{\"type\":\"string\",\"description\":\"Second MLCPD JSON\"}},\"required\":[\"json1\",\"json2\"]}",
-    },
-    .{
-        .name = "heaven_prove",
-        .description = "Verify equality via two methods: (1) kernel: 'prove NAME by { tactics }' on registered theorems, using simplification/induction; (2) semantic: 'a == b' comparing evaluated results. See _heaven_prove_kernel_bug.md (fixed 2026-11-10).",
-        .input_schema = "{\"type\":\"object\",\"properties\":{\"statement\":{\"type\":\"string\",\"description\":\"Theorem or equivalence to prove\"}},\"required\":[\"statement\"]}",
-    },
-};
+
 
 
 test "MCP JSON string escapes control bytes" {
