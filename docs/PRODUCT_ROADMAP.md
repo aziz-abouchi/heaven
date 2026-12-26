@@ -207,3 +207,8 @@ promesses de version.
   sont pas silencieusement traités comme état courant.
 - Le nom River reste provisoire jusqu'à vérification des collisions et décision
   explicite de nomenclature.
+
+
+## Formalisation et interopérabilité hétérogène (2026-12-26)
+
+La spécification formelle écrite en Heaven, le modèle De Bruijn exécutable et l'interopérabilité River avec Erlang/OTP et Pony sont décrits dans `docs/spec/_formal_specification.md`, `docs/spec/_peano_kernel_semantics.md` et `docs/spec/_actor_interop_otp_pony.md`. Ces artefacts définissent une trajectoire et des contrats ; ils ne signifient ni qu'un kernel checker auto-hébergé est livré, ni qu'une passerelle ETF/Pony ou la migration de processus est implémentée. Les critères de passage sont une vérification indépendante, des tests de compatibilité et un TCB explicite.
