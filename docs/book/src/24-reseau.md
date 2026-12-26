@@ -40,6 +40,14 @@ Cloudflare (`1.1.1.1:80`) en sortie Internet.
 UDP est **sans connexion**. Pas de handshake. Idéal pour DNS
 (port 53), NTP, QUIC, etc.
 
+### Swarm : résultats et limites de livraison
+
+Le code contient un codec versionné HWSM v1, une file de sortie bornée et une primitive de retry pour les résultats. Ces composants sont testés isolément dans la branche de travail.
+
+**Limite actuelle :** le service Swarm n'est pas encore câblé de bout en bout. Le worker est défini mais n'est pas démarré par un site identifié ; les pointeurs globaux d'inbox et de résultats ne sont pas initialisés. Les files ne possèdent pas encore de contrat de synchronisation entre le handler réseau et un worker. La réception, l'exécution distante et le retour du résultat ne doivent donc pas être présentés comme opérationnels.
+
+Même après activation, un envoi UDP accepté par la pile réseau ne sera pas un accusé de réception applicatif. La file reste volatile ; livraison durable et déduplication restent à implémenter. Voir [contrat de livraison Swarm](../../spec/_swarm_delivery.md) pour l'état exact et les garanties.
+
 ## 4. Bitstrings non alignés
 
 Le vrai déblocage. Un en-tête DNS fait 12 octets avec des champs
