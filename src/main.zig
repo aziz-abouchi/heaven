@@ -375,6 +375,12 @@ pub fn main() !void {
         return;
     }
 
+    if (std.mem.eql(u8, args[1], "interop")) {
+        const interop_cmd = @import("commands/interop_cmd.zig");
+        try interop_cmd.run(allocator, args[2..]);
+        return;
+    }
+
     if (args.len >= 3 and std.mem.eql(u8, args[1], "parse")) {
         const parse_cmd = @import("commands/parse.zig");
         try parse_cmd.runParse(allocator, args[2]);
