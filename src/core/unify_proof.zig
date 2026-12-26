@@ -529,7 +529,14 @@ test "unification arithmetic overflow leaves expression unreduced" {
     const one = try store.lit(.{ .int = 1 });
     const add_sym = try store.sym("add");
     const add_max_one = try store.apply(add_sym, &.{ max, one });
+    const mul_sym = try store.sym("mul");
+    const two = try store.lit(.{ .int = 2 });
+    const mul_max_two = try store.apply(mul_sym, &.{ max, two });
+    const succ_sym = try store.sym("succ");
+    const succ_max = try store.apply(succ_sym, &.{max});
     const ctx = Ctx{ .store = &store, .allocator = allocator };
 
     try std.testing.expectEqual(add_max_one, try evalArith(&ctx, add_max_one));
+    try std.testing.expectEqual(mul_max_two, try evalArith(&ctx, mul_max_two));
+    try std.testing.expectEqual(succ_max, try evalArith(&ctx, succ_max));
 }
