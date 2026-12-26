@@ -3650,7 +3650,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         debugPrint("[@net_accept] fd={d}\n", .{fd});
         const client_fd = try platform.net.accept(fd);
         return try store.lit(.{ .int = client_fd });
@@ -3671,7 +3673,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         debugPrint("[net_read] après fd nodes={d}\\n", .{store.nodes.items.len});
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         var buf: [4096]u8 = undefined;
         const len = try platform.net.read(fd, &buf);
         debugPrint("[net_read] après read nodes={d} bytes={d}\\n", .{ store.nodes.items.len, len });
@@ -3712,8 +3716,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd_node = store.get(fd_val);
         const str_node = store.get(str_val);
         if (fd_node.tag != .lit or str_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
-        const str_sym = store.lits.items[str_node.aux].str;
+        const fd_lit = store.lits.items[fd_node.aux];
+        const str_lit = store.lits.items[str_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0 or str_lit != .str) return error.TypeError;
+        const fd: i64 = fd_lit.int;
+        const str_sym = str_lit.str;
         const str_bytes = store.interner.resolve(str_sym);
         _ = try platform.net.write(fd, str_bytes);
         return try store.lit(.{ .int = 0 });
@@ -3731,7 +3738,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         platform.net.close(fd);
         return try store.lit(.{ .int = 0 });
     }
