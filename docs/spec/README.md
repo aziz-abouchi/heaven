@@ -86,6 +86,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_wasi_gap.md`](./_wasi_gap.md) — état vérifié du module WASI Preview 1 et écarts vers le Component Model.
 - [`_wasm_targets.md`](./_wasm_targets.md) — séparation WASM freestanding, module WASI Preview 1 et composant WASI 0.3.3.
 
+- [`_packages_deployment_node_lifecycle.md`](./_packages_deployment_node_lifecycle.md) — contrat cible pour packages, registre, lockfile, supply chain, déploiements versionnés, hot reload, rollback et cycle de vie/drainage des nœuds ; architecture proposée, non implémentée.
+
 ## Runtime, continuations et mémoire
 
 - [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
