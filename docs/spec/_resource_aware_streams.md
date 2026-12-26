@@ -33,6 +33,27 @@ The intended runtime unifies:
 
 The semantic contracts belong to Heaven. Zig remains a temporary bootstrap/host adapter for OS primitives until Heaven can implement or generate the relevant runtime components.
 
+## 2.1 — Audit des implémentations existantes (2026-12-26)
+
+Les noms similaires dans le dépôt ne désignent pas encore un même protocole :
+
+| Composant | Comportement observé | Statut |
+|---|---|---|
+| `core/stream.hvn` | `Stream a = Cons a (Stream a) | End`, avec `delay/force`, générateurs infinis et map/filter/take/drop | Flux purement fonctionnel et paresseux ; pas de demande asynchrone, annulation ni backpressure runtime |
+| `lib/std/stream.hvn` | `SNil/SCons` strict, map/filter/take sur une séquence finie | Utilitaire de séquence strict ; ne doit pas devenir un second noyau Stream |
+| `lib/std/channel.hvn` | Valeur persistante bornée avec une seule liste ; envoi en tête et retrait en tête | Prototype de capacité, pas un canal FIFO : l'ordre est LIFO et la valeur reçue n'est pas exposée par l'API actuelle |
+| `src/runtime/actor/mailbox.zig` | FIFO de payloads octets possédés, bornes en nombre et en octets, copie à l'envoi et transfert au receive | Mailbox runtime utile, mais séparée des processus Core et de la sémantique Heaven-native |
+
+Conséquences :
+
+- Conserver `core/stream.hvn` comme référence du flux purement fonctionnel paresseux pendant la convergence.
+- Classer `lib/std/stream.hvn` comme utilitaire de séquence fini historique ; ne pas lui ajouter un protocole concurrent.
+- Ne pas présenter `lib/std/channel.hvn` comme un canal de messages FIFO tant que l'API ne retourne pas explicitement le message et le nouvel état du canal, avec un test d'ordre.
+- Le runtime doit unifier les protocoles derrière une abstraction typée et possédée ; les représentations `expr.Id`, payloads sérialisés et valeurs Heaven ne sont pas interchangeables sans contrat de durée de vie/transport.
+- Aucune de ces implémentations ne fournit aujourd'hui à elle seule le contrat `Item | Pending | End | Error` avec demande bornée et annulation.
+
+Cet audit évite de confondre la paresse d'une valeur fonctionnelle avec l'asynchronisme, ou une file bornée avec une communication FIFO correcte.
+
 ## 3. Stream contract
 
 A stream is conceptually a producer of zero or more values with an explicit terminal outcome:
