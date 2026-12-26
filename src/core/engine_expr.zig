@@ -420,11 +420,28 @@ fn containsParentPathSegment(path: []const u8) bool {
     return false;
 }
 
+fn capabilityGrantAllows(
+    granted_kind: CapKind,
+    granted_resource: []const u8,
+    requested_kind: CapKind,
+    requested_resource: []const u8,
+) bool {
+    return granted_kind == requested_kind and
+        capabilityResourceMatches(granted_resource, requested_resource);
+}
+
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
-    if (cap.kind != kind) return error.CapabilityDenied;
-    if (!capabilityResourceMatches(cap.resource, resource)) return error.CapabilityDenied;
+    if (!capabilityGrantAllows(cap.kind, cap.resource, kind, resource))
+        return error.CapabilityDenied;
+}
+
+test "capability grants reject cross-kind and out-of-scope use" {
+    try std.testing.expect(capabilityGrantAllows(.net_read, "", .net_read, ""));
+    try std.testing.expect(!capabilityGrantAllows(.net_read, "", .net_write, ""));
+    try std.testing.expect(capabilityGrantAllows(.net_listen, "8080", .net_listen, "8080"));
+    try std.testing.expect(!capabilityGrantAllows(.net_listen, "8080", .net_listen, "9090"));
 }
 
 test "capability resource scopes support explicit prefix wildcard" {
