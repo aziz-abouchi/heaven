@@ -115,6 +115,7 @@ pub const Adapter = struct {
     name: []const u8,
     engine: reasoning.Engine,
     capabilities: []const Capability,
+    /// Borrowed context; it must outlive the registry and every execution using it.
     context: *anyopaque,
     execute: AdapterFn,
 };
