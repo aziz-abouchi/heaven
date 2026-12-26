@@ -36,10 +36,12 @@ frontière d'autorisation/sandbox :
 3. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
 4. **Couverture à auditer** : chaque primitive d'effet doit être reliée à
    une capability, notamment TLS, les syscalls bruts et les chemins d'accès indirects.
-5. **Liaison ressource/objet incomplète** : vérifier un kind et une
-   destination ne prouve pas encore que le fd utilisé a été créé sous
-   cette capability. Les handles de socket doivent être associés à leur
-   autorité d'origine.
+5. **Portée de l'autorité** : les handles TCP sont désormais opaques,
+   Engine-owned et associés à une ressource (IP:port pour un client,
+   port d'écoute pour un serveur). Les opérations accept/read/write/close
+   vérifient leur capability contre cette ressource. L'acquisition reste
+   self-service et les capabilities TLS dédiées ne sont pas encore
+   raccordées.
 6. **Filesystem** : les segments `..` et les octets NUL sont refusés,
    mais canonicalisation, symlinks et courses TOCTOU restent à traiter.
 7. **Ressources par préfixe** : chaque API doit définir explicitement si
@@ -60,9 +62,9 @@ non fiable, par l'OS ou un runtime réellement isolé.
   demande un handle ; les programmes importés commencent avec zéro droit.
 - Capacités transférables par dérivation restrictive, avec révocation et
   durée de vie explicites.
-- Associer les handles de ressources (fd, TLS, fichiers) à leur capability
-  d'origine et vérifier cette association à chaque opération. Les contrôles
-  TCP actuels valident le kind mais ne prouvent pas encore la provenance du fd.
+- Étendre l'ownership opaque aux handles UDP, fichiers et ressources
+  natives ; ajouter des capabilities TLS dédiées et leur liaison aux
+  handles TCP sous-jacents.
 - Auditer toutes les magics, FFI, syscalls et opérations indirectes.
 - Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 

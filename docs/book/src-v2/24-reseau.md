@@ -176,16 +176,16 @@ syntaxe :
 
 ```heaven
 net_connect cap ip port = @net_connect cap ip port
-fd = net_connect cap "1.1.1.1" 80
-# fd >= 0  → succès
-# fd == -1 → échec
+handle = net_connect cap "1.1.1.1" 80
+# handle > 0  → succès (handle Engine opaque)
+# handle == -1 → échec
 ```
 
-`net_connect` rend un file descriptor. **Aucune dépendance Zig** : le
-syscall `connect` est appelé directement via `raw_syscall`. C’est la
-règle D-SH4 (zéro `std.posix` dans le code portable) appliquée à la
-lettre. Le jour où Heaven sera self-hosté, ce code n’aura pas à être
-réécrit.
+`net_connect` rend un handle TCP opaque, jamais un file descriptor OS.
+Le handle est propre à l'Engine, conserve la ressource IP:port et est
+résolu par les opérations `accept/read/write/close` avant tout I/O.
+L'implémentation native passe encore par la couche plateforme ; le
+contrat Heaven n'expose pas le descripteur système.
 
 ### UDP
 

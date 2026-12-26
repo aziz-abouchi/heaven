@@ -61,9 +61,11 @@ serveur. Pas de framework caché.
 
 Chaque opération TCP exige maintenant son kind dédié :
 `net:connect`, `net:listen`, `net:accept`, `net:read`,
-`net:write` et `net:close`. La vérification ne constitue toutefois
-pas encore une politique de sécurité : l'acquisition reste self-service
-et la provenance du fd n'est pas encore liée à la capability.
+`net:write` et `net:close`. Les magics retournent des handles
+opaques Engine, jamais les fd OS. Chaque handle conserve sa ressource
+(IP:port ou port d'écoute) ; les capabilities accept/read/write/close
+sont vérifiées contre cette ressource. L'acquisition reste toutefois
+self-service : ce n'est pas encore une sandbox hostile.
 
 ## 3. Serveur HTTP
 
@@ -107,14 +109,14 @@ Utile pour tester `curl localhost:8080` sans boucle.
 
 | magic | rôle |
 |---|---|
-| `@net_listen cap port` | fd serveur, écoute sur `port` |
-| `@net_accept cap fd` | fd client, bloque jusqu'à connexion |
-| `@net_read cap fd` | lit jusqu'à 4096 octets ; exige `net:read` |
-| `@net_write cap fd body` | écrit, retourne 0 ; exige `net:write` |
-| `@net_close cap fd` | ferme ; exige `net:close` |
+| `@net_listen cap port` | handle opaque serveur, écoute sur `port` |
+| `@net_accept cap handle` | nouveau handle client, bloque jusqu'à connexion |
+| `@net_read cap handle` | lit jusqu'à 4096 octets ; exige `net:read` sur la ressource |
+| `@net_write cap handle body` | écrit, retourne 0 ; exige `net:write` sur la ressource |
+| `@net_close cap handle` | ferme ; exige `net:close` sur la ressource |
 | `@net_http_respond` | désactivé (`NotSupported`) : contournait les contrôles TCP par opération |
 
-Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
+Les handles sont opaques et propres à leur Engine ; ils ne sont pas des fd OS. Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
 
 ### Encart — état de compilation au 2026-10-19
