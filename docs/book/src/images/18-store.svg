@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
-    Le Store : noeuds et pool d'arguments
+    Le Store : noeuds, pool et snapshots
   </text>
 
   <!-- Noeuds -->
@@ -44,17 +44,21 @@
     <text x="380" y="182" text-anchor="middle" font-size="10" fill="#666" font-family="monospace">...</text>
   </g>
 
+  <text x="250" y="215" text-anchor="middle" font-size="10" fill="#475569">
+    init() : Store vide  |  initWithCapacity() : réservations fallibles
+  </text>
+
   <!-- Warn -->
   <g>
     <rect x="30" y="230" width="440" height="70" fill="#faf7f2" stroke="#7a3b3b" stroke-width="1" stroke-dasharray="3,2"/>
     <text x="250" y="252" text-anchor="middle" font-size="10" fill="#2c2c2c">
-      Piege : si le pool est realloue pendant qu'on tient une slice,
+      Risque : evaluate, derive, lower, simplify, unify, substitute, proof-normalize ou une copie récursive same-Store peut déplacer le pool pendant un emprunt,
     </text>
     <text x="250" y="270" text-anchor="middle" font-size="10" fill="#2c2c2c">
-      la slice devient dangling. Poison 0xAAAAAAAA dans un Id.
+      la slice devient dangling, même si les Id restent valides.
     </text>
     <text x="250" y="290" text-anchor="middle" font-size="10" fill="#666" font-style="italic">
-      Parade : snapshotArgs avant tout appel qui peut reallouer.
+      Parade : snapshotArgs avant récursion ou mutation.
     </text>
   </g>
 
