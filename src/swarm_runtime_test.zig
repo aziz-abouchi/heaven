@@ -54,3 +54,37 @@ test "tryResolve releases prove simplification intermediates" {
     try std.testing.expect(std.mem.startsWith(u8, result.getResult(), "✓ proved"));
     try std.testing.expectEqual(@as(usize, 1), swarm.task_log.items.len);
 }
+
+
+test "outbound result queue retains and removes inline-owned results" {
+    const allocator = std.testing.allocator;
+    var swarm = SwarmRuntime.init(allocator, 9000);
+    defer swarm.deinit();
+
+    var result = proto.SwarmResult.init(42, 9000, "answer", 1.0);
+    try swarm.queueOutboundResult(&result, 8000);
+    // The outbox owns an inline copy, not a borrowed pointer to the caller.
+    result.result[0] = 'X';
+    try std.testing.expectEqual(@as(usize, 1), swarm.outbound_results.items.len);
+    try std.testing.expectEqual(@as(u16, 8000), swarm.outbound_results.items[0].destination_port);
+    try std.testing.expectEqualStrings("answer", swarm.outbound_results.items[0].result.getResult());
+
+    // No network peer is required for this ownership test. An unroutable
+    // destination must remain queued rather than being discarded.
+    swarm.flushOutboundResults();
+    try std.testing.expectEqual(@as(usize, 1), swarm.outbound_results.items.len);
+}
+
+
+test "outbound result queue applies a hard capacity limit" {
+    const allocator = std.testing.allocator;
+    var swarm = SwarmRuntime.init(allocator, 9000);
+    defer swarm.deinit();
+
+    const result = proto.SwarmResult.init(42, 9000, "answer", 1.0);
+    for (0..SwarmRuntime.max_outbound_results) |_| {
+        try swarm.queueOutboundResult(&result, 8000);
+    }
+    try std.testing.expectEqual(SwarmRuntime.max_outbound_results, swarm.outbound_results.items.len);
+    try std.testing.expectError(error.OutboundQueueFull, swarm.queueOutboundResult(&result, 8000));
+}
