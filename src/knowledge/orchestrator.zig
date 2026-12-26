@@ -6,6 +6,7 @@ const assertion = @import("assertion");
 const triple = @import("triple");
 const knowledge_store = @import("knowledge_store");
 const rdfs = @import("knowledge_rdfs");
+const prolog = @import("prolog");
 
 const Allocator = std.mem.Allocator;
 
@@ -454,6 +455,105 @@ test "orchestrator rolls back partial output from a failed adapter" {
 
     const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
     var report = try orchestrator.execute(.{ .query = "test rollback" });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
+    try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+/// Context for the existing bounded Prolog engine. The caller owns the engine
+/// and must serialize access: PrologEngine.solve mutates its variable-renaming
+/// workspace and is not safe for concurrent calls.
+pub const PrologContext = struct {
+    allocator: Allocator,
+    engine: *prolog.PrologEngine,
+};
+
+pub fn registerProlog(registry: *Registry, context: *PrologContext) !void {
+    try registry.register(.{
+        .name = "heaven.prolog",
+        .engine = .prolog,
+        .capabilities = &.{.relational_logic},
+        .context = @ptrCast(context),
+        .execute = runProlog,
+    });
+}
+
+fn runProlog(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+    const context: *PrologContext = @ptrCast(@alignCast(raw_context));
+    const goal = context.engine.parseAtom(request.query) orelse return error.InvalidPrologQuery;
+    var solutions = context.engine.solve(goal, context.allocator);
+    defer solutions.deinit(context.allocator);
+
+    for (solutions.items) |solution| {
+        var rendered: std.ArrayListUnmanaged(u8) = .{};
+        defer rendered.deinit(context.allocator);
+        var visible: usize = 0;
+        var i: usize = 0;
+        while (i < solution.count) : (i += 1) {
+            const binding = solution.bindings[i];
+            if (binding.name.len == 0 or binding.name[0] < 'A' or binding.name[0] > 'Z') continue;
+            if (std.mem.indexOfScalar(u8, binding.name, '_') != null) continue;
+            const value = solution.resolve(binding.value);
+            if (value.len == 0 or (value[0] >= 'A' and value[0] <= 'Z')) continue;
+            if (visible > 0) try rendered.appendSlice(context.allocator, ", ");
+            try rendered.appendSlice(context.allocator, binding.name);
+            try rendered.appendSlice(context.allocator, " = ");
+            try rendered.appendSlice(context.allocator, value);
+            visible += 1;
+        }
+        if (visible == 0) try rendered.appendSlice(context.allocator, "true");
+        const object = try rendered.toOwnedSlice(context.allocator);
+        defer context.allocator.free(object);
+
+        try collector.emit(.{
+            .evidence = .{
+                .engine = .prolog,
+                .outcome = .candidate,
+                .trust = .untrusted,
+            },
+            .subject = request.query,
+            .predicate = "prolog.solution",
+            .object = object,
+        });
+    }
+}
+
+test "orchestrator invokes bounded Prolog adapter without upgrading trust" {
+    var engine = prolog.PrologEngine.init(std.testing.allocator);
+    defer engine.deinit();
+    try engine.addFactDup("human", &.{"socrate"});
+    try engine.addFactDup("human", &.{"platon"});
+
+    var context = PrologContext{ .allocator = std.testing.allocator, .engine = &engine };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerProlog(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "human(X)",
+        .required = &.{.relational_logic},
+        .preferred_engines = &.{.prolog},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 2), report.results.items.len);
+    try std.testing.expectEqual(reasoning.Engine.prolog, report.results.items[0].evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, report.results.items[0].evidence.trust);
+    try std.testing.expectEqualStrings("X = socrate", report.results.items[0].object);
+}
+
+test "Prolog adapter rejects malformed query without publishing results" {
+    var engine = prolog.PrologEngine.init(std.testing.allocator);
+    defer engine.deinit();
+    var context = PrologContext{ .allocator = std.testing.allocator, .engine = &engine };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerProlog(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "not-a-goal" });
     defer report.deinit();
 
     try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
