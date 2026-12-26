@@ -2,17 +2,7 @@
 -- src/kernel/peano.zig. This is a runtime-tested model, NOT a proof
 -- of the Zig kernel and NOT yet checked by a Heaven type kernel.
 
-data PeanoTerm
-    = PVar Int
-    | PApp PeanoTerm PeanoTerm
-    | PLam PeanoTerm PeanoTerm
-    | PPi PeanoTerm PeanoTerm
-    | PType Int
-    | PRef String
-    | PZero
-    | PSucc PeanoTerm
-    | PEq PeanoTerm PeanoTerm
-    | PRefl PeanoTerm
+data PeanoTerm = PVar Int | PApp PeanoTerm PeanoTerm | PLam PeanoTerm PeanoTerm | PPi PeanoTerm PeanoTerm | PType Int | PRef String | PZero | PSucc PeanoTerm | PEq PeanoTerm PeanoTerm | PRefl PeanoTerm
 
 -- Shift free De Bruijn indices at or above cutoff.
 shift (PVar index) cutoff delta =
