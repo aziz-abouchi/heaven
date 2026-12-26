@@ -206,7 +206,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
         if (function.object.get("result")) |result| {
             if (result == .string) result_type = try cType(result.string);
         }
-        try appendFmt(allocator, &out, "{s} heaven_{s}_{s}_{s}_{s}(", .{ result_type, c_namespace, c_package_name, c_interface_name, c_name });
+        try appendFmt(allocator, &out, "{s} hvn_{s}_{s}_{s}_{s}(", .{ result_type, c_namespace, c_package_name, c_interface_name, c_name });
         if (params.len == 0) {
             try append(allocator, &out, "void");
         } else {
