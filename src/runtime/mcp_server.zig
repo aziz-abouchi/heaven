@@ -25,7 +25,6 @@ const mlcpd_equiv_mod = @import("mlcpd_equiv");
 
 pub const McpError = error{
     InvalidJson,
-    InvalidParams,
     UnknownMethod,
     UnknownTool,
     ToolExecutionFailed,
@@ -130,7 +129,7 @@ pub const McpServer = struct {
                 const response = self.handleMessage(line) catch |err| {
                     const err_msg = switch (err) {
                         error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
-                        error.InvalidParams => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":null}\n",
+
                         error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
                         else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
                     };
@@ -176,15 +175,37 @@ pub const McpServer = struct {
         }
 
         if (std.mem.eql(u8, method_str, "tools/call")) {
-            const params = root.object.get("params") orelse return error.InvalidParams;
-            if (params != .object) return error.InvalidParams;
-            const tool_name = params.object.get("name") orelse return error.InvalidParams;
-            if (tool_name != .string) return error.InvalidParams;
+            const params = root.object.get("params") orelse return try self.formatRpcError(id, -32602, "Invalid params");
+            if (params != .object) return try self.formatRpcError(id, -32602, "Invalid params");
+            const tool_name = params.object.get("name") orelse return try self.formatRpcError(id, -32602, "Invalid params");
+            if (tool_name != .string) return try self.formatRpcError(id, -32602, "Invalid params");
             const args = params.object.get("arguments");
             return try self.callTool(id, tool_name.string, args);
         }
 
         return error.UnknownMethod;
+    }
+
+    fn formatRpcError(self: *McpServer, id: ?std.json.Value, code: i64, message: []const u8) ![]const u8 {
+        const escaped_message = try escapeJson(self.allocator, message);
+        defer self.allocator.free(escaped_message);
+        if (id) |value| {
+            if (value == .integer) {
+                return std.fmt.allocPrint(self.allocator,
+                    "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{d}}}",
+                    .{ code, escaped_message, value.integer });
+            }
+            if (value == .string) {
+                const escaped_id = try escapeJson(self.allocator, value.string);
+                defer self.allocator.free(escaped_id);
+                return std.fmt.allocPrint(self.allocator,
+                    "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":\"{s}\"}}",
+                    .{ code, escaped_message, escaped_id });
+            }
+        }
+        return std.fmt.allocPrint(self.allocator,
+            "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":null}}",
+            .{ code, escaped_message });
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
