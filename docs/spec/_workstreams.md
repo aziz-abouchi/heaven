@@ -48,6 +48,8 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
 | Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
 | PR #107 — contrats d'intégration | fusionnée dans `main` (`6eb7d55`) ; les deux jobs CI étaient verts sur le HEAD exact | appliquer les contrats aux parcours verticaux réels |
+| PR #110 — transfert mailbox possédé | ouverte sur branche resynchronisée ; CI complète en cours | vérifier identité de buffer, propriété à l'échec et coûts mesurés |
+| PR #111 — formalisation et interop Erlang/Pony | ouverte ; spécification Peano et modèle Heaven De Bruijn ajoutés, CI en cours | vérifier les tests `.hvn`, puis préparer le premier checker de référence indépendant |
 | Formalisation Heaven-native | architecture spécifiée ; aucun checker Heaven auto-hébergé et aucune liaison générale `.hvn → certificat` | mécaniser d'abord le fragment Peano réellement vérifié, puis le typer et le relier au source |
 | Interop Erlang / Pony | contrats d'adaptateurs spécifiés ; aucun codec ou gateway livré par cette tranche | commencer par fixtures de messages et passerelles explicites, préserver les sémantiques natives |
 
