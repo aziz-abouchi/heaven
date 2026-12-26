@@ -30,6 +30,7 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 
 - requête : 64 KiB maximum ;
 - registre : 32 adaptateurs maximum ;
+- filtres de capacités et moteurs préférés : 16 entrées maximum chacun ;
 - exécution : limite configurable d'adaptateurs par requête ;
 - résultats : limite configurable, plafonnée à 4096.
 - adaptateur RDFS : 4096 assertions source maximum et 250 000 inspections d'arêtes maximum par fermeture ; dépassement refusé sans publier de résultat partiel.
