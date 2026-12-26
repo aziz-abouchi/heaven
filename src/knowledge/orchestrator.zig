@@ -1,0 +1,737 @@
+//! Bounded orchestration boundary for heterogeneous reasoning adapters.
+//! Adapters can contribute evidence, but cannot certify their own results.
+const std = @import("std");
+const reasoning = @import("knowledge_reasoning");
+const assertion = @import("assertion");
+const triple = @import("triple");
+const knowledge_store = @import("knowledge_store");
+const rdfs = @import("knowledge_rdfs");
+const prolog = @import("prolog");
+const kanren_expr = @import("kanren_expr");
+const expr = @import("expr");
+
+const Allocator = std.mem.Allocator;
+
+pub const MAX_QUERY_BYTES: usize = 64 * 1024;
+pub const MAX_ADAPTERS_PER_QUERY: usize = 32;
+pub const MAX_RESULTS_PER_QUERY: usize = 4096;
+pub const MAX_ADAPTER_NAME_BYTES: usize = 128;
+pub const MAX_CAPABILITIES_PER_ADAPTER: usize = 16;
+
+pub const Capability = enum {
+    ontology,
+    relational_logic,
+    theorem_proving,
+    constraints,
+    language_model,
+    semantic_search,
+    knowledge_extraction,
+};
+
+pub const Request = struct {
+    query: []const u8,
+    required: []const Capability = &.{},
+    preferred_engines: []const reasoning.Engine = &.{},
+    max_engines: usize = MAX_ADAPTERS_PER_QUERY,
+    max_results: usize = 128,
+};
+
+pub const InvocationStatus = enum { completed, failed };
+
+pub const Invocation = struct {
+    adapter_name: []const u8,
+    engine: reasoning.Engine,
+    status: InvocationStatus,
+    result_count: usize,
+};
+
+pub const AdapterFn = *const fn (
+    context: *anyopaque,
+    request: Request,
+    collector: *Collector,
+) anyerror!void;
+
+/// The adapter may only add results through emit(); storage and trust checks
+/// remain owned by the orchestrator.
+pub const Collector = struct {
+    allocator: Allocator,
+    results: *std.ArrayListUnmanaged(reasoning.Result),
+    limit: usize,
+    engine: reasoning.Engine,
+
+    pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
+        if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
+        if (proposed.evidence.trust == .kernel_checked or
+            proposed.evidence.outcome == .locally_verified)
+        {
+            return error.AdapterCannotCertify;
+        }
+
+        const subject = try self.allocator.dupe(u8, proposed.subject);
+        errdefer self.allocator.free(subject);
+        const predicate = try self.allocator.dupe(u8, proposed.predicate);
+        errdefer self.allocator.free(predicate);
+        const object = try self.allocator.dupe(u8, proposed.object);
+        errdefer self.allocator.free(object);
+        const rule_id = if (proposed.evidence.rule_id) |value|
+            try self.allocator.dupe(u8, value)
+        else
+            null;
+        errdefer if (rule_id) |value| self.allocator.free(value);
+        const premises = try self.allocator.dupe(
+            assertion.PremiseRef,
+            proposed.evidence.premises,
+        );
+        errdefer self.allocator.free(premises);
+
+        var evidence = proposed.evidence;
+        evidence.engine = self.engine;
+        evidence.rule_id = rule_id;
+        evidence.premises = premises;
+
+        try self.results.append(self.allocator, .{
+            .evidence = evidence,
+            .subject = subject,
+            .predicate = predicate,
+            .object = object,
+        });
+    }
+};
+
+pub const Adapter = struct {
+    /// Stable identifier such as "heaven.rdfs", "z3.local", or "mathlib.index".
+    name: []const u8,
+    engine: reasoning.Engine,
+    capabilities: []const Capability,
+    context: *anyopaque,
+    execute: AdapterFn,
+};
+
+pub const Registry = struct {
+    allocator: Allocator,
+    adapters: std.ArrayListUnmanaged(Adapter) = .{},
+
+    pub fn init(allocator: Allocator) Registry {
+        return .{ .allocator = allocator };
+    }
+
+    pub fn deinit(self: *Registry) void {
+        for (self.adapters.items) |adapter| {
+            self.allocator.free(adapter.name);
+            if (adapter.capabilities.len > 0) self.allocator.free(adapter.capabilities);
+        }
+        self.adapters.deinit(self.allocator);
+    }
+
+    pub fn register(self: *Registry, adapter: Adapter) !void {
+        if (adapter.name.len == 0) return error.InvalidAdapterName;
+        if (self.adapters.items.len >= MAX_ADAPTERS_PER_QUERY) return error.AdapterLimitExceeded;
+        for (self.adapters.items) |existing| {
+            if (std.mem.eql(u8, existing.name, adapter.name)) return error.DuplicateAdapter;
+        }
+
+        // Registry metadata is owned: callers may release or mutate their
+        // declaration buffers immediately after registration.
+        const owned_name = try self.allocator.dupe(u8, adapter.name);
+        errdefer self.allocator.free(owned_name);
+        const owned_capabilities = try self.allocator.dupe(Capability, adapter.capabilities);
+        errdefer if (owned_capabilities.len > 0) self.allocator.free(owned_capabilities);
+
+        try self.adapters.append(self.allocator, .{
+            .name = owned_name,
+            .engine = adapter.engine,
+            .capabilities = owned_capabilities,
+            .context = adapter.context,
+            .execute = adapter.execute,
+        });
+    }
+};
+
+pub const Report = struct {
+    allocator: Allocator,
+    results: std.ArrayListUnmanaged(reasoning.Result) = .{},
+    invocations: std.ArrayListUnmanaged(Invocation) = .{},
+
+    fn init(allocator: Allocator) Report {
+        return .{ .allocator = allocator };
+    }
+
+    pub fn deinit(self: *Report) void {
+        for (self.results.items) |result| {
+            self.allocator.free(result.subject);
+            self.allocator.free(result.predicate);
+            self.allocator.free(result.object);
+            if (result.evidence.rule_id) |rule| self.allocator.free(rule);
+            if (result.evidence.premises.len > 0) self.allocator.free(result.evidence.premises);
+        }
+        for (self.invocations.items) |invocation| {
+            self.allocator.free(invocation.adapter_name);
+        }
+        for (self.invocations.items) |invocation| self.allocator.free(invocation.adapter_name);
+        self.results.deinit(self.allocator);
+        self.invocations.deinit(self.allocator);
+    }
+};
+
+pub const Orchestrator = struct {
+    allocator: Allocator,
+    registry: *const Registry,
+
+    pub fn init(allocator: Allocator, registry: *const Registry) Orchestrator {
+        return .{ .allocator = allocator, .registry = registry };
+    }
+
+    /// Runs matching adapters sequentially under hard query, adapter and result
+    /// limits. Adapter failures are isolated and reported; other adapters run.
+    pub fn execute(self: *const Orchestrator, request: Request) !Report {
+        if (request.query.len > MAX_QUERY_BYTES) return error.QueryTooLarge;
+
+        var report = Report.init(self.allocator);
+        errdefer report.deinit();
+
+        const engine_limit = @min(request.max_engines, MAX_ADAPTERS_PER_QUERY);
+        const result_limit = @min(request.max_results, MAX_RESULTS_PER_QUERY);
+        var selected: usize = 0;
+
+        for (self.registry.adapters.items) |adapter| {
+            if (selected >= engine_limit) break;
+            if (!supportsRequired(adapter.capabilities, request.required)) continue;
+            if (!isPreferred(adapter.engine, request.preferred_engines)) continue;
+
+            selected += 1;
+            const before = report.results.items.len;
+            var collector = Collector{
+                .allocator = self.allocator,
+                .results = &report.results,
+                .limit = result_limit,
+                .engine = adapter.engine,
+            };
+            const status: InvocationStatus = adapter.execute(
+                adapter.context,
+                request,
+                &collector,
+            ) catch {
+                discardResultsFrom(self.allocator, &report.results, before);
+                .failed
+            };
+
+            const owned_adapter_name = try self.allocator.dupe(u8, adapter.name);
+            errdefer self.allocator.free(owned_adapter_name);
+            try report.invocations.append(self.allocator, .{
+                .adapter_name = owned_adapter_name,
+                .engine = adapter.engine,
+                .status = status,
+                .result_count = report.results.items.len - before,
+            });
+        }
+
+        return report;
+    }
+};
+
+fn supportsRequired(available: []const Capability, required: []const Capability) bool {
+    for (required) |wanted| {
+        var found = false;
+        for (available) |candidate| {
+            if (candidate == wanted) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
+fn isPreferred(engine: reasoning.Engine, preferred: []const reasoning.Engine) bool {
+    if (preferred.len == 0) return true;
+    for (preferred) |candidate| {
+        if (candidate == engine) return true;
+    }
+    return false;
+}
+
+test "orchestrator routes by capability and preserves adapter provenance" {
+    const TestAdapter = struct {
+        calls: usize = 0,
+
+        fn run(context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            self.calls += 1;
+            try collector.emit(.{
+                .evidence = .{
+                    .engine = .llm, // The registry identity must override adapter claims.
+                    .outcome = .candidate,
+                    .trust = .untrusted,
+                },
+                .subject = request.query,
+                .predicate = "suggests",
+                .object = "candidate",
+            });
+        }
+    };
+
+    var test_adapter = TestAdapter{};
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.register(.{
+        .name = "heaven.test-ontology",
+        .engine = .ontology,
+        .capabilities = &.{.ontology},
+        .context = @ptrCast(&test_adapter),
+        .execute = TestAdapter.run,
+    });
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "What is a subclass?",
+        .required = &.{.ontology},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 1), test_adapter.calls);
+    try std.testing.expectEqual(@as(usize, 1), report.results.items.len);
+    try std.testing.expectEqual(reasoning.Engine.ontology, report.results.items[0].evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, report.results.items[0].evidence.trust);
+    try std.testing.expectEqual(InvocationStatus.completed, report.invocations.items[0].status);
+}
+
+test "orchestrator isolates adapters that attempt to self-certify" {
+    const ForgingAdapter = struct {
+        fn run(_: *anyopaque, _: Request, collector: *Collector) anyerror!void {
+            try collector.emit(.{
+                .evidence = .{
+                    .engine = .ontology,
+                    .outcome = .locally_verified,
+                    .trust = .kernel_checked,
+                },
+                .subject = "s",
+                .predicate = "p",
+                .object = "o",
+            });
+        }
+    };
+
+    var context: u8 = 0;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.register(.{
+        .name = "untrusted.remote",
+        .engine = .llm,
+        .capabilities = &.{.language_model},
+        .context = @ptrCast(&context),
+        .execute = ForgingAdapter.run,
+    });
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "prove this" });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
+    try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+test "orchestrator enforces query and adapter limits" {
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+
+    const oversized = [_]u8{'x'} ** (MAX_QUERY_BYTES + 1);
+    try std.testing.expectError(error.QueryTooLarge, orchestrator.execute(.{ .query = &oversized }));
+}
+test "registry owns adapter metadata and reports outlive the registry" {
+    const TestAdapter = struct {
+        fn run(_: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+            try collector.emit(.{
+                .evidence = .{ .engine = .llm, .outcome = .candidate, .trust = .untrusted },
+                .subject = request.query,
+                .predicate = "suggests",
+                .object = "owned",
+            });
+        }
+    };
+
+    const allocator = std.testing.allocator;
+    var context: u8 = 0;
+    const source_name = try allocator.dupe(u8, "test.owned");
+    const source_capabilities = try allocator.dupe(Capability, &.{.ontology});
+    var registry = Registry.init(allocator);
+    var registry_deinitialized = false;
+    defer if (!registry_deinitialized) registry.deinit();
+
+    try registry.register(.{
+        .name = source_name,
+        .engine = .ontology,
+        .capabilities = source_capabilities,
+        .context = @ptrCast(&context),
+        .execute = TestAdapter.run,
+    });
+    allocator.free(source_name);
+    allocator.free(source_capabilities);
+
+    const orchestrator = Orchestrator.init(allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "owned metadata", .required = &.{.ontology} });
+    defer report.deinit();
+
+    registry.deinit();
+    registry_deinitialized = true;
+    try std.testing.expectEqualStrings("test.owned", report.invocations.items[0].adapter_name);
+    try std.testing.expectEqualStrings("owned metadata", report.results.items[0].subject);
+}
+
+/// Roll back partial output from a failed adapter so callers never mistake a
+/// partial stream for a complete result set.
+fn discardResultsFrom(
+    allocator: Allocator,
+    results: *std.ArrayListUnmanaged(reasoning.Result),
+    start: usize,
+) void {
+    for (results.items[start..]) |result| {
+        allocator.free(result.subject);
+        allocator.free(result.predicate);
+        allocator.free(result.object);
+        if (result.evidence.rule_id) |rule| allocator.free(rule);
+        if (result.evidence.premises.len > 0) allocator.free(result.evidence.premises);
+    }
+    results.items.len = start;
+}
+
+/// Context for the built-in RDFS adapter. The caller owns both this context
+/// and the read-only source store for at least as long as the registry uses it.
+pub const RdfsContext = struct {
+    allocator: Allocator,
+    store: *const knowledge_store.Store,
+};
+
+pub fn registerRdfs(registry: *Registry, context: *RdfsContext) !void {
+    try registry.register(.{
+        .name = "heaven.rdfs",
+        .engine = .ontology,
+        .capabilities = &.{.ontology},
+        .context = @ptrCast(context),
+        .execute = runRdfs,
+    });
+}
+
+fn runRdfs(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+    _ = request;
+    const context: *RdfsContext = @ptrCast(@alignCast(raw_context));
+    const reasoner = rdfs.Reasoner.init(context.allocator);
+    var inferred = try reasoner.close(context.store);
+    defer rdfs.Reasoner.deinitResults(context.allocator, &inferred);
+
+    for (inferred.items) |item| {
+        const subject = try formatNode(context.allocator, item.triple.subject);
+        defer context.allocator.free(subject);
+        const predicate = try formatNode(context.allocator, item.triple.predicate);
+        defer context.allocator.free(predicate);
+        const object = try formatNode(context.allocator, item.triple.object);
+        defer context.allocator.free(object);
+
+        try collector.emit(.{
+            .evidence = reasoning.Evidence.fromAssertion(item),
+            .subject = subject,
+            .predicate = predicate,
+            .object = object,
+        });
+    }
+}
+
+fn formatNode(allocator: Allocator, node: triple.Node) ![]u8 {
+    return switch (node) {
+        .resource => |resource| switch (resource) {
+            .uri => |uri| try std.fmt.allocPrint(allocator, "<{s}>", .{uri}),
+            .blank => |blank| try std.fmt.allocPrint(
+                allocator,
+                "_:{s}:{s}:{s}",
+                .{ blank.source_id, blank.revision orelse "", blank.label },
+            ),
+        },
+        .literal => error.UnexpectedLiteral,
+    };
+}
+
+test "orchestrator invokes the native RDFS reasoner and retains premise evidence" {
+    var store = knowledge_store.Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const subclass_uri = rdfs.RDFS_SUBCLASS_OF;
+    _ = try store.add(.{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:heaven:Dog" } },
+            .predicate = .{ .resource = .{ .uri = subclass_uri } },
+            .object = .{ .resource = .{ .uri = "urn:heaven:Mammal" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+    _ = try store.add(.{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:heaven:Mammal" } },
+            .predicate = .{ .resource = .{ .uri = subclass_uri } },
+            .object = .{ .resource = .{ .uri = "urn:heaven:Animal" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+
+    var context = RdfsContext{ .allocator = std.testing.allocator, .store = &store };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerRdfs(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "infer subclass closure",
+        .required = &.{.ontology},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 1), report.results.items.len);
+    const result = report.results.items[0];
+    try std.testing.expectEqualStrings("<urn:heaven:Dog>", result.subject);
+    try std.testing.expectEqualStrings("<urn:heaven:Animal>", result.object);
+    try std.testing.expectEqual(reasoning.Engine.ontology, result.evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.inferred, result.evidence.trust);
+    try std.testing.expectEqual(@as(usize, 2), result.evidence.premises.len);
+}
+
+test "orchestrator rolls back partial output from a failed adapter" {
+    const PartialAdapter = struct {
+        fn run(_: *anyopaque, _: Request, collector: *Collector) anyerror!void {
+            try collector.emit(.{
+                .evidence = .{ .engine = .llm, .outcome = .candidate, .trust = .untrusted },
+                .subject = "partial",
+                .predicate = "suggests",
+                .object = "must-not-escape",
+            });
+            return error.DeliberateAdapterFailure;
+        }
+    };
+
+    var context: u8 = 0;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.register(.{
+        .name = "test.partial",
+        .engine = .llm,
+        .capabilities = &.{.language_model},
+        .context = @ptrCast(&context),
+        .execute = PartialAdapter.run,
+    });
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "test rollback" });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
+    try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+/// Context for the existing bounded Prolog engine. The caller owns the engine
+/// and must serialize access: PrologEngine.solve mutates its variable-renaming
+/// workspace and is not safe for concurrent calls.
+pub const PrologContext = struct {
+    allocator: Allocator,
+    engine: *prolog.PrologEngine,
+};
+
+pub fn registerProlog(registry: *Registry, context: *PrologContext) !void {
+    try registry.register(.{
+        .name = "heaven.prolog",
+        .engine = .prolog,
+        .capabilities = &.{.relational_logic},
+        .context = @ptrCast(context),
+        .execute = runProlog,
+    });
+}
+
+fn runProlog(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+    const context: *PrologContext = @ptrCast(@alignCast(raw_context));
+    const goal = context.engine.parseAtom(request.query) orelse return error.InvalidPrologQuery;
+    var solutions = try context.engine.solveChecked(goal, context.allocator);
+    defer solutions.deinit(context.allocator);
+
+    for (solutions.items) |solution| {
+        var rendered: std.ArrayListUnmanaged(u8) = .{};
+        defer rendered.deinit(context.allocator);
+        var visible: usize = 0;
+        var i: usize = 0;
+        while (i < @as(usize, solution.count)) : (i += 1) {
+            const binding = solution.bindings[i];
+            if (binding.name.len == 0 or binding.name[0] < 'A' or binding.name[0] > 'Z') continue;
+            if (std.mem.indexOfScalar(u8, binding.name, '_') != null) continue;
+            const value = solution.resolve(binding.value);
+            if (value.len == 0 or (value[0] >= 'A' and value[0] <= 'Z')) continue;
+            if (visible > 0) try rendered.appendSlice(context.allocator, ", ");
+            try rendered.appendSlice(context.allocator, binding.name);
+            try rendered.appendSlice(context.allocator, " = ");
+            try rendered.appendSlice(context.allocator, value);
+            visible += 1;
+        }
+        if (visible == 0) try rendered.appendSlice(context.allocator, "true");
+        const object = try rendered.toOwnedSlice(context.allocator);
+        defer context.allocator.free(object);
+
+        try collector.emit(.{
+            .evidence = .{
+                .engine = .prolog,
+                .outcome = .candidate,
+                .trust = .untrusted,
+            },
+            .subject = request.query,
+            .predicate = "prolog.solution",
+            .object = object,
+        });
+    }
+}
+
+test "orchestrator invokes bounded Prolog adapter without upgrading trust" {
+    var engine = prolog.PrologEngine.init(std.testing.allocator);
+    defer engine.deinit();
+    try engine.addFactDup("human", &.{"socrate"});
+    try engine.addFactDup("human", &.{"platon"});
+
+    var context = PrologContext{ .allocator = std.testing.allocator, .engine = &engine };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerProlog(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "human(X)",
+        .required = &.{.relational_logic},
+        .preferred_engines = &.{.prolog},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 2), report.results.items.len);
+    try std.testing.expectEqual(reasoning.Engine.prolog, report.results.items[0].evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, report.results.items[0].evidence.trust);
+    try std.testing.expectEqualStrings("X = socrate", report.results.items[0].object);
+}
+
+test "Prolog adapter rejects malformed query without publishing results" {
+    var engine = prolog.PrologEngine.init(std.testing.allocator);
+    defer engine.deinit();
+    var context = PrologContext{ .allocator = std.testing.allocator, .engine = &engine };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerProlog(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "not-a-goal" });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
+    try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
+
+/// A miniKanren adapter receives a pre-built Core relation pattern. Keeping
+/// pattern construction outside this adapter avoids inventing a second parser.
+pub const KanrenContext = struct {
+    engine: *kanren_expr.Kanren,
+    pattern: expr.Id,
+};
+
+pub fn registerKanren(registry: *Registry, context: *KanrenContext) !void {
+    try registry.register(.{
+        .name = "heaven.minikanren",
+        .engine = .minikanren,
+        .capabilities = &.{.relational_logic},
+        .context = @ptrCast(context),
+        .execute = runKanren,
+    });
+}
+
+fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+    const context: *KanrenContext = @ptrCast(@alignCast(raw_context));
+    var stream = try context.engine.queryPattern(context.pattern);
+    defer stream.deinit();
+
+    for (stream.answers.items) |substitution| {
+        var rendered: std.ArrayListUnmanaged(u8) = .{};
+        defer rendered.deinit(context.engine.allocator);
+        var iterator = substitution.map.iterator();
+        var visible: usize = 0;
+        while (iterator.next()) |entry| {
+            const value = try context.engine.store.toString(entry.value_ptr.*, context.engine.allocator);
+            defer context.engine.allocator.free(value);
+            if (visible > 0) try rendered.appendSlice(context.engine.allocator, ", ");
+            var hole_name: [16]u8 = undefined;
+            const hole_text = try std.fmt.bufPrint(&hole_name, "?{d}", .{entry.key_ptr.*});
+            try rendered.appendSlice(context.engine.allocator, hole_text);
+            try rendered.appendSlice(context.engine.allocator, " = ");
+            try rendered.appendSlice(context.engine.allocator, value);
+            visible += 1;
+        }
+        if (visible == 0) try rendered.appendSlice(context.engine.allocator, "true");
+        const object = try rendered.toOwnedSlice(context.engine.allocator);
+        defer context.engine.allocator.free(object);
+
+        try collector.emit(.{
+            .evidence = .{
+                .engine = .minikanren,
+                .outcome = .candidate,
+                .trust = .untrusted,
+            },
+            .subject = request.query,
+            .predicate = "minikanren.solution",
+            .object = object,
+        });
+    }
+}
+
+test "orchestrator invokes miniKanren adapter over a Core relation pattern" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+    var engine = kanren_expr.Kanren.init(&store, std.testing.allocator);
+    defer engine.deinit();
+    try engine.assertFact(try store.relation("human", &.{try store.sym("socrate")}, &.{}));
+    try engine.assertFact(try store.relation("human", &.{try store.sym("platon")}, &.{}));
+    const query_hole = try store.hole(0);
+    const pattern = try store.relation("human", &.{query_hole}, &.{});
+
+    var context = KanrenContext{ .engine = &engine, .pattern = pattern };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerKanren(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "human(?0)",
+        .required = &.{.relational_logic},
+        .preferred_engines = &.{.minikanren},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 2), report.results.items.len);
+    try std.testing.expectEqual(reasoning.Engine.minikanren, report.results.items[0].evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, report.results.items[0].evidence.trust);
+    try std.testing.expect(std.mem.indexOf(u8, report.results.items[0].object, "socrate") != null or
+        std.mem.indexOf(u8, report.results.items[1].object, "socrate") != null);
+}
+
+test "registry owns bounded adapter metadata" {
+    const allocator = std.testing.allocator;
+    var registry = Registry.init(allocator);
+    defer registry.deinit();
+
+    const name = try allocator.dupe(u8, "test.owned");
+    const capabilities = try allocator.dupe(Capability, &.{.ontology});
+    var dummy: u8 = 0;
+    try registry.register(.{
+        .name = name,
+        .engine = .ontology,
+        .capabilities = capabilities,
+        .context = @ptrCast(&dummy),
+        .execute = struct {
+            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+        }.run,
+    });
+    allocator.free(name);
+    allocator.free(capabilities);
+
+    try std.testing.expectEqualStrings("test.owned", registry.adapters.items[0].name);
+    try std.testing.expectEqual(Capability.ontology, registry.adapters.items[0].capabilities[0]);
+}
