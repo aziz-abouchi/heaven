@@ -1422,3 +1422,11 @@ sont déjà intégrées dans les chapitres :
 - `SimplifyEngine.evaluateLiteral` utilise les opérations arithmétiques vérifiées pour `+`, `-` et `*` ; le dépassement laisse l'expression non réduite.
 - La division rejette zéro et le cas `minInt(i64) / -1` avant `@divTrunc`.
 - Les tests couvrent les débordements positifs/négatifs et une addition ordinaire.
+
+
+## 2026-12-26 — Substitutions sûres dans le TypeChecker dépendant
+
+- `TypeChecker.substituteVariable` et `TypeChecker.substVar` snapshotent les arguments/enfants avant toute récursion qui peut reconstruire le Store.
+- `TypeChecker.typesEqual` snapshotte les arguments des applications et conserve les codomaines `Pi` sous forme d'IDs scalaires avant la substitution alpha-équivalente.
+- Trois régressions forcent la croissance du pool pendant les substitutions d'applications, de binds et la comparaison de types dépendants.
+- L'audit S0 global reste ouvert.
