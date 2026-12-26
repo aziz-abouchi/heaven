@@ -1,6 +1,6 @@
 # Packages, déploiements versionnés et cycle de vie des nœuds
 
-**Statut :** proposition d'architecture et contrat de travail. Ce document ne signifie pas que les commandes, APIs ou garanties décrites sont déjà implémentées.
+**Statut :** architecture en cours de réalisation. Le premier socle Zig `src/core/package.zig` est commencé : validation de manifestes en mémoire, identité BLAKE3 canonique, validation structurelle de lockfiles et vérification de contenu. Le parseur de manifeste, le résolveur, le cache disque, les commandes CLI, le registre, les signatures et les déploiements ne sont pas encore implémentés. Les commandes et garanties décrites ci-dessous restent des objectifs tant qu'elles ne sont pas démontrées par des tests dédiés.
 
 ## Objectif
 
@@ -18,6 +18,22 @@ Ce socle doit servir Heaven, Hab et River sans confondre leurs responsabilités 
 6. **Pas de perte silencieuse.** Installation, migration, mise à jour et arrêt sont transactionnels autant que possible, avec états persistés, journaux et erreurs explicites.
 7. **Interopérabilité et auto-hébergement.** Le format doit être documentable et lisible sans dépendre éternellement d'un outil Zig. Zig reste un bootstrap transitoire conformément à la décision d'architecture existante.
 8. **Offline-first.** Les caches locaux doivent permettre de reconstruire, vérifier et exécuter les artefacts déjà acquis sans accès au registre.
+
+## État d'implémentation vérifié
+
+La première tranche est isolée de `src/core/import.zig` : le chargeur actuel importe des fichiers source et conserve un cache de chemins/noms ; il ne constitue pas un gestionnaire de dépendances versionnées.
+
+Le nouveau module `src/core/package.zig` fournit actuellement :
+
+- validation des noms de packages, versions strictes `MAJOR.MINOR.PATCH`, contraintes simples, et identifiants de capabilities ;
+- validation d'un ordre canonique des dépendances et capabilities dans un manifeste ;
+- digest BLAKE3 calculé sur une séquence de champs explicitement préfixés par leur longueur ;
+- validation des lockfiles : ordre canonique, références de dépendances présentes, interdiction des auto-dépendances et révisions Git complètes (40 ou 64 caractères hexadécimaux) ;
+- vérification cryptographique du contenu reçu contre un digest BLAKE3.
+
+Ce module est enregistré dans `build.zig` et ses tests sont raccordés à `zig build test`. Le code n'est pas encore confirmé par une exécution CI : les checks GitHub du commit d'intégration sont en attente. Le format sérialisé du manifeste/lockfile n'est pas figé à ce stade ; aucun contrat JSON/TOML ne doit être considéré comme stable.
+
+Limites connues de cette tranche : elle ne résout pas encore les contraintes semver, ne détecte pas encore les cycles transitifs du graphe, ne lit ni n'écrit de fichiers, ne télécharge aucun package et ne vérifie pas de signatures. BLAKE3 apporte une identité/intégrité de contenu, pas une authentification de l'éditeur.
 
 ## 1. Modèle de package
 
