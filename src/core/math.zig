@@ -1632,10 +1632,11 @@ pub const Math = struct {
                 const fnode = self.store.get(node.payload);
                 if (fnode.tag != .sym) return expr_id;
                 const op = self.store.interner.resolve(fnode.payload);
-                const all = self.store.spanSliceConst(node.span_a);
-                if (all.len != 3) return expr_id;
-                const a_f = try self.foldConstants(all[1]);
-                const b_f = try self.foldConstants(all[2]);
+                const args = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(args);
+                if (args.len != 3) return expr_id;
+                const a_f = try self.foldConstants(args[1]);
+                const b_f = try self.foldConstants(args[2]);
                 if (self.getIntLit(a_f)) |a| {
                     if (self.getIntLit(b_f)) |b| {
                         if (std.mem.eql(u8, op, "+")) return try self.store.int(a + b);
@@ -1684,4 +1685,45 @@ test "deriveExpr snapshots arguments across forced pool growth" {
     try std.testing.expect(store.pool.capacity > capacity_before);
     try std.testing.expectEqual(expr.Tag.apply, store.get(derived_args[0]).tag);
     try std.testing.expectEqual(expr.Tag.apply, store.get(derived_args[count - 1]).tag);
+}
+
+
+test "foldConstants snapshots sibling IDs across recursive Store pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var math = Math{
+        .store = &store,
+        .engine = undefined,
+        .bridge = undefined,
+        .parser = undefined,
+        .allocator = allocator,
+    };
+
+    const f = try store.sym("f");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    var left = x;
+    var level: usize = 0;
+    while (level < 16) : (level += 1) {
+        const name = try std.fmt.allocPrint(allocator, "x{d}", .{level});
+        const sibling = try store.sym(name);
+        allocator.free(name);
+        left = try store.apply(f, &.{ left, sibling });
+    }
+    const plus = try store.sym("+");
+    const root = try store.apply(plus, &.{ left, y });
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const old_capacity = store.pool.capacity;
+    const result = try math.foldConstants(root);
+
+    try std.testing.expect(store.pool.capacity > old_capacity);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(expr.Tag.apply, result_node.tag);
+    const result_args = store.spanSliceConst(result_node.span_a);
+    try std.testing.expectEqual(@as(usize, 3), result_args.len);
+    try std.testing.expectEqual(y, result_args[2]);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result_args[1]).tag);
 }
