@@ -7,6 +7,12 @@
 - La documentation précise que ces mesures ne constituent pas encore une comparaison compilée Heaven/Zig.
 - Aucun résultat de performance n'est revendiqué par ce changement ; la CI valide le script, pas une campagne de mesures sur matériel dédié.
 
+## 2026-12-26 — Durée de vie du corps des lambdas liées
+
+- `Engine.evalApply` copie désormais l'Id du corps d'une lambda liée avant d'évaluer son argument ; l'évaluation d'un argument tuple peut réallouer `Store.pool`.
+- Ajout d'un test de croissance forcée du pool couvrant le chemin lambda liée → argument tuple → corps.
+- Cette correction ajoute un cas précis à l'audit de durée de vie des slices de Store (#38) ; elle ne clôt pas l'audit global.
+
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
