@@ -181,6 +181,8 @@ Ce mécanisme est strictement comptable :
 
 Il s'agit d'une primitive de mesure/attribution, pas d'un timer, d'un quota appliqué automatiquement, ni d'une préemption. Le raccordement au provider de temps CPU et au contrat de suspension reste à faire.
 
+Le profiler existant (`src/core/profiler.zig`) calcule `cpu_time_ns` à partir de `getResourceUsage()` du **processus entier** (`RUSAGE_SELF` sur Linux/Darwin), pas d'une tâche ni d'un thread isolé. Cette valeur ne doit donc pas être passée telle quelle à `chargeCpu` pour une tâche particulière lorsque plusieurs tâches ou workers partagent le processus : cela attribuerait plusieurs fois le même CPU. Un provider task-scoped devra utiliser une source réellement attribuable (par exemple une horloge CPU de thread lorsque le worker est dédié), ou annoncer `unavailable` ; la somme des durées murales ou un delta de processus ne constitue pas une mesure CPU par tâche.
+
 ## 3. Modèle cible unifié
 
 Le modèle d'exécution doit être organisé en couches, avec des contrats explicites :
