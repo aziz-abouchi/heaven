@@ -59,11 +59,11 @@ serveur. Pas de framework caché.
         let body   = parse_body resp in
           (handle_response status body)
 
-L'accès à `net_connect` utilise un handle typé : sans
-`cap_acquire "net:connect"`, l'appel vérifié échoue. Cette vérification
-explicite ne constitue toutefois pas encore une politique de sécurité :
-l'acquisition est self-service, le scope `any` existe et toutes les
-magics réseau ne vérifient pas encore leur handle.
+Chaque opération TCP exige maintenant son kind dédié :
+`net:connect`, `net:listen`, `net:accept`, `net:read`,
+`net:write` et `net:close`. La vérification ne constitue toutefois
+pas encore une politique de sécurité : l'acquisition reste self-service
+et la provenance du fd n'est pas encore liée à la capability.
 
 ## 3. Serveur HTTP
 
@@ -112,7 +112,7 @@ Utile pour tester `curl localhost:8080` sans boucle.
 | `@net_read cap fd` | lit jusqu'à 4096 octets |
 | `@net_write cap fd body` | écrit, retourne 0 |
 | `@net_close cap fd` | ferme |
-| `@net_http_respond cap fd port body` | listen+accept+read+write+close en un |
+| `@net_http_respond` | désactivé (`NotSupported`) : contournait les contrôles TCP par opération |
 
 Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
@@ -297,6 +297,10 @@ Dans `src/main.zig`, le flag instancie un `Heaven` dédié et appelle
 2. le découpe en 14 statements via `splitStatements`, évalue chacun ;
 3. arme le fuel (`@set_fuel 0`, infini) ;
 4. évalue `(hvn_http_serve_v2 18080)`.
+
+`hvn_http_serve_v2` acquiert désormais des capabilities distinctes
+pour listen/accept/read/write/close. Les kinds TCP sont vérifiés avant
+chaque opération ; le lien capability/fd reste une dette explicite.
 
 `hvn_http_serve_v2` :
 
