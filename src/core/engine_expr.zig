@@ -5730,6 +5730,8 @@ test "TLS rejects unknown handles for read write and close" {
     const close_args = [_]Id{ close_cap, handle };
     try std.testing.expectError(error.TypeError, engine.eval(try store.apply(close_fn, &close_args)));
 
+    const removed_tls = engine.tls_connections.fetchRemove(12345) orelse return error.TestUnexpectedResult;
+    allocator.free(removed_tls.value.resource);
     try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
 }
 test "bind imbrique restaure le binding lexical externe" {
@@ -6448,6 +6450,11 @@ test "TLS operation capabilities gate connect read write and close on opaque TCP
     const wrong_close = try store.int(1);
     const tcp_handle = try store.int(12345);
     const tls_handle = try store.int(12345);
+    try engine.tls_connections.put(allocator, 12345, .{
+        .conn = undefined,
+        .tcp_handle = 12345,
+        .resource = try allocator.dupe(u8, "example.org"),
+    });
     const host_sym = try store.interner.intern("example.org");
     const host = try store.lit(.{ .str = host_sym });
     const payload_sym = try store.interner.intern("payload");
