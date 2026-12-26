@@ -79,7 +79,8 @@ le moteur Zig. Il ne faut pas le confondre avec le modèle statique QTT
 décrit plus haut.
 
 - Kinds disponibles : TCP socket/connect/listen/accept/read/write/close,
-  UDP socket/sendto/recvfrom, fs_read et egraph_snapshot. Le kind universel
+  TLS connect/read/write/close, UDP socket/sendto/recvfrom, fs_read et
+  egraph_snapshot. Le kind universel
   `any` a été retiré : chaque handle est strictement limité à un kind.
 - `cap_acquire` crée ou réutilise un handle runtime. L'acquisition reste
   self-service : elle ne constitue donc pas une frontière de confiance
@@ -98,8 +99,10 @@ décrit plus haut.
   n'est pas raccordé.
 - Les opérations TCP accept/read/write/close vérifient désormais leur kind
   avant chaque appel système, mais le fd n'est pas encore lié à la capability
-  qui a autorisé sa création. L'héritage des droits à travers TLS reste à traiter.
-  UDP receive ne limite pas encore complètement la source distante.
+  qui a autorisé sa création. Les magics TLS vérifient maintenant leurs kinds
+  dédiés ; le binding entre handle TLS et autorité du fd TCP reste à traiter.
+  UDP receive ne limite pas encore complètement la source distante. Les scopes
+  TLS read/write/close sont globaux dans ce V0.
 - `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
   tant qu'aucun snapshot réel n'est raccordé au moteur.
 
