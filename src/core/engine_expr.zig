@@ -5164,7 +5164,10 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
             const fnode = store.get(node.payload);
             var head: []const u8 = "";
             if (fnode.tag == .sym) head = store.interner.resolve(fnode.payload);
-            const children = store.spanSliceConst(node.span_a);
+            // Recursive expansion can append to Store.pool and invalidate
+            // the borrowed span. Keep the child IDs stable across recursion.
+            const children = try store.snapshotArgs(allocator, store.spanSliceConst(node.span_a));
+            defer allocator.free(children);
             if (std.mem.eql(u8, head, "quote") and children.len == 2)
                 return expandMacro(store, allocator, children[1], params, args);
             if (std.mem.eql(u8, head, "unquote") and children.len == 2)
@@ -5172,8 +5175,8 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
             if (children.len < 2) return body;
             var new_args: std.ArrayListUnmanaged(expr.Id) = .{};
             defer new_args.deinit(allocator);
-            for (children[1..]) |c| {
-                try new_args.append(allocator, try expandMacro(store, allocator, c, params, args));
+            for (children[1..]) |child| {
+                try new_args.append(allocator, try expandMacro(store, allocator, child, params, args));
             }
             return store.apply(node.payload, new_args.items);
         },
