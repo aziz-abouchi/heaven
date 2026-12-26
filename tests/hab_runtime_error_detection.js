@@ -30,3 +30,5 @@ assert.ok(source.includes("function renderTree("), "Hab runtime must render tree
 assert.ok(source.includes("root.replaceChildren(tree)"), "Hab renderer must replace nodes without HTML parsing");
 assert.ok(!source.includes("root.innerHTML"), "Hab renderer must not parse HTML strings");
 assert.ok(source.includes("window.habComponents.get(tag)"), "Hab renderer must allow registered Hab custom elements");
+
+assert.ok(source.includes("/^error\\b/i"), "Heaven evaluation errors must use a real word boundary");
