@@ -146,6 +146,8 @@ Livrables :
 - protocoles de session et supervision distribuée ;
 - réplication / reprise avec modèle de cohérence documenté ;
 - observabilité de cluster et déploiement reproductible.
+- passerelles explicites Erlang/OTP et Pony, avec codecs versionnés et sémantiques natives préservées ;
+- mobilité de processus limitée aux acteurs coopératifs qui exposent un checkpoint et un manifeste de ressources.
 
 Critères de sortie :
 - tests multi-nœuds avec partitions, latence et pertes ;
