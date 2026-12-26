@@ -19,6 +19,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Conventions et style
 
 - `_green_fast.md` — principes Green & Fast : coûts mesurables, sobriété mémoire/CPU et garde-fous de performance.
+- [`_performance_charter.md`](./_performance_charter.md) — protocole reproductible, corpus et budgets pour les comparaisons de performance ; objectifs, pas résultats établis.
 - `_style_infix.md` — politique infixe par défaut (opérateurs,
   branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
 - `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison
@@ -64,6 +65,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Runtime, continuations et mémoire
 
+- [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
 
 
