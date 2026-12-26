@@ -86,3 +86,57 @@ Les slices qui chevauchent `pool.items` restent protégées avant la réservatio
 Cela retire le memcpy systématique des applications courtes et préserve le
 comportement sûr lorsque le pool grandit. Le mode debug conserve son snapshot
 systématique pour les diagnostics.
+
+## Audit de durée de vie des slices — première tranche (2026-12-25)
+
+Issue de suivi : [#38](https://github.com/aziz-abouchi/heaven/issues/38).
+
+Une slice renvoyée par `spanSliceConst` ou `applyArgs` est une vue
+empruntée sur `pool.items`. Elle ne peut pas traverser un appel qui
+peut ajouter des spans, évaluer récursivement ou abaisser des enfants.
+Les `Id` copiés restent valides tant que le Store vit ; c'est le
+pointeur de la slice qui devient invalide lors d'une croissance.
+
+| Chemin | Risque | Protection / preuve |
+|---|---|---|
+| `Heaven.interpForAssert` | `evaluateExpr`, `parseExpression`, `Store.apply` et la récursion peuvent déplacer le pool. | Snapshot des spans du nœud courant et des lambdas/closures consultées. Test de croissance forcée + boucle de 10 000 évaluations. |
+| `Math.deriveExpr` | La dérivation récursive ajoute des nœuds et des spans dans le même Store. | Snapshot des arguments avant la première dérivation récursive. Test avec croissance forcée. |
+| `lowerHpToStore` | L'abaissement récursif ajoute des nœuds et des spans dans le Store source. | Snapshot des enfants de `bind` et des arguments de `apply`. Tests de croissance forcée sur les deux tags. |
+| `TypeChecker.inferSortOrNull / inferPiSortOrNull / inferApply` | Parcours récursif des sorts, mais sans mutation pendant `inferSortOrNull`; `inferApply` lit les deux arguments avant `getUniverse` et copie les enfants du binder après `inferType`. | Emprunts conservés : le graphe d'appels ne traverse pas de mutation du Store avec une slice vivante. |
+| `CAS.simplifyRec / SimplifyEngine.simplifyRec` | Les passes récursives parcourent les arguments après les appels récursifs, qui peuvent reconstruire des applications. | Snapshot des spans avant la descente. Tests de croissance forcée dans les deux moteurs. |
+| `CAS.simplifyOnePass / SimplifyEngine.simplifyOnePass` | Les slices restent empruntées, mais les deux IDs sont copiés dans des scalaires avant les appels récursifs. | Aucun snapshot nécessaire : aucune lecture de la slice après la récursion. Tests de croissance forcée vérifiant cette propriété. |
+| `copyIdBetweenStores` | Si source et destination aliasent, la copie récursive ajoute des spans dans le pool qu'elle parcourt. | Snapshot des arguments et des enfants de `bind`. Test same-Store avec croissance forcée. |
+| `unify_proof.unify` | La comparaison récursive peut appeler `canonicalizeAC`, qui reconstruit des applications dans le même Store. | Snapshot des spans des deux applications avant la récursion. Test AC avec croissance forcée. |
+| `pattern.substitutePattern` | La substitution d'un enfant `bind` peut reconstruire des applications et déplacer le pool avant la lecture du corps. | Snapshot des deux enfants du bind avant substitution. Test avec croissance forcée. |
+| `Infer.substInType` | La substitution récursive de types reconstruit des applications/binds dans le Store source. | Snapshot des arguments et enfants avant la récursion. Test avec croissance forcée sur les deux tags. |
+| `Transform.rewriteBottomUp` | La réécriture bottom-up peut reconstruire les applications du Store pendant la descente. | Snapshot des enfants avant la récursion. Test de croissance forcée. |
+| `Lowering.lowerNode` | Les tags `source_file`, `block`, `call` et `binary` abaissent récursivement et ajoutent des spans au Store source. | Snapshot des enfants/arguments sur chaque branche récursive. Test de croissance forcée pour les quatre tags. |
+| `ProofCore.normalizeNatNames` | La normalisation récursive peut reconstruire une fonction curried avant de parcourir les arguments du parent. | Snapshot du span parent avant de normaliser la fonction. Test de croissance forcée. |
+| `Typer.infer` | La récursion parcourt aussi les arguments, mais le Typer ne peut pas muter le Store. | Emprunt conservé : `Typer.store` est `*const Store`, et les appels récursifs ne peuvent pas réallouer `pool`. |
+
+### Initialisation et capacité
+
+`Store.init` n'effectue plus de réservation best-effort : il construit
+un Store vide sans allocation cachée. Les append/réservations ultérieurs
+restent fallibles et propagent `OutOfMemory`.
+
+Les Stores qui ont besoin d'une réserve initiale utilisent
+`Store.initWithCapacity(allocator, nodes, pool, lits) !Store`. Cette
+API réserve les trois buffers avec `try` et détruit les réservations
+partielles si l'une échoue. Le runtime long-lived `Heaven.init` utilise
+explicitement cette API et propage l'échec au démarrage ; il réserve
+200 000 nœuds / 50 000 IDs / 100 000 littéraux sur les cibles natives,
+et 16 384 / 4 096 / 8 192 sur wasm32. Le point d'entrée natif
+`main` utilise les capacités natives. Il n'existe plus de `catch {}`
+qui masque une réserve échouée.
+
+Le test de régression de `interpForAssert` force une croissance après
+avoir réduit la capacité, puis répète 10 000 évaluations d'une
+application imbriquée. Les tests de dérivation, lowering `apply`/`bind`
+et copie same-Store forcent eux aussi la croissance.
+
+Cette tranche ne clôt pas l'audit S0 : les autres emprunts issus de
+`spanSlice`, `spanSliceConst`, `applyArgs`, `pool.items`,
+`nodes.items` et `lits.items` doivent encore être classés selon
+les effets transitifs de leurs callees. Les réservations initiales ne
+sont jamais considérées comme une garantie de stabilité d'adresse.
