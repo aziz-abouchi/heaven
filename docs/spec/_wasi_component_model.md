@@ -1,0 +1,131 @@
+# WASI 0.3.3 et WebAssembly Component Model
+
+**Date de référence** : 2026-12-26  
+**Cible stable** : WASI 0.3.3 (publié le 2026-12-08).  
+**Statut Heaven** : décision d'architecture et plan d'intégration. Le backend WASI actuel reste un module Preview 1 ; il ne produit pas encore de composants WASI 0.3.
+
+## 1. Décision
+
+Heaven adopte **WASI 0.3.3 comme profil système de référence** pour les nouveaux composants WebAssembly. Le langage et River restent indépendants de la version WASI : WASI est une frontière d'interopérabilité, de capacités hôte et de déploiement, pas le modèle sémantique du langage ni l'ordonnanceur de River.
+
+Le support doit être progressif et explicite :
+
+| Profil | Rôle | Statut |
+|---|---|---|
+| WASI Preview 1 / module | Compatibilité avec l'exécutable historique `wasm32-wasi` | Implémentation existante, couverture limitée |
+| WASI 0.2 / Component Model | Compatibilité intermédiaire et écosystème existant | À intégrer |
+| WASI 0.3.3 / Component Model | Profil de référence : async natif, streams, futures et fonctionnalités adoptées jusqu'à 0.3.3 | Cible normative de l'intégration |
+| WASI ultérieur | Évolution suivie par version stable | Ne devient la cible par défaut qu'après audit de compatibilité |
+
+La version de spécification, la version du Canonical ABI, les fonctionnalités adoptées du Component Model, les bindings WIT et la version du runtime hôte doivent être enregistrées séparément dans les artefacts de build.
+
+## 2. Fonctionnalités pertinentes par version
+
+- **0.3.0** : fonctions `async`, `future<T>` et `stream<T>` deviennent des primitives du Canonical ABI. Le paquet `wasi:io` est retiré ; la readiness asynchrone traverse les frontières de composants.
+- **0.3.1** : adoption de `map<K,V>`, `implements` et `external-id` dans le Component Model et les interfaces WASI.
+- **0.3.2** : version corrective de la série.
+- **0.3.3** : adoption des threads coopératifs du Component Model. Plusieurs threads coopératifs peuvent être exécutés dans une instance, mais un seul s'exécute à la fois ; le spawning parallèle n'est pas inclus. Les built-ins doivent être pris en charge par les runtimes et toolchains compatibles 0.3.3.
+
+Ne pas confondre ces threads coopératifs avec la préemption River, les threads OS parallèles ou une garantie de progrès concurrent.
+
+## 3. Correspondance avec Heaven et River
+
+| WASI / Component Model | Abstraction Heaven / River | Contrat |
+|---|---|---|
+| `async func` | fonction à effet suspendable / opération River | Suspension et reprise explicites ; aucun replay implicite |
+| `future<T>` | continuation one-shot produisant `T` | Résultat, erreur et annulation distincts |
+| `stream<T>` | stream typé avec backpressure | Débit, fin, erreur et propriété des buffers définis |
+| coopérative threading | tâche coopérative d'une instance | Adaptateur facultatif ; ne remplace pas le scheduler River |
+| WIT `resource` | handle typé / capability | Pas d'autorité ambiante ; durée de vie et droits contrôlés |
+| `map<K,V>` | dictionnaire typé | Conversion explicite et déterministe |
+| `implements` / `external-id` | identité d'interface et liaison de composants | Préserver l'identité externe et la provenance |
+
+River conserve la maîtrise de ses continuations, de la préemption aux safepoints, de la supervision, des budgets et de la distribution. Un composant WASI ne peut pas imposer ses hypothèses d'ordonnancement au runtime.
+
+## 4. Capabilities et sécurité
+
+WASI 0.3 exprime certaines autorisations via les imports du world plutôt que par une ressource réseau ambiante passée à chaque appel. Heaven doit donc maintenir deux niveaux distincts :
+
+1. les capabilities Heaven, typées et vérifiées avant l'appel ;
+2. les imports WIT effectivement accordés par l'hôte au composant.
+
+Le générateur de world doit dériver les imports autorisés du manifeste de capabilities, et le runtime doit refuser tout import non déclaré. La présence d'un import WASI ne prouve pas à elle seule que le scope Heaven est respecté. Les handles, chemins, destinations, ports, limites de flux et annulations doivent être contrôlés côté Heaven.
+
+## 5. Compilation et interopérabilité bidirectionnelles
+
+La chaîne cible est :
+
+`Heaven Core → MIR typé → représentation Component Model → WIT + Canonical ABI → composant WASM`
+
+Le chemin inverse doit importer les composants existants en conservant :
+
+- interfaces WIT, versions de packages et identifiants externes ;
+- types, ressources, erreurs, async/futures/streams ;
+- provenance des déclarations et des adaptations ;
+- éléments inconnus sous forme de nœuds opaques typés, sans les supprimer.
+
+Chaque transformation reçoit un statut de fidélité : `Exact`, `Normalized`, `Partial` ou `Lossy`. Les lois de round-trip sont testées lorsque le format le permet. Un binaire sans métadonnées source ne permet pas de reconstruire le texte original ; Hab doit afficher les pertes et les hypothèses.
+
+Les composants étrangers restent composables sans prétendre que leur code source a été récupéré. Les conversions de `map`, ressources et flux doivent avoir des règles explicites de propriété, d'allocation et de coût.
+
+## 6. Plan d'intégration
+
+### W0 — Contrat et inventaire
+
+- Geler WASI 0.3.3 comme profil de référence.
+- Maintenir Preview 1 comme compatibilité historique, sans le présenter comme Component Model.
+- Ajouter un manifeste de cible contenant versions WASI, WIT, Canonical ABI, features adoptées, runtime et toolchain.
+- Établir une matrice de support par runtime et toolchain, avec preuves de tests.
+
+### W1 — Outils et validation Component Model
+
+- Ajouter un chemin de build composant séparé du build module Preview 1.
+- Épingler les versions des outils WIT, wasm-tools et du runtime dans la CI.
+- Valider les packages WIT, worlds, imports/exports, métadonnées et Canonical ABI.
+- Ajouter un test minimal round-trip WIT et un composant consommateur/fournisseur.
+
+### W2 — ABI Heaven
+
+- Définir les mappings Core/MIR pour `async func`, `future<T>` et `stream<T>`.
+- Formaliser ownership, cancellation, erreurs, backpressure et transfert de buffers.
+- Ajouter les adaptateurs de ressources et capabilities.
+- Ne pas mapper une suspension en blocage du thread OS.
+
+### W3 — Runtime River
+
+- Implémenter l'adaptateur async WASI vers continuations River.
+- Tester suspension/reprise exacte, annulation, erreurs, starvation et budgets.
+- Traiter le threading coopératif WASI 0.3.3 comme une capacité hôte optionnelle.
+- Préserver la préemption River indépendamment des garanties du composant.
+
+### W4 — Interopérabilité et Hab
+
+- Importer/exporter WIT et composants avec provenance.
+- Composer des composants Heaven et étrangers.
+- Visualiser dans Hab les interfaces, dépendances, droits, coûts, pertes et reconstructions.
+- Ajouter des tests différentiels et des tests de round-trip sur les interfaces.
+
+## 7. Critères d'acceptation
+
+- Un module Preview 1 existant continue de compiler et de s'exécuter dans son profil historique.
+- Un composant 0.3.3 minimal est produit, validé et exécuté sur un runtime déclaré compatible.
+- Les fonctionnalités 0.3.1 et 0.3.3 utilisées sont explicitement détectées ; une toolchain incomplète échoue avec un diagnostic précis.
+- Les imports hôte sont comparés au manifeste de capabilities.
+- `future` et `stream` traversent au moins deux frontières de composants sans conversion en polling applicatif ni blocage.
+- Les erreurs, annulations, fins de flux et transferts de propriété ont des tests.
+- Les tests round-trip rapportent la fidélité réelle et n'affirment pas une réversibilité impossible.
+
+## 8. État réel et limites
+
+Au 2026-12-26, le dépôt utilise Zig 0.15.2 et possède un chemin `wasm32-wasi` fondé sur Preview 1 (`wasi_snapshot_preview1`), avec un backend WAT à sous-ensemble limité. Cela ne constitue ni un backend Component Model, ni une prise en charge WASI 0.3.3.
+
+Le passage à WASI 0.3.3 nécessite un backend composant et des outils qui prennent en charge le Canonical ABI et les fonctionnalités adoptées. Il ne faut pas simplement remplacer une chaîne de version ou renommer la cible Zig. La disponibilité des bindings Zig 0.15.2 doit être vérifiée avant de choisir entre bindings natifs, génération WIT externe ou un petit adaptateur hôte transitoire.
+
+## Références normatives et opérationnelles
+
+- [WASI releases](https://github.com/WebAssembly/WASI/releases)
+- [WASI release schedule](https://github.com/WebAssembly/WASI/blob/main/docs/Release.md)
+- [WASI 0.3 release documentation](https://wasi.dev/)
+- [Component Model FAQ](https://component-model.bytecodealliance.org/reference/faq.html)
+- [Wasmtime](https://wasmtime.dev/)
+
