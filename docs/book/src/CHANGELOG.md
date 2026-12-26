@@ -1,5 +1,13 @@
 # Changelog du langage
 
+## 2026-12-26 — Capabilities TCP/TLS
+
+- Les magics TCP accept/read/write/close valident leur capability dédiée et les types/plages des descripteurs.
+- Les magics TLS connect/read/write/close valident maintenant des kinds dédiés ; `tls:connect` peut être limité au nom d'hôte.
+- `@net_set_timeout` valide les types et refuse les conversions secondes/nanosecondes négatives ou débordantes.
+- Les exemples HTTPS et Wikidata transmettent les handles attendus. L'acquisition reste self-service et les descripteurs ne sont pas encore liés à leur capability d'origine.
+
+
 ## 2026-12-26 — Bêta-réduction des lambdas de premier ordre
 
 - Le corps d'une lambda de premier ordre est snapshoté avant l'évaluation de son argument, qui peut reconstruire une application et réallouer le pool du Store.
