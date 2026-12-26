@@ -1,5 +1,7 @@
--- stdlib/net/tcp.hvn — TCP (serveur + client) via magics @net_*
-type Fd = Int
+-- stdlib/net/tcp.hvn — TCP via handles opaques possédés par Engine.
+-- Les valeurs restent représentées par Int à la frontière V0, mais ne
+-- sont jamais des descripteurs OS et ne sont valides que dans leur Engine.
+type SocketHandle = Int
 
 net_listen cap port     = @net_listen cap port
 net_accept cap fd       = @net_accept cap fd
