@@ -52,7 +52,10 @@ A eviter si `http_get` peut tester online (binaire natif, HTTP).
 
 **`src/platform/tls.zig`** : wrappers OpenSSL FFI (SSL_CTX_new,
 SSL_new, SSL_set_fd, SSL_connect, SSL_read, SSL_write, SSL_shutdown).
-2 tests linkage passent (`TLS_client_method`, `SSL_CTX_new`).
+La connexion exige désormais les chemins CA système, `SSL_VERIFY_PEER`,
+`SSL_set1_host` et un résultat `X509_V_OK` ; SNI et vérification du nom
+échouent en mode fermé. Les tests de linkage couvrent aussi les API de
+confiance et de vérification du hostname.
 
 **4 magics** dans `engine_expr.zig`, avec capabilities par opération :
 - `@tls_connect cap tcp_handle host` -> handle TLS ; exige `tls:connect:<hostname>`
@@ -62,7 +65,10 @@ SSL_new, SSL_set_fd, SSL_connect, SSL_read, SSL_write, SSL_shutdown).
 
 Le handle TCP transmis à `@tls_connect` est un handle opaque Engine, pas un
 descripteur OS. Le hostname est conservé dans le handle TLS et vérifié pour
-chaque opération. Un scope vide reste global pour compatibilité explicite.
+chaque opération. OpenSSL vérifie aussi la chaîne jusqu'à une CA système
+et le hostname du certificat ; SNI seul ne suffit pas. L'absence de magasin
+CA ou une erreur de correspondance entraîne un refus. Un scope vide reste
+global pour compatibilité explicite.
 La fermeture TLS libère l'attachement ; le socket doit ensuite être fermé
 explicitement avec `@net_close net:close`. `cap_acquire` reste self-service :
 ces contrôles dynamiques ne constituent pas une sandbox hostile.
