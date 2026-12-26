@@ -130,9 +130,10 @@ pub fn evalMir(cmds: anytype, input: []const u8) anyerror![]u8 {
     defer mir_func.deinit();
 
     // L'interpréteur MIR est la sémantique d'exécution.
+    const mir_state = try cmds.ensureMirState();
     const result = mir_func.run(.{
         .env = cmds.env,
-        .state = &cmds.mir_state,
+        .state = mir_state,
     }) catch |err| {
         return std.fmt.allocPrint(
             cmds.allocator,
