@@ -158,7 +158,7 @@ test "scheduler wakes only blocked tasks and never revives preempted work" {
     try scheduler.add(.{ .id = 3, .state = .finished });
 
     try std.testing.expectError(Scheduler.WakeError.InvalidTaskIndex, scheduler.wake(3));
-    try std.testing.expectError(Scheduler.WakeError.NotBlocked, scheduler.wake(1 + 1));
+    try std.testing.expectError(Scheduler.WakeError.NotBlocked, scheduler.wake(1));
     try std.testing.expectError(Scheduler.WakeError.NotBlocked, scheduler.wake(2));
     try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
     try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(1).?.state);
