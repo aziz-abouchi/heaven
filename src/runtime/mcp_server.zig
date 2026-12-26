@@ -186,40 +186,38 @@ pub const McpServer = struct {
         return error.UnknownMethod;
     }
 
+    fn formatRpcId(self: *McpServer, id: ?std.json.Value) ![]u8 {
+        const value = id orelse return self.allocator.dupe(u8, "null");
+        return switch (value) {
+            .integer => |number| std.fmt.allocPrint(self.allocator, "{d}", .{number}),
+            .float => |number| std.fmt.allocPrint(self.allocator, "{d}", .{number}),
+            .number_string => |number| self.allocator.dupe(u8, number),
+            .string => |string| blk: {
+                const escaped = try escapeJson(self.allocator, string);
+                defer self.allocator.free(escaped);
+                break :blk std.fmt.allocPrint(self.allocator, "\"{s}\"", .{escaped});
+            },
+            .null => self.allocator.dupe(u8, "null"),
+            else => self.allocator.dupe(u8, "null"),
+        };
+    }
+
     fn formatRpcError(self: *McpServer, id: ?std.json.Value, code: i64, message: []const u8) ![]const u8 {
         const escaped_message = try escapeJson(self.allocator, message);
         defer self.allocator.free(escaped_message);
-        if (id) |value| {
-            if (value == .integer) {
-                return std.fmt.allocPrint(self.allocator,
-                    "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{d}}}",
-                    .{ code, escaped_message, value.integer });
-            }
-            if (value == .string) {
-                const escaped_id = try escapeJson(self.allocator, value.string);
-                defer self.allocator.free(escaped_id);
-                return std.fmt.allocPrint(self.allocator,
-                    "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":\"{s}\"}}",
-                    .{ code, escaped_message, escaped_id });
-            }
-        }
+        const id_json = try self.formatRpcId(id);
+        defer self.allocator.free(id_json);
         return std.fmt.allocPrint(self.allocator,
-            "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":null}}",
-            .{ code, escaped_message });
+            "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{s}}}",
+            .{ code, escaped_message, id_json });
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
-        if (id) |value| {
-            if (value == .integer) {
-                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{d}}}", .{ result_json, value.integer });
-            }
-            if (value == .string) {
-                const escaped_id = try escapeJson(self.allocator, value.string);
-                defer self.allocator.free(escaped_id);
-                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":\"{s}\"}}", .{ result_json, escaped_id });
-            }
-        }
-        return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":null}}", .{result_json});
+        const id_json = try self.formatRpcId(id);
+        defer self.allocator.free(id_json);
+        return std.fmt.allocPrint(self.allocator,
+            "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{s}}}",
+            .{ result_json, id_json });
     }
 
     /// Dispatch un tool Heaven (kind=0) via `TT.run_tool`. Construit le
