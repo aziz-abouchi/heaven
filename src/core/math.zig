@@ -1738,7 +1738,7 @@ test "foldConstants preserves signed overflow and division edge cases" {
     const sub_overflow = try store.apply(minus, &.{ min, one });
     const mul_overflow = try store.apply(mul, &.{ min, minus_one });
     const div_overflow = try store.apply(div, &.{ min, minus_one });
-    const pow_overflow = try store.apply(pow, &.{ two, try store.int(15) });
+    const pow_overflow = try store.apply(pow, &.{ max, two });
 
     try std.testing.expectEqual(add_overflow, try math.foldConstants(add_overflow));
     try std.testing.expectEqual(sub_overflow, try math.foldConstants(sub_overflow));
