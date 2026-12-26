@@ -82,13 +82,14 @@ compilable, pas qu'elle a été compilée avec succès.
 |---|---|
 | Langage et REPL | Syntaxe et exécution disponibles, couverture inégale selon les constructions. |
 | Core IR | Représentation à six formes primitives ; les extensions doivent être abaissées avant les consommateurs qui exigent le Core. |
-| MIR | Chemin intermédiaire utilisé par l'interpréteur MIR et les backends ; son contrat définit un sous-ensemble. |
+| MIR | Pseudo-SSA actuellement principalement i64 ; utilisé par l'interpréteur MIR et les backends, sans typage universel ni garanties complètes de dominance. |
 | Backend QBE | Compilation native réelle pour les programmes acceptés par le backend. |
 | Backend WASM | Émission WebAssembly présente ; compatibilité et exécution dépendent du profil et des constructions utilisées. |
+| JVM / BEAM | Cibles prospectives ; aucun backend Heaven JVM/BEAM opérationnel n'est revendiqué. Analyse des capacités natives et MIR ciblés spécifiés, non implémentés. |
 | Types et preuves | Travaux expérimentaux ; ne pas en déduire que tout programme est typé ou que toute preuve de surface est certifiée par un noyau complet. |
 | QTT | Contrôle de multiplicité de surface partiel ; ce n'est pas encore une discipline quantitative complète intégrée à toutes les phases. |
 | Acteurs et protocoles | Prototypes et mécanismes de portée limitée ; ne pas les assimiler à un runtime distribué de production. |
-| Self-hosting | Jalons partiels ; le compilateur principal dépend encore de Zig. |
+| Self-hosting | Jalons partiels ; le compilateur principal dépend encore de Zig, utilisé comme bootstrap transitoire et adaptateur hôte. |
 | HoTT cubique et univalence | Objectifs de recherche, pas des capacités actuellement livrées. |
 | Transpilation universelle | Ambition à long terme ; aucun support général de Python, C, Rust ou JavaScript n'est revendiqué. |
 
@@ -99,7 +100,7 @@ la vérification du code, des tests et de la CI avant une décision ou une annon
 sont également consignées dans
 [`docs/spec/_runtime_gaps.md`](docs/spec/_runtime_gaps.md),
 [`docs/BACKENDS.md`](docs/BACKENDS.md) et
-[`docs/MIR_CONTRACT.md`](docs/MIR_CONTRACT.md).
+[`docs/MIR_CONTRACT.md`](docs/MIR_CONTRACT.md) et le [contrat Target-Native First](docs/spec/_target_native_compilation.md).
 
 ## Architecture en bref
 
@@ -108,7 +109,8 @@ Le dépôt sépare plusieurs responsabilités :
 - **Frontend** : parsing, syntaxe de surface et élaboration.
 - **Core IR** : représentation canonique et opérations de lowering.
 - **MIR** : représentation de calcul consommée par l'interpréteur MIR et les backends.
-- **Backends** : émission QBE pour le natif et émission WebAssembly.
+- **Backends** : émission QBE pour le natif et émission WebAssembly ; JVM et BEAM sont des cibles prospectives.
+- **Sélection multi-cible** : Heaven analyse les capacités natives et choisit `Reuse`, `Adapt`, `Lower` ou `Implement` selon la compatibilité sémantique. Il ne réimplémente pas une capacité déjà fournie correctement par la cible.
 - **Runtime et outils** : REPL, CLI, effets, prototypes d'acteurs, diagnostics et outillage.
 
 Les six formes primitives du Core sont un contrat de représentation, pas
