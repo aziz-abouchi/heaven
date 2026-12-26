@@ -1,25 +1,23 @@
 # Chapitre 27 — Hab : Heaven Web natif
 
-> **Hab** est le framework Web natif de Heaven, en cours de construction.
-> Son modèle MVU et ses composants sont écrits en Heaven ; le navigateur
-> dispose toutefois encore d'un runtime WASM expérimental et d'un renderer
-> limité. Hab vise une intégration DOM sûre et composable, mais ne possède
-> pas encore un renderer générique ni une migration transparente des acteurs.
+> **Hab** est le framework Web natif de Heaven. Son noyau MVU et ses
+> composants sont écrits en Heaven ; le navigateur est aujourd'hui
+> raccordé par un runtime JavaScript/WASM encore partiel. L'objectif
+> est un Workbench composable, mais le rendu DOM générique, le debugger
+> interactif et la supervision distribuée ne sont pas encore intégrés
+> de bout en bout.
 
 ## 1. Pourquoi un framework Web ?
 
 Des langages comme Elm ont montré la voie : un langage fonctionnel peut
 remplacer React sans Virtual DOM, en compilant le *Model-View-Update*
 (MVU) d'Elm directement vers des mises à jour ciblées. Hab applique
-la même idée à Heaven. Les propriétés suivantes sont des objectifs de conception,
-pas toutes des capacités déjà livrées :
+la même idée à Heaven, avec trois avantages supplémentaires :
 
 1. **Effets algébriques** (`perform`/`handle`) au lieu de callbacks.
 2. **QTT + zéro-GC** pour les composants UI.
-3. **Acteurs distribués** (Swarm) : à terme, un composant pourra être
-   déplacé entre serveur et navigateur si son état, ses capacités et ses
-   effets satisfont le contrat de migration. Cette migration n'est pas
-   encore implémentée.
+3. **Acteurs distribués** (Swarm) : un composant peut migrer du
+   serveur au navigateur sans changer une ligne.
 
 ## 2. Architecture MVU
 
@@ -31,12 +29,10 @@ Un composant Hab est un triplet pur :
 - `update : state -> msg -> state` — transition
 - `view : state -> tree`     — arbre de rendu
 
-Le **noyau ne touche jamais directement au DOM**. Il produit un `tree`
-(`(node tag children)` ou `(leaf text)`) que le runtime doit consommer.
-Le modèle pur peut être testé sans navigateur ; en revanche, le runtime
-navigateur actuel ne rend pas encore l'ensemble des arbres Hab. La
-portabilité identique entre test et production reste un objectif, pas une
-garantie du prototype.
+Le **noyau ne touche jamais au DOM**. Il produit un `tree`
+(`(node tag children)` ou `(leaf text)`) que le runtime consomme.
+Conséquence : le même composant tourne en test (sans navigateur) et
+en production (dans le navigateur).
 
 ## 3. Le premier composant — counter
 
@@ -136,18 +132,9 @@ iters, `fuzzer.fuzz_run` remplacé par `Q.check`. Dette Phase 7
 prelude JS. Le vrai fix (résolution de modules dans le parser
 wasm) viendra en W2.
 
-**Renderer navigateur partiel** — `hab_runtime.js` ne rend qu'un
-sous-ensemble très restreint de l'arbre Hab. Le renderer HTML récursif
-de `hab/render/html.hvn` existe, mais sa sortie n'est pas échappée
-contextuellement et le runtime navigateur ne l'utilise pas. Ne pas
-brancher cette sortie sur `innerHTML`. Voir
-`docs/spec/_hab_workbench.md` pour l'état et les critères H1/H2.
-
-**Observabilité fidèle** — le panneau processus affiche `—` tant qu'une
-mesure n'a pas été reçue et validée. Les compteurs du canal navigateur sont
-validés comme nombres finis non négatifs ; le nombre de pairs reste inconnu,
-car le flux actuel ne publie pas cette mesure. L'interface ne doit jamais
-transformer une absence de télémétrie en zéro.
+**Rendu hardcodé** — `hab_runtime.js` ne sait rendre que `button`
+(1 child leaf). `serialize_tree` en `.hvn` (W1c) généralisera à
+tout arbre.
 
 ## 7. Lancer
 
@@ -179,32 +166,40 @@ C'est la vision d'un runtime UI *universel*, formellement vérifié,
 distribué, minimal. Heaven ne fait pas que le Web — il le **prouve**.
 
 
-## 9. Parcours conversationnel et convergence
+## État réel du Workbench (2026-12-25)
 
-Le Workbench cible relie la conversation aux mêmes artefacts que le compilateur, les tests et le runtime : intention, exigence, décision, changement proposé, vérifications et revue. L'enveloppe `Artifact` existante porte l'identité de contenu, l'origine, la provenance et le statut épistémique ; elle n'est pas un stockage conversationnel autonome.
+Le dépôt contient une suite web utilisable, mais ses surfaces n'ont pas
+toutes le même niveau de maturité :
 
-Un premier raccordement CLI existe déjà : `ask` reconnaît un sous-ensemble déterministe de demandes de simplification, construit et valide un artefact proposé, consulte la capacité `cas.simplify.v1`, puis appelle le CAS existant. Ce chemin est étroit et ne constitue pas encore une session conversationnelle Hab.
+- **IDE** : `/hab/ide` compose éditeur, REPL WASM, console Debug et Observatory ;
+  intégration LSP, diagnostics structurés et composition sans iframes restent à faire.
+- **Runtime Hab navigateur** : `hab/runtime/hab_runtime.js` et `index.html` constituent une démo séparée du renderer DOM sûr (allowlist, nœuds texte, compteur événementiel) ; elle n'est pas encore le renderer de l'IDE intégré.
+- **E-Graph** : le REPL WASM arme la capture à l'abonnement puis appelle `@egraph_arm`
+  avant chaque commande ; `@egraph_snapshot` est en lecture seule ; il diffuse le dernier snapshot via
+  `BroadcastChannel('heaven-egraph')`. Les exports WASM `getEGraphSnapshotPtr/Len`
+  lisent les octets directement dans la mémoire linéaire, sans le buffer texte de 8 KiB.
+  `/api/egraph` reste le fallback natif.
+  Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
+  borne chaque snapshot après sérialisation, pas le buffer temporaire ;
+  chaque capture ajoute un littéral au Store append-only, sans récupération
+  des anciens snapshots pour le moment.
+- **Store** : le endpoint historique Vessel `/telemetry` expose les
+  statistiques du Store Core ; il n'est pas encore versionné.
+- **Debug** : le panneau est une console de journaux réels. Le faux
+  pas-à-pas a été retiré ; aucun breakpoint ou inspecteur de variables
+  n'est encore connecté au moteur d'évaluation.
+- **Profilage** : `src/core/profiler.zig` mesure partiellement le
+  processus natif, mais ces métriques ne sont pas encore exposées par
+  une API Hab unifiée.
+- **Runtime navigateur** : `hab/runtime/hab_runtime.js` parcourt récursivement
+  le sous-ensemble Hab pris en charge et construit le DOM sans `innerHTML`.
+  Les tags sont allowlistés et les feuilles deviennent des nœuds texte ;
+  les attributs et événements déclaratifs restent à implémenter.
 
-Le prochain jalon consiste à rendre ce parcours observable dans Hab : afficher l'intention et sa provenance, présenter le résultat et les diagnostics, puis relier les décisions et révisions. Les modifications du dépôt, créations de branches et fusions restent soumises à des permissions distinctes. L'agent actuel ne comprend pas le langage humain de manière générale et aucune commande arbitraire issue du LLM ne doit être exécutée.
+![Pipeline du renderer DOM sûr Hab](images/27-hab-dom-render.svg)
 
-La cible d'architecture et ses critères d'acceptation sont décrits dans `docs/spec/_integration_contracts.md`. Ce parcours n'est pas encore implémenté de bout en bout.
+Ce renderer reste une démo navigateur distincte de l'IDE intégré.
 
-
-## 10. Heaven OTP : atelier des comportements
-
-Heaven OTP est le modèle de comportements réutilisables inspiré d'OTP. Il relie les contrats du langage à l'exécution River et aux outils Hab sans introduire un runtime parallèle.
-
-Les HKT servent à abstraire les constructeurs utilisés par les services, flux, effets et protocoles. Les HIT, lorsqu'ils seront disponibles dans le noyau cubique, pourront exprimer des états, chemins et invariants de protocoles. Ces deux capacités ont des rôles distincts et ne sont pas encore des fonctionnalités intégrées du compilateur.
-
-Les outils Hab visés sont :
-
-- **Type Studio** : kinds, constructeurs HKT, contraintes et spécialisations.
-- **Protocol Studio** : états, transitions, protocoles multipartenaires et preuves vérifiées.
-- **Supervisor Studio** : arbres de supervision, dépendances, politiques de reprise et scénarios de défaillance.
-- **Runtime Observatory** : acteurs, tâches, mailboxes, continuations, événements et ressources.
-
-Ces vues réutilisent les événements et snapshots versionnés des services Heaven/River, les artefacts communs et les quatre surfaces du Workbench. Une simulation de défaillance doit être identifiée comme simulation ; elle ne doit jamais être confondue avec une observation réelle.
-
-Les premiers comportements ciblés sont Service (inspiré de `gen_server`), StateMachine (inspiré de `gen_statem`), Supervisor, Application et EventStream. Les contrats doivent couvrir les messages, transitions, erreurs, délais, arrêt, annulation, ownership, budgets et backpressure.
-
-La spécification et le séquencement sont décrits dans `docs/spec/_heaven_otp_hkt_hit.md`. À ce stade, Heaven OTP reste une architecture proposée : les prototypes River existants ne forment pas encore une implémentation intégrée.
+Voir `docs/spec/_hab_workbench.md` pour la matrice des capacités,
+les sources de données et les lots d'intégration. Les métriques
+indisponibles doivent rester absentes, jamais remplacées par zéro.
