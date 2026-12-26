@@ -6454,6 +6454,12 @@ test "TLS operation capabilities gate connect read write and close on opaque TCP
     const payload = try store.lit(.{ .str = payload_sym });
 
     try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_connect"), &.{ wrong_connect, tcp_handle, host })));
+    const nul_host_sym = try store.interner.intern("example.org\x00.attacker.invalid");
+    const nul_host = try store.lit(.{ .str = nul_host_sym });
+    try std.testing.expectError(error.InvalidInput, engine.eval(try store.apply(
+        try store.sym("@tls_connect"),
+        &.{ try store.int(1), tcp_handle, nul_host },
+    )));
     try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_read"), &.{ wrong_read, tls_handle })));
     try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_write"), &.{ wrong_write, tls_handle, payload })));
     try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_close"), &.{ wrong_close, tls_handle })));
