@@ -366,12 +366,17 @@ le montre `examples/open_data/wikidata_live.hvn`.
 
     -- fetch : TLS + HTTP, requete inline (pas de helper dynamique)
     fetch ip _ = let cap = (cap_acquire "net:connect") in
+                 let tls_connect_cap = (cap_acquire "tls:connect:www.wikidata.org") in
+                 let tls_write_cap = (cap_acquire "tls:write") in
+                 let tls_read_cap = (cap_acquire "tls:read") in
+                 let tls_close_cap = (cap_acquire "tls:close") in
+                 let close_cap = (cap_acquire "net:close") in
                  let fd = (@net_connect cap ip 443) in
-                 let h = (@tls_connect fd "www.wikidata.org") in
-                 let _ = (@tls_write h (req unit)) in
-                 let resp = (@tls_read h) in
-                 let _ = (@tls_close h) in
-                 let _ = (@net_close unit fd) in resp
+                 let h = (@tls_connect tls_connect_cap fd "www.wikidata.org") in
+                 let _ = (@tls_write tls_write_cap h (req unit)) in
+                 let resp = (@tls_read tls_read_cap h) in
+                 let _ = (@tls_close tls_close_cap h) in
+                 let _ = (@net_close close_cap fd) in resp
 
     -- Test : "HTTP/1.1 200 OK" dans la reponse brute.
     test "wikidata_200":
