@@ -36,7 +36,7 @@ peut faire.
 ### Ce qui existe déjà
 
 - `cap_acquire` crée un handle Engine ; `checkCap` vérifie kind et ressource sur plusieurs magics.
-- Pattern capability dans les noms et applications couvertes ; `@net_socket` et `@egraph_snapshot` restent des chemins sans vérification.
+- Pattern capability dans les NOMS et dans les APPLICATIONS vérifiées ; couverture encore incomplète.
 - Acquisition self-service et scope `any` : pas une frontière de sécurité.
 
 ### Niveau A — raw_syscall avec capability
