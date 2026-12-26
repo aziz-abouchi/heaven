@@ -17,6 +17,13 @@
     constructor() {
       super();
       this.#root = this.attachShadow({ mode: "open" });
+      const declarations = this.constructor.properties || {};
+      for (const [property, declaration] of Object.entries(declarations)) {
+        const type = declaration.type || String;
+        this[property] = Object.prototype.hasOwnProperty.call(declaration, "default")
+          ? declaration.default
+          : type === Boolean ? false : null;
+      }
     }
 
     connectedCallback() {
@@ -130,6 +137,16 @@
       if (declaration.type !== undefined &&
           ![String, Number, Boolean].includes(declaration.type)) {
         throw new TypeError("[hab] unsupported property type: " + key);
+      }
+      const propertyType = declaration.type || String;
+      if (Object.prototype.hasOwnProperty.call(declaration, "default")) {
+        const value = declaration.default;
+        if (value !== null &&
+            ((propertyType === String && typeof value !== "string") ||
+             (propertyType === Number && !Number.isFinite(value)) ||
+             (propertyType === Boolean && typeof value !== "boolean"))) {
+          throw new TypeError("[hab] invalid default value type: " + key);
+        }
       }
       if (declaration.attribute !== undefined &&
           declaration.attribute !== false &&
