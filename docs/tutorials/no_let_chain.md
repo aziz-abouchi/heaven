@@ -38,8 +38,10 @@ Ecrire une fonction par etape, passer les valeurs en parametres.
     fn setup _ = (seq (print "listen") (accept (cap_acquire "net:8080") (@net_listen (cap_acquire "net:8080") 8080) 0))
     (setup 0)
 
-Attention : `cap_acquire` est appele 2 fois, chaque appel cree un
-capability. A tester si l'acquisition est idempotente.
+Chaque opération réseau utilise désormais sa capability dédiée :
+`net:listen`, `net:accept`, `net:read`, `net:write` et `net:close`.
+La primitive historique `@net_http_respond` est désactivée (`NotSupported`) :
+elle contournait ces contrôles.
 
 ## Pieges
 
