@@ -1,0 +1,82 @@
+-- Executable reference model for the De Bruijn operations used by
+-- src/kernel/peano.zig. This is a runtime-tested model, NOT a proof
+-- of the Zig kernel and NOT yet checked by a Heaven type kernel.
+
+data PeanoTerm
+    = PVar Int
+    | PApp PeanoTerm PeanoTerm
+    | PLam PeanoTerm PeanoTerm
+    | PPi PeanoTerm PeanoTerm
+    | PType Int
+    | PRef String
+    | PZero
+    | PSucc PeanoTerm
+    | PEq PeanoTerm PeanoTerm
+    | PRefl PeanoTerm
+
+-- Shift free De Bruijn indices at or above cutoff.
+shift (PVar index) cutoff delta =
+    if (index >= cutoff) (PVar (index + delta)) (PVar index)
+shift (PApp fn arg) cutoff delta =
+    PApp (shift fn cutoff delta) (shift arg cutoff delta)
+shift (PLam domain body) cutoff delta =
+    PLam (shift domain cutoff delta) (shift body (cutoff + 1) delta)
+shift (PPi domain body) cutoff delta =
+    PPi (shift domain cutoff delta) (shift body (cutoff + 1) delta)
+shift (PSucc value) cutoff delta = PSucc (shift value cutoff delta)
+shift (PEq lhs rhs) cutoff delta =
+    PEq (shift lhs cutoff delta) (shift rhs cutoff delta)
+shift (PRefl value) cutoff delta = PRefl (shift value cutoff delta)
+shift (PType _) cutoff delta = (PType 0)
+shift (PRef _) cutoff delta = (PRef "")
+shift PZero cutoff delta = PZero
+
+-- Substitute replacement for target and remove the discharged binder.
+subst (PVar index) target replacement =
+    if (index == target) replacement
+    (if (index > target) (PVar (index - 1)) (PVar index))
+subst (PApp fn arg) target replacement =
+    PApp (subst fn target replacement) (subst arg target replacement)
+subst (PLam domain body) target replacement =
+    PLam (subst domain target replacement)
+         (subst body (target + 1) (shift replacement 0 1))
+subst (PPi domain body) target replacement =
+    PPi (subst domain target replacement)
+        (subst body (target + 1) (shift replacement 0 1))
+subst (PSucc value) target replacement =
+    PSucc (subst value target replacement)
+subst (PEq lhs rhs) target replacement =
+    PEq (subst lhs target replacement) (subst rhs target replacement)
+subst (PRefl value) target replacement =
+    PRefl (subst value target replacement)
+subst (PType _) target replacement = (PType 0)
+subst (PRef _) target replacement = (PRef "")
+subst PZero target replacement = PZero
+
+test "shift increments a free variable at cutoff":
+    (shift (PVar 0) 0 1) == (PVar 1)
+
+test "shift leaves indices below cutoff unchanged":
+    (shift (PVar 0) 1 1) == (PVar 0)
+
+test "shift does not capture a bound variable":
+    (shift (PLam (PRef "Nat") (PVar 0)) 0 1)
+    == (PLam (PRef "Nat") (PVar 0))
+
+test "shift increments an outer variable under a binder":
+    (shift (PLam (PRef "Nat") (PVar 1)) 0 1)
+    == (PLam (PRef "Nat") (PVar 2))
+
+test "subst replaces the selected variable":
+    (subst (PVar 0) 0 (PRef "zero")) == (PRef "zero")
+
+test "subst removes the discharged binder from higher indices":
+    (subst (PVar 1) 0 (PRef "zero")) == (PVar 0)
+
+test "subst shifts replacement under a binder":
+    (subst (PLam (PRef "Nat") (PVar 1)) 0 (PVar 0))
+    == (PLam (PRef "Nat") (PVar 1))
+
+test "subst preserves a binder-local variable":
+    (subst (PLam (PRef "Nat") (PVar 0)) 0 (PRef "zero"))
+    == (PLam (PRef "Nat") (PVar 0))
