@@ -5919,11 +5919,12 @@ test "direct beta reduction snapshots lambda body across argument pool growth" {
     });
 
     const tuple_fn = try store.sym("tuple");
-    var tuple_args: [32]Id = undefined;
-    for (&tuple_args, 0..) |*arg, index| {
-        arg.* = try store.int(@intCast(index));
+    var tuple_expr = try store.int(0);
+    var index: usize = 0;
+    while (index < 16) : (index += 1) {
+        const sibling = try store.int(@intCast(index + 1));
+        tuple_expr = try store.apply(tuple_fn, &.{ tuple_expr, sibling });
     }
-    const tuple_expr = try store.apply(tuple_fn, &tuple_args);
     const call = try store.apply(lambda, &.{tuple_expr});
 
     // Make the next tuple evaluation reallocate Store.pool deterministically.
