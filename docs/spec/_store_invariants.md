@@ -170,7 +170,7 @@ avant de descendre dans le callee :
 | Chemin | Risque | Protection / preuve |
 |---|---|---|
 | `pattern.substitutePattern(.apply)` | La substitution du callee peut reconstruire une application et réallouer `pool.items` avant la copie des arguments du parent. | Snapshot de `span_a` avant la récursion sur `node.payload`; test imbriqué avec capacité réduite et croissance forcée. |
-| `Rewriter.substitute(.apply)` | Même séquence dans la bêta-substitution de l'E-graph. | Snapshot avant la récursion sur le callee; test imbriqué avec croissance forcée. |
+| `Rewriter.substitute(.apply)` | Même séquence dans la bêta-substitution de l'E-graph ; le span contient aussi le callee, que `Store.apply` préfixe déjà. | Snapshot avant la récursion sur le callee ; exclusion de `span_a[0]` avant de reconstruire les arguments ; test imbriqué avec croissance forcée et arité conservée. |
 
 Règle générale : dans une branche récursive, capturer/coller tous les spans
 nécessaires au nœud courant avant le premier appel récursif, y compris celui
