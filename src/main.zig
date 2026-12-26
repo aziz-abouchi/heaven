@@ -340,6 +340,9 @@ pub fn main() !void {
             \\  repl                                       Interactive REPL
             \\
             \\Backends:
+            \\  interop validate <contract.json>               Validate a neutral ABI contract
+            \\  interop emit-wit <contract.json> -o <out.wit> Emit WIT from the contract
+            \\  interop emit-c <contract.json> -o <out.h>     Emit a native C ABI header
             \\  compile <file.hvn>                        Generate C code (output.c)
             \\  compile-qbe  <src.hvn> -o <bin>  [--target <name>]  Native via QBE
             \\  compile-wasm <src.hvn> -o <out.wat>                 WebAssembly
@@ -372,6 +375,12 @@ pub fn main() !void {
             \\  amd64_sysv, amd64_apple, arm64, arm64_apple, rv64
             \\
         , .{});
+        return;
+    }
+
+    if (std.mem.eql(u8, args[1], "interop")) {
+        const interop_cmd = @import("commands/interop_cmd.zig");
+        try interop_cmd.run(allocator, args[2..]);
         return;
     }
 
