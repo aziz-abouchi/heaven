@@ -30,14 +30,16 @@ const window = {
     createElement(name) { const Ctor = registry.get(name); if (!Ctor) throw new Error("unknown"); return new Ctor(); }
   }
 };
-vm.runInNewContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), { window });
+const context = vm.createContext({ window });
+vm.runInContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), context);
+const RealmTypes = vm.runInContext("({ String, Number, Boolean })", context);
 const api = window.habComponents;
 class CounterElement extends api.HabElement {
   static get properties() {
     return {
-      value: { type: String, default: "0" },
-      amount: { type: Number, attribute: "data-amount", default: 4 },
-      active: { type: Boolean, attribute: "is-active", default: false },
+      value: { type: RealmTypes.String, default: "0" },
+      amount: { type: RealmTypes.Number, attribute: "data-amount", default: 4 },
+      active: { type: RealmTypes.Boolean, attribute: "is-active", default: false },
       ignored: { type: String, attribute: false }
     };
   }
