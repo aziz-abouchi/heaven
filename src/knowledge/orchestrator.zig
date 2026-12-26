@@ -52,7 +52,7 @@ pub const Invocation = struct {
 pub const AdapterFn = *const fn (
     context: *anyopaque,
     request: Request,
-    collector: *Collector,
+    collector: *const Collector,
 ) anyerror!void;
 
 /// The adapter may only add results through emit(); storage and trust checks
@@ -68,7 +68,7 @@ pub const Collector = struct {
         return if (self.results.items.len >= self.limit) 0 else self.limit - self.results.items.len;
     }
 
-    pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
+    pub fn emit(self: *const Collector, proposed: reasoning.Result) !void {
         if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
         if (proposed.evidence.trust == .kernel_checked or
             proposed.evidence.outcome == .locally_verified)
@@ -314,7 +314,7 @@ test "orchestrator routes by capability and preserves adapter provenance" {
     const TestAdapter = struct {
         calls: usize = 0,
 
-        fn run(context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+        fn run(context: *anyopaque, request: Request, collector: *const Collector) anyerror!void {
             const self: *@This() = @ptrCast(@alignCast(context));
             self.calls += 1;
             try collector.emit(.{
@@ -357,7 +357,7 @@ test "orchestrator routes by capability and preserves adapter provenance" {
 
 test "orchestrator isolates adapters that attempt to self-certify" {
     const ForgingAdapter = struct {
-        fn run(_: *anyopaque, _: Request, collector: *Collector) anyerror!void {
+        fn run(_: *anyopaque, _: Request, collector: *const Collector) anyerror!void {
             try collector.emit(.{
                 .evidence = .{
                     .engine = .ontology,
@@ -402,7 +402,7 @@ test "registry rejects oversized names and duplicate capabilities" {
         .capabilities = &.{.language_model},
         .context = @ptrCast(&context),
         .execute = struct {
-            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+            fn run(_: *anyopaque, _: Request, _: *const Collector) anyerror!void {}
         }.run,
     }));
     try std.testing.expectError(error.DuplicateCapability, registry.register(.{
@@ -411,7 +411,7 @@ test "registry rejects oversized names and duplicate capabilities" {
         .capabilities = &.{ .ontology, .ontology },
         .context = @ptrCast(&context),
         .execute = struct {
-            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+            fn run(_: *anyopaque, _: Request, _: *const Collector) anyerror!void {}
         }.run,
     }));
 }
@@ -426,7 +426,7 @@ test "orchestrator enforces query and adapter limits" {
 }
 test "registry owns adapter metadata and reports outlive the registry" {
     const TestAdapter = struct {
-        fn run(_: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+        fn run(_: *anyopaque, request: Request, collector: *const Collector) anyerror!void {
             try collector.emit(.{
                 .evidence = .{ .engine = .llm, .outcome = .candidate, .trust = .untrusted },
                 .subject = request.query,
@@ -498,7 +498,7 @@ pub fn registerRdfs(registry: *Registry, context: *RdfsContext) !void {
     }, .inferred);
 }
 
-fn runRdfs(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+fn runRdfs(raw_context: *anyopaque, request: Request, collector: *const Collector) anyerror!void {
     _ = request;
     const context: *RdfsContext = @ptrCast(@alignCast(raw_context));
     const reasoner = rdfs.Reasoner.init(context.allocator);
@@ -588,7 +588,7 @@ test "orchestrator invokes the native RDFS reasoner and retains premise evidence
 
 test "orchestrator rolls back partial output from a failed adapter" {
     const PartialAdapter = struct {
-        fn run(_: *anyopaque, _: Request, collector: *Collector) anyerror!void {
+        fn run(_: *anyopaque, _: Request, collector: *const Collector) anyerror!void {
             try collector.emit(.{
                 .evidence = .{ .engine = .llm, .outcome = .candidate, .trust = .untrusted },
                 .subject = "partial",
@@ -636,7 +636,7 @@ pub fn registerProlog(registry: *Registry, context: *PrologContext) !void {
     });
 }
 
-fn runProlog(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+fn runProlog(raw_context: *anyopaque, request: Request, collector: *const Collector) anyerror!void {
     const context: *PrologContext = @ptrCast(@alignCast(raw_context));
     const goal = context.engine.parseAtom(request.query) orelse return error.InvalidPrologQuery;
     var solutions = try context.engine.solveCheckedBounded(goal, context.allocator, MAX_PROLOG_CLAUSE_INSPECTIONS);
@@ -734,7 +734,7 @@ pub fn registerKanren(registry: *Registry, context: *KanrenContext) !void {
     });
 }
 
-fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+fn runKanren(raw_context: *anyopaque, request: Request, collector: *const Collector) anyerror!void {
     const context: *KanrenContext = @ptrCast(@alignCast(raw_context));
     var stream = try context.engine.queryPatternBounded(context.pattern, collector.remaining(), MAX_KANREN_FACT_INSPECTIONS);
     defer stream.deinit();
@@ -816,7 +816,7 @@ test "registry owns bounded adapter metadata" {
         .capabilities = capabilities,
         .context = @ptrCast(&dummy),
         .execute = struct {
-            fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
+            fn run(_: *anyopaque, _: Request, _: *const Collector) anyerror!void {}
         }.run,
     });
     allocator.free(name);
