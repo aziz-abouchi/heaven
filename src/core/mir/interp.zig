@@ -210,8 +210,9 @@ pub const Machine = struct {
     }
 
     fn globalGet(self: *const Machine, sym: u32) ?i64 {
+        if (self.globals.get(sym)) |value| return value;
         if (self.runtime_state) |state| return state.globals.get(sym);
-        return self.globals.get(sym);
+        return null;
     }
 
     fn globalPut(self: *Machine, sym: u32, value: i64) !void {
@@ -266,7 +267,9 @@ pub const Machine = struct {
             else => return error.UnsupportedGlobalValue,
         };
 
-        try self.globalPut(sym, value);
+        // Cache des valeurs Env dans la Machine seulement : une mutation Env
+        // entre deux commandes doit rester visible. Les .store MIR, eux, persistent.
+        try self.globals.put(sym, value);
         return value;
     }
 
