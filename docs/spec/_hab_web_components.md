@@ -1,0 +1,47 @@
+# Hab Web Components — contrat du framework navigateur
+
+**Statut :** décision d'architecture et premier adaptateur expérimental. Ce document ne signifie pas que les applications Hab existantes ont déjà été migrées.
+
+## Décision
+
+Hab adopte les standards Web Components comme frontière native de composants dans le navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Le modèle applicatif, les types, les transitions, les effets et la logique métier restent exprimés en Heaven.
+
+Les Web Components ne remplacent donc ni `hab/component.hvn` ni le modèle MVU. Ils sont la représentation navigateur d'un composant Hab, pas la définition de sa sémantique.
+
+## Répartition des responsabilités
+
+| Couche | Responsabilité |
+|---|---|
+| Heaven / Hab | Model, Update, View, messages, effets, types et composition |
+| Hab renderer | Validation de l'arbre, création DOM, propriétés, attributs et événements |
+| Web Components adapter | Cycle de vie, Custom Elements, Shadow DOM, slots et événements DOM |
+| Navigateur | DOM, CSS, Fetch, Streams, stockage et APIs natives |
+
+Le runtime initial se trouve dans `hab/runtime/web_components.js`. Il expose `window.habComponents` : `HabElement`, `define`, `create`, `get` et `names`. Les sous-classes retournent un `Node` depuis `render()` ; elles ne retournent jamais de chaîne HTML.
+
+## Contrats
+
+1. **Custom Elements** : noms minuscules avec tiret, enregistrement unique, classes dérivées de `HabElement`.
+2. **Shadow DOM** : mode fermé ou ouvert sera une décision par composant ; le premier adaptateur utilise `open` pour faciliter l'inspection Hab. L'isolation n'est pas une frontière de sécurité.
+3. **Composition** : les enfants sont des nœuds DOM ; les slots natifs assurent la projection de contenu.
+4. **Réactivité** : `requestUpdate()` regroupe les invalidations dans une microtask. Le modèle Heaven reste la source de vérité ; l'adaptateur ne crée pas une seconde source d'état.
+5. **Propriétés et attributs** : les propriétés portent les valeurs structurées. Les attributs observés sont des entrées sérialisables et doivent être validés/convertis par le composant.
+6. **Événements** : `emit(type, detail)` produit des Custom Events bubbling et composed. Les noms et payloads sont des contrats versionnés ; les événements ne confèrent aucune capability.
+7. **Cycle de vie** : les abonnements, observers, timers et flux doivent être libérés dans `onDisconnect()`. Une reconnexion doit pouvoir réinstaller proprement les ressources.
+8. **Sécurité DOM** : pas de `innerHTML`, `outerHTML` ou `srcdoc` comme API de composition. Texte par `createTextNode` / `textContent` ; attributs selon allowlists et politiques URL/style dédiées.
+9. **SSR et hydratation** : non fournis par cette première tranche. Ils devront réutiliser les mêmes contrats de propriétés et de rendu.
+10. **Interopérabilité** : un Custom Element tiers peut être intégré par wrapper, sans exposer de capability serveur et sans prétendre qu'il est typé Heaven.
+
+## Pourquoi pas un Virtual DOM imposé ?
+
+Le navigateur fournit déjà un modèle d'éléments, de sous-arbres et de cycle de vie. Hab commence donc avec des mises à jour DOM ciblées et une invalidation groupée. Un diff d'arbre, un renderer incrémental ou un scheduler de rendu ne seront ajoutés que si les mesures démontrent un bénéfice sur des écrans représentatifs.
+
+## Trajectoire
+
+- **H1a, adaptateur natif** : base `HabElement`, registre, propriétés, événements et cycle de vie. Premier test Node avec DOM simulé.
+- **H1b, renderer Heaven** : convertir récursivement l'arbre Hab en DOM, sans HTML brut ; validation des tags, attributs, URLs, styles et événements.
+- **H1c, composants standards** : `hab-button`, `hab-panel`, `hab-tabs`, `hab-tree`, `hab-code-editor` et composants de métriques.
+- **H2, intégration Workbench** : remplacer progressivement les iframes et scripts spécifiques par des composants composables.
+- **H3, SSR/hydratation et accessibilité** : rendu serveur, reprise côté navigateur, clavier, focus, ARIA et tests multi-navigateurs.
+
+Chaque étape doit être mesurée, testée et documentée. Le runtime WASM actuel reste un moteur d'exécution de logique Heaven ; il ne devient pas un runtime DOM implicite.
