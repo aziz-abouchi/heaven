@@ -70,3 +70,37 @@ WASM — pas avant.
 
 - Inspiration initiale (astra-core, 2026-02) : Pony + Goblins.
 - Révision (heaven, 2026-09) : Pony supprimé, Goblins gardé.
+
+
+## État réel du prototype runtime — 2026-12-26
+
+Le dépôt possède maintenant un registre dynamique V0 de capabilities dans
+le moteur Zig. Il ne faut pas le confondre avec le modèle statique QTT
+décrit plus haut.
+
+- Kinds disponibles : TCP socket/connect/listen/accept/read/write/close,
+  UDP socket/sendto/recvfrom, fs_read, egraph_snapshot et any.
+- `cap_acquire` crée ou réutilise un handle runtime. L'acquisition reste
+  self-service : elle ne constitue donc pas une frontière de confiance
+  contre du code Heaven arbitraire.
+- Les scopes de ressource sont exacts par défaut. Un suffixe `*` demande
+  explicitement une correspondance par préfixe. Pour les adresses réseau,
+  un scope IP peut aussi couvrir le suffixe `:port`.
+- `@fs_read` vérifie maintenant le handle, le kind et le scope ; les
+  segments `..` et les octets NUL sont refusés. La résolution des symlinks,
+  la canonicalisation réelle et la protection contre les courses TOCTOU
+  ne sont pas encore garanties.
+- `@net_socket`, `@net_connect` et `@net_listen` vérifient leur
+  capability. UDP vérifie les kinds socket/send/receive et `@net_sendto`
+  contrôle aussi la destination IP:port.
+- Le binding des capabilities aux handles TCP pour accept/read/write/close
+  et l'héritage des droits à travers TLS restent incomplets. UDP receive
+  ne limite pas encore la source distante.
+- `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
+  tant qu'aucun snapshot réel n'est raccordé au moteur.
+
+Ce V0 est un contrôle dynamique partiel, pas une sandbox complète.
+L'objectif architectural reste une capability typée, linéaire et
+transférable via QTT, avec des grants hôte explicites et une vérification
+statique des effets. Le passage de V0 à ce modèle doit préserver une
+frontière de confiance claire.

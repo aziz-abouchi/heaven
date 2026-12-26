@@ -6,5 +6,5 @@ net_accept cap fd       = @net_accept cap fd
 net_read   cap fd       = @net_read cap fd
 net_write  cap fd str   = @net_write cap fd str
 net_close  cap fd       = @net_close cap fd
-net_socket cap          = @net_socket
+net_socket cap          = @net_socket cap
 net_connect cap ip port = @net_connect cap ip port

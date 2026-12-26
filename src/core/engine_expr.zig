@@ -381,6 +381,8 @@ fn parseCapKind(s: []const u8) ?CapKind {
         .{"net:sendto", CapKind.net_sendto},
         .{"net:recvfrom", CapKind.net_recvfrom},
         .{"net:socket_udp", CapKind.net_socket_udp},
+        .{"net:socket", CapKind.net_socket_tcp},
+        .{"net:socket_tcp", CapKind.net_socket_tcp},
         .{"net:connect", CapKind.net_connect},
         .{"net:listen", CapKind.net_listen},
         .{"net:accept", CapKind.net_accept},
@@ -395,15 +397,49 @@ fn parseCapKind(s: []const u8) ?CapKind {
     return null;
 }
 
-/// Verifie que la cap active (engine.active_cap) couvre (kind, resource).
+/// Une ressource vide est globale. Un suffixe '*' exprime un préfixe
+/// explicite (ex. src/public/*). Sans '*', le préfixe historique reste admis
+/// pour les scopes réseau du type adresse IP couvrant adresse:port.
+fn capabilityResourceMatches(granted: []const u8, requested: []const u8) bool {
+    if (granted.len == 0) return true;
+    if (granted[granted.len - 1] == '*') {
+        return std.mem.startsWith(u8, requested, granted[0 .. granted.len - 1]);
+    }
+    if (std.mem.eql(u8, granted, requested)) return true;
+    // Legacy network scopes may authorize an address followed by :port.
+    // Do not treat arbitrary path/string prefixes as grants.
+    return requested.len > granted.len and
+        std.mem.startsWith(u8, requested, granted) and
+        requested[granted.len] == ':';
+}
+
+fn containsParentPathSegment(path: []const u8) bool {
+    var parts = std.mem.tokenizeAny(u8, path, "/\\");
+    while (parts.next()) |part| {
+        if (std.mem.eql(u8, part, "..")) return true;
+    }
+    return false;
+}
+
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
     if (cap.kind != .any and cap.kind != kind) return error.CapabilityDenied;
-    if (cap.resource.len > 0 and !std.mem.eql(u8, cap.resource, resource)) {
-        // Prefixe pour "8.8.8.8" couvre aussi "8.8.8.8:53"
-        if (!std.mem.startsWith(u8, resource, cap.resource)) return error.CapabilityDenied;
-    }
+    if (!capabilityResourceMatches(cap.resource, resource)) return error.CapabilityDenied;
+}
+
+test "capability resource scopes support explicit prefix wildcard" {
+    try std.testing.expect(capabilityResourceMatches("", "anything"));
+    try std.testing.expect(capabilityResourceMatches("src/public/*", "src/public/index.html"));
+    try std.testing.expect(!capabilityResourceMatches("src/public/*", "src/private/index.html"));
+    try std.testing.expect(!capabilityResourceMatches("src/public", "src/publicity/index.html"));
+    try std.testing.expect(capabilityResourceMatches("8.8.8.8", "8.8.8.8:53"));
+    try std.testing.expect(!capabilityResourceMatches("8.8.8.8", "1.1.1.1:53"));
+    try std.testing.expect(containsParentPathSegment("src/vessel/public/../private/secret"));
+    try std.testing.expect(containsParentPathSegment("src\\vessel\\public\\..\\private"));
+    try std.testing.expect(!containsParentPathSegment("src/vessel/public/index.html"));
+    try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
+    try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══
@@ -3405,21 +3441,30 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
-        // @egraph_snapshot cap -> String (JSON)
+        // No real E-Graph snapshot is wired into Engine yet. Validate the
+        // capability, then fail closed instead of returning fabricated data.
         if (args_snap.len != 1) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
-        
-        // TODO: Connecter au vrai engine.egraph quand le champ sera ajouté à Engine
-        const json = "{\"classes\":[{\"id\":0,\"nodes\":[1]}],\"nodes\":[{\"id\":1,\"tag\":\"sym\",\"name\":\"heaven_in_heaven\"}],\"merges\":[]}";
-        const sym = try store.interner.intern(json);
-        return try store.lit(.{ .str = sym });
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32))
+            return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .egraph_snapshot, "");
+        return error.NotSupported;
     }
 
 
     // HEAVEN:MAGIC_NET_CONNECT — client TCP
     if (std.mem.eql(u8, op, "@net_socket")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
-        if (args_snap.len != 0) return error.ArityMismatch;
+        if (args_snap.len != 1) return error.ArityMismatch;
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_socket_tcp, "");
         const fd = platform.net.socketTcp();
         return try store.lit(.{ .int = fd });
     }
@@ -3432,8 +3477,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_socket_udp, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_socket_udp, "");
         const fd = platform.net.socketUdp();
         return try store.lit(.{ .int = fd });
     }
@@ -3444,8 +3490,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_sendto, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const ip_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[3], depth + 1);
@@ -3456,14 +3502,19 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const data_node = store.get(data_val);
         if (fd_node.tag != .lit or ip_node.tag != .lit or port_node.tag != .lit or data_node.tag != .lit)
             return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
         const ip_lit = store.lits.items[ip_node.aux];
         const port_lit = store.lits.items[port_node.aux];
         const data_lit = store.lits.items[data_node.aux];
-        if (ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
+        if (fd_lit != .int or ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
+        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
         const data_str = store.interner.resolve(@intCast(data_lit.str));
         const port: u16 = @intCast(port_lit.int);
+        const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
+        defer engine.allocator.free(resource);
+        try checkCap(engine, @intCast(cap_lit.int), .net_sendto, resource);
         const n = platform.net.sendtoUdp(fd, ip_str, port, data_str);
         return try store.lit(.{ .int = n });
     }
@@ -3474,12 +3525,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_recvfrom, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_recvfrom, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int) return error.TypeError;
+        const fd: i64 = fd_lit.int;
 
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
@@ -3514,7 +3568,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_connect")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // cap
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         const ip_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const ip_node = store.get(ip_val);
@@ -3524,7 +3582,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const port_lit = store.lits.items[port_node.aux];
         if (ip_lit != .str or port_lit != .int) return error.TypeError;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
+        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
+        const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
+        defer engine.allocator.free(resource);
+        try checkCap(engine, @intCast(cap_lit.int), .net_connect, resource);
         const fd = platform.net.connectTcp(ip_str, port) catch return try store.lit(.{ .int = -1 });
         return try store.lit(.{ .int = fd });
     }
@@ -3532,14 +3594,23 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_listen")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         const port_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const port_node = store.get(port_val);
         if (port_node.tag != .lit) return error.TypeError;
         const port_lit = store.lits.items[port_node.aux];
         debugPrint("[@net_listen] port_lit={any} aux={d}\n", .{ port_lit, port_node.aux });
         if (port_lit != .int) return error.TypeError;
+        // Port 0 is valid for listen: the OS chooses an ephemeral port.
+        if (port_lit.int < 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
+        const resource = try std.fmt.allocPrint(engine.allocator, "{d}", .{port});
+        defer engine.allocator.free(resource);
+        try checkCap(engine, @intCast(cap_lit.int), .net_listen, resource);
         if (platform.getenv("HEAVEN_DEBUG_NET") != null) {
             debugPrint("[@net_listen] port={d}\n", .{port});
         }
@@ -3767,16 +3838,25 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
 
     if (std.mem.eql(u8, op, "@fs_read")) {
-        // @fs_read cap path -> String (Lecture réelle de fichier !)
+        // @fs_read cap path -> String
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1); // consomme la cap
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32))
+            return error.TypeError;
+
         const path_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const path_node = store.get(path_val);
         if (path_node.tag != .lit) return error.TypeError;
         const lit_val = store.lits.items[path_node.aux];
         if (lit_val != .str) return error.TypeError;
-        
+
         const path_str = store.interner.resolve(lit_val.str);
+        if (std.mem.indexOfScalar(u8, path_str, 0) != null or containsParentPathSegment(path_str))
+            return error.CapabilityDenied;
+        try checkCap(engine, @intCast(cap_lit.int), .fs_read, path_str);
         const content = platform.readFileAllocCwd(engine.allocator, path_str, 1024 * 1024) catch {
             const err_str = "ERROR: File not found or unreadable";
             const err_sym = try store.interner.intern(err_str);

@@ -7,6 +7,7 @@
 import "stdlib/string.hvn"
 import "stdlib/fs.hvn"
 import "stdlib/net/http.hvn" as H
+import "stdlib/net/tcp.hvn" as TCP
 
 do_path_to_file p =
   if p == "/" then "index.html"
@@ -26,32 +27,39 @@ do_build ct body =
         (string_concat (int_to_string (string_length body))
           (string_concat "\r\n\r\n" body)))))
 
-do_send3 client file body _ =
+do_send3 write_cap close_cap client file body _ =
   let resp = (do_build (do_mime file) body) in
-  seq (@net_write unit client resp) (@net_close unit client)
+  seq (TCP.net_write write_cap client resp) (TCP.net_close close_cap client)
 
-do_send2 client file _ =
+do_send2 write_cap close_cap client file _ =
   let body = (fs_read_public file) in
-  (do_send3 client file body 0)
+  (do_send3 write_cap close_cap client file body 0)
 
-do_send client p _ =
+do_send write_cap close_cap client p _ =
   let file = (do_path_to_file p) in
-  (do_send2 client file 0)
+  (do_send2 write_cap close_cap client file 0)
 
-do_respond client raw _ =
+do_respond write_cap close_cap client raw _ =
   let req = (H.parse_request raw) in
   let p = (H.req_path req) in
-  (do_send client p 0)
+  (do_send write_cap close_cap client p 0)
 
-do_one listen_fd _ =
-  let client = (@net_accept unit listen_fd) in
-  let raw = (@net_read unit client) in
-  (do_respond client raw 0)
+do_one accept_cap read_cap write_cap close_cap listen_fd _ =
+  let client = (TCP.net_accept accept_cap listen_fd) in
+  let raw = (TCP.net_read read_cap client) in
+  (do_respond write_cap close_cap client raw 0)
 
-serve listen_fd = (seq (do_one listen_fd 0) (serve listen_fd))
+serve accept_cap read_cap write_cap close_cap listen_fd =
+  seq (do_one accept_cap read_cap write_cap close_cap listen_fd 0)
+    (serve accept_cap read_cap write_cap close_cap listen_fd)
 
 serve_listen port =
+  let listen_cap = (cap_acquire ("net:listen:" + (int_to_string port))) in
+  let accept_cap = (cap_acquire "net:accept") in
+  let read_cap = (cap_acquire "net:read") in
+  let write_cap = (cap_acquire "net:write") in
+  let close_cap = (cap_acquire "net:close") in
   seq (print (string_concat "heaven http: http://127.0.0.1:" (int_to_string port)))
-    (serve (@net_listen unit port))
+    (serve accept_cap read_cap write_cap close_cap (TCP.net_listen listen_cap port))
 
 (serve_listen 8080)

@@ -38,7 +38,7 @@ extract_path body = extract_at body (path_pat 0)
 run_echo body = extract_text body
 run_time_sec _ = int_to_string (T.now_sec 0)
 run_time_ms _ = int_to_string (T.now_ms 0)
-run_fs_read body = @fs_read "fs:read" (extract_path body)
+run_fs_read body = @fs_read (cap_acquire "fs:read") (extract_path body)
 run_count body = int_to_string (string_length (extract_text body))
 
 -- Wrappers locaux (evite le bug qualifie-direct dans if)
