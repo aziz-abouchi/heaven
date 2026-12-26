@@ -14,7 +14,7 @@
 
 | # | Affirmation (livre/spec) | Réalité (code/tests) | Statut |
 |---|---|---|---|
-| 1 | HoTT cubique natif (Path, HIT, univalence) | Kernel gère `refl`/`eq` Peano seulement (`kernel.zig`, ~780 l.) | ❌ Spec |
+| 1 | HoTT cubique natif (Path, HIT, univalence) | Le noyau Peano reste un fragment : `src/kernel/peano.zig` compte 2 419 lignes au relevé du 2026-12-25 (tests et constructeurs inclus), sans constituer un CIC/HoTT cubique complet. | ❌ Spec |
 | 2 | TCB CIC complet (quotients, proof irrelevance, Prop imprédicatif) | Prop imprédicatif : 0 %. Proof irrelevance : 0 %. Quotients : prototype isolé | ❌ Partiel |
 | 3 | QTT zero-GC (Perceus) | Surface de multiplicité locale (`linear`, `erased`, `many`) partiellement vérifiée ; `many` reste non contraint. Pas de QTT complet, pas de propagation générale des multiplicités au typechecker/Core, ni de Perceus/FBIP intégré aux backends. | ⚠️ Fragment expérimental |
 | 4 | Holes + refine interactif (`:hole`, `:refine`) | `@hole` sentinelle `-1`, `refine_tdd` = identité déguisée. Vrai AST refine : 5 % | ⚠️ Prototype |
@@ -921,3 +921,26 @@ Cette validation porte sur le corpus différentiel courant. Elle ne prouve
 pas la couverture de toutes les formes de motifs du langage, ni
 l'équivalence générale des moteurs. La profondeur supérieure à 8 niveaux
 de constructeurs reste hors du sous-ensemble accepté.
+
+## Audit de confiance du noyau (mise à jour 2026-12-25)
+
+- Le relevé d'environ 780 lignes attribué au noyau était faux : le fichier
+  `src/kernel/peano.zig` compte 2 324 lignes, tests et constructeurs compris.
+  Le nombre de lignes ne mesure pas à lui seul la taille du TCB logique.
+- Les tests directs de `peano.zig` et `kernel_bridge.zig` sont câblés dans
+  `zig build test` sur cette branche. Ils ne seront considérés comme actifs
+  sur `main` qu'après CI verte et fusion.
+- Les réductions non définitionnelles `add(n, 0) -> n` et
+  `mul(n, 0) -> 0` sont absentes. Les candidats `mkAddZeroRightProof` et
+  `mkMulZeroRightProof` utilisent `nat_ind` et les règles de congruence ;
+  leurs tests doivent réussir sur la tête exacte de la PR.
+- Les identités de symboles utilisent des IDs internés par égalité exacte,
+  les noms sont bornés et les doublons rejetés. La signature et les règles
+  de réduction résident derrière le type Zig opaque `TermPool`, dont seul `init` peut allouer un handle valide.
+- Le pont Core n'invente pas d'axiomes pour les symboles libres. `verify`
+  valide le graphe, les références, les types de la signature et les règles
+  de réduction avant le contrôle de type.
+- Les primitives brutes `eval`, `infer`, `get` et conversion sont privées ;
+  la façade publique n'expose que les constructeurs et l'entrée contrôlée
+  `verify`. Ce n'est pas une vérification formelle de l'implémentation Zig.
+

@@ -3,7 +3,10 @@
 Heaven est a evaluation paresseuse.
 
 ## Regle d'Or
-Utilisez des expressions sequentielles :
+Les handles `cap_acquire` sont typés et vérifiés par les magics couvertes,
+mais l'acquisition reste self-service ; le scope `any` existe et toutes
+les magics ne vérifient pas encore leur handle. Ce mécanisme n'est pas une
+frontière de sécurité. Utilisez des expressions sequentielles :
 
 ```heaven
 let cap=(cap_acquire "net:listen:8080") in

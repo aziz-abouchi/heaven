@@ -99,7 +99,7 @@ pub const SwarmRuntime = struct {
                     const ls = ls_owned orelse lhs;
                     const rs = rs_owned orelse rhs;
                     if (std.mem.eql(u8, ls, rs)) {
-                        break :blk self.allocator.dupe(u8, "\xe2\x9c\x93 proved by simplification") catch null;
+                        break :blk self.allocator.dupe(u8, "\xe2\x9c\x93 equality established by simplification (not kernel-certified)") catch null;
                     }
                     // Try commutativity: a+b vs b+a
                     const op_a = std.mem.indexOfAny(u8, lhs, "+-");
@@ -111,7 +111,7 @@ pub const SwarmRuntime = struct {
                         const b_r = std.mem.trim(u8, rhs[op_b.? + 1 ..], " ");
                         if (lhs[op_a.?] == rhs[op_b.?]) {
                             if (std.mem.eql(u8, a_l, b_r) and std.mem.eql(u8, a_r, b_l)) {
-                                break :blk self.allocator.dupe(u8, "\xe2\x9c\x93 proved by commutativity") catch null;
+                                break :blk self.allocator.dupe(u8, "\xe2\x9c\x93 equality established by commutativity (not kernel-certified)") catch null;
                             }
                         }
                     }

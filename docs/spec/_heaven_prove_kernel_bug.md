@@ -74,3 +74,29 @@ positifs.
 
 Priorité : basse-moyenne (le kernel est utilisé pour les théorèmes
 formels, pas pour les assertions MCP routinières). Session dédiée.
+
+
+## Rectification de contrat — 2026-12-24
+
+Ce document conserve l'historique des incidents de novembre ; ses sections
+« contournement actuel » et « réactiver le kernel » ne décrivent plus le code
+de cette branche.
+
+Le contrat MCP corrigé est désormais :
+
+- `proved` vaut true uniquement si le résultat porte le statut `[PROVED]`
+  issu de `kernel_certified` ;
+- `accepted` indique qu'une tactique ou une comparaison sémantique a réussi,
+  sans prétendre qu'il s'agit d'une preuve noyau ;
+- `certified` suit le statut noyau et reste false pour les chemins actuels ;
+- `certificate` vaut null tant qu'aucun objet de certificat vérifiable n'est
+  effectivement exporté ;
+- `message` contient le résultat textuel échappé en JSON.
+
+Ainsi, un théorème accepté par simplification donne `accepted:true`,
+`proved:false`, `certified:false`, avec le statut `[EQ]`. Une comparaison
+`a == b` est également une acceptation sémantique, jamais une preuve noyau.
+
+Le chemin `verifyByInduction` reste désactivé fail-closed. Aucun chemin source
+`.hvn` ne produit actuellement `kernel_certified`. Le test
+`tests/proofs/mcp_soundness.sh` vérifie maintenant cette séparation.

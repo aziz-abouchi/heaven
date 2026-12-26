@@ -25,7 +25,7 @@ Invariant : seul kernel_certified autorise [PROVED] public.
 | session.zig:89 | load theoreme (pattern verified:true) | legacy_unclassified ou proposed |
 | wasm_entry.zig:500 | ctor theoreme non prouve | proposed |
 | wasm_entry.zig:544 | ctor axiome | axiom |
-| wasm_entry.zig:628 | induction finie 0..11 + swap syntaxique (D1) | solved propose |
+| wasm_entry.zig:628 | échantillonnage fini 0..10 + swap syntaxique (D1) | diagnostic borné, jamais preuve |
 | heaven_expr.zig:3010 | tactiques resolues (TODO noyau) | solved |
 | heaven_expr.zig:3091 | ProofSession.finish | solved |
 | proof_core.zig:164 | verifyByEval: booleans egaux | canonically_equivalent |
@@ -63,13 +63,13 @@ sont locaux. Le mapping peut recuperer l info perdue par le bool :
 
 ## Decisions Phase A
 
-D1 (wasm_entry.zig:628) : induction finie 0..11 = test, pas preuve.
-Statut propose : solved. Alternative canonically_equivalent rejetee (boucle
-0..11 est approximation, pas equivalence prouvee).
+D1 (wasm_entry.zig:628) : 11 valeurs échantillonnées (0..10) = test borné,
+pas preuve mathématique. Statut retenu : diagnostic/partial, jamais
+kernel_certified ; l'étiquette historique « solved » est abandonnée.
 
-D2 (wasm_entry.zig:602) : swap syntaxique a-b vs b-a -> commutativite.
-Pas une convergence canonique, une regle ad-hoc non documentee.
-Statut propose : solved, commentaire ad-hoc a revoir.
+D2 (ancien chemin wasm_entry.zig:602) : l'heuristique de permutation textuelle
+a-b / b-a a été retirée. Elle acceptait à tort la soustraction comme
+commutative ; aucune preuve de commutativité n'est produite.
 
 ## Phase A terminee quand
 
@@ -108,26 +108,18 @@ button that actually calls heavenTheorems.
 
 ### D.3 -- site/repl proof display NOT a status reader
 
-repl-frame.html:157 shows `data.result` from a prove action
-(`✓ [name] proved (method)`). This is proofResult output, not the
-theorem's persistent status. Phase D does not need to touch it:
-verifyBy* already returns the method name, and the format is honest
-(it names what ran, not what is certified). No change.
+repl-frame.html:157 shows `data.result` from a prove action. The result
+now carries the explicit status label: `[EQ] canonical equivalence via
+<method> (not kernel-certified)`, `[SOLVED]` for calculation, or `[PROVED]`
+only for a kernel-certified theorem. It is display output, not a status
+reader. The persistent theorem status remains authoritative.
 
 ### D -- remaining work before Phase E
 
-Only formatAll (shell) is bridged. Session.save/load still uses
-verified:bool AND status (B3 dual-field). Phase E (retrait verified)
-will need:
-
-1. session.zig: drop `verified` from save JSON, keep only status
-2. session.zig load: migrate old JSON (verified:true -> legacy_unclassified)
-3. 5 tests in session.zig that read thm.verified -> switch to status checks
-4. proof_core.zig:269 `if (thm.verified) thm.status = ...` -> status only
-5. Independent test: old .heaven_session.json with verified:true only,
-   load, verify status == legacy_unclassified and verified is gone
-
-Estimated: 1.5-2h with migration tests. Session dedicated.
+This historical checklist was superseded by the Phase E implementation below.
+The session still emits `verified` only as a compatibility projection; it is
+not authoritative and positive statuses loaded without a proof certificate
+are downgraded to `legacy_unclassified`.
 
 ## Phase E status (2026-11-17) -- DONE (5f05a37)
 
@@ -136,10 +128,11 @@ Removed `verified: bool` from all core and runtime structs (`Theorem` in
 `status: Status` is now the single source of truth across the entire codebase
 (`0` remaining `.verified` / `verified:` references in `src/`).
 
-- Added `proof_status.isProved(status)` helper and unit tests.
-- `session.zig`: derives `"verified"` on JSON save via `isProved(thm.status)` for
-  backward compatibility and migrates legacy `"verified": true` to
-  `legacy_unclassified` on load.
+- `isCertified` and `isProved` are strict: only `kernel_certified` returns true.
+- `session.zig` retains `verified` as a compatibility projection, now true only
+  for `kernel_certified`; legacy `verified:true` without a status migrates to
+  `legacy_unclassified`. Any positive status loaded from a session is also
+  downgraded to `legacy_unclassified`, because no proof certificate is stored.
 - `wasm_entry.zig`: `heavenTheorems` updated to use `displayLabel(e.status)`.
 - Verified: `zig build test`, `doctest.py --check` (151/151), `false_theorems.sh`,
   and `mcp_soundness.sh` all green.

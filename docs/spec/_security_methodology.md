@@ -35,8 +35,9 @@ peut faire.
 
 ### Ce qui existe déjà
 
-- `cap_acquire`, `@fs_read "fs:read"`, `@net_*` dans `evalMagic`
-- Pattern capability dans les NOMS, pas dans l'APPLICATION
+- `cap_acquire` crée un handle Engine ; `checkCap` vérifie kind et ressource sur plusieurs magics.
+- Pattern capability dans les noms et applications couvertes ; `@net_socket` et `@egraph_snapshot` restent des chemins sans vérification.
+- Acquisition self-service et scope `any` : pas une frontière de sécurité.
 
 ### Niveau A — raw_syscall avec capability
 

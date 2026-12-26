@@ -574,6 +574,8 @@ export fn heavenProof(len: u32) u32 {
         }
     }
     if (thm_idx) |idx| {
+        // A failed new attempt must not retain an earlier positive status.
+        proof_list[idx].status = .proposed;
         const stmt = proof_list[idx].stmt[0..proof_list[idx].stmt_len];
         const eq = std.mem.indexOf(u8, stmt, " = ") orelse {
             setOutput("no = in theorem");
@@ -581,58 +583,66 @@ export fn heavenProof(len: u32) u32 {
         };
         const lhs_s = stmt[0..eq];
         const rhs_s = stmt[eq + 3 ..];
-        var proved = false;
+        var checks_passed = false;
         if (std.mem.eql(u8, method, "eval")) {
             h.engine.fuel = 100000;
             const lr = h.eval(lhs_s) catch lhs_s;
             h.engine.fuel = 100000;
             const rr = h.eval(rhs_s) catch rhs_s;
-            proved = std.mem.eql(u8, lr, rr);
+            checks_passed = std.mem.eql(u8, lr, rr);
         } else if (std.mem.eql(u8, method, "simplify")) {
             const lr = h.simplify(lhs_s) catch lhs_s;
             const rr = h.simplify(rhs_s) catch rhs_s;
-            if (std.mem.eql(u8, lr, rr)) {
-                proved = true;
-            } else {
-                const op_l = std.mem.indexOfAny(u8, lhs_s, "+-");
-                const op_r = std.mem.indexOfAny(u8, rhs_s, "+-*");
-                if (op_l != null and op_r != null and lhs_s[op_l.?] == rhs_s[op_r.?]) {
-                    const al = std.mem.trim(u8, lhs_s[0..op_l.?], " ");
-                    const ar = std.mem.trim(u8, lhs_s[op_l.? + 1 ..], " ");
-                    const bl = std.mem.trim(u8, rhs_s[0..op_r.?], " ");
-                    const br = std.mem.trim(u8, rhs_s[op_r.? + 1 ..], " ");
-                    if (std.mem.eql(u8, al, br) and std.mem.eql(u8, ar, bl)) proved = true;
-                }
-            }
+            // Do not infer commutativity from swapped text operands:
+            // that heuristic incorrectly accepts subtraction as commutative.
+            checks_passed = std.mem.eql(u8, lr, rr);
         } else if (std.mem.eql(u8, method, "induction")) {
-            proved = true;
+            // This is a bounded sample check, not mathematical induction.
+            checks_passed = true;
+            const var_n = tokens.next() orelse "n";
             for (0..11) |k| {
                 var let_buf: [64]u8 = undefined;
-                const var_n = tokens.next() orelse "n";
-                const let_cmd = std.fmt.bufPrint(&let_buf, "let {s} = {d}", .{ var_n, k }) catch continue;
-                _ = h.eval(let_cmd) catch continue;
+                const let_cmd = std.fmt.bufPrint(&let_buf, "let {s} = {d}", .{ var_n, k }) catch {
+                    checks_passed = false;
+                    break;
+                };
+                _ = h.eval(let_cmd) catch {
+                    checks_passed = false;
+                    break;
+                };
                 h.engine.fuel = 100000;
                 const lr = h.eval(lhs_s) catch {
-                    proved = false;
+                    checks_passed = false;
                     break;
                 };
                 h.engine.fuel = 100000;
                 const rr = h.eval(rhs_s) catch {
-                    proved = false;
+                    checks_passed = false;
                     break;
                 };
                 if (!std.mem.eql(u8, lr, rr)) {
-                    proved = false;
+                    checks_passed = false;
                     break;
                 }
             }
         }
-        if (proved) {
-            proof_list[idx].status = .solved;
+        if (checks_passed) {
+            proof_list[idx].status = if (std.mem.eql(u8, method, "simplify"))
+                .canonically_equivalent
+            else
+                .solved;
         }
         var buf2: [256]u8 = undefined;
-        const icon: []const u8 = if (proved) "\xe2\x9c\x93" else "\xe2\x9c\x97";
-        const msg2 = std.fmt.bufPrint(&buf2, "{s} {s} {s} by {s}", .{ icon, name, if (proved) "proved" else "NOT proved", method }) catch "?";
+        const icon: []const u8 = if (checks_passed) "\xe2\x9c\x93" else "\xe2\x9c\x97";
+        const detail: []const u8 = if (!checks_passed)
+            "check failed"
+        else if (std.mem.eql(u8, method, "induction"))
+            "11 finite samples passed; this is not a proof"
+        else if (std.mem.eql(u8, method, "simplify"))
+            "canonical equality accepted; not kernel-certified"
+        else
+            "evaluation equality observed; not kernel-certified";
+        const msg2 = std.fmt.bufPrint(&buf2, "{s} {s}: {s} (method: {s})", .{ icon, name, detail, method }) catch "?";
         setOutput(msg2);
     } else {
         setOutput("theorem not found");

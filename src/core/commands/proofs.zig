@@ -7,6 +7,7 @@ const canon_mod = @import("canon");
 const elab_mod = @import("elab");
 const platform = @import("platform");
 const proof_core = @import("proof_core");
+const proof_status = @import("proof_status");
 const proof_helpers_mod = @import("proof_helpers");
 
 const Store = expr.Store;
@@ -34,15 +35,38 @@ fn proveWith(cmds: anytype, target: []const u8, skill_name: []const u8, inductio
 }
 
 fn proofResult(cmds: anytype, target: []const u8, ok: bool, method: []const u8) anyerror![]u8 {
-    if (ok) {
-        var buf: [128]u8 = undefined;
-        const msg = try std.fmt.bufPrint(&buf, "✓ [{s}] proved ({s})", .{ target, method });
-        return try cmds.allocator.dupe(u8, msg);
-    } else {
-        var buf: [128]u8 = undefined;
-        const msg = try std.fmt.bufPrint(&buf, "✗ [{s}] proof failed ({s})", .{ target, method });
-        return try cmds.allocator.dupe(u8, msg);
-    }
+    const thm = cmds.proof_core.theorems.get(target) orelse {
+        return try cmds.allocator.dupe(u8, "✗ theorem state unavailable");
+    };
+    const label = proof_status.displayLabel(thm.status);
+    var buf: [192]u8 = undefined;
+    const msg = switch (thm.status) {
+        .kernel_certified => if (ok)
+            try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:kernel_certified] [{s}] {s} kernel-certified via {s}", .{ target, label, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .canonically_equivalent => if (ok)
+            try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:canonically_equivalent] [{s}] {s} canonical equivalence via {s} (not kernel-certified)", .{ target, label, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .solved => if (ok)
+            try std.fmt.bufPrint(&buf, "✓ [PROOF_STATUS:solved] [{s}] {s} calculation completed via {s} (not kernel-certified)", .{ target, label, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .axiom => if (ok)
+            try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:axiom] [{s}] {s} is an assumption, not a proof", .{ target, label })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .trusted => if (ok)
+            try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:trusted] [{s}] {s} relies on external trust, not a kernel proof", .{ target, label })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+        .proposed, .legacy_unclassified => if (ok)
+            try std.fmt.bufPrint(&buf, "⚠ [PROOF_STATUS:unclassified] [{s}] operational result via {s} (not kernel-certified)", .{ target, method })
+        else
+            try std.fmt.bufPrint(&buf, "✗ [PROOF_STATUS:rejected] [{s}] proof failed via {s}", .{ target, method }),
+    };
+    return try cmds.allocator.dupe(u8, msg);
 }
 
 /// Vérifie si une règle de réécriture existe déjà dans la KB.
@@ -262,12 +286,8 @@ pub fn evalProve(cmds: anytype, input: []const u8) anyerror![]u8 {
 pub fn evalSkill(cmds: anytype, input: []const u8) anyerror![]u8 {
     const skill_name = std.mem.trim(u8, input, " ");
     const target = cmds.active_theorem.* orelse return try cmds.allocator.dupe(u8, "No active theorem.");
-    const thm = cmds.proof_core.theorems.getPtr(target) orelse return try cmds.allocator.dupe(u8, "Theorem not found");
-    _ = thm;
+    if (cmds.proof_core.theorems.getPtr(target) == null)
+        return try cmds.allocator.dupe(u8, "Theorem not found");
     const ok = if (std.mem.eql(u8, skill_name, "simplify")) try cmds.proof_core.verifyBySimplify(target, cmds) else if (std.mem.eql(u8, skill_name, "eval")) try cmds.proof_core.verifyByEval(target, cmds.engine, cmds.env, cmds.store) else if (std.mem.eql(u8, skill_name, "induction")) try cmds.proof_core.verifyByInduction(target, "n", cmds, cmds.store) else if (std.mem.eql(u8, skill_name, "algebra")) try cmds.proof_core.verifyBySimplify(target, cmds) else return try cmds.allocator.dupe(u8, "skill: unknown tactic");
-    if (ok) {
-        var buf: [128]u8 = undefined;
-        const msg = try std.fmt.bufPrint(&buf, "✓ [{s}] proved ({s})", .{ target, skill_name });
-        return try cmds.allocator.dupe(u8, msg);
-    } else return try cmds.allocator.dupe(u8, "✗ proof failed");
+    return proofResult(cmds, target, ok, skill_name);
 }

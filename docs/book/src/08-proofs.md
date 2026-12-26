@@ -86,15 +86,14 @@ Le noyau sait vérifier certains termes dans ce fragment. Cela ne
 signifie pas qu'il implémente toutes les constructions du CIC, ni
 qu'il sait vérifier toutes les preuves produites par les tactiques.
 
-> **État réel (2026-11-18).** Le noyau actif est distinct des anciens
-> composants de typage et de preuve qui subsistent dans le dépôt.
+> **Historique (2026-11-18, rectifié le 2026-12-24).** Le noyau actif
+> est distinct des anciens composants de typage et de preuve.
 > `src/core/proof_core.zig` gère les théorèmes et les méthodes de
 > résolution ; `src/kernel/` contient les mécanismes de vérification.
-> La vérification du noyau couvre un fragment limité. En particulier,
-> le chemin d'induction actuel construit un certificat spécialisé
-> pour `add_comm` sans relier son type au théorème demandé : il ne
-> constitue donc pas une certification générale fiable.
-> Voir `docs/spec/_claims_vs_reality.md`.
+> Le prototype d'induction construisait un certificat fixe pour
+> `add_comm`, sans relier son type au théorème demandé. Cette route
+> a depuis été désactivée fail-closed ; elle ne peut plus certifier.
+> Voir `docs/spec/_trust_base.md`.
 
 ## 4. Théorème et méthodes de résolution
 
@@ -118,10 +117,12 @@ Les méthodes disponibles n'offrent pas toutes les mêmes garanties :
 - **`simplify`** applique une chaîne de réécritures et de simplifications.
   Si les deux côtés deviennent structurellement identiques, le résultat
   est également classé comme équivalence canonique.
-- **`induction`** est expérimental. Son implémentation actuelle ne
-  relie pas correctement le certificat construit au théorème soumis.
-  Elle ne doit donc pas être considérée comme une preuve générale
-  certifiée.
+- **`induction`** reste non certifiant. La route monolithique
+  `verifyByInduction` est désactivée après détection d'un terme fixe
+  indépendant du but. La tactique composable peut créer base/step, mais
+  `ProofSession.finish` ne fait que marquer `.solved` ; ce n'est pas une
+  preuve kernel. Les 11 échantillons WASM sont un test borné, pas une
+  induction mathématique.
 
 Les statuts internes distinguent notamment
 `canonically_equivalent`, `solved` et `kernel_certified`.
@@ -184,10 +185,10 @@ de résolution savent reconnaître et ce que le noyau sait certifier.
 
 **Ce qui n'offre pas encore de garantie générale :**
 
-- L'induction sur les naturels : le chemin actuel présente un défaut
-  de correspondance entre le théorème demandé et le certificat
-  construit. Il ne faut pas utiliser son résultat comme preuve
-  générale certifiée.
+- L'induction sur les naturels : la route monolithique est désactivée.
+  La tactique composable peut découper base/step, mais une session
+  `.solved` n'est pas un certificat kernel. Les échantillons WASM
+  bornés ne sont pas une preuve mathématique.
 - Les inégalités et les ordres partiels comme propositions disposant
   d'une infrastructure générale de preuve.
 - La composition générale de théorèmes certifiés et de preuves
@@ -264,7 +265,7 @@ certaines vérités ne peuvent être *dites* dans le système, seulement
 - Un **théorème** s'écrit `theorem t : ...`. Une tentative de
   résolution se donne avec `prove t by <tactique>`.
 - Les méthodes `simplify`, `eval` et `induction` n'offrent pas
-  toutes les mêmes garanties.
+  les mêmes garanties ; la route monolithique `induction` est désactivée.
 - Les **trous** (`_`) et le **raffinement** (`:refine`) permettent
   d'explorer une preuve pas à pas, sans garantir à eux seuls une
   certification par le noyau.

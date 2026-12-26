@@ -216,6 +216,19 @@ Le nom **River** est utilisé comme nom de travail dans la roadmap pour
 l'environnement d'exécution. Il n'est pas encore un renommage global ni
 une marque dont la disponibilité aurait été vérifiée.
 
+## Sécurité
+
+Heaven reste expérimental et **n'est pas un bac à sable de sécurité**.
+Ne pas l'utiliser comme frontière unique pour exécuter du code non fiable,
+protéger des secrets ou isoler une charge de production. Les limites et les
+garanties réellement disponibles sont suivies dans
+[`docs/security/SECURITY_MODEL.md`](docs/security/SECURITY_MODEL.md) et
+[`docs/spec/_trust_base.md`](docs/spec/_trust_base.md).
+
+Pour signaler une vulnérabilité sans publier de détails exploitables, suivre
+la procédure de [SECURITY.md](SECURITY.md). Les tests et comparaisons
+différentielles ne garantissent pas l'absence de vulnérabilités.
+
 ## Contribuer
 
 Pour une contribution, choisir une frontière précise (frontend, Core, MIR,

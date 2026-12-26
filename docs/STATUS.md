@@ -158,10 +158,10 @@ depuis une string utilisateur, jamais d'evar dedans).
 | `prove by eval` | ✅ | `verifyByEval` | — |
 | `prove by simplify` | ✅ | `verifyBySimplify` (fixpoint) | — |
 | perf `prove by simplify` | ✅ | t_distrib 1416ms -> 66ms (a0a8485/9c90969) | convergence structurelle du pipeline -- comparaison d'Id jamais valide sur arbres ré-alloués |
-| `prove by induction x` | ⚠️ | `verifyByInduction` | **pas testé** en suite standard |
+| `prove by induction x` | ⏸️ | `verifyByInduction` désactivé | Ancien prototype invalidait le théorème demandé ; statut `proposed`, aucun effet de bord, aucune certification |
 | `prove by rewrite` | ⚠️ | `verifyByRewrite` | dépend de `canonEqStr` (appelle structuralEql, canon.zig:234) |
 | `prove t by { ... }` (tactics) | ✅ | `runTacticsBlock` | simplify/refl/exact/induction/rewrite/apply/seq/try/repeat |
-| Kernel CIC | ⚠️ | `src/kernel/` 2855 l. (peano 1973, typechecker 205, kernel 41) | structural OK, type-check limité |
+| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | Fragment CIC minimal testé, non formellement vérifié ; `Eq`/`refl` polymorphes en univers, élimination `eq_rect_nat` limitée à `Nat`, signature et réductions dans le TCB |
 | Types quotients | ⚠️ | `src/kernel/test_quotient.zig` | kernel prêt, exposition .hvn reste à faire |
 | Proof irrelevance | ⚠️ | `src/kernel/test_proof_irrelevance.zig` | kernel prêt, non exposé en .hvn |
 | Skills (`:skill`) | ✅ | `skill.zig` + `ProofSession` | refactor v2 : `body: []const u8` unifié |
@@ -295,7 +295,7 @@ Résultats de référence (`docs/spec/_bench.md`) :
 | `heaven --run-test <file>` | ✅ | runner multi-lignes (parens + braces) |
 | `heaven --run-tests <dir>` | ✅ | itère sur les `*.hvn` d'un dossier |
 | Sync `test_suite.hvn` natif ↔ WASM | ⚠️ | manuelle via `cp` |
-| Kernel CIC tests | ✅ | 33 tests dans `src/kernel/` (0 dans kernel.zig, 33 dans les autres) |
+| Tests du noyau Peano | ⚠️ | 46 tests dans `src/kernel/peano.zig`, exécutés par `zig build test` |
 | EGraph tests | ✅ | 8 tests |
 
 ---

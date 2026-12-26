@@ -26,7 +26,7 @@ Seul `kernel_certified` autorise un affichage public [PROVED].
 
 P0 soundness. Precede MIR multi-clauses. Voir _claims_vs_reality.md Update 5.
 
-## Etat Phase 2 (2026-11-16)
+## État Phase 2 historique (2026-11-16, remplacé le 2026-12-24)
 
 - Phase 2 complete: b323c41 (initial, incomplete) then 96962dc (correction).
 - `verifyByInduction` returns `final_verified` (init false, set inside `if(step_ok)`), no stale value.
@@ -35,7 +35,7 @@ P0 soundness. Precede MIR multi-clauses. Voir _claims_vs_reality.md Update 5.
 - Behavior: unchanged for CLI (induction unreachable via --run-test). Corrected for MCP (no stale proof from prior simplify).
 - Phase 1b (MCP discriminator) still pending: the fix is verified by reading, not by test.
 
-## Etat Phase 1b (2026-11-16)
+## État Phase 1b historique (2026-11-16, remplacé par le test bloquant ultérieur)
 
 - 915b273: mcp_server.zig:381 method derived from labelFromEvalProve, certified:false, 11 tests unitaires.
 - kernel banni des 2 branches (proved (kernel) et via kernel).
@@ -92,6 +92,32 @@ supporte dans _proof_soundness.md, pas silencieusement accepte.
 `Heaven.evalProve` (`src/core/heaven_expr.zig`) now splits multi-line input,
 evaluates preceding declarations (`theorem ...`, `axiom ...`) via `self.eval`,
 and strips the `prove ` prefix before delegating to `cmds.evalProve`.
-`tests/proofs/mcp_soundness.sh` now asserts both `proved:true` on `good1`
-and `proved:false` on `bad1` while preserving `method != "kernel"` and
-`certified:false`.
+`tests/proofs/mcp_soundness.sh` now distinguishes `accepted` from `proved`:
+a true simplify result is `accepted:true`, `proved:false`, `certified:false`,
+with `certificate:null`; a false theorem is `accepted:false`. Only a future
+result carrying `[PROVED]` may set `proved:true`.
+
+
+## Rectification de l'état réel au 2026-12-24
+
+Les phases de migration des statuts sont livrées : src/core/proof_status.zig
+contient sept statuts, seul kernel_certified affiche [PROVED], et
+session.zig conserve verified uniquement comme projection de compatibilité.
+Le booléen verified ne doit jamais être utilisé seul comme preuve.
+
+### Défaut de liaison découvert dans verifyByInduction
+
+L'implémentation construisait un proof term Peano fixe pour add_comm, puis
+attribuait kernel_certified si le contrôle symbolique de la déclaration
+courante (base et étape), le contrôle structurel et le typage de ce terme
+fixe réussissaient. Le type contrôlé par le noyau n'était donc pas
+nécessairement le type du théorème courant. Le contrôle symbolique ne
+réparait pas cette absence de liaison.
+
+Décision du 2026-12-24 : fermeture fail-closed. verifyByInduction est
+inerte, remet le statut à proposed, ne modifie pas l'environnement et
+retourne false. Le statut kernel_certified ne sera rétabli qu'après
+construction d'un terme à partir de thm.lhs/thm.rhs,
+liaison du type source au type noyau, et tests adversariaux positifs/négatifs.
+
+Voir docs/spec/_trust_base.md pour le périmètre et les hypothèses détaillées.

@@ -71,6 +71,13 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../security/SECURITY_MODEL.md`](../security/SECURITY_MODEL.md) — modèle de menace, défense en profondeur, CI/supply chain, sandbox, gestion des vulnérabilités et résilience zero-day. Cadre proposé ; les contrôles sont explicitement distingués de l'état implémenté.
 
+## Base de confiance et garanties
+
+- [`_trust_base.md`](./_trust_base.md) : périmètre réel du noyau Peano,
+  hypothèses axiomatiques, statuts de preuve, limites G1-G4 et contrôles CI.
+  `tests/trust_check.sh` vérifie la cohérence structurelle, pas la soundness
+  mathématique.
+
 ## Compilation certifiée
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.

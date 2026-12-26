@@ -59,9 +59,11 @@ serveur. Pas de framework caché.
         let body   = parse_body resp in
           (handle_response status body)
 
-L'accès à `net_connect` est une **capability** : sans
-`cap_acquire "net:client"`, l'appel échoue. C'est volontaire — le
-réseau est un effet, il doit être autorisé.
+L'accès à `net_connect` utilise un handle typé : sans
+`cap_acquire "net:connect"`, l'appel vérifié échoue. Cette vérification
+explicite ne constitue toutefois pas encore une politique de sécurité :
+l'acquisition est self-service, le scope `any` existe et toutes les
+magics réseau ne vérifient pas encore leur handle.
 
 ## 3. Serveur HTTP
 

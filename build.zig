@@ -1126,6 +1126,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "proof_core", .module = proof_core_mod },
             .{ .name = "proof_helpers", .module = proof_helpers_mod },
+            .{ .name = "proof_status", .module = proof_status_mod },
         },
     });
 
@@ -1687,6 +1688,24 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/kernel/test_transform.zig"),
         .target = target,
         .optimize = optimize,
+    }) });
+
+    const test_kernel_peano = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/kernel/peano.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "platform", .module = platform_mod },
+        },
+    }) });
+    const test_kernel_bridge = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/kernel_bridge.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "kernel", .module = kernel_mod },
+        },
     }) });
 
     const test_telemetry_store = b.addTest(.{ .root_module = b.createModule(.{
@@ -2318,6 +2337,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_kernel_proof_irrelevance).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_quotient).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_transform).step);
+    test_step.dependOn(&b.addRunArtifact(test_kernel_peano).step);
+    test_step.dependOn(&b.addRunArtifact(test_kernel_bridge).step);
     test_step.dependOn(&b.addRunArtifact(test_telemetry_store).step);
     test_step.dependOn(&b.addRunArtifact(test_egraph).step);
     test_step.dependOn(&b.addRunArtifact(test_profile_egraph).step);

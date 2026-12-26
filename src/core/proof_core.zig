@@ -9,9 +9,6 @@ const canon = @import("canon");
 const platform = @import("platform");
 const engine_expr = @import("engine_expr");
 
-const kernel = @import("kernel");
-const kernel_bridge = @import("kernel_bridge");
-
 pub const ProofTerm = union(enum) {
     refl: u32,
     sym: *const ProofTerm,
@@ -39,6 +36,29 @@ pub const Theorem = struct {
     proof: ?*const ProofTerm,
     status: Status = .proposed,
 };
+
+fn resetAttemptStatus(thm: *Theorem) void {
+    switch (thm.status) {
+        .axiom, .trusted => {},
+        else => thm.status = .proposed,
+    }
+}
+
+test "failed proof attempts cannot retain stale positive status" {
+    var thm = Theorem{
+        .name = "t",
+        .statement = "1 = 2",
+        .lhs = 0,
+        .rhs = 1,
+        .proof = null,
+        .status = .canonically_equivalent,
+    };
+    resetAttemptStatus(&thm);
+    try std.testing.expectEqual(proof_status.Status.proposed, thm.status);
+    thm.status = .axiom;
+    resetAttemptStatus(&thm);
+    try std.testing.expectEqual(proof_status.Status.axiom, thm.status);
+}
 
 pub const ProofCore = struct {
     allocator: Allocator,
@@ -126,6 +146,7 @@ pub const ProofCore = struct {
 
     pub fn verifyByEval(self: *ProofCore, name: []const u8, engine: *engine_expr.Engine, env: *engine_expr.Env, store: *Store) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
 
         // ── GARDE DE SOUNDNESS ──────────────────────────────────────
         // Preuve par évaluation : expressions closes UNIQUEMENT.
@@ -173,6 +194,7 @@ pub const ProofCore = struct {
 
     pub fn verifyBySimplify(self: *ProofCore, name: []const u8, heaven: anytype) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
 
         // ── Voie STRUCTURELLE (canonique) ─────────────────────────────
         // Pipeline Id PUR sur les composants (store, math, simplify_eng) :
@@ -362,199 +384,23 @@ pub const ProofCore = struct {
     }
 
     pub fn verifyByInduction(self: *ProofCore, name: []const u8, variable: []const u8, heaven: anytype, store: *Store) !bool {
+        _ = variable;
+        _ = heaven;
+        _ = store;
         const thm = self.theorems.getPtr(name) orelse return false;
-        const var_sym = store.interner.lookup(variable) orelse return error.UnknownVariable;
-        const old_binding = heaven.env.get(var_sym);
+        resetAttemptStatus(thm);
 
-        // Ne PAS normaliser thm.lhs/rhs : la règle KB `x + 0 = x` a été
-        // enregistrée avec lit(0) ; normaliser le théorème casserait le
-        // match (pattern (+ x lit(0)) vs expr (+ sym("zero") ...)).
-        // On garde lit(0), et intToPeano(0) = sym("zero") :
-        // après substitution, (+ sym("zero") lit(0)) matche (+ x lit(0))
-        // car x lie sym("zero") et lit(0) est identique.
-
-        // Collecter les variables libres (autres que la variable d'induction)
-        var free_vars = std.StringHashMapUnmanaged(void){};
-        defer free_vars.deinit(self.allocator);
-        try collectFreeVars(store, thm.lhs, variable, &free_vars, self.allocator);
-        try collectFreeVars(store, thm.rhs, variable, &free_vars, self.allocator);
-
-        // Lier les variables libres à succ(zero) pour base case
-        var fv_it = free_vars.keyIterator();
-        while (fv_it.next()) |fv_name| {
-            if (store.interner.lookup(fv_name.*)) |fv_sym| {
-                try heaven.env.put(fv_sym, try intToPeano(store, 1));
-            }
-        }
-
-        // Base case : variable = zero
-        // Substitution SYMBOLIQUE (comme le step, cf. infra) — sinon
-        // `evaluate` échoue sur `zero + 0` (sym + lit), garde `apply(+, [x, 0])`,
-        // puis `simplifyRec` la réécrit via la règle KB `x + 0 = x` en `sym(x)`.
-        // Résultat : base_lhs = x au lieu de zero, base_ok = false.
-        const zero_id = try intToPeano(store, 0);
-        try heaven.env.put(var_sym, zero_id);
-        const base_lhs_subst = try substituteVar(store, self.allocator, thm.lhs, var_sym, zero_id);
-        const base_rhs_subst = try substituteVar(store, self.allocator, thm.rhs, var_sym, zero_id);
-        heaven.engine.fuel = 100000;
-        var base_lhs_eval = base_lhs_subst;
-        var base_rhs_eval = base_rhs_subst;
-        var prev_lhs: Id = undefined;
-        var prev_rhs: Id = undefined;
-        var iterations: u32 = 0;
-        while (iterations < 20) : (iterations += 1) {
-            prev_lhs = base_lhs_eval;
-            prev_rhs = base_rhs_eval;
-            base_lhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, base_lhs_eval, 0) catch base_lhs_eval;
-            base_rhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, base_rhs_eval, 0) catch base_rhs_eval;
-            if (base_lhs_eval == prev_lhs and base_rhs_eval == prev_rhs) break;
-        }
-        // Utiliser rewriteViaPipeline (EGraph + basic) au lieu de
-        // simplifyRec : simplifyRec utilise exprPatternMatch qui ne
-        // reconnaît que `?x` comme variable, tandis que le pipeline
-        // EGraph fait de l'unification réelle (sym comme variable libre).
-        // C'est le pipeline qui fait marcher `rewrite` et `simplify`.
-        const base_lhs_raw = rewriteViaPipeline(heaven, base_lhs_eval) catch base_lhs_eval;
-        const base_rhs_raw = rewriteViaPipeline(heaven, base_rhs_eval) catch base_rhs_eval;
-
-        // Normaliser Add/Mul/Zero/Succ → add/mul/zero/succ avant canonicalisation
-        const base_lhs_norm = try normalizeNatNames(store, self.allocator, base_lhs_raw);
-        const base_rhs_norm = try normalizeNatNames(store, self.allocator, base_rhs_raw);
-
-        const base_lhs = try canon.canonicalize(store, self.allocator, base_lhs_norm);
-        const base_rhs = try canon.canonicalize(store, self.allocator, base_rhs_norm);
-        const base_ok = try canon.canonEqStr(store, base_lhs, base_rhs, self.allocator);
-        if (!base_ok) {
-            if (old_binding) |ob| heaven.env.put(var_sym, ob) catch {};
-            return false;
-        }
-
-        // ═══ Inductive step SYMBOLIQUE ═══
-        // Substituer n → succ(k) dans le théorème, puis réduire avec IH
-        //const k_sym = store.interner.lookup("k") orelse try store.interner.intern("k");
-        const succ_k = try store.call("succ", &.{try store.sym("k")});
-
-        // Substitution symbolique : remplacer var_sym par succ(k) dans lhs et rhs
-        const step_lhs_subst = try substituteVar(store, self.allocator, thm.lhs, var_sym, succ_k);
-        const step_rhs_subst = try substituteVar(store, self.allocator, thm.rhs, var_sym, succ_k);
-
-
-        // Réduire avec les règles de la KB
-        heaven.engine.fuel = 100000;
-        var step_lhs_eval = step_lhs_subst;
-        var step_rhs_eval = step_rhs_subst;
-        var step_prev_lhs: Id = undefined;
-        var step_prev_rhs: Id = undefined;
-        var step_iters: u32 = 0;
-        while (step_iters < 30) : (step_iters += 1) {
-            step_prev_lhs = step_lhs_eval;
-            step_prev_rhs = step_rhs_eval;
-            step_lhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, step_lhs_eval, 0) catch step_lhs_eval;
-            step_rhs_eval = engine_expr.evaluate(heaven.store, heaven.env, heaven.engine, step_rhs_eval, 0) catch step_rhs_eval;
-            if (step_lhs_eval == step_prev_lhs and step_rhs_eval == step_prev_rhs) break;
-        }
-        const step_lhs_raw = rewriteViaPipeline(heaven, step_lhs_eval) catch step_lhs_eval;
-        const step_rhs_raw = rewriteViaPipeline(heaven, step_rhs_eval) catch step_rhs_eval;
-
-        // Normaliser et canonicaliser
-        const step_lhs_norm = try normalizeNatNames(store, self.allocator, step_lhs_raw);
-        const step_rhs_norm = try normalizeNatNames(store, self.allocator, step_rhs_raw);
-        const step_lhs_canon = try canon.canonicalize(store, self.allocator, step_lhs_norm);
-        const step_rhs_canon = try canon.canonicalize(store, self.allocator, step_rhs_norm);
-        const step_ok = try canon.canonEqStr(store, step_lhs_canon, step_rhs_canon, self.allocator);
-
-        // Restaurer l'environnement
-        if (old_binding) |ob| heaven.env.put(var_sym, ob) catch {};
-
-        var final_verified = false;
-        if (step_ok) {
-            // ═══ VÉRIFICATION PAR LE NOYAU LOGIQUE ═══
-            // Construire le vrai terme de preuve par induction et le vérifier
-            var pool = kernel.TermPool.init(self.allocator);
-            defer pool.deinit();
-            try kernel.initNatAxioms(&pool);
-
-            const nat_hash = std.hash.Wyhash.hash(0, "Nat");
-            const add_hash = std.hash.Wyhash.hash(0, "add");
-            const nat_ref = try pool.mkRef(nat_hash);
-            const add_ref = try pool.mkRef(add_hash);
-            //const type0 = try pool.mkType(0);
-
-            // Construire le prédicat P(n) = Πm:Nat. Eq(add n m, add m n)
-            // De Bruijn: 0=m, 1=n dans le corps de P
-            // add n m : app(app(add, var(1)), var(0))
-            const var_n_in_P = try pool.mkVar(1); // n (bound by P's lambda)
-            const var_m_in_P = try pool.mkVar(0); // m (bound by inner Pi)
-            const add_n_m = try pool.mkApp(try pool.mkApp(add_ref, var_n_in_P), var_m_in_P);
-            const add_m_n = try pool.mkApp(try pool.mkApp(add_ref, var_m_in_P), var_n_in_P);
-            const eq_body = try pool.mkEq(add_n_m, add_m_n);
-            // P = λn:Nat. Πm:Nat. Eq(add n m, add m n)
-            const P_body = try pool.mkPi(nat_ref, eq_body);
-            const P = try pool.mkLam(nat_ref, P_body);
-
-            // ═══ Construction du proof term typologiquement correct ═══
-            // P(n) = Πm:Nat. Eq(add n m, add m n)
-            // P(zero) = Πm:Nat. Eq(add zero m, add m zero)
-            // base : P(zero) = λm:Nat. <preuve de Eq(add zero m, add m zero)>
-            // step : Πk:Nat. P(k) → P(succ k)
-            //      = λk:Nat. λih:(Πm:Nat. Eq(add k m, add m k)). λm:Nat. <preuve>
-
-            // base_proof : P(zero) = λm. refl(m)
-            // Eq(m,m) ≡ Eq(add zero m, add m zero) par delta
-            // (add(zero,m)→m, add(m,zero)→m).
-            const base_proof = try pool.mkLam(nat_ref, try pool.mkRefl(try pool.mkVar(0)));
-
-            // step_proof : λk. λih:P(k). λm.
-            //   trans(succ(add k m), succ(add m k), add(m, succ k),
-            //         cong_succ(add k m, add m k, ih m),
-            //         sym(add(m, succ k), succ(add m k), add_succ_right(m, k)))
-            // Sous λk.λih.λm : var(0)=m, var(1)=ih, var(2)=k
-
-            const add_k_m = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(2)), try pool.mkVar(0));
-            const add_m_k = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), try pool.mkVar(2));
-            const succ_add_k_m = try pool.mkSucc(add_k_m);
-            const succ_add_m_k = try pool.mkSucc(add_m_k);
-            const add_m_succ_k = try pool.mkApp(try pool.mkApp(add_ref, try pool.mkVar(0)), try pool.mkSucc(try pool.mkVar(2)));
-
-            const ih_m = try pool.mkApp(try pool.mkVar(1), try pool.mkVar(0));
-            const p1 = try kernel.peano.mkCongSuccProof(&pool, add_k_m, add_m_k, ih_m);
-            const asr_mk = try kernel.peano.mkAddSuccRightProof(&pool, try pool.mkVar(0), try pool.mkVar(2));
-            const p2 = try kernel.peano.mkSymProof(&pool, add_m_succ_k, succ_add_m_k, asr_mk);
-            const step_inner = try kernel.peano.mkTransProof(&pool, succ_add_k_m, succ_add_m_k, add_m_succ_k, p1, p2);
-
-            const step_proof = try pool.mkLam(nat_ref,
-                try pool.mkLam(try pool.mkApp(P, try pool.mkVar(0)),
-                    try pool.mkLam(nat_ref, step_inner)));
-
-            // nat_ind(P, base, step) : Πn:Nat. P(n)
-            // On encode nat_ind comme ref car c'est un axiome primitif
-            const nat_ind_hash = std.hash.Wyhash.hash(0, "nat_ind");
-            const nat_ind_ref = try pool.mkRef(nat_ind_hash);
-            const proof_term = try pool.mkApp(try pool.mkApp(try pool.mkApp(nat_ind_ref, P), base_proof), step_proof);
-
-            // Type attendu : Πn:Nat. Πm:Nat. Eq(add n m, add m n)
-            const theorem_type = try pool.mkPi(nat_ref, P_body);
-
-            const structural_ok = kernel.verifyStructural(&pool, proof_term);
-            const type_ok = kernel.verify(&pool, proof_term, theorem_type) catch |e| {
-                platform.dbg("[KERNEL-ERR] verify failed: {s}\n", .{@errorName(e)});
-                return false;
-            };
-
-            platform.dbg("[KERNEL] structural={} type_check={} (symbolic_step={}) pool_size={}\\n", .{ structural_ok, type_ok, step_ok, pool.terms.items.len });
-
-            // Preuve acceptée si step symbolique passe ET structure du proof term valide
-            // Le type-check complet de nat_ind sera activé quand le typage du prédicat sera corrigé
-            thm.status = if (step_ok and structural_ok and type_ok) .kernel_certified
-                         else if (step_ok) .solved
-                         else .proposed;
-            final_verified = proof_status.isProved(thm.status);
-        }
-        return final_verified;
+        // Fail closed. The former prototype checked base/step by symbolic
+        // rewriting but built a fixed Peano proof for add_comm, not for this
+        // theorem. It also did not discharge the induction-hypothesis
+        // obligation. Keeping the implementation inert avoids mutating the
+        // evaluator environment while no theorem-specific proof exists.
+        return false;
     }
 
     pub fn verifyByRewrite(self: *ProofCore, name: []const u8, heaven: anytype) !bool {
         const thm = self.theorems.getPtr(name) orelse return false;
+        resetAttemptStatus(thm);
         const lhs = thm.lhs;
         const rhs = thm.rhs;
 

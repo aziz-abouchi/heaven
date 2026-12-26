@@ -138,7 +138,7 @@ fn runProofInteractive(
 
         if (std.mem.eql(u8, trimmed, "}") or std.mem.eql(u8, trimmed, "qed")) {
             if (try session.finish()) {
-                platform.debug.print("✓ [{s}] proved (interactive)\n", .{name});
+                platform.debug.print("✓ [{s}] tactics completed (not kernel-certified)\n", .{name});
             } else {
                 platform.debug.print("✗ preuve incomplète.\n", .{});
             }
