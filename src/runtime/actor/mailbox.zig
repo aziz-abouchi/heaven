@@ -129,7 +129,7 @@ pub const Mailbox = struct {
             return;
         }
 
-        if (self.head < 64 or self.head * 2 < self.messages.items.len) return;
+        if (self.head < 64 or self.head < self.messages.items.len - self.head) return;
 
         const remaining = self.messages.items.len - self.head;
         std.mem.copyForwards(
@@ -258,14 +258,15 @@ test "mailbox — dequeue is FIFO across repeated amortized compaction" {
         defer std.testing.allocator.free(payload);
         const id = try mailbox.send(null, payload);
         try std.testing.expectEqual(@as(MessageId, @intCast(i + 1)), id);
+    }
 
-        // Drain in batches to cross the compaction threshold more than once.
-        if (i % 3 == 2) {
-            for (0..3) |_| {
-                const message = try mailbox.receive();
-                defer std.testing.allocator.free(message.payload);
-            }
-        }
+    for (0..192) |i| {
+        const message = try mailbox.receive();
+        defer std.testing.allocator.free(message.payload);
+        const expected = try std.fmt.allocPrint(std.testing.allocator, "{d}", .{i});
+        defer std.testing.allocator.free(expected);
+        try std.testing.expectEqual(@as(MessageId, @intCast(i + 1)), message.id);
+        try std.testing.expectEqualStrings(expected, message.payload);
     }
 
     try std.testing.expect(mailbox.isEmpty());
@@ -274,7 +275,6 @@ test "mailbox — dequeue is FIFO across repeated amortized compaction" {
     try std.testing.expectEqual(@as(usize, 0), mailbox.head);
     try std.testing.expectEqual(@as(usize, 0), mailbox.messages.items.len);
 }
-
 test "mailbox — clear and deinit free only live suffix after partial drain" {
     var mailbox = Mailbox.init(std.testing.allocator);
     defer mailbox.deinit();
