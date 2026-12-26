@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-26  
-**Baseline :** `main` après fusion de PR #112, commit `dd99aa0`.  
+**Baseline :** `main` après fusion des PR #110, #113 et #114, commit `15f58b2`.  
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -42,8 +42,8 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 
 ## État des PR synchronisées
 
-| PR #117 — formalisation Heaven / interop Pony resynchronisée | ouverte ; artefacts ajoutés sur la base `main` actuelle ; CI à valider | vérifier les 16 cas De Bruijn, les liens du livre et la cohérence avec la fondation cubique |
-
+| PR | État vérifié | Suite |
+|---|---|---|
 | PR | État vérifié | Suite |
 |---|---|---|
 | #102 — charte Green & Fast / streams resource-aware | fusionnée, CI verte sur le HEAD fusionné | appliquer les budgets aux implémentations réelles |
@@ -52,10 +52,13 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #105 — intégrité épistémique / développement conversationnel | fusionnée (`d846107`), CI verte sur le HEAD exact | intégrer les contrats sans systèmes parallèles |
 | #107 — contrats Heaven/River/Hab | fusionnée dans `main` (`6eb7d55`) | appliquer les contrats au parcours vertical |
 | #110 — transfert owned de mailbox | fusionnée (`4351842`) ; CI verte sur HEAD exact `92f36b4` | mesurer les coûts de bout en bout ; ne pas généraliser à toute la chaîne de messages |
-| #111 — formalisation Heaven / interop Pony | remplacée par PR #117 ; branche historique fermée après reprise sur `main` | suivre la PR #117 et valider les 16 cas de régression |
+| #111 — formalisation Heaven / interop Pony | fermée, remplacée par PR #117 | suivre la PR #117 |
 | #112 — fondation HoTT cubique computationnelle | fusionnée (`dd99aa0`), CI verte sur le HEAD exact | commencer l'audit technique du noyau |
 | #113 — Heaven OTP, HKT et HIT | fusionnée (`15f58b2`) ; CI verte sur le HEAD exact `1dbf825` | intégrer les comportements dans River/Hab et mécaniser HKT/HIT |
 | #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact `8c4c929` | corriger application, conversion et règles cubiques avant extension du noyau |
+| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `81831e9` ; CI en cours | vérifier les 16 cas De Bruijn et les liens du livre |
+| #118 — Target-Native First JVM/BEAM | ouverte ; HEAD `6e22c30` ; CI en cours | valider la CI puis prototyper le premier profil JVM/BEAM |
+| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `81831e9` ; CI en cours | vérifier les 16 cas De Bruijn et les liens du livre |
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
