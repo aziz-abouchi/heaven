@@ -322,20 +322,44 @@ pub const PrologEngine = struct {
         return self.parseAtomStr(str);
     }
 
-    pub fn solve(self: *PrologEngine, goal: PrologAtom, alloc: std.mem.Allocator) std.ArrayListUnmanaged(Substitution) {
+    /// Fallible solver entry point for integrations that must not silently
+    /// turn allocation failure into an incomplete answer set.
+    pub const MAX_SOLVE_STEPS: usize = 100_000;
+
+    pub fn solveChecked(self: *PrologEngine, goal: PrologAtom, alloc: std.mem.Allocator) !std.ArrayListUnmanaged(Substitution) {
+        return self.solveCheckedBounded(goal, alloc, MAX_SOLVE_STEPS);
+    }
+
+    /// Fallible solver with an explicit clause-inspection budget.
+    pub fn solveCheckedBounded(
+        self: *PrologEngine,
+        goal: PrologAtom,
+        alloc: std.mem.Allocator,
+        max_steps: usize,
+    ) !std.ArrayListUnmanaged(Substitution) {
         self.rename_counter = 0;
         var results: std.ArrayListUnmanaged(Substitution) = .{};
+        errdefer results.deinit(alloc);
         var sub = Substitution.init();
-        self.solveGoal(goal, &sub, &results, 0, alloc);
+        var steps: usize = 0;
+        try self.solveGoal(goal, &sub, &results, 0, alloc, &steps, max_steps);
         return results;
     }
 
-    fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator) void {
-        if (depth > 30) return;
+    /// Compatibility wrapper for existing REPL callers. New integrations
+    /// should use solveChecked and handle allocation errors explicitly.
+    pub fn solve(self: *PrologEngine, goal: PrologAtom, alloc: std.mem.Allocator) std.ArrayListUnmanaged(Substitution) {
+        return self.solveChecked(goal, alloc) catch .{};
+    }
+
+    fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, steps: *usize, max_steps: usize) anyerror!void {
+        if (depth > 30) return error.PrologDepthLimitExceeded;
         if (results.items.len >= 20) return;
 
         for (self.clauses.items) |clause| {
             if (results.items.len >= 20) return;
+            if (steps.* >= max_steps) return error.PrologStepLimitExceeded;
+            steps.* += 1;
             if (!std.mem.eql(u8, clause.head.pred, goal.pred)) continue;
             if (clause.head.arity != goal.arity) continue;
 
@@ -351,18 +375,18 @@ pub const PrologEngine = struct {
             var new_sub = sub.*;
             if (unifyAtom(goal, renamed_head, &new_sub)) {
                 if (clause.body_len == 0) {
-                    results.append(alloc, new_sub) catch {};
+                    try results.append(alloc, new_sub);
                 } else {
-                    self.solveBody(renamed_body[0..clause.body_len], &new_sub, results, depth + 1, alloc, goal);
+                    try self.solveBody(renamed_body[0..clause.body_len], &new_sub, results, depth + 1, alloc, goal, steps, max_steps);
                 }
             }
         }
     }
 
-    fn solveBody(self: *PrologEngine, goals: []const PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, original_goal: PrologAtom) void {
+    fn solveBody(self: *PrologEngine, goals: []const PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, original_goal: PrologAtom, steps: *usize, max_steps: usize) anyerror!void {
         _ = original_goal;
         if (goals.len == 0) {
-            results.append(alloc, sub.*) catch {};
+            try results.append(alloc, sub.*);
             return;
         }
         if (results.items.len >= 20) return;
@@ -371,11 +395,11 @@ pub const PrologEngine = struct {
 
         var sub_results: std.ArrayListUnmanaged(Substitution) = .{};
         defer sub_results.deinit(alloc);
-        self.solveGoal(first, sub, &sub_results, depth, alloc);
+        try self.solveGoal(first, sub, &sub_results, depth, alloc, steps, max_steps);
 
         for (sub_results.items) |*sol| {
             if (results.items.len >= 20) return;
-            self.solveBody(goals[1..], sol, results, depth, alloc, .{ .pred = "", .args = undefined, .arity = 0 });
+            try self.solveBody(goals[1..], sol, results, depth, alloc, .{ .pred = "", .args = undefined, .arity = 0 }, steps, max_steps);
         }
     }
 
@@ -438,3 +462,41 @@ pub const PrologEngine = struct {
         return term[0] >= 'A' and term[0] <= 'Z';
     }
 };
+
+test "Prolog solveCheckedBounded enforces clause inspection budget" {
+    const allocator = std.testing.allocator;
+    var engine = PrologEngine.init(allocator);
+    defer engine.deinit();
+    try engine.parseFact("parent(a,b)");
+
+    const goal = PrologAtom{
+        .pred = "parent",
+        .args = .{ "a", "b", "", "", "", "", "", "" },
+        .arity = 2,
+    };
+    try std.testing.expectError(
+        error.PrologStepLimitExceeded,
+        engine.solveCheckedBounded(goal, allocator, 0),
+    );
+
+    var results = try engine.solveCheckedBounded(goal, allocator, 1);
+    defer results.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 1), results.items.len);
+}
+
+test "Prolog bounded solver reports depth exhaustion instead of no solution" {
+    const allocator = std.testing.allocator;
+    var engine = PrologEngine.init(allocator);
+    defer engine.deinit();
+    try engine.parseRule("p(X) :- p(X)");
+
+    const goal = PrologAtom{
+        .pred = "p",
+        .args = .{ "a", "", "", "", "", "", "", "" },
+        .arity = 1,
+    };
+    try std.testing.expectError(
+        error.PrologDepthLimitExceeded,
+        engine.solveCheckedBounded(goal, allocator, 1000),
+    );
+}
