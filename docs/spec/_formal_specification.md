@@ -129,6 +129,8 @@ Ces chemins sont proposés, pas des fichiers existants. Les modules ne doivent �
 La première tranche porte sur le fragment effectivement accepté par le noyau actuel, pas sur l'ensemble de la vision Heaven.
 
 
+La transcription des règles effectivement présentes est détaillée dans [`_peano_kernel_semantics.md`](./_peano_kernel_semantics.md).
+
 ## 10. Baseline réellement présente dans le dépôt
 
 L'état actuel impose un point de départ plus étroit que l'ambition décrite plus haut :
