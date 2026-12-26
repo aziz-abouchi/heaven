@@ -200,7 +200,7 @@ spécifique par outil. L'issue #7 demeure ouverte pour l'audit des résultats
 sémantiques, sous-schémas JSON imbriqués et chemins de succès/échec.
 
 
-#**Caveat de sécurité FS (issue #100) :** `fs_read` peut réussir son
+### Caveat de sécurité FS (issue #100) `fs_read` peut réussir son
 contrat MCP d'interface, mais le magic `@fs_read` ignore actuellement le
 handle passé en premier argument et ne vérifie pas le scope de ressource.
 Le statut `validated` ne doit donc jamais être lu comme une validation
