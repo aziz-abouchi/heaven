@@ -42,7 +42,7 @@ api.define("hab-counter", CounterElement);
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
 assert.equal(element.children.length, 1);
-assert.deepEqual(CounterElement.observedAttributes, ["value"]);
+assert.equal(Array.from(CounterElement.observedAttributes).join(","), "value");
 element.isConnected = true;
 element.connectedCallback();
 element.connectedCallback();
