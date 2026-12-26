@@ -58,7 +58,7 @@ pub fn build(b: *std.Build) void {
     // Etat (2026-10-16, apres refactor _platform_refactor_plan.md) :
     //   x86_64-linux        -> x86_64_linux.zig        (impl complete)
     //   wasm32-freestanding -> wasm32_freestanding.zig (partiel : mock posix/net)
-    //   wasm32-wasi         -> wasm32_wasi.zig         (stub)
+    //   wasm32-wasi         -> wasm32_wasi.zig         (Preview 1, subset; Component Model 0.3.3 pending)
     //   aarch64-macos       -> aarch64_macos.zig       (stub)
     //   x86_64-windows      -> x86_64_windows.zig      (stub)
     // Chantier de remplissage a ouvrir (voir plan).
