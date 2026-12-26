@@ -156,3 +156,15 @@ La tranche de correction reprend les chemins supplémentaires suivants :
 | Heaven.holesToEvars | La conversion récursive peut invalider les frères. | Snapshot complet avant la conversion du premier enfant ; test de croissance forcée. |
 
 Ces tests vérifient les chemins ciblés, pas l'ensemble des emprunts transitifs du Store. L'issue #38 reste ouverte jusqu'à audit des autres consommateurs de slices et des callees qu'ils invoquent.
+
+
+### Substitution d'application : snapshot avant le callee (2026-12-26)
+
+Deux chemins retenaient encore les arguments du parent après être descendus dans le callee, alors que la substitution du callee peut reconstruire des nœuds et réallouer le pool du Store :
+
+- pattern.substitutePattern(.apply)
+- Rewriter.substitute(.apply) dans l'E-graph.
+
+Les deux chemins copient maintenant Store.applyArgs(node) avant tout appel récursif. L'utilisation de applyArgs évite également de dupliquer le callee lorsque le span stocke la convention [func, args...]. Les tests réduisent la capacité du pool et forcent une croissance pendant la substitution du callee, puis vérifient les arguments internes et ceux du parent.
+
+Cette correction complète la couverture ciblée de #38, sans prétendre clore l'audit transitif global.
