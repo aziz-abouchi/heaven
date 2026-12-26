@@ -47,6 +47,7 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
 | Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
+| PR #115 — Target-Native First, JVM/BEAM | ouverte ; spécification et contrat MIR ciblé ajoutés ; CI en cours sur HEAD `8713a94` | valider CI, puis prototyper profils et vertical slices JVM/BEAM |
 | PR #107 — contrats d'intégration | ouverte, branche recréée depuis le `main` post-#105 ; CI en cours sur le HEAD `302bd0b` | attendre les deux jobs CI puis revue finale et fusion |
 
 Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
