@@ -1,5 +1,12 @@
 # Changelog du langage
 
+## 2026-12-26 — Durées de vie Store dans Math
+
+- `Math.integrateExpr` et `Math.simplifyMath` snapshotent leurs IDs frères avant la récursion, qui peut réallouer `Store.pool`.
+- Ajout de deux régressions avec croissance forcée du pool pour l'intégration et la simplification symboliques.
+- L'audit S0 #38 reste ouvert : ces corrections ne couvrent pas tous les consommateurs de slices.
+
+
 ## 2026-12-26 — Bêta-réduction des lambdas de premier ordre
 
 - Le corps d'une lambda de premier ordre est snapshoté avant l'évaluation de son argument, qui peut reconstruire une application et réallouer le pool du Store.
