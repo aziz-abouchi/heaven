@@ -57,6 +57,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
+## Runtime, continuations, streams et mémoire
+
+- [_resource_aware_streams.md](./_resource_aware_streams.md) — contrat unifié pour flux, backpressure, async, réactivité, annulation, budgets CPU/mémoire et observabilité Hab. Architecture cible, non implémentée intégralement.
+
 ## Runtime, continuations et mémoire
 
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
