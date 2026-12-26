@@ -96,6 +96,14 @@ test "imported and inferred assertions preserve distinct trust levels" {
     try std.testing.expectEqual(Trust.inferred, Evidence.fromAssertion(inferred).trust);
     try std.testing.expectEqual(Trust.externally_claimed, Evidence.fromAssertion(claimed).trust);
     try std.testing.expect(!Evidence.fromAssertion(claimed).isKernelChecked());
+    try std.testing.expectEqual(Engine.lean_mathlib, Evidence.fromAssertion(claimed).engine);
+
+    const smt_claim = assertion.Assertion{
+        .triple = undefined,
+        .status = .certified,
+        .provenance = .{ .source = .smt, .rule_id = "z3-result" },
+    };
+    try std.testing.expectEqual(Engine.smt_solver, Evidence.fromAssertion(smt_claim).engine);
 }
 
 test "knowledge view exposes provenance without mutating store" {
