@@ -100,7 +100,9 @@ La machine ne doit pas appeler récursivement le même évaluateur pour les sous
 
 - `if` et comparaisons pures : prototype partiel déjà présent, avec évaluation de la seule branche sélectionnée.
 - `seq` et `block` : frame explicite commune pour les séquences n-aires non vides. Les expressions sont évaluées strictement de gauche à droite ; chaque résultat intermédiaire est abandonné et le dernier devient le résultat. Les enfants sont copiés dans une tranche possédée par la frame, indépendante de la croissance de `Store.pool`. La reprise conserve l'index courant et ne rejoue pas les expressions déjà terminées.
-- `let`, constructeurs et appels de fonctions/clauses restent à migrer. `let` attend le contrat d'isolation des environnements décrit plus bas.
+- `let` (forme S-expression) et `.bind` (forme Core) : une frame explicite évalue la valeur dans l'environnement parent, clone l'environnement, installe le binding dans le clone, puis évalue le corps. La frame conserve parent et enfant ; la sortie restaure le parent et libère l'enfant. Les symboles liés sont résolus depuis l'environnement courant. Les scopes imbriqués masquant le même symbole sont testés. La forme S-expression exige un binder symbole et trois arguments ; les holes restent non pris en charge. Les bindings Core sans corps renvoient la valeur sans modifier l'environnement.
+- `tuple` : frame n-aire possédant ses enfants et ses valeurs déjà évaluées ; construction seulement après évaluation de tous les éléments, dans l'ordre gauche-droite. La reprise ne rejoue pas les éléments précédents. Cela couvre le tuple builtin, pas les constructeurs ADT utilisateur.
+- Les constructeurs ADT utilisateur et appels de fonctions/clauses restent à migrer.
 
 ### R1.3 — effets et nettoyage
 
@@ -221,3 +223,60 @@ Le test de progression utilise une condition 1 < 2, sélectionne la valeur 7 et 
 ## 8. Critère de sortie R1
 
 R1 n'est terminé que lorsque l'application, les formes de contrôle nécessaires, les appels et les effets traversés par le chemin supporté peuvent suspendre puis reprendre avec leurs tests de non-rejeu verts. La simple existence d'une pile de frames, d'un `Continuation` copié ou d'un flag `capturing` ne satisfait pas ce critère.
+
+
+## 5.4 — Environnements lexicaux possédés (R1.2 partiel)
+
+Le prototype accepte maintenant les nœuds Core `.bind`, la forme S-expression `let` et les symboles liés, uniquement lorsqu'il est initialisé avec `R1StepMachine.initWithEnv`.
+
+- La machine retient une référence à l'environnement racine pendant toute sa durée de vie.
+- À l'entrée d'un `.bind` avec corps, la valeur est évaluée dans l'environnement parent. Après validation de cette valeur, un clone indépendant est créé et le binding est installé dans ce clone.
+- Le corps s'exécute avec le clone comme environnement courant. La frame conserve les pointeurs parent/enfant ; à la sortie, le parent est restauré avant que la référence de l'enfant soit libérée.
+- Les frames imbriquées suivent le même protocole. Un binding interne peut masquer un nom sans modifier le binding du scope externe.
+- Un `.bind` sans corps (un enfant) retourne sa valeur et ne crée pas de scope observable ; un `.bind` avec corps (deux enfants) ouvre le scope. Toute autre arité est rejetée comme `unsupported`, sans ignorer d'enfants.
+- La forme S-expression `let` réutilise la même frame et clone l'environnement avant de poser le nom. Elle préserve donc un éventuel binding homonyme du caller, contrairement au handler historique qui supprimait le nom à la sortie. Le sous-ensemble actuel refuse les binders qui ne sont pas des symboles.
+- Si l'environnement est absent ou si une forme dépasse le sous-ensemble supporté, la machine retourne `unsupported`. Une erreur d'allocation est terminale et ne laisse pas de binding partiellement installé.
+- Les tests de régression couvrent les scopes Core imbriqués avec shadowing et suspension, le rejet des arités `.bind` non prises en charge, ainsi que `let` S-expression sur un nom déjà présent dans l'environnement racine. Ils vérifient les résultats et l'absence de mutation de l'environnement caller.
+
+**Limites :** `Env.clone` copie la table de bindings, pas les objets référencés par les `Id`. La machine reste liée au Store et au même allocator ; les références d'environnement ne sont pas atomiques et ne peuvent pas encore être partagées entre workers. Les tableaux d'arguments et de valeurs des frames tuple partagent désormais une seule allocation contiguë. Cette tranche ne rend pas les closures générales, `letrec`, les appels utilisateur, les effets ou la mutation arbitraire reprenables. Elle établit seulement l'isolation et la durée de vie nécessaires à la prochaine tranche.
+
+
+## 5.5 — Construction de tuples reprenable (R1.2 partiel)
+
+Le builtin `tuple` possède maintenant une frame n-aire dédiée. Elle réserve un unique bloc contigu pour les `Id` des éléments et les valeurs calculées, puis avance strictement de gauche à droite. Le nœud tuple final n'est construit qu'une fois tous les éléments terminés. La suspension conserve l'index et les valeurs déjà produites ; `deinit` et `popFrame` libèrent les deux tableaux possédés. Le test suspend après le premier élément (lui-même une addition), reprend, vérifie le résultat et confirme que les quatre feuilles attendues n'ont été consommées qu'une fois.
+
+Cette frame ne traite pas encore les constructeurs ADT déclarés par `data`, leurs tags runtime, ni les appels de clauses. Elle ne modifie pas `Engine.eval`.
+
+## 9. Convergence avec les continuations runtime (prochaine tranche)
+
+Le prototype R1 et `src/core/continuation.zig` ne représentent pas encore le même objet :
+
+- `R1StepMachine` contient un état exécutable local : expression courante, slot de résultat, phase de chaque frame, enfants possédés, valeurs déjà calculées et environnements retenus.
+- `continuation.Frame` / `CaptureStack` contiennent des frames symboliques (position, identifiant d'expression, environnement, compteurs). Le modèle historique documente explicitement que certains arguments peuvent être réévalués au resume.
+- Une frame symbolique ne doit donc pas être convertie artificiellement en frame R1, ni être annoncée comme une continuation exécutable.
+
+### Transfert de propriété requis
+
+La première continuation R1 doit être une enveloppe one-shot autour de l'état exact de `R1StepMachine` :
+
+1. **Capture** : transférer la propriété du buffer `frames` (sans recopier ni reconstruire les frames), puis enregistrer `current`, `result`, `state`, `current_env` et les compteurs nécessaires.
+2. **Environnements** : conserver la référence racine ; les références des environnements enfants restent détenues par les frames binding. Le transfert ne doit ni ajouter une référence par alias ni libérer un environnement encore référencé.
+3. **Store** : la continuation reste liée au `Store` propriétaire tant qu'aucun handle stable inter-Store n'existe. Le `Store` doit donc rester vivant et ne peut pas être réinitialisé pendant qu'une continuation le référence.
+4. **Resume** : consommer le handle one-shot et transférer le buffer et les références vers une nouvelle machine R1. Un deuxième resume doit échouer sans toucher à l'état déjà transféré.
+5. **Drop/cancel** : libérer exactement une fois les allocations `sequence_args` / `tuple_storage`, les environnements enfants, la référence racine et le buffer de frames.
+6. **Échec de capture** : préserver la machine source si la réservation ou la préparation du transfert échoue ; ne jamais laisser un demi-transfert.
+
+### Safepoints et effets
+
+Le quantum CPU/fuel doit être vérifié entre transitions R1, pas au milieu d'une mutation de frame. Une suspension à la frontière d'une transition conserve le prochain pas à exécuter. Les effets ne peuvent être intégrés qu'après définition d'un protocole d'opération : effet non encore exécuté, effet terminé avec résultat conservé, ou effet en attente avec identifiant de requête. Une reprise ne doit jamais réémettre un effet déjà acquitté.
+
+### Critères bloquants
+
+- capture puis resume donne le même résultat et la même trace observable qu'une exécution sans suspension ;
+- aucune feuille, aucun argument et aucun effet antérieur au safepoint n'est rejoué ;
+- double-resume, double-drop, abandon après capture et OOM sont testés avec allocateur comptable ;
+- la durée de vie du Store et des Env est vérifiée sous capture, reprise, annulation et erreur ;
+- les frames sont transférées, pas clonées sur le chemin chaud ;
+- le scheduler ne met une tâche en `.preempted` qu'après obtention d'une continuation R1 possédée.
+
+Cette tranche de convergence n'est pas encore implémentée. Elle est la prochaine étape après validation de R1.2 (frames lexicales et tuples).
