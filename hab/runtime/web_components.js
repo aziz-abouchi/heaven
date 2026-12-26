@@ -36,18 +36,29 @@
     attributeChangedCallback(name, oldValue, newValue) {
       if (oldValue === newValue) return;
       const declarations = this.constructor.properties || {};
-      const declaration = declarations[name];
-      if (declaration && declaration.attribute !== false) {
+      const entry = Object.entries(declarations).find(([property, declaration]) =>
+        declaration.attribute !== false &&
+        (declaration.attribute || property.replace(/[A-Z]/g, c => "-" + c.toLowerCase())) === name
+      );
+      if (entry) {
+        const [property, declaration] = entry;
         const type = declaration.type || String;
-        this[name] = newValue === null
-          ? (Object.prototype.hasOwnProperty.call(declaration, "default") ? declaration.default : null)
-          : type === Boolean ? true
-          : type === Number ? Number(newValue)
-          : type === String ? newValue
-          : newValue;
-        if (type === Number && newValue !== null && !Number.isFinite(this[name])) {
-          throw new TypeError("[hab] invalid numeric attribute: " + name);
+        let value;
+        if (newValue === null) {
+          value = Object.prototype.hasOwnProperty.call(declaration, "default")
+            ? declaration.default
+            : type === Boolean ? false : null;
+        } else if (type === Boolean) {
+          value = true;
+        } else if (type === Number) {
+          value = Number(newValue);
+          if (!Number.isFinite(value)) {
+            throw new TypeError("[hab] invalid numeric attribute: " + name);
+          }
+        } else {
+          value = newValue;
         }
+        this[property] = value;
       }
       if (typeof this.attributeChanged === "function") {
         this.attributeChanged(name, oldValue, newValue);
@@ -109,14 +120,31 @@
       throw new TypeError("[hab] custom elements must extend HabElement");
     }
     const properties = ElementClass.properties || {};
+    const observed = new Set();
     for (const [key, declaration] of Object.entries(properties)) {
       if (!/^[a-z][a-zA-Z0-9]*$/.test(key) || FORBIDDEN_PROPERTIES.has(key) ||
-          /^on/i.test(key) || !declaration || typeof declaration !== "object") {
+          /^on/i.test(key) || !declaration || typeof declaration !== "object" ||
+          Array.isArray(declaration)) {
         throw new TypeError("[hab] invalid component property declaration: " + key);
       }
       if (declaration.type !== undefined &&
           ![String, Number, Boolean].includes(declaration.type)) {
         throw new TypeError("[hab] unsupported property type: " + key);
+      }
+      if (declaration.attribute !== undefined &&
+          declaration.attribute !== false &&
+          (typeof declaration.attribute !== "string" ||
+           !/^[a-z][a-z0-9-]*$/.test(declaration.attribute))) {
+        throw new TypeError("[hab] invalid observed attribute name: " + key);
+      }
+      const attribute = declaration.attribute === false
+        ? null
+        : declaration.attribute || key.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
+      if (attribute !== null) {
+        if (observed.has(attribute)) {
+          throw new TypeError("[hab] duplicate observed attribute: " + attribute);
+        }
+        observed.add(attribute);
       }
     }
     if (definitions.has(name) || global.customElements.get(name)) {
