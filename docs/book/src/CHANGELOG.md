@@ -9,6 +9,11 @@
 
 
 
+## 2026-12-26 — Durée de vie des spans du Store
+
+- Les chemins d'évaluation récursive, de bêta-réduction, d'expansion de macros, de pliage de constantes et de conversion des trous copient les IDs empruntés avant toute mutation susceptible de déplacer `pool.items`.
+- Les régressions réduisent volontairement la capacité du pool et forcent sa croissance pendant les évaluations ; l'audit S0 global reste ouvert pour les chemins non couverts.
+
 ### 2026-12-26 — Intégrité des benchmarks
 
 - Le harness `bench/representation/measure.py` utilise désormais la médiane des répétitions et publie min/max.
