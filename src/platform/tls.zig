@@ -87,7 +87,7 @@ pub const TlsConn = struct {
 };
 
 // Ouvre une connexion TLS sur un fd TCP deja connecte.
-// hostname : pour SNI (obligatoire pour les vhosts modernes).
+// hostname : SNI et verification stricte du certificat pour ce nom.
 pub fn connect(fd: i64, hostname: [*:0]const u8) TlsError!TlsConn {
     const method = TLS_client_method();
     const ctx = SSL_CTX_new(method) orelse return error.InitFailed;
