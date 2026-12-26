@@ -225,16 +225,17 @@ Cette cible ne doit pas être confondue avec l'état actuel des panneaux.
 | Surface | Ce qui fonctionne réellement | Ce qui manque |
 |---|---|---|
 | IDE | `/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug et Observatory | intégration LSP complète, diagnostics structurés, cycle projet unifié et composition native sans iframes |
-| E-Graph | snapshot réel de la dernière saturation CAS du moteur WASM, transmis par `BroadcastChannel('heaven-egraph')` ; `/api/egraph` reste le fallback natif | exploration interactive Hab, sélection, provenance détaillée et flux pas-à-pas |
-| Runtime Observatory | cardinalités du snapshot E-Graph ; événements locaux reçus dans l'onglet | snapshots versionnés des acteurs, tâches, processus et nœuds |
+| E-Graph | snapshot réel de la dernière saturation CAS ; graphe biparti classes ↔ nœuds membres, filtre, sélection et liste des preuves de fusion | arêtes d'opérandes, provenance formelle des règles, révisions et historique temporel |
+| Runtime Observatory | cardinalités et membership graph E-Graph ; `Engine.formatRuntimeStats`, exposé par un buffer WASM statique, donne le nombre d'`Engine.Process` et une estimation de leur stockage, ainsi que les compteurs/capacités des buffers Core Store et les octets de chaînes internées | snapshots versionnés des acteurs, tâches, processus et nœuds ; CPU/RSS hôte et métriques attribuées |
 | Dashboard Store | endpoint historique Vessel `/telemetry` : nœuds, symboles, estimation de taille | schéma versionné et exposition depuis le serveur HTTP Heaven pur |
 | Debug console | journaux réellement transmis par le runtime navigateur | pas-à-pas, breakpoints, pile d'appels et inspection des variables |
 | Profilage | `src/core/profiler.zig` mesure partiellement le processus natif | API Hab, séries temporelles, HostSnapshot et attribution fine |
 
-Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capture one-shot à l'abonnement puis appelle `@egraph_arm` avant chaque commande ; il diffuse le dernier snapshot de saturation terminée via BroadcastChannel, en lisant directement le pointeur et la longueur du snapshot dans la mémoire WASM plutôt que le buffer de sortie texte de 8 KiB. Le panneau Observatory affiche les cardinalités présentes dans ce snapshot et laisse les mesures
-CPU/RSS indisponibles lorsqu'aucune API ne les fournit. Les événements
+Le runtime navigateur utilise maintenant un parcours récursif du sous-ensemble Hab sûr ; ce jalon ne constitue pas encore un renderer HTML/DOM complet. Dans le Workbench, le REPL arme la capture one-shot à l'abonnement puis appelle `@egraph_arm` avant chaque commande ; il diffuse le dernier snapshot de saturation terminée via BroadcastChannel, en lisant directement le pointeur et la longueur du snapshot dans la mémoire WASM plutôt que le buffer de sortie texte de 8 KiB. Le panneau Observatory affiche les cardinalités et une vue de membership classes/nœuds. Le rendu est borné à 60 classes et 120 nœuds membres, avec au plus 100 membres et 40 preuves dans le détail d'une classe ; il ne fabrique pas les arêtes d'opérandes, absentes du schéma actuel. Les statistiques `Engine.Process` sont rafraîchies à l'abonnement et après une commande ; l'estimation de stockage couvre les capacités des mailboxes/traces/liens, pas le RSS réel. Les mesures CPU/RSS hôte restent indisponibles. Les événements
 `heaven-swarm` comptés dans le navigateur sont locaux à l'onglet :
-ils ne représentent pas un compteur global du runtime.
+ils ne représentent pas un compteur global du runtime. Le handle `cap_acquire("egraph:snapshot")` est vérifié par `checkCap`, mais l'acquisition self-service et le scope `any` empêchent d'en faire une frontière de sécurité.
+
+![Vue Observatory du graphe E-Graph et des statistiques runtime](images/27-hab-observatory.svg)
 
 Le debugger historique simulait des pas d'exécution. Cette simulation
 a été retirée. Le panneau est désormais une console de logs ; il ne
