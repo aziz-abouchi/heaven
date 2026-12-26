@@ -36,95 +36,78 @@ pub const UnifyError = error{
 /// (succ (succ zero)) -> 2, (mul 2 3) -> 6, (mul x 0) -> 0.
 /// Appelle récursivement evalArith sur les arguments pour gérer les
 /// expressions imbriquées (ex: succ (succ zero)).
+fn intLiteralValue(store: *const Store, id: Id) ?i64 {
+    if (id >= store.len()) return null;
+    const node = store.get(id);
+    if (node.tag != .lit or node.aux >= store.lits.items.len) return null;
+    return switch (store.lits.items[node.aux]) {
+        .int => |value| value,
+        else => null,
+    };
+}
+
+/// Réduction arithmétique partielle pour l'unification.
+/// Les IDs enfants sont copiés avant la récursion, qui peut faire croître Store.pool.
 fn evalArith(ctx: *const Ctx, id: Id) !Id {
     if (id >= ctx.store.len()) return id;
     const node = ctx.store.get(id);
     if (node.tag != .apply) return id;
-    
+
     const func = ctx.store.get(node.payload);
     if (func.tag != .sym) return id;
-    
     const name = ctx.store.interner.resolve(func.payload);
-    const pool = ctx.store.pool.items;
-    const args = node.span_a.slice(pool);
-    
-    // Cas : (add zero x) -> x  ou  (add x zero) -> x  ou  (add 2 3) -> 5
+    const args = try ctx.store.snapshotArgs(ctx.allocator, ctx.store.spanSliceConst(node.span_a));
+    defer ctx.allocator.free(args);
+
     if (std.mem.eql(u8, name, "add") or std.mem.eql(u8, name, "+")) {
         if (args.len == 3) {
-            // Evaluer recursivement les arguments d'abord
             const arg1 = try evalArith(ctx, args[1]);
             const arg2 = try evalArith(ctx, args[2]);
             const node1 = ctx.store.get(arg1);
             const node2 = ctx.store.get(arg2);
-            
-            // (add zero x) -> x
-            if (node1.tag == .sym and std.mem.eql(u8, ctx.store.interner.resolve(node1.payload), "zero")) {
-                return arg2;
-            }
-            // (add x zero) -> x
-            if (node2.tag == .sym and std.mem.eql(u8, ctx.store.interner.resolve(node2.payload), "zero")) {
-                return arg1;
-            }
-            // (add 2 3) -> 5
-            if (node1.tag == .lit and node2.tag == .lit) {
-                const lit1 = ctx.store.get(node1.payload);
-                const lit2 = ctx.store.get(node2.payload);
-                if (lit1.tag == .int and lit2.tag == .int) {
-                    return try ctx.store.lit(.{ .int = lit1.payload + lit2.payload });
+            if (node1.tag == .sym and std.mem.eql(u8, ctx.store.interner.resolve(node1.payload), "zero")) return arg2;
+            if (node2.tag == .sym and std.mem.eql(u8, ctx.store.interner.resolve(node2.payload), "zero")) return arg1;
+            if (intLiteralValue(ctx.store, arg1)) |lhs| {
+                if (intLiteralValue(ctx.store, arg2)) |rhs| {
+                    const sum = @addWithOverflow(lhs, rhs);
+                    if (sum[1] == 0) return try ctx.store.lit(.{ .int = sum[0] });
                 }
             }
         }
     }
-    
-    // Cas : (mul x 0) -> 0, (mul 0 x) -> 0, (mul x 1) -> x, (mul 1 x) -> x, (mul 2 3) -> 6
+
     if (std.mem.eql(u8, name, "mul") or std.mem.eql(u8, name, "*")) {
         if (args.len == 3) {
             const arg1 = try evalArith(ctx, args[1]);
             const arg2 = try evalArith(ctx, args[2]);
-            const node1 = ctx.store.get(arg1);
-            const node2 = ctx.store.get(arg2);
-            
             const zero_lit = try ctx.store.lit(.{ .int = 0 });
             const one_lit = try ctx.store.lit(.{ .int = 1 });
-            
-            // (mul x 0) -> 0 ou (mul 0 x) -> 0
-            if (expr.structuralEql(ctx.store, arg1, zero_lit) or expr.structuralEql(ctx.store, arg2, zero_lit)) {
-                return zero_lit;
-            }
-            // (mul x 1) -> x
+            if (expr.structuralEql(ctx.store, arg1, zero_lit) or expr.structuralEql(ctx.store, arg2, zero_lit)) return zero_lit;
             if (expr.structuralEql(ctx.store, arg2, one_lit)) return arg1;
-            // (mul 1 x) -> x
             if (expr.structuralEql(ctx.store, arg1, one_lit)) return arg2;
-            // (mul 2 3) -> 6
-            if (node1.tag == .lit and node2.tag == .lit) {
-                const lit1 = ctx.store.get(node1.payload);
-                const lit2 = ctx.store.get(node2.payload);
-                if (lit1.tag == .int and lit2.tag == .int) {
-                    return try ctx.store.lit(.{ .int = lit1.payload * lit2.payload });
+            if (intLiteralValue(ctx.store, arg1)) |lhs| {
+                if (intLiteralValue(ctx.store, arg2)) |rhs| {
+                    const product = @mulWithOverflow(lhs, rhs);
+                    if (product[1] == 0) return try ctx.store.lit(.{ .int = product[0] });
                 }
             }
         }
     }
-    
-    // Cas : (succ n) -> n + 1 (avec evaluation recursive de n)
+
     if (std.mem.eql(u8, name, "succ")) {
         if (args.len == 2) {
             const arg = try evalArith(ctx, args[1]);
             const arg_node = ctx.store.get(arg);
-            // (succ 5) -> 6
-            if (arg_node.tag == .lit) {
-                const lit = ctx.store.get(arg_node.payload);
-                if (lit.tag == .int) {
-                    return try ctx.store.lit(.{ .int = lit.payload + 1 });
-                }
+            if (intLiteralValue(ctx.store, arg)) |value| {
+                const incremented = @addWithOverflow(value, 1);
+                if (incremented[1] == 0) return try ctx.store.lit(.{ .int = incremented[0] });
             }
-            // (succ zero) -> 1
             if (arg_node.tag == .sym and std.mem.eql(u8, ctx.store.interner.resolve(arg_node.payload), "zero")) {
                 return try ctx.store.lit(.{ .int = 1 });
             }
         }
     }
-    
+
     return id;
 }
 
@@ -501,4 +484,52 @@ test "unify snapshots parent arguments across recursive AC canonicalization" {
 
     try std.testing.expect(try unify(&ctx, a, b, &subst));
     try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+
+test "unification arithmetic multiplication reads literal aux" {
+    const allocator = std.testing.allocator;
+    var store = try Store.init(allocator);
+    defer store.deinit();
+
+    const two = try store.lit(.{ .int = 2 });
+    const three = try store.lit(.{ .int = 3 });
+    const six = try store.lit(.{ .int = 6 });
+    const mul_sym = try store.sym("mul");
+    const mul_2_3 = try store.apply(mul_sym, &.{ two, three });
+
+    const ctx = Ctx{ .store = &store, .allocator = allocator };
+    var subst = Subst{};
+    defer subst.deinit(allocator);
+    try std.testing.expect(try unify(&ctx, mul_2_3, six, &subst));
+}
+
+test "unification arithmetic successor reads literal aux" {
+    const allocator = std.testing.allocator;
+    var store = try Store.init(allocator);
+    defer store.deinit();
+
+    const five = try store.lit(.{ .int = 5 });
+    const six = try store.lit(.{ .int = 6 });
+    const succ_sym = try store.sym("succ");
+    const succ_five = try store.apply(succ_sym, &.{five});
+
+    const ctx = Ctx{ .store = &store, .allocator = allocator };
+    var subst = Subst{};
+    defer subst.deinit(allocator);
+    try std.testing.expect(try unify(&ctx, succ_five, six, &subst));
+}
+
+test "unification arithmetic overflow leaves expression unreduced" {
+    const allocator = std.testing.allocator;
+    var store = try Store.init(allocator);
+    defer store.deinit();
+
+    const max = try store.lit(.{ .int = std.math.maxInt(i64) });
+    const one = try store.lit(.{ .int = 1 });
+    const add_sym = try store.sym("add");
+    const add_max_one = try store.apply(add_sym, &.{ max, one });
+    const ctx = Ctx{ .store = &store, .allocator = allocator };
+
+    try std.testing.expectEqual(add_max_one, try evalArith(&ctx, add_max_one));
 }
