@@ -725,9 +725,12 @@ pub const Heaven = struct {
         switch (node.tag) {
             .hole => return self.store.mkEvar() catch return error.OutOfMemory,
             .apply => {
-                const new_fn = try self.holesToEvars(node.payload);
-                const all = self.store.spanSliceConst(node.span_a);
+                // Recursive conversion may append spans to Store.pool.
+                // Own the complete child list before descending into any child.
+                const all = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(all);
                 if (all.len < 1) return id;
+                const new_fn = try self.holesToEvars(node.payload);
                 var args = try self.allocator.alloc(Id, all.len - 1);
                 defer self.allocator.free(args);
                 var changed = (new_fn != node.payload);
