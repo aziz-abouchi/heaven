@@ -825,3 +825,13 @@ fn collectGlobals(set: *std.AutoHashMap(u32, void), f: *const MirFunction) !void
         }
     }
 }
+
+
+test "QBE backend rejects unresolved fallthrough" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    try std.testing.expectError(error.UnresolvedFallthrough, emitQbe(allocator, &mf));
+}
