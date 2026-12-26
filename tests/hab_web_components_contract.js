@@ -20,23 +20,20 @@ class FakeHTMLElement extends FakeNode {
 }
 const registry = new Map();
 const window = {
-  HTMLElement: FakeHTMLElement,
-  Node: FakeNode,
-  CustomEvent: FakeCustomEvent,
-  queueMicrotask: (fn) => pending.push(fn),
+  HTMLElement: FakeHTMLElement, Node: FakeNode, CustomEvent: FakeCustomEvent,
+  queueMicrotask: fn => pending.push(fn),
   customElements: {
     define(name, ctor) { if (registry.has(name)) throw new Error("duplicate"); registry.set(name, ctor); },
-    get(name) { return registry.get(name); },
+    get(name) { return registry.get(name); }
   },
   document: {
-    createElement(name) { const Ctor = registry.get(name); if (!Ctor) throw new Error("unknown"); return new Ctor(); },
-  },
+    createElement(name) { const Ctor = registry.get(name); if (!Ctor) throw new Error("unknown"); return new Ctor(); }
+  }
 };
 vm.runInNewContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), { window });
-
 const api = window.habComponents;
 class CounterElement extends api.HabElement {
-  static get observedAttributes() { return ["value"]; }
+  static get properties() { return { value: { type: String, default: "0" } }; }
   onConnect() { this.connected = true; }
   onDisconnect() { this.disconnected = true; }
   render() { return new FakeNode("span", this.value || "0"); }
@@ -45,7 +42,9 @@ api.define("hab-counter", CounterElement);
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
 assert.equal(element.children.length, 1);
+assert.deepEqual(CounterElement.observedAttributes, ["value"]);
 element.isConnected = true;
+element.connectedCallback();
 element.connectedCallback();
 assert.equal(element.connected, true);
 assert.equal(pending.length, 1);
@@ -59,10 +58,19 @@ assert.throws(() => api.define("badname", CounterElement), /hyphen/);
 assert.throws(() => api.create("unknown-widget"), /unknown component/);
 assert.throws(() => api.create("hab-counter", { innerHTML: "<img>" }), /unsafe HTML/);
 assert.throws(() => api.create("hab-counter", { onclick() {} }), /unsafe HTML/);
-assert.throws(() => api.create("hab-counter", Object.fromEntries([["__proto__", { polluted: true }]])), /unsafe HTML/);
+assert.throws(() => api.create("hab-counter", { undeclared: 1 }), /undeclared/);
+assert.throws(() => api.create("hab-counter", { value: 3 }), /wrong type/);
+assert.throws(() => api.create("hab-counter", Object.defineProperty({}, "value", { get() { throw Error("getter ran"); }, enumerable: true })), /accessor/);
 assert.throws(() => api.create("hab-counter", null, ["not a node"]), /DOM Nodes/);
+const bad = api.create("hab-counter", { value: "ok" });
+bad.render = () => "<b>not a node</b>";
+bad.isConnected = true;
+bad.connectedCallback();
+pending.shift()();
+assert.equal(bad.lastEvent.type, "hab-render-error");
+element.disconnectedCallback();
 element.disconnectedCallback();
 assert.equal(element.disconnected, true);
-assert.equal(element.isConnected, true); // Browser owns isConnected; callback only gates scheduled work.
+assert.equal(element.isConnected, true);
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");
