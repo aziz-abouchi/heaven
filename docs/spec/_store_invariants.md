@@ -156,3 +156,12 @@ La tranche de correction reprend les chemins supplémentaires suivants :
 | Heaven.holesToEvars | La conversion récursive peut invalider les frères. | Snapshot complet avant la conversion du premier enfant ; test de croissance forcée. |
 
 Ces tests vérifient les chemins ciblés, pas l'ensemble des emprunts transitifs du Store. L'issue #38 reste ouverte jusqu'à audit des autres consommateurs de slices et des callees qu'ils invoquent.
+
+
+### Complément de l'audit #38 — substituteurs et reconstruction E-graph (2026-12-26)
+
+- `pattern.substitutePattern(.apply)` snapshotte maintenant le span du parent dès l'entrée dans la branche, avant toute récursion sur le callee. La relecture a confirmé que l'ordre précédent relisait le pool courant après la récursion ; aucun UAF n'était démontré. Ce snapshot anticipé rend néanmoins l'invariant explicite et résistant à une future réorganisation.
+- `Rewriter.substitute(.apply)` applique le même snapshot précoce. Lors de la reconstruction, il exclut `span_a[0]` lorsque cet élément est le callee : `Store.apply` le préfixe déjà. L'ancien code le retransmettait comme argument et dupliquait la fonction.
+- Tests : croissance forcée du pool pendant la substitution du callee, vérification des arguments du sous-arbre et du parent, et vérification de l'arité reconstruite.
+
+Cette tranche ne clôt pas l'audit S0. Les emprunts restants et leurs effets transitifs doivent encore être classés.
