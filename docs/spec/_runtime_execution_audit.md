@@ -191,7 +191,7 @@ Le profiler existant (`src/core/profiler.zig`) calcule `cpu_time_ns` à partir d
 Cette primitive ne réveille pas encore automatiquement une tâche à l'arrivée d'un message dans une mailbox. Elle ne transforme jamais `.preempted` en `.ready` : une tâche préemptée exige d'abord la restauration de sa continuation possédée. Le branchement mailbox/actor reste un lot distinct.
 ### 2.9 — Pont mailbox → scheduler par identité d'acteur (2026-12-26)
 
-`Scheduler.wakeActor(actor_id)` permet au coordinateur runtime de signaler qu'un message vient d'être ajouté avec succès à la mailbox de l'acteur. La transition `.blocked -> .ready` n'est autorisée que si un unique task est associé à cet acteur.
+`Scheduler.wakeActor(actor_id)` permet au coordinateur runtime de signaler qu'un message vient d'être ajouté avec succès à la mailbox de l'acteur. La transition `.blocked -> .ready` n'est autorisée que si un unique task non terminal est associé à cet acteur ; les tâches `.finished` et `.cancelled` historiques sont ignorées.
 
 Les cas acteur absent, tâche déjà runnable/non bloquée et association ambiguë sont rejetés sans mutation. L'unicité évite de lancer deux handlers simultanément pour un même acteur isolé. L'appel reste explicite côté coordinateur : `Mailbox.send` ne dépend pas directement du scheduler.
 
