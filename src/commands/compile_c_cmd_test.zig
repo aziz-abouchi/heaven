@@ -113,3 +113,62 @@ test "compile-c import: détecte les réponses en erreur" {
     try std.testing.expect(!compile_c_cmd.isImportFailureMessage("✓ import Inf"));
     try std.testing.expect(!compile_c_cmd.isImportFailureMessage("✓ import déjà importé"));
 }
+
+
+test "compile-c lowering snapshots outer args across forced pool growth" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const count = 20_000;
+    const func = try store.sym("f");
+    const arg = try store.int(1);
+    const children = try allocator.alloc(expr.Id, count);
+    defer allocator.free(children);
+
+    for (children) |*child| {
+        child.* = try store.apply(func, &.{arg});
+    }
+    const root = try store.apply(func, children);
+    const capacity_before = store.pool.capacity;
+
+    // Lowering each child appends a new span. The aggregate crosses the
+    // Store's initial 50,000-Id pool capacity while the outer args are read.
+    const lowered = try compile_c_cmd.lowerHpToStore(allocator, &store, root);
+    const lowered_node = store.get(lowered);
+    const lowered_args = store.applyArgs(lowered_node);
+    try std.testing.expectEqual(@as(usize, count), lowered_args.len);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    const first = store.get(lowered_args[0]);
+    const last = store.get(lowered_args[count - 1]);
+    try std.testing.expectEqual(expr.Tag.apply, first.tag);
+    try std.testing.expectEqual(expr.Tag.apply, last.tag);
+}
+
+
+test "compile-c bind lowering snapshots children across forced pool growth" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const func = try store.sym("f");
+    const arg = try store.int(1);
+    const value = try store.apply(func, &.{arg});
+    const body = try store.apply(func, &.{arg});
+    const name_id = try store.sym("x");
+    const root = try store.bindSymWithBody(store.get(name_id).payload, value, body);
+
+    // The value child lowering appends a span and relocates pool.items
+    // before the body child is read from the original bind span.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const lowered = try compile_c_cmd.lowerHpToStore(allocator, &store, root);
+
+    const lowered_node = store.get(lowered);
+    try std.testing.expectEqual(expr.Tag.bind, lowered_node.tag);
+    const children = store.spanSliceConst(lowered_node.span_a);
+    try std.testing.expectEqual(@as(usize, 2), children.len);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(children[0]).tag);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(children[1]).tag);
+}
