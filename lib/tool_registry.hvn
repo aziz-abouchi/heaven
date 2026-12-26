@@ -77,7 +77,7 @@ registry_builtin _ =
       (TLCons
         (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0)
         (TLCons
-          (Tool "fs_read" "Read file by path" 1 1 0)
+          (Tool "fs_read" "Read local file by path (trusted process only; not sandboxed)" 1 1 0)
           (TLCons
             (Tool "count_chars" "Count chars in text" 0 0 0)
             (TLCons
