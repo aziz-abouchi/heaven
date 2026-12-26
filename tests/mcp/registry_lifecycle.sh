@@ -82,6 +82,10 @@ if set(by_name) != set(tools):
     raise SystemExit(f"advertised tools differ from the audited set: {sorted(by_name)}")
 if len(listed) != 14:
     raise SystemExit(f"expected 14 exposed tools, got {len(listed)}")
+fs_description = by_name["fs_read"].get("description", "").lower()
+fs_path_description = by_name["fs_read"].get("inputSchema", {}).get("properties", {}).get("path", {}).get("description", "").lower()
+if "trusted process only" not in fs_description or "not sandboxed" not in fs_path_description:
+    raise SystemExit("fs_read must advertise its local trusted-process boundary")
 for disabled in ("heaven_expand", "egraph_query"):
     if disabled in by_name:
         raise SystemExit(f"disabled tool {disabled} was advertised")
