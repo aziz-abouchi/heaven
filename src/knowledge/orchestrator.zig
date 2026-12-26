@@ -58,6 +58,7 @@ pub const Collector = struct {
     results: *std.ArrayListUnmanaged(reasoning.Result),
     limit: usize,
     engine: reasoning.Engine,
+    trust_ceiling: reasoning.Trust,
 
     pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
         if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
@@ -86,6 +87,9 @@ pub const Collector = struct {
 
         var evidence = proposed.evidence;
         evidence.engine = self.engine;
+        if (trustRank(evidence.trust) > trustRank(self.trust_ceiling)) {
+            evidence.trust = self.trust_ceiling;
+        }
         evidence.rule_id = rule_id;
         evidence.premises = premises;
 
@@ -105,6 +109,8 @@ pub const Adapter = struct {
     capabilities: []const Capability,
     context: *anyopaque,
     execute: AdapterFn,
+    /// Host-controlled maximum trust an adapter may contribute.
+    trust_ceiling: reasoning.Trust = .untrusted,
 };
 
 pub const Registry = struct {
@@ -205,6 +211,7 @@ pub const Orchestrator = struct {
                 .results = &report.results,
                 .limit = result_limit,
                 .engine = adapter.engine,
+                .trust_ceiling = adapter.trust_ceiling,
             };
             const status: InvocationStatus = adapter.execute(
                 adapter.context,
@@ -228,6 +235,17 @@ pub const Orchestrator = struct {
         return report;
     }
 };
+
+fn trustRank(trust: reasoning.Trust) u8 {
+    return switch (trust) {
+        .untrusted => 0,
+        .source_asserted => 1,
+        .derived => 2,
+        .inferred => 3,
+        .externally_claimed => 4,
+        .kernel_checked => 5,
+    };
+}
 
 fn supportsRequired(available: []const Capability, required: []const Capability) bool {
     for (required) |wanted| {
@@ -262,7 +280,7 @@ test "orchestrator routes by capability and preserves adapter provenance" {
                 .evidence = .{
                     .engine = .llm, // The registry identity must override adapter claims.
                     .outcome = .candidate,
-                    .trust = .untrusted,
+                    .trust = .inferred, // Must be clamped by the host policy.
                 },
                 .subject = request.query,
                 .predicate = "suggests",
@@ -409,6 +427,7 @@ pub fn registerRdfs(registry: *Registry, context: *RdfsContext) !void {
         .engine = .ontology,
         .capabilities = &.{.ontology},
         .context = @ptrCast(context),
+        .trust_ceiling = .inferred,
         .execute = runRdfs,
     });
 }
