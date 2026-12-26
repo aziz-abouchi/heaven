@@ -22,7 +22,7 @@ tool_kind   (Tool n d p e k) = k
 schema_for "echo" = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 schema_for "time_now" = "{\"type\":\"object\",\"properties\":{}}"
 schema_for "time_ms" = "{\"type\":\"object\",\"properties\":{}}"
-schema_for "fs_read" = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}"
+schema_for "fs_read" = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Trusted local process only; not sandboxed or path-confined\"}},\"required\":[\"path\"]}"
 schema_for "count_chars" = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 schema_for "heaven_eval" = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\",\"description\":\"Heaven expression to evaluate\"}},\"required\":[\"expression\"]}"
 schema_for "heaven_derive" = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}"
@@ -111,7 +111,7 @@ registry_find_by_name name =
   else if name == "echo" then (R.Ok (Tool "echo" "Echoes text" 0 0 0))
   else if name == "time_now" then (R.Ok (Tool "time_now" "Unix timestamp seconds" 0 1 0))
   else if name == "time_ms" then (R.Ok (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0))
-  else if name == "fs_read" then (R.Ok (Tool "fs_read" "Read file by path" 1 1 0))
+  else if name == "fs_read" then (R.Ok (Tool "fs_read" "Read local file by path (trusted process only; not sandboxed)" 1 1 0))
   else if name == "count_chars" then (R.Ok (Tool "count_chars" "Count chars in text" 0 0 0))
   else if name == "heaven_eval" then (R.Ok (Tool "heaven_eval" "Evaluate a Heaven expression" 0 0 1))
   else if name == "heaven_derive" then (R.Ok (Tool "heaven_derive" "Symbolic derivative" 0 0 1))
