@@ -1167,7 +1167,7 @@ test "MIR runtime state persists globals and guest memory across machines" {
 }
 
 
-test "MIR persistent state does not freeze Env fallback values" {
+test "MIR persistent state preserves Env refresh and store precedence" {
     const allocator = std.testing.allocator;
     var store = expr_mod.Store.init(allocator);
     defer store.deinit();
@@ -1178,10 +1178,24 @@ test "MIR persistent state does not freeze Env fallback values" {
     try env.put(sym, try store.int(11));
     var state = try RuntimeState.init(allocator, 256);
     defer state.deinit();
-    var root = try testLoadRoot(allocator, &store, sym);
-    defer root.deinit();
+    var reader = try testLoadRoot(allocator, &store, sym);
+    defer reader.deinit();
 
-    try std.testing.expectEqual(@as(i64, 11), try runRoot(allocator, &root, .{ .env = env, .state = &state }));
+    try std.testing.expectEqual(@as(i64, 11), try runRoot(allocator, &reader, .{ .env = env, .state = &state }));
     try env.put(sym, try store.int(12));
-    try std.testing.expectEqual(@as(i64, 12), try runRoot(allocator, &root, .{ .env = env, .state = &state }));
+    try std.testing.expectEqual(@as(i64, 12), try runRoot(allocator, &reader, .{ .env = env, .state = &state }));
+
+    var writer = MirFunction.initWithStore(allocator, &store);
+    defer writer.deinit();
+    const block = try writer.newBlock();
+    const value = writer.newReg();
+    try writer.blocks.items[block].instrs.append(allocator, .{
+        .const_int = .{ .dest = value, .value = 73 },
+    });
+    try writer.blocks.items[block].instrs.append(allocator, .{
+        .store = .{ .sym = sym, .src = value },
+    });
+    writer.blocks.items[block].terminator = .{ .ret = value };
+    try std.testing.expectEqual(@as(i64, 73), try runRoot(allocator, &writer, .{ .env = env, .state = &state }));
+    try std.testing.expectEqual(@as(i64, 73), try runRoot(allocator, &reader, .{ .env = env, .state = &state }));
 }
