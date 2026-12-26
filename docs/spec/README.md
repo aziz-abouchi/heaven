@@ -104,7 +104,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
-- [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.\n- [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
+- [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
+- [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
 
 ## Plans et chantiers
 
