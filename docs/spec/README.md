@@ -59,8 +59,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Bootstrap et auto-hébergement
 
-- [\`_zig_bootstrap_boundary.md\`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
-- [\`_selfhosting_roadmap.md\`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
+- [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
+- [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
 ## Runtime, continuations et mémoire
 
