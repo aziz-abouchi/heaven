@@ -78,3 +78,7 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 - Ne pas merger une PR draft avant revue, CI verte sur le HEAD exact et vérification de la mergeabilité.
 - Après une fusion, resynchroniser les branches dépendantes et vérifier les changements de base.
 - Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation du résultat.
+
+## Exigence transversale : compilation/transpilation bidirectionnelle
+
+Toute intégration cible doit spécifier le chemin Heaven → cible et le chemin cible → Heaven. Les transformations ne sont pas présumées inverses : chaque paire déclare sa fidélité (Exact, Normalized, Partial, Lossy), ses lois de round-trip, sa provenance, ses métadonnées résiduelles, ses pertes et ses tests sémantiques. Le contrat normatif est la section 11 de `docs/spec/_target_native_compilation.md`. Cette exigence s'applique à toutes les cibles et tous les formats, y compris JVM, BEAM, QBE et WASM.
