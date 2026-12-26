@@ -1,16 +1,27 @@
 # Pilotage des chantiers Heaven — quatre rails
 
-**Date** : 2026-12-25  
-**Règle** : avancer en parallèle sans mélanger les niveaux de garantie ni rendre la baseline instable.
+**Date de synchronisation :** 2026-12-26  
+**Règle :** avancer en parallèle, mais avec une baseline stable, des lots indépendants et des niveaux de garantie explicites.
 
 ## Rails
 
 | Rail | Périmètre | Critère de passage |
 |---|---|---|
-| **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation certifiée | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée |
-| **B — Langage** | syntaxe, élaboration, types, QTT, stdlib, preuves, patterns | exemple `.hvn` exécutable ou rejet précis ; statut documenté |
-| **C — Runtime** | continuations, effets, acteurs, supervision, préemption, distribution, métriques, Hab/River | prototype clairement isolé tant qu'il n'est pas relié au scheduler et au chemin d'exécution |
-| **D — Recherche** | HoTT, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim | spécification, modèle ou simulation ; aucun changement sémantique implicite du chemin stable |
+| **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée |
+| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, types, QTT, stdlib, preuves | exemples exécutables ou rejets précis ; exhaustivité et multiplicités testées |
+| **C — River / Hab** | continuations, effets, scheduler, acteurs, supervision, préemption, distribution, observabilité et atelier | un parcours local de bout en bout, avec ownership, annulation, budgets et traces vérifiables |
+| **D — Recherche** | HoTT, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+
+## Contrats de convergence
+
+- **Artifact** (`src/core/artifact.zig`) est l'enveloppe d'échange versionnée. Pas de second registre d'artefacts.
+- **KnowledgeStore** et les moteurs existants restent les propriétaires de leurs données. Pas de second CAS, e-graph, ontologie ou magasin conversationnel.
+- **Heaven** porte la sémantique ; **River** l'exécution ; **Hab** l'atelier et l'observabilité.
+- **Zig** est un bootstrap/adaptateur transitoire. Chaque composant Zig doit avoir une trajectoire de remplacement Heaven-native ou une justification de primitive hôte.
+- Les événements et mesures Hab sont versionnés, horodatés, sourcés et marquent leur disponibilité/précision. Une donnée absente n'est jamais un zéro.
+- Le philosophe/agent propose ; il ne modifie pas seul le dépôt, ne fusionne pas, ne déploie pas et ne change jamais la base de confiance.
+
+Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d'artefacts et le premier parcours vertical.
 
 ## Règles anti-interférence
 
@@ -18,28 +29,30 @@
 2. Chaque lot modifie ensemble le code, les tests et la documentation de son niveau.
 3. Une capacité est marquée `stable`, `partial`, `prototype`, `research` ou `planned`. Une spécification ne vaut pas implémentation.
 4. Le rail D ne modifie pas le comportement par défaut du compilateur/runtime sans preuve, tests et décision explicite.
-5. Les prototypes C peuvent progresser indépendamment, mais leur intégration doit passer par les contrats de tâches, effets, propriété et ressources.
-6. Les benchmarks distinguent les mesures, les calculs et les estimations. Une amélioration de layout n'est pas un gain de performance mesuré.
-7. Le statut produit est dérivé du code et des tests autant que possible ; README, livre et status ne doivent pas promettre davantage que la CI.
+5. Les prototypes C progressent indépendamment, mais leur intégration passe par les contrats de tâches, effets, propriété et ressources.
+6. Les benchmarks distinguent les mesures, calculs et estimations. Une amélioration algorithmique n'est pas un gain mesuré.
+7. Après une fusion, les branches dépendantes sont resynchronisées et leurs contrôles CI relancés.
+8. Ne pas annoncer de travail en arrière-plan : une opération n'est faite qu'après confirmation de son résultat.
 
-## Tableau de suivi — snapshot du 25 décembre 2026
+## État synchronisé — 26 décembre 2026
 
-| Rail | Travail actif | État vérifiable |
+| Lot | État vérifié | Suite |
 |---|---|---|
-| A | Contrat de régions mémoire, DataStack MIR, QBE, durcissement WASM | PR #44 et #45 fusionnées ; PR #46 en validation sur le HEAD actualisé |
-| A | Validateur MIR structurel et compilation porteuse de preuves | PR #43 fusionnée : validateur structurel opt-in ; dominance SSA, vérification de certificats et préservation sémantique restent distinctes et non garanties |
-| B | Convergence des talents, intention → artefact → capacité, ontologie/CAS | PR #41 fusionnée ; les capacités linguistiques restent partielles |
-| B | QTT surface et ownership mémoire | PR #48 fusionnée : signatures typées/quantifiées conservées dans le Core et arguments vérifiés ; enforcement des multiplicités et propagation MIR restent à faire |
-| C | Continuations, effets scopés, scheduler, acteurs et supervision | PR #47 fusionnée : limites de mailbox actives ; stockage sans copie, régions par acteur et unification Engine.Process restent à faire |
-| C | Observabilité et Hab Workbench | PR #49 ouverte : renderer navigateur récursif sûr sur sous-ensemble, snapshots E-Graph réels, dashboard Store et console de logs ; HostSnapshot, métriques processus unifiées et debugger interactif restent à faire |
-| D | HoTT/CAT, notations disciplinaires, essaim et Leibniz-MIR | recherche/specifications ; aucune promesse d'exécution générale |
+| PR #102 — charte Green & Fast et streams resource-aware | fusionnée ; CI `vfs-manifest` et `build-and-test` vertes sur le HEAD fusionné | appliquer les budgets et protocoles aux implémentations réelles |
+| PR #104 — dequeue FIFO amorti | fusionnée ; CI verte ; optimisation algorithmique locale | mesurer le coût et réduire les copies/allocation à l'envoi |
+| PR #103 — harness de benchmark | ouverte, passée en review ; son HEAD doit être revalidé après les merges de #102/#104 | resynchroniser la branche, relancer CI, puis fusion |
+| PR #105 — intégrité épistémique / développement conversationnel | ouverte, review ; `vfs-manifest` vert, `build-and-test` encore en cours au dernier contrôle | attendre la CI complète et intégrer les contrats au workbench |
+| Bootstrap Zig → Heaven | frontière documentée et migration CPU budget cadrée | inventaire par phase, Core/MIR/QBE Heaven-native, CI sans Zig |
+| Pattern dispatch | cascade ordonnée actuelle ; décision de mutualisation sûre documentée | Decision Plan minimal et tests de préservation de l'ordre |
+| QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
+| River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
+| Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
 
-Ce tableau est un instantané, pas une source de vérité durable. Les PR, tests, registres de capacités et audits correspondants font foi.
+Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
 
 ## Politique de travail
 
-- Garder au plus deux lots réellement en cours par rail ; le backlog reste libre.
+- Garder au plus deux lots réellement actifs par rail.
 - Préférer des PR indépendantes, de taille cohérente, avec HEAD et CI identifiables.
 - Ne pas merger une PR draft avant revue, CI verte sur le HEAD exact et vérification de la mergeabilité.
-- Après une fusion, resynchroniser les branches dépendantes et vérifier les changements de base.
-- Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation de son résultat.
+- Ne pas confondre code présent, comportement relié, test réussi et garantie démontrée.
