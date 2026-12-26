@@ -112,7 +112,7 @@ Utile pour tester `curl localhost:8080` sans boucle.
 | `@net_read cap fd` | lit jusqu'à 4096 octets |
 | `@net_write cap fd body` | écrit, retourne 0 |
 | `@net_close cap fd` | ferme |
-| `@net_http_respond cap fd port body` | listen+accept+read+write+close en un |
+| `@net_http_respond` | désactivé (`NotSupported`) : ancienne primitive agrégée sans contrôles TCP séparés |
 
 Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
@@ -239,7 +239,7 @@ Trois bugs séparés, voir `docs/spec/_let_chain_bug.md` :
   `docs/tutorials/no_let_chain.md`.
 - **S-expr nested** : `(let a 1 (let b 2 body))` au lieu de
   `let a = 1 in let b = 2 in body`.
-- **Éviter `\r\n` dans les strings** : utiliser `@net_http_respond`
+- **Éviter `\r\n` dans les strings** : composer `net_listen`, `net_accept`, `net_read`, `net_write` et `net_close` avec leurs capabilities dédiées
   qui formate côté Zig.
 
 ### Référence
