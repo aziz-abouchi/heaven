@@ -127,3 +127,32 @@ Ces chemins sont proposés, pas des fichiers existants. Les modules ne doivent �
 | F7 | Bootstrap vérifiable et spécification auto-hébergée | planned |
 
 La première tranche porte sur le fragment effectivement accepté par le noyau actuel, pas sur l'ensemble de la vision Heaven.
+
+
+## 10. Baseline réellement présente dans le dépôt
+
+L'état actuel impose un point de départ plus étroit que l'ambition décrite plus haut :
+
+- src/kernel/kernel.zig expose comme façade de vérification active le noyau Peano (TermPool, initNatAxioms, verify). Il indique explicitement qu'aucun chemin complet .hvn → terme → certificat n'est actif.
+- src/kernel/peano.zig porte le vérificateur actuellement exposé. Son langage de termes comprend variables De Bruijn, application, lambda, produit dépendant, univers, références, naturels Peano, égalité et réflexivité. Les axiomes Nat, zero, succ, add, mul, nat_ind et eq_rect_nat, ainsi que les règles de réduction admises, font partie du TCB.
+- src/kernel/ast.zig et src/kernel/typechecker.zig constituent un prototype CIC distinct. Le typechecker contient notamment une conversion structurelle minimale ; il ne doit pas être présenté comme le vérificateur de certificats de la façade.
+- core/kernel.hvn est un fichier de déclarations de surface contenant des axiomes et des signatures. core/logic.hvn déclare des théorèmes sans corps de preuve. Leur présence ne signifie pas que les théorèmes sont vérifiés par src/kernel/peano.zig.
+- src/core/kernel_bridge.zig ne traduit qu'un sous-ensemble des expressions Store vers les termes Peano. Les formes non supportées sont rejetées ; le pont ne fournit pas encore une chaîne générale liant un théorème .hvn au type vérifié par le noyau.
+
+Par conséquent, **la première spécification mécanisée doit porter sur le langage de termes du noyau Peano réellement exposé**, ses axiomes, ses règles de réduction et son algorithme de vérification. Il faudra spécifier séparément le prototype CIC, sans mélanger leurs représentations ni leurs statuts.
+
+## 11. Première tranche de mécanisation
+
+La première tranche doit être petite, déterministe et comparable :
+
+1. Inventorier exhaustivement TermTag, les constructeurs publics, les axiomes installés et les schémas de réduction du noyau Peano.
+2. Définir une représentation de référence des termes et contextes, avec indices de De Bruijn.
+3. Écrire les jugements de formation et de typage correspondant exactement au checker existant.
+4. Spécifier les règles de substitution, réduction et conversion effectivement utilisées.
+5. Construire un corpus positif/négatif commun au checker Zig et au modèle formel indépendant.
+6. Ajouter les propriétés de préservation seulement après définition précise de la relation de réduction et du périmètre des axiomes.
+7. Relier ensuite le pont Core à cette représentation, avec rejet explicite de toute forme non couverte.
+
+Les fixtures doivent identifier la version du noyau, les axiomes actifs et le profil de réduction. Un test différentiel entre checkers est une validation croisée empirique ; il ne prouve pas leur équivalence générale.
+
+Le premier artefact Heaven-native ne doit être ajouté qu'après avoir identifié un fragment syntaxique réellement accepté et capable de représenter les données, fonctions et preuves nécessaires. Tant que ce prérequis manque, les définitions de référence peuvent être mécanisées dans Cubical Agda et le format des fixtures versionné ; aucun fichier .hvn décoratif ne sera étiqueté « spécification vérifiée ».
