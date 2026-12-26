@@ -29,6 +29,11 @@ const expr_mod = @import("expr");
 const platform = @import("platform");
 const builtin = @import("builtin");
 const is_freestanding = builtin.target.os.tag == .freestanding;
+const NoopRuntimeMutex = struct {
+    pub fn lock(_: *@This()) void {}
+    pub fn unlock(_: *@This()) void {}
+};
+const RuntimeMutex = if (builtin.cpu.arch == .wasm32) NoopRuntimeMutex else std.Thread.Mutex;
 
 inline fn tracePrint(comptime fmt: []const u8, args: anytype) void {
     if (comptime is_freestanding) return;
@@ -102,7 +107,7 @@ pub const RuntimeState = struct {
     globals: std.AutoHashMap(u32, i64),
     data_storage: []u8,
     data_stack: DataStack,
-    mutex: std.Thread.Mutex = .{},
+    mutex: RuntimeMutex = .{},
 
     pub const DEFAULT_DATA_BYTES: usize = 16 * 1024 * 1024;
 
