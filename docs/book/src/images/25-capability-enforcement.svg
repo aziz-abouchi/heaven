@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520" role="img" aria-labelledby="title desc">
+  <title id="title">État réel de l'application des capabilities</title>
+  <desc id="desc">cap_acquire crée un handle self-service. Les magics UDP vérifient le type mais pas la ressource. Les magics TCP, TLS et fs_read ignorent actuellement le handle. Il n'existe pas de politique de grants hôte ni de sandbox hostile.</desc>
+  <defs>
+    <style>
+      .h{font:700 22px sans-serif;fill:#172033}.p{font:16px sans-serif;fill:#263449}.s{font:14px sans-serif;fill:#40516a}
+      .base{fill:#eef5ff;stroke:#3b82f6;stroke-width:2}.partial{fill:#fff7ed;stroke:#d97706;stroke-width:2}
+      .missing{fill:#fff1f2;stroke:#e11d48;stroke-width:2}.footer{fill:#f1f5f9;stroke:#64748b;stroke-width:2}
+      .a{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#64748b"/></marker>
+  </defs>
+  <text x="550" y="42" text-anchor="middle" class="h">Capabilities : état d'application au 26-12-2026</text>
+  <rect x="360" y="75" width="380" height="105" rx="14" class="base"/>
+  <text x="550" y="112" text-anchor="middle" class="h">cap_acquire(scope)</text>
+  <text x="550" y="143" text-anchor="middle" class="p">handle Engine · self-service · scope « any »</text>
+  <path d="M550 180 V220 H205 V260" class="a"/>
+  <path d="M550 180 V260" class="a"/>
+  <path d="M550 220 H895 V260" class="a"/>
+  <rect x="35" y="260" width="340" height="150" rx="14" class="partial"/>
+  <text x="205" y="300" text-anchor="middle" class="h">UDP — partiel</text>
+  <text x="205" y="335" text-anchor="middle" class="p">socket_udp · sendto</text>
+  <text x="205" y="361" text-anchor="middle" class="p">recvfrom · set_timeout</text>
+  <text x="205" y="390" text-anchor="middle" class="s">checkCap(kind), resource vide</text>
+  <rect x="380" y="260" width="340" height="150" rx="14" class="missing"/>
+  <text x="550" y="300" text-anchor="middle" class="h">TCP / TLS — non vérifié</text>
+  <text x="550" y="335" text-anchor="middle" class="p">connect · listen · read · write</text>
+  <text x="550" y="361" text-anchor="middle" class="p">accept · close · tls_*</text>
+  <text x="550" y="390" text-anchor="middle" class="s">handle évalué puis ignoré / absent</text>
+  <rect x="725" y="260" width="340" height="150" rx="14" class="missing"/>
+  <text x="895" y="300" text-anchor="middle" class="h">FS / snapshot — non vérifié</text>
+  <text x="895" y="335" text-anchor="middle" class="p">@fs_read · @egraph_snapshot</text>
+  <text x="895" y="361" text-anchor="middle" class="p">aucun contrôle du scope de chemin</text>
+  <text x="895" y="390" text-anchor="middle" class="s">snapshot encore codé en dur</text>
+  <rect x="35" y="445" width="1030" height="55" rx="12" class="footer"/>
+  <text x="550" y="480" text-anchor="middle" class="h">Pas de politique de grants hôte : ce mécanisme n'est pas un sandbox hostile.</text>
+</svg>
