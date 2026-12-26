@@ -116,6 +116,18 @@ pub const Scheduler = struct {
         return selected;
     }
 
+    pub const WakeError = error{ InvalidTaskIndex, NotBlocked };
+
+    /// Makes a blocked task runnable after the event it awaited has arrived.
+    ///
+    /// A preempted task is deliberately not accepted here: it may only become
+    /// runnable after its owned execution continuation has been restored.
+    /// Failed wake attempts leave the task state unchanged.
+    pub fn wake(self: *Scheduler, task_index: usize) WakeError!void {
+        const task = self.taskAt(task_index) orelse return WakeError.InvalidTaskIndex;
+        if (task.state != .blocked) return WakeError.NotBlocked;
+        task.state = .ready;
+    }
     /// Reacquires a task pointer after any operation that may append tasks.
     pub fn taskAt(self: *Scheduler, index: usize) ?*Task {
         if (index >= self.tasks.items.len) return null;
@@ -137,6 +149,26 @@ test "scheduler does not select a preempted task without explicit requeue" {
 }
 
 
+test "scheduler wakes only blocked tasks and never revives preempted work" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .state = .blocked });
+    try scheduler.add(.{ .id = 2, .state = .preempted });
+    try scheduler.add(.{ .id = 3, .state = .finished });
+
+    try std.testing.expectError(Scheduler.WakeError.InvalidTaskIndex, scheduler.wake(3));
+    try std.testing.expectError(Scheduler.WakeError.NotBlocked, scheduler.wake(1 + 1));
+    try std.testing.expectError(Scheduler.WakeError.NotBlocked, scheduler.wake(2));
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(1).?.state);
+    try std.testing.expectEqual(TaskState.finished, scheduler.taskAt(2).?.state);
+
+    try scheduler.wake(0);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    const selected = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 1), scheduler.taskAt(selected).?.id);
+}
 test "scheduler clock advances monotonically" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
