@@ -2,8 +2,8 @@
 
 ## 2026-12-26 — Etat d'exécution MIR persistant
 
-- `Commands` possède désormais un `RuntimeState` partagé entre les évaluations MIR.
-- Les globals i64 et la région guest bornée survivent à la destruction d'une `Machine`.
+- `Commands` alloue paresseusement un `RuntimeState` de 16 Mio au premier `run-mir` ; un mutex sérialise les Machines qui le partagent.
+- Les globals i64 et la région guest bornée survivent à la destruction d'une `Machine` ; le fallback `Env` reste mis en cache par Machine pour refléter les mutations ultérieures.
 - Une régression écrit un global avec une première Machine et le relit avec une seconde, en vérifiant aussi la continuité de la mémoire guest.
 - La persistance est limitée à la durée de vie de `Commands` et au `Store` associé ; aucune persistance disque ni valeur Heaven structurée n'est revendiquée.
 
