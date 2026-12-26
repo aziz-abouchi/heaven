@@ -118,7 +118,7 @@ ajoutant les résultats dérivés ; `lowerHpToStore` abaisse récursivement
 les enfants dans le Store qu'il est en train de lire. Ces chemins copient
 désormais les identifiants avant les appels qui peuvent faire croître
 le pool. Les tests de dérivation et d'abaissement provoquent intentionnellement
-cette croissance au-delà de la capacité initiale. Les passes récursives CAS et SimplifyEngine sont protégées et couvertes par
+cette croissance au-delà de la capacité initiale. La bêta-réduction des lambdas de premier ordre snapshotte également son corps avant l'évaluation de l'argument : cet argument peut lui-même reconstruire une application et déplacer le pool. Une régression dédiée force cette croissance et vérifie le résultat substitué. Les passes récursives CAS et SimplifyEngine sont protégées et couvertes par
 des tests de croissance forcée ; les passes one-pass sont également testées
 et conservent le chemin sans allocation grâce à la copie préalable des IDs. La copie proof-helper est couverte par un test same-Store qui
 force la croissance du pool. Le TypeChecker conserve ses slices uniquement pendant des
