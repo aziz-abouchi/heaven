@@ -58,6 +58,7 @@ pub const Collector = struct {
     results: *std.ArrayListUnmanaged(reasoning.Result),
     limit: usize,
     engine: reasoning.Engine,
+    trust_ceiling: reasoning.Trust,
 
     pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
         if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
@@ -86,6 +87,9 @@ pub const Collector = struct {
 
         var evidence = proposed.evidence;
         evidence.engine = self.engine;
+        if (trustRank(evidence.trust) > trustRank(self.trust_ceiling)) {
+            evidence.trust = self.trust_ceiling;
+        }
         evidence.rule_id = rule_id;
         evidence.premises = premises;
 
@@ -262,6 +266,17 @@ fn validAdapterName(name: []const u8) bool {
         }
     }
     return true;
+}
+
+fn trustRank(trust: reasoning.Trust) u8 {
+    return switch (trust) {
+        .untrusted => 0,
+        .source_asserted => 1,
+        .derived => 2,
+        .inferred => 3,
+        .externally_claimed => 4,
+        .kernel_checked => 5,
+    };
 }
 
 fn supportsRequired(available: []const Capability, required: []const Capability) bool {
