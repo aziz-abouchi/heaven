@@ -20,6 +20,7 @@ Les adaptateurs ne peuvent publier des résultats qu'au moyen du `Collector`. Ce
 - copie les champs textuels et les références de prémisses ;
 - possède les identifiants/capacités enregistrés et les noms d'adaptateurs copiés dans le rapport, indépendamment de la durée de vie des buffers du déclarant ou du registre ;
 - impose l'identité du moteur enregistrée, plutôt que celle déclarée dans le résultat ;
+- applique un plafond de confiance défini par l'hôte (par défaut `untrusted`) et rabaisse toute revendication supérieure ;
 - rejette toute tentative de se déclarer `kernel_checked` ou `locally_verified` ;
 - applique une limite globale de résultats.
 
@@ -38,7 +39,7 @@ Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire,
 
 Les résultats restent des propositions ou des assertions externes. L'identité de moteur et les champs de confiance ne constituent pas une authentification cryptographique. Les données provenant du réseau ou d'un solveur doivent être validées et leurs prémisses résolues dans le snapshot local avant toute utilisation sensible.
 
-Seul un vérificateur local indépendant peut attribuer le statut de preuve vérifiée. Le registre ne fournit aucun moyen à un adaptateur de s'auto-certifier.
+Seul un vérificateur local indépendant peut attribuer le statut de preuve vérifiée. Le registre ne fournit aucun moyen à un adaptateur de s'auto-certifier. Le plafond de confiance est une politique du code hôte, pas une valeur choisie par le moteur distant.
 
 ## État et prochaines étapes
 
