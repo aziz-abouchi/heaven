@@ -51,6 +51,10 @@ test "tryResolve releases prove simplification intermediates" {
 
     const task = try proto.SwarmTask.initChecked(.prove, 8000, "x = x");
     const result = swarm.tryResolve(task, &heaven).?;
-    try std.testing.expect(std.mem.startsWith(u8, result.getResult(), "✓ proved"));
+    try std.testing.expectEqualStrings(
+        "✓ equality established by simplification (not kernel-certified)",
+        result.getResult(),
+    );
     try std.testing.expectEqual(@as(usize, 1), swarm.task_log.items.len);
+    try std.testing.expectEqualStrings(result.getResult(), swarm.task_log.items[0].result.?);
 }
