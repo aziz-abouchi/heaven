@@ -75,10 +75,21 @@ def run_measured(cmd, timeout):
 
 
 def best_of(cmd, runs, timeout):
+    if runs < 1:
+        raise ValueError("--runs must be >= 1")
     res = [run_measured(cmd, timeout) for _ in range(runs)]
+    failed = [r for r in res if r[3] != 0]
+    if failed:
+        raise RuntimeError(f"benchmark command failed (rc={failed[0][3]}): {cmd}")
+    answers = {r[2] for r in res}
+    if len(answers) != 1 or "" in answers:
+        raise RuntimeError(f"benchmark output is empty or non-deterministic: {cmd}: {sorted(answers)}")
     times = sorted(r[0] for r in res)
     rss = sorted(r[1] for r in res)
-    return dict(sec=times[0], rss_kb=rss[len(rss) // 2], answer=res[0][2], rc=res[0][3])
+    median_sec = times[len(times) // 2] if len(times) % 2 else (times[len(times)//2 - 1] + times[len(times)//2]) / 2
+    median_rss = rss[len(rss) // 2] if len(rss) % 2 else (rss[len(rss)//2 - 1] + rss[len(rss)//2]) // 2
+    return dict(sec=median_sec, min_sec=times[0], max_sec=times[-1],
+                rss_kb=median_rss, answer=res[0][2], rc=0)
 
 
 def build_native(heaven, prog, outdir):
@@ -109,13 +120,16 @@ def measure_case(heaven, case, outdir, runs):
         mb = best_of(cb, runs, 120)
         mf = best_of(cf, runs, 600)
         elems = case["elems"](n) if case["elems"] else None
-        entry = dict(n=n, sec=mf["sec"], rss_kb=mf["rss_kb"], base_rss_kb=mb["rss_kb"],
+        entry = dict(n=n, sec=mf["sec"], min_sec=mf["min_sec"], max_sec=mf["max_sec"],
+                     rss_kb=mf["rss_kb"], base_rss_kb=mb["rss_kb"],
                      answer=mf["answer"], rc=mf["rc"])
+        if case["expect"]:
+            entry["expected"] = str(case["expect"](n))
+            if entry["answer"] != entry["expected"]:
+                raise RuntimeError(f"{case['name']} {backend}: expected {entry['expected']}, got {entry['answer']}")
         if elems:
             entry["elems"] = elems
             entry["bytes_per_elem"] = (mf["rss_kb"] - mb["rss_kb"]) * 1024 / elems
-        if case["expect"]:
-            entry["expected"] = str(case["expect"](n))
         row[backend] = entry
     # reponse identique entre backends a N commun : on compare au plus petit N via le MIR
     small = render(case["file"], 10 if case["name"] != "tree_adt" else 4, outdir)
@@ -123,6 +137,8 @@ def measure_case(heaven, case, outdir, runs):
     a = best_of([exe], 1, 60)["answer"]
     b = best_of([heaven, "run-mir", small], 1, 120)["answer"]
     row["agree_small"] = (a == b and a != "")
+    if not row["agree_small"]:
+        raise RuntimeError(f"{case['name']}: native/MIR differential failed at the small input (native={a!r}, MIR={b!r})")
     mir_small = render(case["file"], 1000 if case["name"] not in ("tree_adt", "fib_control") else
                        (8 if case["name"] == "tree_adt" else 15), outdir)
     row["cost_A_words"], row["cost_D"] = cost_words(heaven, mir_small)
@@ -168,8 +184,8 @@ def to_markdown(meta, rows, srow):
     L = []
     L.append(f"Mesure du {meta['date']} — build `{meta['label']}` — {meta['machine']['cpu']} "
              f"({meta['machine']['cores']} coeurs). Reponses verifiees entre backends.\n")
-    L.append("| Programme | Backend | N | Temps (s) | RSS (Mo) | RSS de base (Mo) | Octets / element | Reponse |")
-    L.append("|---|---|---:|---:|---:|---:|---:|---|")
+    L.append("| Programme | Backend | N | Temps médian (s) | Min–max (s) | RSS médian (Mo) | RSS de base (Mo) | Octets / element | Reponse |")
+    L.append("|---|---|---:|---:|---:|---:|---:|---:|---|")
     for r in rows:
         for b in ("native", "mir"):
             e = r[b]
@@ -178,7 +194,8 @@ def to_markdown(meta, rows, srow):
             if "expected" in e:
                 ok = " (ok)" if e["answer"] == e["expected"] else f" (ATTENDU {e['expected']})"
             L.append(f"| {r['name']} | {'natif QBE' if b == 'native' else 'MIR interp.'} | {e['n']:,} | "
-                     f"{e['sec']:.3f} | {fmt_mb(e['rss_kb'])} | {fmt_mb(e['base_rss_kb'])} | {bpe} | "
+                     f"{e['sec']:.3f} | {e['min_sec']:.3f}–{e['max_sec']:.3f} | "
+                     f"{fmt_mb(e['rss_kb'])} | {fmt_mb(e['base_rss_kb'])} | {bpe} | "
                      f"{e['answer']}{ok} |")
     L.append("")
     L.append("Mots alloues (cost-run, modele de cout A) :\n")
