@@ -59,7 +59,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Fondements du noyau et HoTT
 
-- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — trajectoire proposée du noyau CIC vers une théorie des types dépendants cubique, univalence computationnelle, HITs et intégration QTT. Proposition non implémentée.\n- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
+- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — trajectoire proposée du noyau CIC vers une théorie des types dépendants cubique, univalence computationnelle, HITs et intégration QTT. Proposition non implémentée.
+- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
@@ -100,7 +101,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Modèle de valeurs et MIR typé
 
 - [`_representation_model.md`](./_representation_model.md) — distinction type logique / classe de représentation / layout et audit du modèle actuel.
-- [`_mir_typed_values.md`](./_mir_typed_values.md) — décision retenue pour un MIR SSA typé, inspiré de Lys mais indépendant des backends ; implémentation à réaliser.\n- [`_mir_ssa_validation_v1.md`](./_mir_ssa_validation_v1.md) — contrat proposé pour dominance SSA, usages de registres, entrées de phi et validation progressive ; V1 non implémenté.
+- [`_mir_typed_values.md`](./_mir_typed_values.md) — décision retenue pour un MIR SSA typé, inspiré de Lys mais indépendant des backends ; implémentation à réaliser.
+- [`_mir_ssa_validation_v1.md`](./_mir_ssa_validation_v1.md) — contrat proposé pour dominance SSA, usages de registres, entrées de phi et validation progressive ; V1 non implémenté.
 
 ## Motifs et sélection de clauses
 
