@@ -80,3 +80,15 @@ test "subst shifts replacement under a binder":
 test "subst preserves a binder-local variable":
     (subst (PLam (PRef "Nat") (PVar 0)) 0 (PRef "zero"))
     == (PLam (PRef "Nat") (PVar 0))
+
+test "shift preserves universe levels":
+    (shift (PType 3) 0 2) == (PType 3)
+
+test "shift preserves reference names":
+    (shift (PRef "Nat") 0 2) == (PRef "Nat")
+
+test "subst preserves universe levels":
+    (subst (PType 2) 0 (PRef "zero")) == (PType 2)
+
+test "subst preserves reference names":
+    (subst (PRef "succ") 0 (PRef "zero")) == (PRef "succ")
