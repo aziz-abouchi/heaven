@@ -177,13 +177,14 @@
         }
         const declaration = declarations[key];
         const value = descriptor.value;
-        if (value !== null && declaration.type === Number && !Number.isFinite(value)) {
+        const type = declaration.type || String;
+        if (value !== null && type === Number && !Number.isFinite(value)) {
           throw new TypeError("[hab] numeric property must be finite: " + key);
         }
-        if (value !== null && declaration.type === String && typeof value !== "string") {
+        if (value !== null && type === String && typeof value !== "string") {
           throw new TypeError("[hab] string property has wrong type: " + key);
         }
-        if (value !== null && declaration.type === Boolean && typeof value !== "boolean") {
+        if (value !== null && type === Boolean && typeof value !== "boolean") {
           throw new TypeError("[hab] boolean property has wrong type: " + key);
         }
         element[key] = value;
