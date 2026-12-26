@@ -157,10 +157,8 @@ Exemple (testé dans `stdlib/http_body.hvn`) :
 Le modèle prévu est de demander un handle scoped, mais le contrôle de
 ressource n'est pas encore appliqué par `@fs_read`. `cap_acquire` reste
 par ailleurs self-service : il ne constitue pas une politique de grants.
-
-
-    let cap = (cap_acquire "fs:read:/tmp/*") in
-    (fs_read cap "/tmp/file.txt")
+L'exemple d'acquisition scoped est donc une API cible, pas une restriction
+de sécurité actuellement effective.
 
 Note : `fs_write` n'a **pas** de variante `_public` (pas d'écriture
 publique par défaut, volontairement).
