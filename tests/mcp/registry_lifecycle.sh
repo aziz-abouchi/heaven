@@ -3,20 +3,20 @@
 set -euo pipefail
 
 HEAVEN="${1:-./zig-out/bin/heaven}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [ -x "$HEAVEN" ] || { echo "FAIL: missing executable $HEAVEN"; exit 1; }
 
 "$HEAVEN" test tests/mcp/registry_export.hvn
 
 
-python3 - "$HEAVEN" <<'PY'
+python3 - "$HEAVEN" "$REPO_ROOT" <<'PY'
 import json
 import pathlib
 import subprocess
 import sys
 
-binary_path = pathlib.Path(sys.argv[1]).resolve()
-binary = str(binary_path)
-repo_root = binary_path.parents[2]
+binary = str(pathlib.Path(sys.argv[1]).resolve())
+repo_root = pathlib.Path(sys.argv[2]).resolve()
 fixture_path = repo_root / "src/core/test_data/age_check_python.json"
 if not fixture_path.is_file():
     raise SystemExit(f"MCP lifecycle fixture not found from binary root: {fixture_path}")
