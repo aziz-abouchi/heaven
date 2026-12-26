@@ -20,7 +20,7 @@ tools = {
     "echo": ({"text": "hello"}, ["text"]),
     "time_now": ({}, []),
     "time_ms": ({}, []),
-    "fs_read": ({"path": "/etc/hostname"}, ["path"]),
+    "fs_read": ({"path": "README.md"}, ["path"]),
     "count_chars": ({"text": "hello"}, ["text"]),
     "heaven_eval": ({"expression": "1 + 2"}, ["expression"]),
     "heaven_derive": ({"expression": "x^2", "variable": "x"}, ["expression"]),
