@@ -3,6 +3,7 @@
 const std = @import("std");
 const reasoning = @import("knowledge_reasoning");
 const assertion = @import("assertion");
+const triple = @import("triple");
 const knowledge_store = @import("knowledge_store");
 const rdfs = @import("knowledge_rdfs");
 
@@ -368,7 +369,7 @@ fn runRdfs(raw_context: *anyopaque, request: Request, collector: *Collector) any
     }
 }
 
-fn formatNode(allocator: Allocator, node: assertion.triple.Node) ![]u8 {
+fn formatNode(allocator: Allocator, node: triple.Node) ![]u8 {
     return switch (node) {
         .resource => |resource| switch (resource) {
             .uri => |uri| try std.fmt.allocPrint(allocator, "<{s}>", .{uri}),
