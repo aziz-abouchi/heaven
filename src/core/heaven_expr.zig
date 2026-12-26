@@ -6675,3 +6675,32 @@ test "interpForAssert snapshots bind children across forced pool growth" {
 
     try std.testing.expect(store.pool.capacity > capacity_before);
 }
+
+
+test "holesToEvars snapshots siblings across forced Store pool growth" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const f_sym = try heaven.store.sym("growth_f");
+    const hole_a = try heaven.store.hole(1);
+    const hole_b = try heaven.store.hole(2);
+    var left = hole_a;
+    var level: usize = 0;
+    while (level < 16) : (level += 1) {
+        left = try heaven.store.apply(f_sym, &.{ left, hole_a });
+    }
+    const root = try heaven.store.apply(f_sym, &.{ left, hole_b });
+
+    heaven.store.pool.shrinkAndFree(allocator, heaven.store.pool.items.len);
+    const old_capacity = heaven.store.pool.capacity;
+    const converted = try heaven.holesToEvars(root);
+
+    try std.testing.expect(heaven.store.pool.capacity > old_capacity);
+    const converted_node = heaven.store.get(converted);
+    try std.testing.expectEqual(expr.Tag.apply, converted_node.tag);
+    const children = heaven.store.spanSliceConst(converted_node.span_a);
+    try std.testing.expectEqual(@as(usize, 3), children.len);
+    try std.testing.expectEqual(expr.Tag.apply, heaven.store.get(children[1]).tag);
+    try std.testing.expectEqual(expr.Tag.evar, heaven.store.get(children[2]).tag);
+}
