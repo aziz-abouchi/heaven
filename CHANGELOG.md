@@ -1,2 +1,3 @@
 - **Vérification de cohérence** : les clauses d'une même fonction qui déclarent un type de retour explicite doivent toutes déclarer le même type
 - **Intégrité épistémique** : ajout d'un contrat transversal réutilisant Knowledge, assertions/provenance, preuves, CAS/e-graphs, World Model et Hab ; spécification seulement, sans prétention d'implémentation.
+- **Développement conversationnel** : spécification de la discussion avec le philosophe comme interface de développement, liée à des artefacts vérifiables, avec intégration cible dans Hab/River et critères d'acceptation D0-D8.
