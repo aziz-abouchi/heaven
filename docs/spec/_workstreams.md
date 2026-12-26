@@ -47,7 +47,7 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
 | Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
-| PR #106 — contrats d'intégration | remplacée par une branche resynchronisée depuis main ; nouvelle PR à ouvrir après contrôles | CI complète, revue du diff et mergeabilité |
+| PR #107 — contrats d'intégration | ouverte, branche recréée depuis le `main` post-#105 ; CI en cours sur le HEAD `302bd0b` | attendre les deux jobs CI puis revue finale et fusion |
 
 Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
 
