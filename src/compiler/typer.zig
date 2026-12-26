@@ -101,6 +101,8 @@ pub const Typer = struct {
                 return self.freshVar();
             },
             .apply => {
+                // Typer ne peut pas muter le Store (référence const) :
+                // la récursion ci-dessous ne peut donc pas invalider cette vue.
                 const args = self.store.applyArgs(node);
                 for (args) |arg| {
                     _ = self.infer(arg);
