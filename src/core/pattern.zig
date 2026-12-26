@@ -265,8 +265,6 @@ pub fn substitutePattern(store: *Store, pattern_id: Id, bindings: anytype, alloc
             defer allocator.free(old_args);
 
             const new_func = try substitutePattern(store, node.payload, bindings, allocator);
-            const old_args = try allocator.dupe(Id, old_args_src);
-            defer allocator.free(old_args);
 
             var new_args: std.ArrayListUnmanaged(Id) = .{};
             defer new_args.deinit(allocator);
