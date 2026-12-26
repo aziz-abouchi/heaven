@@ -5691,38 +5691,42 @@ test "engine evaluates lowered expression" {
 
 test "TLS rejects unknown handles for read write and close" {
     const allocator = std.testing.allocator;
-
     var store = Store.init(allocator);
     defer store.deinit();
-
     var env = try Env.create(allocator);
     defer env.unref();
-
     var engine = Engine.initTest(allocator, &store, env);
     defer engine.deinit();
 
+    const kinds = [_]CapKind{ .tls_read, .tls_write, .tls_close };
+    for (kinds, 0..) |kind, index| {
+        try engine.capabilities.put(allocator, @intCast(index + 1), .{
+            .kind = kind,
+            .resource = try allocator.dupe(u8, ""),
+        });
+    }
+
+    const read_cap = try store.int(1);
+    const write_cap = try store.int(2);
+    const close_cap = try store.int(3);
     const handle = try store.int(12345);
     const payload_sym = try store.interner.intern("payload");
     const payload = try store.lit(.{ .str = payload_sym });
 
     const read_fn = try store.sym("@tls_read");
-    const read_args = [_]Id{handle};
-    const read_call = try store.apply(read_fn, &read_args);
-    try std.testing.expectError(error.TypeError, engine.eval(read_call));
+    const read_args = [_]Id{ read_cap, handle };
+    try std.testing.expectError(error.TypeError, engine.eval(try store.apply(read_fn, &read_args)));
 
     const write_fn = try store.sym("@tls_write");
-    const write_args = [_]Id{ handle, payload };
-    const write_call = try store.apply(write_fn, &write_args);
-    try std.testing.expectError(error.TypeError, engine.eval(write_call));
+    const write_args = [_]Id{ write_cap, handle, payload };
+    try std.testing.expectError(error.TypeError, engine.eval(try store.apply(write_fn, &write_args)));
 
     const close_fn = try store.sym("@tls_close");
-    const close_args = [_]Id{handle};
-    const close_call = try store.apply(close_fn, &close_args);
-    try std.testing.expectError(error.TypeError, engine.eval(close_call));
+    const close_args = [_]Id{ close_cap, handle };
+    try std.testing.expectError(error.TypeError, engine.eval(try store.apply(close_fn, &close_args)));
 
     try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
 }
-
 test "bind imbrique restaure le binding lexical externe" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
