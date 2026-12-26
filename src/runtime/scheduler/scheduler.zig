@@ -128,6 +128,28 @@ pub const Scheduler = struct {
         if (task.state != .blocked) return WakeError.NotBlocked;
         task.state = .ready;
     }
+    pub const ActorWakeError = error{ ActorTaskNotFound, AmbiguousActorTasks, ActorTaskNotBlocked };
+
+    /// Wakes the unique scheduler task associated with an actor.
+    ///
+    /// The caller invokes this only after successfully enqueueing a message.
+    /// Requiring exactly one task per actor prevents accidentally making
+    /// multiple handlers for the same isolated actor runnable at once.
+    /// All validation happens before mutation.
+    pub fn wakeActor(self: *Scheduler, actor_id: scheduler_task.ActorId) ActorWakeError!usize {
+        var found: ?usize = null;
+        for (self.tasks.items, 0..) |task, index| {
+            if (task.actor_id != actor_id) continue;
+            if (found != null) return ActorWakeError.AmbiguousActorTasks;
+            found = index;
+        }
+
+        const index = found orelse return ActorWakeError.ActorTaskNotFound;
+        const task = self.taskAt(index).?;
+        if (task.state != .blocked) return ActorWakeError.ActorTaskNotBlocked;
+        task.state = .ready;
+        return index;
+    }
     /// Reacquires a task pointer after any operation that may append tasks.
     pub fn taskAt(self: *Scheduler, index: usize) ?*Task {
         if (index >= self.tasks.items.len) return null;
@@ -168,6 +190,34 @@ test "scheduler wakes only blocked tasks and never revives preempted work" {
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
     const selected = scheduler.next().?;
     try std.testing.expectEqual(@as(TaskId, 1), scheduler.taskAt(selected).?.id);
+}
+test "scheduler wakes the unique blocked task for an actor after mailbox delivery" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 10, .actor_id = 7, .state = .blocked });
+    try scheduler.add(.{ .id = 11, .actor_id = 8, .state = .ready });
+
+    const index = try scheduler.wakeActor(7);
+    try std.testing.expectEqual(@as(usize, 0), index);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(index).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ActorId, 8), scheduler.taskAt(1).?.actor_id);
+    const selected = scheduler.next().?;
+    try std.testing.expectEqual(@as(TaskId, 10), scheduler.taskAt(selected).?.id);
+}
+
+test "scheduler actor wake rejects missing, runnable, and ambiguous tasks transactionally" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 1, .actor_id = 1, .state = .ready });
+    try scheduler.add(.{ .id = 2, .actor_id = 2, .state = .blocked });
+    try scheduler.add(.{ .id = 3, .actor_id = 2, .state = .blocked });
+
+    try std.testing.expectError(Scheduler.ActorWakeError.ActorTaskNotFound, scheduler.wakeActor(99));
+    try std.testing.expectError(Scheduler.ActorWakeError.ActorTaskNotBlocked, scheduler.wakeActor(1));
+    try std.testing.expectError(Scheduler.ActorWakeError.AmbiguousActorTasks, scheduler.wakeActor(2));
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(2).?.state);
 }
 test "scheduler clock advances monotonically" {
     var scheduler = Scheduler.init(std.testing.allocator);
