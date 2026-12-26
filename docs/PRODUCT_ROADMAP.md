@@ -125,6 +125,9 @@ Livrables :
 - validation de traduction Core → MIR, puis MIR → backend par étapes ;
 - tests différentiels conservés comme preuve empirique complémentaire ;
 - registre TCB, hypothèses, profils sémantiques et limites.
+- spécification normative mécanisée en Heaven pour le fragment de langage effectivement livré ;
+- premiers contrats de programmes Heaven (préconditions, postconditions, invariants) vérifiés par un checker indépendant ;
+- séparation explicite entre preuve du programme, preuve d'une transformation et preuve du compilateur/runtime.
 
 Critères de sortie :
 - certificats malformés ou falsifiés rejetés ;
