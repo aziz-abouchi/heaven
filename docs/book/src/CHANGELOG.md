@@ -1,5 +1,11 @@
 # Changelog du langage
 
+## 2026-12-26 — Durée de vie du corps des lambdas de premier ordre
+
+- La bêta-réduction snapshotte le corps de la lambda avant d'évaluer son argument, qui peut réallouer le pool du Store.
+- Ajout d'une régression qui réduit la capacité du pool, force sa croissance pendant l'évaluation de l'argument et vérifie le résultat.
+- Cette correction couvre un chemin supplémentaire de l'audit S0 #38 ; elle ne clôt pas l'audit exhaustif des emprunts du Store.
+
 ## 2026-12-26 — Formalisation auto-hébergée et interopérabilité Erlang/Pony
 
 - Ajout du contrat de spécification formelle écrite en Heaven et d'un inventaire descriptif du noyau Peano.
