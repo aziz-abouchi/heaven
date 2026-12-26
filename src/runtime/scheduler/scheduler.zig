@@ -31,6 +31,32 @@ pub const Scheduler = struct {
     }
 
     pub const ClockError = error{TimeOverflow};
+    pub const CpuAccountingError = error{ InvalidTaskIndex, TimeOverflow };
+    pub const CpuCharge = enum {
+        /// No CPU budget was configured; usage is still accumulated.
+        unbudgeted,
+        /// Cumulative usage remains below the configured allowance.
+        within_budget,
+        /// Cumulative usage reached or exceeded the configured allowance.
+        exhausted,
+    };
+
+    /// Charge measured CPU time to a task.
+    ///
+    /// This method only accounts for elapsed CPU time. In particular, it does
+    /// not change Task.state: an exhausted budget is not a captured
+    /// continuation and must never be treated as a resumable preemption.
+    /// The caller supplies measured task CPU time, not wall-clock delay.
+    /// Overflow and invalid indices leave task accounting unchanged.
+    pub fn chargeCpu(self: *Scheduler, task_index: usize, elapsed_ns: u64) CpuAccountingError!CpuCharge {
+        const task = self.taskAt(task_index) orelse return CpuAccountingError.InvalidTaskIndex;
+        const consumed = std.math.add(u64, task.cpu_consumed_ns, elapsed_ns) catch
+            return CpuAccountingError.TimeOverflow;
+        task.cpu_consumed_ns = consumed;
+
+        const budget = task.cpu_budget_ns orelse return .unbudgeted;
+        return if (consumed >= budget) .exhausted else .within_budget;
+    }
 
     /// Advances the monotonic scheduler clock without allowing wraparound.
     /// On overflow, the clock is left unchanged.
@@ -200,3 +226,47 @@ test "energy-aware policy remains an explicit FIFO fallback" {
     try std.testing.expectEqual(@as(TaskId, 1), scheduler.taskAt(selected_index).?.id);
 }
 
+
+
+test "CPU accounting accumulates measured time and reports budget boundary" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .state = .running, .cpu_budget_ns = 10 });
+    const index: usize = 0;
+
+    try std.testing.expectEqual(Scheduler.CpuCharge.within_budget, try scheduler.chargeCpu(index, 4));
+    try std.testing.expectEqual(@as(u64, 4), scheduler.taskAt(index).?.cpu_consumed_ns);
+    try std.testing.expectEqual(Scheduler.CpuCharge.exhausted, try scheduler.chargeCpu(index, 6));
+    try std.testing.expectEqual(@as(u64, 10), scheduler.taskAt(index).?.cpu_consumed_ns);
+
+    // Accounting never invents a resumable state transition.
+    try std.testing.expectEqual(TaskState.running, scheduler.taskAt(index).?.state);
+}
+
+test "CPU accounting records usage without a configured budget" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1 });
+    try std.testing.expectEqual(Scheduler.CpuCharge.unbudgeted, try scheduler.chargeCpu(0, 7));
+    try std.testing.expectEqual(@as(u64, 7), scheduler.taskAt(0).?.cpu_consumed_ns);
+}
+
+test "CPU accounting reports zero budget as exhausted" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .cpu_budget_ns = 0 });
+    try std.testing.expectEqual(Scheduler.CpuCharge.exhausted, try scheduler.chargeCpu(0, 0));
+}
+
+test "CPU accounting overflow and invalid index are transactional" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 1, .cpu_consumed_ns = std.math.maxInt(u64) });
+    try std.testing.expectError(Scheduler.CpuAccountingError.TimeOverflow, scheduler.chargeCpu(0, 1));
+    try std.testing.expectEqual(std.math.maxInt(u64), scheduler.taskAt(0).?.cpu_consumed_ns);
+    try std.testing.expectError(Scheduler.CpuAccountingError.InvalidTaskIndex, scheduler.chargeCpu(1, 1));
+}
