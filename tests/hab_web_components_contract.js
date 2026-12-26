@@ -37,6 +37,8 @@ vm.runInNewContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), { w
 const api = window.habComponents;
 class CounterElement extends api.HabElement {
   static get observedAttributes() { return ["value"]; }
+  onConnect() { this.connected = true; }
+  onDisconnect() { this.disconnected = true; }
   render() { return new FakeNode("span", this.value || "0"); }
 }
 api.define("hab-counter", CounterElement);
@@ -45,6 +47,7 @@ assert.equal(element.value, "7");
 assert.equal(element.children.length, 1);
 element.isConnected = true;
 element.connectedCallback();
+assert.equal(element.connected, true);
 assert.equal(pending.length, 1);
 pending.shift()();
 assert.equal(element.shadow.children[0].textContent, "7");
@@ -59,6 +62,7 @@ assert.throws(() => api.create("hab-counter", { onclick() {} }), /unsafe HTML/);
 assert.throws(() => api.create("hab-counter", Object.fromEntries([["__proto__", { polluted: true }]])), /unsafe HTML/);
 assert.throws(() => api.create("hab-counter", null, ["not a node"]), /DOM Nodes/);
 element.disconnectedCallback();
+assert.equal(element.disconnected, true);
 assert.equal(element.isConnected, true); // Browser owns isConnected; callback only gates scheduled work.
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");
