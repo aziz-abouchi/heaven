@@ -16,7 +16,11 @@ Le Workbench Hab rassemble quatre surfaces cohérentes :
 
 Une application peut composer plusieurs surfaces. Le dashboard général est une vue de synthèse, pas un deuxième système de monitoring.
 
-## 2. Décision de plateforme navigateur\n\nHab utilise les Web Components comme frontière native d'intégration navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Le modèle MVU et les composants métier restent définis en Heaven. Le premier adaptateur expérimental est `hab/runtime/web_components.js`, décrit dans `docs/spec/_hab_web_components.md`. Il ne remplace pas encore le renderer récursif ni les iframes du Workbench.\n\n## 3. État observé dans le dépôt au 2026-12-25
+## 2. Décision de plateforme navigateur
+
+Hab utilise les Web Components comme frontière native d'intégration navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Le modèle MVU et les composants métier restent définis en Heaven. Le premier adaptateur expérimental est `hab/runtime/web_components.js`, décrit dans `docs/spec/_hab_web_components.md`. Il ne remplace pas encore le renderer récursif ni les iframes du Workbench.
+
+## 3. État observé dans le dépôt au 2026-12-25
 
 ### Hab et IDE
 
