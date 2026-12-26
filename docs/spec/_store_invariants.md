@@ -183,3 +183,19 @@ Tests avec `pool.shrinkAndFree` couvrent les arguments frères d'une application
 ### Cohérence du callee après `lowerRec`
 
 Un `.apply` normalisé stocke le callee à la fois dans `Node.payload` et dans `span_a[0]`. Si l'abaissement récursif transforme ce callee, le nouveau nœud doit reporter le même ID dans les deux emplacements. `Store.lowerRec` synchronise maintenant `payload` avec le premier enfant abaissé ; un test couvre un callee `.tuple` abaissé en application primitive.
+
+
+### Bêta-réduction des lambdas de premier ordre
+
+Le chemin où l'opérateur d'une application s'évalue lui-même en lambda doit
+snapshotter le corps (lambda.span_a) **avant** l'évaluation de l'argument.
+L'évaluation de cet argument peut reconstruire une application liée dans
+l'environnement et réallouer Store.pool. Le paramètre (payload) est un
+scalaire et peut être copié directement.
+
+Le test `first-class lambda snapshots body across argument evaluation growth`
+construit une lambda de premier ordre dont l'argument déclenche une seconde
+application de cette même fonction. Il réduit la capacité du pool, vérifie
+qu'une croissance a bien lieu et contrôle le résultat calculé. Cette
+régression complète le test des lambdas liées à l'environnement ; elle ne
+clôt pas l'audit S0 #38.
