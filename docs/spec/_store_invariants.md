@@ -178,3 +178,8 @@ Le `TypeChecker` de `elab.zig` peut construire des nœuds pendant la substitutio
 | `TypeChecker.typesEqual` — `apply` / `Pi` | La comparaison d'un enfant `Pi` peut appeler `substVar` et réallouer le pool avant la lecture des arguments frères ou du codomaine. | Snapshot des arguments ; codomaines copiés en IDs scalaires avant substitution. |
 
 Tests avec `pool.shrinkAndFree` couvrent les arguments frères d'une application, les deux enfants d'un bind et la comparaison alpha-équivalente de types dépendants sous une application parent.
+
+
+### Cohérence du callee après `lowerRec`
+
+Un `.apply` normalisé stocke le callee à la fois dans `Node.payload` et dans `span_a[0]`. Si l'abaissement récursif transforme ce callee, le nouveau nœud doit reporter le même ID dans les deux emplacements. `Store.lowerRec` synchronise maintenant `payload` avec le premier enfant abaissé ; un test couvre un callee `.tuple` abaissé en application primitive.
