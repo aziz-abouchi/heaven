@@ -2,6 +2,13 @@
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
+## 2026-12-26 — Convergence Heaven / River / Hab
+
+- Ajout d'un contrat d'intégration reliant les artefacts conversationnels, le compilateur, River et Hab sans créer de second magasin ni de moteur parallèle.
+- Synchronisation des quatre rails de travail et clarification des états des PR #102 à #105.
+- Le premier parcours conversationnel reste une cible d'architecture ; aucune intégration complète n'est revendiquée.
+
+
 ## 2026-12-26 — File FIFO de mailbox à dequeue amorti
 
 - `Mailbox.receive()` avance désormais un index de tête au lieu de décaler tous les messages à chaque lecture.
@@ -602,11 +609,8 @@ ReleaseFast `--run-tests` = 0 fail. Debug = 0. wasm×2 = 0.
 - **B3** entierement refute : le "3 bugs let-chain" venait de
   `is_command` qui mangeait `helper*`. Vrai fix : `normalizeLetChain`
   (`66f0b32`) pour le top-level run.
-- **B2** entierement refute : les heredocs bash un-escapent `
-`
-  avant ecriture. `printf` preserve. `
-`/`\r
-` marchent.
+- **B2** entierement refute : les heredocs bash un-escapent `\n`
+  avant ecriture. `printf` preserve. `\n`/`\r\n` marchent.
 
 ### Baseline
 
