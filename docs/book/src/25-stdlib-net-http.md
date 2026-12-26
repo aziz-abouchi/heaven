@@ -59,11 +59,17 @@ serveur. Pas de framework caché.
         let body   = parse_body resp in
           (handle_response status body)
 
-L'accès à `net_connect` utilise un handle typé : sans
-`cap_acquire "net:connect"`, l'appel vérifié échoue. Cette vérification
-explicite ne constitue toutefois pas encore une politique de sécurité :
-l'acquisition est self-service, le scope `any` existe et toutes les
-magics réseau ne vérifient pas encore leur handle.
+Le wrapper `net_connect` transmet un handle, mais le magic `@net_connect`
+l'évalue puis l'ignore actuellement : l'appel n'est donc **pas** protégé
+par `checkCap`. Même limite pour `@net_listen`, `@net_accept`,
+`@net_read`, `@net_write`, `@net_close` et `@net_http_respond` ;
+`@net_socket` ouvre un socket sans handle. Les opérations UDP appellent `checkCap` pour le kind, mais passent une ressource vide et ne restreignent donc pas la destination IP/port. Voir l'issue [#123](https://github.com/aziz-abouchi/heaven/issues/123).
+
+Même sur les chemins où `checkCap` est appelé, l'acquisition reste
+self-service, le scope `any` existe et aucune politique de grants hôte
+n'est appliquée : ce mécanisme ne constitue pas un sandbox.
+
+![État réel de l'application des capabilities](images/25-capability-enforcement.svg)
 
 ## 3. Serveur HTTP
 
@@ -105,16 +111,18 @@ Utile pour tester `curl localhost:8080` sans boucle.
 
 ### Les magics sous-jacents
 
-| magic | rôle |
+| magic | rôle | contrôle de capability actuel |
 |---|---|
-| `@net_listen cap port` | fd serveur, écoute sur `port` |
-| `@net_accept cap fd` | fd client, bloque jusqu'à connexion |
-| `@net_read cap fd` | lit jusqu'à 4096 octets |
-| `@net_write cap fd body` | écrit, retourne 0 |
-| `@net_close cap fd` | ferme |
-| `@net_http_respond cap fd port body` | listen+accept+read+write+close en un |
+| `@net_socket` | ouvre un socket TCP | aucun handle |
+| `@net_connect cap ip port` | connexion TCP | handle ignoré |
+| `@net_listen cap port` | fd serveur, écoute sur `port` | handle ignoré |
+| `@net_accept cap fd` | fd client, bloque jusqu'à connexion | handle ignoré |
+| `@net_read cap fd` | lit jusqu'à 4096 octets | handle ignoré |
+| `@net_write cap fd body` | écrit, retourne 0 | handle ignoré |
+| `@net_close cap fd` | ferme | handle ignoré |
+| `@net_http_respond cap fd port body` | listen+accept+read+write+close en un | handle ignoré |
 
-Tous testés en isolation (`@net_listen` retourne fd=4). Voir §6
+Ces magics ont des tests fonctionnels, mais ces tests ne prouvent pas l'autorisation par capability. Voir issue #123. Les magics UDP avec `checkCap` sont décrites dans `docs/spec/_capabilities_gap.md`. Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
 
 ### Encart — état de compilation au 2026-10-19
@@ -144,19 +152,21 @@ API minimale (8 l.) :
     fs_write cap path content  -- -> 0
     fs_read_public path        -- = fs_read cap ("src/vessel/public/" ++ path)
 
-`fs_read_public` est **restreint** à `src/vessel/public/` — c'est
-une capability : si le chemin sort de ce préfixe, l'appel échoue.
-C'est intentionnel (sandbox Vessel).
+`fs_read_public` est **destiné** à `src/vessel/public/`, mais cette
+restriction n'est pas garantie par l'implémentation actuelle : `@fs_read`
+évalue puis ignore le handle de capability et ouvre le chemin fourni.
+Le wrapper ne constitue donc pas un sandbox ; ne l'utilisez pas pour
+valider des chemins non fiables. Voir l'issue [#100](https://github.com/aziz-abouchi/heaven/issues/100).
 
 Exemple (testé dans `stdlib/http_body.hvn`) :
 
     test "read_index": (string_length (fs_read_public "index.html")) > 100
 
-Pour lire hors de `src/vessel/public/`, acquérir la capability
-correspondante :
-
-    let cap = (cap_acquire "fs:read:/tmp/*") in
-    (fs_read cap "/tmp/file.txt")
+Le modèle prévu est de demander un handle scoped, mais le contrôle de
+ressource n'est pas encore appliqué par `@fs_read`. `cap_acquire` reste
+par ailleurs self-service : il ne constitue pas une politique de grants.
+L'exemple d'acquisition scoped est donc une API cible, pas une restriction
+de sécurité actuellement effective.
 
 Note : `fs_write` n'a **pas** de variante `_public` (pas d'écriture
 publique par défaut, volontairement).
