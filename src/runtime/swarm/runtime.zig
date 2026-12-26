@@ -17,11 +17,22 @@ pub const SwarmNode = struct {
 };
 
 pub const SwarmRuntime = struct {
+    /// Hard cap prevents an unreachable peer from growing the retry queue forever.
+    pub const max_outbound_results: usize = 1024;
+
     allocator: std.mem.Allocator,
     self_port: u16,
     pending_tasks: std.ArrayListUnmanaged(proto.SwarmTask),
     results: std.ArrayListUnmanaged(proto.SwarmResult),
+    /// Results computed locally but not yet handed to their origin node.
+    /// UDP delivery is best-effort; retain failed sends for a later retry.
+    outbound_results: std.ArrayListUnmanaged(PendingResult),
     task_log: std.ArrayListUnmanaged(TaskLogEntry),
+
+    pub const PendingResult = struct {
+        result: proto.SwarmResult,
+        destination_port: u16,
+    };
 
     pub const TaskLogEntry = struct {
         task_id: u64,
@@ -39,6 +50,7 @@ pub const SwarmRuntime = struct {
             .self_port = port,
             .pending_tasks = .{},
             .results = .{},
+            .outbound_results = .{},
             .task_log = .{},
         };
     }
@@ -46,6 +58,7 @@ pub const SwarmRuntime = struct {
     pub fn deinit(self: *SwarmRuntime) void {
         self.pending_tasks.deinit(self.allocator);
         self.results.deinit(self.allocator);
+        self.outbound_results.deinit(self.allocator);
         for (self.task_log.items) |entry| {
             self.allocator.free(entry.expr);
             if (entry.result) |result| self.allocator.free(result);
@@ -154,6 +167,33 @@ pub const SwarmRuntime = struct {
 
         // platform.dbg("[SWARM] ✗ Pas résolu: {s}\n", .{expr});
         return null;
+    }
+
+    /// Queue a result when its origin is not currently reachable.
+    /// The result is inline-owned, so queueing performs no payload allocation.
+    pub fn queueOutboundResult(self: *SwarmRuntime, result: *const proto.SwarmResult, destination_port: u16) !void {
+        if (self.outbound_results.items.len >= max_outbound_results) return error.OutboundQueueFull;
+        try self.outbound_results.append(self.allocator, .{
+            .result = result.*,
+            .destination_port = destination_port,
+        });
+    }
+
+    /// Retry queued results. A failed or unroutable send remains queued.
+    /// Retries failures observed by the local send API while this process lives.
+    /// A successful UDP send is not peer acknowledgement; end-to-end reliability
+    /// still requires acknowledgements and deduplication.
+    pub fn flushOutboundResults(self: *SwarmRuntime) void {
+        var i: usize = 0;
+        while (i < self.outbound_results.items.len) {
+            const pending = self.outbound_results.items[i];
+            const sent = self.sendResultTo(&pending.result, pending.destination_port) catch false;
+            if (sent) {
+                _ = self.outbound_results.orderedRemove(i);
+            } else {
+                i += 1;
+            }
+        }
     }
 
     /// Broadcast a resolved result using the canonical versioned wire format.
