@@ -56,15 +56,16 @@ SSL_new, SSL_set_fd, SSL_connect, SSL_read, SSL_write, SSL_shutdown).
 
 **4 magics** dans `engine_expr.zig`, avec capabilities par opération :
 - `@tls_connect cap tcp_handle host` -> handle TLS ; exige `tls:connect:<hostname>`
-- `@tls_write cap handle data` -> n bytes ; exige `tls:write`
-- `@tls_read cap handle` -> response string ; exige `tls:read`
-- `@tls_close cap handle` -> ferme la session TLS ; exige `tls:close`
+- `@tls_write cap handle data` -> n bytes ; exige `tls:write:<hostname>`
+- `@tls_read cap handle` -> response string ; exige `tls:read:<hostname>`
+- `@tls_close cap handle` -> ferme la session TLS ; exige `tls:close:<hostname>`
 
 Le handle TCP transmis à `@tls_connect` est un handle opaque Engine, pas un
-descripteur OS. La fermeture TLS libère l'attachement ; le socket doit ensuite
-être fermé explicitement avec `@net_close net:close`. Les scopes read/write/close
-TLS sont globaux dans ce V0 et `cap_acquire` reste self-service : ces contrôles
-ne constituent pas une sandbox hostile.
+descripteur OS. Le hostname est conservé dans le handle TLS et vérifié pour
+chaque opération. Un scope vide reste global pour compatibilité explicite.
+La fermeture TLS libère l'attachement ; le socket doit ensuite être fermé
+explicitement avec `@net_close net:close`. `cap_acquire` reste self-service :
+ces contrôles dynamiques ne constituent pas une sandbox hostile.
 
 **Linkage** : `build.zig` lie `libssl` + `libcrypto` (Nix/Guix store,
 pkg-config). `tls_mod.link_libc = true`.
