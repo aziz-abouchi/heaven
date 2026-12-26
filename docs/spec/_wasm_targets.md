@@ -1,14 +1,15 @@
 # Cibles WebAssembly : freestanding vs wasi
 
-**Date** : 2026-10-15
-**Statut** : analyse. Implementation en cours.
+**Date** : 2026-12-26
+**Statut** : analyse des profils existants ; décision d'adopter WASI 0.3.3 comme cible Component Model de référence. Voir [`_wasi_component_model.md`](./_wasi_component_model.md).
 
 ## Deux cibles, deux modeles
 
 | Cible | Provider | Modele |
 |---|---|---|
 | wasm32-freestanding | **JS host** (HTML5 + bindings) | POSIX emule via `extern fn js_*` |
-| wasm32-wasi | **WASI** runtime | syscalls WASI (preview1/2) |
+| wasm32-wasi (module historique) | **WASI Preview 1** | imports `wasi_snapshot_preview1` |
+| wasm32-wasi (profil composant cible) | **WASI 0.3.3** | Component Model, WIT, Canonical ABI, async natif |
 
 Le code source est identique. Seul le fichier platform differe :
 
@@ -37,20 +38,25 @@ Le host JS utilise :
 
 ## wasm32-wasi
 
-**Principe** : WASI fournit les syscalls standard (fd_read, fd_write,
-path_open, clock_time_get, sock_accept, etc.). Le code compile contre
-les headers WASI et lie les imports `wasi_snapshot_preview1.*`.
+Deux profils doivent être distingués :
+
+- **Module Preview 1 existant** : le code actuel compile contre les imports `wasi_snapshot_preview1.*` (`fd_read`, `fd_write`, `path_open`, horloge, aléatoire). C'est le chemin réellement pris en charge par `src/platform/wasm32_wasi.zig`.
+- **Composant WASI 0.3.3 cible** : binaire Component Model avec interfaces WIT et Canonical ABI. Les opérations asynchrones utilisent `async func`, `future<T>` et `stream<T>`. Ce backend et ses bindings ne sont pas encore implémentés.
+
+WASI 0.3.1 ajoute notamment `map<K,V>`, `implements` et `external-id`. WASI 0.3.3 adopte les threads coopératifs du Component Model ; un seul thread s'exécute à la fois dans une instance et le spawning parallèle n'est pas inclus. Ces threads ne remplacent pas la préemption River.
+
+Ne pas déduire la compatibilité WASI 0.3.3 du seul fait qu'un module `wasm32-wasi` compile.
 
     const wasi = @import("std").os.wasi;
     const fd = try wasi.fd_write(1, &iov, 1);
 
-Cibles : wasmtime, wasmer, wasmedge, node --experimental-wasi.
+Runtime : vérifier la prise en charge du profil exact avant exécution. La documentation WASI actuelle identifie Wasmtime 46+ comme prenant en charge WASI 0.3 ; les autres runtimes/toolchains doivent être vérifiés individuellement. Preview 1 reste distinct.
 
 ## Etat actuel (2026-10-15)
 
 - wasm32-freestanding : stub minimal pour compiler. Les `js_*`
   sont declares en stub no-op. Le JS host reel n'existe pas encore.
-- wasm32-wasi : stub cree (a completer).
+- wasm32-wasi : module Preview 1 implémenté, mais sous-ensemble limité (voir `_wasi_gap.md`). Le backend Component Model 0.3.3 reste à construire.
 - Le natif fonctionne pleinement.
 
 ## Plan
@@ -65,8 +71,8 @@ Cibles : wasmtime, wasmer, wasmedge, node --experimental-wasi.
 ## Hors scope
 
 - wasm64 (memoire > 4 GB) : pas necessaire V0.
-- WASI preview 3 : pas encore standardise.
-- Threads wasm (SharedArrayBuffer) : chantier separe.
+- WASI 0.3.3 / Component Model : profil cible documenté dans `_wasi_component_model.md`, non encore implémenté.
+- Threads coopératifs Component Model : adoptés en 0.3.3 ; ne pas les confondre avec les threads OS parallèles ou la préemption River.
 
 ## Ecart stub Zig vs JS host (2026-10-15)
 
