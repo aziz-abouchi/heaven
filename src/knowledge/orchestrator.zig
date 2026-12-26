@@ -20,6 +20,7 @@ pub const MAX_CAPABILITIES_PER_ADAPTER: usize = 16;
 pub const MAX_RDFS_SOURCE_ASSERTIONS: usize = 4096;
 pub const MAX_RDFS_EDGE_INSPECTIONS: usize = 250_000;
 pub const MAX_PROLOG_CLAUSE_INSPECTIONS: usize = 100_000;
+pub const MAX_KANREN_FACT_INSPECTIONS: usize = 100_000;
 
 pub const Capability = enum {
     ontology,
@@ -702,7 +703,7 @@ pub fn registerKanren(registry: *Registry, context: *KanrenContext) !void {
 
 fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
     const context: *KanrenContext = @ptrCast(@alignCast(raw_context));
-    var stream = try context.engine.queryPattern(context.pattern);
+    var stream = try context.engine.queryPatternBounded(context.pattern, collector.remaining(), MAX_KANREN_FACT_INSPECTIONS);
     defer stream.deinit();
 
     for (stream.answers.items) |substitution| {
