@@ -209,11 +209,21 @@ fn validRequirement(req: []const u8) bool {
 
 fn validCapability(cap: []const u8) bool {
     if (cap.len == 0 or cap.len > 128) return false;
-    for (cap) |c| {
-        if (!(std.ascii.isLower(c) or std.ascii.isDigit(c) or c == ':' or c == '-' or c == '_' or c == '.'))
+    var segment_len: usize = 0;
+    for (cap) |character| {
+        if (character == ':') {
+            if (segment_len == 0) return false;
+            segment_len = 0;
+            continue;
+        }
+        if (!(std.ascii.isLower(character) or std.ascii.isDigit(character) or
+            character == '-' or character == '_' or character == '.'))
+        {
             return false;
+        }
+        segment_len += 1;
     }
-    return true;
+    return segment_len > 0;
 }
 
 fn validRevision(revision: []const u8) bool {
@@ -321,6 +331,14 @@ test "manifest rejects invalid names versions and capability identifiers" {
         .requested_capabilities = &bad_cap,
     };
     try std.testing.expectError(error.InvalidCapability, bad_cap_manifest.validate());
+
+    const empty_scope = [_][]const u8{"net::read"};
+    const empty_scope_manifest = Manifest{
+        .name = "app",
+        .version = "1.0.0",
+        .requested_capabilities = &empty_scope,
+    };
+    try std.testing.expectError(error.InvalidCapability, empty_scope_manifest.validate());
 }
 
 test "lockfile validates canonical package order and dependency closure" {
