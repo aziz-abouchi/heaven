@@ -5,7 +5,7 @@
       "level": 2,
       "kind": "raw",
       "title": "Progrès récents",
-      "content": "- **2026-12-25** : Consolidation runtime et backends : signatures typées/quantifiées préservées dans Core (`aa8be39`), `DataStack` MIR borné (`4957927`), région bump QBE (`6c1ed17`) et durcissement de la région WASM (`653b557`). Mailboxes d'acteurs bornées en nombre et en octets (`ecca1b2`). Machine d'évaluation R1 à petits pas avec reprise du sous-ensemble arithmétique/conditionnel et comparaisons partielles (`77d3eb3` et évolutions associées). Pont navigateur Hab durci, copie servie synchronisée et documentation des limites (`6563fc6` à `2118eff`). La CI du dernier HEAD doit encore confirmer l'ensemble.\n- **2026-11-30** : Magics d'algèbre symbolique `expand` / `integrate` / `solve` (commit `b615f69`), spec `_magics.md`, chapitre 28b + tuto + SVG (commit `20ac653`). Plan Leibniz-MIR `_leibniz_mir_plan.md` (commit `e8d9ff5`) : MIR chemin unique acté P1→P6. **P1 livré** (`3eef653` : `src/commands/mir_lower.zig` unique). **run-mir livré** (`2682109` : `src/core/mir/interp.zig`). Parser tree-sitter enrichi (`593f851`). Gap `let` MIR tracé (`b4d5eb9`, `_mir_let_gap.md`). `heaven --eval-file` documenté. Baseline : build=0, test=0, 3 magics runtime verts, run-mir OK.\n- **2026-11-05** : P1c runtime — `heaven check` **syntax + arity CI-verrouilles** (`7addadd` → `c521867`, 5 faux diagnostics leves). `buildEqDecl` construit lambda+bind, `assign` dispatche, arity via `app_expr`+`simple_expr`+`msg_pool`. Curryfication **deja fonctionnelle** (edge case `(((f a) b) c)` documente). Book v2 : `SUMMARY.md` + `G-pieges.md` + 5 SVG manquants. `check_all.sh` §7b + 3 tests regression (`tests/hvn-check/`). PROJET SAIN.\n- **2026-11-04** : Book v2 — Partie III bouclee (12/12), 3 chapitres (`17-handlers` 234 l., `23-reseau` 328 l., `24-hab` 275 l.), 28 chapitres ~10 137 l. au total.\n- **2026-11-02** : Resync docs (STATUS/README honnêtes, docgen fixé 1228/1228). Fix `FunctionClause [16]→[32]` : +14 tests (test_eval 13/13, test_meta_if 7/7), VRecClosure/if..then..else débloqués (tag `fix-clauses-32`). G.37 RESOLU (bare symbols, tag `g37-resolved`), G.39 RESOLU (λ/fn, était `[16]`). G.38 isolé (let dans string, host eval). 2 tests disabled (bigint_d20 stack, web_ontology net:close).\n- **2026-10-30** : Selfhost QBE+WASM (17 tags : `selfhost-*`, `heaven-eval-v0.4`, `wasm-wasi-v1`). `bin/heaven.hvn` V0.7 dispatch multi-clauses → ELF natif. WASM `main = 42` → 42 (wat2wasm+node). `heaven_eval.hvn` V0.4 (96 l., 17 primitives). IDE web Hab V0.6 (Run WASM, POST `/api/test`). Book ch. 39 (selfhosting) + 40 (heaven_eval) + 6 SVG. Pièges G.25→G.39 documentés. Détails : `PROMPT_CONTINUITE.md`.\n- **2026-10-28** : OTP complet (`otp-o1` à `otp-o2.4`, 27 tests) + MPST runtime (`otp-o3`, 3 tests). HKT V1b (`@resolve_instance`/`@dispatch_instance`). Fantasy Land (10 classes), Optics, Free monad, MaybeT.\n- **2026-10-20 (soir)** : TLS OpenSSL FFI (@tls_connect/read/write/close), HTTPS live depuis .hvn (Wikidata 200 OK). DNS parametre (dns_resolve_a_com host server). stdlib/effects.hvn + resume alias (5/5). stdlib/ontology.hvn (14/14) + example Socrate. urlencode (9/9). Fossile #4 documente. Baseline Debug=0, TEST=0, RF=0, wasm x2=0.\n- **2026-10-20 (suite)** : `stdlib/ontology.hvn` (RDF/KB en .hvn pur, 14/14 tests), example Socrate 10 triples. Mots reserves documentes (`query`, `count`, `fact` interceptes par kanren). Book ch. 11 §7 'En .hvn pur'. Closure §2 refute (test malforme). Baseline ReleaseFast = 0 fail.\n- **2026-10-20 (matin)** : REPL web repare (VFS, cache-buster, site-url). http_server.hvn v1 (routing infixe, 4 routes 200 OK). Fantasy Land (10 classes McKenna) 13/13 en .hvn pur via HKT V1b. Optics (Lens/Prism/Iso) 12/12. Free monad (Lonsdorf) 6/6. MaybeT (Wilson) 6/6. Closure capture fix (bound_syms) 8/8. parsePostfix .str resolu. Baseline ReleaseFast = 0 fail.\n- **2026-10-19 (cloture)** : fix `is_command` (helper*/stats*/... manges), fix `js_ollama_query` (REPL book), `http_server.hvn` v0 (serveur HTTP Heaven pur, `hi` sur 8080), `string_ends_with` + warning, HKT V1b pas 3 (`.sym` accepte). Contraintes parser identifiees (`string_eq` SIGSEGV en `if`). B2 et B3 entierement refutes. Baseline ReleaseFast = 0 fail.\n- **2026-10-19 (fin de session)** : HKT V1b pas 1+2 livres (`@resolve_instance`, `@dispatch_instance`, 8 tests). E5 partiel (`bridge.zig` sans matrix/autofab). B3 : let-chain top-level FIXE (`normalizeLetChain`), helper KO, 3e bug decouvert (pattern `_` + `heaven run`). Tuto `no_let_chain.md`. Baseline inchangee : Debug=0, `zig build test`=0, ReleaseFast `--run-tests`=0 fail, wasm=0/0.\n- **2026-10-19 (fin de session)** : HKT V1b pas 1+2 livres (`@resolve_instance`, `@dispatch_instance`, 8 tests). E5 partiel (`bridge.zig` sans matrix/autofab). B3 : let-chain top-level FIXE (`normalizeLetChain`), helper KO, 3e bug decouvert (pattern `_` + `heaven run`). Tuto `no_let_chain.md`. Baseline inchangee : Debug=0, `zig build test`=0, ReleaseFast `--run-tests`=0 fail, wasm=0/0.\n- **2026-10-19** : HTTP fullstack E1-E3 livre. `telemetry_store.zig` (JSON telemetry depuis `expr.Store`), `serveTelemetry` delegue a `render`, `didSave` evalue via `Heaven.eval` (plus de stub `syncMatrixWithFile`). `WebBridge.heaven: *Heaven`, accesseur `Heaven.getStore()`. Commits `00e1475`, `584e5e2`. JSON objects H1/H2 clos (`f2ee36c`) : le bug venait de l'echappement `backslash-quote` litteral dans les tests, pas du parser. 3 crashes runner identifies Debug-only (`0e606ef`). Baseline 2026-10-19 : Debug build=0, `zig build test`=0, ReleaseFast `--run-tests`=0 fail, wasm32-freestanding=0, wasm32-wasi=0.\n- **2026-10-13** : Fix parser `unit`/`Unit` : retires des ctors 0-arity enregistres. Debloque `core/http.hvn`, `core/http_server.hvn`, `serve.hvn` — la stack web Heaven-native est operationnelle (`curl localhost:8080` sert `src/vessel/public/`).\n- **2026-10-12** : D8 3a-3 livre pour la partie one-shot. `handle_rec`, `yield`, `schedule` passent par un mecanisme unique (`pending_capture` + `SuspendRequested`). Magics `@prompt`/`@throw` exposes. 53 tests verts (effects_rec, prompt_depth, scheduler, nested, continuations).\n- **2026-10-05** : Stabilisation du pipeline syntax HIR pour les déclarations `data` génériques : Tree-sitter valide `data List<a> = Nil | Cons a (List<a>)`, tests `lower_test.zig` couvrent `Vec<n>` et `List<a>` récursif. Ajout du champ `DataDecl.params` dans l'AST HIR (initialisation du chemin children). Les paramètres génériques restent à propager dans l'elaboration et l'enregistrement runtime.\n- **2026-10-02** : Unification arithmétique v2f complète (AC, succ, mul, identités, symbole `zero`) et testée sur types dépendants (`Vec (n+m)`). Commande REPL `:norm` opérationnelle.\n- **2026-10-01** : Nettoyage massif du pipeline logique (~1500 lignes supprimées : term_bridge, typeo, evalo, legacy/).\n- **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig."
+      "content": "- **2026-12-25 (Hab H3)** : l'Observatory rend un graphe biparti réel classes↔nœuds membres ; filtre par identifiant/tag/symbole, sélection de classe et liste des preuves de fusion associées. Rendu borné à 60 classes et 120 nœuds ; les arêtes d'opérandes et la provenance formelle restent absentes.\n- **2026-12-25 (Hab H4a)** : l'Observatory reçoit `Engine.formatRuntimeStats` via un buffer WASM statique et affiche le nombre d'`Engine.Process` ainsi qu'une estimation de capacité des mailboxes/traces/liens et les compteurs/capacités des buffers Core Store. Rafraîchi à l'abonnement et après commande ; ce n'est pas un RSS ni une mesure CPU.\n- **2026-12-25 (Workbench intégré)** : `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et l'Observatory ; le REPL diffuse les snapshots E-Graph vers l'Observatory via BroadcastChannel.\n- **2026-12-25 (E-Graph Observatory)** : `@egraph_snapshot` ne renvoie plus de fixture codée en dur. Le CAS conserve le dernier graphe réellement saturé à la demande de la capability `egraph:snapshot`; snapshot versionné, nœuds limités aux classes réelles, plafond 2 MiB.\n- **Limite E-Graph** : le seuil de 2 MiB borne le snapshot retenu, pas encore la mémoire temporaire du sérialiseur ; un export streaming/préflight borné reste nécessaire.\n- **2026-12-25 (QTT M0a)** : les signatures de fonctions sont propagées du HIR au Core Store ; le TypeChecker exploite les signatures complètement typées pour vérifier les arguments. Les quantités sont conservées mais non enforcees, et le MIR ne les transporte pas encore.\n- **2026-12-25 (Hab H1a)** : le runtime navigateur construit maintenant récursivement le sous-ensemble d'arbres Hab pris en charge, sans `innerHTML`, avec allowlist de tags et nœuds texte. Les tests Heaven couvrent le parcours des enfants ; attributs et événements déclaratifs restent à faire.\n- **2026-12-25** : Workbench Hab — le panneau Observatory consomme désormais le snapshot réel `/api/egraph` ; le dashboard Vessel lit `/telemetry` au lieu de compteurs synthétiques ; le panneau Debugger est ramené à une console de logs réels, sans faux pas-à-pas. État et limites détaillés dans `docs/spec/_hab_workbench.md` et le chapitre 25 du livre v2.\n- **2026-11-30** : Magics d'algèbre symbolique `expand` / `integrate` / `solve` (commit `b615f69`), spec `_magics.md`, chapitre 28b + tuto + SVG (commit `20ac653`). Plan Leibniz-MIR `_leibniz_mir_plan.md` (commit `e8d9ff5`) : MIR chemin unique acté P1→P6. **P1 livré** (`3eef653` : `src/commands/mir_lower.zig` unique). **run-mir livré** (`2682109` : `src/core/mir/interp.zig`). Parser tree-sitter enrichi (`593f851`). Gap `let` MIR tracé (`b4d5eb9`, `_mir_let_gap.md`). `heaven --eval-file` documenté. Baseline : build=0, test=0, 3 magics runtime verts, run-mir OK.\n- **2026-11-05** : P1c runtime — `heaven check` **syntax + arity CI-verrouilles** (`7addadd` → `c521867`, 5 faux diagnostics leves). `buildEqDecl` construit lambda+bind, `assign` dispatche, arity via `app_expr`+`simple_expr`+`msg_pool`. Curryfication **deja fonctionnelle** (edge case `(((f a) b) c)` documente). Book v2 : `SUMMARY.md` + `G-pieges.md` + 5 SVG manquants. `check_all.sh` §7b + 3 tests regression (`tests/hvn-check/`). PROJET SAIN.\n- **2026-11-04** : Book v2 — Partie III bouclee (12/12), 3 chapitres (`17-handlers` 234 l., `23-reseau` 328 l., `24-hab` 275 l.), 28 chapitres ~10 137 l. au total.\n- **2026-11-02** : Resync docs (STATUS/README honnêtes, docgen fixé 1228/1228). Fix `FunctionClause [16]→[32]` : +14 tests (test_eval 13/13, test_meta_if 7/7), VRecClosure/if..then..else débloqués (tag `fix-clauses-32`). G.37 RESOLU (bare symbols, tag `g37-resolved`), G.39 RESOLU (λ/fn, était `[16]`). G.38 isolé (let dans string, host eval). 2 tests disabled (bigint_d20 stack, web_ontology net:close).\n- **2026-10-30** : Selfhost QBE+WASM (17 tags : `selfhost-*`, `heaven-eval-v0.4`, `wasm-wasi-v1`). `bin/heaven.hvn` V0.7 dispatch multi-clauses → ELF natif. WASM `main = 42` → 42 (wat2wasm+node). `heaven_eval.hvn` V0.4 (96 l., 17 primitives). IDE web Hab V0.6 (Run WASM, POST `/api/test`). Book ch. 39 (selfhosting) + 40 (heaven_eval) + 6 SVG. Pièges G.25→G.39 documentés. Détails : `PROMPT_CONTINUITE.md`.\n- **2026-10-28** : OTP complet (`otp-o1` à `otp-o2.4`, 27 tests) + MPST runtime (`otp-o3`, 3 tests). HKT V1b (`@resolve_instance`/`@dispatch_instance`). Fantasy Land (10 classes), Optics, Free monad, MaybeT.\n- **2026-10-20 (soir)** : TLS OpenSSL FFI (@tls_connect/read/write/close), HTTPS live depuis .hvn (Wikidata 200 OK). DNS parametre (dns_resolve_a_com host server). stdlib/effects.hvn + resume alias (5/5). stdlib/ontology.hvn (14/14) + example Socrate. urlencode (9/9). Fossile #4 documente. Baseline Debug=0, TEST=0, RF=0, wasm x2=0.\n- **2026-10-20 (suite)** : `stdlib/ontology.hvn` (RDF/KB en .hvn pur, 14/14 tests), example Socrate 10 triples. Mots reserves documentes (`query`, `count`, `fact` interceptes par kanren). Book ch. 11 §7 'En .hvn pur'. Closure §2 refute (test malforme). Baseline ReleaseFast = 0 fail.\n- **2026-10-20 (matin)** : REPL web repare (VFS, cache-buster, site-url). http_server.hvn v1 (routing infixe, 4 routes 200 OK). Fantasy Land (10 classes McKenna) 13/13 en .hvn pur via HKT V1b. Optics (Lens/Prism/Iso) 12/12. Free monad (Lonsdorf) 6/6. MaybeT (Wilson) 6/6. Closure capture fix (bound_syms) 8/8. parsePostfix .str resolu. Baseline ReleaseFast = 0 fail.\n- **2026-10-19 (cloture)** : fix `is_command` (helper*/stats*/... manges), fix `js_ollama_query` (REPL book), `http_server.hvn` v0 (serveur HTTP Heaven pur, `hi` sur 8080), `string_ends_with` + warning, HKT V1b pas 3 (`.sym` accepte). Contraintes parser identifiees (`string_eq` SIGSEGV en `if`). B2 et B3 entierement refutes. Baseline ReleaseFast = 0 fail.\n- **2026-10-19 (fin de session)** : HKT V1b pas 1+2 livres (`@resolve_instance`, `@dispatch_instance`, 8 tests). E5 partiel (`bridge.zig` sans matrix/autofab). B3 : let-chain top-level FIXE (`normalizeLetChain`), helper KO, 3e bug decouvert (pattern `_` + `heaven run`). Tuto `no_let_chain.md`. Baseline inchangee : Debug=0, `zig build test`=0, ReleaseFast `--run-tests`=0 fail, wasm=0/0.\n- **2026-10-19 (fin de session)** : HKT V1b pas 1+2 livres (`@resolve_instance`, `@dispatch_instance`, 8 tests). E5 partiel (`bridge.zig` sans matrix/autofab). B3 : let-chain top-level FIXE (`normalizeLetChain`), helper KO, 3e bug decouvert (pattern `_` + `heaven run`). Tuto `no_let_chain.md`. Baseline inchangee : Debug=0, `zig build test`=0, ReleaseFast `--run-tests`=0 fail, wasm=0/0.\n- **2026-10-19** : HTTP fullstack E1-E3 livre. `telemetry_store.zig` (JSON telemetry depuis `expr.Store`), `serveTelemetry` delegue a `render`, `didSave` evalue via `Heaven.eval` (plus de stub `syncMatrixWithFile`). `WebBridge.heaven: *Heaven`, accesseur `Heaven.getStore()`. Commits `00e1475`, `584e5e2`. JSON objects H1/H2 clos (`f2ee36c`) : le bug venait de l'echappement `backslash-quote` litteral dans les tests, pas du parser. 3 crashes runner identifies Debug-only (`0e606ef`). Baseline 2026-10-19 : Debug build=0, `zig build test`=0, ReleaseFast `--run-tests`=0 fail, wasm32-freestanding=0, wasm32-wasi=0.\n- **2026-10-13** : Fix parser `unit`/`Unit` : retires des ctors 0-arity enregistres. Debloque `core/http.hvn`, `core/http_server.hvn`, `serve.hvn` — la stack web Heaven-native est operationnelle (`curl localhost:8080` sert `src/vessel/public/`).\n- **2026-10-12** : D8 3a-3 livre pour la partie one-shot. `handle_rec`, `yield`, `schedule` passent par un mecanisme unique (`pending_capture` + `SuspendRequested`). Magics `@prompt`/`@throw` exposes. 53 tests verts (effects_rec, prompt_depth, scheduler, nested, continuations).\n- **2026-10-05** : Stabilisation du pipeline syntax HIR pour les déclarations `data` génériques : Tree-sitter valide `data List<a> = Nil | Cons a (List<a>)`, tests `lower_test.zig` couvrent `Vec<n>` et `List<a>` récursif. Ajout du champ `DataDecl.params` dans l'AST HIR (initialisation du chemin children). Les paramètres génériques restent à propager dans l'elaboration et l'enregistrement runtime.\n- **2026-10-02** : Unification arithmétique v2f complète (AC, succ, mul, identités, symbole `zero`) et testée sur types dépendants (`Vec (n+m)`). Commande REPL `:norm` opérationnelle.\n- **2026-10-01** : Nettoyage massif du pipeline logique (~1500 lignes supprimées : term_bridge, typeo, evalo, legacy/).\n- **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig.\n"
     },
     {
       "level": 2,
@@ -340,10 +340,16 @@
           "limit": "Documentation de l'état réel ; ne signifie pas que QTT est implémentée"
         },
         {
-          "name": "Quantités/types des paramètres de fonction (syntaxe + HIR)",
+          "name": "Signatures de fonctions typées/quantifiées (HIR → Core)",
           "tier": "partiel",
-          "proof": "`grammar.js`, `ast.FunctionParam`, `lowerFunctionParam` (`c61cc4b`)",
-          "limit": "Non propagés au Core ; pas de vérification QTT ni d'exploitation runtime"
+          "proof": "`Store.FunctionSignature`, `CoreLowerer`, `TypeChecker` ; test `identity(1 x: Int) -> Int`",
+          "limit": "Types d'arguments vérifiés pour signatures complètes ; usages 0/1/ω non vérifiés ; pas encore de propagation MIR ni d'érasure"
+        },
+        {
+          "name": "Vérification du type des arguments d'application",
+          "tier": "partiel",
+          "proof": "`TypeChecker.inferType` reconstruit Π depuis `FunctionSignature` ; argument Bool rejeté pour `identity : Int → Int`",
+          "limit": "Signatures partielles restent inconnues ; corps/retours et tous chemins historiques ne sont pas encore vérifiés uniformément"
         }
       ]
     },
@@ -470,9 +476,9 @@
         },
         {
           "name": "`prove by induction x`",
-          "tier": "roadmap",
-          "proof": "`verifyByInduction` désactivé (prototype non fiable)",
-          "limit": "retourne proposed ; réactivation conditionnée à une preuve construite et typée pour le théorème courant"
+          "tier": "partiel",
+          "proof": "`verifyByInduction`",
+          "limit": "**pas testé** en suite standard"
         },
         {
           "name": "`prove by rewrite`",
@@ -487,10 +493,10 @@
           "limit": "simplify/refl/exact/induction/rewrite/apply/seq/try/repeat"
         },
         {
-          "name": "Noyau Peano",
+          "name": "Kernel CIC",
           "tier": "partiel",
-          "proof": "`src/kernel/peano.zig` + 46 tests",
-          "limit": "fragment testé, non formellement vérifié ; Eq/refl universe-polymorphes, élimination eq_rect_nat limitée à Nat ; axiomes et réductions dans le TCB"
+          "proof": "`src/kernel/` 2855 l. (peano 1973, typechecker 205, kernel 41)",
+          "limit": "structural OK, type-check limité"
         },
         {
           "name": "Types quotients",
@@ -1020,10 +1026,10 @@
           "limit": "—"
         },
         {
-          "name": "Tests du noyau Peano",
-          "tier": "partiel",
-          "proof": "46 tests dans `src/kernel/peano.zig`, exécutés par `zig build test`",
-          "limit": "tests exécutables, pas une preuve de soundness de l’implémentation"
+          "name": "Kernel CIC tests",
+          "tier": "stable",
+          "proof": "33 tests dans `src/kernel/` (0 dans kernel.zig, 33 dans les autres)",
+          "limit": "—"
         },
         {
           "name": "EGraph tests",
@@ -1200,6 +1206,76 @@
           "tier": "roadmap",
           "proof": "Phases PCC-5/PCC-6 dans `docs/ROADMAP.md`",
           "limit": "Tests différentiels = évidence empirique, pas preuve générale"
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "kind": "table",
+      "id": "hab_workbench",
+      "title": "Hab Workbench et observabilité (2026-12-25)",
+      "n_cols": 4,
+      "leading_text": "Les niveaux ci-dessous distinguent la logique Heaven testée, les ponts navigateur partiels et les capacités encore non exposées. Voir `docs/spec/_hab_workbench.md` pour les contrats et la trajectoire H0-H6.",
+      "features": [
+        {
+          "name": "Composants MVU Heaven",
+          "tier": "partiel",
+          "proof": "`hab/component.hvn`, `hab/app.hvn`, `hab/tests/`",
+          "limit": "runtime navigateur en intégration partielle ; événementiel et attributs de vue incomplets"
+        },
+        {
+          "name": "Renderer HTML catamorphique",
+          "tier": "partiel",
+          "proof": "`hab/render/html.hvn`, tests render",
+          "limit": "pas d'échappement HTML/validation tags garantie ; pas de renderer DOM générique"
+        },
+        {
+          "name": "Runtime navigateur Hab",
+          "tier": "partiel",
+          "proof": "`hab/runtime/hab_runtime.js`, `hab/runtime/index.html` : évaluation des arbres `tree_*`, allowlist DOM, nœuds texte, démo événementielle",
+          "limit": "démo séparée, pas encore intégrée à `/hab/ide` ; attributs/événements déclaratifs et composants génériques incomplets"
+        },
+        {
+          "name": "IDE navigateur",
+          "tier": "partiel",
+          "proof": "`/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug, Observatory et explorateur E-Graph",
+          "limit": "composition iframe transitoire basée sur les assets Vessel, pas encore une application Hab native unifiée"
+        },
+        {
+          "name": "E-Graph Observatory",
+          "tier": "partiel",
+          "proof": "`SimplifyEngine` → `@egraph_arm`/`@egraph_snapshot` → exports WASM `getEGraphSnapshotPtr/Len` → `BroadcastChannel('heaven-egraph')` → `process-frame.html`; graphe biparti classes↔nœuds, filtre, sélection et preuves de fusion",
+          "limit": "vue bornée à 60 classes/120 nœuds, détail à 100 membres/40 preuves ; pas d'arêtes d'opérandes ni noms/provenance formelle des règles ; snapshot terminé seulement ; buffer temporaire non borné ; Store append-only"
+        },
+        {
+          "name": "WASM Process telemetry",
+          "tier": "partiel",
+          "proof": "`Engine.formatRuntimeStats` → exports WASM `refreshRuntimeStats/getRuntimeStatsPtr/Len` → `BroadcastChannel` → `process-frame.html` ; compte `Engine.Process` + capacités des buffers Core Store",
+          "limit": "buffer statique sans allocation/Store node ; snapshot à l'abonnement/après commande ; buffers Store exacts, allocations HashMap/allocateur exclues ; pas CPU/RSS hôte ni métriques par acteur/tâche"
+        },
+        {
+          "name": "Store telemetry",
+          "tier": "partiel",
+          "proof": "`src/vessel/bridge.zig::serveTelemetry`, `/telemetry`",
+          "limit": "JSON historique non versionné, dépend du bridge Vessel"
+        },
+        {
+          "name": "Debug console",
+          "tier": "partiel",
+          "proof": "`debugger-frame.html`, `heaven-debug` BroadcastChannel",
+          "limit": "journaux réels seulement ; pas de step, breakpoints, call stack ou variables"
+        },
+        {
+          "name": "Host/process/actor snapshots unifiés",
+          "tier": "roadmap",
+          "proof": "`docs/spec/_hab_workbench.md` H2/H4",
+          "limit": "CPU/RSS/allocations/énergie/acteurs non exposés par API Hab unifiée"
+        },
+        {
+          "name": "Debugger interactif MIR",
+          "tier": "roadmap",
+          "proof": "`docs/spec/_r1_eval_machine.md`, `_runtime_execution_audit.md`",
+          "limit": "machine pas-à-pas partielle, pas intégrée au moteur de debug du Workbench"
         }
       ]
     }
