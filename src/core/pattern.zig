@@ -259,7 +259,7 @@ pub fn substitutePattern(store: *Store, pattern_id: Id, bindings: anytype, alloc
         .lit => return pattern_id,
         .apply => {
             // Snapshot before any recursion, including callee substitution.
-            const old_args_src = node.span_a.slice(store.pool.items);
+            const old_args_src = store.applyArgs(node);
             const old_args = try allocator.dupe(Id, old_args_src);
             defer allocator.free(old_args);
             const new_func = try substitutePattern(store, node.payload, bindings, allocator);
