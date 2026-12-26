@@ -33,9 +33,14 @@ Ecrire une fonction par etape, passer les valeurs en parametres.
 
 ## Serveur HTTP one-shot (pattern complet)
 
-    fn respond cap cl _ = (seq (@net_write cap cl "HTTP/1.1 200 OK") (@net_close cap cl))
-    fn accept cap sock _ = (respond cap (@net_accept cap sock) 0)
-    fn setup _ = (seq (print "listen") (accept (cap_acquire "net:8080") (@net_listen (cap_acquire "net:8080") 8080) 0))
+    fn respond write_cap close_cap cl _ = (seq (@net_write write_cap cl "HTTP/1.1 200 OK") (@net_close close_cap cl))
+    fn accept accept_cap write_cap close_cap sock _ = (respond write_cap close_cap (@net_accept accept_cap sock) 0)
+    fn setup _ =
+      let listen_cap = (cap_acquire "net:listen:8080") in
+      let accept_cap = (cap_acquire "net:accept") in
+      let write_cap = (cap_acquire "net:write") in
+      let close_cap = (cap_acquire "net:close") in
+      (seq (print "listen") (accept accept_cap write_cap close_cap (@net_listen listen_cap 8080) 0))
     (setup 0)
 
 Le serveur doit acquérir un droit par opération : `net:listen`,
