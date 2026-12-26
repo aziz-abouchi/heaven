@@ -116,3 +116,11 @@ Règles de conception du langage et du compilateur :
 Cette politique s'applique au langage, aux bibliothèques, au runtime, aux
 backends et aux outils de développement. Elle n'autorise jamais à supprimer
 une vérification nécessaire à la sûreté ou à la correction.
+
+## Comparaison externe et objectifs mesurables — 2026-12-26
+
+La charte [`_performance_charter.md`](./_performance_charter.md) rend ces principes opérationnels : corpus reproductible, comparaisons Zig/Goose/Rattle épinglées, axes compilation/exécution/runtime/distribution/énergie séparés, budgets de coût et validation du code généré. L'ambition de dépasser ces références est un objectif, pas un résultat établi.
+
+## Runtime réactif et orienté flux — 2026-12-26
+
+Green & Fast s'applique aussi aux programmes asynchrones et continus : files bornées, backpressure de bout en bout, suspension non bloquante, annulation structurée, fusion des opérateurs purs, allocations liées aux durées de vie et métriques attribuées à leur véritable portée. Mesure, budget, admission et enforcement restent distincts. Voir [`_resource_aware_streams.md`](./_resource_aware_streams.md).
