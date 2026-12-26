@@ -5,7 +5,7 @@
 ## 2026-12-26 — Convergence Heaven / River / Hab
 
 - Ajout d'un contrat d'intégration reliant les artefacts conversationnels, le compilateur, River et Hab sans créer de second magasin ni de moteur parallèle.
-- Synchronisation des quatre rails de travail et clarification des états des PR #102 à #105.
+- Synchronisation des quatre rails de travail et clarification des états des PR #102 à #106.
 - Le premier parcours conversationnel reste une cible d'architecture ; aucune intégration complète n'est revendiquée.
 
 
