@@ -117,6 +117,10 @@ correctement abaissée. De même, plusieurs chemins d'exécution facilitent
 la comparaison différentielle, mais ne démontrent pas à eux seuls leur
 équivalence pour tous les programmes.
 
+## Hab, framework web natif
+
+Hab conserve son modèle de composants et ses transitions MVU en Heaven, et adopte les Web Components comme frontière navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Un adaptateur expérimental (`hab/runtime/web_components.js`) et un renderer récursif sûr des arbres Heaven sont ajoutés. Le renderer accepte les tags HTML autorisés et les Custom Elements Hab enregistrés ; les attributs/props déclaratifs et la migration du Workbench existant restent à faire. Voir [`docs/spec/_hab_web_components.md`](docs/spec/_hab_web_components.md) et [`docs/spec/_hab_workbench.md`](docs/spec/_hab_workbench.md).
+
 ## Tests et fraîcheur des chiffres
 
 Les valeurs ci-dessous sont maintenues par `scripts/docgen.py`. Ne pas les
