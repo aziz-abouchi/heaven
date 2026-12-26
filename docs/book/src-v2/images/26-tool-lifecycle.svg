@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-labelledby="title desc">
   <title id="title">Heaven MCP tool lifecycle</title>
-  <desc id="desc">Declared tools pass through lifecycle classification. Exposed tools are admitted, their arguments are checked against the registry JSON Schema before dispatch, and the validated marker records blocking interface smoke coverage (schema + dispatch), not semantic correctness; one known-bad experimental tool remains unvalidated. Disabled tools remain declared but are not exposed or callable.</desc>
+  <desc id="desc">Declared tools pass through lifecycle classification. Exposed tools are admitted, their arguments are checked against the registry JSON Schema before dispatch, and the validated marker records blocking interface smoke coverage (schema + dispatch), not semantic correctness; `echo` remains unvalidated because its JSON-RPC result was empty (issue #116). Disabled tools remain declared but are not exposed or callable.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
     <style>
@@ -47,5 +47,5 @@
   <text x="557" y="460" text-anchor="middle" class="p">mais le client reçoit explicitement son statut provisoire</text>
   <path d="M405 295 V405" class="arrow"/>
   <text x="30" y="45" class="h">Quatre propriétés indépendantes</text>
-  <text x="30" y="75" class="p">Le schéma est contrôlé à chaque appel ; validated=true signifie smoke test bloquant dédié schéma + dispatch, pas preuve sémantique.</text>
+  <text x="30" y="75" class="p">Le schéma est contrôlé à chaque appel ; validated=true signifie smoke test bloquant dédié schéma + dispatch, pas preuve sémantique ; `echo` reste non validé (issue #116).</text>
 </svg>
