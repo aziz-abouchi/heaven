@@ -3605,7 +3605,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const port_lit = store.lits.items[port_node.aux];
         debugPrint("[@net_listen] port_lit={any} aux={d}\n", .{ port_lit, port_node.aux });
         if (port_lit != .int) return error.TypeError;
-        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
+        // Port 0 is valid for listen: the OS chooses an ephemeral port.
+        if (port_lit.int < 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
         const port: u16 = @intCast(port_lit.int);
         const resource = try std.fmt.allocPrint(engine.allocator, "{d}", .{port});
         defer engine.allocator.free(resource);
