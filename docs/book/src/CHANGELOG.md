@@ -1358,3 +1358,10 @@ sont déjà intégrées dans les chapitres :
 
 ### Documentation
 - SUMMARY.md : ajout des annexes H et I
+
+### 2026-12-26 — Intégrité des benchmarks
+
+- Le harness `bench/representation/measure.py` utilise désormais la médiane des répétitions et publie min/max.
+- Les codes de sortie, la stabilité des sorties, les résultats attendus et l'accord natif/MIR sont des conditions bloquantes.
+- La documentation précise que ces mesures ne constituent pas encore une comparaison compilée Heaven/Zig.
+- Aucun résultat de performance n'est revendiqué par ce changement ; la CI valide le script, pas une campagne de mesures sur matériel dédié.
