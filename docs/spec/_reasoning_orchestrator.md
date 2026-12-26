@@ -18,6 +18,7 @@ Chaque adaptateur déclare :
 
 Les adaptateurs ne peuvent publier des résultats qu'au moyen du `Collector`. Celui-ci :
 - copie les champs textuels et les références de prémisses ;
+- possède les identifiants/capacités enregistrés et les noms d'adaptateurs copiés dans le rapport, indépendamment de la durée de vie des buffers du déclarant ou du registre ;
 - impose l'identité du moteur enregistrée, plutôt que celle déclarée dans le résultat ;
 - rejette toute tentative de se déclarer `kernel_checked` ou `locally_verified` ;
 - applique une limite globale de résultats.
