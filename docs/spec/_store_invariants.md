@@ -140,3 +140,15 @@ Cette tranche ne clôt pas l'audit S0 : les autres emprunts issus de
 `nodes.items` et `lits.items` doivent encore être classés selon
 les effets transitifs de leurs callees. Les réservations initiales ne
 sont jamais considérées comme une garantie de stabilité d'adresse.
+
+
+### Bêta-réduction des lambdas de premier ordre — 2026-12-26
+
+Le chemin où l'opérateur d'une application s'évalue lui-même en lambda doit
+snapshotter le corps (`lambda.span_a`) **avant** l'évaluation de l'argument.
+L'évaluation de cet argument peut reconstruire une application liée dans
+l'environnement et réallouer `Store.pool`. Le paramètre (`payload`) est un
+scalaire et peut être copié directement. Le test
+`first-class lambda snapshots body across argument evaluation growth`
+réduit la capacité du pool au strict nécessaire, force la croissance via
+un argument lié à une application, puis vérifie le résultat et la croissance.
