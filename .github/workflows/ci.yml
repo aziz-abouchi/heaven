@@ -60,6 +60,9 @@ jobs:
       - name: Check Hab browser runtime mirrors and prelude error detection
         run: node tests/hab_runtime_error_detection.js
 
+      - name: Check Hab Web Components adapter contract
+        run: node tests/hab_web_components_contract.js
+
       - name: Install pinned Wasmtime
         shell: bash
         run: |
@@ -122,6 +125,9 @@ jobs:
 
       - name: Run functional test suite
         run: zig build -Dnetwork=false run -- --run-test core/test_suite.hvn
+
+      - name: Run Hab component tree tests
+        run: ./zig-out/bin/heaven test tests/hab/render_basic.hvn
 
       - name: Run Heaven regression suite (core/test_suite.hvn)
         run: zig build -Dnetwork=false test-regression

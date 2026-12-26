@@ -16,7 +16,11 @@ Le Workbench Hab rassemble quatre surfaces cohérentes :
 
 Une application peut composer plusieurs surfaces. Le dashboard général est une vue de synthèse, pas un deuxième système de monitoring.
 
-## 2. État observé dans le dépôt au 2026-12-25
+## 2. Décision de plateforme navigateur
+
+Hab utilise les Web Components comme frontière native d'intégration navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Le modèle MVU et les composants métier restent définis en Heaven. L'adaptateur expérimental est `hab/runtime/web_components.js`, décrit dans `docs/spec/_hab_web_components.md`. Le renderer récursif construit maintenant des nœuds DOM sans `innerHTML`, et accepte les Custom Elements Hab enregistrés. Les iframes du Workbench ne sont pas encore remplacées.
+
+## 3. État observé dans le dépôt au 2026-12-25
 
 ### Hab et IDE
 
@@ -24,7 +28,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - `hab/app.hvn` compose les composants enfants et leurs ticks.
 - `hab/apps/ide_trees.hvn` construit les pages IDE, REPL, Dashboard et Docs.
 - Ces pages délèguent encore l'éditeur et le dashboard à des iframes HTML.
-- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et rend actuellement un cas très restreint (un élément et un texte). Ce n'est pas encore un renderer générique de l'arbre Hab. Le fichier servi doit rester synchronisé avec sa copie `src/vessel/public/hab/runtime/hab_runtime.js` ; les deux copies sont maintenues identiques.
+- `hab/runtime/hab_runtime.js` embarque un prelude, initialise le WASM et parcourt récursivement l'arbre Hab dans un sous-ensemble borné. Les feuilles deviennent des nœuds texte ; les tags natifs passent par une allowlist ; les tags `hab-*` doivent être enregistrés dans `window.habComponents`. Les limites de profondeur et de nombre de nœuds sont explicites. Le clic du bouton compteur reste une action de démonstration ; les attributs, propriétés et événements déclaratifs typés ne sont pas encore raccordés. Le fichier servi reste synchronisé avec `src/vessel/public/hab/runtime/hab_runtime.js`.
 - `src/vessel/public/editor-frame.html` fournit l'éditeur actuel, mais son implémentation est encore principalement DOM/JavaScript.
 - `src/vessel/public/debugger-frame.html` reste un visualiseur de logs borné ; les commandes Step/Continue sont désactivées tant qu'aucun protocole d'exécution pas-à-pas n'est connecté. La pile d'appels et les variables ne sont pas simulées.
 
@@ -32,7 +36,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 
 - Le runtime WASM vérifie désormais la présence des exports requis et contrôle les plages mémoire avant toute lecture/écriture depuis JavaScript. Le prelude échoue explicitement si une définition manque, les résultats entiers sont validés strictement et les noms d'applications/tags HTML sont bornés.
 - Ces contrôles bornent les accès du pont navigateur ; ils ne constituent ni un sandbox complet du code Heaven, ni un renderer Hab générique.
-- Le rendu reste limité au prototype courant ; la récursion sur l'arbre, l'échappement/validation systématique des nœuds et les tests DOM restent le jalon H1.
+- Le renderer récursif est maintenant présent pour les nœuds/feuilles du sous-ensemble : les textes sont créés par `createTextNode`, le DOM est remplacé par `replaceChildren`, sans parser HTML. Les tests Node contrôlent les invariants du runtime et des Web Components ; le smoke navigateur reste manuel. Les attributs/propriétés/événements déclaratifs et une politique URL/style complète restent à faire.
 - `hab/render/html.hvn` contient déjà un catamorphisme récursif sur `Tree`, mais il produit une chaîne HTML par concaténation directe des tags et payloads : aucun échappement des textes ni validation des attributs n'est appliqué. Le runtime navigateur ne l'appelle pas ; il ne faut donc pas confondre ce module existant avec un renderer DOM intégré ou sûr. Ne pas brancher sa sortie sur `innerHTML` avant d'avoir défini et testé un encodage contextuel strict. H1 doit réutiliser le parcours d'arbre, mais construire les éléments et nœuds texte via les API DOM sûres.
 
 ### E-Graph
@@ -52,7 +56,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - Le profiler processus dans `src/core/profiler.zig` fournit déjà quelques mesures, avec indisponibilité explicite pour les mesures absentes.
 - Le `HostSnapshot` Linux annoncé reste à implémenter. Les métriques hôte, processus, acteur, tâche et nœud doivent garder des périmètres distincts.
 
-## 3. Architecture de données
+## 4. Architecture de données
 
 Les vues Hab consomment des modèles Heaven versionnés. Elles ne lisent jamais directement `/proc`, `/sys`, les API natives, les structures internes Zig ou le DOM.
 
@@ -95,7 +99,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 | E-Graph | graph_id + revision | classes, nœuds, unions, règles, saturation |
 | Compiler | build_id + phase_id | parse, elaborate, Core, MIR, QBE, WASM, diagnostics |
 
-## 4. Contrat de transport
+## 5. Contrat de transport
 
 - Les snapshots complets servent à l'initialisation et à la resynchronisation.
 - Les événements incrémentaux servent aux mises à jour à faible latence.
@@ -105,7 +109,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Les API HTTP JSON existantes peuvent servir de premier transport de snapshots. Le streaming (SSE ou WebSocket) sera choisi après vérification des capacités réelles du serveur Heaven ; ne pas présumer qu'il est déjà disponible.
 - La reconnexion, l'expiration des sessions et l'autorisation des opérations mutantes sont explicites.
 
-## 5. Règles d'architecture Hab
+## 6. Règles d'architecture Hab
 
 - Le modèle Hab est la source de vérité de l'écran.
 - `update : Model × Msg → Model` reste pur.
@@ -115,7 +119,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Les mises à jour ciblées pourront être ajoutées après un renderer correct. Ne pas introduire un Virtual DOM par réflexe ; conserver MVU et mesurer le coût du re-render.
 - Le navigateur ne reçoit jamais une capability système brute. Les capacités sont détenues et vérifiées côté serveur/runtime.
 
-## 6. Trajectoire par lots vérifiables
+## 7. Trajectoire par lots vérifiables
 
 ### H0 — Cartographie et vérité d'état
 - Inventorier routes, pages, composants, assets, API et tests.
@@ -156,7 +160,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Inspection multi-nœuds et budgets de ressources.
 - Critère : les mesures et commandes distantes restent authentifiées, autorisées, corrélées et observables.
 
-## 7. Priorisation et discipline
+## 8. Priorisation et discipline
 
 Le Workbench doit renforcer le langage et son runtime. Priorité aux intégrations qui fournissent un consommateur réel à une API Heaven, améliorent le self-hosting, rendent les optimisations vérifiables ou exposent les comportements du runtime.
 

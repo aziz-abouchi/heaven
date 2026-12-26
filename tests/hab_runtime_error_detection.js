@@ -7,9 +7,17 @@ const sourcePath = "hab/runtime/hab_runtime.js";
 const servedPath = "src/vessel/public/hab/runtime/hab_runtime.js";
 const source = fs.readFileSync(sourcePath, "utf8");
 const served = fs.readFileSync(servedPath, "utf8");
+const componentSourcePath = "hab/runtime/web_components.js";
+const componentServedPath = "src/vessel/public/hab/runtime/web_components.js";
+const componentSource = fs.readFileSync(componentSourcePath, "utf8");
+const componentServed = fs.readFileSync(componentServedPath, "utf8");
+const debugSource = fs.readFileSync("hab/runtime/debug.html", "utf8");
+const debugServed = fs.readFileSync("src/vessel/public/hab/runtime/debug.html", "utf8");
 
-// The browser-served copy must not drift from the maintained source.
+// Browser-served runtime assets must not drift from maintained sources.
 assert.equal(served, source, "Hab runtime copies must remain byte-for-byte identical");
+assert.equal(componentServed, componentSource, "Hab Web Components copies must remain byte-for-byte identical");
+assert.equal(debugServed, debugSource, "Hab debug entrypoint copies must remain byte-for-byte identical");
 
 // A double-escaped \\b matches a literal backslash and 'b', not a word boundary.
 const expectedCheck = String.raw`if (/^error\b/i.test(r.trim()))`;
@@ -25,3 +33,10 @@ assert.equal(isErrorResult.test("errorish: not an error prefix"), false);
 assert.equal(isErrorResult.test("ok"), false);
 
 process.stdout.write("Hab runtime mirror and prelude error detection: OK\n");
+
+assert.ok(source.includes("function renderTree("), "Hab runtime must render trees recursively");
+assert.ok(source.includes("root.replaceChildren(tree)"), "Hab renderer must replace nodes without HTML parsing");
+assert.ok(!source.includes("root.innerHTML"), "Hab renderer must not parse HTML strings");
+assert.ok(source.includes("window.habComponents.get(tag)"), "Hab renderer must allow registered Hab custom elements");
+
+assert.ok(source.includes("/^error\\b/i"), "Heaven evaluation errors must use a real word boundary");
