@@ -223,3 +223,8 @@ Le dépôt contient maintenant un générateur expérimental qui projette un man
 Heaven ne doit pas uniformiser les plateformes autour de WASI ni réimplémenter leurs services sans nécessité. Pour chaque capacité, le compilateur compare le contrat Heaven aux capacités natives de la cible et choisit `Reuse`, `Adapt`, `Lower` ou `Implement`. WASI 0.3.3 / Component Model est un backend WebAssembly optionnel et une source d'inspiration pour les interfaces typées, ressources, async, futures, streams et composition de composants. Les autres cibles doivent exploiter leurs mécanismes propres (POSIX/Windows, BEAM/OTP, JVM, JavaScript, ABI natives, etc.) lorsqu'ils satisfont le contrat.
 
 La décision et les critères de fidélité sont définis dans `docs/spec/_backend_interoperability.md` et `docs/spec/_wasi_component_model.md`. Cette orientation n'implique pas que le sélecteur automatique, le backend Component Model ou les adaptateurs multi-cibles soient déjà implémentés. Les jalons d'interopérabilité doivent démontrer la réutilisation native, la conservation sémantique, la provenance, les pertes explicites et le coût mesuré des frontières.
+
+
+## Validation WIT par le générateur amont (2026-12-26)
+
+La projection ABI neutre vers WIT est accompagnée d'un contrôle CI par `wit-bindgen-cli` épinglé : le WIT généré est parsé par l'outil de référence, les bindings C et les métadonnées du world sont produits, puis le C est vérifié syntaxiquement. Le composant WASM exécutable, le runtime binding et les interfaces async/future/stream restent à construire. Cette validation amont ne doit pas être présentée comme une génération de composant.
