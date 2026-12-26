@@ -68,6 +68,7 @@ pub const SimplifyEngine = struct {
             const args_span = node.span_a;
             const old_args = args_span.slice(self.store.pool.items);
             if (old_args.len == 2) {
+                // Copy both IDs before recursive calls can grow the Store pool.
                 const arg0 = old_args[0];
                 const arg1 = old_args[1];
                 const new_l = try self.simplifyOnePass(arg0, buf, step);
@@ -141,8 +142,8 @@ pub const SimplifyEngine = struct {
         const node = self.store.get(id);
         var current = id;
         if (node.tag == .apply) {
-            const pool = self.store.pool.items;
-            const old_children = node.span_a.slice(pool);
+            const old_children = try self.store.snapshotArgs(self.allocator, node.span_a.slice(self.store.pool.items));
+            defer self.allocator.free(old_children);
             if (old_children.len >= 2) {
                 const func_id = old_children[0];
                 const new_func = try self.simplifyRec(func_id, depth + 1);
@@ -334,4 +335,58 @@ fn nodeCountCost(store: *const expr.Store, id: expr.Id, ctx: ?*anyopaque) u32 {
         else => {},
     }
     return if (count < 0) 0 else @intCast(count);
+}
+
+
+test "SimplifyEngine recursive and one-pass snapshots survive Store growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try engine_expr.Env.create(allocator);
+    defer env.unref();
+    var engine = engine_expr.Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+    var kb = transform_mod.KnowledgeBase.init(allocator);
+    defer kb.deinit(allocator);
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const rule = try store.relation("=>", &.{one}, &.{two});
+    try kb.rules.append(allocator, rule);
+    var simplifier = SimplifyEngine{
+        .allocator = allocator,
+        .store = &store,
+        .engine = &engine,
+        .env = env,
+        .kb = &kb,
+    };
+
+    const func = try store.sym("f");
+    var leaf = one;
+    var level: usize = 0;
+    while (level < 8) : (level += 1) {
+        const left = try store.apply(func, &.{ leaf, leaf });
+        const right = try store.apply(func, &.{ leaf, leaf });
+        leaf = try store.apply(func, &.{ left, right });
+    }
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const recursive_capacity = store.pool.capacity;
+    const recursive_result = try simplifier.simplifyRec(leaf, 0);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(recursive_result).tag);
+    try std.testing.expect(store.pool.capacity > recursive_capacity);
+
+    leaf = one;
+    level = 0;
+    while (level < 8) : (level += 1) {
+        const partial = try store.apply(func, &.{leaf});
+        leaf = try store.apply(partial, &.{leaf});
+    }
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const one_pass_capacity = store.pool.capacity;
+    var buf = std.ArrayListUnmanaged(u8){};
+    defer buf.deinit(allocator);
+    var step: u32 = 0;
+    const one_pass_result = try simplifier.simplifyOnePass(leaf, &buf, &step);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(one_pass_result).tag);
+    try std.testing.expect(store.pool.capacity > one_pass_capacity);
 }
