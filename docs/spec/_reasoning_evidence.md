@@ -1,0 +1,44 @@
+# Contrat commun des résultats de raisonnement
+
+**Statut :** première couche de représentation implémentée ; l'orchestration commune des solveurs reste à construire.
+
+## Objectif
+
+miniKanren, Prolog et le moteur d'ontologie doivent pouvoir contribuer à l'assistance au développement sans fusionner leurs algorithmes ni perdre l'origine des résultats. Le contrat `src/knowledge/reasoning.zig` fournit une représentation commune minimale des éléments de preuve et une vue en lecture seule du `KnowledgeStore`.
+
+## Distinctions obligatoires
+
+- **Source assertion** : fait fourni ou importé ; sa provenance est conservée.
+- **Conséquence logique** : résultat dérivé par une règle ou un solveur.
+- **Inférence ontologique** : résultat de règles RDF/RDFS/OWL.
+- **Certificat externe déclaré** : assertion provenant d'un outil externe ; ce statut ne vaut pas vérification locale.
+- **Preuve vérifiée localement** : statut réservé à un parcours effectif par un vérificateur de confiance.
+
+Le statut historique `Assertion.Status.certified` est donc importé comme `externally_claimed`, jamais comme `kernel_checked`. Les valeurs du contrat sont des données descriptives, pas un mécanisme d'authentification : un consommateur ne doit jamais faire confiance à un champ reçu d'un pair ou d'un solveur sans passer par le vérificateur.
+
+## Préservation de provenance
+
+Une preuve dérivée doit conserver :
+- l'identifiant versionné de la règle ;
+- les références des prémisses et le snapshot source ;
+- l'identité du moteur lorsqu'elle est connue ;
+- le type de résultat et son niveau de confiance.
+
+Le contrat ne devine pas le moteur d'origine : une assertion générique du KnowledgeStore reste attribuée au KnowledgeStore. Seules les sources explicitement RDFS/OWL ou LLM reçoivent ces identités.
+
+## Périmètre actuel
+
+Implémenté :
+- types `Engine`, `Outcome`, `Trust` et `Evidence` ;
+- conversion conservatrice d'une assertion en evidence ;
+- vue read-only du KnowledgeStore ;
+- tests distinguant faits importés, inférences et certificats externes.
+
+Non implémenté :
+- adaptateurs exécutables miniKanren ↔ Prolog ↔ ontologie ;
+- exécution de requêtes partagées et budgets ;
+- preuve complète des dérivations et vérification kernel ;
+- liaison aux holes, tactiques, TypeRegistry et E-Graphs ;
+- protocole d'échange et vérification des résultats via WebRTC.
+
+Les moteurs gardent leurs modèles et stratégies propres. Le contrat commun normalise uniquement la description, la provenance et le statut des résultats.
