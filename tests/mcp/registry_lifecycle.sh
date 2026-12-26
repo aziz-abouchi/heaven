@@ -14,9 +14,12 @@ import pathlib
 import subprocess
 import sys
 
-repo_root = pathlib.Path.cwd().resolve()
-binary = str(pathlib.Path(sys.argv[1]).resolve())
+binary_path = pathlib.Path(sys.argv[1]).resolve()
+binary = str(binary_path)
+repo_root = binary_path.parents[2]
 fixture_path = repo_root / "src/core/test_data/age_check_python.json"
+if not fixture_path.is_file():
+    raise SystemExit(f"MCP lifecycle fixture not found from binary root: {fixture_path}")
 mlcpd = fixture_path.read_text()
 tools = {
     "echo": ({"text": "hello"}, ["text"]),
