@@ -15,14 +15,14 @@ Chaque affirmation porte un statut : **lu** (dans le code ou un document du dép
 
 | Élément | Où | Statut réel | Statut |
 |---|---|---|---|
-| `theorem nom : énoncé` | `core/prelude.hvn` | `verifyBySimplify` / `verifyByRewrite` classent une convergence canonique ; `verifyByInduction` est désactivé fail-closed ; aucun chemin public ne lie actuellement un théorème `.hvn` à un terme Peano certifié | lu, voir `_trust_base.md` |
-| Noyau Peano | `src/kernel/peano.zig` | vérifie `proof_term : theorem_type` dans son fragment, sous les axiomes et règles de réduction déclarés ; `kernel_bridge` est un adaptateur partiel non relié de bout en bout au chemin `.hvn` | lu, voir `_trust_base.md` |
-| Statuts de preuve | `_proof_soundness.md`, `_trust_base.md` | 7 statuts (`proposed`, `solved`, `axiom`, `canonically_equivalent`, `trusted`, `kernel_certified`, `legacy_unclassified`) ; seul `kernel_certified` autorise `[PROVED]` ; `isProved` est strict | lu, contrôlé par trust_check.sh |
+| `theorem nom : énoncé` | `core/prelude.hvn` | énoncés arithmétiques prouvés par `verifyBySimplify` / `verifyByInduction` via `kernel_bridge` | lu |
+| Noyau (6 primitives, `peano.zig`) | `src/kernel/` | vérifie `Eq<lhs,rhs>` de Peano ; `elab` et noyau ne se parlent que par `kernel_bridge` | lu (`_proof.md`) |
+| Statuts de preuve | `_proof_soundness.md` | décision : `proposed, solved, axiom, canonically_equivalent, kernel_certified` ; **seul `kernel_certified` autorise `[PROVED]`** ; phases 0-2 faites, enum (phase 3) à l'état « à faire » d'après ce document | lu |
 | `core/std/quickcheck.hvn` | stdlib | `next`, `gen_int`, `gen_bool`, `gen_range lo hi seed`, `check prop gen n` ; graine fixe 1 ; **pas de réduction, pas de valeur fautive rapportée** | lu |
 | Annotations `cost` | `_resources_analysis.md` §3 | proposition (`cost T <= …`), `cost-run` mesure T, A, D | lu |
 | Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, non exploité par le MIR | lu |
 | Effets `perform` / `handle` | `_effects.md` | expérimental, sans capture de continuation | lu |
-| Capacités | `_capabilities_gap.md` | `cap_acquire` crée un handle Engine et `checkCap` vérifie plusieurs magics ; acquisition self-service, scope `any`, absence de linéarité/révocation et couverture incomplète empêchent d'en faire une frontière de sécurité | lu |
+| Capacités | `_capabilities_gap.md` | `cap_acquire` crée un handle typé et `checkCap` vérifie plusieurs magics ; acquisition self-service, scope `any`, absence de linéarité/révocation et couverture incomplète empêchent d'en faire une frontière de sécurité | lu |
 | `requires` / `ensures` | — | **n'existe pas** dans le dépôt | lu (recherche textuelle) |
 
 ## 1. Principes
@@ -93,9 +93,8 @@ développement. Les tests de contrat de `tests/` s'exécutent avec `--contracts`
 ### 3.3 Mode prove
 
 L'obligation générée pour `ensures E` de `f x = body` est
-`∀ x. requires(x) → E[result := body](x)`. Pour la récursion structurelle, l'obligation
-visée utilise une induction sur l'argument de décroissance. Cette stratégie reste une cible :
-`verifyByInduction` est désactivé et ne certifie pas ces contrats. Le noyau ne sait aujourd'hui vérifier que des égalités de Peano
+`∀ x. requires(x) → E[result := body](x)`. Pour la récursion structurelle, une induction sur
+l'argument de décroissance. Le noyau ne sait aujourd'hui vérifier que des égalités de Peano
 (`_proof.md`) : **tant que cela reste vrai, seuls les contrats de la forme `result = <terme>`
 sur `Nat` sont prouvables**. Tous les autres restent `testé`. Étendre le noyau est hors périmètre
 de cette spec (§10).
