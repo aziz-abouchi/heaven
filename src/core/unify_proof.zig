@@ -39,7 +39,7 @@ pub const UnifyError = error{
 fn intLiteralValue(store: *const Store, id: Id) ?i64 {
     if (id >= store.len()) return null;
     const node = store.get(id);
-    if (node.tag != .lit or node.aux >= store.lits.items.len) return null;
+    if (node.tag != .lit or @as(usize, node.aux) >= store.lits.items.len) return null;
     return switch (store.lits.items[node.aux]) {
         .int => |value| value,
         else => null,
