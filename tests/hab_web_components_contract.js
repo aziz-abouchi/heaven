@@ -1,0 +1,68 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+const pending = [];
+class FakeNode {
+  constructor(name = "node", text = "") { this.name = name; this.textContent = text; this.children = []; }
+  appendChild(node) { this.children.push(node); return node; }
+  replaceChildren(...nodes) { this.children = nodes; }
+}
+class FakeCustomEvent {
+  constructor(type, options) { this.type = type; Object.assign(this, options); }
+}
+class FakeHTMLElement extends FakeNode {
+  constructor() { super("custom-element"); this.isConnected = false; this.listeners = []; }
+  attachShadow() { this.shadow = new FakeNode("shadow"); return this.shadow; }
+  dispatchEvent(event) { this.lastEvent = event; return true; }
+}
+const registry = new Map();
+const window = {
+  HTMLElement: FakeHTMLElement,
+  Node: FakeNode,
+  CustomEvent: FakeCustomEvent,
+  queueMicrotask: (fn) => pending.push(fn),
+  customElements: {
+    define(name, ctor) { if (registry.has(name)) throw new Error("duplicate"); registry.set(name, ctor); },
+    get(name) { return registry.get(name); },
+  },
+  document: {
+    createElement(name) { const Ctor = registry.get(name); if (!Ctor) throw new Error("unknown"); return new Ctor(); },
+  },
+};
+vm.runInNewContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), { window });
+
+const api = window.habComponents;
+class CounterElement extends api.HabElement {
+  static get observedAttributes() { return ["value"]; }
+  onConnect() { this.connected = true; }
+  onDisconnect() { this.disconnected = true; }
+  render() { return new FakeNode("span", this.value || "0"); }
+}
+api.define("hab-counter", CounterElement);
+const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
+assert.equal(element.value, "7");
+assert.equal(element.children.length, 1);
+element.isConnected = true;
+element.connectedCallback();
+assert.equal(element.connected, true);
+assert.equal(pending.length, 1);
+pending.shift()();
+assert.equal(element.shadow.children[0].textContent, "7");
+element.emit("counter-change", { value: 8 });
+assert.equal(element.lastEvent.type, "counter-change");
+assert.equal(element.lastEvent.bubbles, true);
+assert.equal(element.lastEvent.composed, true);
+assert.throws(() => api.define("badname", CounterElement), /hyphen/);
+assert.throws(() => api.create("unknown-widget"), /unknown component/);
+assert.throws(() => api.create("hab-counter", { innerHTML: "<img>" }), /unsafe HTML/);
+assert.throws(() => api.create("hab-counter", { onclick() {} }), /unsafe HTML/);
+assert.throws(() => api.create("hab-counter", Object.fromEntries([["__proto__", { polluted: true }]])), /unsafe HTML/);
+assert.throws(() => api.create("hab-counter", null, ["not a node"]), /DOM Nodes/);
+element.disconnectedCallback();
+assert.equal(element.disconnected, true);
+assert.equal(element.isConnected, true); // Browser owns isConnected; callback only gates scheduled work.
+
+process.stdout.write("Hab Web Components adapter contract: OK\n");
