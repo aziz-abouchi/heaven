@@ -160,3 +160,19 @@ explicitement couverts par la première tranche :
 Ces tests vérifient les chemins ciblés et ne remplacent pas l'audit
 transitif des autres emprunts. La canonicalisation de chemins et les
 invariants de capacité sont hors du périmètre de cette dette mémoire.
+
+
+### Complément de l'audit #38 — substitution du callee (2026-12-26)
+
+Deux chemins de substitution d'applications doivent snapshotter le span parent
+avant de descendre dans le callee :
+
+| Chemin | Risque | Protection / preuve |
+|---|---|---|
+| `pattern.substitutePattern(.apply)` | La substitution du callee peut reconstruire une application et réallouer `pool.items` avant la copie des arguments du parent. | Snapshot de `span_a` avant la récursion sur `node.payload`; test imbriqué avec capacité réduite et croissance forcée. |
+| `Rewriter.substitute(.apply)` | Même séquence dans la bêta-substitution de l'E-graph. | Snapshot avant la récursion sur le callee; test imbriqué avec croissance forcée. |
+
+Règle générale : dans une branche récursive, capturer/coller tous les spans
+nécessaires au nœud courant avant le premier appel récursif, y compris celui
+du callee. Le fait de snapshotter les arguments « avant la récursion des
+arguments » est insuffisant si le callee est lui-même reconstruit.
