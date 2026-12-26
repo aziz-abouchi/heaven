@@ -124,7 +124,16 @@ pub const HoleState = struct {
                         return true;
                 }
             },
-            else => {},
+            else => {
+                for (store.spanSliceConst(node.span_a)) |child| {
+                    if (try self.containsHoleTransitively(store, target_hole, child, visited))
+                        return true;
+                }
+                for (store.spanSliceConst(node.span_b)) |child| {
+                    if (try self.containsHoleTransitively(store, target_hole, child, visited))
+                        return true;
+                }
+            },
         }
         return false;
     }
@@ -183,7 +192,14 @@ pub const HoleState = struct {
                     if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
                 }
             },
-            else => {},
+            else => {
+                for (store.spanSliceConst(node.span_a)) |child| {
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
+                }
+                for (store.spanSliceConst(node.span_b)) |child| {
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
+                }
+            },
         }
         return false;
     }
