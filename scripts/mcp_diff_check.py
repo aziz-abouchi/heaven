@@ -77,7 +77,7 @@ CASES = [
     ("count_chars",  {"text": ""},                      "exact"),
     ("time_now",     {},                                "ts_sec"),
     ("time_ms",      {},                                "ts_ms"),
-    ("fs_read",      {"path": "README.md"},         "exact"),
+    ("fs_read",      {"path": os.path.abspath("README.md")}, "exact"),
     ("fs_read",      {"path": "/nonexistent_xyz_404"},  "exact"),
 ]
 
