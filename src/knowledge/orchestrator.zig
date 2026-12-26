@@ -649,7 +649,7 @@ fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) a
     var stream = try context.engine.queryPattern(context.pattern);
     defer stream.deinit();
 
-    for (stream.answers.items) |substitution| {
+    for (stream.answers.items) |*substitution| {
         var rendered: std.ArrayListUnmanaged(u8) = .{};
         defer rendered.deinit(context.engine.allocator);
         var iterator = substitution.map.iterator();
