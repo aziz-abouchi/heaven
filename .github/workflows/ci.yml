@@ -136,6 +136,9 @@ jobs:
       - name: Trust-base consistency (blocking)
         run: bash tests/trust_check.sh
 
+      - name: MCP dedicated tool interface smoke (blocking)
+        run: python3 tests/mcp/tool_interface_smoke.py ./zig-out/bin/heaven
+
       - name: MCP registry lifecycle (blocking)
         run: bash tests/mcp/registry_lifecycle.sh
 
