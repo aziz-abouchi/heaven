@@ -128,7 +128,7 @@ Le champ MCP _meta["io.heaven/tool-lifecycle"] contient trois
 indicateurs indépendants : lifecycle, dispatchable, validated.
 Le dernier indique qu'un smoke test MCP bloquant dédié à l'outil exerce
 son schéma et son dispatch. Trois outils sur 14 portent actuellement
-validated=true : echo, mlcpd_equiv et heaven_prove. Le scénario de cycle
+validated=true : mlcpd_equiv et heaven_prove ; echo reste false (issue #116). Le scénario de cycle
 de vie vérifie séparément les schémas et dispatchs des 14 outils exposés.
 validated=false signifie qu'aucun smoke test dédié n'est enregistré, pas
 que chaque résultat de l'outil est incorrect. heaven_prove possède en plus
