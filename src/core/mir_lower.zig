@@ -70,5 +70,14 @@ pub fn compileRoot(
         mf.allocator.free(scc_infos);
     }
 
+    // No backend or MIR interpreter may assign an implicit zero result to
+    // an unterminated block. Validate the root and every lifted function
+    // after all CFG-rewriting passes have completed.
+    try mir.mir_validate.validate(&mf);
+    var fn_it = mf.fn_defs.iterator();
+    while (fn_it.next()) |entry| {
+        try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
+    }
+
     return mf;
 }
