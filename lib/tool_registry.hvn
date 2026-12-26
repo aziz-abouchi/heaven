@@ -58,6 +58,8 @@ tool_dispatchable (Tool n d p e k) =
 -- suite separately checks schemas and dispatch for all 14 exposed tools.
 validated_for "echo" = true
 validated_for "mlcpd_equiv" = true
+validated_for "echo" = true
+validated_for "mlcpd_equiv" = true
 validated_for "heaven_prove" = true
 validated_for _ = false
 
