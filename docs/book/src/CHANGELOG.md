@@ -16,6 +16,14 @@
 - La documentation précise que ces mesures ne constituent pas encore une comparaison compilée Heaven/Zig.
 - Aucun résultat de performance n'est revendiqué par ce changement ; la CI valide le script, pas une campagne de mesures sur matériel dédié.
 
+## 2026-12-26 — Target-Native First et compilation bidirectionnelle
+
+- Ajout du contrat de sélection Reuse / Adapt / Lower / Implement selon les capacités natives et leur compatibilité sémantique.
+- Ajout des profils de recherche JVM/JDK 25 et BEAM/OTP 29 ; ils restent prospectifs, sans backend Heaven opérationnel revendiqué.
+- Précision du contrat MIR générique et séparation des futurs MIR-JVM / MIR-BEAM.
+- Ajout du chapitre 44 v1, d'un interlude v2 et de leurs illustrations ; compilation inverse classée Exact / Normalized / Partial / Lossy.
+- Aucun gain de performance ni backend JVM/BEAM n'est revendiqué par cette documentation.
+
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
