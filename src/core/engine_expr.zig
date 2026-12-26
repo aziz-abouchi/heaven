@@ -6175,6 +6175,10 @@ test "TCP operation capability kinds are enforced before resource use" {
         .kind = .net_accept,
         .resource = try allocator.dupe(u8, ""),
     });
+    try engine.capabilities.put(allocator, 2, .{
+        .kind = .net_read,
+        .resource = try allocator.dupe(u8, ""),
+    });
 
     try checkCap(&engine, 1, .net_accept, "");
     try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_read, ""));
@@ -6182,8 +6186,28 @@ test "TCP operation capability kinds are enforced before resource use" {
     try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_close, ""));
     try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 0, .net_accept, ""));
     try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 99, .net_accept, ""));
-}
 
+    const cap_accept_wrong = try store.int(2);
+    const cap_read_wrong = try store.int(1);
+    const fd = try store.int(4);
+    const payload_sym = try store.interner.intern("payload");
+    const payload = try store.lit(.{ .str = payload_sym });
+
+    const accept_call = try store.apply(try store.sym("@net_accept"), &.{ cap_accept_wrong, fd });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(accept_call));
+
+    const read_call = try store.apply(try store.sym("@net_read"), &.{ cap_read_wrong, fd });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(read_call));
+
+    const write_call = try store.apply(try store.sym("@net_write"), &.{ cap_read_wrong, fd, payload });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(write_call));
+
+    const close_call = try store.apply(try store.sym("@net_close"), &.{ cap_read_wrong, fd });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(close_call));
+
+    const http_call = try store.apply(try store.sym("@net_http_respond"), &.{ fd, fd, payload });
+    try std.testing.expectError(error.NotSupported, engine.eval(http_call));
+}
 
 
 test "first-class lambda snapshots body across argument evaluation growth" {
