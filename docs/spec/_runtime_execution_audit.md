@@ -168,6 +168,11 @@ La distribution d'acteurs avec état exige donc au préalable :
 
 Ne pas confondre « envoyer une tâche sans état à un worker » avec « migrer un acteur et son état ».
 
+### 2.8 — Réveil explicite des tâches bloquées (2026-12-26)
+
+`Scheduler.wake(index)` fournit une transition contrôlée `.blocked -> .ready` après l'arrivée de l'événement attendu. Un index invalide ou un état autre que `.blocked` est rejeté sans mutation.
+
+Cette primitive ne réveille pas encore automatiquement une tâche à l'arrivée d'un message dans une mailbox. Elle ne transforme jamais `.preempted` en `.ready` : une tâche préemptée exige d'abord la restauration de sa continuation possédée. Le branchement mailbox/actor reste un lot distinct.
 ### 2.7 — Comptabilisation CPU par tâche (2026-12-26)
 
 Le scheduler expose désormais un compteur `Task.cpu_consumed_ns` et `Scheduler.chargeCpu(index, elapsed_ns)`. L'appelant fournit une durée CPU mesurée pour la tâche ; le scheduler l'accumule avec détection de débordement et indique `unbudgeted`, `within_budget` ou `exhausted`.
