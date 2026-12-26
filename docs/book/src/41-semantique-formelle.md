@@ -122,3 +122,8 @@ pas d'un axiome opaque.
 Cette décision est une direction d'architecture, pas une capacité livrée.
 Voir [`_cubical_foundations_roadmap.md`](../../spec/_cubical_foundations_roadmap.md)
 pour les phases, critères d'acceptation et limites.
+
+
+## Spécification auto-hébergée et état du noyau
+
+La trajectoire de formalisation est décrite dans [`docs/spec/_formal_specification.md`](../../spec/_formal_specification.md). Le modèle exécutable de shift/substitution De Bruijn est conservé dans `tests/formal_peano_debruijn.hvn` ; il constitue un corpus de régression du langage, pas une preuve du noyau Zig. L'état descriptif du noyau Peano et ses limites sont consignés dans [`docs/spec/_peano_kernel_semantics.md`](../../spec/_peano_kernel_semantics.md). La cible théorique reste la HoTT cubique computationnelle décidée au chapitre de fondation : aucun résultat de mécanisation cubique n'est revendiqué ici.
