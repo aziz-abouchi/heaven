@@ -373,7 +373,7 @@ pub const RecCtx = struct {
 pub const CapKind = enum {
     net_sendto, net_recvfrom, net_socket_udp, net_socket_tcp,
     net_connect, net_listen, net_accept, net_read, net_write, net_close,
-    fs_read, egraph_snapshot, any,
+    fs_read, egraph_snapshot,
 };
 
 fn parseCapKind(s: []const u8) ?CapKind {
@@ -391,7 +391,6 @@ fn parseCapKind(s: []const u8) ?CapKind {
         .{"net:close", CapKind.net_close},
         .{"fs:read", CapKind.fs_read},
         .{"egraph:snapshot", CapKind.egraph_snapshot},
-        .{"any", CapKind.any},
     };
     inline for (map) |e| if (std.mem.eql(u8, s, e[0])) return e[1];
     return null;
@@ -424,7 +423,7 @@ fn containsParentPathSegment(path: []const u8) bool {
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
-    if (cap.kind != .any and cap.kind != kind) return error.CapabilityDenied;
+    if (cap.kind != kind) return error.CapabilityDenied;
     if (!capabilityResourceMatches(cap.resource, resource)) return error.CapabilityDenied;
 }
 
@@ -440,6 +439,7 @@ test "capability resource scopes support explicit prefix wildcard" {
     try std.testing.expect(!containsParentPathSegment("src/vessel/public/index.html"));
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
+    try std.testing.expect(parseCapKind("any") == null);
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══

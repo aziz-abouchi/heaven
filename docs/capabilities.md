@@ -79,7 +79,8 @@ le moteur Zig. Il ne faut pas le confondre avec le modèle statique QTT
 décrit plus haut.
 
 - Kinds disponibles : TCP socket/connect/listen/accept/read/write/close,
-  UDP socket/sendto/recvfrom, fs_read, egraph_snapshot et any.
+  UDP socket/sendto/recvfrom, fs_read et egraph_snapshot. Le kind universel
+  `any` a été retiré : chaque handle est strictement limité à un kind.
 - `cap_acquire` crée ou réutilise un handle runtime. L'acquisition reste
   self-service : elle ne constitue donc pas une frontière de confiance
   contre du code Heaven arbitraire.
@@ -92,7 +93,9 @@ décrit plus haut.
   ne sont pas encore garanties.
 - `@net_socket`, `@net_connect` et `@net_listen` vérifient leur
   capability. UDP vérifie les kinds socket/send/receive et `@net_sendto`
-  contrôle aussi la destination IP:port.
+  contrôle aussi la destination IP:port. `@egraph_snapshot` vérifie le
+  handle puis échoue fermé avec `NotSupported` tant que le vrai snapshot
+  n'est pas raccordé.
 - Le binding des capabilities aux handles TCP pour accept/read/write/close
   et l'héritage des droits à travers TLS restent incomplets. UDP receive
   ne limite pas encore la source distante.
