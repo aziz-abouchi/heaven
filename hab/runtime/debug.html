@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html><body style="font-family:monospace;font-size:14px;padding:1em;background:#fff;">
-<h2>Hab Debug</h2>
+<h2>Hab Runtime Smoke Test</h2>
+<div id="app" style="padding:8px;border:1px solid #ccc;margin-bottom:12px;">Mounting counter…</div>
 <pre id="out" style="background:#f5f5f5;padding:1em;white-space:pre-wrap;border:1px solid #ccc;">Loading...</pre>
 <script src="/hab/runtime/hab_runtime.js"></script>
 <script>
@@ -15,15 +16,24 @@
     '(pair "button" nil)',
     '(tree_tag (pair "button" nil))',
     '(tree_tag (pair "a" "b"))',
+    '(tree_is_nil nil)',
+    '(tree_is_nil (cons (leaf "x") nil))',
+    '(tree_tag (tree_head (tree_payload (counter_view 0))))',
     '(counter_init 0)',
     '(counter_view 0)',
     '(counter_view 42)',
     '(tree_tag (counter_view 0))',
   ];
   try {
-    try { await window.hab.mount('counter', '#__x__'); } catch(e) {}
     const orig = console.log; console.log = () => {};
     const lines = [];
+    await window.hab.mount('counter', '#app');
+    const initialButton = document.querySelector('#app button');
+    lines.push('DOM mount: ' + (initialButton ? 'button created' : 'FAILED'));
+    lines.push('Initial text: ' + (initialButton ? initialButton.textContent : '—'));
+    if (initialButton) initialButton.click();
+    const updatedButton = document.querySelector('#app button');
+    lines.push('DOM event inc: ' + (updatedButton ? updatedButton.textContent : '—'));
     for (const t of tests) {
       let r;
       try { r = window.hab.evalH(t); } catch(e) { r = 'EXCEPTION ' + e.message; }
