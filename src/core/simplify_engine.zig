@@ -10,6 +10,7 @@ const transform_mod = @import("transform");
 const pattern_mod = @import("pattern");
 const egraph_mod = @import("egraph");
 const egraph_rewriter_mod = @import("egraph_rewriter");
+const egraph_viz = @import("egraph_viz");
 const canon_mod = @import("canon");
 const platform = @import("platform");
 const types = @import("types");
@@ -263,6 +264,19 @@ pub const SimplifyEngine = struct {
         defer rewriter.deinit();
 
         const merges = try rewriter.saturate(10000);
+        // Capture uniquement après activation explicite de la capability
+        // observability ; le snapshot décrit la dernière saturation terminée.
+        if (self.engine.capture_egraph_snapshot) {
+            const json = try egraph_viz.exportToJson(&egraph, self.allocator);
+            defer self.allocator.free(json);
+            const snapshot_json = if (json.len <= 2 * 1024 * 1024)
+                json
+            else
+                "{\"schema_version\":1,\"status\":\"too_large\",\"classes\":[],\"nodes\":[],\"merges\":[]}";
+            const snapshot_sym = try self.store.interner.intern(snapshot_json);
+            self.engine.last_egraph_snapshot = try self.store.lit(.{ .str = snapshot_sym });
+            self.engine.capture_egraph_snapshot = false;
+        }
         if (log_saturation) platform.dbg("[EGraph] saturation: {} merges\n", .{merges});
 
         const extracted = if (type_env) |tenv| blk: {
@@ -335,6 +349,40 @@ fn nodeCountCost(store: *const expr.Store, id: expr.Id, ctx: ?*anyopaque) u32 {
         else => {},
     }
     return if (count < 0) 0 else @intCast(count);
+}
+
+
+test "E-Graph snapshot capability captures the last real saturation" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const env = try expr.Env.create(allocator);
+    defer env.unref();
+
+    var engine = engine_expr.Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    var kb = transform_mod.KnowledgeBase.init(allocator);
+    defer kb.deinit(allocator);
+
+    var simplify = SimplifyEngine.init(&store, &engine, env, &kb, allocator);
+    engine.capture_egraph_snapshot = true;
+
+    const x = try store.sym("snapshot_x");
+    const one = try store.int(1);
+    const expression = try store.binop("+", x, one);
+    _ = try simplify.simplifyWithEGraph(expression, null, null);
+
+    const snapshot_id = engine.last_egraph_snapshot orelse return error.MissingEGraphSnapshot;
+    const snapshot_node = store.get(snapshot_id);
+    try std.testing.expectEqual(expr.Tag.lit, snapshot_node.tag);
+    const snapshot_lit = store.lits.items[snapshot_node.aux];
+    if (snapshot_lit != .str) return error.SnapshotIsNotString;
+    const json = store.interner.resolve(snapshot_lit.str);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"status\":\"ready\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"classes\":[") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "snapshot_x") != null);
 }
 
 
