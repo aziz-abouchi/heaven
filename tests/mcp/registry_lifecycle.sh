@@ -149,8 +149,11 @@ for name, request_id in failure_ids.items():
 for request_id in (disabled_expand, disabled_egraph, unknown):
     if by_id[request_id]["result"].get("isError") is not True:
         raise SystemExit(f"disabled/unknown tool was not rejected: {by_id[request_id]!r}")
-if not any(frame.get("error", {}).get("code") == -32602 for frame in frames):
+invalid_params_frame = next((frame for frame in frames if frame.get("error", {}).get("code") == -32602), None)
+if invalid_params_frame is None:
     raise SystemExit("malformed tools/call params must return JSON-RPC Invalid params")
+if invalid_params_frame.get("id") != malformed_params:
+    raise SystemExit(f"Invalid params response must preserve request id: {invalid_params_frame!r}")
 
 print("OK: 14 schemas, all valid calls, missing/type rejection, execution failures, lifecycle and JSON-RPC continuation")
 PY
