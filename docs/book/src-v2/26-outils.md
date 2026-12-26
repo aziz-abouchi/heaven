@@ -244,10 +244,14 @@ isError=true. Les erreurs d'arguments requis et les échecs d'exécution
 reconnus sont également signalés comme erreurs, sans arrêter la boucle
 JSON-RPC.
 
-**Limite de sécurité de `fs_read` :** l'outil est destiné à un usage
-local/de confiance. Le magic sous-jacent `@fs_read` n'applique pas encore
-le handle ni le scope de ressource ; `fs_read_public` n'est donc pas une
-sandbox. Voir [l'issue #100](https://github.com/aziz-abouchi/heaven/issues/100).
+**Limite de sécurité de `fs_read` :** le magic `@fs_read` valide désormais
+le handle, son kind et son scope de ressource ; il refuse les segments `..`
+et les octets NUL. Les scopes sont exacts par défaut, avec wildcard final
+`*` pour un préfixe explicite. Ce contrôle n'est pas une sandbox complète :
+`cap_acquire` reste self-service, et la canonicalisation des liens symboliques
+ainsi que les risques TOCTOU restent ouverts. Le serveur MCP doit donc rester
+dans un processus de confiance, avec grants et confinement hôte adaptés.
+Voir l'issue [#100](https://github.com/aziz-abouchi/heaven/issues/100).
 
 Le champ `kind` est également lu depuis le registre au moment de l'appel :
 `0` route vers `TT.run_tool` (outils Heaven), `1` vers la table fermée
