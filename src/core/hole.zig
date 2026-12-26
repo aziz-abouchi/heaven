@@ -45,8 +45,9 @@ pub const HoleState = struct {
         const id = self.next_id;
         if (id == std.math.maxInt(u32)) return Error.StoreCapacityExceeded;
 
+        try self.holes.ensureUnusedCapacity(self.allocator, 1);
         const node_id = try store.hole(id);
-        try self.holes.put(self.allocator, id, .{
+        self.holes.putAssumeCapacity(id, .{
             .id = id,
             .seen_in = self.last_root_expr,
         });
@@ -98,9 +99,19 @@ pub const HoleState = struct {
                         return true;
                 }
             },
-            .lambda, .bind, .relation => {
+            .bind => {
                 if (try self.containsHoleTransitively(store, target_hole, node.aux, visited))
                     return true;
+                for (store.spanSliceConst(node.span_a)) |child| {
+                    if (try self.containsHoleTransitively(store, target_hole, child, visited))
+                        return true;
+                }
+                for (store.spanSliceConst(node.span_b)) |child| {
+                    if (try self.containsHoleTransitively(store, target_hole, child, visited))
+                        return true;
+                }
+            },
+            .lambda, .relation => {
                 for (store.spanSliceConst(node.span_a)) |child| {
                     if (try self.containsHoleTransitively(store, target_hole, child, visited))
                         return true;
@@ -135,8 +146,16 @@ pub const HoleState = struct {
                     if (self.hasUnresolved(store, child)) return true;
                 }
             },
-            .lambda, .bind, .relation => {
+            .bind => {
                 if (self.hasUnresolved(store, node.aux)) return true;
+                for (store.spanSliceConst(node.span_a)) |child| {
+                    if (self.hasUnresolved(store, child)) return true;
+                }
+                for (store.spanSliceConst(node.span_b)) |child| {
+                    if (self.hasUnresolved(store, child)) return true;
+                }
+            },
+            .lambda, .relation => {
                 for (store.spanSliceConst(node.span_a)) |child| {
                     if (self.hasUnresolved(store, child)) return true;
                 }
@@ -193,6 +212,19 @@ test "hole refinement rejects indirect cycles through existing substitutions" {
     try hs.refine(&store, 0, second);
     try std.testing.expectError(error.OccursCheck, hs.refine(&store, 1, first));
     try std.testing.expect(!hs.isRefined(1));
+}
+
+test "hole ids do not wrap at the u32 boundary" {
+    const allocator = std.testing.allocator;
+    var hs = HoleState.init(allocator);
+    defer hs.deinit();
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    hs.next_id = std.math.maxInt(u32);
+    try std.testing.expectError(error.StoreCapacityExceeded, hs.fresh(&store));
+    try std.testing.expectEqual(std.math.maxInt(u32), hs.next_id);
+    try std.testing.expectEqual(@as(usize, 0), hs.holes.count());
 }
 
 test "hole refinement is monotonic and rejects invalid expressions" {
