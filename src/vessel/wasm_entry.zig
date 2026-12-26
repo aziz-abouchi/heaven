@@ -150,6 +150,33 @@ export fn getOutputLen() u32 {
     return output_len;
 }
 
+
+/// Accès direct au dernier snapshot E-Graph conservé par le moteur WASM.
+/// Le pointeur vise une chaîne internée dans le Store ; sa durée de vie
+/// est celle du Store/instance. Ne pas conserver le pointeur après un
+/// nouveau calcul ou une croissance mémoire sans relire memory.buffer.
+export fn getEGraphSnapshotPtr() u32 {
+    const h = heaven orelse return 0;
+    const id = h.engine.last_egraph_snapshot orelse return 0;
+    const node = h.store.get(id);
+    if (node.tag != .lit) return 0;
+    const lit = h.store.lits.items[node.aux];
+    if (lit != .str) return 0;
+    const bytes = h.store.interner.resolve(lit.str);
+    if (bytes.len == 0) return 0;
+    return @intCast(@intFromPtr(bytes.ptr));
+}
+
+export fn getEGraphSnapshotLen() u32 {
+    const h = heaven orelse return 0;
+    const id = h.engine.last_egraph_snapshot orelse return 0;
+    const node = h.store.get(id);
+    if (node.tag != .lit) return 0;
+    const lit = h.store.lits.items[node.aux];
+    if (lit != .str) return 0;
+    return @intCast(h.store.interner.resolve(lit.str).len);
+}
+
 export fn heavenEval(len: u32) u32 {
     const line = input_buf[0..len];
 
