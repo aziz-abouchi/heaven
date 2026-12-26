@@ -1,3 +1,10 @@
+## 2026-12-26 — Orchestration bornée des moteurs de raisonnement
+
+- Ajout d'un registre d'adaptateurs possédant ses métadonnées et d'un collecteur copiant les preuves et les identifiants de rapport.
+- Branchement des moteurs natifs RDFS, Prolog et miniKanren avec budgets d'exécution explicites et rollback des résultats partiels.
+- Plafond de confiance contrôlé par l'hôte : `untrusted` par défaut, `inferred` pour le seul adaptateur RDFS intégré ; aucun moteur ne peut s'auto-certifier.
+- Extension des identités de provenance aux solveurs SMT, Lean et Rocq ; les connecteurs externes restent à construire.
+
 ## 2026-12-26 — Capabilities TLS par opération
 
 - `@tls_connect/read/write/close` exigent désormais des capabilities distinctes ; la connexion vérifie le scope hostname.
