@@ -14,6 +14,7 @@ const Allocator = std.mem.Allocator;
 
 pub const MAX_QUERY_BYTES: usize = 64 * 1024;
 pub const MAX_ADAPTERS_PER_QUERY: usize = 32;
+pub const MAX_REQUEST_FILTERS: usize = 16;
 pub const MAX_RESULTS_PER_QUERY: usize = 4096;
 pub const MAX_ADAPTER_NAME_BYTES: usize = 128;
 pub const MAX_CAPABILITIES_PER_ADAPTER: usize = 16;
@@ -219,6 +220,8 @@ pub const Orchestrator = struct {
     /// limits. Adapter failures are isolated and reported; other adapters run.
     pub fn execute(self: *const Orchestrator, request: Request) !Report {
         if (request.query.len > MAX_QUERY_BYTES) return error.QueryTooLarge;
+        if (request.required.len > MAX_REQUEST_FILTERS) return error.TooManyRequiredCapabilities;
+        if (request.preferred_engines.len > MAX_REQUEST_FILTERS) return error.TooManyPreferredEngines;
 
         var report = Report.init(self.allocator);
         errdefer report.deinit();
@@ -414,6 +417,22 @@ test "registry rejects oversized names and duplicate capabilities" {
         .execute = struct {
             fn run(_: *anyopaque, _: Request, _: *const Collector) anyerror!void {}
         }.run,
+    }));
+}
+
+test "orchestrator bounds request routing filters" {
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    const too_many_required = [_]Capability{.ontology} ** (MAX_REQUEST_FILTERS + 1);
+    const too_many_preferred = [_]reasoning.Engine{.ontology} ** (MAX_REQUEST_FILTERS + 1);
+    try std.testing.expectError(error.TooManyRequiredCapabilities, orchestrator.execute(.{
+        .query = "bounded",
+        .required = &too_many_required,
+    }));
+    try std.testing.expectError(error.TooManyPreferredEngines, orchestrator.execute(.{
+        .query = "bounded",
+        .preferred_engines = &too_many_preferred,
     }));
 }
 
