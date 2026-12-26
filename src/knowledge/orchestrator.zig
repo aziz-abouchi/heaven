@@ -426,3 +426,35 @@ test "orchestrator invokes the native RDFS reasoner and retains premise evidence
     try std.testing.expectEqual(reasoning.Trust.inferred, result.evidence.trust);
     try std.testing.expectEqual(@as(usize, 2), result.evidence.premises.len);
 }
+
+test "orchestrator rolls back partial output from a failed adapter" {
+    const PartialAdapter = struct {
+        fn run(_: *anyopaque, _: Request, collector: *Collector) anyerror!void {
+            try collector.emit(.{
+                .evidence = .{ .engine = .llm, .outcome = .candidate, .trust = .untrusted },
+                .subject = "partial",
+                .predicate = "suggests",
+                .object = "must-not-escape",
+            });
+            return error.DeliberateAdapterFailure;
+        }
+    };
+
+    var context: u8 = 0;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.register(.{
+        .name = "test.partial",
+        .engine = .llm,
+        .capabilities = &.{.language_model},
+        .context = @ptrCast(&context),
+        .execute = PartialAdapter.run,
+    });
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{ .query = "test rollback" });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 0), report.results.items.len);
+    try std.testing.expectEqual(InvocationStatus.failed, report.invocations.items[0].status);
+}
