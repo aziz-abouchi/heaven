@@ -374,6 +374,7 @@ pub const CapKind = enum {
     net_sendto, net_recvfrom, net_socket_udp, net_socket_tcp,
     net_connect, net_listen, net_accept, net_read, net_write, net_close,
     fs_read, egraph_snapshot,
+    tls_connect, tls_read, tls_write, tls_close,
 };
 
 fn parseCapKind(s: []const u8) ?CapKind {
@@ -389,6 +390,10 @@ fn parseCapKind(s: []const u8) ?CapKind {
         .{"net:read", CapKind.net_read},
         .{"net:write", CapKind.net_write},
         .{"net:close", CapKind.net_close},
+        .{"tls:connect", CapKind.tls_connect},
+        .{"tls:read", CapKind.tls_read},
+        .{"tls:write", CapKind.tls_write},
+        .{"tls:close", CapKind.tls_close},
         .{"fs:read", CapKind.fs_read},
         .{"egraph:snapshot", CapKind.egraph_snapshot},
     };
@@ -420,6 +425,14 @@ fn containsParentPathSegment(path: []const u8) bool {
     return false;
 }
 
+fn timeoutSecondsToNs(seconds: i64) !u64 {
+    if (seconds < 0) return error.InvalidInput;
+    const value: u64 = @intCast(seconds);
+    const scale: u64 = 1_000_000_000;
+    if (value > std.math.maxInt(u64) / scale) return error.InvalidInput;
+    return value * scale;
+}
+
 fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !void {
     if (cap_id == 0) return error.CapabilityDenied;
     const cap = engine.capabilities.get(cap_id) orelse return error.CapabilityDenied;
@@ -440,6 +453,10 @@ test "capability resource scopes support explicit prefix wildcard" {
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket"));
     try std.testing.expectEqual(@as(?CapKind, .net_socket_tcp), parseCapKind("net:socket_tcp"));
     try std.testing.expect(parseCapKind("any") == null);
+    try std.testing.expectEqual(@as(?CapKind, .tls_connect), parseCapKind("tls:connect"));
+    try std.testing.expectEqual(@as(?CapKind, .tls_read), parseCapKind("tls:read"));
+    try std.testing.expectEqual(@as(?CapKind, .tls_write), parseCapKind("tls:write"));
+    try std.testing.expectEqual(@as(?CapKind, .tls_close), parseCapKind("tls:close"));
 }
 
 // ═══ Preemption (SIGALRM, 2026-10-26) ═══
@@ -1744,19 +1761,25 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@tls_connect")) {
-        if (args_snap.len != 2) return error.ArityMismatch;
+        if (args_snap.len != 3) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
 
-        const fd_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const host_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const fd_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const host_v = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_n = store.get(fd_v);
         const host_n = store.get(host_v);
         if (fd_n.tag != .lit or host_n.tag != .lit) return error.TypeError;
 
         const fd_l = store.lits.items[fd_n.aux];
         const host_l = store.lits.items[host_n.aux];
-        if (fd_l != .int or host_l != .str) return error.TypeError;
-
+        if (fd_l != .int or fd_l.int < 0 or host_l != .str) return error.TypeError;
         const host_str = store.interner.resolve(host_l.str);
+        try checkCap(engine, @intCast(cap_l.int), .tls_connect, host_str);
+
         const host_z = try engine.allocator.dupeZ(u8, host_str);
         defer engine.allocator.free(host_z);
 
@@ -1776,10 +1799,16 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@tls_write")) {
-        if (args_snap.len != 2) return error.ArityMismatch;
+        if (args_snap.len != 3) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_l.int), .tls_write, "");
 
-        const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const d_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const h_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const d_v = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const h_n = store.get(h_v);
         const d_n = store.get(d_v);
         if (h_n.tag != .lit or d_n.tag != .lit) return error.TypeError;
@@ -1799,9 +1828,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@tls_read")) {
-        if (args_snap.len != 1) return error.ArityMismatch;
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_l.int), .tls_read, "");
 
-        const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const h_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const h_n = store.get(h_v);
         if (h_n.tag != .lit) return error.TypeError;
         const h_l = store.lits.items[h_n.aux];
@@ -1831,9 +1866,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@tls_close")) {
-        if (args_snap.len != 1) return error.ArityMismatch;
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_l.int), .tls_close, "");
 
-        const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const h_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const h_n = store.get(h_v);
         if (h_n.tag != .lit) return error.TypeError;
         const h_l = store.lits.items[h_n.aux];
@@ -3565,23 +3606,25 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
     // HEAVEN:MAGIC_TIMEOUT
     if (std.mem.eql(u8, op, "@net_set_timeout")) {
+        if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_recvfrom, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_recvfrom, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const sec_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_node = store.get(fd_val);
         const sec_node = store.get(sec_val);
         if (fd_node.tag != .lit or sec_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
-        const secs: i64 = store.lits.items[sec_node.aux].int;
-        if (secs > 0) {
-            const ns: u64 = @intCast(secs * 1_000_000_000);
-            platform.net.setRecvTimeout(fd, ns);
-        }
+        const fd_lit = store.lits.items[fd_node.aux];
+        const sec_lit = store.lits.items[sec_node.aux];
+        if (fd_lit != .int or sec_lit != .int) return error.TypeError;
+        if (fd_lit.int < 0) return error.InvalidInput;
+        const ns = try timeoutSecondsToNs(sec_lit.int);
+        if (ns > 0) platform.net.setRecvTimeout(fd_lit.int, ns);
         return try store.unitLit();
     }
 
@@ -3641,11 +3684,18 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_accept")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_accept, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         debugPrint("[@net_accept] fd={d}\n", .{fd});
         const client_fd = try platform.net.accept(fd);
         return try store.lit(.{ .int = client_fd });
@@ -3655,13 +3705,20 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
         debugPrint("[net_read] handler entrée nodes={d}\\n", .{store.nodes.items.len});
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_read, "");
         debugPrint("[net_read] après cap nodes={d}\\n", .{store.nodes.items.len});
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         debugPrint("[net_read] après fd nodes={d}\\n", .{store.nodes.items.len});
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         var buf: [4096]u8 = undefined;
         const len = try platform.net.read(fd, &buf);
         debugPrint("[net_read] après read nodes={d} bytes={d}\\n", .{ store.nodes.items.len, len });
@@ -3681,41 +3738,32 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
 
     if (std.mem.eql(u8, op, "@net_http_respond")) {
-        if (args_snap.len != 3) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const port_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
-        const port_node = store.get(port_val);
-        if (port_node.tag != .lit) return error.TypeError;
-        const port: u16 = @intCast(store.lits.items[port_node.aux].int);
-        const response_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
-        const response_node = store.get(response_val);
-        if (response_node.tag != .lit) return error.TypeError;
-        const response_str = store.interner.resolve(store.lits.items[response_node.aux].str);
-
-        const listen_fd = try platform.net.listenTcp(port);
-        const client_fd = try platform.net.accept(listen_fd);
-        var buf: [4096]u8 = undefined;
-        const len = try platform.net.read(client_fd, &buf);
-        _ = try platform.net.write(client_fd, response_str);
-        platform.net.close(client_fd);
-        platform.net.close(listen_fd);
-
-        const req_sym = try store.interner.intern(buf[0..len]);
-        return try store.lit(.{ .str = req_sym });
+        // Legacy aggregate primitive bypassed the typed TCP capability checks.
+        // Fail closed: callers must compose listen/accept/read/write/close,
+        // each with its own operation-specific capability.
+        return error.NotSupported;
     }
 
 
     if (std.mem.eql(u8, op, "@net_write")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 3) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_write, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const str_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_node = store.get(fd_val);
         const str_node = store.get(str_val);
         if (fd_node.tag != .lit or str_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
-        const str_sym = store.lits.items[str_node.aux].str;
+        const fd_lit = store.lits.items[fd_node.aux];
+        const str_lit = store.lits.items[str_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0 or str_lit != .str) return error.TypeError;
+        const fd: i64 = fd_lit.int;
+        const str_sym = str_lit.str;
         const str_bytes = store.interner.resolve(str_sym);
         _ = try platform.net.write(fd, str_bytes);
         return try store.lit(.{ .int = 0 });
@@ -3724,11 +3772,18 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@net_close")) {
         if (comptime platform.target.os == .freestanding) return error.NotSupported;
         if (args_snap.len != 2) return error.ArityMismatch;
-        _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_value = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_node = store.get(cap_value);
+        if (cap_node.tag != .lit) return error.TypeError;
+        const cap_lit = store.lits.items[cap_node.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_close, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int or fd_lit.int < 0) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         platform.net.close(fd);
         return try store.lit(.{ .int = 0 });
     }
@@ -5460,39 +5515,65 @@ test "engine evaluates lowered expression" {
     _ = try engine.eval(lowered);
 }
 
-test "TLS rejects unknown handles for read write and close" {
+test "TLS operation capabilities gate connect read write and close" {
     const allocator = std.testing.allocator;
-
     var store = Store.init(allocator);
     defer store.deinit();
-
     var env = try Env.create(allocator);
     defer env.unref();
-
     var engine = Engine.initTest(allocator, &store, env);
     defer engine.deinit();
 
+    const kinds = [_]CapKind{ .tls_connect, .tls_read, .tls_write, .tls_close };
+    for (kinds, 0..) |kind, index| {
+        try engine.capabilities.put(allocator, @intCast(index + 1), .{
+            .kind = kind,
+            .resource = try allocator.dupe(u8, if (kind == .tls_connect) "example.org" else ""),
+        });
+    }
+
+    try checkCap(&engine, 1, .tls_connect, "example.org");
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .tls_connect, "other.example"));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 2, .tls_connect, "example.org"));
+
+    const wrong_connect_cap = try store.int(2);
+    const wrong_read_cap = try store.int(3);
+    const wrong_write_cap = try store.int(4);
+    const wrong_close_cap = try store.int(1);
+    const fd = try store.int(4);
     const handle = try store.int(12345);
+    const host_sym = try store.interner.intern("example.org");
+    const host = try store.lit(.{ .str = host_sym });
     const payload_sym = try store.interner.intern("payload");
     const payload = try store.lit(.{ .str = payload_sym });
 
+    const connect_call = try store.apply(try store.sym("@tls_connect"), &.{ wrong_connect_cap, fd, host });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(connect_call));
+
+    const read_call = try store.apply(try store.sym("@tls_read"), &.{ wrong_read_cap, handle });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(read_call));
+
+    const write_call = try store.apply(try store.sym("@tls_write"), &.{ wrong_write_cap, handle, payload });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(write_call));
+
+    const close_call = try store.apply(try store.sym("@tls_close"), &.{ wrong_close_cap, handle });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(close_call));
+
     const read_fn = try store.sym("@tls_read");
-    const read_args = [_]Id{handle};
-    const read_call = try store.apply(read_fn, &read_args);
-    try std.testing.expectError(error.TypeError, engine.eval(read_call));
+    const read_args = [_]Id{ try store.int(2), handle };
+    try std.testing.expectError(error.TypeError, engine.eval(try store.apply(read_fn, &read_args)));
 
     const write_fn = try store.sym("@tls_write");
-    const write_args = [_]Id{ handle, payload };
-    const write_call = try store.apply(write_fn, &write_args);
-    try std.testing.expectError(error.TypeError, engine.eval(write_call));
+    const write_args = [_]Id{ try store.int(3), handle, payload };
+    try std.testing.expectError(error.TypeError, engine.eval(try store.apply(write_fn, &write_args)));
 
     const close_fn = try store.sym("@tls_close");
-    const close_args = [_]Id{handle};
-    const close_call = try store.apply(close_fn, &close_args);
-    try std.testing.expectError(error.TypeError, engine.eval(close_call));
+    const close_args = [_]Id{ try store.int(4), handle };
+    try std.testing.expectError(error.TypeError, engine.eval(try store.apply(close_fn, &close_args)));
 
     try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
 }
+
 
 test "bind imbrique restaure le binding lexical externe" {
     const allocator = std.testing.allocator;
@@ -6140,6 +6221,81 @@ test "env-bound lambda snapshots its body before argument evaluation grows Store
 }
 
 
+test "TCP operation capability kinds are enforced before resource use" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try engine.capabilities.put(allocator, 1, .{
+        .kind = .net_accept,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try engine.capabilities.put(allocator, 2, .{
+        .kind = .net_read,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try engine.capabilities.put(allocator, 3, .{
+        .kind = .net_write,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try engine.capabilities.put(allocator, 4, .{
+        .kind = .net_close,
+        .resource = try allocator.dupe(u8, ""),
+    });
+
+    try checkCap(&engine, 1, .net_accept, "");
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_read, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_write, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_close, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 0, .net_accept, ""));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 99, .net_accept, ""));
+
+    const cap_accept_wrong = try store.int(2);
+    const cap_read_wrong = try store.int(1);
+    const fd = try store.int(4);
+    const payload_sym = try store.interner.intern("payload");
+    const payload = try store.lit(.{ .str = payload_sym });
+
+    const accept_call = try store.apply(try store.sym("@net_accept"), &.{ cap_accept_wrong, fd });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(accept_call));
+
+    const read_call = try store.apply(try store.sym("@net_read"), &.{ cap_read_wrong, fd });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(read_call));
+
+    const write_call = try store.apply(try store.sym("@net_write"), &.{ cap_read_wrong, fd, payload });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(write_call));
+
+    const close_call = try store.apply(try store.sym("@net_close"), &.{ cap_read_wrong, fd });
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(close_call));
+
+    const http_call = try store.apply(try store.sym("@net_http_respond"), &.{ fd, fd, payload });
+    try std.testing.expectError(error.NotSupported, engine.eval(http_call));
+
+    const bad_fd_sym = try store.interner.intern("not-an-fd");
+    const bad_fd = try store.lit(.{ .str = bad_fd_sym });
+    const cap_accept = try store.int(1);
+    const cap_read = try store.int(2);
+    const cap_write = try store.int(3);
+    const cap_close = try store.int(4);
+    const bad_payload = try store.int(9);
+
+    const accept_bad_fd = try store.apply(try store.sym("@net_accept"), &.{ cap_accept, bad_fd });
+    try std.testing.expectError(error.TypeError, engine.eval(accept_bad_fd));
+
+    const read_bad_fd = try store.apply(try store.sym("@net_read"), &.{ cap_read, bad_fd });
+    try std.testing.expectError(error.TypeError, engine.eval(read_bad_fd));
+
+    const write_bad_payload = try store.apply(try store.sym("@net_write"), &.{ cap_write, fd, bad_payload });
+    try std.testing.expectError(error.TypeError, engine.eval(write_bad_payload));
+
+    const close_bad_fd = try store.apply(try store.sym("@net_close"), &.{ cap_close, bad_fd });
+    try std.testing.expectError(error.TypeError, engine.eval(close_bad_fd));
+}
+
 
 test "first-class lambda snapshots body across argument evaluation growth" {
     const allocator = std.testing.allocator;
@@ -6175,4 +6331,12 @@ test "first-class lambda snapshots body across argument evaluation growth" {
         else => return error.TestUnexpectedResult,
     }
     try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+
+test "network timeout conversion rejects negative and overflowing seconds" {
+    try std.testing.expectEqual(@as(u64, 0), try timeoutSecondsToNs(0));
+    try std.testing.expectEqual(@as(u64, 1_000_000_000), try timeoutSecondsToNs(1));
+    try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(-1));
+    try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(std.math.maxInt(i64)));
 }

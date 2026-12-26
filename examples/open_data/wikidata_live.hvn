@@ -23,12 +23,17 @@ req _ = (string_concat "GET /wiki/Special:EntityData/Q5.json HTTP/1.1"
 -- IP passee en argument (resolue cote shell).
 fetch ip _ =
   let cap = (cap_acquire "net:connect") in
+  let tls_connect_cap = (cap_acquire "tls:connect:www.wikidata.org") in
+  let tls_write_cap = (cap_acquire "tls:write") in
+  let tls_read_cap = (cap_acquire "tls:read") in
+  let tls_close_cap = (cap_acquire "tls:close") in
+  let net_close_cap = (cap_acquire "net:close") in
   let fd = (@net_connect cap ip 443) in
-  let h = (@tls_connect fd "www.wikidata.org") in
-  let _ = (@tls_write h (req unit)) in
-  let resp = (@tls_read h) in
-  let _ = (@tls_close h) in
-  let _ = (@net_close unit fd) in
+  let h = (@tls_connect tls_connect_cap fd "www.wikidata.org") in
+  let _ = (@tls_write tls_write_cap h (req unit)) in
+  let resp = (@tls_read tls_read_cap h) in
+  let _ = (@tls_close tls_close_cap h) in
+  let _ = (@net_close net_close_cap fd) in
   resp
 
 -- Verifie que la reponse commence par HTTP/1.1 200.

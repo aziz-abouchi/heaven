@@ -13,8 +13,9 @@
   n'est plus accepté par `parseCapKind` et ne peut plus être créé via
   `cap_acquire`. Un handle ne peut autoriser qu'un seul kind.
 - Les chemins `@net_socket`, `@net_socket_udp`, `@net_connect`,
-  `@net_listen`, les opérations UDP vérifiées, `@fs_read` et
-  `@egraph_snapshot` appellent `checkCap` avant l'effet. Le snapshot
+  `@net_listen`, les opérations UDP vérifiées, les opérations TLS
+  connect/read/write/close, `@fs_read` et `@egraph_snapshot` appellent
+  `checkCap` avant l'effet. Le snapshot
   E-Graph valide son handle puis retourne `NotSupported` tant que le
   snapshot réel n'est pas raccordé.
 - Les scopes de ressource exacts sont privilégiés ; le wildcard explicite
@@ -42,6 +43,27 @@ frontière d'autorisation/sandbox :
    mais canonicalisation, symlinks et courses TOCTOU restent à traiter.
 7. **Ressources par préfixe** : chaque API doit définir explicitement si
    son scope est exact, hiérarchique ou wildcard.
+
+### Opérations TCP
+
+Les opérations `@net_accept`, `@net_read`, `@net_write` et
+`@net_close` vérifient leur kind avant l'appel système. La primitive
+agrégée `@net_http_respond` échoue fermé avec `NotSupported`, car elle
+ne permettait pas de contrôler séparément ces opérations.
+
+Cette vérification ne lie toutefois pas encore le fd à la capability qui
+a autorisé sa création. Un handle valide de kind correct peut donc encore
+être présenté avec un fd arbitraire. Le binding fd/capability, l'héritage
+TLS, les scopes réseau et les syscalls bruts restent à traiter.
+
+### Opérations TLS
+
+`@tls_connect` reçoit maintenant une capability `tls:connect` dont le scope
+peut être limité au nom d'hôte. `@tls_read`, `@tls_write` et `@tls_close`
+reçoivent chacun une capability de kind distinct (`tls:read`,
+`tls:write`, `tls:close`). Les contrôles sont exécutés avant l'accès au
+handle TLS ou à OpenSSL. Les scopes read/write/close sont encore globaux ;
+le handle TLS n'est pas encore lié à l'autorité du socket TCP sous-jacent.
 
 ## Conséquence
 
