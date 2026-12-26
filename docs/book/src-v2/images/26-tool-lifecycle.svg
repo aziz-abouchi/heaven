@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-labelledby="title desc">
   <title id="title">Heaven MCP tool lifecycle</title>
-  <desc id="desc">Declared tools pass through lifecycle classification. Stable and experimental tools are exposed and admitted for dispatch. Disabled tools remain declared but are not exposed or callable. Validation is an independent evidence axis.</desc>
+  <desc id="desc">Declared tools pass through lifecycle classification. Exposed tools are admitted, their arguments are checked against the registry JSON Schema before dispatch, and the validated marker records blocking interface smoke coverage (schema + dispatch), not semantic correctness; one known-bad experimental tool remains unvalidated. Disabled tools remain declared but are not exposed or callable.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
     <style>
@@ -18,7 +18,7 @@
   <rect x="30" y="185" width="190" height="110" class="box"/>
   <text x="125" y="225" text-anchor="middle" class="h">Déclaré</text>
   <text x="125" y="253" text-anchor="middle" class="p">registre Heaven</text>
-  <text x="125" y="276" text-anchor="middle" class="small">nom + schéma + kind</text>
+  <text x="125" y="276" text-anchor="middle" class="small">nom + schéma + kind (famille Heaven/Zig)</text>
   <path d="M220 240 H290" class="arrow"/>
   <rect x="300" y="185" width="210" height="110" class="box"/>
   <text x="405" y="225" text-anchor="middle" class="h">Cycle de vie</text>
@@ -35,15 +35,17 @@
   <path d="M815 175 H885" class="arrow"/>
   <rect x="895" y="125" width="195" height="100" class="stable"/>
   <text x="992" y="164" text-anchor="middle" class="h">Appelable</text>
-  <text x="992" y="191" text-anchor="middle" class="p">admission du registre</text>
+  <text x="992" y="191" text-anchor="middle" class="p">admission + inputSchema</text>
+  <text x="992" y="211" text-anchor="middle" class="small">required / types avant dispatch</text>
   <path d="M992 225 V290" class="arrow"/>
   <rect x="895" y="300" width="195" height="100" class="evidence"/>
-  <text x="992" y="339" text-anchor="middle" class="h">Validé ?</text>
-  <text x="992" y="366" text-anchor="middle" class="p">preuve de test CI</text>
+  <text x="992" y="339" text-anchor="middle" class="h">Validation dédiée</text>
+  <text x="992" y="366" text-anchor="middle" class="p">discriminateur CI bloquant</text>
+  <text x="992" y="386" text-anchor="middle" class="small">smoke test seul insuffisant</text>
   <rect x="300" y="405" width="515" height="75" class="experimental"/>
   <text x="557" y="436" text-anchor="middle" class="h">Experimental reste appelable</text>
   <text x="557" y="460" text-anchor="middle" class="p">mais le client reçoit explicitement son statut provisoire</text>
   <path d="M405 295 V405" class="arrow"/>
   <text x="30" y="45" class="h">Quatre propriétés indépendantes</text>
-  <text x="30" y="75" class="p">La présence dans le registre ne suffit pas à autoriser l'appel ni à revendiquer une validation.</text>
+  <text x="30" y="75" class="p">Le schéma est contrôlé à chaque appel ; validated=true signifie smoke test bloquant schéma + dispatch, pas correction sémantique.</text>
 </svg>
