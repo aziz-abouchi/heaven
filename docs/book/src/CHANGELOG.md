@@ -7,6 +7,14 @@
 
 # Changelog du langage
 
+## 2026-12-26 — Durées de vie Store dans Math et TypeChecker
+
+- `Math.integrateExpr` et `Math.simplifyMath` snapshotent leurs IDs frères avant la récursion, qui peut réallouer `Store.pool`.
+- `TypeChecker.inferApply` copie domaine/codomaine et argument avant `checkType`, qui peut allouer dans le Store.
+- Ajout de trois régressions avec croissance forcée du pool pour l'intégration, la simplification et l'inférence de types.
+- L'audit S0 #38 reste ouvert : ces corrections ne couvrent pas tous les consommateurs de slices.
+
+
 ## 2026-12-26 — Bêta-réduction des lambdas de premier ordre
 
 - Le corps d'une lambda de premier ordre est snapshoté avant l'évaluation de son argument, qui peut reconstruire une application et réallouer le pool du Store.

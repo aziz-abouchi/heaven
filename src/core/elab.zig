@@ -990,8 +990,13 @@ pub const TypeChecker = struct {
         if (std.mem.eql(u8, pi_name, "->")) {
             const arg = self.store.applyArgs(apply_node);
             if (arg.len != 1) return TypeError.NotAFunction;
-            try self.checkType(ctx, arg[0], pi_args[0]);
-            return pi_args[1];
+            // checkType/inferType may allocate in Store and relocate pool.
+            // Copy both IDs before entering that potentially mutating path.
+            const argument_id = arg[0];
+            const domain_type = pi_args[0];
+            const codomain_type = pi_args[1];
+            try self.checkType(ctx, argument_id, domain_type);
+            return codomain_type;
         }
 
         if (!std.mem.eql(u8, pi_name, "Pi")) return TypeError.NotAFunction;
@@ -2172,4 +2177,29 @@ test "TypeChecker typesEqual snapshots dependent application siblings" {
     const before = store.pool.capacity;
     try std.testing.expect(checker.typesEqual(left, right));
     try std.testing.expect(store.pool.capacity > before);
+}
+
+
+test "inferApply preserves arrow codomain across Store growth in checkType" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    var checker = TypeChecker.init(allocator, &store);
+    const type_sym = try store.sym("Type");
+    const type_one = try checker.getUniverse(1);
+    const arrow = try store.call("->", &.{ type_one, type_sym });
+    const f = try store.sym("f");
+    try ctx.extend("f", arrow);
+    const app = try store.apply(f, &.{type_sym});
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const inferred = try checker.inferApply(&ctx, app);
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(type_sym, inferred);
 }
