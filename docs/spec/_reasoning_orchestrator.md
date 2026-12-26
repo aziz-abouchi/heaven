@@ -32,6 +32,7 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 - exécution : limite configurable d'adaptateurs par requête ;
 - résultats : limite configurable, plafonnée à 4096.
 - adaptateur RDFS : 4096 assertions source maximum et 250 000 inspections d'arêtes maximum par fermeture ; dépassement refusé sans publier de résultat partiel.
+- adaptateur Prolog : 100 000 inspections de clauses maximum par requête, en plus des limites internes de profondeur et de solutions.
 
 Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. L'adaptateur utilise solveChecked, qui propage les erreurs d'allocation ; l'API solve historique reste disponible pour compatibilité. L'adaptateur miniKanren reçoit un motif Core déjà construit : la construction/élaboration de requêtes depuis du texte reste à fournir. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
 
@@ -48,6 +49,7 @@ Implémenté :
 - adaptateur natif RDFS connecté au `KnowledgeStore`, avec prémisses conservées ;
 - fermeture RDFS bornée par la taille du snapshot, le travail d'exploration et le budget de résultats ;
 - adaptateur Prolog connecté au moteur existant, avec requêtes textuelles strictes et résultats explicitement non certifiés ;
+- exécution Prolog bornée par un budget explicite d'inspections de clauses ;
 - adaptateur miniKanren connecté aux motifs de relations Core préconstruits, sans parser parallèle ;
 - routage optionnel par moteurs préférés ;
 - collecte avec copie des données ;
