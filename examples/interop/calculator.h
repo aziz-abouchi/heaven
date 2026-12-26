@@ -12,6 +12,7 @@ extern "C" {
 
 int64_t hvn_heaven_calculator_api_add(int64_t lhs, int64_t rhs);
 int32_t hvn_heaven_calculator_api_negate(int32_t value);
+double hvn_heaven_calculator_api_scale(float value);
 void hvn_heaven_calculator_api_reset(void);
 
 #ifdef __cplusplus
