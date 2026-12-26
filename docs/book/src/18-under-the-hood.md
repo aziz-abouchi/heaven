@@ -433,6 +433,19 @@ consomment ce MIR :
 - `mir_wat.zig` : émet du WAT (WebAssembly text), exécutable par
   wasmtime ou tout runtime WASM.
 
+L'interpréteur MIR distingue maintenant la durée de vie d'une exécution
+de celle de son état. Chaque commande construit une nouvelle `Machine`
+(registres et trames temporaires), tandis que `Commands` alloue paresseusement
+au premier `run-mir` un `RuntimeState` partagé : globals MIR et région guest
+bornée de 16 Mio. Deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui partagent cet état ; les deux sont sans opération sur WASM mono-thread.
+Une adresse stockée dans un global reste donc valide entre deux évaluations
+du même `Commands`. Le fallback de lecture dans `Env` est mis en
+cache uniquement dans la Machine, afin que les mutations de `Env` restent
+visibles ; les écritures MIR persistent. L'état est détruit avec `Commands` ;
+il n'est ni persistant sur disque ni partagé entre processus. Les globals
+restent des mots `i64` (entiers ou adresses), pas encore des valeurs Heaven
+structurées.
+
 C'est l'idée d'**un seul lowering, N consommateurs** — la même que
 **Frances Allen** (1932-2020, première femme Turing Award, 2006) a
 défendue tout au long de sa carrière sur l'optimisation des
