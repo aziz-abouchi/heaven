@@ -254,13 +254,19 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 
 ### P2a — Etat MIR persistant (première tranche, 2026-12-26)
 
-`Commands` possède un `RuntimeState` associé au `Store` vivant :
-table des globals MIR et région guest bornée dont les adresses restent stables.
+`Commands` alloue paresseusement un `RuntimeState` au premier `run-mir`,
+associé au `Store` vivant : table des globals MIR et région guest bornée dont
+les adresses restent stables.
 Chaque `evalMir` crée toujours une `Machine` et détruit ses registres/trames,
 mais réutilise cet état. La durée de vie des pointeurs guest est donc celle de
 `Commands.mir_state`, pas celle d'une invocation. Le test d'interpréteur écrit
 un global dans une première Machine et le relit dans une seconde ; il vérifie
 également que la région guest n'est pas réinitialisée.
+
+Le fallback de lecture dans `Env` reste mis en cache dans la Machine seulement,
+afin qu'une mutation ultérieure de `Env` reste visible. Les écritures MIR `.store`
+restent prioritaires et persistantes. L'initialisation est paresseuse : les
+utilisateurs qui n'exécutent pas `run-mir` ne réservent pas la région guest.
 
 Cette étape ne rend pas encore toutes les valeurs Heaven persistantes : le
 contrat actuel des globals MIR reste un mot `i64` (entier ou adresse guest),
