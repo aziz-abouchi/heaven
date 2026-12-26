@@ -134,33 +134,50 @@ pub const HoleState = struct {
         return self.subst.get(hole_id);
     }
 
-    /// Returns true if id contains a hole that has not been refined.
+    /// Returns true if id contains an unresolved hole, following substitutions.
+    /// A depth budget makes malformed cyclic stores fail closed instead of recursing forever.
     pub fn hasUnresolved(self: *const HoleState, store: *const Store, id: Id) bool {
-        if (id >= store.len()) return false;
+        const budget = store.len() + self.holes.count() + 1;
+        return self.hasUnresolvedAt(store, id, 0, budget);
+    }
+
+    fn hasUnresolvedAt(
+        self: *const HoleState,
+        store: *const Store,
+        id: Id,
+        depth: usize,
+        budget: usize,
+    ) bool {
+        if (id >= store.len()) return true;
+        if (depth > budget) return true;
+
         const node = store.get(id);
-        if (node.tag == .hole) return !self.subst.contains(node.payload);
         switch (node.tag) {
+            .hole => {
+                const resolved = self.subst.get(node.payload) orelse return true;
+                return self.hasUnresolvedAt(store, resolved, depth + 1, budget);
+            },
             .apply => {
-                if (self.hasUnresolved(store, node.payload)) return true;
+                if (self.hasUnresolvedAt(store, node.payload, depth + 1, budget)) return true;
                 for (store.spanSliceConst(node.span_a)) |child| {
-                    if (self.hasUnresolved(store, child)) return true;
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
                 }
             },
             .bind => {
-                if (self.hasUnresolved(store, node.aux)) return true;
+                if (self.hasUnresolvedAt(store, node.aux, depth + 1, budget)) return true;
                 for (store.spanSliceConst(node.span_a)) |child| {
-                    if (self.hasUnresolved(store, child)) return true;
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
                 }
                 for (store.spanSliceConst(node.span_b)) |child| {
-                    if (self.hasUnresolved(store, child)) return true;
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
                 }
             },
             .lambda, .relation => {
                 for (store.spanSliceConst(node.span_a)) |child| {
-                    if (self.hasUnresolved(store, child)) return true;
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
                 }
                 for (store.spanSliceConst(node.span_b)) |child| {
-                    if (self.hasUnresolved(store, child)) return true;
+                    if (self.hasUnresolvedAt(store, child, depth + 1, budget)) return true;
                 }
             },
             else => {},
@@ -239,4 +256,22 @@ test "hole refinement is monotonic and rejects invalid expressions" {
     try std.testing.expectError(error.InvalidExpression, hs.refine(&store, 0, std.math.maxInt(Id)));
     try hs.refine(&store, 0, value);
     try std.testing.expectError(error.AlreadyRefined, hs.refine(&store, 0, value));
+}
+
+
+test "unresolved inspection follows refined holes transitively" {
+    const allocator = std.testing.allocator;
+    var hs = HoleState.init(allocator);
+    defer hs.deinit();
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const outer = try hs.fresh(&store);
+    const inner = try hs.fresh(&store);
+    try hs.refine(&store, 0, inner);
+    try std.testing.expect(hs.hasUnresolved(&store, outer));
+
+    const value = try store.lit(.{ .int = 7 });
+    try hs.refine(&store, 1, value);
+    try std.testing.expect(!hs.hasUnresolved(&store, outer));
 }
