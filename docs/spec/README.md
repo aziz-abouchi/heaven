@@ -58,6 +58,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_conversational_development.md`](./_conversational_development.md) — cible du développement conversationnel avec le philosophe : dialogue, formalisation, artefacts vérifiables, intégration Hab/River et critères D0-D8. Proposition, non implémentation.
 
 - [Formal specification](./_formal_specification.md) — architecture pour spécifier Heaven et ses programmes en Heaven, bootstrap non circulaire et première tranche ancrée sur le noyau Peano réellement exposé.
+- [Peano kernel semantics](./_peano_kernel_semantics.md) — transcription descriptive des termes, jugements, réductions, axiomes et limites du vérificateur actuellement exposé.
 - [Actor interop OTP/Pony](./_actor_interop_otp_pony.md) — contrat proposé d'interopérabilité River avec Erlang/OTP et Pony ; messages, acteurs et mobilité coopérative restent distincts.
 
 ## Fondements du noyau et HoTT
