@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc">
+  <title id="title">Frontière d'interopérabilité des acteurs</title>
+  <desc id="desc">Erlang OTP, Pony et River Heaven conservent leurs sémantiques locales. Des passerelles spécifiques valident et convertissent les messages vers une enveloppe River versionnée. La mobilité reste un chemin distinct réservé aux acteurs coopératifs avec checkpoint.</desc>
+  <defs>
+    <style>
+      .h{font:700 22px sans-serif;fill:#172033}.p{font:16px sans-serif;fill:#263449}.s{font:14px sans-serif;fill:#40516a}
+      .node{fill:#f4f7fb;stroke:#64748b;stroke-width:2}.gate{fill:#eef5ff;stroke:#3b82f6;stroke-width:2}
+      .env{fill:#ecfdf5;stroke:#059669;stroke-width:2.5}.warn{fill:#fff7ed;stroke:#d97706;stroke-width:2}
+      .arrow{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#a)}.dash{stroke-dasharray:8 7}
+    </style>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#64748b"/></marker>
+  </defs>
+  <text x="40" y="48" class="h">Interopérabilité : préserver les garanties, pas uniformiser les runtimes</text>
+  <rect x="40" y="90" width="330" height="130" rx="14" class="node"/>
+  <text x="205" y="126" text-anchor="middle" class="h">Erlang / OTP</text>
+  <text x="205" y="157" text-anchor="middle" class="p">processus · ETF · receive sélectif</text>
+  <text x="205" y="184" text-anchor="middle" class="s">links · monitors · supervision</text>
+  <rect x="435" y="90" width="330" height="130" rx="14" class="node"/>
+  <text x="600" y="126" text-anchor="middle" class="h">Pony</text>
+  <text x="600" y="157" text-anchor="middle" class="p">acteurs isolés · messages</text>
+  <text x="600" y="184" text-anchor="middle" class="s">iso / trn / val / ref / box / tag</text>
+  <rect x="830" y="90" width="330" height="130" rx="14" class="node"/>
+  <text x="995" y="126" text-anchor="middle" class="h">Heaven / River</text>
+  <text x="995" y="157" text-anchor="middle" class="p">contrats · QTT · effets · MPST</text>
+  <text x="995" y="184" text-anchor="middle" class="s">mailbox FIFO · supervision</text>
+  <path d="M205 220 V275 H205 V300" class="arrow"/>
+  <path d="M600 220 V275 V300" class="arrow"/>
+  <path d="M995 220 V275 V300" class="arrow"/>
+  <rect x="75" y="300" width="260" height="100" rx="12" class="gate"/>
+  <text x="205" y="338" text-anchor="middle" class="h">Gateway OTP</text>
+  <text x="205" y="368" text-anchor="middle" class="s">ETF borné + mapping OTP</text>
+  <rect x="470" y="300" width="260" height="100" rx="12" class="gate"/>
+  <text x="600" y="338" text-anchor="middle" class="h">Gateway Pony</text>
+  <text x="600" y="368" text-anchor="middle" class="s">sendability + schéma explicite</text>
+  <rect x="865" y="300" width="260" height="100" rx="12" class="gate"/>
+  <text x="995" y="338" text-anchor="middle" class="h">Adaptateur River</text>
+  <text x="995" y="368" text-anchor="middle" class="s">contrats locaux + validation</text>
+  <path d="M205 400 V440 H600 V470" class="arrow"/>
+  <path d="M600 400 V470" class="arrow"/>
+  <path d="M995 400 V440 H600 V470" class="arrow"/>
+  <rect x="300" y="470" width="600" height="100" rx="14" class="env"/>
+  <text x="600" y="509" text-anchor="middle" class="h">Enveloppe River versionnée</text>
+  <text x="600" y="540" text-anchor="middle" class="p">identités opaques · schema_id · payload borné · auth · trace</text>
+  <rect x="40" y="595" width="1120" height="42" rx="10" class="warn"/>
+  <text x="600" y="622" text-anchor="middle" class="s">Mobilité ≠ interop message : checkpoint volontaire et manifeste de ressources, acteurs coopératifs seulement.</text>
+</svg>
