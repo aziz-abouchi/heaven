@@ -177,4 +177,12 @@ Hab est la première brique. À terme :
 
 C'est la vision d'un runtime UI *universel*, formellement vérifié,
 distribué, minimal. Heaven ne fait pas que le Web — il le **prouve**.
-\n\n## 9. Parcours conversationnel et convergence\n\nLe Workbench cible relie la conversation aux mêmes artefacts que le compilateur, les tests et le runtime : intention, exigence, décision, changement proposé, vérifications et revue. L'enveloppe `Artifact` existante porte l'identité de contenu, l'origine, la provenance et le statut épistémique ; elle n'est pas un stockage conversationnel autonome.\n\nLe premier parcours est volontairement borné à une demande explicite de simplification : interprétation déterministe, proposition affichée, confirmation avant action, vérification, puis résultat traçable. L'agent actuel ne comprend pas le langage humain de manière générale et aucune commande arbitraire issue du LLM ne doit être exécutée.\n\nLa cible d'architecture et ses critères d'acceptation sont décrits dans `docs/spec/_integration_contracts.md`. Ce parcours n'est pas encore implémenté de bout en bout.\n
+
+
+## 9. Parcours conversationnel et convergence
+
+Le Workbench cible relie la conversation aux mêmes artefacts que le compilateur, les tests et le runtime : intention, exigence, décision, changement proposé, vérifications et revue. L'enveloppe `Artifact` existante porte l'identité de contenu, l'origine, la provenance et le statut épistémique ; elle n'est pas un stockage conversationnel autonome.
+
+Le premier parcours est volontairement borné à une demande explicite de simplification : interprétation déterministe, proposition affichée, confirmation avant action, vérification, puis résultat traçable. L'agent actuel ne comprend pas le langage humain de manière générale et aucune commande arbitraire issue du LLM ne doit être exécutée.
+
+La cible d'architecture et ses critères d'acceptation sont décrits dans `docs/spec/_integration_contracts.md`. Ce parcours n'est pas encore implémenté de bout en bout.
