@@ -198,3 +198,12 @@ message, sans filtre. Chantier `_concurrency.md` C4.
 
 Les solutions ne sont **pas** dans le livre — c'est en cherchant
 qu'on apprend.
+
+
+## Interopérabilité Erlang/OTP et Pony — cible
+
+Le runtime local décrit dans ce chapitre ne doit pas être confondu avec les contrats d'interopérabilité distribuée. Erlang/OTP conserve sa réception sélective et ses mécanismes de supervision ; Pony conserve ses reference capabilities et ses règles de sendability ; River expose ses propres contrats d'ownership, de mailbox et de protocoles. Les passerelles prévues convertissent des messages explicitement sérialisables vers une enveloppe River versionnée.
+
+![Frontière d'interopérabilité des acteurs](images/20-actor-interop.svg)
+
+Les codecs ETF/OTP et Pony ne sont pas encore implémentés. La mobilité ne concerne que des acteurs coopératifs qui exposent un checkpoint et un manifeste de ressources ; elle ne permet pas de déplacer arbitrairement un processus BEAM ou Pony. Voir aussi le chapitre 43 et `docs/spec/_actor_interop_otp_pony.md`.
