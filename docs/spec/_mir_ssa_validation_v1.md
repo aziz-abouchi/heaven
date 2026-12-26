@@ -32,7 +32,7 @@ Préconditions :
 
 La validation échoue explicitement si ces informations ne sont pas disponibles. Elle ne transforme pas une absence de métadonnées en autorisation générale d'utiliser un registre.
 
-Constat important sur `fallthrough` : les consommateurs actuels ne lui donnent pas une sémantique cohérente. L'interpréteur MIR retourne `NoReturn`, tandis que les émetteurs QBE et WAT émettent un retour de zéro. Les producteurs finaux normalisent normalement le bloc courant en `ret`, mais le validateur V0 laisse encore passer `fallthrough`. V1 strict doit donc le rejeter dans une fonction complète tant que cette divergence n'est pas éliminée. Ce point est un défaut de cohérence du MIR existant, pas une invitation à inventer une arête vers le bloc suivant.
+Constat important sur `fallthrough` : les consommateurs actuels ne lui donnent pas une sémantique cohérente. L'interpréteur MIR retourne `NoReturn`, tandis que les émetteurs QBE et WAT émettent un retour de zéro. Les finaliseurs de fonction normalisent plusieurs blocs terminaux en `ret`, mais `compilePow` laisse explicitement un bloc de sortie en `fallthrough`. Le validateur V0 laisse donc passer une forme encore produite par le compilateur. V1 strict doit rejeter cette forme tant que sa sémantique n'est pas définie et alignée entre interpréteur, QBE et WAT. Ce point est un défaut de cohérence du MIR existant, pas une invitation à inventer une arête vers le bloc suivant.
 
 ## 3. Graphe de flot de contrôle
 
