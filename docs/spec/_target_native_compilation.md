@@ -169,3 +169,65 @@ The compiler must emit a diagnostic when a required capability is absent or inco
 6. Extend the target MIR only when a concrete lowering requires it.
 
 **Current repository state:** generic MIR is still largely an i64-oriented pseudo-SSA with explicit memory and call instructions; QBE and WAT are implemented emitters with documented subsets. No JVM or BEAM backend is established by this specification. The existing MIR is therefore a source representation for future target lowering, not yet a universal typed IR.
+
+## 11. Bidirectional compilation and transpilation
+
+**Normative requirement:** every Heaven compilation/transpilation integration must define both a forward transformation and a reverse transformation. This applies to every target and format, including source languages, bytecode, intermediate representations, native code and serialized executable artifacts. A backend is not considered complete merely because it can emit target code.
+
+The two directions are a semantic correspondence, not necessarily a pair of mathematically inverse functions. Lowering may erase source distinctions, specialize polymorphism, erase proofs, choose layouts, or introduce target-specific scaffolding. The reverse path must therefore report exactly what it can recover and what information was lost.
+
+### 11.1 Required paired transformations
+
+For each source/target pair, specify:
+
+- **Forward:** Heaven/Core/MIR → target representation, including capability selection, ABI mapping and provenance.
+- **Reverse:** target representation → Heaven/Core/MIR, including target constructs, types, control flow, effects, ownership approximations and provenance.
+- **Residual metadata:** source maps, symbol identity, type/effect annotations, layout decisions, capability-profile version, compiler version, generated-code regions and erased constructs. Metadata must be versioned and integrity-checked; it must not be required for ordinary target execution.
+- **Semantic relation:** the observable behavior preserved in each direction, the allowed equivalence (exact, contextual, trace, or explicitly weaker), and the assumptions/environment under which it holds.
+- **Loss report:** constructs that cannot be represented, reconstructed or distinguished, with stable diagnostics and source locations.
+
+Reverse transformation is not permission to invent missing Heaven semantics. If target code contains constructs with no Heaven equivalent, retain them as explicitly typed foreign/opaque nodes with ABI contracts, or report that the reverse transformation is partial. Never silently reinterpret them as ordinary Heaven constructs.
+
+### 11.2 Round-trip laws and fidelity classes
+
+Each pair must classify its transformations:
+
+| Class | Guarantee |
+|---|---|
+| Exact | Round-trip preserves the represented syntax/structure and all declared metadata. |
+| Normalized | Round-trip may canonicalize syntax but preserves the declared typed structure and semantics. |
+| Partial | Round-trip is defined only for a documented subset; unsupported regions remain opaque or produce diagnostics. |
+| Lossy | Information is irrecoverably erased; every loss is declared and surfaced. |
+
+For a supported subset, test both directions with explicit laws:
+
+- **Source round trip:** reverse(forward(source)) is equivalent to source under the declared normalization and semantic relation.
+- **Target round trip:** forward(reverse(target)) is equivalent to target under the target's declared normalization and semantic relation.
+- **Edit stability:** when the reverse path is used to modify target code and re-import it, unchanged regions remain stable and changed regions produce localized, reviewable diffs.
+- **Semantic preservation:** execution before and after each transformation agrees under the declared observation model. Structural round-trip equality alone is not a semantic proof.
+
+These laws are obligations to test or prove, not claims that arbitrary native binaries can be reconstructed byte-for-byte.
+
+### 11.3 Native code, binary artifacts and erased information
+
+Compilation to machine code, JVM bytecode or BEAM code may erase names, source-level types, generic parameters, proof terms, comments, exact source syntax and some control-flow distinctions. The reverse path must distinguish:
+1. facts recovered directly from the artifact;
+2. facts recovered from trusted compiler metadata;
+3. facts inferred heuristically;
+4. facts that are permanently unavailable.
+
+A decompiler that reconstructs plausible source is not an exact inverse compiler. For stripped or foreign artifacts, the result is normally Partial or Lossy. Preserve debug/source metadata where available, but never mislabel heuristics as evidence.
+
+### 11.4 Bidirectional tests and acceptance
+
+Every backend/format must ship:
+- forward and reverse fixtures for its supported subset;
+- source and target round-trip tests;
+- semantic differential tests against interpreters or native reference implementations;
+- tests for opaque/foreign nodes and explicit loss diagnostics;
+- metadata corruption, version mismatch and missing-metadata tests;
+- generated-code inspection and cost measurements for both directions.
+
+Hab must expose the fidelity class, source provenance, reverse-conversion diagnostics and unresolved target constructs. Editing target code and bringing it back into Heaven must be an ordinary supported workflow, not an external decompiler side project.
+
+The reverse tooling must remain outside the trusted compiler kernel unless its correctness is independently established. Reverse conversion cannot silently modify Heaven's type theory, trusted base or source semantics.
