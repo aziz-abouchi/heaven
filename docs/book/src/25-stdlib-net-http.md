@@ -59,15 +59,14 @@ serveur. Pas de framework caché.
         let body   = parse_body resp in
           (handle_response status body)
 
-Le wrapper `net_connect` transmet un handle, mais le magic `@net_connect`
-l'évalue puis l'ignore actuellement : l'appel n'est donc **pas** protégé
-par `checkCap`. Même limite pour `@net_listen`, `@net_accept`,
-`@net_read`, `@net_write`, `@net_close` et `@net_http_respond` ;
-`@net_socket` ouvre un socket sans handle. Les opérations UDP appellent `checkCap` pour le kind, mais passent une ressource vide et ne restreignent donc pas la destination IP/port. Voir l'issue [#123](https://github.com/aziz-abouchi/heaven/issues/123).
-
-Même sur les chemins où `checkCap` est appelé, l'acquisition reste
-self-service, le scope `any` existe et aucune politique de grants hôte
-n'est appliquée : ce mécanisme ne constitue pas un sandbox.
+Les opérations TCP couvertes valident désormais les handles et scopes :
+`@net_socket` exige une capability socket, `@net_connect` vérifie la
+destination IP/port, et `@net_listen` vérifie le port. Les opérations UDP
+vérifient également leurs handles et la destination de `sendto`.
+La couverture n'est pas complète : `@net_accept/read/write/close` ne sont
+pas encore toutes liées à des handles sockets validés. `cap_acquire` reste
+self-service ; ces contrôles ne constituent donc pas une sandbox pour du
+code non fiable. Voir l'issue [#123](https://github.com/aziz-abouchi/heaven/issues/123).
 
 ![État réel de l'application des capabilities](images/25-capability-enforcement.svg)
 
@@ -112,15 +111,15 @@ Utile pour tester `curl localhost:8080` sans boucle.
 ### Les magics sous-jacents
 
 | magic | rôle | contrôle de capability actuel |
-|---|---|
-| `@net_socket` | ouvre un socket TCP | aucun handle |
-| `@net_connect cap ip port` | connexion TCP | handle ignoré |
-| `@net_listen cap port` | fd serveur, écoute sur `port` | handle ignoré |
-| `@net_accept cap fd` | fd client, bloque jusqu'à connexion | handle ignoré |
-| `@net_read cap fd` | lit jusqu'à 4096 octets | handle ignoré |
-| `@net_write cap fd body` | écrit, retourne 0 | handle ignoré |
-| `@net_close cap fd` | ferme | handle ignoré |
-| `@net_http_respond cap fd port body` | listen+accept+read+write+close en un | handle ignoré |
+|---|---|---|
+| `@net_socket cap` | ouvre un socket TCP | kind socket validé |
+| `@net_connect cap ip port` | connexion TCP | destination IP/port validée |
+| `@net_listen cap port` | fd serveur, écoute sur `port` | port validé |
+| `@net_accept cap fd` | fd client, bloque jusqu'à connexion | handle socket à compléter |
+| `@net_read cap fd` | lit jusqu'à 4096 octets | handle socket à compléter |
+| `@net_write cap fd body` | écrit, retourne 0 | handle socket à compléter |
+| `@net_close cap fd` | ferme | handle socket à compléter |
+| `@net_sendto cap fd ip port data` | envoi UDP | destination IP/port validée |
 
 Ces magics ont des tests fonctionnels, mais ces tests ne prouvent pas l'autorisation par capability. Voir issue #123. Les magics UDP avec `checkCap` sont décrites dans `docs/spec/_capabilities_gap.md`. Voir §6
 pour l'état actuel des formes `let ... in` et du pattern `_`.
@@ -152,21 +151,22 @@ API minimale (8 l.) :
     fs_write cap path content  -- -> 0
     fs_read_public path        -- = fs_read cap ("src/vessel/public/" ++ path)
 
-`fs_read_public` est **destiné** à `src/vessel/public/`, mais cette
-restriction n'est pas garantie par l'implémentation actuelle : `@fs_read`
-évalue puis ignore le handle de capability et ouvre le chemin fourni.
-Le wrapper ne constitue donc pas un sandbox ; ne l'utilisez pas pour
-valider des chemins non fiables. Voir l'issue [#100](https://github.com/aziz-abouchi/heaven/issues/100).
+`fs_read_public` acquiert une capability scoped vers
+`src/vessel/public/*`. Le magic `@fs_read` valide le handle et son scope ;
+les scopes exacts sont le défaut et le wildcard final `*` autorise un
+préfixe explicite. Les segments `..` et les octets NUL sont refusés.
+Cela ne constitue pas encore une sandbox complète : canonicalisation des
+liens symboliques et protection TOCTOU restent à implémenter, et
+`cap_acquire` demeure self-service.
 
 Exemple (testé dans `stdlib/http_body.hvn`) :
 
     test "read_index": (string_length (fs_read_public "index.html")) > 100
 
-Le modèle prévu est de demander un handle scoped, mais le contrôle de
-ressource n'est pas encore appliqué par `@fs_read`. `cap_acquire` reste
-par ailleurs self-service : il ne constitue pas une politique de grants.
-L'exemple d'acquisition scoped est donc une API cible, pas une restriction
-de sécurité actuellement effective.
+Pour lire hors de `src/vessel/public/`, acquérir explicitement un scope
+correspondant au chemin relatif. Les chemins absolus et traversants sont
+refusés par la couche de validation ; ne pas utiliser ce mécanisme comme
+substitut à une politique de grants hôte.
 
 Note : `fs_write` n'a **pas** de variante `_public` (pas d'écriture
 publique par défaut, volontairement).
