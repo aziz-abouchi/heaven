@@ -512,6 +512,7 @@ const TcpSocketRole = enum { unbound, connected, listener };
 const TcpSocketRecord = struct {
     fd: i64,
     role: TcpSocketRole,
+    resource: []const u8,
     tls_attached: bool = false,
 };
 
@@ -616,12 +617,18 @@ pub const Engine = struct {
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
 
-    fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole) !u32 {
+    fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) !u32 {
         if (fd < 0) return error.InvalidInput;
         if (self.next_tcp_handle == 0 or self.next_tcp_handle == std.math.maxInt(u32))
             return error.OutOfMemory;
+        const owned_resource = try self.allocator.dupe(u8, resource);
+        errdefer self.allocator.free(owned_resource);
         const handle = self.next_tcp_handle;
-        try self.tcp_sockets.put(self.allocator, handle, .{ .fd = fd, .role = role });
+        try self.tcp_sockets.put(self.allocator, handle, .{
+            .fd = fd,
+            .role = role,
+            .resource = owned_resource,
+        });
         self.next_tcp_handle += 1;
         return handle;
     }
@@ -630,13 +637,17 @@ pub const Engine = struct {
         return actual == expected;
     }
 
-    fn tcpSocketFd(self: *Engine, handle: u32, expected_role: ?TcpSocketRole) !i64 {
+    fn tcpSocketRecord(self: *Engine, handle: u32, expected_role: ?TcpSocketRole) !*TcpSocketRecord {
         const socket = self.tcp_sockets.getPtr(handle) orelse return error.InvalidInput;
         if (expected_role) |role| {
             if (!tcpRoleMatches(socket.role, role)) return error.InvalidInput;
         }
         if (socket.tls_attached) return error.InvalidInput;
-        return socket.fd;
+        return socket;
+    }
+
+    fn tcpSocketFd(self: *Engine, handle: u32, expected_role: ?TcpSocketRole) !i64 {
+        return (try self.tcpSocketRecord(handle, expected_role)).fd;
     }
 
     fn closeTcpSocket(self: *Engine, handle: u32) !void {
@@ -644,6 +655,7 @@ pub const Engine = struct {
         if (socket.tls_attached) return error.InvalidInput;
         const removed = self.tcp_sockets.fetchRemove(handle).?;
         platform.net.close(removed.value.fd);
+        self.allocator.free(removed.value.resource);
     }
 
     pub fn init(
@@ -732,7 +744,10 @@ pub const Engine = struct {
         }
         {
             var tcp_it = self.tcp_sockets.iterator();
-            while (tcp_it.next()) |entry| platform.net.close(entry.value_ptr.fd);
+            while (tcp_it.next()) |entry| {
+                platform.net.close(entry.value_ptr.fd);
+                self.allocator.free(entry.value_ptr.resource);
+            }
             self.tcp_sockets.deinit(self.allocator);
         }
 
@@ -3580,7 +3595,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         try checkCap(engine, @intCast(cap_lit.int), .net_socket_tcp, "");
         const fd = platform.net.socketTcp();
         if (fd < 0) return try store.lit(.{ .int = -1 });
-        const handle = engine.registerTcpSocket(fd, .unbound) catch {
+        const handle = engine.registerTcpSocket(fd, .unbound, "") catch {
             platform.net.close(fd);
             return error.OutOfMemory;
         };
@@ -3706,7 +3721,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         defer engine.allocator.free(resource);
         try checkCap(engine, @intCast(cap_lit.int), .net_connect, resource);
         const fd = platform.net.connectTcp(ip_str, port) catch return try store.lit(.{ .int = -1 });
-        const handle = engine.registerTcpSocket(fd, .connected) catch {
+        const handle = engine.registerTcpSocket(fd, .connected, resource) catch {
             platform.net.close(fd);
             return error.OutOfMemory;
         };
@@ -3737,7 +3752,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             debugPrint("[@net_listen] port={d}\n", .{port});
         }
         const fd = try platform.net.listenTcp(port);
-        const handle = engine.registerTcpSocket(fd, .listener) catch {
+        const handle = engine.registerTcpSocket(fd, .listener, resource) catch {
             platform.net.close(fd);
             return error.OutOfMemory;
         };
@@ -3752,7 +3767,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cap_node.tag != .lit) return error.TypeError;
         const cap_lit = store.lits.items[cap_node.aux];
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_accept, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
@@ -3760,10 +3774,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (raw_listener != .int or raw_listener.int <= 0 or raw_listener.int > std.math.maxInt(u32))
             return error.TypeError;
         const listener_handle: u32 = @intCast(raw_listener.int);
-        const listener_fd = try engine.tcpSocketFd(listener_handle, .listener);
+        const listener = try engine.tcpSocketRecord(listener_handle, .listener);
+        try checkCap(engine, @intCast(cap_lit.int), .net_accept, listener.resource);
+        const listener_fd = listener.fd;
+        const listener_resource = listener.resource;
         debugPrint("[@net_accept] listener_handle={d}\n", .{listener_handle});
         const client_fd = try platform.net.accept(listener_fd);
-        const client_handle = engine.registerTcpSocket(client_fd, .connected) catch {
+        const client_handle = engine.registerTcpSocket(client_fd, .connected, listener_resource) catch {
             platform.net.close(client_fd);
             return error.OutOfMemory;
         };
@@ -3779,7 +3796,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cap_node.tag != .lit) return error.TypeError;
         const cap_lit = store.lits.items[cap_node.aux];
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_read, "");
         debugPrint("[net_read] après cap nodes={d}\\n", .{store.nodes.items.len});
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         debugPrint("[net_read] après fd nodes={d}\\n", .{store.nodes.items.len});
@@ -3788,7 +3804,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const raw_handle = store.lits.items[fd_node.aux];
         if (raw_handle != .int or raw_handle.int <= 0 or raw_handle.int > std.math.maxInt(u32))
             return error.TypeError;
-        const fd = try engine.tcpSocketFd(@intCast(raw_handle.int), .connected);
+        const socket = try engine.tcpSocketRecord(@intCast(raw_handle.int), .connected);
+        try checkCap(engine, @intCast(cap_lit.int), .net_read, socket.resource);
+        const fd = socket.fd;
         var buf: [4096]u8 = undefined;
         const len = try platform.net.read(fd, &buf);
         debugPrint("[net_read] après read nodes={d} bytes={d}\\n", .{ store.nodes.items.len, len });
@@ -3822,7 +3840,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cap_node.tag != .lit) return error.TypeError;
         const cap_lit = store.lits.items[cap_node.aux];
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_write, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const str_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_node = store.get(fd_val);
@@ -3831,7 +3848,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const raw_handle = store.lits.items[fd_node.aux];
         if (raw_handle != .int or raw_handle.int <= 0 or raw_handle.int > std.math.maxInt(u32))
             return error.TypeError;
-        const fd = try engine.tcpSocketFd(@intCast(raw_handle.int), .connected);
+        const socket = try engine.tcpSocketRecord(@intCast(raw_handle.int), .connected);
+        try checkCap(engine, @intCast(cap_lit.int), .net_write, socket.resource);
+        const fd = socket.fd;
         const str_sym = store.lits.items[str_node.aux].str;
         const str_bytes = store.interner.resolve(str_sym);
         _ = try platform.net.write(fd, str_bytes);
@@ -3846,13 +3865,14 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cap_node.tag != .lit) return error.TypeError;
         const cap_lit = store.lits.items[cap_node.aux];
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_close, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
         const raw_handle = store.lits.items[fd_node.aux];
         if (raw_handle != .int or raw_handle.int <= 0 or raw_handle.int > std.math.maxInt(u32))
             return error.TypeError;
+        const socket = try engine.tcpSocketRecord(@intCast(raw_handle.int), null);
+        try checkCap(engine, @intCast(cap_lit.int), .net_close, socket.resource);
         try engine.closeTcpSocket(@intCast(raw_handle.int));
         return try store.lit(.{ .int = 0 });
     }
