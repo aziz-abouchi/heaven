@@ -127,7 +127,10 @@
           const isNewSubscriber = !egraphSubscribers.has(data.client_id);
           egraphSubscribers.add(data.client_id);
           if (wasm) {
-            if (isNewSubscriber) armEGraphCapture();
+            if (isNewSubscriber) {
+              armEGraphCapture();
+              publishRuntimeStats();
+            }
             publishEGraphSnapshot();
           }
         } else if (data.type === 'unsubscribe') {
@@ -242,8 +245,9 @@
     }
 
     // Snapshot du véritable E-Graph du moteur WASM, partagé avec les panneaux
-    // Workbench via BroadcastChannel. La capability est armée avant chaque
-    // commande utilisateur ; une saturation terminée produit un snapshot.
+    // Workbench via BroadcastChannel. cap_acquire fournit un handle Engine
+    // vérifié par checkCap ; l'acquisition reste toutefois self-service et
+    // ne constitue pas une frontière de sécurité contre du code Heaven.
     let egraphCapId = null;
 
     function dispatchRaw(source) {
@@ -272,7 +276,7 @@
         }
         if (egraphCapId !== null) dispatchRaw('(@egraph_arm ' + egraphCapId + ')');
       } catch (error) {
-        console.warn('[EGraph] capture capability unavailable:', error);
+        console.warn('[EGraph] capture handle unavailable:', error);
       }
     }
 
@@ -292,6 +296,33 @@
         });
       } catch (_) {
         // Une erreur de snapshot ne doit jamais interrompre le REPL.
+      }
+    }
+
+    function publishRuntimeStats() {
+      if (!wasm || !egraphChannel || egraphSubscribers.size === 0 ||
+          !wasm.refreshRuntimeStats || !wasm.getRuntimeStatsPtr || !wasm.getRuntimeStatsLen) return;
+      try {
+        const len = wasm.refreshRuntimeStats();
+        const ptr = wasm.getRuntimeStatsPtr();
+        if (!len || len !== wasm.getRuntimeStatsLen()) return;
+        const stats = JSON.parse(readWasmString(ptr, len));
+        if (!stats || typeof stats !== 'object' ||
+            !Number.isFinite(stats.processes) || !Number.isFinite(stats.process_mem) ||
+            !Number.isFinite(stats.store_nodes) || !Number.isFinite(stats.store_nodes_capacity) ||
+            !Number.isFinite(stats.store_literals) || !Number.isFinite(stats.store_literals_capacity) ||
+            !Number.isFinite(stats.store_pool) || !Number.isFinite(stats.store_pool_capacity) ||
+            !Number.isFinite(stats.store_interner_map) || !Number.isFinite(stats.store_interner_map_capacity) ||
+            !Number.isFinite(stats.store_used_buffer_bytes) || !Number.isFinite(stats.store_reserved_buffer_bytes) ||
+            !Number.isFinite(stats.store_interned_string_bytes)) return;
+        egraphChannel.postMessage({
+          type: 'runtime_stats',
+          source: 'browser-wasm',
+          timestamp_ms: Date.now(),
+          stats
+        });
+      } catch (_) {
+        // L'observabilité ne doit jamais interrompre l'évaluation utilisateur.
       }
     }
     const jsImports = {
@@ -394,6 +425,7 @@
         if (egraphSubscribers.size > 0) {
           armEGraphCapture();
           publishEGraphSnapshot();
+          publishRuntimeStats();
         }
         if (wasm.set_debug_logging) {
     wasm.set_debug_logging(false);
@@ -484,6 +516,7 @@
           addLine(' → ' + text, clsMap[type] || 'result');
         }
         publishEGraphSnapshot();
+        publishRuntimeStats();
       } catch (err) {
         addLine('✗ ' + err.message, 'error');
       }
