@@ -98,7 +98,7 @@ pub fn connect(fd: i64, hostname: [*:0]const u8) TlsError!TlsConn {
     errdefer SSL_free(ssl);
 
     // Require a trusted certificate chain and an exact hostname match.
-    _ = SSL_ctrl(ssl, SSL_CTRL_SET_VERIFY, SSL_VERIFY_PEER, null);
+    if (SSL_ctrl(ssl, SSL_CTRL_SET_VERIFY, SSL_VERIFY_PEER, null) != 1) return error.ConnectFailed;
     if (!setSni(ssl, hostname)) return error.ConnectFailed;
     if (SSL_set1_host(ssl, hostname) != 1) return error.ConnectFailed;
 
