@@ -14,7 +14,7 @@ miniKanren, Prolog et le moteur d'ontologie doivent pouvoir contribuer à l'assi
 - **Certificat externe déclaré** : assertion provenant d'un outil externe ; ce statut ne vaut pas vérification locale.
 - **Preuve vérifiée localement** : statut réservé à un parcours effectif par un vérificateur de confiance.
 
-Le statut historique `Assertion.Status.certified` est donc importé comme `externally_claimed`, jamais comme `kernel_checked`. Les valeurs du contrat sont des données descriptives, pas un mécanisme d'authentification : un consommateur ne doit jamais faire confiance à un champ reçu d'un pair ou d'un solveur sans passer par le vérificateur.
+Le statut historique `Assertion.Status.certified` est donc importé comme `externally_claimed`, jamais comme `kernel_checked`. Les valeurs du contrat sont des données descriptives, pas un mécanisme d'authentification : un consommateur ne doit jamais faire confiance à un champ reçu d'un pair ou d'un solveur sans passer par le vérificateur. Le plafond de confiance est une politique du code hôte, non une valeur choisie par l'adaptateur.
 
 ## Préservation de provenance
 
@@ -34,6 +34,7 @@ Implémenté :
 - conversion conservatrice d'une assertion en evidence ;
 - vue read-only du KnowledgeStore ;
 - consommation par l'orchestrateur natif avec copie des prémisses et provenance du moteur imposée par le registre ;
+- plafond de confiance contrôlé par l'hôte, `untrusted` par défaut et `inferred` uniquement pour l'adaptateur RDFS intégré ;
 - tests distinguant faits importés, inférences et certificats externes.
 
 Non implémenté :
