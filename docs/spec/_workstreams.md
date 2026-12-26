@@ -46,7 +46,8 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | Pattern dispatch | cascade ordonnée actuelle ; décision de mutualisation sûre documentée | Decision Plan minimal et tests de préservation de l'ordre |
 | QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
-| Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |\n| PR #106 — contrats d'intégration | ouverte, review ; CI `vfs-manifest` verte et `build-and-test` en cours au dernier contrôle | attendre CI complète puis revue des liens et du contrat |
+| Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
+| PR #106 — contrats d'intégration | ouverte, review ; CI `vfs-manifest` verte et `build-and-test` en cours au dernier contrôle | attendre CI complète puis revue des liens et du contrat |
 
 Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
 
