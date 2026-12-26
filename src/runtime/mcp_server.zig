@@ -25,6 +25,7 @@ const mlcpd_equiv_mod = @import("mlcpd_equiv");
 
 pub const McpError = error{
     InvalidJson,
+    InvalidParams,
     UnknownMethod,
     UnknownTool,
     ToolExecutionFailed,
@@ -129,6 +130,7 @@ pub const McpServer = struct {
                 const response = self.handleMessage(line) catch |err| {
                     const err_msg = switch (err) {
                         error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
+                        error.InvalidParams => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params\"},\"id\":null}\n",
                         error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
                         else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
                     };
@@ -174,9 +176,10 @@ pub const McpServer = struct {
         }
 
         if (std.mem.eql(u8, method_str, "tools/call")) {
-            const params = root.object.get("params") orelse return error.InvalidJson;
-            const tool_name = params.object.get("name") orelse return error.InvalidJson;
-            if (tool_name != .string) return error.InvalidJson;
+            const params = root.object.get("params") orelse return error.InvalidParams;
+            if (params != .object) return error.InvalidParams;
+            const tool_name = params.object.get("name") orelse return error.InvalidParams;
+            if (tool_name != .string) return error.InvalidParams;
             const args = params.object.get("arguments");
             return try self.callTool(id, tool_name.string, args);
         }
