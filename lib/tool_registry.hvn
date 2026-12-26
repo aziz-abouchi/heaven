@@ -22,7 +22,7 @@ tool_kind   (Tool n d p e k) = k
 schema_for "echo" = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 schema_for "time_now" = "{\"type\":\"object\",\"properties\":{}}"
 schema_for "time_ms" = "{\"type\":\"object\",\"properties\":{}}"
-schema_for "fs_read" = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}"
+schema_for "fs_read" = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Trusted local process only; not sandboxed or path-confined\"}},\"required\":[\"path\"]}"
 schema_for "count_chars" = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 schema_for "heaven_eval" = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\",\"description\":\"Heaven expression to evaluate\"}},\"required\":[\"expression\"]}"
 schema_for "heaven_derive" = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}"
@@ -53,8 +53,11 @@ lifecycle_for _ = "stable"
 tool_dispatchable (Tool n d p e k) =
   if lifecycle_for n == "disabled" then false else true
 
--- Validation means a blocking MCP end-to-end discriminator exists.
--- This is intentionally narrower than "stable" or "dispatchable".
+-- validated = a dedicated per-tool blocking interface smoke test
+-- (schema + dispatch), not semantic correctness. The generic lifecycle
+-- suite separately checks schemas and dispatch for all 14 exposed tools.
+validated_for "echo" = false
+validated_for "mlcpd_equiv" = true
 validated_for "heaven_prove" = true
 validated_for _ = false
 
@@ -74,7 +77,7 @@ registry_builtin _ =
       (TLCons
         (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0)
         (TLCons
-          (Tool "fs_read" "Read file by path" 1 1 0)
+          (Tool "fs_read" "Read local file by path (trusted process only; not sandboxed)" 1 1 0)
           (TLCons
             (Tool "count_chars" "Count chars in text" 0 0 0)
             (TLCons
@@ -108,7 +111,7 @@ registry_find_by_name name =
   else if name == "echo" then (R.Ok (Tool "echo" "Echoes text" 0 0 0))
   else if name == "time_now" then (R.Ok (Tool "time_now" "Unix timestamp seconds" 0 1 0))
   else if name == "time_ms" then (R.Ok (Tool "time_ms" "Unix timestamp milliseconds" 0 1 0))
-  else if name == "fs_read" then (R.Ok (Tool "fs_read" "Read file by path" 1 1 0))
+  else if name == "fs_read" then (R.Ok (Tool "fs_read" "Read local file by path (trusted process only; not sandboxed)" 1 1 0))
   else if name == "count_chars" then (R.Ok (Tool "count_chars" "Count chars in text" 0 0 0))
   else if name == "heaven_eval" then (R.Ok (Tool "heaven_eval" "Evaluate a Heaven expression" 0 0 1))
   else if name == "heaven_derive" then (R.Ok (Tool "heaven_derive" "Symbolic derivative" 0 0 1))
@@ -130,6 +133,12 @@ dispatchable_for name =
   if registry_has name then
     if lifecycle_for name == "disabled" then false else true
   else false
+
+-- Kind is the authoritative dispatch family: 0 = Heaven tool, 1 = native Zig.
+kind_for name =
+  if registry_has name then
+    tool_kind (R.result_unwrap (registry_find_by_name name))
+  else -1
 
 -- ── Sérialisation JSON (Session 46, pour MCP tools/list) ──
 -- Le registre est la source de vérité. Cette section produit
