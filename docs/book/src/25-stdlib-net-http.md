@@ -144,16 +144,20 @@ API minimale (8 l.) :
     fs_write cap path content  -- -> 0
     fs_read_public path        -- = fs_read cap ("src/vessel/public/" ++ path)
 
-`fs_read_public` est **restreint** à `src/vessel/public/` — c'est
-une capability : si le chemin sort de ce préfixe, l'appel échoue.
-C'est intentionnel (sandbox Vessel).
+`fs_read_public` est **destiné** à `src/vessel/public/`, mais cette
+restriction n'est pas garantie par l'implémentation actuelle : `@fs_read`
+évalue puis ignore le handle de capability et ouvre le chemin fourni.
+Le wrapper ne constitue donc pas un sandbox ; ne l'utilisez pas pour
+valider des chemins non fiables. Voir l'issue [#100](https://github.com/aziz-abouchi/heaven/issues/100).
 
 Exemple (testé dans `stdlib/http_body.hvn`) :
 
     test "read_index": (string_length (fs_read_public "index.html")) > 100
 
-Pour lire hors de `src/vessel/public/`, acquérir la capability
-correspondante :
+Le modèle prévu est de demander un handle scoped, mais le contrôle de
+ressource n'est pas encore appliqué par `@fs_read`. `cap_acquire` reste
+par ailleurs self-service : il ne constitue pas une politique de grants.
+
 
     let cap = (cap_acquire "fs:read:/tmp/*") in
     (fs_read cap "/tmp/file.txt")
