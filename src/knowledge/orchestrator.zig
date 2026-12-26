@@ -17,6 +17,8 @@ pub const MAX_ADAPTERS_PER_QUERY: usize = 32;
 pub const MAX_RESULTS_PER_QUERY: usize = 4096;
 pub const MAX_ADAPTER_NAME_BYTES: usize = 128;
 pub const MAX_CAPABILITIES_PER_ADAPTER: usize = 16;
+pub const MAX_RDFS_SOURCE_ASSERTIONS: usize = 4096;
+pub const MAX_RDFS_EDGE_INSPECTIONS: usize = 250_000;
 
 pub const Capability = enum {
     ontology,
@@ -58,6 +60,10 @@ pub const Collector = struct {
     results: *std.ArrayListUnmanaged(reasoning.Result),
     limit: usize,
     engine: reasoning.Engine,
+
+    pub fn remaining(self: *const Collector) usize {
+        return if (self.results.items.len >= self.limit) 0 else self.limit - self.results.items.len;
+    }
 
     pub fn emit(self: *Collector, proposed: reasoning.Result) !void {
         if (self.results.items.len >= self.limit) return error.ResultLimitExceeded;
@@ -461,7 +467,12 @@ fn runRdfs(raw_context: *anyopaque, request: Request, collector: *Collector) any
     _ = request;
     const context: *RdfsContext = @ptrCast(@alignCast(raw_context));
     const reasoner = rdfs.Reasoner.init(context.allocator);
-    var inferred = try reasoner.close(context.store);
+    var inferred = try reasoner.closeBounded(
+        context.store,
+        collector.remaining(),
+        MAX_RDFS_EDGE_INSPECTIONS,
+        MAX_RDFS_SOURCE_ASSERTIONS,
+    );
     defer rdfs.Reasoner.deinitResults(context.allocator, &inferred);
 
     for (inferred.items) |item| {
