@@ -26,6 +26,14 @@ promesse de runtime distribué ou de préemption reprenable. Les messages
 Core sont encore liés au Store local ; le scheduler ne sait pas encore
 reprendre une computation arbitraire après épuisement du budget.
 
+Côté runtime Zig, `Scheduler.wakeActor(actor_id)` fournit maintenant une
+transition contrôlée pour réveiller l'unique tâche bloquée et vivante d'un
+acteur après l'admission d'un message. `Actor.makeTask()` reflète l'état du
+cycle de vie et la présence de messages ; `Actor.send()` refuse un acteur
+arrêté ou en échec. Le coordinateur doit encore appeler explicitement le
+scheduler : cette primitive n'est pas reliée automatiquement à `Actor.send`
+ou à `Engine.Process`.
+
 ## 1. Pourquoi des acteurs
 
 Carl Hewitt invente le modèle en 1973. Erlang le popularise en 1986.
