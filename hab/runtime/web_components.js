@@ -17,6 +17,7 @@
 
     connectedCallback() {
       this.#connected = true;
+      if (typeof this.onConnect === "function") this.onConnect();
       this.requestUpdate();
     }
 
