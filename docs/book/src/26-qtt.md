@@ -9,18 +9,21 @@ nouvelle liste. `filter p xs` une autre. Sans précaution, on a
 un GC — efficace mais imprévisible — ou un refcount — prévisible
 mais coûteux.
 
-QTT (*Quantitative Type Theory*, Atkey 2018) propose une
-troisième voie : **la signature dit qui possède quoi**. La cible
-est que le compilateur sache, à la compilation, quand libérer, quoi
-effacer, et ce qui peut être réutilisé.
+QTT (*Quantitative Type Theory*, Atkey 2018) propose une voie pour
+exprimer la multiplicité d'utilisation des variables dans les types.
+Combinée à une analyse de régions et d'ownership, elle peut aider le
+compilateur à déterminer quoi effacer et quand réutiliser le stockage.
+Une quantité QTT seule ne prouve pas la propriété d'une allocation.
 
-> **État réel (2026-12-08).** Les bindings `let linear` et `let erased`
+> **État réel (2026-12-25).** Les bindings `let linear` et `let erased`
 > disposent d'un contrôle syntaxique local dans les chemins concernés.
 > `many` est une forme historique de binding sans contrainte. Les
-> paramètres de fonction peuvent désormais porter des annotations de
-> quantité et de type dans la syntaxe et le HIR. Ces métadonnées ne sont
-> pas encore propagées au Core ni vérifiées par le type-checker. Cela
-> ne constitue donc pas une QTT complète.
+> paramètres de fonction portent des annotations de quantité et de type
+> conservées dans le HIR puis dans `expr.Store.FunctionSignature`.
+> Le TypeChecker exploite les signatures complètement typées pour
+> reconstruire un Π et rejeter les arguments de type incompatible.
+> Les quantités sont conservées mais leur usage n'est pas encore vérifié :
+> ce jalon n'est pas une QTT complète.
 
 Trois régimes suffisent :
 
@@ -65,7 +68,7 @@ de linéarité) passe **aussi** sans erreur — c'est précisément ce que
 - `erased` ne garantit pas une suppression uniforme de la valeur dans
   tous les chemins d'évaluation.
 - Les quantités ne pilotent pas encore le MIR, QBE ou WASM comme un
-  système QTT intégré.
+  système QTT intégré ; les signatures ne sont pas encore propagées au MIR.
 
 ### Application : `map` sans GC
 
@@ -269,3 +272,30 @@ drop-reuse automatique.
 **À faire :** propagation des quantités dans le Core, vérification des
 usages dans le contexte des fonctions, politique explicite pour les
 annotations partielles, puis intégration MIR et backends.
+
+
+## Mise à jour — signatures Core et régions (2026-12-25)
+
+La tranche M0a est maintenant fusionnée. `CoreLowerer` conserve les
+signatures prises en charge dans `Store.FunctionSignature` :
+paramètres ordonnés, quantité éventuelle, type éventuel et type de
+retour. Pour une signature complètement typée, le TypeChecker reconstruit
+un type Π et vérifie le type des arguments. Un appel de fonction avec
+un argument incompatible est rejeté.
+
+Ce résultat est plus fort que la simple conservation AST/HIR, mais
+plus faible qu'une vérification QTT complète :
+
+- les quantités sont conservées, mais l'analyse des usages 0/1/ω n'est
+  pas encore intégrée ;
+- les signatures ne sont pas encore propagées au MIR ;
+- l'érasure uniforme et le drop-reuse restent non garantis ;
+- les chemins de fallback qui ne savent pas conserver les annotations
+  les rejettent explicitement.
+
+Le DataStack borné de l'interpréteur MIR est désormais fusionné
+(région de 16 MiB par défaut, alignement, adresses stables et marks).
+Les régions QBE et WASM sont désormais fusionnées après CI verte (PR #45 et #46). Elles restent des régions monotones à durée de vie processus/instance, non un modèle de propriété multi-scopes.
+
+Voir `docs/spec/_qtt_fn_design.md`, `docs/spec/_memory_regions.md`
+et le chapitre 29 du livre v2.
