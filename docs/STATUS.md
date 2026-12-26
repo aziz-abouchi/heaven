@@ -15,7 +15,14 @@ Légende :
 
 ## Progrès récents
 
-- **2026-12-25** : Consolidation runtime et backends : signatures typées/quantifiées préservées dans Core (`aa8be39`), `DataStack` MIR borné (`4957927`), région bump QBE (`6c1ed17`) et durcissement de la région WASM (`653b557`). Mailboxes d'acteurs bornées en nombre et en octets (`ecca1b2`). Machine d'évaluation R1 à petits pas avec reprise du sous-ensemble arithmétique/conditionnel et comparaisons partielles (`77d3eb3` et évolutions associées). Pont navigateur Hab durci, copie servie synchronisée et documentation des limites (`6563fc6` à `2118eff`). La CI du dernier HEAD doit encore confirmer l'ensemble.
+- **2026-12-25 (Hab H3)** : l'Observatory rend un graphe biparti réel classes↔nœuds membres ; filtre par identifiant/tag/symbole, sélection de classe et liste des preuves de fusion associées. Rendu borné à 60 classes et 120 nœuds ; les arêtes d'opérandes et la provenance formelle restent absentes.
+- **2026-12-25 (Hab H4a)** : l'Observatory reçoit `Engine.formatRuntimeStats` via un buffer WASM statique et affiche le nombre d'`Engine.Process` ainsi qu'une estimation de capacité des mailboxes/traces/liens et les compteurs/capacités des buffers Core Store. Rafraîchi à l'abonnement et après commande ; ce n'est pas un RSS ni une mesure CPU.
+- **2026-12-25 (Workbench intégré)** : `/hab/ide` compose l'éditeur, le REPL WASM, le panneau Debug et l'Observatory ; le REPL diffuse les snapshots E-Graph vers l'Observatory via BroadcastChannel.
+- **2026-12-25 (E-Graph Observatory)** : `@egraph_snapshot` ne renvoie plus de fixture codée en dur. Le CAS conserve le dernier graphe réellement saturé à la demande de la capability `egraph:snapshot`; snapshot versionné, nœuds limités aux classes réelles, plafond 2 MiB.
+- **Limite E-Graph** : le seuil de 2 MiB borne le snapshot retenu, pas encore la mémoire temporaire du sérialiseur ; un export streaming/préflight borné reste nécessaire.
+- **2026-12-25 (QTT M0a)** : les signatures de fonctions sont propagées du HIR au Core Store ; le TypeChecker exploite les signatures complètement typées pour vérifier les arguments. Les quantités sont conservées mais non enforcees, et le MIR ne les transporte pas encore.
+- **2026-12-25 (Hab H1a)** : le runtime navigateur construit maintenant récursivement le sous-ensemble d'arbres Hab pris en charge, sans `innerHTML`, avec allowlist de tags et nœuds texte. Les tests Heaven couvrent le parcours des enfants ; attributs et événements déclaratifs restent à faire.
+- **2026-12-25** : Workbench Hab — le panneau Observatory consomme désormais le snapshot réel `/api/egraph` ; le dashboard Vessel lit `/telemetry` au lieu de compteurs synthétiques ; le panneau Debugger est ramené à une console de logs réels, sans faux pas-à-pas. État et limites détaillés dans `docs/spec/_hab_workbench.md` et le chapitre 25 du livre v2.
 - **2026-11-30** : Magics d'algèbre symbolique `expand` / `integrate` / `solve` (commit `b615f69`), spec `_magics.md`, chapitre 28b + tuto + SVG (commit `20ac653`). Plan Leibniz-MIR `_leibniz_mir_plan.md` (commit `e8d9ff5`) : MIR chemin unique acté P1→P6. **P1 livré** (`3eef653` : `src/commands/mir_lower.zig` unique). **run-mir livré** (`2682109` : `src/core/mir/interp.zig`). Parser tree-sitter enrichi (`593f851`). Gap `let` MIR tracé (`b4d5eb9`, `_mir_let_gap.md`). `heaven --eval-file` documenté. Baseline : build=0, test=0, 3 magics runtime verts, run-mir OK.
 - **2026-11-05** : P1c runtime — `heaven check` **syntax + arity CI-verrouilles** (`7addadd` → `c521867`, 5 faux diagnostics leves). `buildEqDecl` construit lambda+bind, `assign` dispatche, arity via `app_expr`+`simple_expr`+`msg_pool`. Curryfication **deja fonctionnelle** (edge case `(((f a) b) c)` documente). Book v2 : `SUMMARY.md` + `G-pieges.md` + 5 SVG manquants. `check_all.sh` §7b + 3 tests regression (`tests/hvn-check/`). PROJET SAIN.
 - **2026-11-04** : Book v2 — Partie III bouclee (12/12), 3 chapitres (`17-handlers` 234 l., `23-reseau` 328 l., `24-hab` 275 l.), 28 chapitres ~10 137 l. au total.
@@ -35,6 +42,7 @@ Légende :
 - **2026-10-02** : Unification arithmétique v2f complète (AC, succ, mul, identités, symbole `zero`) et testée sur types dépendants (`Vec (n+m)`). Commande REPL `:norm` opérationnelle.
 - **2026-10-01** : Nettoyage massif du pipeline logique (~1500 lignes supprimées : term_bridge, typeo, evalo, legacy/).
 - **2026-10-01** : Stabilisation du build WASM (475 Ko en ReleaseSmall) et création du stub wasm32_wasi.zig.
+
 
 ## Noyau (Core IR)
 
@@ -126,7 +134,8 @@ depuis une string utilisateur, jamais d'evar dedans).
 | Shadowing correct | ✅ | test `let_bind_shadowing_*` | — |
 | `LinearViolation` | ⚠️ | 4 tests du diagnostic/parser | Le tag existe, mais une violation réelle n'est pas systématiquement détectée |
 | **Documentation QTT** | ✅ | Ch. 26, ch. 29 et `docs/spec/_qtt_fn_design.md` | Documentation de l'état réel ; ne signifie pas que QTT est implémentée |
-| Quantités/types des paramètres de fonction (syntaxe + HIR) | ⚠️ | `grammar.js`, `ast.FunctionParam`, `lowerFunctionParam` (`c61cc4b`) | Non propagés au Core ; pas de vérification QTT ni d'exploitation runtime |
+| Signatures de fonctions typées/quantifiées (HIR → Core) | ⚠️ | `Store.FunctionSignature`, `CoreLowerer`, `TypeChecker` ; test `identity(1 x: Int) -> Int` | Types d'arguments vérifiés pour signatures complètes ; usages 0/1/ω non vérifiés ; pas encore de propagation MIR ni d'érasure |
+| Vérification du type des arguments d'application | ⚠️ | `TypeChecker.inferType` reconstruit Π depuis `FunctionSignature` ; argument Bool rejeté pour `identity : Int → Int` | Signatures partielles restent inconnues ; corps/retours et tous chemins historiques ne sont pas encore vérifiés uniformément |
 
 ## Effets algébriques
 
@@ -158,10 +167,10 @@ depuis une string utilisateur, jamais d'evar dedans).
 | `prove by eval` | ✅ | `verifyByEval` | — |
 | `prove by simplify` | ✅ | `verifyBySimplify` (fixpoint) | — |
 | perf `prove by simplify` | ✅ | t_distrib 1416ms -> 66ms (a0a8485/9c90969) | convergence structurelle du pipeline -- comparaison d'Id jamais valide sur arbres ré-alloués |
-| `prove by induction x` | ⏸️ | `verifyByInduction` désactivé | Ancien prototype invalidait le théorème demandé ; statut `proposed`, aucun effet de bord, aucune certification |
+| `prove by induction x` | ⚠️ | `verifyByInduction` | **pas testé** en suite standard |
 | `prove by rewrite` | ⚠️ | `verifyByRewrite` | dépend de `canonEqStr` (appelle structuralEql, canon.zig:234) |
 | `prove t by { ... }` (tactics) | ✅ | `runTacticsBlock` | simplify/refl/exact/induction/rewrite/apply/seq/try/repeat |
-| Noyau Peano | ⚠️ | `src/kernel/peano.zig` + 46 tests | Fragment CIC minimal testé, non formellement vérifié ; `Eq`/`refl` polymorphes en univers, élimination `eq_rect_nat` limitée à `Nat`, signature et réductions dans le TCB |
+| Kernel CIC | ⚠️ | `src/kernel/` 2855 l. (peano 1973, typechecker 205, kernel 41) | structural OK, type-check limité |
 | Types quotients | ⚠️ | `src/kernel/test_quotient.zig` | kernel prêt, exposition .hvn reste à faire |
 | Proof irrelevance | ⚠️ | `src/kernel/test_proof_irrelevance.zig` | kernel prêt, non exposé en .hvn |
 | Skills (`:skill`) | ✅ | `skill.zig` + `ProofSession` | refactor v2 : `body: []const u8` unifié |
@@ -295,7 +304,7 @@ Résultats de référence (`docs/spec/_bench.md`) :
 | `heaven --run-test <file>` | ✅ | runner multi-lignes (parens + braces) |
 | `heaven --run-tests <dir>` | ✅ | itère sur les `*.hvn` d'un dossier |
 | Sync `test_suite.hvn` natif ↔ WASM | ⚠️ | manuelle via `cp` |
-| Tests du noyau Peano | ⚠️ | 46 tests dans `src/kernel/peano.zig`, exécutés par `zig build test` |
+| Kernel CIC tests | ✅ | 33 tests dans `src/kernel/` (0 dans kernel.zig, 33 dans les autres) |
 | EGraph tests | ✅ | 8 tests |
 
 ---
@@ -508,3 +517,20 @@ Conception documentée dans `docs/spec/_proof_carrying_compilation.md`, le chapi
 | Vérificateur structurel MIR indépendant | 🚧 | Phase PCC-2 dans `docs/ROADMAP.md` | MIR actuel et tests ne constituent pas ce vérificateur |
 | Certificats de transformations | 🚧 | Phases PCC-3/PCC-4 dans `docs/ROADMAP.md` | `TraceStep` reste une trace de provenance, pas une preuve |
 | Validation de traduction QBE/WASM | 🚧 | Phases PCC-5/PCC-6 dans `docs/ROADMAP.md` | Tests différentiels = évidence empirique, pas preuve générale |
+
+## Hab Workbench et observabilité (2026-12-25)
+
+Les niveaux ci-dessous distinguent la logique Heaven testée, les ponts navigateur partiels et les capacités encore non exposées. Voir `docs/spec/_hab_workbench.md` pour les contrats et la trajectoire H0-H6.
+
+| Élément | Statut | Preuve | Limitation |
+|---|---|---|---|
+| Composants MVU Heaven | ⚠️ | `hab/component.hvn`, `hab/app.hvn`, `hab/tests/` | runtime navigateur en intégration partielle ; événementiel et attributs de vue incomplets |
+| Renderer HTML catamorphique | ⚠️ | `hab/render/html.hvn`, tests render | pas d'échappement HTML/validation tags garantie ; pas de renderer DOM générique |
+| Runtime navigateur Hab | ⚠️ | `hab/runtime/hab_runtime.js`, `hab/runtime/index.html` : évaluation des arbres `tree_*`, allowlist DOM, nœuds texte, démo événementielle | démo séparée, pas encore intégrée à `/hab/ide` ; attributs/événements déclaratifs et composants génériques incomplets |
+| IDE navigateur | ⚠️ | `/hab/ide` compose `ide.html` : éditeur, REPL WASM, console Debug, Observatory et explorateur E-Graph | composition iframe transitoire basée sur les assets Vessel, pas encore une application Hab native unifiée |
+| E-Graph Observatory | ⚠️ | `SimplifyEngine` → `@egraph_arm`/`@egraph_snapshot` → exports WASM `getEGraphSnapshotPtr/Len` → `BroadcastChannel('heaven-egraph')` → `process-frame.html`; graphe biparti classes↔nœuds, filtre, sélection et preuves de fusion | vue bornée à 60 classes/120 nœuds, détail à 100 membres/40 preuves ; pas d'arêtes d'opérandes ni noms/provenance formelle des règles ; snapshot terminé seulement ; buffer temporaire non borné ; Store append-only |
+| WASM Process telemetry | ⚠️ | `Engine.formatRuntimeStats` → exports WASM `refreshRuntimeStats/getRuntimeStatsPtr/Len` → `BroadcastChannel` → `process-frame.html` ; compte `Engine.Process` + capacités des buffers Core Store | buffer statique sans allocation/Store node ; snapshot à l'abonnement/après commande ; buffers Store exacts, allocations HashMap/allocateur exclues ; pas CPU/RSS hôte ni métriques par acteur/tâche |
+| Store telemetry | ⚠️ | `src/vessel/bridge.zig::serveTelemetry`, `/telemetry` | JSON historique non versionné, dépend du bridge Vessel |
+| Debug console | ⚠️ | `debugger-frame.html`, `heaven-debug` BroadcastChannel | journaux réels seulement ; pas de step, breakpoints, call stack ou variables |
+| Host/process/actor snapshots unifiés | 🚧 | `docs/spec/_hab_workbench.md` H2/H4 | CPU/RSS/allocations/énergie/acteurs non exposés par API Hab unifiée |
+| Debugger interactif MIR | 🚧 | `docs/spec/_r1_eval_machine.md`, `_runtime_execution_audit.md` | machine pas-à-pas partielle, pas intégrée au moteur de debug du Workbench |
