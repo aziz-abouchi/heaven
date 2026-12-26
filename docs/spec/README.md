@@ -51,6 +51,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_integrate_bug.md` — ancien défaut de `Heaven.integrate`, résolu le 2026-11-26 (commit `b615f69`).
 - `_sexpr_escape_bug.md` — ancien défaut de `parseSExpr`, corrigé (commit `66b8b25`).
 
+## Intégrité philosophique et scientifique
+
+- [`_epistemic_integrity.md`](./_epistemic_integrity.md) — contrat épistémique transversal : Claims, assertions, preuves formelles, observations, incertitude, contradictions, révisions et frontière de confiance. Spécification proposée, non implémentation.
+
 ## Fondements du noyau et HoTT
 
 - [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — trajectoire proposée du noyau CIC vers une théorie des types dépendants cubique, univalence computationnelle, HITs et intégration QTT. Proposition non implémentée.
