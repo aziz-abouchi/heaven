@@ -346,7 +346,12 @@ pub const Rewriter = struct {
                 const new_func = try self.substitute(node.payload, subst);
                 var new_args = std.ArrayListUnmanaged(Id){};
                 defer new_args.deinit(self.allocator);
-                for (old_args) |arg| {
+                // span_a = [func, arg0, ...] ; Store.apply préfixe déjà func.
+                const args_only = if (old_args.len > 0 and old_args[0] == node.payload)
+                    old_args[1..]
+                else
+                    old_args;
+                for (args_only) |arg| {
                     try new_args.append(self.allocator, try self.substitute(arg, subst));
                 }
                 return self.store.apply(new_func, new_args.items);
