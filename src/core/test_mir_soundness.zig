@@ -725,3 +725,13 @@ test "MIR validator rejects phi inputs from non-predecessors" {
 
     try std.testing.expectError(error.PhiFromNonPredecessor, mir.mir_validate.validate(&mf));
 }
+
+
+test "MIR validator rejects unresolved fallthrough" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    try std.testing.expectError(error.UnresolvedFallthrough, mir.mir_validate.validate(&mf));
+}
