@@ -26,6 +26,10 @@ window.hab = (function () {
     'tree_tag (pair t _) = t',
     'tree_payload (pair _ p) = p',
     'is_leaf (pair t _) = (= t "leaf")',
+    'tree_is_nil nil = true',
+    'tree_is_nil (cons _ _) = false',
+    'tree_head (cons x _) = x',
+    'tree_tail (cons _ rest) = rest',
   ];
   const COUNTER_HVN = [
     'counter_init _ = 0',
@@ -154,14 +158,56 @@ window.hab = (function () {
     }
   }
 
-  const SAFE_TAGS = new Set(['button', 'div', 'span', 'p', 'section', 'article', 'ul', 'ol', 'li']);
+  const SAFE_TAGS = new Set([
+    'button', 'div', 'span', 'p', 'ul', 'ol', 'li', 'section', 'main',
+    'header', 'footer', 'nav', 'strong', 'em', 'small', 'pre', 'code',
+    'h1', 'h2', 'h3', 'label', 'article'
+  ]);
+  const MAX_TREE_DEPTH = 128;
+  const MAX_TREE_NODES = 10000;
 
-  function render(appName, state) {
+  function evalValue(source) {
+    const value = evalH(source).trim();
+    if (/^error\b/i.test(value)) throw new Error(`[hab] Heaven evaluation failed: ${value}`);
+    return value;
+  }
+
+  function isHabCustomElement(tag) {
+    return /^hab-[a-z0-9-]+$/.test(tag) &&
+      !!(window.habComponents && window.habComponents.get(tag));
+  }
+
+  function renderTree(treeExpr, onActivate, depth, budget) {
+    if (depth > MAX_TREE_DEPTH) throw new RangeError('[hab] tree depth limit exceeded');
+    budget.nodes += 1;
+    if (budget.nodes > MAX_TREE_NODES) throw new RangeError('[hab] tree node limit exceeded');
+
+    if (evalValue(`(is_leaf ${treeExpr})`) === 'true') {
+      return document.createTextNode(unquote(evalValue(`(tree_payload ${treeExpr})`)));
+    }
+
+    const tag = unquote(evalValue(`(tree_tag ${treeExpr})`));
+    if (!SAFE_TAGS.has(tag) && !isHabCustomElement(tag)) {
+      throw new TypeError(`[hab] unsupported or unsafe element tag: ${tag}`);
+    }
+
+    const element = document.createElement(tag);
+    let remaining = `(tree_payload ${treeExpr})`;
+    while (evalValue(`(tree_is_nil ${remaining})`) !== 'true') {
+      const childExpr = `(tree_head ${remaining})`;
+      element.appendChild(renderTree(childExpr, onActivate, depth + 1, budget));
+      remaining = `(tree_tail ${remaining})`;
+    }
+
+    if (tag === 'button' && typeof onActivate === 'function') {
+      element.addEventListener('click', onActivate);
+    }
+    return element;
+  }
+
+  function render(appName, state, onActivate) {
     ensurePrelude();
-    const tag_raw = evalH(`(tree_tag (${appName}_view ${state}))`);
-    const tag = unquote(tag_raw);
-    if (!SAFE_TAGS.has(tag)) throw new TypeError(`[hab] unsupported or unsafe element tag: ${tag}`);
-    return { tag: tag, text: String(state) };
+    return renderTree(`(${appName}_view ${state})`, onActivate, 0, { nodes: 0 });
   }
 
   async function mount(appName, rootSelector) {
@@ -177,20 +223,14 @@ window.hab = (function () {
     let state = toInt(state_raw);
 
     function draw() {
-      const t = render(appName, state);
-      root.innerHTML = '';
-      const el = document.createElement(t.tag === 'leaf' ? 'span' : t.tag);
-      el.textContent = t.text;
-      if (t.tag === 'button') {
-        el.addEventListener('click', () => {
-          state = toInt(evalH(`(apply_one (${appName} unit) ${state} "inc")`));
-          draw();
-        });
-      }
-      root.appendChild(el);
+      const tree = render(appName, state, () => {
+        state = toInt(evalH(`(apply_one (${appName} unit) ${state} "inc")`));
+        draw();
+      });
+      root.replaceChildren(tree);
     }
     draw();
-    console.log('[hab] mounted', appName, 'at', rootSelector);
+    console.log('[hab] mounted', appName, 'at', rootSelector, '(recursive DOM renderer)');
   }
 
   return { mount, evalH, defineH };
