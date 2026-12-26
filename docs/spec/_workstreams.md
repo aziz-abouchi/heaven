@@ -55,8 +55,8 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #113 — Heaven OTP, HKT et HIT | fusionnée (`15f58b2`) ; CI verte sur le HEAD exact `1dbf825` | intégrer les comportements dans River/Hab et mécaniser HKT/HIT |
 | #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact `8c4c929` | corriger application, conversion et règles cubiques avant extension du noyau |
 | #115 — Target-Native First JVM/BEAM | fermée, remplacée par PR #118 | suivre la PR #118 |
-| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `ff887bd` ; dernière modification après le run actif, checks à confirmer sur ce HEAD | vérifier les 16 cas De Bruijn, les liens du livre et la cohérence cubique |
-| #118 — Target-Native First JVM/BEAM | ouverte ; HEAD `28a73ec` ; dernière modification après le run actif, checks à confirmer sur ce HEAD | valider la CI puis prototyper les profils et vertical slices JVM/BEAM |
+| #117 — formalisation Heaven / interop Pony | ouverte ; nouvelle illustration v1/v2 et modèle De Bruijn ajoutés ; CI à confirmer sur le HEAD courant | vérifier les 16 cas De Bruijn, les liens du livre et la cohérence cubique |
+| #118 — Target-Native First JVM/BEAM | ouverte ; resynchronisée sur le main courant ; CI à confirmer sur le HEAD courant | valider la CI puis prototyper les profils et vertical slices JVM/BEAM |
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
