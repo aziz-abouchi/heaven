@@ -181,7 +181,7 @@ confondre :
 | Déclaré | registry_builtin | Le nom et le schéma existent dans le registre. |
 | Exposé | lifecycle_for + sérialisation | stable et experimental apparaissent dans tools/list ; disabled est filtré. |
 | Appelable | dispatchable_for | Admission explicite du registre, vérifiée avant tout dispatch Zig. |
-| Validé | validated_for | Un discriminateur MCP bloquant existe ; ce booléen ne prouve pas l'exactitude générale. |
+| Validé | validated_for | Un smoke test bloquant dédié exerce le schéma et le dispatch ; ce booléen ne prouve pas l'exactitude sémantique générale. |
 
 Le champ namespacé _meta["io.heaven/tool-lifecycle"] transporte
 lifecycle, dispatchable et validated. Les états experimental
@@ -193,15 +193,21 @@ Le serveur renvoie isError: true pour les outils inconnus/désactivés,
 les arguments requis manquants et les erreurs d'exécution reconnues.
 Un appel refusé ne doit pas arrêter la boucle JSON-RPC.
 
-**Portée de cette étape :** le cycle de vie et le refus sont couverts par
-des tests du registre et un test MCP de bout en bout. Cela ne valide pas
-encore chaque schéma JSON contre chaque parseur d'arguments, ni chaque
-outil annoncé sur tous ses chemins de succès et d'échec. validated
-reste donc volontairement conservateur. L'acceptance criteria complète
-de l'issue #7 demeure ouverte.
+**Portée de cette étape :** les 14 outils exposés sont exercés par le
+scénario MCP de cycle de vie pour leur schéma d'entrée et leur chemin de
+dispatch. Ce smoke test ne constitue pas un discriminateur de correction
+spécifique par outil. L'issue #7 demeure ouverte pour l'audit des résultats
+sémantiques, sous-schémas JSON imbriqués et chemins de succès/échec.
 
 
-### Matrice de cycle de vie portée par le registre
+### Caveat de sécurité FS (issue #100) `fs_read` peut réussir son
+contrat MCP d'interface, mais le magic `@fs_read` ignore actuellement le
+handle passé en premier argument et ne vérifie pas le scope de ressource.
+Le statut `validated` ne doit donc jamais être lu comme une validation
+d'autorisation ou de sandbox. L'outil reste réservé à un serveur local/de
+confiance jusqu'à correction de la primitive et politique de grants hôte.
+
+## Matrice de cycle de vie portée par le registre
 
 | État | Outils |
 |---|---|
@@ -209,8 +215,25 @@ de l'issue #7 demeure ouverte.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-À ce stade, seul heaven_prove porte validated=true, car le workflow
-bloquant exécute tests/proofs/mcp_soundness.sh. Les autres outils restent
-validated=false jusqu'à l'ajout d'un discriminateur MCP bloquant adapté.
-Ce statut ne signifie pas que les outils sont incorrects : il signifie
-que la couverture de validation requise n'est pas encore présente.
+Trois outils exposés portent validated=true : echo, mlcpd_equiv et
+heaven_prove disposent d'un smoke test MCP bloquant dédié pour leur schéma
+et leur dispatch. Le scénario de cycle de vie exerce séparément les schémas
+et chemins de dispatch des 14 outils. Les autres outils et les deux outils
+disabled restent false faute de smoke test dédié. heaven_prove bénéficie
+en plus de tests/proofs/mcp_soundness.sh. validated ne signifie pas
+correction sémantique ni preuve formelle générale.
+
+## Mise à jour 2026-12-25 — validation d'entrée depuis le registre
+
+Le serveur ne maintient plus de table `McpTool/mcp_tools` parallèle.
+Avant le dispatch, il lit `kind_for(name)` dans le registre pour choisir
+la famille Heaven ou Zig, puis récupère `inputSchema` et valide l'objet
+d'arguments, les champs `required` et les types primitifs déclarés.
+La validation échoue de manière fermée si le schéma est absent ou mal formé.
+
+Le test de cycle de vie exerce les 14 outils exposés : il compare les
+champs requis du schéma aux contrats des handlers, exécute un appel
+valide par outil, vérifie les champs absents et les types incorrects,
+puis vérifie plusieurs erreurs d'exécution sans interrompre JSON-RPC.
+Cette étape ne valide pas les résultats sémantiques des outils
+expérimentaux et ne suffit pas à fermer l'issue #7.
