@@ -96,9 +96,10 @@ décrit plus haut.
   contrôle aussi la destination IP:port. `@egraph_snapshot` vérifie le
   handle puis échoue fermé avec `NotSupported` tant que le vrai snapshot
   n'est pas raccordé.
-- Le binding des capabilities aux handles TCP pour accept/read/write/close
-  et l'héritage des droits à travers TLS restent incomplets. UDP receive
-  ne limite pas encore la source distante.
+- Les opérations TCP accept/read/write/close vérifient désormais leur kind
+  avant chaque appel système, mais le fd n'est pas encore lié à la capability
+  qui a autorisé sa création. L'héritage des droits à travers TLS reste à traiter.
+  UDP receive ne limite pas encore complètement la source distante.
 - `@egraph_snapshot` vérifie le handle, mais retourne `NotSupported`
   tant qu'aucun snapshot réel n'est raccordé au moteur.
 
