@@ -1,5 +1,12 @@
 # Changelog du langage
 
+## 2026-12-26 — Bêta-réduction des lambdas de premier ordre
+
+- Le corps d'une lambda de premier ordre est snapshoté avant l'évaluation de son argument, qui peut reconstruire une application et réallouer le pool du Store.
+- Ajout d'une régression qui déclenche une seconde application, force la croissance du pool et vérifie le résultat substitué.
+- Cette couverture complète le test des lambdas liées à l'environnement ; l'audit S0 #38 reste ouvert.
+
+
 ## 2026-12-26 — Pont mailbox / scheduler par acteur
 
 - Scheduler.wakeActor(actor_id) réveille une tâche bloquée unique après admission d'un message ; les associations absentes, non bloquées ou ambiguës sont rejetées sans mutation.
