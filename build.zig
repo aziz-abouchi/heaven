@@ -294,7 +294,6 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-
     const abi_mod = b.addModule("abi", .{
         .root_source_file = b.path("src/platform/abi/abi.zig"),
         .target = target,
@@ -977,6 +976,12 @@ pub fn build(b: *std.Build) void {
 
     const artifact_mod = b.addModule("artifact", .{
         .root_source_file = b.path("src/core/artifact.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const package_mod = b.addModule("package", .{
+        .root_source_file = b.path("src/core/package.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -2117,6 +2122,8 @@ pub fn build(b: *std.Build) void {
         },
     }) });
     const test_step = b.step("test", "Run all tests");
+    const test_package = b.addTest(.{ .root_module = package_mod });
+    test_step.dependOn(&b.addRunArtifact(test_package).step);
     // Swarm runtime ownership tests need the real network/protocol dependency
     // graph. Keep this native-only: the UDP transport is not a WASM target.
     if (target.query.cpu_arch != .wasm32) {
