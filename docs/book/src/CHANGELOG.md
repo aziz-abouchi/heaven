@@ -1,5 +1,11 @@
 # Changelog du langage
 
+## 2026-12-26 — Réveil contrôlé des tâches d'acteurs
+
+- `Scheduler.wakeActor(actor_id)` réveille la tâche bloquée associée à un acteur après admission réussie d'un message, sur appel explicite du coordinateur runtime.
+- Les associations absentes, non bloquées ou ambiguës sont rejetées sans mutation ; une seule tâche par acteur est autorisée par cette primitive pour préserver l'exécution séquentielle de l'acteur.
+- Cette étape ne câble pas encore automatiquement `Actor.send` / `Engine.Process` au scheduler et ne constitue pas un runtime d'acteurs préemptif complet.
+
 ## 2026-12-26 — Etat d'exécution MIR persistant
 
 - `Commands` alloue paresseusement un `RuntimeState` de 16 Mio au premier `run-mir` ; deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui le partagent (sans opération sur WASM mono-thread) (verrou sans opération sur WASM mono-thread).
