@@ -1,18 +1,10 @@
 //! Backend-neutral ABI descriptor -> WIT and C declarations.
-//! This is a deliberately small, lossless scalar/byte-slice ABI subset.
+//! This is a deliberately small, lossless scalar ABI subset.
 //! It does not claim to emit a WebAssembly Component binary.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
-
-const Manifest = struct {
-    package: []const u8,
-    world: []const u8,
-    interface: []const u8,
-    direction: []const u8,
-    functions: []const Value,
-};
 
 fn fieldString(value: Value, key: []const u8) ![]const u8 {
     if (value != .object) return error.ExpectedObject;
@@ -165,9 +157,9 @@ pub fn emitWit(allocator: Allocator, source: []const u8) ![]u8 {
 
 fn cIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
     const result = try allocator.dupe(u8, name);
-    for (result) |*ch| if (ch.* == '-') {
-        ch.* = '_';
-    };
+    for (result) |*ch| {
+        if (ch.* == '-') ch.* = '_';
+    }
     return result;
 }
 
@@ -179,6 +171,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
 
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(allocator);
+    try appendFmt(allocator, &out, "/* Generated from WIT package {s}, world {s}, interface {s}; direction: {s}. */\\n", .{ manifest.package, manifest.world, manifest.interface, manifest.direction });
     try append(allocator, &out,
         "#ifndef HEAVEN_INTEROP_GENERATED_H\n#define HEAVEN_INTEROP_GENERATED_H\n\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n",
     );
@@ -193,7 +186,12 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
         if (function.object.get("result")) |result| {
             if (result == .string) result_type = try cType(result.string);
         }
-        try appendFmt(allocator, &out, "{s} heaven_{s}(", .{ result_type, c_name });
+        const package_name = manifest.package[std.mem.indexOfScalar(u8, manifest.package, ':').? + 1 ..];
+        const c_package = try cIdentifier(allocator, package_name);
+        const c_interface = try cIdentifier(allocator, manifest.interface);
+        defer allocator.free(c_package);
+        defer allocator.free(c_interface);
+        try appendFmt(allocator, &out, "{s} heaven_{s}_{s}_{s}(", .{ result_type, c_package, c_interface, c_name });
         if (params.len == 0) {
             try append(allocator, &out, "void");
         } else {
@@ -232,8 +230,8 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t heaven_add(int64_t lhs, int64_t rhs);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t heaven_negate(int32_t value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t heaven_calculator_api_negate(int32_t value);") != null);
 }
 
 test "unsupported ABI types are rejected, never approximated" {
