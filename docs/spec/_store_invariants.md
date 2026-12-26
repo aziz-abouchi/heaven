@@ -199,3 +199,12 @@ application de cette même fonction. Il réduit la capacité du pool, vérifie
 qu'une croissance a bien lieu et contrôle le résultat calculé. Cette
 régression complète le test des lambdas liées à l'environnement ; elle ne
 clôt pas l'audit S0 #38.
+
+
+### Mathématiques symboliques : intégration et simplification
+
+`Math.integrateExpr` et `Math.simplifyMath` ne conservent plus les slices
+issues de `Store.pool` pendant la récursion. Les IDs frères sont copiés
+avant de descendre dans les sous-expressions, car chaque branche peut
+ajouter des spans et déplacer le pool. Deux tests réduisent explicitement
+la capacité du pool et vérifient sa croissance pendant ces transformations.
