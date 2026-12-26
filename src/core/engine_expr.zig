@@ -1311,14 +1311,18 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                 // Beta-réduction directe : (\x -> body) arg → body[x := arg]
                 if (evaled_node.tag == .lambda) {
                     if (all_args.len < 2) return error.ArityMismatch;
-                    const arg_val = try evaluate(store, env, engine, all_args[1], depth + 1);
-                    const lam_span = store.spanSliceConst(evaled_node.span_a);
-                    if (lam_span.len != 1) return error.NotALambda;
+                    const lam_body = try store.snapshotArgs(
+                        engine.allocator,
+                        store.spanSliceConst(evaled_node.span_a),
+                    );
+                    defer engine.allocator.free(lam_body);
+                    if (lam_body.len != 1) return error.NotALambda;
                     const param_sym = evaled_node.payload;
+                    const arg_val = try evaluate(store, env, engine, all_args[1], depth + 1);
                     // Substitution AST (capture env, évite les closures).
                     // Necessaire pour les lambdas imbriquees :
                     // f = λx. λy. (+ x y) ; f 3 doit produire λy. (+ 3 y).
-                    const substituted = try store.substSym(lam_span[0], param_sym, arg_val);
+                    const substituted = try store.substSym(lam_body[0], param_sym, arg_val);
 
                     if (all_args.len == 2) {
                         return evaluate(store, env, engine, substituted, depth + 1);
@@ -1399,8 +1403,10 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
 return try evalMagic(store, env, engine, op_name, args, depth);
         },
         .bind => {
-            if (node.span_a.len < 1) return error.ArityMismatch;
-            const val = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len < 1) return error.ArityMismatch;
+            const val = try evaluate(store, env, engine, children[0], depth + 1);
             const previous = env.get(node.payload);
             try env.put(node.payload, val);
             defer {
@@ -1411,14 +1417,16 @@ return try evalMagic(store, env, engine, op_name, args, depth);
                     env.delete(node.payload);
                 }
             }
-            return if (node.span_a.len >= 2)
-                try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1)
+            return if (children.len >= 2)
+                try evaluate(store, env, engine, children[1], depth + 1)
             else
                 val;
         },
         .letrec => {
-            // letrec : la variable est visible dans sa propre valeur (pour récursion)
-            if (node.span_a.len < 1) return error.ArityMismatch;
+            // Snapshot before store.sym/evaluate: either can reallocate the pool.
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len < 1) return error.ArityMismatch;
 
             const previous = env.get(node.payload);
             const placeholder = try store.sym("__letrec_placeholder__");
@@ -1433,14 +1441,14 @@ return try evalMagic(store, env, engine, op_name, args, depth);
             }
 
             // Évaluer la valeur avec le placeholder déjà présent.
-            const val = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
+            const val = try evaluate(store, env, engine, children[0], depth + 1);
 
             // Remplacer le placeholder sans supprimer la clé de l'environnement.
             const slot = env.bindings.getPtr(node.payload) orelse unreachable;
             slot.* = val;
 
-            return if (node.span_a.len >= 2)
-                try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1)
+            return if (children.len >= 2)
+                try evaluate(store, env, engine, children[1], depth + 1)
             else
                 val;
         },
@@ -1454,9 +1462,11 @@ return try evalMagic(store, env, engine, op_name, args, depth);
             return try closeFree(store, env, engine, id, &bound);
         },
         .relation => {
-            if (node.span_a.len != 2) return error.ArityMismatch;
-            const left = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
-            const right = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1);
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len != 2) return error.ArityMismatch;
+            const left = try evaluate(store, env, engine, children[0], depth + 1);
+            const right = try evaluate(store, env, engine, children[1], depth + 1);
             const eq = pattern_mod.exprStructuralEq(store, left, right);
             return try store.addNode(.{
                 .tag = .lit,
@@ -2710,12 +2720,17 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             if (env.get(op_sym)) |bound| {
                 const bound_node = store.get(bound);
                 if (bound_node.tag == .lambda) {
-                    const lam_span = bound_node.span_a.slice(store.pool.items);
-                    if (lam_span.len == 1) {
+                    // Evaluating the argument can reallocate store.pool.
+                    const lam_body = try store.snapshotArgs(
+                        engine.allocator,
+                        bound_node.span_a.slice(store.pool.items),
+                    );
+                    defer engine.allocator.free(lam_body);
+                    if (lam_body.len == 1) {
                         const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
                         try env.put(bound_node.payload, arg_val);
                         // (defer delete retiré : thunk)
-                        return evaluate(store, env, engine, lam_span[0], depth + 1);
+                        return evaluate(store, env, engine, lam_body[0], depth + 1);
                     }
                 }
                 // NOUVEAU : symbole lié à un autre symbole de fonction
@@ -2733,7 +2748,12 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     // ═══ MACROS ═══
     if (store.interner.lookup(op)) |op_sym| {
         if (engine.macros.get(op_sym)) |m| {
-            const params = m.params_span.slice(store.pool.items);
+            // Macro expansion may append to Store.pool; own params before descending.
+            const params = try store.snapshotArgs(
+                engine.allocator,
+                m.params_span.slice(store.pool.items),
+            );
+            defer engine.allocator.free(params);
             if (args_snap.len != params.len) {
                 platform.debug.print("--> ArityMismatch: attendu {d}, reçu {d}\n", .{ params.len, args_snap.len });
                 return error.ArityMismatch;
@@ -3825,12 +3845,17 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.dbg("[engine-lambda] op='{s}' found!\n", .{op});
             const bound_node = store.get(bound);
             if (bound_node.tag == .lambda and args_snap.len == 1) {
-                const lam_span = bound_node.span_a.slice(store.pool.items);
-                if (lam_span.len == 1) {
+                // Argument evaluation can reallocate store.pool.
+                const lam_body = try store.snapshotArgs(
+                    engine.allocator,
+                    bound_node.span_a.slice(store.pool.items),
+                );
+                defer engine.allocator.free(lam_body);
+                if (lam_body.len == 1) {
                     const arg_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
                     try env.put(bound_node.payload, arg_val);
                     // (defer delete retiré : thunk)
-                    return evaluate(store, env, engine, lam_span[0], depth + 1);
+                    return evaluate(store, env, engine, lam_body[0], depth + 1);
                 }
             }
         }
@@ -5220,7 +5245,9 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
             const fnode = store.get(node.payload);
             var head: []const u8 = "";
             if (fnode.tag == .sym) head = store.interner.resolve(fnode.payload);
-            const children = store.spanSliceConst(node.span_a);
+            // Recursive expansion can append to Store.pool and invalidate borrowed spans.
+            const children = try store.snapshotArgs(allocator, store.spanSliceConst(node.span_a));
+            defer allocator.free(children);
             if (std.mem.eql(u8, head, "quote") and children.len == 2)
                 return expandMacro(store, allocator, children[1], params, args);
             if (std.mem.eql(u8, head, "unquote") and children.len == 2)
@@ -5228,8 +5255,8 @@ pub fn expandMacro(store: *expr.Store, allocator: Allocator, body: expr.Id, para
             if (children.len < 2) return body;
             var new_args: std.ArrayListUnmanaged(expr.Id) = .{};
             defer new_args.deinit(allocator);
-            for (children[1..]) |c| {
-                try new_args.append(allocator, try expandMacro(store, allocator, c, params, args));
+            for (children[1..]) |child| {
+                try new_args.append(allocator, try expandMacro(store, allocator, child, params, args));
             }
             return store.apply(node.payload, new_args.items);
         },
@@ -5944,4 +5971,47 @@ test "R1 binding without a body returns its value without an environment" {
 
     try std.testing.expectEqual(R1StepState.completed, state);
     try std.testing.expectEqual(value, machine.value().?);
+}
+
+
+test "direct beta reduction snapshots lambda body across argument pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const param_sym = try store.interner.intern("x");
+    const param = try store.sym("x");
+    const body_span = try store.pushSpan(&.{param});
+    const lambda = try store.addNode(.{
+        .tag = .lambda,
+        .payload = param_sym,
+        .aux = 0,
+        .span_a = body_span,
+        .span_b = expr.Span.EMPTY,
+    });
+
+    const tuple_fn = try store.sym("tuple");
+    var tuple_expr = try store.int(0);
+    var index: usize = 0;
+    while (index < 16) : (index += 1) {
+        const sibling = try store.int(@intCast(index + 1));
+        tuple_expr = try store.apply(tuple_fn, &.{ tuple_expr, sibling });
+    }
+    const seq_fn = try store.sym("seq");
+    const final_value = try store.int(99);
+    const arg_expr = try store.apply(seq_fn, &.{ tuple_expr, final_value });
+    const call = try store.apply(lambda, &.{arg_expr});
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const old_capacity = store.pool.capacity;
+    const result = try engine.eval(call);
+
+    try std.testing.expect(store.pool.capacity > old_capacity);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(expr.Tag.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 99), store.lits.items[result_node.aux].int);
 }
