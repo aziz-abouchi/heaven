@@ -1,6 +1,7 @@
 //! Frontend Heaven - intégration du moteur de simplification EGraph
 pub const MAX_PATTERN_DEPTH = 8;
 const std = @import("std");
+const builtin = @import("builtin");
 const _is_freestanding: bool = @import("builtin").target.os.tag == .freestanding;
 
 /// Log toujours actif sur natif, no-op sur freestanding. Le `comptime`
@@ -283,7 +284,13 @@ pub const Heaven = struct {
         const self = try allocator.create(Heaven);
         errdefer allocator.destroy(self);
         const store = try allocator.create(Store);
-        store.* = Store.init(allocator);
+        errdefer allocator.destroy(store);
+        const is_wasm = builtin.cpu.arch == .wasm32;
+        const initial_nodes: usize = if (is_wasm) 16_384 else 200_000;
+        const initial_pool: usize = if (is_wasm) 4_096 else 50_000;
+        const initial_lits: usize = if (is_wasm) 8_192 else 100_000;
+        store.* = try Store.initWithCapacity(allocator, initial_nodes, initial_pool, initial_lits);
+        errdefer store.deinit();
         const env = try engine_expr.Env.create(allocator);
         const type_env = types.TypeEnv.init(allocator);
 
@@ -3826,7 +3833,8 @@ const id = try self.qualifyCtorPattern(parsed);
 
         // ─── Cas .bind Core : (bind name [val, body]) ───
         if (node.tag == .bind) {
-            const args = self.store.spanSliceConst(node.span_a);
+            const args = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+            defer self.allocator.free(args);
             if (args.len == 0) return id;
             const val = self.evaluateExpr(args[0]) catch args[0];
             try self.env.put(node.payload, val);
@@ -3841,7 +3849,8 @@ const id = try self.qualifyCtorPattern(parsed);
             return self.evaluateExpr(id) catch id; // Fix 1 : syms nus évalués
         }
 
-        const all = self.store.spanSliceConst(node.span_a);
+        const all = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+        defer self.allocator.free(all);
         if (all.len < 1) return id;
         const args = all[1..];
 
@@ -3852,7 +3861,8 @@ const id = try self.qualifyCtorPattern(parsed);
         // Fix 4 (2026-10-29) : fnode = apply(X, []) venant de (X) parenthésé.
         // Réduire à X puis réappliquer. Sinon ((fst) arg) bloque.
         if (fnode.tag == .apply and args.len >= 1) {
-            const inner = self.store.spanSliceConst(fnode.span_a);
+            const inner = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(fnode.span_a));
+            defer self.allocator.free(inner);
             if (inner.len == 1) {
                 // inner = [func_id] — 0 vrais args
                 const reapply = try self.store.apply(fnode.payload, args);
@@ -3862,7 +3872,8 @@ const id = try self.qualifyCtorPattern(parsed);
 
         // Fix 2a : FUNC = LAMBDA NODE (lambdaNative : payload=param, span_a=[body])
         if (fnode.tag == .lambda and args.len == 1) {
-            const lam_span = self.store.spanSliceConst(fnode.span_a);
+            const lam_span = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(fnode.span_a));
+            defer self.allocator.free(lam_span);
             if (lam_span.len == 1) {
                 const param_sym = fnode.payload;
                 const arg_val = self.evaluateExpr(args[0]) catch args[0];
@@ -3878,7 +3889,8 @@ const id = try self.qualifyCtorPattern(parsed);
             if (inner_func.tag == .sym) {
                 const inner_head = self.store.interner.resolve(inner_func.payload);
                 if (std.mem.eql(u8, inner_head, "lambda")) {
-                    const lam_args = self.store.spanSliceConst(fnode.span_a);
+                    const lam_args = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(fnode.span_a));
+                    defer self.allocator.free(lam_args);
                     if (lam_args.len == 3) {
                         const param_node = self.store.get(lam_args[1]);
                         if (param_node.tag == .sym) {
@@ -3913,7 +3925,8 @@ const id = try self.qualifyCtorPattern(parsed);
 
                 // Cas .lambda : appliquer directement (payload=param, span_a=[body])
                 if (bound_node.tag == .lambda and args.len == 1) {
-                    const lam_span = self.store.spanSliceConst(bound_node.span_a);
+                    const lam_span = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(bound_node.span_a));
+                    defer self.allocator.free(lam_span);
                     if (lam_span.len == 1) {
                         const param_sym = bound_node.payload;
                         const arg_val = self.evaluateExpr(args[0]) catch args[0];
@@ -3929,7 +3942,8 @@ const id = try self.qualifyCtorPattern(parsed);
                     if (inner_func.tag == .sym) {
                         const inner_head = self.store.interner.resolve(inner_func.payload);
                         if (std.mem.eql(u8, inner_head, "lambda")) {
-                            const lam_args = self.store.spanSliceConst(bound_node.span_a);
+                            const lam_args = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(bound_node.span_a));
+                            defer self.allocator.free(lam_args);
                             if (lam_args.len == 3) {
                                 const param_node = self.store.get(lam_args[1]);
                                 if (param_node.tag == .sym) {
@@ -4006,7 +4020,8 @@ const id = try self.qualifyCtorPattern(parsed);
             if (func_node.tag == .apply) {
                 const inner = self.store.get(func_node.payload);
                 if (inner.tag == .sym and std.mem.eql(u8, self.store.interner.resolve(inner.payload), "lambda")) {
-                    const lam_args = self.store.spanSliceConst(func_node.span_a);
+                    const lam_args = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(func_node.span_a));
+                    defer self.allocator.free(lam_args);
                     if (lam_args.len == 3) { // [lambda, param, body]
                         const param_node = self.store.get(lam_args[1]);
                         if (param_node.tag == .sym) {
@@ -4027,7 +4042,8 @@ const id = try self.qualifyCtorPattern(parsed);
             if (self.env.get(fnode.payload)) |bound| {
                 const bound_node = self.store.get(bound);
                 if (bound_node.tag == .lambda and args.len == 1) {
-                    const lam_span = self.store.spanSliceConst(bound_node.span_a);
+                    const lam_span = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(bound_node.span_a));
+                        defer self.allocator.free(lam_span);
                     if (lam_span.len == 1) {
                         const param_sym = bound_node.payload;
                         const arg_val = self.evaluateExpr(args[0]) catch args[0];
@@ -6623,4 +6639,36 @@ test "evaluateExpr — conserve le fuel entre deux évaluations" {
         error.RecursionLimitExceeded,
         heaven.evaluateExpr(id),
     );
+}
+
+
+test "interpForAssert snapshots bind children across forced pool growth" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const store = heaven.store;
+    const param_id = try store.sym("y");
+    const plus = try store.sym("+");
+    const body = try store.apply(plus, &.{ param_id, param_id });
+    const lambda = try store.lambda(&.{"y"}, body);
+    const one = try store.int(1);
+    const value = try store.apply(lambda, &.{one});
+
+    const binding_id = try store.sym("x");
+    const binding_sym = store.get(binding_id).payload;
+    const bind = try store.bindSymWithBody(binding_sym, value, binding_id);
+
+    // Make the next Store span append relocate pool.items. Evaluating the
+    // lambda value substitutes into its application body before the bind
+    // interpreter reads the second child.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    var iteration: usize = 0;
+    while (iteration < 10_000) : (iteration += 1) {
+        const result = try heaven.interpForAssert(bind);
+        try std.testing.expectEqual(expr.Tag.lit, store.get(result).tag);
+    }
+
+    try std.testing.expect(store.pool.capacity > capacity_before);
 }
