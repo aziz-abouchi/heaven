@@ -490,7 +490,7 @@ fn runProlog(raw_context: *anyopaque, request: Request, collector: *Collector) a
         defer rendered.deinit(context.allocator);
         var visible: usize = 0;
         var i: usize = 0;
-        while (i < solution.count) : (i += 1) {
+        while (i < @as(usize, solution.count)) : (i += 1) {
             const binding = solution.bindings[i];
             if (binding.name.len == 0 or binding.name[0] < 'A' or binding.name[0] > 'Z') continue;
             if (std.mem.indexOfScalar(u8, binding.name, '_') != null) continue;
