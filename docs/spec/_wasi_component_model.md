@@ -16,7 +16,7 @@ Le support doit être progressif et explicite :
 |---|---|---|
 | WASI Preview 1 / module | Compatibilité avec l'exécutable historique `wasm32-wasi` | Implémentation existante, couverture limitée |
 | WASI 0.2 / Component Model | Compatibilité intermédiaire et écosystème existant | À intégrer |
-| WASI 0.3.3 / Component Model | Profil de référence : async natif, streams, futures et fonctionnalités adoptées jusqu'à 0.3.3 | Cible normative de l'intégration |
+| WASI 0.3.3 / Component Model | Profil de compatibilité du backend WebAssembly : async natif, streams, futures et fonctionnalités adoptées jusqu'à 0.3.3 | Backend optionnel à intégrer |
 | WASI ultérieur | Évolution suivie par version stable | Ne devient la cible par défaut qu'après audit de compatibilité |
 
 La version de spécification, la version du Canonical ABI, les fonctionnalités adoptées du Component Model, les bindings WIT et la version du runtime hôte doivent être enregistrées séparément dans les artefacts de build. La sélection du backend doit rester explicite, reproductible et remplaçable. Voir [`_backend_interoperability.md`](./_backend_interoperability.md).
