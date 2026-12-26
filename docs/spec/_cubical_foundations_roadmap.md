@@ -328,3 +328,20 @@ et ses dépendances minimales décident du jugement final.
 Aucune de ces décisions ne doit être prise par simple analogie avec Agda :
 il faut comparer les variantes, leur métathéorie, leurs coûts d'implémentation
 et leur adéquation avec un noyau Zig petit et vérifiable.
+
+
+## Audit initial du code — 2026-12-26
+
+L'audit source du prototype AST et du noyau Peano est consigné dans
+[`_kernel_cubical_audit_2026-12-26.md`](./_kernel_cubical_audit_2026-12-26.md).
+Il confirme que le checker AST ne vérifie pas le domaine d'une application
+et ne substitue pas l'argument dans le codomaine ; sa conversion ne réalise
+pas une réduction β générale et son traitement de l'égalité des preuves
+n'est pas adapté à une identité HoTT. Le noyau Peano vérifie mieux les
+applications de son fragment, mais reste limité à des constructeurs fermés,
+avec `nat_ind` et `eq_rect_nat` comme déclarations axiomatiques typées,
+sans dimensions ni calcul cubique.
+
+Conséquence : ne pas faire évoluer les deux implémentations comme deux
+noyaux concurrents. La phase F0 doit d'abord fixer un inventaire exhaustif
+et un plan de convergence vers un unique noyau cubique canonique.
