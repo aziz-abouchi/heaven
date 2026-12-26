@@ -21,6 +21,7 @@ pub const ValidationError = error{
     PhiAfterInstruction,
     PhiFromNonPredecessor,
     DuplicatePhiPredecessor,
+    UnresolvedFallthrough,
 };
 
 fn checkReg(reg: Reg, register_count: usize) ValidationError!void {
@@ -160,7 +161,7 @@ pub fn validate(function: anytype) ValidationError!void {
                 }
             },
             .ret => |value| try checkReg(value, register_count),
-            .fallthrough => {},
+            .fallthrough => return error.UnresolvedFallthrough,
         }
     }
 }

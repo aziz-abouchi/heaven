@@ -810,7 +810,7 @@ fn emitTerm(w: anytype, blk: *const BasicBlock) !void {
         .jump => |t| try w.print("    jmp @b{d}\n", .{t}),
         .branch => |b| try w.print("    jnz %r{d}, @b{d}, @b{d}\n", .{ b.cond, b.then_block, b.else_block }),
         .ret => |rv| try w.print("    ret %r{d}\n", .{rv}),
-        .fallthrough => try w.writeAll("    ret 0\n"),
+        .fallthrough => return error.UnresolvedFallthrough,
     }
 }
 
