@@ -373,6 +373,7 @@ pub const RecCtx = struct {
 pub const CapKind = enum {
     net_sendto, net_recvfrom, net_socket_udp, net_socket_tcp,
     net_connect, net_listen, net_accept, net_read, net_write, net_close,
+    tls_connect, tls_read, tls_write, tls_close,
     fs_read, egraph_snapshot,
 };
 
@@ -389,6 +390,10 @@ fn parseCapKind(s: []const u8) ?CapKind {
         .{"net:read", CapKind.net_read},
         .{"net:write", CapKind.net_write},
         .{"net:close", CapKind.net_close},
+        .{"tls:connect", CapKind.tls_connect},
+        .{"tls:read", CapKind.tls_read},
+        .{"tls:write", CapKind.tls_write},
+        .{"tls:close", CapKind.tls_close},
         .{"fs:read", CapKind.fs_read},
         .{"egraph:snapshot", CapKind.egraph_snapshot},
     };
@@ -1912,28 +1917,31 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (std.mem.eql(u8, op, "@tls_connect")) {
-        if (args_snap.len != 2) return error.ArityMismatch;
+        if (args_snap.len != 3) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
 
-        const fd_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const host_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
-        const fd_n = store.get(fd_v);
+        const tcp_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const host_v = try evaluate(store, env, engine, args_snap[2], depth + 1);
+        const tcp_n = store.get(tcp_v);
         const host_n = store.get(host_v);
-        if (fd_n.tag != .lit or host_n.tag != .lit) return error.TypeError;
-
-        const fd_l = store.lits.items[fd_n.aux];
+        if (tcp_n.tag != .lit or host_n.tag != .lit) return error.TypeError;
+        const tcp_l = store.lits.items[tcp_n.aux];
         const host_l = store.lits.items[host_n.aux];
-        if (fd_l != .int or host_l != .str) return error.TypeError;
+        if (tcp_l != .int or host_l != .str) return error.TypeError;
+        if (tcp_l.int <= 0 or tcp_l.int > std.math.maxInt(u32)) return error.TypeError;
 
         const host_str = store.interner.resolve(host_l.str);
+        try checkCap(engine, @intCast(cap_l.int), .tls_connect, host_str);
         const host_z = try engine.allocator.dupeZ(u8, host_str);
         defer engine.allocator.free(host_z);
-
-        if (engine.next_tls_handle == 0 or
-            engine.next_tls_handle == std.math.maxInt(u32))
+        if (engine.next_tls_handle == 0 or engine.next_tls_handle == std.math.maxInt(u32))
             return error.OutOfMemory;
 
-        if (fd_l.int <= 0 or fd_l.int > std.math.maxInt(u32)) return error.TypeError;
-        const tcp_handle: u32 = @intCast(fd_l.int);
+        const tcp_handle: u32 = @intCast(tcp_l.int);
         const raw_fd = try engine.tcpSocketFd(tcp_handle, .connected);
         var conn = tls_mod.connect(raw_fd, host_z.ptr) catch return error.InvalidInput;
         errdefer tls_mod.close(&conn);
@@ -1944,94 +1952,93 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             .conn = conn,
             .tcp_handle = tcp_handle,
         });
-        if (engine.tcp_sockets.getPtr(tcp_handle)) |socket| {
-            socket.tls_attached = true;
-        } else {
+        const socket = engine.tcp_sockets.getPtr(tcp_handle) orelse {
             _ = engine.tls_connections.fetchRemove(handle);
             return error.InvalidInput;
-        }
+        };
+        socket.tls_attached = true;
         engine.next_tls_handle += 1;
         return result;
     }
 
     if (std.mem.eql(u8, op, "@tls_write")) {
-        if (args_snap.len != 2) return error.ArityMismatch;
+        if (args_snap.len != 3) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_l.int), .tls_write, "");
 
-        const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const d_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const h_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
+        const d_v = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const h_n = store.get(h_v);
         const d_n = store.get(d_v);
         if (h_n.tag != .lit or d_n.tag != .lit) return error.TypeError;
-
         const h_l = store.lits.items[h_n.aux];
         const d_l = store.lits.items[d_n.aux];
-        if (h_l != .int or d_l != .str) return error.TypeError;
-        if (h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
+        if (h_l != .int or d_l != .str or h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
             return error.TypeError;
 
         const handle: u32 = @intCast(h_l.int);
-        const conn = engine.tls_connections.getPtr(handle) orelse
-            return error.TypeError;
+        const conn = engine.tls_connections.getPtr(handle) orelse return error.TypeError;
         const data = store.interner.resolve(d_l.str);
         const n = tls_mod.write(&conn.conn, data) catch return error.InvalidInput;
         return try store.int(@intCast(n));
     }
 
     if (std.mem.eql(u8, op, "@tls_read")) {
-        if (args_snap.len != 1) return error.ArityMismatch;
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_l.int), .tls_read, "");
 
-        const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const h_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const h_n = store.get(h_v);
         if (h_n.tag != .lit) return error.TypeError;
         const h_l = store.lits.items[h_n.aux];
-        if (h_l != .int or h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
-            return error.TypeError;
+        if (h_l != .int or h_l.int <= 0 or h_l.int > std.math.maxInt(u32)) return error.TypeError;
 
         const handle: u32 = @intCast(h_l.int);
-        const conn = engine.tls_connections.getPtr(handle) orelse
-            return error.TypeError;
-
+        const conn = engine.tls_connections.getPtr(handle) orelse return error.TypeError;
         var resp = std.ArrayListUnmanaged(u8){};
         defer resp.deinit(engine.allocator);
         var chunk: [16384]u8 = undefined;
         var total: usize = 0;
-
         while (total < 16 * 1024 * 1024) {
             const n = tls_mod.read(&conn.conn, &chunk) catch return error.InvalidInput;
             if (n == 0) break;
-            const remaining = 16 * 1024 * 1024 - total;
-            const take = @min(n, remaining);
+            const take = @min(n, 16 * 1024 * 1024 - total);
             try resp.appendSlice(engine.allocator, chunk[0..take]);
             total += take;
         }
-
         const sym = try store.interner.intern(resp.items);
         return try store.lit(.{ .str = sym });
     }
 
     if (std.mem.eql(u8, op, "@tls_close")) {
-        if (args_snap.len != 1) return error.ArityMismatch;
+        if (args_snap.len != 2) return error.ArityMismatch;
+        const cap_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const cap_n = store.get(cap_v);
+        if (cap_n.tag != .lit) return error.TypeError;
+        const cap_l = store.lits.items[cap_n.aux];
+        if (cap_l != .int or cap_l.int <= 0 or cap_l.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_l.int), .tls_close, "");
 
-        const h_v = try evaluate(store, env, engine, args_snap[0], depth + 1);
+        const h_v = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const h_n = store.get(h_v);
         if (h_n.tag != .lit) return error.TypeError;
         const h_l = store.lits.items[h_n.aux];
-        if (h_l != .int or h_l.int <= 0 or h_l.int > std.math.maxInt(u32))
-            return error.TypeError;
-
+        if (h_l != .int or h_l.int <= 0 or h_l.int > std.math.maxInt(u32)) return error.TypeError;
         const handle: u32 = @intCast(h_l.int);
-        const removed = engine.tls_connections.fetchRemove(handle) orelse
-            return error.TypeError;
-
+        const removed = engine.tls_connections.fetchRemove(handle) orelse return error.TypeError;
         var record = removed.value;
         tls_mod.close(&record.conn);
-        if (engine.tcp_sockets.getPtr(record.tcp_handle)) |socket| {
-            socket.tls_attached = false;
-        } else {
-            return error.InvalidInput;
-        }
-        // TLS ne consomme pas la capability net:close : le handle TCP
-        // redevient fermable via @net_close, avec son propre contrôle.
+        const socket = engine.tcp_sockets.getPtr(record.tcp_handle) orelse return error.InvalidInput;
+        socket.tls_attached = false;
         return try store.int(0);
     }
 
@@ -6397,4 +6404,52 @@ test "first-class lambda snapshots body across argument evaluation growth" {
         else => return error.TestUnexpectedResult,
     }
     try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+
+test "TLS operation capabilities gate connect read write and close on opaque TCP handles" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const kinds = [_]CapKind{ .tls_connect, .tls_read, .tls_write, .tls_close };
+    for (kinds, 0..) |kind, index| {
+        try engine.capabilities.put(allocator, @intCast(index + 1), .{
+            .kind = kind,
+            .resource = try allocator.dupe(u8, if (kind == .tls_connect) "example.org" else ""),
+        });
+    }
+    try checkCap(&engine, 1, .tls_connect, "example.org");
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .tls_connect, "other.example"));
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 2, .tls_connect, "example.org"));
+
+    const wrong_connect = try store.int(2);
+    const wrong_read = try store.int(3);
+    const wrong_write = try store.int(4);
+    const wrong_close = try store.int(1);
+    const tcp_handle = try store.int(12345);
+    const tls_handle = try store.int(12345);
+    const host_sym = try store.interner.intern("example.org");
+    const host = try store.lit(.{ .str = host_sym });
+    const payload_sym = try store.interner.intern("payload");
+    const payload = try store.lit(.{ .str = payload_sym });
+
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_connect"), &.{ wrong_connect, tcp_handle, host })));
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_read"), &.{ wrong_read, tls_handle })));
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_write"), &.{ wrong_write, tls_handle, payload })));
+    try std.testing.expectError(error.CapabilityDenied, engine.eval(try store.apply(try store.sym("@tls_close"), &.{ wrong_close, tls_handle })));
+
+    try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
+}
+
+test "TLS capability names are parsed independently" {
+    try std.testing.expectEqual(CapKind.tls_connect, parseCapKind("tls:connect").?);
+    try std.testing.expectEqual(CapKind.tls_read, parseCapKind("tls:read").?);
+    try std.testing.expectEqual(CapKind.tls_write, parseCapKind("tls:write").?);
+    try std.testing.expectEqual(CapKind.tls_close, parseCapKind("tls:close").?);
+    try std.testing.expect(parseCapKind("tls:any") == null);
 }
