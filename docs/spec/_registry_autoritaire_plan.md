@@ -94,8 +94,10 @@ Test d'équivalence `invoke_MCP ≡ invoke_UTCP ≡ invoke_Heaven`.
 
 1. **Registre Heaven = source de vérité**. Pas de duplication
    côté Zig.
-2. **`kind` (0=heaven, 1=native)** distingue les implémentations.
-   Le dispatch utilise `kind` implicitement via les noms.
+2. **`kind` (0=heaven, 1=native)** distingue les familles d'implémentation.
+   Le transport lit `TR.kind_for(name)` dans le registre pour choisir
+   `TT.run_tool` ou la table fermée des handlers Zig ; les noms restent
+   utilisés uniquement pour sélectionner le handler concret.
 3. **Cache de la sérialisation** dans `McpServer` (mémoire).
 4. **Fallback sur échec d'import** : `tools/list` retourne
    `{"tools":[]}` + warning, pas de crash.
@@ -106,7 +108,7 @@ Test d'équivalence `invoke_MCP ≡ invoke_UTCP ≡ invoke_Heaven`.
 - 2 tools restent désactivés (`egraph_query`, `heaven_expand`).
 - 5 tools sont marqués experimental (`heaven_integrate`, `heaven_solve`,
   `heaven_prove`, `mlcpd_parse`, `mlcpd_equiv`).
-- `validated` reste indépendant de lifecycle ; seul `heaven_prove` a actuellement un discriminateur MCP bloquant.
+- `validated` reste indépendant de lifecycle et signifie qu'un smoke test bloquant dédié à l'outil exerce son schéma et son dispatch. Trois outils sur 14 portent actuellement true : `echo`, `mlcpd_equiv` et `heaven_prove`. Le scénario de cycle de vie vérifie séparément les schémas et dispatchs des 14 outils exposés. `false` signifie qu'aucun smoke test dédié n'est enregistré, pas que chaque résultat est incorrect. `heaven_prove` possède en plus un discriminateur de soundness.
 - `lib/mcp/server.hvn` n'est toujours pas lancé par une commande
   (`heaven mcp2` à créer ? Ou déprécier ?).
 
@@ -124,23 +126,36 @@ désormais une classification dérivée du nom :
 
 Le champ MCP _meta["io.heaven/tool-lifecycle"] contient trois
 indicateurs indépendants : lifecycle, dispatchable, validated.
-Le dernier indique uniquement l'existence d'un discriminateur MCP
-bloquant dans CI. Il ne signifie ni preuve formelle, ni couverture
-exhaustive, ni garantie sémantique.
+Le dernier indique qu'un smoke test MCP bloquant dédié à l'outil exerce
+son schéma et son dispatch. Trois outils sur 14 portent actuellement
+validated=true : echo, mlcpd_equiv et heaven_prove. Le scénario de cycle
+de vie vérifie séparément les schémas et dispatchs des 14 outils exposés.
+validated=false signifie qu'aucun smoke test dédié n'est enregistré, pas
+que chaque résultat de l'outil est incorrect. heaven_prove possède en plus
+un discriminateur de soundness. Ce marqueur n'est pas une preuve formelle
+ni une garantie de correction sémantique générale.
 
 Le serveur Zig appelle TR.dispatchable_for avant le dispatch. Le nom
 de tool est validé lexicalement avant d'être incorporé dans l'expression
-Heaven, afin d'éviter l'injection dans le mini-interpréteur. Les erreurs
-de refus et les échecs reconnus sont sérialisés avec isError: true.
+Heaven, afin d'éviter l'injection dans le mini-interpréteur. Après
+l'admission, `callTool` lit `kind_for(name)` dans le registre pour choisir
+la famille Heaven ou Zig, puis lit `inputSchema` et vérifie l'objet
+d'arguments, les champs requis et les types primitifs définis. Une erreur de schéma est retournée avec `isError: true`
+sans arrêter la boucle JSON-RPC.
 
 Tests ajoutés : export du registre (états, filtrage, admission) et
-scénario MCP multi-requêtes (tools/list, outils désactivés, nom inconnu,
-argument requis manquant, appel valide, continuité du serveur).
+scénario MCP multi-requêtes. Le scénario vérifie les 14 outils exposés,
+la forme JSON Schema et la correspondance des champs requis avec les
+handlers, les appels valides, les arguments absents/mal typés, plusieurs
+échecs d'exécution, les refus et la continuité du serveur.
 
-**Reste ouvert :** audit exhaustif des 14 outils exposables, validation
-de chaque JSON Schema contre le parseur réel, couverture de tous les
-cas d'échec, et retrait des if-chains de dispatch Zig au profit d'une
-table d'implémentations explicitement vérifiable. B7 ne clôt donc pas
+**Reste ouvert :** validation sémantique complète des schémas (au-delà
+des types primitifs actuels), couverture de tous les chemins d'échec et
+de succès spécifiques, et audit de correction de chaque implémentation.
+Le dispatch concret natif reste une if-chain Zig ; elle doit être
+confrontée à une matrice exhaustive des handlers sans recréer une seconde
+source de vérité pour la liste annoncée. La famille de dispatch (`kind`)
+est, elle, désormais lue depuis le registre. B7 ne clôt donc pas
 l'issue #7.
 
 
