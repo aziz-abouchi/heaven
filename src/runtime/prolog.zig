@@ -353,7 +353,7 @@ pub const PrologEngine = struct {
     }
 
     fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, steps: *usize, max_steps: usize) anyerror!void {
-        if (depth > 30) return;
+        if (depth > 30) return error.PrologDepthLimitExceeded;
         if (results.items.len >= 20) return;
 
         for (self.clauses.items) |clause| {
@@ -482,4 +482,21 @@ test "Prolog solveCheckedBounded enforces clause inspection budget" {
     var results = try engine.solveCheckedBounded(goal, allocator, 1);
     defer results.deinit(allocator);
     try std.testing.expectEqual(@as(usize, 1), results.items.len);
+}
+
+test "Prolog bounded solver reports depth exhaustion instead of no solution" {
+    const allocator = std.testing.allocator;
+    var engine = PrologEngine.init(allocator);
+    defer engine.deinit();
+    try engine.parseRule("p(X) :- p(X)");
+
+    const goal = PrologAtom{
+        .pred = "p",
+        .args = .{ "a", "", "", "", "", "", "", "" },
+        .arity = 1,
+    };
+    try std.testing.expectError(
+        error.PrologDepthLimitExceeded,
+        engine.solveCheckedBounded(goal, allocator, 1000),
+    );
 }
