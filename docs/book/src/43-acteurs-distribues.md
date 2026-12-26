@@ -20,7 +20,7 @@ Un message portable ne rend pas les processus portables. La réception sélectiv
 
 Une passerelle OTP permet d'utiliser la distribution Erlang et ETF sans prétendre que River possède déjà un codec ou une implémentation complète du protocole. Une passerelle Pony vérifie les contraintes de sendability et sérialise uniquement les valeurs autorisées par un schéma explicite.
 
-Les deux adaptateurs convergent vers une enveloppe River versionnée, mais conservent leurs codecs et mappings propres. Le transport authentifie les nœuds, chiffre les échanges, applique des capacités et borne le décodage.
+Les deux adaptateurs convergent vers une enveloppe River versionnée, mais conservent leurs codecs et mappings propres. Côté Pony, iso/trn/val/ref/box/tag ne sont pas des synonymes de ownership QTT : un payload distant doit respecter le contrat de sendability d'origine, puis être sérialisé sous un schéma explicite. Une référence ref/box locale ne devient pas un droit distant ; tag est encodé comme handle opaque soumis à autorisation. Le transport authentifie les nœuds, chiffre les échanges, applique des capacités et borne le décodage.
 
 ## La mobilité est un problème différent
 
