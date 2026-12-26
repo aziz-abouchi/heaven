@@ -49,6 +49,7 @@ pub const Manifest = struct {
     pub fn digest(self: Manifest) Error!Digest {
         try self.validate();
         var h = std.crypto.hash.Blake3.init(.{});
+        hashField(&h, "heaven.package.manifest.v1");
         hashU32(&h, self.schema);
         hashField(&h, self.name);
         hashField(&h, self.version);
@@ -122,6 +123,7 @@ pub const Lockfile = struct {
     pub fn digest(self: Lockfile) Error!Digest {
         try self.validate();
         var h = std.crypto.hash.Blake3.init(.{});
+        hashField(&h, "heaven.package.lockfile.v1");
         hashU32(&h, self.schema);
         hashU64(&h, @intCast(self.packages.len));
         for (self.packages) |pkg| {
