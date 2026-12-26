@@ -174,15 +174,25 @@ toutes le même niveau de maturité :
 - **IDE** : `/hab/ide` compose éditeur, REPL WASM, console Debug et Observatory ;
   intégration LSP, diagnostics structurés et composition sans iframes restent à faire.
 - **Runtime Hab navigateur** : `hab/runtime/hab_runtime.js` et `index.html` constituent une démo séparée du renderer DOM sûr (allowlist, nœuds texte, compteur événementiel) ; elle n'est pas encore le renderer de l'IDE intégré.
-- **E-Graph** : le REPL WASM arme la capture à l'abonnement puis appelle `@egraph_arm`
+- **E-Graph** : le REPL WASM arme la capture à l'abonnement puis appelle `@egraph_arm`. Le handle `cap_acquire` est vérifié par `checkCap`, mais l'acquisition self-service et le scope `any` empêchent d'en faire une frontière de sécurité.
   avant chaque commande ; `@egraph_snapshot` est en lecture seule ; il diffuse le dernier snapshot via
   `BroadcastChannel('heaven-egraph')`. Les exports WASM `getEGraphSnapshotPtr/Len`
   lisent les octets directement dans la mémoire linéaire, sans le buffer texte de 8 KiB.
-  `/api/egraph` reste le fallback natif.
+  `/api/egraph` reste le fallback natif. L'Observatory rend maintenant
+  un graphe biparti classes ↔ nœuds membres, avec filtre, sélection d'une
+  classe et liste des preuves de fusion associées ; le rendu est borné à
+  60 classes et 120 nœuds membres, 100 membres et 40 preuves dans le détail. Le schéma n'expose pas encore les arêtes
+  d'opérandes ni les noms/provenances formelles des règles.
   Le statut `waiting` précède la première saturation ; le seuil de 2 MiB
   borne chaque snapshot après sérialisation, pas le buffer temporaire ;
   chaque capture ajoute un littéral au Store append-only, sans récupération
   des anciens snapshots pour le moment.
+- **Process model WASM** : le REPL publie `Engine.formatRuntimeStats` via les exports WASM statiques à l'abonnement et
+  après chaque commande, sans ajouter de nœud au Store. L'Observatory affiche le nombre d'`Engine.Process`
+  et une estimation de la capacité des mailboxes/traces/liens et les compteurs/capacités du Core Store ; les octets de buffers sont exacts mais excluent les HashMap et métadonnées d'allocateur. Ce n'est ni un RSS réel ni une mesure CPU, et ce n'est pas rafraîchi sur le heartbeat.
+
+![Vue Observatory du graphe E-Graph et des statistiques runtime](images/27-hab-observatory.svg)
+
 - **Store** : le endpoint historique Vessel `/telemetry` expose les
   statistiques du Store Core ; il n'est pas encore versionné.
 - **Debug** : le panneau est une console de journaux réels. Le faux
@@ -195,10 +205,6 @@ toutes le même niveau de maturité :
   le sous-ensemble Hab pris en charge et construit le DOM sans `innerHTML`.
   Les tags sont allowlistés et les feuilles deviennent des nœuds texte ;
   les attributs et événements déclaratifs restent à implémenter.
-
-![Pipeline du renderer DOM sûr Hab](images/27-hab-dom-render.svg)
-
-Ce renderer reste une démo navigateur distincte de l'IDE intégré.
 
 Voir `docs/spec/_hab_workbench.md` pour la matrice des capacités,
 les sources de données et les lots d'intégration. Les métriques
