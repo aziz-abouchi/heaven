@@ -395,3 +395,27 @@ Testé live (2026-10-20) : `HTTP/1.1 200 OK ... server: mw-web`.
 `examples/open_data/wikidata_live.hvn` marche end-to-end : TLS
 + HTTP/1.1 200 OK depuis `.hvn`. C'est le jalon.
 
+
+
+## 10. Plusieurs moteurs, une provenance commune (2026-12-26)
+
+Le raisonnement ne repose pas sur un unique algorithme. Heaven conserve des moteurs spécialisés et les relie par un orchestrateur :
+
+- **RDFS** : fermeture ontologique et conséquences de sous-classe ;
+- **Prolog** : clauses de Horn et recherche de substitutions ;
+- **miniKanren** : unification relationnelle sur les termes Core ;
+- **SMT** (à connecter) : contraintes et modèles via SMT-LIB, Z3 ou cvc5 ;
+- **Lean/Mathlib** (à indexer) : déclarations, dépendances et preuves formalisées ;
+- **recherche sémantique et LLM** (à connecter) : retrouver des éléments pertinents et proposer des pistes.
+
+Le registre d'adaptateurs sélectionne les moteurs selon leurs capacités. Chaque résultat porte l'identité du moteur, son type, ses prémisses et son niveau de confiance. Les moteurs ne fusionnent donc pas leurs sémantiques : seule la représentation de leurs résultats est commune.
+
+### Frontière de confiance
+
+Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas automatiquement une preuve. Les adaptateurs actuels publient des candidats non certifiés. Un moteur externe ne peut pas se déclarer lui-même vérifié. Seul un vérificateur local indépendant pourra élever un résultat au statut de preuve acceptée.
+
+### État d'implémentation
+
+L'infrastructure native src/knowledge/orchestrator.zig possède des adaptateurs RDFS, Prolog et miniKanren. L'adaptateur miniKanren reçoit encore un motif Core préconstruit ; l'adaptateur Prolog conserve ses limites de profondeur, d'arité et de nombre de solutions ; il utilise une API fallible pour ne pas masquer les erreurs d'allocation. L'exécution est séquentielle.
+
+Les connecteurs SMT-LIB/Z3/cvc5, l'index Mathlib/Lean, les fournisseurs LLM, la recherche vectorielle, les délais d'exécution et l'annulation restent à construire. Cette infrastructure Zig est un composant interne de développement : elle ne signifie pas que le langage Heaven expose déjà une API publique d'orchestration.

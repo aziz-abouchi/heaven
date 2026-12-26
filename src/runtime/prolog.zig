@@ -322,15 +322,24 @@ pub const PrologEngine = struct {
         return self.parseAtomStr(str);
     }
 
-    pub fn solve(self: *PrologEngine, goal: PrologAtom, alloc: std.mem.Allocator) std.ArrayListUnmanaged(Substitution) {
+    /// Fallible solver entry point for integrations that must not silently
+    /// turn allocation failure into an incomplete answer set.
+    pub fn solveChecked(self: *PrologEngine, goal: PrologAtom, alloc: std.mem.Allocator) !std.ArrayListUnmanaged(Substitution) {
         self.rename_counter = 0;
         var results: std.ArrayListUnmanaged(Substitution) = .{};
+        errdefer results.deinit(alloc);
         var sub = Substitution.init();
-        self.solveGoal(goal, &sub, &results, 0, alloc);
+        try self.solveGoal(goal, &sub, &results, 0, alloc);
         return results;
     }
 
-    fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator) void {
+    /// Compatibility wrapper for existing REPL callers. New integrations
+    /// should use solveChecked and handle allocation errors explicitly.
+    pub fn solve(self: *PrologEngine, goal: PrologAtom, alloc: std.mem.Allocator) std.ArrayListUnmanaged(Substitution) {
+        return self.solveChecked(goal, alloc) catch .{};
+    }
+
+    fn solveGoal(self: *PrologEngine, goal: PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator) std.mem.Allocator.Error!void {
         if (depth > 30) return;
         if (results.items.len >= 20) return;
 
@@ -351,18 +360,18 @@ pub const PrologEngine = struct {
             var new_sub = sub.*;
             if (unifyAtom(goal, renamed_head, &new_sub)) {
                 if (clause.body_len == 0) {
-                    results.append(alloc, new_sub) catch {};
+                    try results.append(alloc, new_sub);
                 } else {
-                    self.solveBody(renamed_body[0..clause.body_len], &new_sub, results, depth + 1, alloc, goal);
+                    try self.solveBody(renamed_body[0..clause.body_len], &new_sub, results, depth + 1, alloc, goal);
                 }
             }
         }
     }
 
-    fn solveBody(self: *PrologEngine, goals: []const PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, original_goal: PrologAtom) void {
+    fn solveBody(self: *PrologEngine, goals: []const PrologAtom, sub: *Substitution, results: *std.ArrayListUnmanaged(Substitution), depth: u32, alloc: std.mem.Allocator, original_goal: PrologAtom) std.mem.Allocator.Error!void {
         _ = original_goal;
         if (goals.len == 0) {
-            results.append(alloc, sub.*) catch {};
+            try results.append(alloc, sub.*);
             return;
         }
         if (results.items.len >= 20) return;
@@ -371,11 +380,11 @@ pub const PrologEngine = struct {
 
         var sub_results: std.ArrayListUnmanaged(Substitution) = .{};
         defer sub_results.deinit(alloc);
-        self.solveGoal(first, sub, &sub_results, depth, alloc);
+        try self.solveGoal(first, sub, &sub_results, depth, alloc);
 
         for (sub_results.items) |*sol| {
             if (results.items.len >= 20) return;
-            self.solveBody(goals[1..], sol, results, depth, alloc, .{ .pred = "", .args = undefined, .arity = 0 });
+            try self.solveBody(goals[1..], sol, results, depth, alloc, .{ .pred = "", .args = undefined, .arity = 0 });
         }
     }
 
