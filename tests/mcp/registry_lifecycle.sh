@@ -14,13 +14,15 @@ import pathlib
 import subprocess
 import sys
 
-binary = sys.argv[1]
-mlcpd = pathlib.Path("src/core/test_data/age_check_python.json").read_text()
+repo_root = pathlib.Path(__file__).resolve().parents[2]
+binary = str(pathlib.Path(sys.argv[1]).resolve())
+fixture_path = repo_root / "src/core/test_data/age_check_python.json"
+mlcpd = fixture_path.read_text()
 tools = {
     "echo": ({"text": "hello"}, ["text"]),
     "time_now": ({}, []),
     "time_ms": ({}, []),
-    "fs_read": ({"path": str(pathlib.Path("src/core/test_data/age_check_python.json"))}, ["path"]),
+    "fs_read": ({"path": str(fixture_path)}, ["path"]),
     "count_chars": ({"text": "hello"}, ["text"]),
     "heaven_eval": ({"expression": "1 + 2"}, ["expression"]),
     "heaven_derive": ({"expression": "x^2", "variable": "x"}, ["expression"]),
@@ -66,7 +68,7 @@ disabled_egraph = add("tools/call", {"name": "egraph_query", "arguments": {"expr
 unknown = add("tools/call", {"name": "not_a_tool", "arguments": {}})
 
 payload = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in requests)
-proc = subprocess.run([binary, "mcp"], input=payload, capture_output=True, text=True, timeout=90)
+proc = subprocess.run([binary, "mcp"], input=payload, capture_output=True, text=True, timeout=90, cwd=repo_root)
 if proc.returncode:
     raise SystemExit(f"MCP exited {proc.returncode}: {proc.stderr[-3000:]}")
 lines = [line for line in proc.stdout.splitlines() if line.strip()]
