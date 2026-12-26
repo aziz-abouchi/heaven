@@ -1,3 +1,10 @@
+## 2026-12-26 — Orchestration des moteurs de raisonnement
+
+- Ajout d'un registre d'adaptateurs borné, sélection par capacités et collecte commune avec provenance conservée.
+- Branchement des raisonneurs natifs RDFS, Prolog et miniKanren ; les résultats restent non certifiés par défaut, avec plafond de confiance contrôlé par l'hôte.
+- Le solveur Prolog expose solveChecked pour propager les erreurs d'allocation sans casser l'API historique.
+- Les adaptateurs SMT-LIB/Z3/cvc5, Mathlib/Lean, recherche sémantique et LLM restent à connecter ; aucun transfert de confiance ni certification automatique n'est revendiqué.
+
 ## 2026-12-26 — Enforcement des opérations TCP
 
 - Chaque primitive TCP `accept/read/write/close` vérifie maintenant son kind dédié avant l'appel système ; le serveur HTTP Hab acquiert les droits séparément.
