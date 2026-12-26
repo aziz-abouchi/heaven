@@ -50,6 +50,8 @@ def add(method, params):
 list_id = add("tools/list", {})
 list_string_id = "string-list-id"
 requests.append({"jsonrpc": "2.0", "id": list_string_id, "method": "tools/list", "params": {}})
+float_list_id = 2.5
+requests.append({"jsonrpc": "2.0", "id": float_list_id, "method": "tools/list", "params": {}})
 for name, (valid_args, required) in tools.items():
     add("tools/call", {"name": name, "arguments": valid_args})
     if required:
@@ -89,6 +91,8 @@ if by_id.get(list_string_id) is None:
 listed = by_id[list_id]["result"]["tools"]
 if by_id[list_string_id].get("result", {}).get("tools") != listed:
     raise SystemExit("string-id tools/list response differs from numeric-id response")
+if by_id.get(float_list_id, {}).get("result", {}).get("tools") != listed:
+    raise SystemExit("fractional numeric-id tools/list response was not preserved")
 by_name = {tool["name"]: tool for tool in listed}
 if set(by_name) != set(tools):
     raise SystemExit(f"advertised tools differ from the audited set: {sorted(by_name)}")
