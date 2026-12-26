@@ -219,7 +219,7 @@ fn validCapability(cap: []const u8) bool {
 fn validRevision(revision: []const u8) bool {
     if (revision.len != 40 and revision.len != 64) return false;
     for (revision) |c| {
-        if (!std.ascii.isHex(c)) return false;
+        if (!(std.ascii.isDigit(c) or (c >= 'a' and c <= 'f'))) return false;
     }
     return true;
 }
@@ -385,6 +385,10 @@ test "git lock entries require a full immutable commit revision" {
         } },
     }};
     try std.testing.expectError(error.InvalidSource, (Lockfile{ .packages = &packages }).validate());
+
+    var uppercase = packages;
+    uppercase[0].source.git.revision = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    try std.testing.expectError(error.InvalidSource, (Lockfile{ .packages = &uppercase }).validate());
 }
 
 test "content verification uses cryptographic BLAKE3" {
