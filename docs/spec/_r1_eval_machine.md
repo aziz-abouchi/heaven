@@ -256,6 +256,7 @@ Cette frame ne traite pas encore les constructeurs ADT déclarés par `data`, le
 - `resume` consomme le handle et reconstruit une machine exécutable. Un second `resume` retourne `InvalidContinuation`.
 - `deinit` sur un handle non consommé abandonne l'état et libère les frames, les allocations de séquence/tuple, les environnements enfants et la référence racine par le chemin de destruction existant.
 - Le test de transfert vérifie l'identité du buffer, le non-rejeu des feuilles, le résultat final et le rejet du double-resume.
+- Un test complémentaire capture la machine après l'évaluation de la valeur d'un `bind`, alors que l'environnement lexical enfant est actif ; il reprend, résout le symbole lié, vérifie le résultat sans rejeu et laisse l'allocateur de test contrôler le nettoyage des environnements et des frames.
 
 **Périmètre et limites :** ce handle est encore privé au module d'évaluation. Il ne retient pas le `Store` : celui-ci reste emprunté et doit survivre au handle et à la machine reprise. Le transfert n'est pas encore raccordé à `continuation.Continuation`, au scheduler, au quantum CPU, aux acteurs ou au réseau. Il n'existe pas encore de protocole d'effet capturable. La capture n'alloue pas et ne peut donc pas échouer après le contrôle d'état ; l'OOM de la reprise n'est pas applicable à cette opération de transfert. Il s'agit d'une première primitive testée, pas encore d'une continuation portable entre processus.
 
