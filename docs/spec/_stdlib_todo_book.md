@@ -41,8 +41,8 @@ qui présente les modules de `stdlib/` avec exemples **doctest-ables**.
 - `http_client` : GET une URL (V0, mention limites).
 
 ### Section 5 — `stdlib/fs.hvn` + capabilities
-- `fs_read_public` (V0 : scope `src/vessel/public/`).
-- Capabilities : pourquoi `cap_acquire`, comment le sandbox bloque.
+- `fs_read_public` est destiné à `src/vessel/public/`, mais `@fs_read` ignore actuellement le handle et ne confine pas le chemin (issue #100).
+- Capabilities : expliquer le modèle de handles et ses limites réelles ; aucun sandbox hostile n'est livré. La couverture TCP/TLS est incomplète (issue #123).
 
 ### Section 6 — Tests et doctests
 - Chaque exemple de cette section doit être un `test "..."` valide.
