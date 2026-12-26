@@ -1,5 +1,17 @@
 # Changelog du langage
 
+## 2026-12-26 — Durée de vie des spans du Store
+
+- Les chemins d'évaluation récursive, de bêta-réduction, d'expansion de macros, de pliage de constantes et de conversion des trous copient les IDs empruntés avant toute mutation susceptible de déplacer `pool.items`.
+- Les régressions réduisent volontairement la capacité du pool et forcent sa croissance pendant les évaluations ; l'audit S0 global reste ouvert pour les chemins non couverts.
+
+## 2026-12-26 — Correction de l'évaluation arithmétique de l'unification
+
+- Les littéraux entiers sont lus via `Node.aux` et `Store.lits`, conformément à la représentation du Core Store ; `Node.payload` n'est pas leur index.
+- Les réductions `add`, `mul` et `succ` sont couvertes par des régressions d'unification.
+- Les opérations entières vérifient les débordements signés et laissent l'expression non réduite en cas de dépassement.
+
+
 ## 2026-12-26 — Etat d'exécution MIR persistant
 
 - `Commands` alloue paresseusement un `RuntimeState` de 16 Mio au premier `run-mir` ; deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui le partagent (sans opération sur WASM mono-thread) (verrou sans opération sur WASM mono-thread).
