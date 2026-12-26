@@ -16,7 +16,7 @@ Le Workbench Hab rassemble quatre surfaces cohérentes :
 
 Une application peut composer plusieurs surfaces. Le dashboard général est une vue de synthèse, pas un deuxième système de monitoring.
 
-## 2. État observé dans le dépôt au 2026-12-25
+## 2. Décision de plateforme navigateur\n\nHab utilise les Web Components comme frontière native d'intégration navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Le modèle MVU et les composants métier restent définis en Heaven. Le premier adaptateur expérimental est `hab/runtime/web_components.js`, décrit dans `docs/spec/_hab_web_components.md`. Il ne remplace pas encore le renderer récursif ni les iframes du Workbench.\n\n## 3. État observé dans le dépôt au 2026-12-25
 
 ### Hab et IDE
 
@@ -52,7 +52,7 @@ Une application peut composer plusieurs surfaces. Le dashboard général est une
 - Le profiler processus dans `src/core/profiler.zig` fournit déjà quelques mesures, avec indisponibilité explicite pour les mesures absentes.
 - Le `HostSnapshot` Linux annoncé reste à implémenter. Les métriques hôte, processus, acteur, tâche et nœud doivent garder des périmètres distincts.
 
-## 3. Architecture de données
+## 4. Architecture de données
 
 Les vues Hab consomment des modèles Heaven versionnés. Elles ne lisent jamais directement `/proc`, `/sys`, les API natives, les structures internes Zig ou le DOM.
 
@@ -95,7 +95,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 | E-Graph | graph_id + revision | classes, nœuds, unions, règles, saturation |
 | Compiler | build_id + phase_id | parse, elaborate, Core, MIR, QBE, WASM, diagnostics |
 
-## 4. Contrat de transport
+## 5. Contrat de transport
 
 - Les snapshots complets servent à l'initialisation et à la resynchronisation.
 - Les événements incrémentaux servent aux mises à jour à faible latence.
@@ -105,7 +105,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Les API HTTP JSON existantes peuvent servir de premier transport de snapshots. Le streaming (SSE ou WebSocket) sera choisi après vérification des capacités réelles du serveur Heaven ; ne pas présumer qu'il est déjà disponible.
 - La reconnexion, l'expiration des sessions et l'autorisation des opérations mutantes sont explicites.
 
-## 5. Règles d'architecture Hab
+## 6. Règles d'architecture Hab
 
 - Le modèle Hab est la source de vérité de l'écran.
 - `update : Model × Msg → Model` reste pur.
@@ -115,7 +115,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Les mises à jour ciblées pourront être ajoutées après un renderer correct. Ne pas introduire un Virtual DOM par réflexe ; conserver MVU et mesurer le coût du re-render.
 - Le navigateur ne reçoit jamais une capability système brute. Les capacités sont détenues et vérifiées côté serveur/runtime.
 
-## 6. Trajectoire par lots vérifiables
+## 7. Trajectoire par lots vérifiables
 
 ### H0 — Cartographie et vérité d'état
 - Inventorier routes, pages, composants, assets, API et tests.
@@ -156,7 +156,7 @@ Un snapshot hôte ne peut pas être présenté comme une mesure de processus. Un
 - Inspection multi-nœuds et budgets de ressources.
 - Critère : les mesures et commandes distantes restent authentifiées, autorisées, corrélées et observables.
 
-## 7. Priorisation et discipline
+## 8. Priorisation et discipline
 
 Le Workbench doit renforcer le langage et son runtime. Priorité aux intégrations qui fournissent un consommateur réel à une API Heaven, améliorent le self-hosting, rendent les optimisations vérifiables ou exposent les comportements du runtime.
 
