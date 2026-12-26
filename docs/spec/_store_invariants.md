@@ -99,6 +99,7 @@ pointeur de la slice qui devient invalide lors d'une croissance.
 
 | Chemin | Risque | Protection / preuve |
 |---|---|---|
+| `Engine.evalApply` — lambda liée à l'environnement | Le corps de la lambda est emprunté dans `pool.items`, puis l'évaluation de l'argument peut construire un tuple et réallouer le pool avant la lecture du corps. | Copier l'Id du corps dans un scalaire avant d'évaluer l'argument. Test avec `pool.shrinkAndFree` et croissance forcée par tuple. |
 | `Heaven.interpForAssert` | `evaluateExpr`, `parseExpression`, `Store.apply` et la récursion peuvent déplacer le pool. | Snapshot des spans du nœud courant et des lambdas/closures consultées. Test de croissance forcée + boucle de 10 000 évaluations. |
 | `Math.deriveExpr` | La dérivation récursive ajoute des nœuds et des spans dans le même Store. | Snapshot des arguments avant la première dérivation récursive. Test avec croissance forcée. |
 | `lowerHpToStore` | L'abaissement récursif ajoute des nœuds et des spans dans le Store source. | Snapshot des enfants de `bind` et des arguments de `apply`. Tests de croissance forcée sur les deux tags. |
@@ -140,3 +141,6 @@ Cette tranche ne clôt pas l'audit S0 : les autres emprunts issus de
 `nodes.items` et `lits.items` doivent encore être classés selon
 les effets transitifs de leurs callees. Les réservations initiales ne
 sont jamais considérées comme une garantie de stabilité d'adresse.
+
+
+Le chemin d'application des lambdas liées à l'environnement dans `engine_expr.zig` est également couvert : l'Id du corps est copié avant l'évaluation de l'argument, car un argument `tuple` peut appeler `reserveSpan` et déplacer `pool.items`. La régression est testée avec une capacité de pool réduite avant l'évaluation.
