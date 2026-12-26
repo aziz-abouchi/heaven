@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-26  
-**Baseline :** `main` synchronisé au commit `15f58b2` après les fusions #110, #112, #113 et #114.  
+**Baseline :** `main` au commit `15f58b2` ; les PR #117, #118 et #120 sont des branches ouvertes au-dessus de cette baseline.  
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -55,9 +55,9 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #113 — Heaven OTP, HKT et HIT | fusionnée (`15f58b2`) ; CI verte sur le HEAD exact `1dbf825` | intégrer les comportements dans River/Hab et mécaniser HKT/HIT |
 | #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact `8c4c929` | corriger application, conversion et règles cubiques avant extension du noyau |
 | #115 — Target-Native First JVM/BEAM | fermée, remplacée par PR #118 | suivre la PR #118 |
-| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `33df760` ; CI en cours, `vfs-manifest` vert | valider build/test, les 16 cas De Bruijn et les liens du livre |
-| #118 — Target-Native First JVM/BEAM | ouverte ; HEAD `2b919d4` ; CI en cours, `vfs-manifest` vert | valider build/test puis prototyper les profils et vertical slices JVM/BEAM |
-| #120 — contrat de validation SSA V1 | ouverte ; HEAD `b69aa1f` ; CI en cours | revue du contrat, de la sémantique CFG et des cas limites |
+| #117 — formalisation Heaven / interop Pony | ouverte ; HEAD `9c9723d` ; CI en cours | valider build/test, les 16 cas De Bruijn et les liens du livre |
+| #118 — Target-Native First JVM/BEAM | ouverte ; HEAD `dec8dc0` ; CI en cours | valider la recherche sourcée et les profils, puis réaliser les vertical slices |
+| #120 — contrat de validation SSA V1 | ouverte ; HEAD `04300cc` ; CI en cours, `vfs-manifest` vert | revue de la dominance, des usages et de la sémantique CFG |
 
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
