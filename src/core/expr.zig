@@ -1598,6 +1598,7 @@ pub const Store = struct {
         if (node.tag.isPrimitive()) {
             var new_span_a = node.span_a;
             var new_span_b = node.span_b;
+            var new_payload = node.payload;
             var changed = false;
 
             if (node.span_a.len > 0) {
@@ -1618,12 +1619,10 @@ pub const Store = struct {
                     new_span_a = try self.pushSpan(new_args); // pushSpan est déjà safe
                     changed = true;
                 }
-                // Un .apply stocke son callee à la fois dans payload et
-                // en span_a[0]. Si lowerRec transforme ce callee, les deux
-                // emplacements doivent rester synchronisés.
+                // Un .apply normalisé stocke son callee dans payload et span_a[0].
+                // Si le callee est abaissé, conserver les deux emplacements synchronisés.
                 if (node.tag == .apply and old_snap.len > 0 and old_snap[0] == node.payload) {
-                    // payload sera mis à jour avec le premier enfant abaissé.
-                    // Le tableau new_args reste vivant jusqu'à la construction ci-dessous.
+                    new_payload = new_args[0];
                 }
             }
 
@@ -1646,17 +1645,6 @@ pub const Store = struct {
             }
 
             if (!changed) return id;
-            const new_payload = if (node.tag == .apply and node.span_a.len > 0) blk: {
-                // Le span normalisé de Store.apply est [func, arg0, ...].
-                // Pour les formes legacy sans func en tête, conserver payload.
-                const lowered_head = new_span_a.slice(self.pool.items)[0];
-                if (node.span_a.start < self.pool.items.len and
-                    self.spanSliceConst(node.span_a)[0] == node.payload)
-                {
-                    break :blk lowered_head;
-                }
-                break :blk node.payload;
-            } else node.payload;
             return self.addNode(.{
                 .tag = node.tag,
                 .payload = new_payload,
