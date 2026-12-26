@@ -1938,6 +1938,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (tcp_l.int <= 0 or tcp_l.int > std.math.maxInt(u32)) return error.TypeError;
 
         const host_str = store.interner.resolve(host_l.str);
+        // The TLS backend receives a NUL-terminated hostname. Reject embedded
+        // NUL bytes before capability matching so the checked resource and
+        // the hostname consumed by SNI/certificate verification cannot differ.
+        if (std.mem.indexOfScalar(u8, host_str, 0) != null) return error.InvalidInput;
         try checkCap(engine, @intCast(cap_l.int), .tls_connect, host_str);
         const host_z = try engine.allocator.dupeZ(u8, host_str);
         defer engine.allocator.free(host_z);
