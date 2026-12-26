@@ -272,6 +272,10 @@ avec `curl` × 3 (`hi` sur chaque requête).
 Lancement : `./zig-out/bin/heaven run http_server.hvn`
 Test : `curl http://127.0.0.1:8080/` → `hi`
 
+L'extrait historique ci-dessus est mis à jour conceptuellement : depuis
+l'enforcement TCP, les appels avec `unit` ou un handle d'un autre kind
+échouent avec `CapabilityDenied`.
+
 C'est la preuve concrète que la cible du §3 (`handle_rec` +
 stream) est faisable en Heaven pur, version récursive au lieu de
 `handle_rec` (qui viendra après `effects-consolidation`).
