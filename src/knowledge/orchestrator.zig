@@ -593,12 +593,9 @@ fn runKanren(raw_context: *anyopaque, request: Request, collector: *Collector) a
             const value = try context.engine.store.toString(entry.value_ptr.*, context.engine.allocator);
             defer context.engine.allocator.free(value);
             if (visible > 0) try rendered.appendSlice(context.engine.allocator, ", ");
-            try rendered.appendSlice(context.engine.allocator, "?");
-            try rendered.append(context.engine.allocator, try std.fmt.allocPrint(
-                context.engine.allocator,
-                "{d}",
-                .{entry.key_ptr.*},
-            ));
+            var hole_name: [16]u8 = undefined;
+            const hole_text = try std.fmt.bufPrint(&hole_name, "?{d}", .{entry.key_ptr.*});
+            try rendered.appendSlice(context.engine.allocator, hole_text);
             try rendered.appendSlice(context.engine.allocator, " = ");
             try rendered.appendSlice(context.engine.allocator, value);
             visible += 1;
