@@ -55,6 +55,7 @@
 ## Interlude technique
 
 - [Compilation certifiée et validation indépendante](interlude-compilation-certifiee.md) — proposition d'architecture, pas encore implémentée.
+- [Target-Native First et compilation bidirectionnelle](interlude-target-native-first.md) — politique d'architecture ; JVM/BEAM prospectifs.
 
 ## Guides et parcours de recherche
 
