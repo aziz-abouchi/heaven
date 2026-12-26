@@ -208,7 +208,8 @@ spéculatif / recherche longue.
 |---|---|---|
 | **P0** | Ce document + annotation ROADMAP + `spec/README` | mergé |
 | ~~**P1**~~ ✅ | Unifier les 2 `compileRoot` → `mir_lower.zig` | **Fait** `3eef653` (2026-11-30) |
-| **P2** | Câbler `execute()` sur `heaven run --mir-interp` | fixtures `tests/` passent par MIR interp |
+| **P2a** | Etat d'exécution MIR persistant entre évaluations : globals + région guest stable | une valeur écrite par une Machine est relue par la suivante ; les adresses guest persistent jusqu'au deinit de l'état |
+| **P2b** | Câbler `execute()` sur `heaven run --mir-interp` | fixtures `tests/` passent par MIR interp |
 | **P3** | Absorber magics purement calculatoires en instructions MIR | magics `+`/`-`/`*`/`/`/`^`/`integrate`/`solve`/`expand` en MIR natif |
 | **P4** | `host_call` générique pour effets (`@net_*`, `@spawn`) | zéro `error.UnsupportedCall` sur fixtures |
 | **P5** | `heaven run` = MIR (retrait fallback) | test diff run ≡ qbe ≡ wasm en CI |
@@ -217,6 +218,30 @@ spéculatif / recherche longue.
 P1-P5 = MIR chemin unique. P6 = premier item du socle suivant. Pas de
 parallélisation : un seul chantier sur la voie critique, conformément à
 `_selfhosting_roadmap.md` § Session 49.
+
+
+### P2a — Etat MIR persistant (première tranche, 2026-12-26)
+
+`Commands` alloue paresseusement un `RuntimeState` au premier `run-mir`,
+associé au `Store` vivant : table des globals MIR et région guest bornée de
+16 Mio dont les adresses restent stables. Deux mutex protègent l'initialisation paresseuse concurrente et sérialisent les Machines natives qui partagent cet état ; les deux sont sans opération sur WASM mono-thread.
+Chaque `evalMir` crée toujours une `Machine` et détruit ses registres/trames,
+mais réutilise cet état. La durée de vie des pointeurs guest est donc celle de
+`Commands.mir_state`, pas celle d'une invocation. Le test d'interpréteur écrit
+un global dans une première Machine et le relit dans une seconde ; il vérifie
+également que la région guest n'est pas réinitialisée.
+
+Le fallback de lecture dans `Env` reste mis en cache dans la Machine seulement,
+afin qu'une mutation ultérieure de `Env` reste visible. Les écritures MIR `.store`
+restent prioritaires et persistantes. L'initialisation est paresseuse : les
+utilisateurs qui n'exécutent pas `run-mir` ne réservent pas la région guest.
+
+Cette étape ne rend pas encore toutes les valeurs Heaven persistantes : le
+contrat actuel des globals MIR reste un mot `i64` (entier ou adresse guest),
+et les symboles sont valides dans le Store propriétaire. Les closures, les
+objets structurés, la collecte/libération individuelle et la persistance entre
+processus restent hors périmètre.
+
 
 ## Non-objectifs nommés
 
@@ -249,3 +274,4 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 `src/commands/qbe_cmd.zig:33`, `src/commands/wasm_cmd.zig:21`,
 `src/core/types.zig:84-199`, `src/core/semantic.zig:18`,
 `src/runtime/actor/mailbox.zig`, `src/core/mpst.zig`.
+
