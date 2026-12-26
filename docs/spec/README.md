@@ -80,7 +80,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## WebAssembly et interopérabilité WASI
 
-- [`_wasi_component_model.md`](./_wasi_component_model.md) — adoption de WASI 0.3.3 comme profil composant de référence, mappings async/streams/futures, capabilities, bidirectionnalité et jalons d'intégration. Décision d'architecture ; backend Component Model non encore implémenté.
+- [`_wasi_component_model.md`](./_wasi_component_model.md) — intégration de WASI 0.3.3 comme backend WebAssembly optionnel, mappings async/streams/futures, capabilities, bidirectionnalité et jalons d'intégration. Décision d'architecture ; backend Component Model non encore implémenté.
 - [`_wasi_gap.md`](./_wasi_gap.md) — état vérifié du module WASI Preview 1 et écarts vers le Component Model.
 - [`_wasm_targets.md`](./_wasm_targets.md) — séparation WASM freestanding, module WASI Preview 1 et composant WASI 0.3.3.
 
