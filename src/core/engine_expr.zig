@@ -3477,8 +3477,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_socket_udp, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_socket_udp, "");
         const fd = platform.net.socketUdp();
         return try store.lit(.{ .int = fd });
     }
@@ -3489,8 +3490,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_sendto, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const ip_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const port_val = try evaluate(store, env, engine, args_snap[3], depth + 1);
@@ -3501,14 +3502,19 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const data_node = store.get(data_val);
         if (fd_node.tag != .lit or ip_node.tag != .lit or port_node.tag != .lit or data_node.tag != .lit)
             return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
         const ip_lit = store.lits.items[ip_node.aux];
         const port_lit = store.lits.items[port_node.aux];
         const data_lit = store.lits.items[data_node.aux];
-        if (ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
+        if (fd_lit != .int or ip_lit != .str or port_lit != .int or data_lit != .str) return error.TypeError;
+        if (port_lit.int <= 0 or port_lit.int > std.math.maxInt(u16)) return error.TypeError;
+        const fd: i64 = fd_lit.int;
         const ip_str = store.interner.resolve(@intCast(ip_lit.str));
         const data_str = store.interner.resolve(@intCast(data_lit.str));
         const port: u16 = @intCast(port_lit.int);
+        const resource = try std.fmt.allocPrint(engine.allocator, "{s}:{d}", .{ ip_str, port });
+        defer engine.allocator.free(resource);
+        try checkCap(engine, @intCast(cap_lit.int), .net_sendto, resource);
         const n = platform.net.sendtoUdp(fd, ip_str, port, data_str);
         return try store.lit(.{ .int = n });
     }
@@ -3519,12 +3525,15 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const cv = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const cn = store.get(cv);
         if (cn.tag != .lit) return error.TypeError;
-        const cap_id: u32 = @intCast(store.lits.items[cn.aux].int);
-        try checkCap(engine, cap_id, .net_recvfrom, "");
+        const cap_lit = store.lits.items[cn.aux];
+        if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
+        try checkCap(engine, @intCast(cap_lit.int), .net_recvfrom, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const fd_node = store.get(fd_val);
         if (fd_node.tag != .lit) return error.TypeError;
-        const fd: i64 = store.lits.items[fd_node.aux].int;
+        const fd_lit = store.lits.items[fd_node.aux];
+        if (fd_lit != .int) return error.TypeError;
+        const fd: i64 = fd_lit.int;
 
         // Buffer 4096 bytes, retourne la string (tronquee a n)
         var buf: [4096]u8 = undefined;
