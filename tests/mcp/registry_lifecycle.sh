@@ -14,7 +14,7 @@ import pathlib
 import subprocess
 import sys
 
-repo_root = pathlib.Path(__file__).resolve().parents[2]
+repo_root = pathlib.Path.cwd().resolve()
 binary = str(pathlib.Path(sys.argv[1]).resolve())
 fixture_path = repo_root / "src/core/test_data/age_check_python.json"
 mlcpd = fixture_path.read_text()
