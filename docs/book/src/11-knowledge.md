@@ -412,7 +412,7 @@ Le registre d'adaptateurs sélectionne les moteurs selon leurs capacités. Chaqu
 
 ### Frontière de confiance
 
-Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas automatiquement une preuve. Les adaptateurs actuels publient des candidats non certifiés. Un moteur externe ne peut pas se déclarer lui-même vérifié. Seul un vérificateur local indépendant pourra élever un résultat au statut de preuve acceptée.
+Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas automatiquement une preuve. Les adaptateurs actuels publient des candidats non certifiés par défaut. Un plafond de confiance défini par l'hôte empêche un moteur de revendiquer un niveau supérieur à celui qui lui est accordé ; un moteur externe ne peut pas se déclarer lui-même vérifié. Seul un vérificateur local indépendant pourra élever un résultat au statut de preuve acceptée.
 
 ### État d'implémentation
 
