@@ -1,5 +1,14 @@
 # Changelog du langage
 
+## 2026-12-26 — Formalisation auto-hébergée et interopérabilité Erlang/Pony
+
+- Ajout du contrat de spécification formelle écrite en Heaven et d'un inventaire descriptif du noyau Peano.
+- Ajout d'un modèle exécutable de shift/substitution De Bruijn avec 16 cas de régression ; il n'est pas présenté comme une preuve du noyau Zig.
+- Définition des frontières d'interopérabilité River avec Erlang/OTP et Pony : messages, acteurs et mobilité sont des niveaux distincts.
+- Les passerelles, codecs ETF, adapters Pony et migrations de processus restent à implémenter.
+
+
+
 ### 2026-12-26 — Intégrité des benchmarks
 
 - Le harness `bench/representation/measure.py` utilise désormais la médiane des répétitions et publie min/max.
