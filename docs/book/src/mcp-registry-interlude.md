@@ -8,7 +8,7 @@ décrit le contrat actuel du serveur MCP Zig et du registre Heaven.
 - **Déclaré** : le nom et le schéma figurent dans lib/tool_registry.hvn.
 - **Exposé** : l'outil apparaît dans tools/list.
 - **Appelable** : le registre autorise tools/call et le serveur dispose d'un dispatch.
-- **Validé** : un discriminateur MCP bloquant existe pour le comportement concerné.
+- **Validé** : un smoke test MCP bloquant exerce le schéma et le dispatch ; ce n'est pas une validation sémantique.
 
 ![Cycle de vie des outils MCP](images/mcp-registry-lifecycle.svg)
 
@@ -33,18 +33,23 @@ annoncés et leurs appels sont refusés.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Seul heaven_prove est actuellement marqué validated=true, car son
-discriminateur MCP est exécuté par la CI. Pour les autres outils,
-validated=false signifie que la couverture de test MCP bloquante est
-insuffisante, et non que leur résultat est nécessairement incorrect.
+13 outils sur 14 sont actuellement marqués validated=true : leur schéma
+et leur dispatch sont exercés par le smoke test MCP bloquant. heaven_integrate
+reste false parce que son implémentation est connue pour retourner des
+résultats incorrects. heaven_prove possède en plus un discriminateur de
+soundness dédié. Pour les outils non validés, false indique une couverture
+insuffisante ou une limitation connue, pas nécessairement une erreur sur
+chaque entrée.
 
 ## Limites assumées
 
-Cette étape ne valide pas encore exhaustivement chaque inputSchema
-contre son parseur d'arguments réel. Elle ne couvre pas non plus tous
-les chemins de succès et d'échec des quatorze outils exposés. Le
-dispatch d'implémentation demeure une cascade Zig ; le registre contrôle
-l'admission, mais ne génère pas encore la table de dispatch.
+À chaque appel, le serveur valide les champs requis et les types primitifs
+de inputSchema avant le dispatch. Le scénario de cycle de vie exerce les
+14 outils exposés, leurs schémas, les appels valides, les arguments manquants
+et les types incorrects, ainsi que plusieurs erreurs d'exécution. Les
+sous-schémas JSON imbriqués et l'exactitude sémantique des résultats ne sont
+pas validés exhaustivement. Le champ kind du registre choisit la famille
+Heaven ou Zig ; la sélection du handler natif concret reste une table fermée.
 
 La suite du chantier doit rapprocher schémas et parseurs, étendre les
 tests de bout en bout, puis remplacer progressivement le dispatch par
