@@ -304,8 +304,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "knowledge_store", .module = knowledge_store_mod },
             .{ .name = "knowledge_rdfs", .module = knowledge_rdfs_mod },
             .{ .name = "triple", .module = knowledge_triple_mod },
-            .{ .name = "prolog", .module = prolog_mod },
-            .{ .name = "kanren_expr", .module = kanren_expr_mod },
             .{ .name = "expr", .module = expr_mod },
         },
     });
@@ -713,6 +711,8 @@ pub fn build(b: *std.Build) void {
         },
     });
     prolog_mod.addImport("matrix_lib", matrix_mod);
+    knowledge_orchestrator_mod.addImport("prolog", prolog_mod);
+    knowledge_orchestrator_mod.addImport("kanren_expr", kanren_expr_mod);
 
     const synthesis_mod = b.createModule(.{
         .root_source_file = b.path("src/inference/neural/synthesis.zig"),
