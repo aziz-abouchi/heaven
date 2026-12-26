@@ -16,7 +16,7 @@
 
 Pourquoi un langage a besoin d'une preuve mathématique de sa correction.
 Trois précédents industriels : CompCert (C, CompCert C), RustBelt (Rust),
-Pony (types de capacités). Position de Heaven : CIC + Eq/refl, cible HoTT.
+Pony (types de capacités). Position de Heaven (décision du 2026-12-26) : noyau cubique computationnel comme cible ; socle dépendant minimal, sans CIC classique complet autonome.
 
 ## 41.2 Syntaxe du noyau
 
@@ -107,3 +107,18 @@ d'évidence.
 
 La mécanisation Cubical Agda mentionnée en 41.7 reste exploratoire. Trois conditions cumulatives sont requises avant tout raccordement au chemin de certification : (a) soundness du noyau (aucun `verified` sans validation indépendante), (b) noyau CIC consolidé (application dépendante, quotients, conversion β vérifiés), (c) type `Path` natif avec sémantique effective (univalence, HIT), distinct de la façade symbolique `lib/hott/path.hvn`. Voir chapitre 22 pour la discussion HoTT/HITs/univalence.
 
+
+
+## Décision de fondation — 2026-12-26
+
+La cible n'est pas de compléter un CIC classique autonome avant d'entamer
+HoTT. Heaven vise un noyau de théorie des types dépendants cubique et
+computationnel. Le socle `Π`, `Σ`, univers, inductifs, substitution et
+conversion reste nécessaire, mais il doit être conçu pour les dimensions,
+les chemins dépendants, la composition de Kan et `Glue`. Aucun principe UIP/K
+ne doit être ajouté au profil cubique. L'univalence doit découler du calcul,
+pas d'un axiome opaque.
+
+Cette décision est une direction d'architecture, pas une capacité livrée.
+Voir [`_cubical_foundations_roadmap.md`](../../spec/_cubical_foundations_roadmap.md)
+pour les phases, critères d'acceptation et limites.

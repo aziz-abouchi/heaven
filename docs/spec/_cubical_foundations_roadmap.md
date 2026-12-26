@@ -30,6 +30,41 @@ Cartesian cubical type theory, en prenant Cubical Agda comme référence
 expérimentale et pédagogique. Le choix exact du calcul cubique, de ses
 dimensions et de son treillis de faces reste à spécifier avant codage.
 
+## Décision de trajectoire — 2026-12-26
+
+**Choix retenu : HoTT cubique computationnelle comme cible du noyau.**
+Heaven ne vise pas un CIC classique complet comme jalon produit autonome.
+Le CIC minimal reste un socle technique obligatoire, mais chaque règle et
+représentation nouvelle doit être évaluée à l'aune de sa compatibilité avec
+le calcul cubique retenu. Il ne faut ni implémenter d'abord toutes les
+extensions classiques puis refondre le noyau, ni introduire des axiomes
+classiques (notamment UIP/K) qui compromettraient la cible homotopique.
+
+Conséquences immédiates :
+
+- conserver et assainir le noyau Peano uniquement comme référence de
+  comportement historique et corpus de régression ; ne pas le faire évoluer
+  en parallèle comme second noyau logique ;
+- ne pas considérer `ast.zig` / `typechecker.zig` comme une base fiable à
+  étendre sans correction préalable ; leur représentation peut inspirer
+  l'élaboration, pas définir la confiance ;
+- construire un unique noyau cubique canonique, d'abord minimal et petit,
+  avec une représentation explicite des substitutions, dimensions et faces ;
+- traiter `Π`, `Σ`, univers, inductifs et conversion comme le socle
+  nécessaire au calcul cubique, pas comme un objectif CIC séparé ;
+- n'introduire ni UIP/K ni univalence axiomatique dans le profil cubique ;
+- maintenir QTT comme axe de conception dès le départ, mais différer son
+  intégration normative au noyau jusqu'à ce que les règles cubiques de base
+  soient stables et mécanisées ;
+- ne qualifier aucune capacité de HoTT, cubique ou univalente avant
+  l'existence de règles de calcul, d'un vérificateur raccordé et de tests
+  positifs et négatifs.
+
+Le choix entre variantes CCHM et Cartesian cubical reste une décision
+technique à prendre après un prototype comparatif de dimensions, contraintes
+de faces, composition et substitution. Cubical Agda est la référence
+comportementale, pas une spécification à recopier aveuglément.
+
 ## Vocabulaire et périmètre de « Full HoTT »
 
 Dans cette feuille de route, **Full HoTT** désigne un objectif de langage

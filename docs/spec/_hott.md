@@ -1,5 +1,13 @@
 # HoTT, HITs, Univalence — conception
 
+> **Statut historique : analyse antérieure, décision remplacée le 2026-12-26.**
+> La recommandation de rester en CIC standard jusqu'à V1 et de reporter
+> HoTT n'est plus la direction retenue. La décision actuelle est de viser
+> directement un noyau HoTT cubique computationnel, avec un socle dépendant
+> minimal plutôt qu'un CIC classique complet autonome.
+> La spécification de référence est désormais
+> [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md).
+
 **Date** : 2026-10-14
 **Statut** : analyse + décision. Aucune implémentation.
 **But** : documenter honnêtement l'écart entre le noyau CIC de
