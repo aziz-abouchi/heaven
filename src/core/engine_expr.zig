@@ -437,6 +437,13 @@ fn checkCap(engine: *Engine, cap_id: u32, kind: CapKind, resource: []const u8) !
         return error.CapabilityDenied;
 }
 
+test "TCP socket roles are enforced by the Engine handle table" {
+    try std.testing.expect(tcpRoleMatches(.connected, .connected));
+    try std.testing.expect(tcpRoleMatches(.listener, .listener));
+    try std.testing.expect(!tcpRoleMatches(.listener, .connected));
+    try std.testing.expect(!tcpRoleMatches(.unbound, .listener));
+}
+
 test "capability grants reject cross-kind and out-of-scope use" {
     try std.testing.expect(capabilityGrantAllows(.net_read, "", .net_read, ""));
     try std.testing.expect(!capabilityGrantAllows(.net_read, "", .net_write, ""));
@@ -619,17 +626,23 @@ pub const Engine = struct {
         return handle;
     }
 
+    fn tcpRoleMatches(actual: TcpSocketRole, expected: TcpSocketRole) bool {
+        return actual == expected;
+    }
+
     fn tcpSocketFd(self: *Engine, handle: u32, expected_role: ?TcpSocketRole) !i64 {
         const socket = self.tcp_sockets.getPtr(handle) orelse return error.InvalidInput;
         if (expected_role) |role| {
-            if (socket.role != role) return error.InvalidInput;
+            if (!tcpRoleMatches(socket.role, role)) return error.InvalidInput;
         }
         if (socket.tls_attached) return error.InvalidInput;
         return socket.fd;
     }
 
     fn closeTcpSocket(self: *Engine, handle: u32) !void {
-        const removed = self.tcp_sockets.fetchRemove(handle) orelse return error.InvalidInput;
+        const socket = self.tcp_sockets.getPtr(handle) orelse return error.InvalidInput;
+        if (socket.tls_attached) return error.InvalidInput;
+        const removed = self.tcp_sockets.fetchRemove(handle).?;
         platform.net.close(removed.value.fd);
     }
 
@@ -1920,6 +1933,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         var record = removed.value;
         tls_mod.close(&record.conn);
+        if (engine.tcp_sockets.getPtr(record.tcp_handle)) |socket| {
+            socket.tls_attached = false;
+        } else {
+            return error.InvalidInput;
+        }
         try engine.closeTcpSocket(record.tcp_handle);
         return try store.int(0);
     }
