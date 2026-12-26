@@ -33,7 +33,7 @@ const NoopRuntimeMutex = struct {
     pub fn lock(_: *@This()) void {}
     pub fn unlock(_: *@This()) void {}
 };
-const RuntimeMutex = if (builtin.cpu.arch == .wasm32) NoopRuntimeMutex else std.Thread.Mutex;
+pub const RuntimeMutex = if (builtin.cpu.arch == .wasm32) NoopRuntimeMutex else std.Thread.Mutex;
 
 inline fn tracePrint(comptime fmt: []const u8, args: anytype) void {
     if (comptime is_freestanding) return;
