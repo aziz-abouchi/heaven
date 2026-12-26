@@ -750,7 +750,7 @@ Le writer de module versionné est maintenant présent dans `src/core/module_dum
 
 ## Décision de frontière — Zig bootstrap, Heaven cible (2026-12-26)
 
-La roadmap historique doit désormais être lue avec [\`_zig_bootstrap_boundary.md\`](./_zig_bootstrap_boundary.md).
+La roadmap historique doit désormais être lue avec [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md).
 
 **Règle normative :** Zig est un langage de bootstrap transitoire, pas la définition permanente de la sémantique du compilateur ou du runtime. Toute nouvelle brique Zig qui porte une politique Heaven doit avoir un contrat indépendant du langage hôte, une cible Heaven-native identifiée et des tests de conformité/différentiels.
 
