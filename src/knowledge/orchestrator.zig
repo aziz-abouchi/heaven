@@ -719,11 +719,12 @@ test "registry owns bounded adapter metadata" {
 
     const name = try allocator.dupe(u8, "test.owned");
     const capabilities = try allocator.dupe(Capability, &.{.ontology});
+    var dummy: u8 = 0;
     try registry.register(.{
         .name = name,
         .engine = .ontology,
         .capabilities = capabilities,
-        .context = undefined,
+        .context = @ptrCast(&dummy),
         .execute = struct {
             fn run(_: *anyopaque, _: Request, _: *Collector) anyerror!void {}
         }.run,
