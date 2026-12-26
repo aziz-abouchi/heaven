@@ -3,6 +3,8 @@
 const std = @import("std");
 const reasoning = @import("knowledge_reasoning");
 const assertion = @import("assertion");
+const knowledge_store = @import("knowledge_store");
+const rdfs = @import("knowledge_rdfs");
 
 const Allocator = std.mem.Allocator;
 
@@ -323,4 +325,104 @@ fn discardResultsFrom(
         if (result.evidence.premises.len > 0) allocator.free(result.evidence.premises);
     }
     results.items.len = start;
+}
+
+/// Context for the built-in RDFS adapter. The caller owns both this context
+/// and the read-only source store for at least as long as the registry uses it.
+pub const RdfsContext = struct {
+    allocator: Allocator,
+    store: *const knowledge_store.Store,
+};
+
+pub fn registerRdfs(registry: *Registry, context: *RdfsContext) !void {
+    try registry.register(.{
+        .name = "heaven.rdfs",
+        .engine = .ontology,
+        .capabilities = &.{.ontology},
+        .context = @ptrCast(context),
+        .execute = runRdfs,
+    });
+}
+
+fn runRdfs(raw_context: *anyopaque, request: Request, collector: *Collector) anyerror!void {
+    _ = request;
+    const context: *RdfsContext = @ptrCast(@alignCast(raw_context));
+    const reasoner = rdfs.Reasoner.init(context.allocator);
+    var inferred = try reasoner.close(context.store);
+    defer rdfs.Reasoner.deinitResults(context.allocator, &inferred);
+
+    for (inferred.items) |item| {
+        const subject = try formatNode(context.allocator, item.triple.subject);
+        defer context.allocator.free(subject);
+        const predicate = try formatNode(context.allocator, item.triple.predicate);
+        defer context.allocator.free(predicate);
+        const object = try formatNode(context.allocator, item.triple.object);
+        defer context.allocator.free(object);
+
+        try collector.emit(.{
+            .evidence = reasoning.Evidence.fromAssertion(item),
+            .subject = subject,
+            .predicate = predicate,
+            .object = object,
+        });
+    }
+}
+
+fn formatNode(allocator: Allocator, node: assertion.triple.Node) ![]u8 {
+    return switch (node) {
+        .resource => |resource| switch (resource) {
+            .uri => |uri| try std.fmt.allocPrint(allocator, "<{s}>", .{uri}),
+            .blank => |blank| try std.fmt.allocPrint(
+                allocator,
+                "_:{s}:{s}:{s}",
+                .{ blank.source_id, blank.revision orelse "", blank.label },
+            ),
+        },
+        .literal => error.UnexpectedLiteral,
+    };
+}
+
+test "orchestrator invokes the native RDFS reasoner and retains premise evidence" {
+    var store = knowledge_store.Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const subclass_uri = rdfs.RDFS_SUBCLASS_OF;
+    _ = try store.add(.{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:heaven:Dog" } },
+            .predicate = .{ .resource = .{ .uri = subclass_uri } },
+            .object = .{ .resource = .{ .uri = "urn:heaven:Mammal" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+    _ = try store.add(.{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "urn:heaven:Mammal" } },
+            .predicate = .{ .resource = .{ .uri = subclass_uri } },
+            .object = .{ .resource = .{ .uri = "urn:heaven:Animal" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+
+    var context = RdfsContext{ .allocator = std.testing.allocator, .store = &store };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerRdfs(&registry, &context);
+
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+    var report = try orchestrator.execute(.{
+        .query = "infer subclass closure",
+        .required = &.{.ontology},
+    });
+    defer report.deinit();
+
+    try std.testing.expectEqual(@as(usize, 1), report.results.items.len);
+    const result = report.results.items[0];
+    try std.testing.expectEqualStrings("<urn:heaven:Dog>", result.subject);
+    try std.testing.expectEqualStrings("<urn:heaven:Animal>", result.object);
+    try std.testing.expectEqual(reasoning.Engine.ontology, result.evidence.engine);
+    try std.testing.expectEqual(reasoning.Trust.inferred, result.evidence.trust);
+    try std.testing.expectEqual(@as(usize, 2), result.evidence.premises.len);
 }
