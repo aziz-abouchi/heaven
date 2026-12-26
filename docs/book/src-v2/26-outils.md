@@ -221,8 +221,13 @@ toutes équivalentes. Heaven sépare désormais quatre questions :
 1. **Déclaré** : l'outil existe dans le registre autoritaire.
 2. **Exposé** : il apparaît dans la réponse MCP tools/list.
 3. **Appelable** : le registre autorise explicitement le dispatch.
-4. **Validé** : un test MCP bloquant existe pour une partie définie de son
-   comportement. Cela ne constitue pas une preuve formelle de correction.
+4. **Validé** : un smoke test MCP bloquant dédié exerce le schéma et le dispatch.
+   Trois outils sur 14 portent ce marqueur : `echo`, `mlcpd_equiv` et
+   `heaven_prove`. Le scénario de cycle de vie exerce séparément les schémas
+   et dispatchs des 14 outils exposés. `false` signifie qu'aucun smoke test
+   dédié n'est enregistré, pas que chaque résultat est incorrect.
+   `heaven_prove` possède en plus un discriminateur de soundness dédié.
+   Ce statut n'est pas une preuve de correction sémantique générale.
 
 ![Cycle de vie du registre MCP](images/26-tool-lifecycle.svg)
 
@@ -240,15 +245,39 @@ isError=true. Les erreurs d'arguments requis et les échecs d'exécution
 reconnus sont également signalés comme erreurs, sans arrêter la boucle
 JSON-RPC.
 
+**Limite de sécurité de `fs_read` :** l'outil est destiné à un usage
+local/de confiance. Le magic sous-jacent `@fs_read` n'applique pas encore
+le handle ni le scope de ressource ; `fs_read_public` n'est donc pas une
+sandbox. Voir [l'issue #100](https://github.com/aziz-abouchi/heaven/issues/100).
+
+Le champ `kind` est également lu depuis le registre au moment de l'appel :
+`0` route vers `TT.run_tool` (outils Heaven), `1` vers la table fermée
+des handlers Zig. Le transport ne maintient donc plus une seconde liste
+des cinq noms Heaven ; le nom sélectionne ensuite l'implémentation précise.
+
 Le statut détaillé est transporté dans _meta["io.heaven/tool-lifecycle"].
 Il contient lifecycle, dispatchable et validated. Ce sont des métadonnées
 Heaven namespacées, distinctes des annotations MCP standard, qui restent
 réservées aux hints de comportement définis par le protocole.
 
-**Limite actuelle :** le statut validated est conservateur et ne signifie
-pas que tous les schémas ont été comparés aux parseurs réels ni que tous
-les outils ont une couverture exhaustive succès/échec. Ce travail reste
-une étape séparée de la fiabilisation MCP.
+**Validation des arguments à l'entrée :** avant le dispatch, le serveur
+lit le `inputSchema` du registre et vérifie que les arguments forment un
+objet JSON, que les champs requis sont présents et que les types primitifs
+des propriétés fournies correspondent au schéma. Les tests CI comparent
+aussi, pour chacun des 14 outils exposés, les champs requis du schéma aux
+noms effectivement consommés par son handler.
+
+**Limite actuelle :** cette validation couvre le sous-ensemble de JSON
+Schema actuellement utilisé (`object`, `properties`, `required` et
+`type`). Elle ne démontre ni l'exactitude sémantique des résultats ni une
+couverture exhaustive de tous les chemins d'exécution. Le statut
+`validated` reste indépendant de lifecycle : il indique un smoke test
+bloquant dédié schéma + dispatch, pas une preuve sémantique. Trois outils
+sur 14 portent ce marqueur : `echo`, `mlcpd_equiv` et `heaven_prove`.
+Le scénario de cycle de vie exerce séparément les schémas et dispatchs des
+14 outils exposés. `false` signifie qu'aucun smoke test dédié n'est
+enregistré, pas que chaque résultat est incorrect. `heaven_prove` possède
+en plus un discriminateur de soundness dédié.
 
 
 ### Matrice actuelle
@@ -259,7 +288,9 @@ une étape séparée de la fiabilisation MCP.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Seul heaven_prove est actuellement marqué validated=true, car son
-discriminateur MCP est exécuté par la CI. Pour les autres outils,
-validated=false signifie « preuve de test MCP bloquante insuffisante »,
-et non « résultat faux ».
+Trois outils sur 14 sont actuellement marqués validated=true : echo,
+mlcpd_equiv et heaven_prove disposent d'un smoke test bloquant dédié pour
+leur schéma et leur dispatch. Le scénario de cycle de vie exerce séparément
+les schémas et dispatchs des 14 outils exposés. Pour les autres outils,
+false signifie qu'aucun smoke test dédié n'est enregistré, pas que chaque
+résultat est incorrect.
