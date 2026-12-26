@@ -90,6 +90,37 @@ pub const Options = struct {
     max_data_bytes: usize = 16 * 1024 * 1024,
     /// Compteurs de cout (R0, cf. cost_model.zig). `null` : aucune mesure, aucun surcout.
     cost: ?*cost_model.CostStats = null,
+    /// Etat partage entre plusieurs evaluations MIR du meme Store.
+    state: ?*RuntimeState = null,
+};
+
+/// Etat d'execution MIR persistant. Les globals et la region de donnees vivent
+/// au-dela d'une Machine : les adresses stockees dans les globals restent valides
+/// entre deux appels, jusqu'au deinit de cet etat.
+pub const RuntimeState = struct {
+    gpa: std.mem.Allocator,
+    globals: std.AutoHashMap(u32, i64),
+    data_storage: []u8,
+    data_stack: DataStack,
+
+    pub const DEFAULT_DATA_BYTES: usize = 16 * 1024 * 1024;
+
+    pub fn init(gpa: std.mem.Allocator, max_data_bytes: usize) !RuntimeState {
+        if (max_data_bytes == 0) return error.OutOfMemory;
+        const storage = try std.heap.page_allocator.alloc(u8, max_data_bytes);
+        return .{
+            .gpa = gpa,
+            .globals = std.AutoHashMap(u32, i64).init(gpa),
+            .data_storage = storage,
+            .data_stack = DataStack.init(storage),
+        };
+    }
+
+    pub fn deinit(self: *RuntimeState) void {
+        self.globals.deinit();
+        std.heap.page_allocator.free(self.data_storage);
+        self.* = undefined;
+    }
 };
 
 pub const Machine = struct {
@@ -97,6 +128,8 @@ pub const Machine = struct {
     /// Region de donnees a bump-pointer, reservee une fois hors du heap general.
     data_storage: []u8,
     data_stack: DataStack,
+    owns_data_storage: bool,
+    runtime_state: ?*RuntimeState = null,
     root: *MirFunction,
     env: ?*const expr_mod.Env,
     globals: std.AutoHashMap(u32, i64),
@@ -114,12 +147,21 @@ pub const Machine = struct {
     cost: ?*cost_model.CostStats = null,
 
     pub fn init(gpa: std.mem.Allocator, root: *MirFunction, opts: Options) !Machine {
-        if (opts.max_data_bytes == 0) return error.OutOfMemory;
-        const data_storage = try std.heap.page_allocator.alloc(u8, opts.max_data_bytes);
+        if (opts.state == null and opts.max_data_bytes == 0) return error.OutOfMemory;
+        const data_storage = if (opts.state) |state|
+            state.data_storage
+        else
+            try std.heap.page_allocator.alloc(u8, opts.max_data_bytes);
+        const data_stack = if (opts.state) |state|
+            state.data_stack
+        else
+            DataStack.init(data_storage);
         var m = Machine{
             .gpa = gpa,
             .data_storage = data_storage,
-            .data_stack = DataStack.init(data_storage),
+            .data_stack = data_stack,
+            .owns_data_storage = opts.state == null,
+            .runtime_state = opts.state,
             .root = root,
             .env = opts.env,
             .globals = std.AutoHashMap(u32, i64).init(gpa),
@@ -146,7 +188,7 @@ pub const Machine = struct {
                     arr[i] = @intFromPtr(buf.ptr);
                 }
                 arr[opts.argv.len] = 0;
-                try m.globals.put(sym, @bitCast(@as(u64, @intFromPtr(arr.ptr))));
+                try m.globalPut(sym, @bitCast(@as(u64, @intFromPtr(arr.ptr))));
             }
         }
         return m;
@@ -160,7 +202,24 @@ pub const Machine = struct {
         for (self.chunks.items) |c| self.gpa.free(c);
         self.chunks.deinit(self.gpa);
         self.str_addr.deinit();
-        std.heap.page_allocator.free(self.data_storage);
+        if (self.runtime_state) |state| {
+            state.data_stack = self.data_stack;
+        } else if (self.owns_data_storage) {
+            std.heap.page_allocator.free(self.data_storage);
+        }
+    }
+
+    fn globalGet(self: *const Machine, sym: u32) ?i64 {
+        if (self.runtime_state) |state| return state.globals.get(sym);
+        return self.globals.get(sym);
+    }
+
+    fn globalPut(self: *Machine, sym: u32, value: i64) !void {
+        if (self.runtime_state) |state| {
+            try state.globals.put(sym, value);
+        } else {
+            try self.globals.put(sym, value);
+        }
     }
 
     fn dataAlloc(self: *Machine, size: usize, alignment: usize) RunError![]u8 {
@@ -178,7 +237,7 @@ pub const Machine = struct {
     /// Résout un global seulement lorsqu'il est effectivement lu.
     /// Les valeurs écrites auparavant par `.store` restent prioritaires.
     fn loadGlobal(self: *Machine, sym: u32) RunError!i64 {
-        if (self.globals.get(sym)) |value| return value;
+        if (self.globalGet(sym)) |value| return value;
 
         const env = self.env orelse return error.UndefinedVariable;
         const id = env.get(sym) orelse return error.UndefinedVariable;
@@ -510,7 +569,7 @@ pub const Machine = struct {
                     .cmp_lt => |x| r[x.dest] = @intFromBool(r[x.lhs] < r[x.rhs]),
                     .cmp_eq => |x| r[x.dest] = @intFromBool(r[x.lhs] == r[x.rhs]),
                     .load => |l| r[l.dest] = try self.loadGlobal(l.sym),
-                    .store => |s| try self.globals.put(s.sym, r[s.src]),
+                    .store => |s| try self.globalPut(s.sym, r[s.src]),
                     .alloc => |al| {
                         const buf = try self.dataAlloc(@max(@as(usize, al.size), 1), 16);
                         @memset(buf, 0);
@@ -1034,4 +1093,43 @@ test "MIR guest allocation fails explicitly when its data stack is exhausted" {
     defer machine.deinit();
     try std.testing.expectError(error.OutOfMemory, machine.run());
     try std.testing.expectEqual(@as(usize, 0), machine.dataMemoryUsed());
+}
+
+test "MIR runtime state persists globals and guest memory across machines" {
+    const allocator = std.testing.allocator;
+    var store = expr_mod.Store.init(allocator);
+    defer store.deinit();
+
+    const sym = try store.interner.intern("persistent_answer");
+    var state = try RuntimeState.init(allocator, 256);
+    defer state.deinit();
+
+    var writer = MirFunction.initWithStore(allocator, &store);
+    defer writer.deinit();
+    const writer_block = try writer.newBlock();
+    const value_reg = writer.newReg();
+    const ptr_reg = writer.newReg();
+    try writer.blocks.items[writer_block].instrs.append(allocator, .{
+        .const_int = .{ .dest = value_reg, .value = 73 },
+    });
+    try writer.blocks.items[writer_block].instrs.append(allocator, .{
+        .alloc = .{ .dest = ptr_reg, .size = 8 },
+    });
+    try writer.blocks.items[writer_block].instrs.append(allocator, .{
+        .store = .{ .sym = sym, .src = value_reg },
+    });
+    writer.blocks.items[writer_block].terminator = .{ .ret = ptr_reg };
+
+    const guest_ptr = try runRoot(allocator, &writer, .{ .state = &state });
+    try std.testing.expect(guest_ptr != 0);
+    const used_after_write = state.data_stack.used();
+    try std.testing.expectEqual(@as(usize, 8), used_after_write);
+
+    var reader = try testLoadRoot(allocator, &store, sym);
+    defer reader.deinit();
+    try std.testing.expectEqual(
+        @as(i64, 73),
+        try runRoot(allocator, &reader, .{ .state = &state }),
+    );
+    try std.testing.expectEqual(used_after_write, state.data_stack.used());
 }
