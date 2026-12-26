@@ -36,7 +36,7 @@ Le noyau Peano (src/kernel/peano.zig) vérifie un fragment de termes et possède
 
 Le pont Core → Peano ne couvre qu'un sous-ensemble et ne lie pas encore chaque théorème .hvn au type vérifié. Le prototype verifyByInduction a été désactivé ; il ne certifie aucun théorème courant. Seul un terme accepté par le noyau pour son type exact peut recevoir un statut de vérification correspondant au périmètre du noyau.
 
-La soundness démontrée du noyau, la canonicité, la normalisation, les chemins cubiques, l'univalence et les HITs restent des objectifs. Le runtime, les I/O, MIR, QBE et WASM ne sont pas certifiés par ce noyau. Voir docs/spec/_trust_base.md et docs/spec/_cubical_foundations_roadmap.md.
+La soundness démontrée du noyau, la canonicité, la normalisation, les chemins cubiques, l'univalence et les HITs restent des objectifs. Le runtime, les I/O, MIR, QBE et WASM ne sont pas certifiés par ce noyau. Voir docs/spec/_trust_base.md, docs/spec/_peano_kernel_semantics.md et docs/spec/_cubical_foundations_roadmap.md.
 
 ## 41.6 Critère de progrès
 
