@@ -84,7 +84,7 @@ pub fn exprStructuralEq(store: *const Store, a: Id, b: Id) bool {
 pub const MatchError = error{ OutOfMemory, MatchFailed };
 
 pub const Bindings = struct {
-    map: std.AutoHashMapUnmanaged(Sym, Id),
+    map: std.AutoHashMapUnmanaged(expr.Sym, Id),
     allocator: Allocator,
 
     pub fn init(allocator: Allocator) Bindings {
@@ -276,7 +276,9 @@ pub fn substitutePattern(store: *Store, pattern_id: Id, bindings: anytype, alloc
             return store.apply(new_func, new_args.items);
         },
         .bind => {
-            const children = node.span_a.slice(store.pool.items);
+            const children_src = node.span_a.slice(store.pool.items);
+            const children = try allocator.dupe(Id, children_src);
+            defer allocator.free(children);
             if (children.len != 2) return error.InvalidExpr;
 
             const new_val = try substitutePattern(store, children[0], bindings, allocator);
@@ -365,4 +367,31 @@ pub fn substitutePattern(store: *Store, pattern_id: Id, bindings: anytype, alloc
         },
         else => return pattern_id,
     }
+}
+
+
+test "substitutePattern snapshots bind children across forced pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const func = try store.sym("f");
+    const arg = try store.int(1);
+    const value = try store.apply(func, &.{arg});
+    const body = try store.apply(func, &.{arg});
+    const name_id = try store.sym("x");
+    const root = try store.bindSymWithBody(store.get(name_id).payload, value, body);
+    var bindings = std.AutoHashMapUnmanaged(Sym, Id){};
+    defer bindings.deinit(allocator);
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    const result = try substitutePattern(&store, root, &bindings, allocator);
+
+    try std.testing.expectEqual(expr.Tag.bind, store.get(result).tag);
+    const children = store.spanSliceConst(store.get(result).span_a);
+    try std.testing.expectEqual(@as(usize, 2), children.len);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(children[0]).tag);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(children[1]).tag);
 }
