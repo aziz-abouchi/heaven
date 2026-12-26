@@ -1,5 +1,7 @@
 const std = @import("std");
 const Ast = @import("matrix_lib");
+const expr = @import("expr");
+const Span = expr.Span;
 const Bridge = @import("matrix_bridge").MatrixBridge;
 
 pub const Lowering = struct {
@@ -24,7 +26,10 @@ pub const Lowering = struct {
                 var out = std.ArrayListUnmanaged(Ast.BobId){};
                 defer out.deinit(self.allocator);
 
-                const children = node.span_a.slice(pool);
+                // Recursive lowering can push nested source_file spans
+                // into this same Store, so own the child IDs first.
+                const children = try store.snapshotArgs(self.allocator, node.span_a.slice(pool));
+                defer self.allocator.free(children);
                 for (children) |c| {
                     try out.append(self.allocator, try self.lowerNode(c));
                 }
@@ -36,7 +41,8 @@ pub const Lowering = struct {
                 var body = std.ArrayListUnmanaged(Ast.BobId){};
                 defer body.deinit(self.allocator);
 
-                const children = node.span_a.slice(pool);
+                const children = try store.snapshotArgs(self.allocator, node.span_a.slice(pool));
+                defer self.allocator.free(children);
                 for (children) |c| {
                     try body.append(self.allocator, try self.lowerNode(c));
                 }
@@ -48,7 +54,8 @@ pub const Lowering = struct {
             },
 
             .call => {
-                const args = node.span_a.slice(pool);
+                const args = try store.snapshotArgs(self.allocator, node.span_a.slice(pool));
+                defer self.allocator.free(args);
 
                 const callee = args[0];
                 var lowered_args = std.ArrayListUnmanaged(Ast.BobId){};
@@ -62,7 +69,8 @@ pub const Lowering = struct {
             },
 
             .binary => {
-                const args = node.span_a.slice(pool);
+                const args = try store.snapshotArgs(self.allocator, node.span_a.slice(pool));
+                defer self.allocator.free(args);
                 if (args.len != 2) return error.InvalidSyntax;
 
                 return store.binop(
@@ -80,3 +88,86 @@ pub const Lowering = struct {
         }
     }
 };
+
+
+test "Lowering snapshots every recursive AST span across pool growth" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var bridge = Bridge.init(&store, allocator);
+    var lowering = Lowering.init(allocator, &bridge);
+
+    const leaf = try store.addNode(.{
+        .tag = .block,
+        .payload = 0,
+        .aux = 0,
+        .span_a = Span.EMPTY,
+        .span_b = Span.EMPTY,
+    });
+    const inner_span = try store.pushSpan(&.{leaf});
+    const inner = try store.addNode(.{
+        .tag = .source_file,
+        .payload = 0,
+        .aux = 0,
+        .span_a = inner_span,
+        .span_b = Span.EMPTY,
+    });
+    const plus_id = try store.sym("+");
+    const plus_sym = store.get(plus_id).payload;
+
+    const block_span = try store.pushSpan(&.{ inner, inner });
+    const block = try store.addNode(.{
+        .tag = .block,
+        .payload = 0,
+        .aux = 0,
+        .span_a = block_span,
+        .span_b = Span.EMPTY,
+    });
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    var capacity_before = store.pool.capacity;
+    const lowered_block = try lowering.lowerNode(block);
+    try std.testing.expectEqual(expr.Tag.block, store.get(lowered_block).tag);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+
+    const source_span = try store.pushSpan(&.{ inner, inner });
+    const source = try store.addNode(.{
+        .tag = .source_file,
+        .payload = 0,
+        .aux = 0,
+        .span_a = source_span,
+        .span_b = Span.EMPTY,
+    });
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    capacity_before = store.pool.capacity;
+    const lowered_source = try lowering.lowerNode(source);
+    try std.testing.expectEqual(expr.Tag.source_file, store.get(lowered_source).tag);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+
+    const call_span = try store.pushSpan(&.{ inner, inner, inner });
+    const call = try store.addNode(.{
+        .tag = .call,
+        .payload = 0,
+        .aux = 0,
+        .span_a = call_span,
+        .span_b = Span.EMPTY,
+    });
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    capacity_before = store.pool.capacity;
+    const lowered_call = try lowering.lowerNode(call);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(lowered_call).tag);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+
+    const binary_span = try store.pushSpan(&.{ inner, inner });
+    const binary = try store.addNode(.{
+        .tag = .binary,
+        .payload = plus_sym,
+        .aux = 0,
+        .span_a = binary_span,
+        .span_b = Span.EMPTY,
+    });
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    capacity_before = store.pool.capacity;
+    const lowered_binary = try lowering.lowerNode(binary);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(lowered_binary).tag);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+}
