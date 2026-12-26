@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="460" viewBox="0 0 960 460" role="img" aria-labelledby="title desc">
+  <title id="title">Prototype R1 — frames explicites et environnements possédés</title>
+  <desc id="desc">Sous-ensemble expérimental hors Engine.eval : une machine explicite conserve les frames, les environnements lexicaux imbriqués et les valeurs de tuples pour suspendre et reprendre sans rejouer les éléments déjà évalués.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 Z" fill="#64748b"/></marker>
+    <style>
+      .box{fill:#f8fafc;stroke:#64748b;stroke-width:2;rx:14}
+      .blue{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:14}
+      .green{fill:#ecfdf5;stroke:#059669;stroke-width:2;rx:14}
+      .amber{fill:#fffbeb;stroke:#d97706;stroke-width:2;rx:14}
+      .h{font:600 19px system-ui,sans-serif;fill:#0f172a}
+      .p{font:14px system-ui,sans-serif;fill:#334155}
+      .s{font:12px system-ui,sans-serif;fill:#475569}
+      .arrow{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="30" y="36" width="205" height="100" class="box"/>
+  <text x="132" y="72" text-anchor="middle" class="h">Expression Core</text>
+  <text x="132" y="99" text-anchor="middle" class="p">bind · apply · tuple · if</text>
+  <path d="M235 86 H285" class="arrow"/>
+  <rect x="295" y="36" width="250" height="100" class="blue"/>
+  <text x="420" y="72" text-anchor="middle" class="h">R1StepMachine</text>
+  <text x="420" y="99" text-anchor="middle" class="p">pile de frames explicites</text>
+  <path d="M545 86 H595" class="arrow"/>
+  <rect x="605" y="36" width="325" height="100" class="green"/>
+  <text x="767" y="72" text-anchor="middle" class="h">Suspendre / reprendre</text>
+  <text x="767" y="99" text-anchor="middle" class="p">index + résultats déjà calculés</text>
+
+  <rect x="40" y="190" width="410" height="205" class="amber"/>
+  <text x="245" y="224" text-anchor="middle" class="h">Frame binding</text>
+  <rect x="75" y="248" width="145" height="82" class="box"/>
+  <text x="147" y="278" text-anchor="middle" class="p">Env parent</text>
+  <text x="147" y="303" text-anchor="middle" class="s">valeur évaluée ici</text>
+  <path d="M220 289 H258" class="arrow"/>
+  <rect x="270" y="248" width="145" height="82" class="green"/>
+  <text x="342" y="278" text-anchor="middle" class="p">Env clone</text>
+  <text x="342" y="303" text-anchor="middle" class="s">binding + corps</text>
+  <text x="245" y="365" text-anchor="middle" class="s">pop : restaurer le parent, libérer le clone</text>
+
+  <rect x="510" y="190" width="410" height="205" class="blue"/>
+  <text x="715" y="224" text-anchor="middle" class="h">Frame tuple</text>
+  <rect x="545" y="248" width="155" height="82" class="box"/>
+  <text x="622" y="278" text-anchor="middle" class="p">Enfants</text>
+  <text x="622" y="303" text-anchor="middle" class="s">ordre gauche → droite</text>
+  <path d="M700 289 H738" class="arrow"/>
+  <rect x="750" y="248" width="135" height="82" class="green"/>
+  <text x="817" y="278" text-anchor="middle" class="p">Valeurs</text>
+  <text x="817" y="303" text-anchor="middle" class="s">slot par élément</text>
+  <text x="715" y="365" text-anchor="middle" class="s">allocation contiguë · index conservé · pas de replay</text>
+
+  <text x="480" y="438" text-anchor="middle" class="s">Prototype testé séparément — pas encore intégré à Engine.eval ni au scheduler général</text>
+</svg>
