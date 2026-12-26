@@ -35,9 +35,9 @@ peut faire.
 
 ### Ce qui existe déjà
 
-- `cap_acquire` crée un handle Engine ; `checkCap` vérifie kind et ressource sur plusieurs magics.
-- Pattern capability dans les noms et applications couvertes ; `@net_socket` et `@egraph_snapshot` restent des chemins sans vérification.
-- Acquisition self-service et scope `any` : pas une frontière de sécurité.
+- `cap_acquire` crée un handle Engine ; `checkCap` vérifie le kind sur certaines magics UDP (`@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout`), mais les callsites passent une ressource vide et ne restreignent donc pas l'IP/port.
+- Les magics TCP (`@net_socket`, `@net_connect`, `@net_listen`, `@net_accept`, `@net_read`, `@net_write`, `@net_close`, `@net_http_respond`) et TLS (`@tls_connect/read/write/close`) n'appliquent pas actuellement `checkCap`; plusieurs évaluent puis jettent le handle. `@fs_read` fait de même (issue #100) et `@egraph_snapshot` ignore son handle.
+- Couverture réseau/TLS à compléter : issue #123. Acquisition self-service et scope `any` : pas une frontière de sécurité.
 
 ### Niveau A — raw_syscall avec capability
 

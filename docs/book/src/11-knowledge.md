@@ -379,6 +379,8 @@ le montre `examples/open_data/wikidata_live.hvn`.
 
 Testé live (2026-10-20) : `HTTP/1.1 200 OK ... server: mw-web`.
 
+**Limite de sécurité (mise à jour 2026-12-26) :** ce test prouve le transport HTTPS, pas l'application des capabilities. `@net_connect` et `@tls_connect/read/write/close` n'appellent actuellement pas `checkCap` ; le handle `net:connect` montré ici est évalué puis ignoré. Voir l'issue [#123](https://github.com/aziz-abouchi/heaven/issues/123).
+
 ### Ce qui ne marche pas encore
 
 - **DNS `.hvn`** : `@net_connect` prend une IP, pas un hostname.

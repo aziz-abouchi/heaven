@@ -496,3 +496,19 @@ Cinq modules de test en Heaven pur, zéro Zig. 43 tests verts au total.
 | `core/std/loadtest.hvn` | Charge in-process (loadtest_run, loadtest_iter, max 50) | 4 |
 
 Voir ch. 23 (Validation) du livre pour l'usage détaillé.
+
+
+**Limites de sécurité FS et réseau (2026-12-26) :** les magics `@fs_read`,
+TCP et UDP appliquent désormais des contrôles de kind et de scope sur les
+opérations couvertes. `@fs_read` refuse les segments `..` et les octets NUL ;
+les scopes fichiers sont exacts par défaut et le wildcard final `*` exprime
+un préfixe explicite. Les scopes réseau vérifient les opérations couvertes,
+notamment les destinations IP/port pour connect et UDP sendto.
+
+Cette tranche ne constitue pas une sandbox : `cap_acquire` reste self-service,
+les opérations `@net_accept/read/write/close` ne sont pas toutes liées à des
+handles sockets validés, et la canonicalisation des liens symboliques ainsi
+que les fenêtres TOCTOU restent à traiter. Ne pas exposer ces magics à du code
+non fiable sans politique de grants hôte et confinement du processus
+([issues #100](https://github.com/aziz-abouchi/heaven/issues/100) et
+[#123](https://github.com/aziz-abouchi/heaven/issues/123)).
