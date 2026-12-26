@@ -27,6 +27,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
   Heaven (ce que Heaven ajoute / perd).
 
+## E-Graph et réécriture
+
+- [`_egraph_invariants.md`](./_egraph_invariants.md) — durée de vie des buffers `classes.items` / `nodes.items`, snapshots avant mutation et limites de l'équivalence-saturation.
+
 ## Convergence des talents
 
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
