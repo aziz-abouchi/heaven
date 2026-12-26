@@ -163,8 +163,12 @@ pub fn unify(ctx: *const Ctx, a: Id, b: Id, subst: *Subst) UnifyError!bool {
 
     // span_a = [head] ++ args.
     if (!try unify(ctx, na.payload, nb.payload, subst)) return false;
-    const all_a = ctx.store.spanSliceConst(na.span_a);
-    const all_b = ctx.store.spanSliceConst(nb.span_a);
+    // Recursive unify() can canonicalize AC expressions and append spans
+    // into this same Store. Own both argument lists before descending.
+    const all_a = try ctx.store.snapshotArgs(ctx.allocator, ctx.store.spanSliceConst(na.span_a));
+    defer ctx.allocator.free(all_a);
+    const all_b = try ctx.store.snapshotArgs(ctx.allocator, ctx.store.spanSliceConst(nb.span_a));
+    defer ctx.allocator.free(all_b);
     if (all_a.len != all_b.len) return false;
     for (all_a, all_b) |x, y| {
         if (!try unify(ctx, x, y, subst)) return false;
@@ -469,4 +473,32 @@ test "unification dependante - Vec (add n m) unifie avec Vec (add m n) via AC" {
     // Unifier (doit réussir grâce à la normalisation AC)
     const result = try unify(&ctx, vec_n_m, vec_m_n, &subst);
     try std.testing.expect(result);
+}
+
+
+test "unify snapshots parent arguments across recursive AC canonicalization" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const add = try store.sym("add");
+    const zero = try store.sym("zero");
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const left = try store.apply(add, &.{ zero, x });
+    const right = try store.apply(add, &.{ x, zero });
+    const outer = try store.sym("f");
+    const a = try store.apply(outer, &.{ left, one });
+    const b = try store.apply(outer, &.{ right, one });
+
+    // The recursive comparison of the first child canonicalizes both
+    // add applications and appends spans before the outer loop reads arg 2.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+    var subst = Subst{};
+    defer subst.deinit(allocator);
+    const ctx = Ctx{ .store = &store, .allocator = allocator };
+
+    try std.testing.expect(try unify(&ctx, a, b, &subst));
+    try std.testing.expect(store.pool.capacity > capacity_before);
 }
