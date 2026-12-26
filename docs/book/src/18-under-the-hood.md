@@ -110,6 +110,33 @@ un `Id` signale qu'on lit de la mémoire libérée.
 La parade : **snapshotter** avant tout appel qui peut réallouer. La
 fonction `snapshotArgs` du Store encapsule ce pattern.
 
+Ce n'est pas une règle réservée à l'évaluateur principal. Elle s'applique
+aussi aux chemins secondaires : `Heaven.interpForAssert` conserve des
+spans pendant l'évaluation de lambdas et de commandes intégrées ;
+`Math.deriveExpr` descend récursivement dans les arguments tout en
+ajoutant les résultats dérivés ; `lowerHpToStore` abaisse récursivement
+les enfants dans le Store qu'il est en train de lire. Ces chemins copient
+désormais les identifiants avant les appels qui peuvent faire croître
+le pool. Les tests de dérivation et d'abaissement provoquent intentionnellement
+cette croissance au-delà de la capacité initiale. Les passes récursives CAS et SimplifyEngine sont protégées et couvertes par
+des tests de croissance forcée ; les passes one-pass sont également testées
+et conservent le chemin sans allocation grâce à la copie préalable des IDs. La copie proof-helper est couverte par un test same-Store qui
+force la croissance du pool. Le TypeChecker conserve ses slices uniquement pendant des
+parcours qui ne mutent pas le Store. Le Typer classique,
+qui ne détient qu'un `*const Store`, ne peut pas invalider ses slices par
+mutation du pool.
+
+`Store.init` crée maintenant un Store vide : aucune allocation
+best-effort n'est cachée derrière une API non fallible. Pour le Store
+long-lived du runtime, `Heaven.init` appelle
+`Store.initWithCapacity(...)`, qui réserve explicitement les buffers
+et propage `OutOfMemory` au démarrage. Les autres Stores grandissent
+au fil des append fallibles. Un test force une réallocation pendant
+l'évaluation puis répète 10 000 évaluations imbriquées ; les tests de
+dérivation, lowering et copie same-Store forcent aussi le déplacement
+du pool. L'audit complet des emprunts reste suivi dans
+`docs/spec/_store_invariants.md` et dans l'issue #38.
+
 ## 4. L'évaluateur et l'environnement
 
 > **Phase bootstrap** : au démarrage, `std_loader.zig` charge d'abord
