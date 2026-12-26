@@ -140,6 +140,8 @@ pub const Kanren = struct {
             const fact_args = fact.span_a.slice(pool);
             if (pat_args.len != fact_args.len) continue;
             var subst = Subst.init(self.allocator);
+            var subst_owned = true;
+            errdefer if (subst_owned) subst.deinit();
             var ok = true;
             for (pat_args, fact_args) |pa, fa| {
                 unify(self.store, &subst, pa, fa) catch |err| {
@@ -147,18 +149,16 @@ pub const Kanren = struct {
                         ok = false;
                         break;
                     }
-                    subst.deinit();
                     return err;
                 };
             }
             if (ok) {
-                if (stream.answers.items.len >= max_answers) {
-                    subst.deinit();
-                    return error.KanrenResultLimitExceeded;
-                }
+                if (stream.answers.items.len >= max_answers) return error.KanrenResultLimitExceeded;
                 try stream.answers.append(self.allocator, subst);
+                subst_owned = false;
             } else {
                 subst.deinit();
+                subst_owned = false;
             }
         }
         return stream;
