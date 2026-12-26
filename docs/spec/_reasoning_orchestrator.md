@@ -31,7 +31,7 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 - exécution : limite configurable d'adaptateurs par requête ;
 - résultats : limite configurable, plafonnée à 4096.
 
-Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. L'adaptateur miniKanren reçoit un motif Core déjà construit : la construction/élaboration de requêtes depuis du texte reste à fournir. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
+Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. L'adaptateur utilise solveChecked, qui propage les erreurs d'allocation ; l'API solve historique reste disponible pour compatibilité. L'adaptateur miniKanren reçoit un motif Core déjà construit : la construction/élaboration de requêtes depuis du texte reste à fournir. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
 
 ## Frontière de confiance
 
