@@ -43,6 +43,18 @@ frontière d'autorisation/sandbox :
 7. **Ressources par préfixe** : chaque API doit définir explicitement si
    son scope est exact, hiérarchique ou wildcard.
 
+### Opérations TCP
+
+Les opérations `@net_accept`, `@net_read`, `@net_write` et
+`@net_close` vérifient leur kind avant l'appel système. La primitive
+agrégée `@net_http_respond` échoue fermé avec `NotSupported`, car elle
+ne permettait pas de contrôler séparément ces opérations.
+
+Cette vérification ne lie toutefois pas encore le fd à la capability qui
+a autorisé sa création. Un handle valide de kind correct peut donc encore
+être présenté avec un fd arbitraire. Le binding fd/capability, l'héritage
+TLS, les scopes réseau et les syscalls bruts restent à traiter.
+
 ## Conséquence
 
 La suppression du kind universel ferme une voie d'élévation triviale entre
