@@ -462,3 +462,24 @@ pub const PrologEngine = struct {
         return term[0] >= 'A' and term[0] <= 'Z';
     }
 };
+
+test "Prolog solveCheckedBounded enforces clause inspection budget" {
+    const allocator = std.testing.allocator;
+    var engine = PrologEngine.init(allocator);
+    defer engine.deinit();
+    try engine.parseFact("parent(a,b)");
+
+    const goal = PrologAtom{
+        .pred = "parent",
+        .args = .{ "a", "b", "", "", "", "", "", "" },
+        .arity = 2,
+    };
+    try std.testing.expectError(
+        error.PrologStepLimitExceeded,
+        engine.solveCheckedBounded(goal, allocator, 0),
+    );
+
+    var results = try engine.solveCheckedBounded(goal, allocator, 1);
+    defer results.deinit(allocator);
+    try std.testing.expectEqual(@as(usize, 1), results.items.len);
+}
