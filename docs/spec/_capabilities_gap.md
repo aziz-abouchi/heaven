@@ -62,9 +62,9 @@ non fiable, par l'OS ou un runtime réellement isolé.
   demande un handle ; les programmes importés commencent avec zéro droit.
 - Capacités transférables par dérivation restrictive, avec révocation et
   durée de vie explicites.
-- Associer les handles de ressources (fd, TLS, fichiers) à leur capability
-  d'origine et vérifier cette association à chaque opération. Les contrôles
-  TCP actuels valident le kind mais ne prouvent pas encore la provenance du fd.
+- Étendre l'ownership opaque aux handles UDP, fichiers et ressources
+  natives ; ajouter des capabilities TLS dédiées et leur liaison aux
+  handles TCP sous-jacents.
 - Auditer toutes les magics, FFI, syscalls et opérations indirectes.
 - Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 
