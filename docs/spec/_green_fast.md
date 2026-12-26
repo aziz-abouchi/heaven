@@ -116,3 +116,8 @@ Règles de conception du langage et du compilateur :
 Cette politique s'applique au langage, aux bibliothèques, au runtime, aux
 backends et aux outils de développement. Elle n'autorise jamais à supprimer
 une vérification nécessaire à la sûreté ou à la correction.
+
+
+## Comparaison externe et objectifs mesurables — 2026-12-26
+
+La charte [`_performance_charter.md`](./_performance_charter.md) rend ces principes opérationnels : corpus reproductible, comparaison Zig/Goose/Rattle épinglée, axes compilation/exécution/runtime/distribution/énergie séparés, budgets de coût, validation du code généré et critères de zéro coût. L'ambition de dépasser ces références est un objectif de recherche et d'ingénierie, pas un résultat établi. Les versions, commits et protocoles doivent accompagner chaque chiffre.
