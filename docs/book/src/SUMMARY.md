@@ -1,6 +1,6 @@
 # Summary
 
-> **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-24.
+> **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-26.
 > Les nombres de tests et les statuts évoluent avec le dépôt : consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` plutôt que les anciennes photographies de cette édition. L'annexe G conserve les pièges runtime documentés.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
@@ -57,6 +57,7 @@
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
 - [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
+- [Acteurs distribués : Erlang/OTP, Pony et River](43-acteurs-distribues.md) — passerelles, capacités et mobilité coopérative
 
 ---
 
