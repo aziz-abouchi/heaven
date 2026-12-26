@@ -340,7 +340,8 @@ pub const Infer = struct {
             .apply => {
                 const new_func = try self.substInType(node.payload, var_name, replacement);
                 const p = self.store.pool.items;
-                const args = node.span_a.slice(p);
+                const args = try self.store.snapshotArgs(self.env.allocator, node.span_a.slice(p));
+                defer self.env.allocator.free(args);
                 var new_args = std.ArrayListUnmanaged(Id){};
                 defer new_args.deinit(self.env.allocator);
                 for (args) |arg| {
@@ -350,7 +351,8 @@ pub const Infer = struct {
             },
             .bind => {
                 const p = self.store.pool.items;
-                const children = node.span_a.slice(p);
+                const children = try self.store.snapshotArgs(self.env.allocator, node.span_a.slice(p));
+                defer self.env.allocator.free(children);
 
                 if (children.len != 2) return error.ExtensionNotLowered;
 
@@ -639,4 +641,36 @@ test "infer — relation" {
     const str = try expr.toString(&store, t, allocator);
     defer allocator.free(str);
     try std.testing.expectEqualStrings("Relation", str);
+}
+
+
+test "substInType snapshots apply and bind spans across Store growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const func = try store.sym("f");
+    const x = try store.sym("x");
+    const replacement = try store.int(1);
+    const left = try store.apply(func, &.{x});
+    const right = try store.apply(func, &.{x});
+    const root = try store.apply(func, &.{ left, right });
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const apply_capacity = store.pool.capacity;
+    const applied = try infer.substInType(root, "x", replacement);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(applied).tag);
+    try std.testing.expect(store.pool.capacity > apply_capacity);
+
+    const bind_name = try store.sym("y");
+    const bind_value = try store.apply(func, &.{x});
+    const bind_body = try store.apply(func, &.{x});
+    const bind_root = try store.bindSymWithBody(store.get(bind_name).payload, bind_value, bind_body);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const bind_capacity = store.pool.capacity;
+    const bound = try infer.substInType(bind_root, "x", replacement);
+    try std.testing.expectEqual(expr.Tag.bind, store.get(bound).tag);
+    try std.testing.expect(store.pool.capacity > bind_capacity);
 }
