@@ -1,9 +1,9 @@
 # Summary
 
 > **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-26.
-> Les nombres de tests et les statuts évoluent avec le dépôt : consulter docs/STATUS.md et docs/spec/_claims_vs_reality.md plutôt que les anciennes photographies de cette édition.
+> Les nombres de tests et les statuts évoluent avec le dépôt : consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` plutôt que les anciennes photographies de cette édition. L'annexe G conserve les pièges runtime documentés.
 
-## Partie I — Découverte
+## Partie I — Découverte (lecteur littéraire bienvenu)
 
 - [Pourquoi Heaven ?](00-pourquoi-heaven.md)
 - [Essayez le REPL](00b-repl.md)
@@ -57,15 +57,15 @@
 - [heaven_eval — Évaluateur métacirculaire](40-heaven-eval.md)
 - [Sémantique formelle](41-semantique-formelle.md)
 - [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
-- [Acteurs distribués : Erlang/OTP, Pony et River](43-acteurs-distribues.md)
+- [Acteurs distribués : Erlang/OTP, Pony et River](43-acteurs-distribues.md) — passerelles, capacités et mobilité coopérative
 
-## Changelog
+---
 
 - [Changelog du langage](./CHANGELOG.md)
 
 ## Interludes techniques
 
-- [Cycle de vie du registre MCP](mcp-registry-interlude.md)
+- [Cycle de vie du registre MCP](mcp-registry-interlude.md) — distinction entre déclaration d'outil, exposition et cycle de vie.
 
 ## Guides complémentaires
 
@@ -83,6 +83,13 @@
 - [I — Spécifications MIR](spec/mir-nested-patterns.md)
   - [Pattern dispatch ordonné](../../spec/pattern-dispatch.md)
 
-## Statut éditorial
+---
 
-Les mentions de versions 0.x et 1.0 dans les notes historiques décrivent des jalons envisagés ou des instantanés anciens. Elles ne constituent pas une déclaration de version SemVer publiée. Pour les fonctionnalités disponibles, utiliser docs/STATUS.md ; pour les jalons produits, docs/PRODUCT_ROADMAP.md.
+## Statut éditorial des versions
+
+Les mentions de versions 0.x et 1.0 dans les notes historiques décrivent des jalons envisagés ou des instantanés anciens. Elles ne constituent pas une déclaration de version SemVer actuellement publiée. Pour les fonctionnalités disponibles, utiliser `docs/STATUS.md` ; pour les jalons produits proposés, utiliser `docs/PRODUCT_ROADMAP.md`.
+
+> **Partie I** : découverte et prise en main.
+> **Partie II** : théorie, abstraction et architecture interne.
+> **Partie III** : pratique, runtime et écosystème.
+> **Annexes** : référence, glossaire, pièges et spécifications.
