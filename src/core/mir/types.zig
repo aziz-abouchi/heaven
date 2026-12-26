@@ -24,6 +24,7 @@ pub const MirError = error{
     BreakOutsideLoop,
     TerminatorInInstrs,
     StoreCapacityExceeded,
+    UnresolvedFallthrough,
 };
 
 pub const PhiEntry = struct { value: Reg, block: BlockId };
