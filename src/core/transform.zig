@@ -345,9 +345,12 @@ pub const Transform = struct {
                 var class_idx: u32 = 0;
                 while (class_idx < egraph.classes.items.len) : (class_idx += 1) {
                     if (platform.time.nanoTimestamp() - start > budget_ns) break;
-                    const eclass = &egraph.classes.items[class_idx];
+                    // addExpr/merge can append to a representative class and
+                    // reallocate its node buffer. Iterate over a stable snapshot.
+                    const node_ids = try self.allocator.dupe(Id, egraph.classes.items[class_idx].nodes.items);
+                    defer self.allocator.free(node_ids);
 
-                    for (eclass.nodes.items) |node_id| {
+                    for (node_ids) |node_id| {
                         var bindings = std.AutoHashMapUnmanaged(u32, Id){};
                         defer bindings.deinit(self.allocator);
 
