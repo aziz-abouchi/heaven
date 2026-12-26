@@ -143,6 +143,8 @@ pub fn buildMirFunctionFromStore(
     root_id: expr.Id,
 ) !MirFunction {
     var mf = MirFunction.initWithStore(alloc, store);
+    // This builder is a root compilation entry point; lambda lifting relies on it.
+    mf.is_root = true;
     errdefer mf.deinit();
     try mf.precompileUserFns();
 
