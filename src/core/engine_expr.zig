@@ -1363,8 +1363,10 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
 return try evalMagic(store, env, engine, op_name, args, depth);
         },
         .bind => {
-            if (node.span_a.len < 1) return error.ArityMismatch;
-            const val = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len < 1) return error.ArityMismatch;
+            const val = try evaluate(store, env, engine, children[0], depth + 1);
             const previous = env.get(node.payload);
             try env.put(node.payload, val);
             defer {
@@ -1375,14 +1377,16 @@ return try evalMagic(store, env, engine, op_name, args, depth);
                     env.delete(node.payload);
                 }
             }
-            return if (node.span_a.len >= 2)
-                try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1)
+            return if (children.len >= 2)
+                try evaluate(store, env, engine, children[1], depth + 1)
             else
                 val;
         },
         .letrec => {
-            // letrec : la variable est visible dans sa propre valeur (pour récursion)
-            if (node.span_a.len < 1) return error.ArityMismatch;
+            // Snapshot avant store.sym/evaluate : ces opérations peuvent réallouer le pool.
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len < 1) return error.ArityMismatch;
 
             const previous = env.get(node.payload);
             const placeholder = try store.sym("__letrec_placeholder__");
@@ -1397,14 +1401,14 @@ return try evalMagic(store, env, engine, op_name, args, depth);
             }
 
             // Évaluer la valeur avec le placeholder déjà présent.
-            const val = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
+            const val = try evaluate(store, env, engine, children[0], depth + 1);
 
             // Remplacer le placeholder sans supprimer la clé de l'environnement.
             const slot = env.bindings.getPtr(node.payload) orelse unreachable;
             slot.* = val;
 
-            return if (node.span_a.len >= 2)
-                try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1)
+            return if (children.len >= 2)
+                try evaluate(store, env, engine, children[1], depth + 1)
             else
                 val;
         },
@@ -1418,9 +1422,11 @@ return try evalMagic(store, env, engine, op_name, args, depth);
             return try closeFree(store, env, engine, id, &bound);
         },
         .relation => {
-            if (node.span_a.len != 2) return error.ArityMismatch;
-            const left = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[0], depth + 1);
-            const right = try evaluate(store, env, engine, store.spanSliceConst(node.span_a)[1], depth + 1);
+            const children = try store.snapshotArgs(engine.allocator, store.spanSliceConst(node.span_a));
+            defer engine.allocator.free(children);
+            if (children.len != 2) return error.ArityMismatch;
+            const left = try evaluate(store, env, engine, children[0], depth + 1);
+            const right = try evaluate(store, env, engine, children[1], depth + 1);
             const eq = pattern_mod.exprStructuralEq(store, left, right);
             return try store.addNode(.{
                 .tag = .lit,
