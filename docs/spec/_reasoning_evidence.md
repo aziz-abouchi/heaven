@@ -24,12 +24,13 @@ Une preuve dérivée doit conserver :
 - l'identité du moteur lorsqu'elle est connue ;
 - le type de résultat et son niveau de confiance.
 
-Le contrat ne devine pas le moteur d'origine : une assertion générique du KnowledgeStore reste attribuée au KnowledgeStore. Seules les sources explicitement RDFS/OWL ou LLM reçoivent ces identités.
+Le contrat ne devine pas le moteur d'origine : une assertion générique du KnowledgeStore reste attribuée au KnowledgeStore. Les sources explicitement RDFS/OWL, SMT, Lean/Rocq ou LLM reçoivent respectivement les identités ontologie, solveur SMT, Lean/Mathlib ou LLM. Cette attribution décrit la provenance déclarée ; elle ne certifie pas le résultat.
 
 ## Périmètre actuel
 
 Implémenté :
 - types `Engine`, `Outcome`, `Trust` et `Evidence` ;
+- identités distinctes pour moteurs SMT et Lean/Mathlib ;
 - conversion conservatrice d'une assertion en evidence ;
 - vue read-only du KnowledgeStore ;
 - tests distinguant faits importés, inférences et certificats externes.
