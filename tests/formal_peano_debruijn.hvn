@@ -92,3 +92,20 @@ test "subst preserves universe levels":
 
 test "subst preserves reference names":
     (subst (PRef "succ") 0 (PRef "zero")) == (PRef "succ")
+
+test "shift traverses application and equality constructors":
+    (shift (PApp (PVar 0) (PEq (PVar 1) (PRefl (PSucc (PVar 2)))) 0 1)
+    == (PApp (PVar 1) (PEq (PVar 2) (PRefl (PSucc (PVar 3)))))
+
+test "shift traverses dependent product bodies":
+    (shift (PPi (PRef "Nat") (PApp (PVar 1) (PVar 0))) 0 1)
+    == (PPi (PRef "Nat") (PApp (PVar 2) (PVar 0)))
+
+test "subst traverses application and equality constructors":
+    (subst (PApp (PVar 0) (PEq (PVar 1) (PRefl (PSucc (PVar 2)))))
+           0 (PRef "zero"))
+    == (PApp (PRef "zero") (PEq (PVar 0) (PRefl (PSucc (PVar 1)))))
+
+test "subst traverses dependent product bodies":
+    (subst (PPi (PRef "Nat") (PApp (PVar 1) (PVar 0))) 0 (PRef "zero"))
+    == (PPi (PRef "Nat") (PApp (PRef "zero") (PVar 0)))
