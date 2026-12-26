@@ -10,6 +10,13 @@
 
 > Les entrées publiées sont classées par date d'événement, de la plus récente à la plus ancienne. Les notes explicitement non publiées sont séparées à la fin et ne doivent pas être lues comme des livraisons intégrées.
 
+## 2026-12-26 — Transfert explicite de payload mailbox
+
+- Ajout de `Mailbox.sendOwned()` : transfert d'un buffer déjà possédé sans copie, avec contrat d'ownership explicite.
+- `send()` reste l'API de commodité avec copie ; il délègue désormais à `sendOwned()` et libère son buffer si l'admission échoue.
+- Tests : identité du pointeur conservée à travers enqueue/receive et propriété caller conservée en cas de rejet.
+- Optimisation locale : aucune revendication d'absence d'allocation globale ni de transfert sans copie entre toutes les couches.
+
 ## 2026-12-26 — File FIFO de mailbox à dequeue amorti
 
 - `Mailbox.receive()` avance désormais un index de tête au lieu de décaler tous les messages à chaque lecture.
