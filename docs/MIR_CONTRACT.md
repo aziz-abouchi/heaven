@@ -234,3 +234,12 @@ implicitement. Son adoption dans le pipeline attend la validation du corpus
 réel et l'extension des invariants SSA.
 La validation CI de cette tranche doit être rattachée au SHA exact de la
 branche dédiée.
+
+
+## 9. Frontière générique / MIR ciblés (2026-12-26)
+
+Ce contrat décrit le MIR actuellement présent dans le dépôt. Il ne constitue pas une garantie de typage universel : `Instr` expose aujourd'hui un jeu d'opérations principalement i64, avec chaînes indexées, mémoire explicite, appels et CFG. La validation structurelle de `validate.zig` vérifie des invariants de forme ; son propre contrat exclut explicitement dominance SSA, typage, sûreté mémoire et préservation sémantique.
+
+Le MIR générique doit rester indépendant des détails de chaque cible. Les choix propres à une ABI, aux layouts, aux exceptions, à l'ordonnanceur, à la mémoire ou aux appels natifs appartiennent à des couches MIR-JVM, MIR-BEAM ou MIR-native dérivées du Core/MIR et d'un profil de capacités versionné. Ces couches sont prospectives : aucune n'est déclarée implémentée ici.
+
+Un lowering ciblé doit être justifié par l'une des stratégies Reuse, Adapt, Lower ou Implement, et satisfaire les tests de compatibilité sémantique. Il doit conserver les informations de source nécessaires aux diagnostics et aux vérifications différentielles. Voir `docs/spec/_target_native_compilation.md`.
