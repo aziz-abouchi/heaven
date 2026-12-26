@@ -5925,7 +5925,12 @@ test "direct beta reduction snapshots lambda body across argument pool growth" {
         const sibling = try store.int(@intCast(index + 1));
         tuple_expr = try store.apply(tuple_fn, &.{ tuple_expr, sibling });
     }
-    const call = try store.apply(lambda, &.{tuple_expr});
+    // seq evaluates the allocating tuple subtree but returns a scalar, so
+    // beta-reduction does not re-evaluate a tuple value as an expression.
+    const seq_fn = try store.sym("seq");
+    const final_value = try store.int(99);
+    const arg_expr = try store.apply(seq_fn, &.{ tuple_expr, final_value });
+    const call = try store.apply(lambda, &.{arg_expr});
 
     // Make the next tuple evaluation reallocate Store.pool deterministically.
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
@@ -5933,5 +5938,7 @@ test "direct beta reduction snapshots lambda body across argument pool growth" {
     const result = try engine.eval(call);
 
     try std.testing.expect(store.pool.capacity > old_capacity);
-    try std.testing.expectEqual(expr.Tag.apply, store.get(result).tag);
+    const result_node = store.get(result);
+    try std.testing.expectEqual(expr.Tag.lit, result_node.tag);
+    try std.testing.expectEqual(@as(i64, 99), store.lits.items[result_node.aux].int);
 }
