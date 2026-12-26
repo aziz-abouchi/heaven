@@ -47,8 +47,13 @@ Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d
 | QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 | River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
 | Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
-| PR #115 — Target-Native First, JVM/BEAM | ouverte ; spécification et contrat MIR ciblé ajoutés ; CI en cours sur HEAD `8713a94` | valider CI, puis prototyper profils et vertical slices JVM/BEAM |
-| PR #107 — contrats d'intégration | ouverte, branche recréée depuis le `main` post-#105 ; CI en cours sur le HEAD `302bd0b` | attendre les deux jobs CI puis revue finale et fusion |
+| PR #110 — mailbox owned transfer | fusionnée (`4351842`) ; CI verte sur le HEAD exact `92f36b4` | mesurer les coûts de bout en bout ; ne pas généraliser le résultat à toute la chaîne de messages |
+| PR #111 — formalisation et interop Pony | ouverte ; correctif de syntaxe des tests commité ; conflits avec la base actuelle, CI à relancer | reconstruire la branche sur `main`, préserver le contenu et faire repasser les 16 cas de régression |
+| PR #112 — fondements HoTT cubiques | fusionnée (`dd99aa0`) ; CI verte sur le HEAD exact | prototyper les règles cubiques et comparer CCHM / Cartesian |
+| PR #113 — Heaven OTP, HKT et HIT | ouverte ; `vfs-manifest` vert, `build-and-test` encore en cours | attendre la CI complète puis revue sémantique et fusion |
+| PR #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact | traiter les défauts de conversion/application avant d'ajouter de nouvelles règles |
+| PR #115 — Target-Native First, JVM/BEAM | ouverte ; spécification et contrats README/BACKENDS/MIR mis à jour ; CI en cours sur HEAD `543e464` | valider CI, puis prototyper profils et vertical slices JVM/BEAM |
+| PR #107 — contrats d'intégration | fusionnée (`6eb7d55`) ; CI verte sur le HEAD fusionné | appliquer les contrats aux parcours verticaux Heaven/River/Hab |
 
 Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
 
