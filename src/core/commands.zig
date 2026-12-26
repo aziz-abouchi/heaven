@@ -108,6 +108,8 @@ pub const Commands = struct {
     simplify_eng: simplify_engine_mod.SimplifyEngine,
     /// Etat MIR alloue au premier run-mir, puis partage entre les commandes.
     mir_state: ?*mir.mir_interp.RuntimeState = null,
+    /// Protège l'initialisation paresseuse de l'état MIR lors du premier run concurrent.
+    mir_state_mutex: std.Thread.Mutex = .{},
     shell_parser: ShellParser,
 
     pub fn init(
@@ -166,6 +168,9 @@ pub const Commands = struct {
 
     /// Alloue une seule fois l'etat MIR, uniquement si run-mir est utilise.
     pub fn ensureMirState(self: *Commands) !*mir.mir_interp.RuntimeState {
+        self.mir_state_mutex.lock();
+        defer self.mir_state_mutex.unlock();
+
         if (self.mir_state) |state| return state;
         const state = try self.allocator.create(mir.mir_interp.RuntimeState);
         errdefer self.allocator.destroy(state);
