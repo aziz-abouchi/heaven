@@ -42,7 +42,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 
 ## État des PR synchronisées
 
-| PR #116 — formalisation Heaven / interop Pony resynchronisée | ouverte ; artefacts ajoutés sur la base `main` actuelle ; CI à valider | vérifier les 16 cas De Bruijn, les liens du livre et la cohérence avec la fondation cubique |
+| PR #117 — formalisation Heaven / interop Pony resynchronisée | ouverte ; artefacts ajoutés sur la base `main` actuelle ; CI à valider | vérifier les 16 cas De Bruijn, les liens du livre et la cohérence avec la fondation cubique |
 
 | PR | État vérifié | Suite |
 |---|---|---|
@@ -51,9 +51,11 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #104 — dequeue FIFO amorti | fusionnée, optimisation algorithmique locale | mesurer coût, copies et allocations |
 | #105 — intégrité épistémique / développement conversationnel | fusionnée (`d846107`), CI verte sur le HEAD exact | intégrer les contrats sans systèmes parallèles |
 | #107 — contrats Heaven/River/Hab | fusionnée dans `main` (`6eb7d55`) | appliquer les contrats au parcours vertical |
-| #110 — transfert owned de mailbox | ouverte ; CI verte sur HEAD `f7a63de`, deux jobs ; branche basée sur l'ancien `main`, non fusionnable immédiatement après #112 | resynchroniser la branche, relancer CI, puis revue |
-| #111 — formalisation Heaven / interop Pony | ouverte ; CI en échec sur HEAD `867d8dc` | corriger les 23 tests de shift/substitution De Bruijn qui échouent avant toute fusion |
+| #110 — transfert owned de mailbox | fusionnée (`4351842`) ; CI verte sur HEAD exact `92f36b4` | mesurer les coûts de bout en bout ; ne pas généraliser à toute la chaîne de messages |
+| #111 — formalisation Heaven / interop Pony | remplacée par PR #117 ; branche historique fermée après reprise sur `main` | suivre la PR #117 et valider les 16 cas de régression |
 | #112 — fondation HoTT cubique computationnelle | fusionnée (`dd99aa0`), CI verte sur le HEAD exact | commencer l'audit technique du noyau |
+| #113 — Heaven OTP, HKT et HIT | fusionnée (`15f58b2`) ; CI verte sur le HEAD exact `1dbf825` | intégrer les comportements dans River/Hab et mécaniser HKT/HIT |
+| #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact `8c4c929` | corriger application, conversion et règles cubiques avant extension du noyau |
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
