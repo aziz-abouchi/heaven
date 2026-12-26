@@ -1707,8 +1707,9 @@ test "foldConstants snapshots sibling IDs across recursive Store pool growth" {
     var left = x;
     var level: usize = 0;
     while (level < 16) : (level += 1) {
-        const sibling = try store.sym(try std.fmt.allocPrint(allocator, "x{d}", .{level}));
-        defer allocator.free(store.interner.resolve(store.get(sibling).payload));
+        const name = try std.fmt.allocPrint(allocator, "x{d}", .{level});
+        const sibling = try store.sym(name);
+        allocator.free(name);
         left = try store.apply(f, &.{ left, sibling });
     }
     const plus = try store.sym("+");
