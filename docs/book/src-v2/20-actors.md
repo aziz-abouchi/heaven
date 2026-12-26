@@ -27,8 +27,9 @@ Core sont encore liés au Store local ; le scheduler ne sait pas encore
 reprendre une computation arbitraire après épuisement du budget.
 
 Côté runtime Zig, `Scheduler.wakeActor(actor_id)` fournit maintenant une
-transition contrôlée pour réveiller l'unique tâche bloquée d'un acteur après
-l'admission d'un message. Le coordinateur doit encore appeler explicitement
+transition contrôlée pour réveiller l'unique tâche bloquée et non terminale d'un acteur après
+l'admission d'un message. Les tâches terminées ou annulées d'anciennes exécutions
+ne créent pas d'ambiguïté. Le coordinateur doit encore appeler explicitement
 cette primitive : elle n'est pas encore reliée automatiquement à `Actor.send`
 ou à `Engine.Process`.
 
