@@ -15,6 +15,8 @@ const Allocator = std.mem.Allocator;
 pub const MAX_QUERY_BYTES: usize = 64 * 1024;
 pub const MAX_ADAPTERS_PER_QUERY: usize = 32;
 pub const MAX_RESULTS_PER_QUERY: usize = 4096;
+pub const MAX_ADAPTER_NAME_BYTES: usize = 128;
+pub const MAX_CAPABILITIES_PER_ADAPTER: usize = 16;
 
 pub const Capability = enum {
     ontology,
