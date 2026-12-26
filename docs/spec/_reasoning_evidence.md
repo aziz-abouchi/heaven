@@ -1,6 +1,6 @@
 # Contrat commun des résultats de raisonnement
 
-**Statut :** première couche de représentation implémentée ; l'orchestration commune des solveurs reste à construire.
+**Statut :** contrat de représentation implémenté ; l'orchestration native RDFS/Prolog/miniKanren est décrite dans [_reasoning_orchestrator.md](./_reasoning_orchestrator.md).
 
 ## Objectif
 
@@ -33,11 +33,12 @@ Implémenté :
 - identités distinctes pour moteurs SMT et Lean/Mathlib ;
 - conversion conservatrice d'une assertion en evidence ;
 - vue read-only du KnowledgeStore ;
+- consommation par l'orchestrateur natif avec copie des prémisses et provenance du moteur imposée par le registre ;
 - tests distinguant faits importés, inférences et certificats externes.
 
 Non implémenté :
-- adaptateurs exécutables miniKanren ↔ Prolog ↔ ontologie ;
-- exécution de requêtes partagées et budgets ;
+- adaptateurs de services externes (SMT-LIB/Z3/cvc5, Mathlib/Lean, LLM et recherche sémantique) ;
+- exécution concurrente, délais et annulation ;
 - preuve complète des dérivations et vérification kernel ;
 - liaison aux holes, tactiques, TypeRegistry et E-Graphs ;
 - protocole d'échange et vérification des résultats via WebRTC.
