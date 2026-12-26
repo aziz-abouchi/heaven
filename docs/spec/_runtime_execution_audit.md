@@ -168,6 +168,19 @@ La distribution d'acteurs avec état exige donc au préalable :
 
 Ne pas confondre « envoyer une tâche sans état à un worker » avec « migrer un acteur et son état ».
 
+### 2.7 — Comptabilisation CPU par tâche (2026-12-26)
+
+Le scheduler expose désormais un compteur `Task.cpu_consumed_ns` et `Scheduler.chargeCpu(index, elapsed_ns)`. L'appelant fournit une durée CPU mesurée pour la tâche ; le scheduler l'accumule avec détection de débordement et indique `unbudgeted`, `within_budget` ou `exhausted`.
+
+Ce mécanisme est strictement comptable :
+- `cpu_budget_ns` est l'allocation CPU totale configurée pour la tâche ;
+- atteindre ou dépasser cette allocation produit `exhausted` ;
+- le dépassement ne modifie pas `Task.state` et ne capture aucune continuation ;
+- les erreurs d'index ou de débordement ne modifient pas le compteur ;
+- l'énergie reste une métadonnée sans mesure ni comptabilisation dans ce lot.
+
+Il s'agit d'une primitive de mesure/attribution, pas d'un timer, d'un quota appliqué automatiquement, ni d'une préemption. Le raccordement au provider de temps CPU et au contrat de suspension reste à faire.
+
 ## 3. Modèle cible unifié
 
 Le modèle d'exécution doit être organisé en couches, avec des contrats explicites :
