@@ -167,6 +167,7 @@ pub const Report = struct {
         for (self.invocations.items) |invocation| {
             self.allocator.free(invocation.adapter_name);
         }
+        for (self.invocations.items) |invocation| self.allocator.free(invocation.adapter_name);
         self.results.deinit(self.allocator);
         self.invocations.deinit(self.allocator);
     }
