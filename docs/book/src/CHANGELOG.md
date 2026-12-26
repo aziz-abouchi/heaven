@@ -1,3 +1,9 @@
+## 2026-12-26 — Capabilities TLS par opération
+
+- `@tls_connect/read/write/close` exigent désormais des capabilities distinctes ; la connexion vérifie le scope hostname.
+- Les exemples HTTPS et Wikidata acquièrent explicitement les quatre droits TLS et conservent `net:close` pour fermer le handle TCP opaque après `@tls_close`.
+- Les scopes TLS read/write/close restent globaux dans ce V0 ; l'acquisition des capabilities reste self-service.
+
 ## 2026-12-26 — Enforcement des opérations TCP
 
 - Chaque primitive TCP `accept/read/write/close` vérifie maintenant son kind dédié avant l'appel système ; le serveur HTTP Hab acquiert les droits séparément.
