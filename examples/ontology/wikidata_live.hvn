@@ -22,12 +22,13 @@ req _ = (string_concat "GET /wiki/Special:EntityData/Q42.json HTTP/1.1"
 
 fetch ip _ =
   let cap = (cap_acquire "net:connect") in
+  let close_cap = (cap_acquire "net:close") in
   let fd = (@net_connect cap ip 443) in
   let h = (@tls_connect fd "www.wikidata.org") in
   let _ = (@tls_write h (req unit)) in
   let resp = (@tls_read h) in
   let _ = (@tls_close h) in
-  let _ = (@net_close unit fd) in
+  let _ = (@net_close close_cap fd) in
   resp
 
 is_ok resp = (string_substring resp 9 3) == "200"
