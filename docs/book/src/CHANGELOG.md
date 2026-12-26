@@ -1,5 +1,14 @@
 # Changelog du langage
 
+## 2026-12-26 — Spécification formelle auto-hébergée et interopérabilité d'acteurs
+
+- Ajout d'une architecture pour écrire en Heaven la spécification normative du langage et les contrats/propriétés des programmes.
+- Définition d'un bootstrap non circulaire : checker indépendant, spécification Heaven, validation croisée, puis auto-vérification sous un TCB explicite.
+- Remplacement du squelette du chapitre de sémantique formelle par la trajectoire de mécanisation et l'état réel du noyau.
+- Spécification des passerelles River ↔ Erlang/OTP et River ↔ Pony, avec distinction messages/acteurs/mobilité, préservation des sémantiques et exigences de sécurité.
+- Ajout du chapitre 43 sur les acteurs distribués.
+- Ces ajouts sont des spécifications et objectifs, pas des capacités d'interopérabilité ou de preuve déjà implémentées.
+
 ### 2026-12-26 — Intégrité des benchmarks
 
 - Le harness `bench/representation/measure.py` utilise désormais la médiane des répétitions et publie min/max.
