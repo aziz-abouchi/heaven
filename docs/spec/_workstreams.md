@@ -1,67 +1,75 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-26  
-**Règle :** avancer en parallèle, mais avec une baseline stable, des lots indépendants et des niveaux de garantie explicites.
+**Baseline :** `main` après fusion de PR #112, commit `dd99aa0`.  
+**Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
 
 | Rail | Périmètre | Critère de passage |
 |---|---|---|
-| **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée |
-| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, types, QTT, stdlib, preuves | exemples exécutables ou rejets précis ; exhaustivité et multiplicités testées |
-| **C — River / Hab** | continuations, effets, scheduler, acteurs, supervision, préemption, distribution, observabilité et atelier | un parcours local de bout en bout, avec ownership, annulation, budgets et traces vérifiables |
-| **D — Recherche** | HoTT, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
+| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
+| **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
+| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
 
-## Contrats de convergence
+## Convergence
 
+- **Heaven** porte la syntaxe, les types, les effets, les invariants de propriété, les représentations sémantiques et les preuves.
+- **River** porte l'exécution : tâches, continuations, ordonnanceur, acteurs, supervision, ressources et transport.
+- **Hab** porte l'atelier : édition, dialogue, projets, compilation, tests, revue, visualisation et observabilité.
 - **Artifact** (`src/core/artifact.zig`) est l'enveloppe d'échange versionnée. Pas de second registre d'artefacts.
-- **KnowledgeStore** et les moteurs existants restent les propriétaires de leurs données. Pas de second CAS, e-graph, ontologie ou magasin conversationnel.
-- **Heaven** porte la sémantique ; **River** l'exécution ; **Hab** l'atelier et l'observabilité.
-- **Zig** est un bootstrap/adaptateur transitoire. Chaque composant Zig doit avoir une trajectoire de remplacement Heaven-native ou une justification de primitive hôte.
+- **KnowledgeStore** et les moteurs existants restent propriétaires de leurs données. Pas de second CAS, e-graph, ontologie ou magasin conversationnel.
+- **Zig** est un bootstrap/adaptateur transitoire. Chaque composant Zig doit avoir une trajectoire Heaven-native ou une justification de primitive hôte.
 - Les événements et mesures Hab sont versionnés, horodatés, sourcés et marquent leur disponibilité/précision. Une donnée absente n'est jamais un zéro.
 - Le philosophe/agent propose ; il ne modifie pas seul le dépôt, ne fusionne pas, ne déploie pas et ne change jamais la base de confiance.
 
-Voir [`_integration_contracts.md`](./_integration_contracts.md) pour le chemin d'artefacts et le premier parcours vertical.
+Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_hkt_hit.md` pour les contrats détaillés.
+
+## Chantiers parallèles actifs
+
+| Chantier | Rail | État vérifié au 2026-12-26 | Prochaine sortie |
+|---|---|---|---|
+| Noyau cubique | A/D | cible HoTT cubique computationnelle décidée ; PR #112 fusionnée ; implémentation cubique non revendiquée | audit unique des représentations, substitutions, conversion et chemins de vérification |
+| HKT | B | architecture décrite dans `_heaven_otp_hkt_hit.md` ; implémentation non vérifiée | kind system minimal, polymorphisme de constructeurs et tests négatifs |
+| HIT | A/B/D | cible alignée sur le calcul cubique ; HIT natifs non implémentés | schémas admissibles, éliminateurs et règles de calcul mécanisés |
+| Heaven OTP | B/C | architecture proposée ; composants River existants partiels | contrat Service/StateMachine local puis supervision |
+| River | C | mailbox et continuations partielles ; préemption complète non établie | scheduler relié à une machine d'exécution reprenable |
+| Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
+| Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
+| Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
+| QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
+
+## État des PR synchronisées
+
+| PR | État vérifié | Suite |
+|---|---|---|
+| #102 — charte Green & Fast / streams resource-aware | fusionnée, CI verte sur le HEAD fusionné | appliquer les budgets aux implémentations réelles |
+| #103 — harness de benchmark | fusionnée, CI verte sur le HEAD testé | étendre corpus et baselines externes |
+| #104 — dequeue FIFO amorti | fusionnée, optimisation algorithmique locale | mesurer coût, copies et allocations |
+| #105 — intégrité épistémique / développement conversationnel | fusionnée (`d846107`), CI verte sur le HEAD exact | intégrer les contrats sans systèmes parallèles |
+| #107 — contrats Heaven/River/Hab | fusionnée dans `main` (`6eb7d55`) | appliquer les contrats au parcours vertical |
+| #110 — transfert owned de mailbox | ouverte ; CI verte sur HEAD `f7a63de`, deux jobs ; branche basée sur l'ancien `main`, non fusionnable immédiatement après #112 | resynchroniser la branche, relancer CI, puis revue |
+| #111 — formalisation Heaven / interop Pony | ouverte ; CI en échec sur HEAD `867d8dc` | corriger les 23 tests de shift/substitution De Bruijn qui échouent avant toute fusion |
+| #112 — fondation HoTT cubique computationnelle | fusionnée (`dd99aa0`), CI verte sur le HEAD exact | commencer l'audit technique du noyau |
+
+Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
 ## Règles anti-interférence
 
 1. La baseline Core/MIR/différentielle est bloquante pour toute fusion qui la touche.
 2. Chaque lot modifie ensemble le code, les tests et la documentation de son niveau.
-3. Une capacité est marquée `stable`, `partial`, `prototype`, `research` ou `planned`. Une spécification ne vaut pas implémentation.
+3. Une capacité est marquée `planned`, `prototype`, `partial`, `implemented`, `tested`, `demonstrated` ou `formally_proven`. Une spécification ne vaut pas implémentation.
 4. Le rail D ne modifie pas le comportement par défaut du compilateur/runtime sans preuve, tests et décision explicite.
-5. Les prototypes C progressent indépendamment, mais leur intégration passe par les contrats de tâches, effets, propriété et ressources.
+5. Les prototypes River progressent indépendamment, mais leur intégration passe par les contrats de tâches, effets, propriété et ressources.
 6. Les benchmarks distinguent les mesures, calculs et estimations. Une amélioration algorithmique n'est pas un gain mesuré.
 7. Après une fusion, les branches dépendantes sont resynchronisées et leurs contrôles CI relancés.
 8. Ne pas annoncer de travail en arrière-plan : une opération n'est faite qu'après confirmation de son résultat.
 
-## État synchronisé — 26 décembre 2026
-
-| Lot | État vérifié | Suite |
-|---|---|---|
-| PR #102 — charte Green & Fast et streams resource-aware | fusionnée ; CI verte sur le HEAD fusionné | appliquer les budgets et protocoles aux implémentations réelles |
-| PR #104 — dequeue FIFO amorti | fusionnée ; CI verte ; optimisation algorithmique locale | mesurer le coût et réduire les copies/allocation à l'envoi |
-| PR #103 — harness de benchmark | fusionnée ; CI verte sur le HEAD testé | étendre le corpus et établir les baselines externes épinglées |
-| PR #105 — intégrité épistémique / développement conversationnel | fusionnée (`d846107`) ; `vfs-manifest` et `build-and-test` verts sur le HEAD exact | intégrer progressivement les contrats sans créer de systèmes parallèles |
-| Bootstrap Zig → Heaven | frontière documentée et migration CPU budget cadrée | inventaire par phase, Core/MIR/QBE Heaven-native, CI sans Zig |
-| Pattern dispatch | cascade ordonnée actuelle ; décision de mutualisation sûre documentée | Decision Plan minimal et tests de préservation de l'ordre |
-| QTT / mémoire | signatures quantifiées et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
-| River | continuations et mailbox locales partielles ; préemption complète non établie | scheduler relié au chemin d'exécution et tests de suspension/reprise |
-| Hab | IDE/REPL/dashboard existants mais fragmentés ; renderer et debugger incomplets | vertical slice conversation → intention → vérification → observation |
-| PR #107 — contrats d'intégration | ouverte, branche recréée depuis le `main` post-#105 ; CI en cours sur le HEAD `302bd0b` | attendre les deux jobs CI puis revue finale et fusion |
-
-Les états de PR sont des instantanés au moment de cette synchronisation. Les SHA et les runs GitHub sont l'autorité en cas de divergence.
-
 ## Politique de travail
 
-- Garder au plus deux lots réellement actifs par rail.
-- Préférer des PR indépendantes, de taille cohérente, avec HEAD et CI identifiables.
-- Ne pas merger une PR draft avant revue, CI verte sur le HEAD exact et vérification de la mergeabilité.
-- Ne pas confondre code présent, comportement relié, test réussi et garantie démontrée.
-
-## Politique de travail
-
-- Garder au plus deux lots réellement en cours par rail ; le backlog reste libre.
+- Garder au plus deux lots réellement actifs par rail ; le backlog reste libre.
 - Préférer des PR indépendantes, de taille cohérente, avec HEAD et CI identifiables.
 - Ne pas merger une PR draft avant revue, CI verte sur le HEAD exact et vérification de la mergeabilité.
 - Après une fusion, resynchroniser les branches dépendantes et vérifier les changements de base.
-- Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation de son résultat.
+- Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation du résultat.
