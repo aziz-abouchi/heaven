@@ -87,7 +87,15 @@ L'audit existant indique que l'éditeur et le dashboard utilisent encore des ifr
 
 ## 5. Vertical slice minimal et vérifiable
 
-Le premier parcours doit rester volontairement étroit :
+### État déjà implémenté : chemin CLI Agent → CAS
+
+Le dépôt possède déjà un premier raccordement partiel dans `src/core/commands/runtime.zig::evalAsk` : parseur déterministe limité, création/validation d'un `Artifact` proposé, résolution du descripteur de capacité `cas.simplify.v1`, puis appel du CAS existant. Un test d'intégration `ask Peux-tu simplifier x + 0 ?` est documenté dans `_talent_convergence.md`.
+
+Ce chemin est une exécution CLI bornée, pas encore un Workbench conversationnel : l'artefact n'est pas présenté comme un historique de session Hab, les décisions et révisions ne sont pas reliées à une UI, et les demandes non reconnues passent encore par le mécanisme de suggestion existant.
+
+### Prochain jalon : rendre ce chemin observable dans Hab
+
+Le parcours Hab doit réutiliser ce raccordement, pas le réimplémenter :
 
 1. reconnaître une demande explicite de simplification ;
 2. la convertir en `Artifact(kind=intention, status=proposed)` ;
