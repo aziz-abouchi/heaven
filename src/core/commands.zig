@@ -109,7 +109,7 @@ pub const Commands = struct {
     /// Etat MIR alloue au premier run-mir, puis partage entre les commandes.
     mir_state: ?*mir.mir_interp.RuntimeState = null,
     /// Protège l'initialisation paresseuse de l'état MIR lors du premier run concurrent.
-    mir_state_mutex: std.Thread.Mutex = .{},
+    mir_state_mutex: mir.mir_interp.RuntimeMutex = .{},
     shell_parser: ShellParser,
 
     pub fn init(
