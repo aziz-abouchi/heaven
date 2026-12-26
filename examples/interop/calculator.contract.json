@@ -1,0 +1,31 @@
+{
+  "package": "heaven:calculator",
+  "world": "calculator",
+  "interface": "api",
+  "direction": "export",
+  "functions": [
+    {
+      "name": "add",
+      "params": [
+        {"name": "lhs", "type": "s64"},
+        {"name": "rhs", "type": "s64"}
+      ],
+      "result": "s64"
+    },
+    {
+      "name": "negate",
+      "params": [{"name": "value", "type": "s32"}],
+      "result": "s32"
+    },
+    {
+      "name": "scale",
+      "params": [{"name": "value", "type": "f32"}],
+      "result": "f64"
+    },
+    {
+      "name": "reset",
+      "params": [],
+      "result": null
+    }
+  ]
+}
