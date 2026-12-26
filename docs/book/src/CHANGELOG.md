@@ -602,8 +602,11 @@ ReleaseFast `--run-tests` = 0 fail. Debug = 0. wasm×2 = 0.
 - **B3** entierement refute : le "3 bugs let-chain" venait de
   `is_command` qui mangeait `helper*`. Vrai fix : `normalizeLetChain`
   (`66f0b32`) pour le top-level run.
-- **B2** entierement refute : les heredocs bash un-escapent `\n`
-  avant ecriture. `printf` preserve. `\n`/`\r\n` marchent.
+- **B2** entierement refute : les heredocs bash un-escapent `
+`
+  avant ecriture. `printf` preserve. `
+`/`\r
+` marchent.
 
 ### Baseline
 
