@@ -5896,3 +5896,41 @@ test "R1 binding without a body returns its value without an environment" {
     try std.testing.expectEqual(R1StepState.completed, state);
     try std.testing.expectEqual(value, machine.value().?);
 }
+
+
+test "direct beta reduction snapshots lambda body across argument pool growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const param_sym = try store.interner.intern("x");
+    const param = try store.sym("x");
+    const body_span = try store.pushSpan(&.{param});
+    const lambda = try store.addNode(.{
+        .tag = .lambda,
+        .payload = param_sym,
+        .aux = 0,
+        .span_a = body_span,
+        .span_b = expr.Span.EMPTY,
+    });
+
+    const tuple_fn = try store.sym("tuple");
+    var tuple_args: [32]Id = undefined;
+    for (&tuple_args, 0..) |*arg, index| {
+        arg.* = try store.int(@intCast(index));
+    }
+    const tuple_expr = try store.apply(tuple_fn, &tuple_args);
+    const call = try store.apply(lambda, &.{tuple_expr});
+
+    // Make the next tuple evaluation reallocate Store.pool deterministically.
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const old_capacity = store.pool.capacity;
+    const result = try engine.eval(call);
+
+    try std.testing.expect(store.pool.capacity > old_capacity);
+    try std.testing.expectEqual(expr.Tag.apply, store.get(result).tag);
+}
