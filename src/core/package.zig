@@ -53,12 +53,12 @@ pub const Manifest = struct {
         hashField(&h, self.name);
         hashField(&h, self.version);
         hashU32(&h, self.edition);
-        hashU64(&h, self.dependencies.len);
+        hashU64(&h, @intCast(self.dependencies.len));
         for (self.dependencies) |dep| {
             hashField(&h, dep.name);
             hashField(&h, dep.requirement);
         }
-        hashU64(&h, self.requested_capabilities.len);
+        hashU64(&h, @intCast(self.requested_capabilities.len));
         for (self.requested_capabilities) |cap| hashField(&h, cap);
         var out: Digest = undefined;
         h.final(&out);
@@ -123,7 +123,7 @@ pub const Lockfile = struct {
         try self.validate();
         var h = std.crypto.hash.Blake3.init(.{});
         hashU32(&h, self.schema);
-        hashU64(&h, self.packages.len);
+        hashU64(&h, @intCast(self.packages.len));
         for (self.packages) |pkg| {
             hashField(&h, pkg.name);
             hashField(&h, pkg.version);
@@ -139,7 +139,7 @@ pub const Lockfile = struct {
                     hashField(&h, git.revision);
                 },
             }
-            hashU64(&h, pkg.dependencies.len);
+            hashU64(&h, @intCast(pkg.dependencies.len));
             for (pkg.dependencies) |dep| hashField(&h, dep);
         }
         var out: Digest = undefined;
@@ -263,7 +263,7 @@ fn hashU64(h: *std.crypto.hash.Blake3, value: u64) void {
 }
 
 fn hashField(h: *std.crypto.hash.Blake3, value: []const u8) void {
-    hashU64(h, value.len);
+    hashU64(h, @intCast(value.len));
     h.update(value);
 }
 
@@ -321,17 +321,17 @@ test "lockfile validates canonical package order and dependency closure" {
     const app_deps = [_][]const u8{"heaven/math"};
     const packages = [_]LockedPackage{
         .{
+            .name = "heaven/math",
+            .version = "2.0.0",
+            .manifest_digest = digest,
+            .source = .{ .registry = "https://packages.heaven.dev" },
+        },
+        .{
             .name = "acme/app",
             .version = "1.0.0",
             .manifest_digest = digest,
             .source = .{ .registry = "https://packages.heaven.dev" },
             .dependencies = &app_deps,
-        },
-        .{
-            .name = "heaven/math",
-            .version = "2.0.0",
-            .manifest_digest = digest,
-            .source = .{ .registry = "https://packages.heaven.dev" },
         },
     };
     const lock = Lockfile{ .packages = &packages };
