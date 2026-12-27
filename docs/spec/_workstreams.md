@@ -44,13 +44,13 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
 | Réactivité / propagateurs | B/C | bibliothèque monotone V0/V1.2 existante ; prototype Hab cells/derived/transactions/scopes dans PR #205 ; validation CI sur HEAD en cours | KnowledgeCell, provenance/rétractation, typage Heaven-native, extraction MIR, ordonnanceur River et bindings DOM navigateur |
 | QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
-| Backend JavaScript MIR | A/E | codegen JS d'expressions existant ; aucun émetteur MIR JS ; MIR SSA pleinement typée non encore réalisée | JS-0 inventaire sémantique + audit des types réellement conservés ; M0-M2 MIR typée avant revendication typed-MIR ; JS-1 sous-ensemble scalaire différentiel |
+| Backend JavaScript MIR | A/E | PR #207 : contrat backend + profils `standalone`, `browser`, `node`, `deno`, `bun` ; aucun émetteur MIR JS ; MIR SSA pleinement typée non encore réalisée | M0-M2 MIR typée, puis JS-0/JS-1 et conformité par profil |
 | Hab Web Target | C/E/F | architecture et manifeste v1 documentés dans PR #206 ; smoke test CI, pas encore de backend MIR JS réutilisable | émetteur JS générique, packaging déterministe, validation réelle des artefacts et tests navigateur |
 | Production web | C/F | audit de maturité PR #203 ; application expérimentale, non production-ready | build reproductible, sécurité CSP, routing/forms, E2E Chromium/Firefox/WebKit, accessibilité et rollback |
 | Réactivité Hab | B/C | prototype JS cells/derived/propagators/scopes ; test CI ciblé validé, CI complète encore à confirmer | epochs/transactions formelles, erreurs récupérables, cycles, QTT scopes, instrumentation et tests property-based |
 | FRP Heaven | B/C | sémantique Event/Behavior spécifiée dans PR #204 ; pas d'implémentation Heaven-native | horloges virtuelles, événements typés, sample/snapshot, propagation sans glitches et preuve/test des invariants |
 | Sécurité des capacités | A/C/E/F | séparation capability sémantique / support backend / permission hôte spécifiée, enforcement transversal incomplet | capability manifests, policy tests, CSP, imports minimaux, révocation et audit de provenance |
-| ABI hôte WASM | C/E/F | 22 déclarations externes cataloguées ; tests de dérive source et d'introspection de l'artefact ajoutés ; fallbacks Proxy encore présents | vérifier les imports du WASM construit en CI, puis registre d'adaptateurs versionné, refus fermé, validation mémoire et tests de permissions |
+| ABI hôte WASM | C/E/F | 22 déclarations externes cataloguées ; CI initiale a révélé un test d'artefact en CommonJS lancé comme ES module ; correction ESM poussée, nouveau run en cours ; fallbacks Proxy encore présents | valider l'introspection réelle du WASM construit, puis registre d'adaptateurs versionné, refus fermé, validation mémoire et tests de permissions |
 | Interopérabilité bidirectionnelle | A/E | contrats Target-Native First et fidélité documentés ; round-trip non généralisé | registre de mappings, provenance, tests round-trip et pertes explicitement diagnostiquées |
 
 
@@ -80,10 +80,13 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #201 — conformance WASI | ouverte ; niveaux WIT/bindings/émission/exécution séparés | composant réellement émis et exécuté |
 | #203 — productisation Hab | ouverte ; audit de maturité | gates E2E, sécurité et livraison |
 | #204 — FRP | ouverte ; sémantique Event/Behavior proposée | FRP sur le socle Cells/Transactions |
-| #205 — reactive cells / Hab | ouverte ; prototype JS, 21 tests réactifs ciblés verts ; CI complète relancée après correction de l'export du domaine Knowledge | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
+| #205 — reactive cells / Hab | ouverte ; CI complète verte sur HEAD `db20666`, dont le contrôle réactif ciblé | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
-| #208 — ABI hôte WASM | ouverte ; inventaire 22/22, test de dérive source/adaptateurs et introspection WebAssembly.Module.imports() ajoutés ; CI à valider | stabiliser le manifeste sur l'artefact, registre strict et retrait des Proxy permissifs |
+| #208 — ABI hôte WASM | ouverte ; inventaire 22/22 et introspection d'artefact ajoutés ; premier run échoué sur `require` en mode ESM, correction ESM poussée ; CI relancée | stabiliser le manifeste sur l'artefact, registre strict et retrait des Proxy permissifs |
+| #210 — backends JVM/BEAM | A/E | contrats de lowering local, interop Java/OTP, QTT, BCE, provenance et vérification ; documentation uniquement | audit et prototypes bloqués par Typed MIR M0-M2 |
+| #212 — Typed MIR M0 | A | audit des types logiques/quantités QTT et des transformations HIR→MIR ; critères M0 et validation en couches | cartographier les sources HIR/type checker et ajouter tests de non-perte avant M1 |
+
 
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
