@@ -5,8 +5,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(path.join(root, "src/platform/wasm32_freestanding.zig"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "src/platform/wasm32_host_abi.json"), "utf8"));
+const sourcePaths = [manifest.source, ...(manifest.additionalSources || [])];
+const sources = sourcePaths.map(sourcePath => ({
+  path: sourcePath,
+  text: fs.readFileSync(path.join(root, sourcePath), "utf8"),
+}));
 
 const repl = fs.readFileSync(path.join(root, "src/vessel/public/repl.html"), "utf8");
 const replFrame = fs.readFileSync(path.join(root, "src/vessel/public/repl-frame.html"), "utf8");
@@ -24,17 +28,23 @@ const entries = manifest.imports;
 assert.ok(Array.isArray(entries) && entries.length > 0, "manifest imports must be non-empty");
 const names = entries.map(entry => entry.name);
 assert.equal(new Set(names).size, names.length, "duplicate host ABI entry");
-assert.deepEqual([...names].sort(), [...declared.keys()].sort(), "host ABI inventory drifted from Zig extern declarations");
+assert.deepEqual([...names].sort(), [...declared.keys()].sort(), "host ABI inventory drifted from all declared Zig extern sources");
+assert.deepEqual([...new Set(sourcePaths)].sort(), [...sourcePaths].sort(), "duplicate ABI source path");
 
 for (const entry of entries) {
   assert.ok(["env", "js", "link-time"].includes(entry.module), entry.name + ": invalid module/linkage");
   const expectedModule = entry.name === "wasm_entry_process_input" ? "link-time" : declared.get(entry.name);
   assert.equal(entry.module, expectedModule, entry.name + ": module mismatch");
+  assert.ok(declarationSources.has(entry.name), entry.name + ": missing Zig source provenance");
   assert.ok(Array.isArray(entry.params), entry.name + ": params missing");
   assert.ok(typeof entry.result === "string" && entry.result.length > 0, entry.name + ": result missing");
   assert.ok(typeof entry.capability === "string" && entry.capability.length > 0, entry.name + ": capability missing");
   assert.ok(typeof entry.adapter === "string" && entry.adapter.length > 0, entry.name + ": adapter status missing");
   assert.ok(typeof entry.effect === "string" && entry.effect.length > 0, entry.name + ": effect classification missing");
+  if (entry.authorization === "explicit-host-opt-in") {
+    assert.ok(entry.capability.startsWith("network."), entry.name + ": opt-in capability must be network-scoped");
+    assert.ok(typeof entry.notes === "string" && entry.notes.length > 0, entry.name + ": opt-in rationale missing");
+  }
   if (entry.adapter === "explicit-in-repl" || entry.adapter === "no-op-in-repl") {
     const property = new RegExp("\\b" + entry.name + "\\s*:");
     assert.match(repl, property, entry.name + ": missing explicit REPL adapter");
