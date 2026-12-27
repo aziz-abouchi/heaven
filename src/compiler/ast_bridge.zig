@@ -74,7 +74,16 @@ pub const Bridge = struct {
 //             );
             if (std.mem.eql(u8, self.nodeType(child), "ERROR")) {
                 const start = ts.ts_node_start_point(child);
-                self.diags.err(start.row, start.column, "syntax error in source");
+                const end = ts.ts_node_end_point(child);
+                self.diags.errDetailed(
+                    start.row,
+                    start.column,
+                    end.row,
+                    end.column,
+                    "E0001",
+                    "Syntaxe invalide : le parseur ne reconnaît pas cette partie du fichier.",
+                    "Vérifiez le premier jeton signalé, puis les séparateurs et délimiteurs autour de cette expression.",
+                );
                 continue;
             }
             const id = try self.buildTopLevel(child);
