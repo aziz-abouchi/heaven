@@ -185,7 +185,12 @@
         this.rerun = false;
         this.stale = rerun;
         this.running = false;
-        if (changed) for (const subscriber of this.subscribers) invalidate(subscriber);
+        if (changed) for (const subscriber of this.subscribers) {
+          // A running observer that caused this lazy derived value to be
+          // materialized already consumes the new value in its current run.
+          if (subscriber === active && subscriber.running) continue;
+          invalidate(subscriber);
+        }
         if (rerun) {
           if (this.kind === "derived") {
             if (this.subscribers.size) derivedQueue.add(this);
