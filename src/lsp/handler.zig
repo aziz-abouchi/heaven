@@ -77,6 +77,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
 
     var bridge = Bridge.init(allocator, &store, &scope, &diags, text);
     defer bridge.deinitRoots();
+    defer bridge.deinitPositions();
     bridge.buildFile(root) catch {};
 
     const info = scope.lookup(name);
@@ -229,6 +230,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &bridge.node_positions;
+    typer.node_end_positions = &bridge.node_end_positions;
     typer.checkAll();
 
     var diag_json = std.ArrayListUnmanaged(u8){};
