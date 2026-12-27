@@ -44,7 +44,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
 | Réactivité / propagateurs | B/C | bibliothèque monotone V0/V1.2 existante ; prototype Hab cells/derived/transactions/scopes dans PR #205 ; validation CI sur HEAD en cours | KnowledgeCell, provenance/rétractation, typage Heaven-native, extraction MIR, ordonnanceur River et bindings DOM navigateur |
 | QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
-| Backend JavaScript MIR | A/E | codegen JS d'expressions existant ; aucun émetteur MIR JS dans src/backend à la baseline auditée | JS-0 sémantique opcode par opcode, puis JS-1 sous-ensemble scalaire avec parité différentielle |
+| Backend JavaScript MIR | A/E | codegen JS d'expressions existant ; aucun émetteur MIR JS ; MIR SSA pleinement typée non encore réalisée | JS-0 inventaire sémantique + audit des types réellement conservés ; M0-M2 MIR typée avant revendication typed-MIR ; JS-1 sous-ensemble scalaire différentiel |
 | Hab Web Target | C/E/F | architecture et manifeste v1 documentés dans PR #206 ; smoke test CI, pas encore de backend MIR JS réutilisable | émetteur JS générique, packaging déterministe, validation réelle des artefacts et tests navigateur |
 | Production web | C/F | audit de maturité PR #203 ; application expérimentale, non production-ready | build reproductible, sécurité CSP, routing/forms, E2E Chromium/Firefox/WebKit, accessibilité et rollback |
 | Réactivité Hab | B/C | prototype JS cells/derived/propagators/scopes ; test CI ciblé validé, CI complète encore à confirmer | epochs/transactions formelles, erreurs récupérables, cycles, QTT scopes, instrumentation et tests property-based |
@@ -82,7 +82,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #204 — FRP | ouverte ; sémantique Event/Behavior proposée | FRP sur le socle Cells/Transactions |
 | #205 — reactive cells / Hab | ouverte ; prototype JS et tests CI | sémantique Heaven-native, propagateurs de contraintes et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
-| #207 — backend JavaScript MIR | ouverte ; audit et contrat JS-0 documentés, aucun émetteur implémenté | construire JS-1 et la suite de tests différentiels |
+| #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
 | #208 — ABI hôte WASM | ouverte ; inventaire JSON 22/22 et test de dérive Zig/JSON ajouté, CI à valider | introspection imports artefact, registre strict et retrait des Proxy permissifs |
 
 
