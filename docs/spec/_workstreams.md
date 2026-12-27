@@ -80,7 +80,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #201 — conformance WASI | ouverte ; niveaux WIT/bindings/émission/exécution séparés | composant réellement émis et exécuté |
 | #203 — productisation Hab | ouverte ; audit de maturité | gates E2E, sécurité et livraison |
 | #204 — FRP | ouverte ; sémantique Event/Behavior proposée | FRP sur le socle Cells/Transactions |
-| #205 — reactive cells / Hab | ouverte ; prototype JS et tests CI | sémantique Heaven-native, propagateurs de contraintes et intégration compilateur/River |
+| #205 — reactive cells / Hab | ouverte ; prototype JS, 21 tests réactifs ciblés verts ; CI complète relancée après correction de l'export du domaine Knowledge | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
 | #208 — ABI hôte WASM | ouverte ; inventaire JSON 22/22 et test de dérive Zig/JSON ajouté, CI à valider | introspection imports artefact, registre strict et retrait des Proxy permissifs |
