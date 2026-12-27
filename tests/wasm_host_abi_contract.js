@@ -21,8 +21,18 @@ assert.equal(manifest.pointerWidthBits, 32, "this inventory describes wasm32");
 assert.equal(manifest.source, "src/platform/wasm32_freestanding.zig");
 
 const declared = new Map();
+const declarationSources = new Map();
 const pattern = /(?:pub\s+)?extern(?:\s+"([^"]+)")?\s+fn\s+([A-Za-z0-9_]+)/g;
-for (const match of source.matchAll(pattern)) declared.set(match[2], match[1] || "env");
+for (const source of sources) {
+  for (const match of source.text.matchAll(pattern)) {
+    const module = match[1] || "env";
+    if (declared.has(match[2])) {
+      assert.equal(declared.get(match[2]), module, "conflicting extern module for " + match[2]);
+    }
+    declared.set(match[2], module);
+    declarationSources.set(match[2], source.path);
+  }
+}
 
 const entries = manifest.imports;
 assert.ok(Array.isArray(entries) && entries.length > 0, "manifest imports must be non-empty");
