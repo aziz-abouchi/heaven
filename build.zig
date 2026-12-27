@@ -2329,6 +2329,17 @@ pub fn build(b: *std.Build) void {
     }) });
     test_step.dependOn(&b.addRunArtifact(test_proof_status).step);
 
+    // Exact bounded rational arithmetic (core/science foundation).
+    const test_rational = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/rational.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const run_test_rational = b.addRunArtifact(test_rational);
+    test_step.dependOn(&run_test_rational.step);
+    const test_rational_step = b.step("test-rational", "Run exact rational arithmetic tests");
+    test_rational_step.dependOn(&run_test_rational.step);
+
     const test_session = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/runtime/session.zig"),
         .target = target,
