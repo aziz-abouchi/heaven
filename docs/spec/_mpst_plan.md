@@ -49,3 +49,12 @@ avant que le scheduler ne fournisse le runtime.
 - Vérifier qu'un serveur respecte le dual.
 - Base pour WebRTC (handshake SDP = protocole de session).
 - Base pour Diameter (protocole multi-étapes).
+
+
+## Polarité des choix — tranche de correction
+
+Le constructeur historique `STChoice` ne distingue pas le choix interne (`select`) du choix externe (`offer`). Conserver le même constructeur lors de `dual` ne permet donc pas d'exprimer la dualité MPST des choix.
+
+La bibliothèque introduit désormais `STSelect` et `STOffer`. `dual` échange ces constructeurs et dualise récursivement chaque branche. Le checker accepte les traces de l'une ou l'autre branche ; la polarité demeure une propriété du rôle local et ne peut pas être déduite d'une trace seule.
+
+`STChoice` reste disponible pour compatibilité mais est déprécié dans les nouveaux protocoles. Les nouveaux tests couvrent les deux branches, les deux directions de dualisation et l'involution sur un protocole avec choix.
