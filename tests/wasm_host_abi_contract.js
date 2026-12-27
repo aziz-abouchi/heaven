@@ -42,6 +42,20 @@ assert.deepEqual([...names].sort(), [...declared.keys()].sort(), "host ABI inven
 assert.deepEqual([...new Set(sourcePaths)].sort(), [...sourcePaths].sort(), "duplicate ABI source path");
 
 for (const entry of entries) {
+  if (entry.hostAdapters) {
+    const hosts = { "repl.html": repl, "repl-frame.html": replFrame };
+    for (const [hostName, status] of Object.entries(entry.hostAdapters)) {
+      assert.ok(hostName in hosts, entry.name + ": unknown audited host " + hostName);
+      const property = new RegExp("\\b" + entry.name + "\\s*:");
+      if (status === "explicit" || status === "stub") {
+        assert.match(hosts[hostName], property, entry.name + ": declared adapter missing from " + hostName);
+      } else if (status === "missing") {
+        assert.doesNotMatch(hosts[hostName], property, entry.name + ": adapter unexpectedly appeared in " + hostName);
+      } else {
+        assert.fail(entry.name + ": invalid host adapter status " + status);
+      }
+    }
+  }
   assert.ok(["env", "js", "link-time"].includes(entry.module), entry.name + ": invalid module/linkage");
   const expectedModule = entry.name === "wasm_entry_process_input" ? "link-time" : declared.get(entry.name);
   assert.equal(entry.module, expectedModule, entry.name + ": module mismatch");
@@ -58,7 +72,7 @@ for (const entry of entries) {
     assert.match(repl, optInGuard, entry.name + ": REPL adapter must enforce host opt-in");
     assert.match(replFrame, optInGuard, entry.name + ": REPL-frame adapter must enforce host opt-in");
   }
-  if (entry.adapter === "explicit-in-repl" || entry.adapter === "no-op-in-repl") {
+  if (!entry.hostAdapters && (entry.adapter === "explicit-in-repl" || entry.adapter === "no-op-in-repl")) {
     const property = new RegExp("\\b" + entry.name + "\\s*:");
     assert.match(repl, property, entry.name + ": missing explicit REPL adapter");
     assert.match(replFrame, property, entry.name + ": missing explicit REPL-frame adapter");
