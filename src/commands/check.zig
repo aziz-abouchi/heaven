@@ -72,7 +72,7 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
         unbound = scope_check.checkUnboundV2(allocator, &store, bridge.roots.items, aliases.items, file_path);
     }
 
-    if (diags.items.items.len > 0 or unbound > 0) {
+    if (diags.items.items.len > 0 or diags.allocation_failed or unbound > 0) {
         diags.print(file_path);
         return error.HasDiagnostics;
     }
