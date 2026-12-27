@@ -2,10 +2,7 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
-## Pilotage et pédagogie
-
-- [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First : compatibilité sémantique, stratégies Reuse/Adapt/Lower/Implement et fidélité des intégrations bidirectionnelles.
-- [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — profils JVM/JDK 25 et BEAM/OTP 29 ; recherche documentaire, non implémentée.
+## Pilotage et pédagogie## Pilotage et pédagogie
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
@@ -119,6 +116,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_proof_driven_development.md`](./_proof_driven_development.md) — programmation pilotée par les types, les preuves et la sémantique : état réel des holes/cases, invariants, synthèse guidée, certificats MIR/e-graph et vérification distribuée.
 
 ## Raisonnement et assistance au développement
+
+- [`_smtlib_interoperability.md`](./_smtlib_interoperability.md) — contrat d'émission SMT-LIB bornée, d'oracles Z3/cvc5 et de certification indépendante par ProofCore ; émetteur et adaptateurs non implémentés.
 
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — contrat commun des résultats miniKanren/Prolog/ontologie, provenance et frontières de confiance, consommé par l'orchestrateur natif.
 - [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d’adaptateurs, sélection par capacités, adaptateurs RDFS, Prolog et miniKanren natifs, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
