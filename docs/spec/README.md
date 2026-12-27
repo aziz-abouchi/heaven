@@ -80,6 +80,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
 
+- [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
