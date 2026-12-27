@@ -34,6 +34,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Sciences et ingénierie
 
+- [`_exact_rational_arithmetic.md`](./_exact_rational_arithmetic.md) — rationnels exacts bornés, sans allocation, pour les calculs scientifiques et algébriques.
+
 - [`_cross_disciplinary_foundations.md`](./_cross_disciplinary_foundations.md) — programme de représentations sémantiques multidisciplinaires et de méthodes scientifiques.
 - [`../science/quantity.md`](../science/quantity.md) — prototype de quantités dimensionnées et unités SI.
 - [`../science/uncertainty.md`](../science/uncertainty.md) — prototype d'incertitude bornée par intervalles et limites numériques.
