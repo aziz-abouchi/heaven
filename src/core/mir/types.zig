@@ -76,11 +76,26 @@ pub const BasicBlock = struct {
     },
 };
 
+pub const SignatureBindingStatus = enum {
+    absent,
+    arity_mismatch,
+    parameter_mismatch,
+    attached,
+};
+
+/// Index into Store.function_signatures. No raw pointer is retained because
+/// the Store's backing list may reallocate while declarations are elaborated.
+pub const SignatureBinding = struct {
+    signature_index: ?usize = null,
+    status: SignatureBindingStatus = .absent,
+};
+
 pub fn FnDef(comptime MirFnType: type) type {
     return struct {
         fn_mir: MirFnType,
         param_names: []const Sym,
         param_regs: []const Reg,
+        signature: SignatureBinding = .{},
     };
 }
 
