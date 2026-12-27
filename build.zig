@@ -2369,10 +2369,18 @@ pub fn build(b: *std.Build) void {
 
     test_step.dependOn(&b.addRunArtifact(test_sexpr_dump).step);
     test_step.dependOn(&b.addRunArtifact(test_module_dump).step);
+    const rational_science_mod = b.createModule(.{
+        .root_source_file = b.path("src/core/rational.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const test_quantity = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/science/quantity.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rational", .module = rational_science_mod },
+        },
     }) });
     const test_uncertainty = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/science/uncertainty.zig"),
