@@ -1,7 +1,7 @@
-# Pilotage des chantiers Heaven — quatre rails
+# Pilotage des chantiers Heaven — cinq rails
 
-**Date de synchronisation :** 2026-12-26  
-**Baseline :** `main` après fusion des PR #117, commit `63f6d92`.  
+**Date de synchronisation :** 2026-12-27  
+**Baseline :** `main` observé au démarrage de cette synchronisation ; SHA exact à lire dans les métadonnées de branche GitHub.  
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -11,7 +11,7 @@
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
-| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |\n| **E — Interop / BCE** | Target-Native First, contrats de capacités, providers, imports/exports bidirectionnels, WASI/WIT/ABI et fidélité des mappings | sélection déterministe explicable ; versions/provenance verrouillées ; aucun affaiblissement sémantique ou d'autorité |
 
 ## Convergence
 
@@ -81,3 +81,15 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 - Ne pas merger une PR draft avant revue, CI verte sur le HEAD exact et vérification de la mergeabilité.
 - Après une fusion, resynchroniser les branches dépendantes et vérifier les changements de base.
 - Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation du résultat.
+
+
+## Lots parallèles observés au 2026-12-27
+
+| PR | Rail | Contenu | État observé |
+|---|---|---|---|
+| #196 | C | Propriétés réactives Hab sur Web Components natifs ; synchronisation du runtime embarqué et diagnostics typés | ouverte ; CI relancée après correction du contrat de test ; HEAD à revérifier |
+| #199 | E/A | Fondation du planner BCE déterministe à provider unique ; priorité Native/Adapted/Synthesized/Emulated, fidélité, coût et ID stable | ouverte ; CI en cours lors du dernier contrôle |
+| #200 | C | Audit documentaire des continuations symboliques, propriété QTT et prérequis à la préemption | ouverte ; CI documentaire en cours lors du dernier contrôle |
+| #201 | E | Niveaux de preuve distincts entre parsing WIT, génération de bindings, émission de composant, exécution et tests de sémantique de frontière | ouverte ; documentation uniquement |
+
+Ces états sont des instantanés, pas des garanties permanentes. Les HEAD, checks et conflits GitHub font foi. Les PR drafts ne sont pas prêtes à fusionner par défaut.
