@@ -52,3 +52,6 @@ Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
 La dualité des choix doit être polarisée : `select` (le rôle choisit une branche) est dual de `offer` (le rôle reçoit le choix). Heaven expose maintenant `STSelect` et `STOffer` ; `dual` échange ces constructeurs et dualise leurs branches récursivement. L'ancien `STChoice` reste uniquement pour compatibilité et ne doit pas servir à décrire un protocole MPST polarisé.
 
 Le checker valide qu'une trace correspond à l'une des branches ; il ne prouve pas à lui seul la cohérence globale multipartite ni la progression. Ces garanties nécessitent la projection et le contrôle de compatibilité des rôles.
+
+
+La projection d'une interaction binaire fournit un test de dualité concret : pour `A -> B : Ping; B -> A : Pong`, les endpoints locaux projetés doivent être duels dans les deux sens. Les tests multipartites vérifient cette propriété sans prétendre que des projections globales de rôles différents sont toujours des duaux binaires.
