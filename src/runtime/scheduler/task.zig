@@ -2,6 +2,14 @@ pub const TaskId = u64;
 pub const ActorId = u64;
 pub const Time = u64;
 
+/// Opaque identity for one task wait registration. A generation prevents a
+/// delayed event from waking a later wait owned by the same task.
+pub const WaitKey = struct {
+    task_id: TaskId,
+    source_id: u64,
+    generation: u64,
+};
+
 pub const TaskState = enum {
     ready,
     running,
@@ -21,6 +29,11 @@ pub const Task = struct {
     period_ns: ?Time = null,
     priority: u8 = 128,
     state: TaskState = .ready,
+
+    /// Monotone per-task wait generation; never wraps or silently reuses a key.
+    wait_generation: u64 = 0,
+    /// Present only while this task is blocked on the matching event source.
+    active_wait: ?WaitKey = null,
 
     /// Total CPU allowance for this task, when configured.
     cpu_budget_ns: ?Time = null,
