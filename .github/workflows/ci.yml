@@ -59,6 +59,8 @@ jobs:
 
       - name: Check Hab browser runtime mirrors and prelude error detection
         run: node tests/hab_runtime_error_detection.js
+      - name: Check WASM host ABI inventory against Zig externs
+        run: node tests/wasm_host_abi_contract.js
 
       - name: Check Hab Web Components adapter contract
         run: node tests/hab_web_components_contract.js
@@ -76,6 +78,8 @@ jobs:
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
+      - name: Inspect final WASM imports against host ABI inventory
+        run: node tests/wasm_host_abi_artifact.js
 
       - name: Validate backend-neutral WIT and C interop projections
         run: bash tests/interop_codegen.sh
