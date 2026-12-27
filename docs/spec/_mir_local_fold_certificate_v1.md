@@ -4,7 +4,7 @@
 
 ## But
 
-Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 actuel. Les dépassements, divisions invalides et décalages hors plage sont rejetés.
+Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 modulo 2^64. Les dépassements, divisions invalides et décalages hors plage sont rejetés.
 
 ## Couverture
 
