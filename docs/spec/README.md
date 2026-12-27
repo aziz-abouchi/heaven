@@ -81,6 +81,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
 
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
+- [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, choix binaires polarisés `STSelect` / `STOffer`, dualité et limites de projection.
 
 - [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
 

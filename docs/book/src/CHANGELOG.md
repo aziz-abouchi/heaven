@@ -5,6 +5,13 @@
 - Préservation testée des types déclarés et des cinq quantités `erased/zero/one/omega/linear` au CoreLowerer.
 - Limite : pas encore de table complète par registre, ni de vérificateur MIR typé/SSA/QTT.
 
+## 2026-12-27 — Traversée des choix MPST polarisés
+
+- Les choix polarisés sont isolés dans `stdlib/mpst.hvn` (`STSelect` / `STOffer`) pour préserver sans changement l'algèbre historique `stdlib/mpst.hvn`.
+- `labels` et `project_side` traversent désormais les deux branches de `STSelect` et `STOffer`.
+- Tests ajoutés pour les labels et les projections directionnelles.
+- `MTChoice` multipartite reste explicitement non polarisé : pas de fausse revendication de projection globale correcte.
+
 ## 2026-12-27 — Premier émetteur SMT-LIB QF_LIA
 
 - Ajout d'un sérialiseur pur, déterministe et borné pour un sous-ensemble Bool/Int QF_LIA.

@@ -110,3 +110,30 @@ proto_3 _ = MTStep "A" "B" "Hello"
               (MTStep "B" "C" "World"
                 (MTStep "C" "A" "Done"
                   MTEnd))
+
+
+-- ─── Choix polarises (algèbre distincte, compatibilite ST preservee) ───
+-- Les branches sont des sous-protocoles ST historiques ; le role du choix
+-- est porte par le constructeur externe STSelect / STOffer.
+data STPolarized = STSelect ST ST
+                 | STOffer ST ST
+
+dual (STSelect left right) =
+  STOffer (dual left) (dual right)
+dual (STOffer left right) =
+  STSelect (dual left) (dual right)
+
+check (STSelect left right) trace =
+  if (check left trace) true (check right trace)
+check (STOffer left right) trace =
+  if (check left trace) true (check right trace)
+
+labels (STSelect left right) =
+  append (labels left) (labels right)
+labels (STOffer left right) =
+  append (labels left) (labels right)
+
+project_side side (STSelect left right) =
+  append (project_side side left) (project_side side right)
+project_side side (STOffer left right) =
+  append (project_side side left) (project_side side right)
