@@ -5,7 +5,7 @@
 
 ## Verdict exécutif
 
-Hab possède déjà plusieurs briques réelles : noyau MVU pur, représentation d'arbre, renderer HTML historique, routeur minimal, intégration WASM navigateur, adaptateur Custom Elements/Shadow DOM, propriétés réactives typées et tests de contrat JavaScript. Cela suffit pour des démonstrateurs et des applications expérimentales contrôlées.
+Hab possède déjà plusieurs briques réelles : noyau MVU pur, représentation d'arbre, renderer HTML historique, routeur minimal, intégration WASM navigateur, adaptateur Custom Elements/Shadow DOM, propriétés réactives typées et tests de contrat JavaScript. Cela suffit pour des démonstrateurs et des applications expérimentales contrôlées. Le nouveau prototype de cellules et bindings réactifs améliore le modèle d'exécution, mais ne change pas le verdict de livrabilité.
 
 **Hab n'est pas encore qualifiable de suite web prête pour la production.** Les sources consultées ne démontrent pas un parcours complet et reproductible de développement, test navigateur, build, déploiement, sécurisation et exploitation d'une application. L'écart n'est pas un manque de Virtual DOM : il concerne les contrats applicatifs, le runtime, les tests de bout en bout et l'exploitation.
 
@@ -18,7 +18,7 @@ Hab possède déjà plusieurs briques réelles : noyau MVU pur, représentation 
 | Routage | `hab/web/router.hvn` et tests hit/miss | Correspondance exacte de chemins, pas de paramètres, layouts imbriqués, guards, historique, chargement différé ni navigation testée |
 | Rendu | Arbre pur et renderer HTML documenté | Le renderer historique par concaténation ne doit pas être utilisé pour injecter du HTML non fiable ; renderer DOM sûr et complet à établir |
 | Web Components | `HabElement`, Custom Elements, Shadow DOM, propriétés/attributs typés, événements, cycle de vie | Remplacement intégral du ShadowRoot à chaque update ; pas de stratégie d'hydratation/SSR |
-| Réactivité | Invalidations coalescées par microtask | Pas encore de contrat de transactions, batching inter-composants, ordre déterministe et reprise après erreur |
+| Réactivité | PR #205 ajoute un prototype Hab de cellules versionnées, Derived, transactions, propagateurs directionnels, scopes et bindings DOM ciblés via Web Components | CI du HEAD courant encore en cours ; pas de KnowledgeCell multidirectionnelle, provenance/rétractation, enforcement QTT, scheduler River ni tests navigateur réels |
 | Runtime WASM | Chargement `/heaven.wasm`, validation de plages mémoire et exports | Le proxy d'import actuel fournit des valeurs de repli génériques ; ABI d'hôtes, capacités et erreurs doivent être explicites |
 | Tests | Tests Heaven du routeur/rendu et test JS de contrat avec DOM simulé | Un DOM simulé ne remplace pas Chromium/Firefox/WebKit ; pas de preuve E2E |
 | Serveur / API | Des briques HTTP existent dans le dépôt | Pas de contrat Hab complet démontré pour endpoints, sessions, auth, CSRF, limites, streaming et erreurs |
