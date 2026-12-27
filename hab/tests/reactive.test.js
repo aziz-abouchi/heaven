@@ -210,3 +210,14 @@ test("effect feedback is bounded by the propagation budget", () => {
   counter.set(before + 1);
   assert.equal(counter.get(), before + 1);
 });
+
+test("cyclic directional propagators stop at the deterministic budget", () => {
+  const left = R.cell(0), right = R.cell(0);
+  const forward = R.propagator([left], value => right.set(value + 1));
+  assert.throws(() => R.propagator([right], value => left.set(value + 1)),
+    /reactive propagation exceeded its round budget/);
+  forward.dispose();
+  const stable = R.cell(4);
+  stable.set(5);
+  assert.equal(stable.get(), 5);
+});
