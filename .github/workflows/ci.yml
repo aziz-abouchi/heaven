@@ -62,6 +62,8 @@ jobs:
 
       - name: Check Hab Web Components adapter contract
         run: node tests/hab_web_components_contract.js
+      - name: Check Hab Web Target manifest contract
+        run: node --test tests/hab_web_manifest_contract.js
 
       - name: Install pinned Wasmtime
         shell: bash
