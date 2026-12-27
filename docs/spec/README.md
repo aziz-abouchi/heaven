@@ -82,6 +82,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
 
+- [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, enveloppes polarisées `STSelect` / `STOffer` dans `stdlib/mpst.hvn`, projection et limites du checker runtime.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
