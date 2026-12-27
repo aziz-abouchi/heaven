@@ -1,3 +1,5 @@
+## 2026-12-27 — Premier émetteur SMT-LIB QF_LIA
+
 ## 2026-12-27 — Audit de l'intégration runtime WebRTC
 
 - Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
