@@ -4,13 +4,14 @@
 
 ## But
 
-Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 modulo 2^64. Les dépassements, divisions invalides et décalages hors plage sont rejetés.
+Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 modulo 2^64. Les opérations arithmétiques binaires add/sub/mul suivent donc le wrapping modulo 2^64, sans trap de dépassement. La division par zéro, le cas `minInt / -1` pour la division et les décalages hors plage sont rejetés ; le reste `minInt % -1` vaut zéro.
 
 ## Couverture
 
-- addition, soustraction et multiplication i64 avec détection de dépassement ;
-- division tronquée et reste, avec rejet du diviseur nul et du cas `minInt / -1` ;
-- AND, OR, décalage gauche, décalage arithmétique droit ;
+- addition, soustraction et multiplication i64 modulo 2^64, sans détection de dépassement ;
+- division tronquée, avec rejet du diviseur nul et du cas `minInt / -1` ;
+- reste, avec rejet du diviseur nul et résultat zéro pour `minInt % -1` ;
+- AND, OR, décalage gauche modulo la largeur i64, décalage arithmétique droit ;
 - comparaisons strictement inférieure et égalité, encodées en 0/1.
 
 ## Frontière de confiance
