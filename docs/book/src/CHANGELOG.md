@@ -1,3 +1,9 @@
+## 2026-12-27 — Politique de versionnement de l'écosystème
+
+- Distinction entre jalons produit (`0.1`–`1.0`), incréments techniques (MIR M*, River R*, Hab H*, preuve P*, interop I*) et versions SemVer réellement publiées.
+- Versions indépendantes pour Heaven, River, Hab, bibliothèques, ABI, formats et protocoles ; matrice de compatibilité requise pour les bundles.
+- Les numéros de roadmap ne sont ni des tags Git ni des déclarations de stabilité. Voir `docs/spec/_versioning_policy.md`.
+
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
@@ -17,14 +23,6 @@
 - `labels` et `project_side` traversent désormais les deux branches de `STSelect` et `STOffer`.
 - Tests ajoutés pour les labels et les projections directionnelles.
 - `MTChoice` multipartite reste explicitement non polarisé : pas de fausse revendication de projection globale correcte.
-
-## 2026-12-27 — QuickCheck v2 : rapports et shrinking borné
-
-- Conservation de l'API `check` v1 et ajout de `check_seed` pour contrôler la reproductibilité.
-- Ajout de `check_report` : index du premier échec, seed et contre-exemple.
-- Shrinking générique piloté par un shrinker Heaven pur, avec budget total de candidats pour garantir la terminaison.
-- Le résultat est minimal relativement au shrinker et au budget, pas globalement.
-- Tests ajoutés ; validation CI sur le HEAD rebasé en attente.
 
 ## 2026-12-27 — Premier émetteur SMT-LIB QF_LIA
 
@@ -75,12 +73,6 @@
 - Spécification du futur émetteur SMT-LIB depuis des contraintes Heaven déjà typées, avec fragment initial volontairement limité et refus explicite des opérations non prises en charge.
 - Z3/cvc5 sont définis comme oracles : `sat` produit un témoin candidat, `unsat` reste une affirmation externe, `unknown` ne conclut rien.
 - Provenance, budgets, supervision des processus et vérification indépendante par ProofCore sont des exigences ; aucun émetteur ni adaptateur n'est revendiqué comme implémenté.
-
-## 2026-12-27 — Politique de versionnement de l'écosystème
-
-- Distinction entre jalons produit (`0.1`–`1.0`), incréments techniques (MIR M*, River R*, Hab H*, preuve P*, interop I*) et versions SemVer réellement publiées.
-- Versions indépendantes pour Heaven, River, Hab, bibliothèques, ABI, formats et protocoles ; matrice de compatibilité requise pour les bundles.
-- Les numéros de roadmap ne sont ni des tags Git ni des déclarations de stabilité. Voir `docs/spec/_versioning_policy.md`.
 
 ## 2026-12-26 — Orchestration bornée des moteurs de raisonnement
 
