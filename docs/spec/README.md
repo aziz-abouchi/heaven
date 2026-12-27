@@ -85,6 +85,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_hab_frp.md`](./_hab_frp.md) — spécification de la couche temporelle FRP de Hab : Event/Behavior, horloges, transactions, propagation sans glitches, QTT et intégration River.
 
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — contrat et audit du futur backend JavaScript depuis la MIR ; le générateur d'expressions JS existant n'est pas un backend MIR.
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — contrats des backends JVM et BEAM, lowerings locaux, interopérabilité, QTT, OTP, BCE et critères de validation ; spécification, pas implémentation.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
