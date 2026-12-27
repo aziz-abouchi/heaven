@@ -28,7 +28,7 @@ Sources de référence : src/platform/wasm32_freestanding.zig et src/runtime/age
 
 wasm_entry_process_input est également déclaré extern dans le fichier, mais sa définition est fournie par src/vessel/wasm_entry.zig. Le catalogue le marque link-time : ce symbole ne doit pas être présenté comme une capability navigateur.
 
-Les signatures utilisent des pointeurs wasm32 et des tailles explicites. `js_ollama_query` est déclaré dans `src/runtime/agent/llm.zig`, pas dans le module de plateforme. Ses adaptateurs REPL utilisent un XHR synchrone vers `localhost:11434`. Cette intégration historique est cataloguée comme réseau local soumis à opt-in explicite de l'hôte ; elle ne doit pas être activée implicitement dans une application web de production. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
+Les signatures utilisent des pointeurs wasm32 et des tailles explicites. `js_ollama_query` est déclaré dans `src/runtime/agent/llm.zig`, pas dans le module de plateforme. Ses adaptateurs REPL utilisent un XHR synchrone vers `localhost:11434`, mais retournent immédiatement 0 sauf si l'hôte embarquant définit explicitement `globalThis.heavenHostCapabilities.localLlmQuery = true` avant l'initialisation du runtime. Le manifeste classe cette opération en `network.local_llm.query` et impose l'opt-in hôte ; l'API synchrone reste legacy et devra être remplacée par une API asynchrone/annulable. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
 
 ## 3. Écart entre hôtes existants
 
