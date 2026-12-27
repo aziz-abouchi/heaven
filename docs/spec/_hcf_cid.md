@@ -36,6 +36,12 @@ Les tests embarqués couvrent un vecteur CIDv1 raw/SHA2-256 connu pour le bloc v
 
 L'intégration à `zig build test` est ajoutée. Tant que la CI n'a pas terminé sur le commit exact, cette tranche reste **en attente de validation**. Aucun résultat de performance ou de conformité complète IPFS n'est revendiqué.
 
+## Frontières de ressources et déni de service
+
+Le parseur CID est borné par construction (36 octets binaires, 59 caractères textuels) et n'alloue pas. En revanche, le calcul d'un multihash est proportionnel au nombre d'octets fournis : `Cid.fromBytes` et `Cid.verify` ne constituent pas une politique de quota.
+
+Tout appel provenant d'une entrée externe doit donc vérifier **avant le hachage** une limite de taille définie par le profil appelant. Les futures couches CAR/ContentStore/réseau devront aussi borner le nombre de blocs, la taille cumulée, la profondeur DAG, le temps CPU et la concurrence. Un CID valide ne doit jamais autoriser à lui seul un téléchargement ou une allocation non bornés. Ces limites devront être testées avec des cas adversariaux et des budgets épuisés.
+
 ## Suite nécessaire
 
 1. Vecteurs croisés Helia/Kubo pour CID et multihash.
