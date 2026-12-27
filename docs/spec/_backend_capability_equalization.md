@@ -46,7 +46,13 @@ L'import doit préserver autant que possible types, identité, provenance et él
 
 BCE est une couche du compilateur et de son modèle de capacités, pas une collection ad hoc de wrappers par backend.
 
-## 4. Niveaux de fourniture
+## 4. Backend et profil d'hôte
+
+Le backend et le profil sont des dimensions distinctes. Le backend identifie la famille de code ; le profil décrit l'ABI, les imports, les APIs et les permissions disponibles. La sélection BCE exige une égalité exacte du profil demandé. Un provider navigateur ne satisfait pas une cible JavaScript standalone ; un provider WASI ne satisfait pas une cible WASM freestanding.
+
+Voir [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) et [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md). La première implémentation introduit `Backend.wasm` et `TargetProfile`. Le profil générique ne reçoit pas implicitement de capacités spécifiques à un hôte.
+
+## 5. Niveaux de fourniture
 
 Chaque capacité et chaque cible reçoit exactement un statut effectif pour une configuration de build :
 
