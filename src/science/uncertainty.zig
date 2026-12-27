@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const q = @import("quantity.zig");
+const rational = @import("rational");
 
 pub const IntervalError = q.QuantityError || error{
     InvalidBounds,
@@ -164,4 +165,190 @@ test "invalid bounds, negative uncertainty and dimension mismatch are rejected" 
     const length = try BoundedQuantity.fromBounds(1, 2, q.SI.metre);
     const time = try BoundedQuantity.fromBounds(1, 2, q.SI.second);
     try std.testing.expectError(error.DimensionMismatch, BoundedQuantity.add(length, time));
+}
+
+
+/// Exact interval over bounded rationals. Unlike BoundedQuantity, this type
+/// performs no floating-point conversion and makes no outward-rounding claim:
+/// each endpoint is an exact rational, subject to Rational's checked bounds.
+pub const ExactBoundedQuantityError = q.ExactQuantityError || error{
+    InvalidBounds,
+    NegativeUncertainty,
+    IntervalContainsZero,
+};
+
+pub const ExactBoundedQuantity = struct {
+    lower_si: rational.Rational,
+    upper_si: rational.Rational,
+    dimension: q.Dimension,
+
+    pub fn fromBounds(
+        lower: rational.Rational,
+        upper: rational.Rational,
+        unit: q.Unit,
+    ) ExactBoundedQuantityError!ExactBoundedQuantity {
+        if (lower.compare(upper) == .gt) return error.InvalidBounds;
+        const lo = try q.ExactQuantity.from(lower, unit);
+        const hi = try q.ExactQuantity.from(upper, unit);
+        return .{ .lower_si = lo.si_value, .upper_si = hi.si_value, .dimension = unit.dimension };
+    }
+
+    pub fn around(
+        value: rational.Rational,
+        absolute_radius: rational.Rational,
+        unit: q.Unit,
+    ) ExactBoundedQuantityError!ExactBoundedQuantity {
+        if (absolute_radius.compare(rational.Rational.zero) == .lt)
+            return error.NegativeUncertainty;
+        return fromBounds(
+            try rational.Rational.sub(value, absolute_radius),
+            try rational.Rational.add(value, absolute_radius),
+            unit,
+        );
+    }
+
+    pub fn in(
+        self: ExactBoundedQuantity,
+        unit: q.Unit,
+    ) ExactBoundedQuantityError!struct { lower: rational.Rational, upper: rational.Rational } {
+        const lower = try (q.ExactQuantity{
+            .si_value = self.lower_si,
+            .dimension = self.dimension,
+        }).in(unit);
+        const upper = try (q.ExactQuantity{
+            .si_value = self.upper_si,
+            .dimension = self.dimension,
+        }).in(unit);
+        return .{ .lower = lower, .upper = upper };
+    }
+
+    pub fn add(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!ExactBoundedQuantity {
+        try exactSameDimension(a, b);
+        return exactChecked(
+            try rational.Rational.add(a.lower_si, b.lower_si),
+            try rational.Rational.add(a.upper_si, b.upper_si),
+            a.dimension,
+        );
+    }
+
+    pub fn sub(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!ExactBoundedQuantity {
+        try exactSameDimension(a, b);
+        return exactChecked(
+            try rational.Rational.sub(a.lower_si, b.upper_si),
+            try rational.Rational.sub(a.upper_si, b.lower_si),
+            a.dimension,
+        );
+    }
+
+    pub fn mul(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!ExactBoundedQuantity {
+        const dimension = try a.dimension.mul(b.dimension);
+        const products = [_]rational.Rational{
+            try rational.Rational.mul(a.lower_si, b.lower_si),
+            try rational.Rational.mul(a.lower_si, b.upper_si),
+            try rational.Rational.mul(a.upper_si, b.lower_si),
+            try rational.Rational.mul(a.upper_si, b.upper_si),
+        };
+        return exactChecked(min4Exact(products), max4Exact(products), dimension);
+    }
+
+    pub fn div(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!ExactBoundedQuantity {
+        if (b.lower_si.compare(rational.Rational.zero) != .gt and
+            b.upper_si.compare(rational.Rational.zero) != .lt)
+            return error.IntervalContainsZero;
+        const dimension = try a.dimension.div(b.dimension);
+        const quotients = [_]rational.Rational{
+            try rational.Rational.div(a.lower_si, b.lower_si),
+            try rational.Rational.div(a.lower_si, b.upper_si),
+            try rational.Rational.div(a.upper_si, b.lower_si),
+            try rational.Rational.div(a.upper_si, b.upper_si),
+        };
+        return exactChecked(min4Exact(quotients), max4Exact(quotients), dimension);
+    }
+};
+
+fn exactSameDimension(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!void {
+    if (!a.dimension.eql(b.dimension)) return error.DimensionMismatch;
+}
+
+fn exactChecked(
+    lower: rational.Rational,
+    upper: rational.Rational,
+    dimension: q.Dimension,
+) ExactBoundedQuantityError!ExactBoundedQuantity {
+    if (lower.compare(upper) == .gt) return error.InvalidBounds;
+    return .{ .lower_si = lower, .upper_si = upper, .dimension = dimension };
+}
+
+fn min4Exact(values: [4]rational.Rational) rational.Rational {
+    var result = values[0];
+    for (values[1..]) |value| {
+        if (value.compare(result) == .lt) result = value;
+    }
+    return result;
+}
+
+fn max4Exact(values: [4]rational.Rational) rational.Rational {
+    var result = values[0];
+    for (values[1..]) |value| {
+        if (value.compare(result) == .gt) result = value;
+    }
+    return result;
+}
+
+test "exact intervals preserve rational SI bounds and unit conversions" {
+    const one = rational.Rational.one;
+    const two = rational.Rational.fromInt(2);
+    const interval = try ExactBoundedQuantity.fromBounds(one, two, q.SI.kilometre);
+    const metres = try interval.in(q.SI.metre);
+    try std.testing.expect(metres.lower.eql(rational.Rational.fromInt(1000)));
+    try std.testing.expect(metres.upper.eql(rational.Rational.fromInt(2000)));
+}
+
+test "exact interval arithmetic uses endpoint extrema" {
+    const a = try ExactBoundedQuantity.fromBounds(
+        try rational.Rational.init(-2, 1),
+        try rational.Rational.init(3, 1),
+        q.SI.metre,
+    );
+    const b = try ExactBoundedQuantity.fromBounds(
+        try rational.Rational.init(-4, 1),
+        try rational.Rational.init(5, 1),
+        q.SI.second,
+    );
+    const product = try ExactBoundedQuantity.mul(a, b);
+    try std.testing.expect(product.lower_si.eql(rational.Rational.fromInt(-12)));
+    try std.testing.expect(product.upper_si.eql(rational.Rational.fromInt(15)));
+}
+
+test "exact interval division rejects zero and handles negative denominator" {
+    const numerator = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.fromInt(4), rational.Rational.fromInt(8), q.SI.metre,
+    );
+    const denominator = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.fromInt(-4), rational.Rational.fromInt(-2), q.SI.second,
+    );
+    const quotient = try ExactBoundedQuantity.div(numerator, denominator);
+    try std.testing.expect(quotient.lower_si.eql(rational.Rational.fromInt(-4)));
+    try std.testing.expect(quotient.upper_si.eql(rational.Rational.fromInt(-1)));
+
+    const crosses_zero = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.fromInt(-1), rational.Rational.one, q.SI.second,
+    );
+    try std.testing.expectError(error.IntervalContainsZero, ExactBoundedQuantity.div(numerator, crosses_zero));
+}
+
+test "exact intervals reject invalid order, negative radius and incompatible dimensions" {
+    try std.testing.expectError(error.InvalidBounds, ExactBoundedQuantity.fromBounds(
+        rational.Rational.fromInt(2), rational.Rational.one, q.SI.metre,
+    ));
+    try std.testing.expectError(error.NegativeUncertainty, ExactBoundedQuantity.around(
+        rational.Rational.one, try rational.Rational.init(-1, 2), q.SI.metre,
+    ));
+    const length = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.one, rational.Rational.fromInt(2), q.SI.metre,
+    );
+    const time = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.one, rational.Rational.fromInt(2), q.SI.second,
+    );
+    try std.testing.expectError(error.DimensionMismatch, ExactBoundedQuantity.add(length, time));
 }
