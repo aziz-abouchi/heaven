@@ -257,7 +257,8 @@ test "typer reports arity mismatch on apply and inside bind body" {
     typer.checkAll();
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
-    try std.testing.expect(std.mem.indexOf(u8, diags.items.items[0].message, "arity mismatch") != null);
+    try std.testing.expectEqualStrings("E1002", diags.items.items[0].code);
+    try std.testing.expect(diags.items.items[0].help != null);
 }
 
 test "typer uses node_positions for arity mismatch diagnostics" {
@@ -304,7 +305,8 @@ test "typer checkAll deduplicates arity mismatch inside bind body" {
     typer.checkAll();
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
-    try std.testing.expect(std.mem.indexOf(u8, diags.items.items[0].message, "arity mismatch") != null);
+    try std.testing.expectEqualStrings("E1002", diags.items.items[0].code);
+    try std.testing.expect(diags.items.items[0].help != null);
 }
 test "typer checkAll deduplicates repeated references with node_positions" {
     const allocator = std.testing.allocator;
