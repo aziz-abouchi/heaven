@@ -1,7 +1,7 @@
-# Pilotage des chantiers Heaven — quatre rails
+# Pilotage des chantiers Heaven — cinq rails
 
 **Date de synchronisation :** 2026-12-27
-**Baseline :** `main` au commit `59679ee730f1a07c9ba903485a19443e65e46ad3` (2026-12-27).
+**Baseline :** `main` après fusion du socle scientifique, du validateur SSA V1 et du runtime réactif Hab, commit `68329909301a00437063c779218f706fff715830` (2026-12-27).
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -11,7 +11,8 @@
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
-| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **D — Recherche fondamentale** | HoTT cubique, CAT, mécanisation, sémantique, calcul différentiel et preuves | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **E — Sciences et ingénierie** | métrologie, unités, incertitude, causalité, provenance, modèles disciplinaires, simulation et validation empirique | objets sémantiques typés, hypothèses et limites explicites, corpus reproductibles, provenance et mesures ; aucune prétention de preuve sans mécanisation |
 
 ## Convergence
 
@@ -28,7 +29,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 
 ## Contrat transversal Green & Fast / dualité / preuves
 
-Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il s'applique aux quatre rails sans créer un cinquième compilateur ni un second magasin d'artefacts.
+Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il s'applique aux cinq rails sans créer un sixième compilateur ni un second magasin d'artefacts.
 
 - Le chemin d'exécution reste compact et ne lance pas de recherche de preuve.
 - Le chemin de certification vérifie des certificats locaux, versionnés et liés aux profils sémantiques.
@@ -110,3 +111,12 @@ Toute intégration cible doit spécifier le chemin Heaven → cible et le chemin
 Cette tranche ne revendique pas une MIR entièrement typée : seuls les paramètres de fonctions utilisateur ayant une signature déclarée sont projetables. Les valeurs de résultat et les jonctions de contrôle restent à couvrir. Le contrat d'architecture est décrit dans `_mir_typed_values.md` et l'audit d'implémentation dans `_mir_typed_m0_audit.md`.
 
 
+
+
+## Versionnement de l'écosystème — 2026-12-27
+
+La convention publique est SemVer 2.0.0. Les versions candidates de la roadmap sont des objectifs de release, jamais des tags ou déclarations de stabilité automatiques. La politique normative est `_versioning_policy.md`.
+
+Heaven, River, Hab, la stdlib, les ABI, les formats d'artefacts et les protocoles possèdent des versions indépendantes. Un bundle distribué doit déclarer sa matrice de compatibilité. Les incréments techniques M*/R*/H*/P*/I*/BCE sont des identifiants de lots, pas des versions publiques.
+
+**Baseline de cette mise à jour :** main après fusion du socle scientifique, commit `201946c848d25b4ec13fe34512cc84bb05229e23`. Les branches de travail doivent être resynchronisées après chaque fusion ; les SHA et runs CI sur le HEAD exact sont l'autorité.
