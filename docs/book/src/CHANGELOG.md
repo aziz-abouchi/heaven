@@ -1,3 +1,22 @@
+## 2026-12-27 — Première primitive WaitKey du scheduler
+
+- Ajout d'une clé d'attente opaque `(task_id, source_id, generation)` et d'une génération monotone par tâche.
+- `beginWait`, `wakeWait`, `abortWait` et `cancelWait` réalisent les transitions blocked/ready/cancelled, restaurent l'état initial si l'inscription de source échoue, rejettent les clés obsolètes et empêchent le double réveil.
+- Annulation répétée idempotente ; TaskId absents/ambigus, mauvaise source et overflow de génération refusés sans mutation incorrecte.
+- Les API historiques `wake`/`wakeActor` restent compatibles et invalident les clés actives.
+- Tests de régression ajoutés dans le module scheduler.
+- Limite : coordinateur sérialisé seulement ; pas encore de poller, de synchronisation multi-worker, de continuation capturée ni d'intégration I/O.
+
+## 2026-12-27 — Contrat event-driven pour streams async et processus légers
+
+- Précision des rôles OS worker / process / task / continuation / stream / event source.
+- Formalisation des attentes par clés opaques à génération, du réveil sans doublon et des courses wake/cancel/close.
+- Ajout des invariants de files d'événements bornées, batching, coalescence sûre et absence de busy-poll.
+- Comparaison stackless/fiber/thread explicitement soumise à mesure, sans contredire C1.
+- Workloads GREEN & FAST définis pour fan-in/fan-out, pipelines sous backpressure, réveils en rafale, cancellation races et transfert sans copie.
+- Correction de l'audit mailbox : `send` copie, `sendOwned` transfère la propriété sans copie.
+- Contrat architectural uniquement : aucun poller, registre WaitKey ou Stream asynchrone complet n'est revendiqué comme implémenté.
+
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
