@@ -83,7 +83,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #205 — reactive cells / Hab | ouverte ; prototype JS, 21 tests réactifs ciblés verts ; CI complète relancée après correction de l'export du domaine Knowledge | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
-| #208 — ABI hôte WASM | ouverte ; inventaire JSON 22/22 et test de dérive Zig/JSON ajouté, CI à valider | introspection imports artefact, registre strict et retrait des Proxy permissifs |
+| #208 — ABI hôte WASM | ouverte ; inventaire 22/22 et test CI de dérive/adaptateurs passé ; build global en cours | introspection imports artefact, registre strict et retrait des Proxy permissifs |
 
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
@@ -112,15 +112,15 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 
 | PR | Rail | Contenu | État observé |
 |---|---|---|---|
-| #196 | C | Propriétés réactives Hab sur Web Components natifs ; synchronisation du runtime embarqué et diagnostics typés | ouverte ; CI relancée après correction du contrat de test ; HEAD à revérifier |
-| #199 | E/A | Fondation du planner BCE déterministe à provider unique ; priorité Native/Adapted/Synthesized/Emulated, fidélité, coût et ID stable | ouverte ; CI en cours lors du dernier contrôle |
-| #200 | C | Audit documentaire des continuations symboliques, propriété QTT et prérequis à la préemption | ouverte ; CI documentaire en cours lors du dernier contrôle |
-| #201 | E | Niveaux de preuve distincts entre parsing WIT, génération de bindings, émission de composant, exécution et tests de sémantique de frontière | ouverte ; documentation uniquement |
+| #196 | C | Propriétés réactives Hab sur Web Components natifs ; synchronisation du runtime embarqué et diagnostics typés | ouverte ; CI verte sur le HEAD `79ab234` ; tests JS/DOM simulé, pas de validation multi-navigateurs |
+| #199 | E/A | Fondation du planner BCE déterministe à provider unique ; priorité Native/Adapted/Synthesized/Emulated, fidélité, coût et ID stable | ouverte ; CI verte sur le HEAD `82445f1` |
+| #200 | C | Audit documentaire des continuations symboliques, propriété QTT et prérequis à la préemption | ouverte ; CI verte sur le HEAD `8de8e9f` |
+| #201 | E | Niveaux de preuve distincts entre parsing WIT, génération de bindings, émission de composant, exécution et tests de sémantique de frontière | ouverte ; CI verte sur le HEAD `2e3d380` ; documentation uniquement |
 | #202 | A-F | synchronisation des six rails, index documentaire et critères de gouvernance | ouverte ; documentation |
 | #203 | C/F | audit de maturité et plan de production Hab | ouverte ; documentation |
 | #204 | B/C | sémantique FRP Event/Behavior | ouverte ; CI en cours lors de la dernière lecture |
 | #205 | B/C | moteur réactif Hab : cellules, propagateurs, scopes, récupération d'erreurs et quiescence | ouverte ; contrôle réactif ciblé passé, CI complète en cours |
-| #206 | C/E/F | architecture Hab framework + Hab Web Target, manifeste v1 et smoke test | ouverte ; test manifeste passé, CI complète en cours |
+| #206 | C/E/F | architecture Hab framework + Hab Web Target, manifeste v1 et smoke test | ouverte ; CI verte sur le HEAD `c67180c` ; smoke test manifeste, pas de build MIR→JS |
 | #207 | A/E | contrat du backend JavaScript depuis MIR, inventaire d'opcodes et jalons JS-0..JS-5 | ouverte ; documentation uniquement |
 | #208 | C/E/F | inventaire de l'ABI hôte WASM, test de dérive et plan de durcissement des adaptateurs | ouverte ; CI à valider |
 
