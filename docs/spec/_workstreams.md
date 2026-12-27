@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
-**Date de synchronisation :** 2026-12-27  
-**Baseline :** `main` resynchronisée sur le commit `d8e03e2` (2026-12-27).  
+**Date de synchronisation :** 2026-12-27
+**Baseline :** `main` resynchronisée sur le commit `d8e03e2` (2026-12-27).
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
