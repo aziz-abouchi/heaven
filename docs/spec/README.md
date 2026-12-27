@@ -40,8 +40,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_cross_disciplinary_foundations.md`](./_cross_disciplinary_foundations.md) — programme de représentations sémantiques multidisciplinaires et de méthodes scientifiques.
 - [`../science/quantity.md`](../science/quantity.md) — prototype de quantités dimensionnées et unités SI.
-- [`../science/uncertainty.md`](../science/uncertainty.md) — prototype d'intervalles bornés `f64` et rationnels exacts bornés, sans revendication probabiliste.
-- [`../science/uncertainty.md`](../science/uncertainty.md) — prototype d'incertitude bornée par intervalles et limites numériques.
+- [`../science/uncertainty.md`](../science/uncertainty.md) — prototypes d'intervalles bornés `f64` et rationnels exacts bornés, sans revendication probabiliste ni garantie d'arrondi dirigé.
 
 ## Convergence des talents
 
