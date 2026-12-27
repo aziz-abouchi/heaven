@@ -127,11 +127,12 @@ pub const Typer = struct {
                                 ) catch null;
                                 var msg: []const u8 = "Nombre d'arguments incorrect : la fonction reçoit un nombre différent de celui attendu.";
                                 if (m_opt) |allocated| {
-                                    if (self.msg_pool.append(self.allocator, allocated)) |_| {
-                                        msg = allocated;
-                                    } else |_| {
+                                    var retained = true;
+                                    self.msg_pool.append(self.allocator, allocated) catch {
+                                        retained = false;
                                         self.allocator.free(allocated);
-                                    }
+                                    };
+                                    if (retained) msg = allocated;
                                 }
                                 const help = if (got < expected)
                                     "Ajoutez les arguments manquants dans cet appel."
