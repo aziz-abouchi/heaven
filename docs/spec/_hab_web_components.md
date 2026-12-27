@@ -45,3 +45,17 @@ Le navigateur fournit déjà un modèle d'éléments, de sous-arbres et de cycle
 - **H3, SSR/hydratation et accessibilité** : rendu serveur, reprise côté navigateur, clavier, focus, ARIA et tests multi-navigateurs.
 
 Chaque étape doit être mesurée, testée et documentée. Le runtime WASM actuel reste un moteur d'exécution de logique Heaven ; il ne devient pas un runtime DOM implicite.
+
+
+## Observabilité de l'interopérabilité et de la BCE
+
+Hab doit pouvoir présenter les rapports de compilation inter-backends sans devenir l'autorité qui les certifie. La vue cible comprend :
+
+- matrice capacités × backends avec mode de fourniture et fidélité séparés ;
+- graphe des providers et primitives requises ;
+- explication du choix du planner et des alternatives rejetées ;
+- écarts de round-trip, éléments opaques importés et provenance ;
+- coûts estimés et mesurés, avec disponibilité et précision des métriques ;
+- état des tests, validations différentielles et preuves indépendantes.
+
+Les données doivent provenir des manifests et événements versionnés de Heaven/River. Une valeur inconnue n'est pas affichée comme zéro ; une capacité déclarée ne doit pas être présentée comme testée ou prouvée. Le rendu Hab reste un consommateur de rapports, pas un deuxième registre de providers.
