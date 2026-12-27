@@ -292,13 +292,21 @@ test "wide rational narrows only after interval extrema are selected" {
     const p = @as(u64, 1) << 63;
     const a = try Rational.init(-1, 1);
     const a_hi = try Rational.init(-1, p);
-    const b = try Rational.init(-1, 1);
     const b_hi = try Rational.init(1, 2);
     const non_extreme = Rational.mulWide(a_hi, b_hi);
     const minimum = Rational.mulWide(a, b_hi);
     try std.testing.expectError(error.Overflow, non_extreme.toRational());
     const minimum_rational = try minimum.toRational();
     try std.testing.expect(minimum_rational.eql(try Rational.init(-1, 2)));
+}
+
+test "wide rational division keeps sign and delays narrowing" {
+    const quotient = try Rational.divWide(
+        try Rational.init(-1, @as(u64, 1) << 63),
+        try Rational.init(-1, 2),
+    );
+    const narrowed = try quotient.toRational();
+    try std.testing.expect(narrowed.eql(try Rational.init(2, @as(u64, 1) << 63)));
 }
 
 test "rational addition and subtraction stay exact" {
