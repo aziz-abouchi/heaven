@@ -352,3 +352,41 @@ test "exact intervals reject invalid order, negative radius and incompatible dim
     );
     try std.testing.expectError(error.DimensionMismatch, ExactBoundedQuantity.add(length, time));
 }
+
+
+test "exact interval addition, subtraction and around remain rational" {
+    const a = try ExactBoundedQuantity.fromBounds(
+        try rational.Rational.init(1, 3),
+        try rational.Rational.init(2, 3),
+        q.SI.metre,
+    );
+    const b = try ExactBoundedQuantity.fromBounds(
+        try rational.Rational.init(1, 6),
+        try rational.Rational.init(1, 2),
+        q.SI.metre,
+    );
+    const sum = try ExactBoundedQuantity.add(a, b);
+    try std.testing.expect(sum.lower_si.eql(try rational.Rational.init(1, 2)));
+    try std.testing.expect(sum.upper_si.eql(try rational.Rational.init(7, 6)));
+
+    const difference = try ExactBoundedQuantity.sub(a, b);
+    try std.testing.expect(difference.lower_si.eql(try rational.Rational.init(-1, 6)));
+    try std.testing.expect(difference.upper_si.eql(try rational.Rational.init(1, 2)));
+
+    const around = try ExactBoundedQuantity.around(
+        try rational.Rational.init(1, 2),
+        try rational.Rational.init(1, 6),
+        q.SI.metre,
+    );
+    try std.testing.expect(around.lower_si.eql(try rational.Rational.init(1, 3)));
+    try std.testing.expect(around.upper_si.eql(try rational.Rational.init(2, 3)));
+}
+
+test "exact interval arithmetic propagates bounded rational overflow" {
+    const maximum = rational.Rational.fromInt(std.math.maxInt(i64));
+    const a = try ExactBoundedQuantity.fromBounds(maximum, maximum, q.SI.one);
+    const one = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.one, rational.Rational.one, q.SI.one,
+    );
+    try std.testing.expectError(error.Overflow, ExactBoundedQuantity.add(a, one));
+}
