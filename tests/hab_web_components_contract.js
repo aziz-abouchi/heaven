@@ -61,9 +61,17 @@ class ImplicitStringElement extends api.HabElement {
 api.define("hab-implicit-string", ImplicitStringElement);
 assert.throws(
   () => api.create("hab-implicit-string", { label: 42 }),
-  /string property has wrong type/
+  /\[hab\] string property has wrong type: label/
 );
 assert.equal(api.create("hab-implicit-string", { label: "ok" }).label, "ok");
+assert.throws(
+  () => api.create("hab-counter", { amount: "12" }),
+  /\[hab\] number property has wrong type: amount/
+);
+assert.throws(
+  () => api.create("hab-counter", { active: 1 }),
+  /\[hab\] boolean property has wrong type: active/
+);
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
 assert.equal(element.amount, 4);
@@ -102,6 +110,11 @@ assert.equal(element.connected, true);
 assert.equal(pending.length, 1);
 pending.shift()();
 assert.equal(element.shadow.children[0].textContent, "7");
+element.value = "8";
+assert.equal(pending.length, 1);
+pending.shift()();
+assert.equal(element.shadow.children[0].textContent, "8");
+assert.throws(() => { element.amount = Infinity; }, /wrong type/);
 element.emit("counter-change", { value: 8 });
 assert.equal(element.lastEvent.type, "counter-change");
 assert.equal(element.lastEvent.bubbles, true);
