@@ -800,3 +800,154 @@ test "precompileUserFns attaches only matching declared signatures" {
     const arity_mismatch = mf.fn_defs.get(store.interner.lookup("typed_arity_mismatch").?) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(mir.SignatureBindingStatus.arity_mismatch, arity_mismatch.signature.status);
 }
+
+
+test "MIR SSA validator accepts a parameter used in entry and dominated blocks" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const exit = try mf.newBlock();
+    const parameter = mf.newReg();
+    const result = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = result, .value = 1 },
+    });
+    mf.blocks.items[entry].terminator = .{ .jump = exit };
+    mf.blocks.items[exit].terminator = .{ .ret = parameter };
+
+    try mir.mir_validate.validateSsa(&mf, &.{parameter});
+}
+
+test "MIR SSA validator rejects a use before its local definition" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const lhs = mf.newReg();
+    const result = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .add = .{ .dest = result, .lhs = lhs, .rhs = lhs },
+    });
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = lhs, .value = 2 },
+    });
+    mf.blocks.items[entry].terminator = .{ .ret = result };
+
+    try std.testing.expectError(
+        error.UseBeforeDefinition,
+        mir.mir_validate.validateSsa(&mf, &.{}),
+    );
+}
+
+test "MIR SSA validator rejects a definition that does not dominate a use" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const left = try mf.newBlock();
+    const right = try mf.newBlock();
+    const condition = mf.newReg();
+    const value = mf.newReg();
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = condition, .value = 1 },
+    });
+    mf.blocks.items[entry].terminator = .{
+        .branch = .{ .cond = condition, .then_block = left, .else_block = right },
+    };
+    try mf.blocks.items[left].instrs.append(alloc, .{
+        .const_int = .{ .dest = value, .value = 42 },
+    });
+    mf.blocks.items[left].terminator = .{ .ret = value };
+    mf.blocks.items[right].terminator = .{ .ret = value };
+
+    try std.testing.expectError(
+        error.DefinitionDoesNotDominateUse,
+        mir.mir_validate.validateSsa(&mf, &.{}),
+    );
+}
+
+test "MIR SSA validator accepts complete phi inputs on predecessor edges" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const left = try mf.newBlock();
+    const right = try mf.newBlock();
+    const merge = try mf.newBlock();
+    const condition = mf.newReg();
+    const left_value = mf.newReg();
+    const right_value = mf.newReg();
+    const merged = mf.newReg();
+
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = condition, .value = 1 },
+    });
+    mf.blocks.items[entry].terminator = .{
+        .branch = .{ .cond = condition, .then_block = left, .else_block = right },
+    };
+    try mf.blocks.items[left].instrs.append(alloc, .{
+        .const_int = .{ .dest = left_value, .value = 10 },
+    });
+    mf.blocks.items[left].terminator = .{ .jump = merge };
+    try mf.blocks.items[right].instrs.append(alloc, .{
+        .const_int = .{ .dest = right_value, .value = 20 },
+    });
+    mf.blocks.items[right].terminator = .{ .jump = merge };
+    try mf.blocks.items[merge].instrs.append(alloc, .{
+        .phi = .{
+            .dest = merged,
+            .incoming = try alloc.dupe(mir.PhiEntry, &.{
+                .{ .value = left_value, .block = left },
+                .{ .value = right_value, .block = right },
+            }),
+        },
+    });
+    mf.blocks.items[merge].terminator = .{ .ret = merged };
+
+    try mir.mir_validate.validateSsa(&mf, &.{});
+}
+
+test "MIR SSA validator rejects a phi missing a predecessor input" {
+    const alloc = std.testing.allocator;
+    var mf = mir.MirFunction.init(alloc);
+    defer mf.deinit();
+
+    const entry = try mf.newBlock();
+    const left = try mf.newBlock();
+    const right = try mf.newBlock();
+    const merge = try mf.newBlock();
+    const condition = mf.newReg();
+    const left_value = mf.newReg();
+    const merged = mf.newReg();
+
+    try mf.blocks.items[entry].instrs.append(alloc, .{
+        .const_int = .{ .dest = condition, .value = 1 },
+    });
+    mf.blocks.items[entry].terminator = .{
+        .branch = .{ .cond = condition, .then_block = left, .else_block = right },
+    };
+    try mf.blocks.items[left].instrs.append(alloc, .{
+        .const_int = .{ .dest = left_value, .value = 10 },
+    });
+    mf.blocks.items[left].terminator = .{ .jump = merge };
+    mf.blocks.items[right].terminator = .{ .jump = merge };
+    try mf.blocks.items[merge].instrs.append(alloc, .{
+        .phi = .{
+            .dest = merged,
+            .incoming = try alloc.dupe(mir.PhiEntry, &.{
+                .{ .value = left_value, .block = left },
+            }),
+        },
+    });
+    mf.blocks.items[merge].terminator = .{ .ret = merged };
+
+    try std.testing.expectError(
+        error.PhiMissingPredecessor,
+        mir.mir_validate.validateSsa(&mf, &.{}),
+    );
+}
