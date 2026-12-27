@@ -183,8 +183,7 @@ pub const Scheduler = struct {
     /// Roll back a wait if the event source could not be armed. Late events
     /// carrying this key are rejected and cannot wake the restored task.
     pub fn abortWait(self: *Scheduler, key: WaitKey) WaitResolutionError!void {
-        const index = try self.uniqueTaskIndex(key.task_id);
-        const task = self.taskAt(index).?;
+        const task = try self.taskForWait(key);
         if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
         const active = task.active_wait orelse return WaitResolutionError.WaitAlreadyResolved;
         if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
@@ -200,8 +199,7 @@ pub const Scheduler = struct {
     /// Cancellation wins the same single-resolution race as wakeup.
     /// Repeating cancellation for the same generation is idempotent.
     pub fn cancelWait(self: *Scheduler, key: WaitKey) WaitResolutionError!CancelWaitOutcome {
-        const index = try self.uniqueTaskIndex(key.task_id);
-        const task = self.taskAt(index).?;
+        const task = try self.taskForWait(key);
         if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
         const active = task.active_wait orelse {
             if (task.last_wait_resolution == .cancelled) return .already_cancelled;
