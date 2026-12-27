@@ -81,8 +81,11 @@ pub const Actor = struct {
 
     /// Transfer an already-owned payload into this actor's mailbox without copying.
     ///
-    /// Ownership transfers only on success. On any error, the caller retains
-    /// ownership and must release the buffer with the allocator it was created with.
+    /// The payload must be releasable by this mailbox's allocator. On success,
+    /// the mailbox owns it and later frees it with that allocator; after receive(),
+    /// the receiver owns it and must free it with the same allocator. On any error,
+    /// ownership stays with the caller, which must free it with its original allocator.
+    /// Use send() when the payload was not allocated by a compatible allocator.
     pub fn sendOwned(
         self: *Actor,
         sender: ?ActorId,
