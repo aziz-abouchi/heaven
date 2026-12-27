@@ -2,7 +2,7 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
-## Pilotage et pédagogie## Pilotage et pédagogie
+## Pilotage et pédagogie
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
@@ -77,6 +77,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
 ## Interopérabilité et backends
+
+- [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
+- [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche documentée des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
 
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
