@@ -131,6 +131,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
 
+- [`_mathlib_index_interop.md`](./_mathlib_index_interop.md) — contrat d'indexation des déclarations Lean/Mathlib avec provenance immuable ; les énoncés importés restent externes et les proof terms exigent une vérification locale par ProofCore.
+
 ## Modèle de valeurs et MIR typé
 
 - [`_representation_model.md`](./_representation_model.md) — distinction type logique / classe de représentation / layout et audit du modèle actuel.
