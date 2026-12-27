@@ -192,13 +192,13 @@ Validation :
 Cette extension ne couvre ni les définitions à arités mixtes ni toutes les
 formes de motifs et de gardes.
 
-## 8. Compilation multi-cible et réutilisation native
+## 10. Compilation multi-cible et réutilisation native
 
 Le Core/MIR générique actuel reste un point de départ commun, pas un IR universel déjà typé. Les représentations et ABI spécifiques sont introduites dans des couches MIR ciblées sans contaminer le Core. MIR-JVM et MIR-BEAM sont des objectifs architecturaux, pas des composants présents. Les capacités de la JVM (JIT, bibliothèques, concurrence, heap) et de BEAM (processus, scheduler, OTP, distribution) ne sont réutilisées qu'après vérification de leur contrat : par exemple, thread JVM ≠ acteur River, et réception sélective BEAM ≠ dequeue FIFO.
 
 Pour le statut des profils, des tests de compatibilité et des coûts, voir le contrat Target-Native First. Toute mesure doit comparer des sémantiques équivalentes et une baseline native de la cible.
 
-## Bidirectional contract
+## 11. Contrat bidirectionnel
 
 Every backend and transpilation format must define both forward compilation and reverse reconstruction/import. A target emitter without a corresponding reverse path is incomplete as a bidirectional integration.
 
