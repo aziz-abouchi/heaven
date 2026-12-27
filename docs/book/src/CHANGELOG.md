@@ -1,3 +1,12 @@
+## 2026-12-27 — Première primitive WaitKey du scheduler
+
+- Ajout d'une clé d'attente opaque `(task_id, source_id, generation)` et d'une génération monotone par tâche.
+- `beginWait`, `wakeWait` et `cancelWait` réalisent les transitions blocked/ready/cancelled, rejettent les clés obsolètes et empêchent le double réveil.
+- Annulation répétée idempotente ; TaskId absents/ambigus, mauvaise source et overflow de génération refusés sans mutation incorrecte.
+- Les API historiques `wake`/`wakeActor` restent compatibles et invalident les clés actives.
+- Tests de régression ajoutés dans le module scheduler.
+- Limite : coordinateur sérialisé seulement ; pas encore de poller, de synchronisation multi-worker, de continuation capturée ni d'intégration I/O.
+
 ## 2026-12-27 — Contrat event-driven pour streams async et processus légers
 
 - Précision des rôles OS worker / process / task / continuation / stream / event source.
