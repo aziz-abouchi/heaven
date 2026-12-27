@@ -301,3 +301,37 @@ test "QF_LIA emitter rejects assertion that is not boolean" {
         .nodes = &nodes, .symbols = &.{}, .assertions = &.{0},
     }));
 }
+
+
+test "QF_LIA emitter serializes boolean implication and linear arithmetic" {
+    const nodes = [_]Node{
+        .{ .op = .variable, .sort = .integer, .symbol_id = 1 },
+        .{ .op = .mul_const, .sort = .integer, .lhs = 0, .integer = 2 },
+        .{ .op = .int_const, .sort = .integer, .integer = 3 },
+        .{ .op = .add, .sort = .integer, .lhs = 1, .rhs = 2 },
+        .{ .op = .int_const, .sort = .integer, .integer = 10 },
+        .{ .op = .less_equal, .sort = .boolean, .lhs = 3, .rhs = 4 },
+        .{ .op = .variable, .sort = .boolean, .symbol_id = 2 },
+        .{ .op = .implies, .sort = .boolean, .lhs = 6, .rhs = 5 },
+    };
+    const symbols = [_]Symbol{
+        .{ .id = 2, .sort = .boolean },
+        .{ .id = 1, .sort = .integer },
+    };
+    const script = try emit(std.testing.allocator, .{
+        .nodes = &nodes,
+        .symbols = &symbols,
+        .assertions = &.{7},
+    });
+    defer std.testing.allocator.free(script);
+    try std.testing.expect(std.mem.indexOf(u8, script, "(assert (=> h_2 (<= (+ (* 2 h_1) 3) 10)))") != null);
+}
+
+test "QF_LIA emitter rejects cyclic expression graphs by depth bound" {
+    const nodes = [_]Node{.{ .op = .not, .sort = .boolean, .lhs = 0 }};
+    try std.testing.expectError(error.NestingLimitExceeded, emit(std.testing.allocator, .{
+        .nodes = &nodes,
+        .symbols = &.{},
+        .assertions = &.{0},
+    }));
+}
