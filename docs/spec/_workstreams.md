@@ -11,7 +11,8 @@
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
-| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |\n| **E — Interop / BCE** | profils sémantiques, imports/exports bidirectionnels, providers, WASI Component Model, ABI, acquisition et projection de capacités | round-trip et pertes explicites ; planner déterministe ; priorité aux capacités natives ; aucune équivalence non démontrée |
+| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **E — Interop / BCE** | profils sémantiques, imports/exports bidirectionnels, providers, WASI Component Model, ABI, acquisition et projection de capacités | round-trip et pertes explicites ; planner déterministe ; priorité aux capacités natives ; aucune équivalence non démontrée |
 
 ## Convergence
 
@@ -38,7 +39,8 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
 | Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
-| QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |\n| BCE / providers | A/E | contrat BCE spécifié ; planner pur à provider unique ajouté dans `src/backend/capability_equalization.zig`, tests enregistrés dans `build.zig` ; registre de providers, composition et exécution non implémentés | connecter les exigences de capacités au MIR/backend, puis ajouter manifests versionnés et matching contractuel |
+| QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
+| BCE / providers | A/E | contrat BCE spécifié ; planner pur à provider unique ajouté dans `src/backend/capability_equalization.zig`, tests enregistrés dans `build.zig` ; registre de providers, composition et exécution non implémentés | connecter les exigences de capacités au MIR/backend, puis ajouter manifests versionnés et matching contractuel |
 
 ## État des PR synchronisées
 
