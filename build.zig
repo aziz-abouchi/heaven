@@ -2128,7 +2128,33 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
         },
     }) });
+    const test_mir_fold_certificate = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/mir/constant_fold_certificate.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+        },
+    }) });
+    const run_test_mir_fold_certificate = b.addRunArtifact(test_mir_fold_certificate);
+    const test_mir_fold_certificate_step = b.step("test-mir-fold-certificate", "Run independent MIR constant-fold certificate tests");
+    test_mir_fold_certificate_step.dependOn(&run_test_mir_fold_certificate.step);
+
+    const test_scheduler = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/runtime/scheduler/scheduler.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "scheduler_task", .module = scheduler_task_mod },
+        },
+    }) });
+    const run_test_scheduler = b.addRunArtifact(test_scheduler);
+    const scheduler_test_step = b.step("test-scheduler", "Run River scheduler state-machine tests");
+    scheduler_test_step.dependOn(&run_test_scheduler.step);
+
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(&run_test_mir_fold_certificate.step);
+    test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
     // Swarm runtime ownership tests need the real network/protocol dependency
