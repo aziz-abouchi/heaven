@@ -19,6 +19,7 @@ pub const Typer = struct {
     fn_arity: std.StringHashMapUnmanaged(u32) = .{},
     msg_pool: std.ArrayListUnmanaged([]const u8) = .{},
     node_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
+    node_end_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     inferred: std.AutoHashMapUnmanaged(Id, Type) = .{},
     allocator: std.mem.Allocator,
 
@@ -120,6 +121,10 @@ pub const Typer = struct {
                                     map.get(id) orelse .{ .line = 0, .col = 0 }
                                 else
                                     .{ .line = 0, .col = 0 };
+                                const end_pos: Position = if (self.node_end_positions) |map|
+                                    map.get(id) orelse pos
+                                else
+                                    pos;
                                 const m_opt = std.fmt.allocPrint(
                                     self.allocator,
                                     "L'appel de '{s}' fournit {d} argument(s), alors que sa définition en exige {d}.",
@@ -141,8 +146,8 @@ pub const Typer = struct {
                                 self.diags.errDetailed(
                                     pos.line,
                                     pos.col,
-                                    pos.line,
-                                    pos.col,
+                                    end_pos.line,
+                                    end_pos.col,
                                     "E1002",
                                     msg,
                                     help,
@@ -271,20 +276,25 @@ test "typer uses node_positions for arity mismatch diagnostics" {
 
     var positions = std.AutoHashMapUnmanaged(Id, Position){};
     defer positions.deinit(allocator);
+    var end_positions = std.AutoHashMapUnmanaged(Id, Position){};
+    defer end_positions.deinit(allocator);
 
     const fn_lam = try store.lambda(&.{ "x" }, try store.int(0));
     _ = try store.bind("id1", fn_lam);
     const call_id = try store.apply(try store.sym("id1"), &.{});
     try positions.put(allocator, call_id, .{ .line = 11, .col = 4 });
+    try end_positions.put(allocator, call_id, .{ .line = 11, .col = 12 });
 
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &positions;
+    typer.node_end_positions = &end_positions;
     typer.checkAll();
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqual(@as(u32, 11), diags.items.items[0].start.line);
     try std.testing.expectEqual(@as(u32, 4), diags.items.items[0].start.col);
+    try std.testing.expectEqual(@as(u32, 12), diags.items.items[0].end.col);
 }
 
 test "typer checkAll deduplicates arity mismatch inside bind body" {
