@@ -10,6 +10,13 @@ pub const WaitKey = struct {
     generation: u64,
 };
 
+pub const WaitResolution = enum {
+    none,
+    woken,
+    cancelled,
+    aborted,
+};
+
 pub const TaskState = enum {
     ready,
     running,
@@ -36,6 +43,8 @@ pub const Task = struct {
     active_wait: ?WaitKey = null,
     /// State to restore if event-source registration is rolled back.
     wait_previous_state: ?TaskState = null,
+    /// Outcome of the most recently resolved generation (identified by wait_generation).
+    last_wait_resolution: WaitResolution = .none,
 
     /// Total CPU allowance for this task, when configured.
     cpu_budget_ns: ?Time = null,
