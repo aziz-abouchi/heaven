@@ -2,13 +2,13 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
-## Pilotage et pédagogie## Pilotage et pédagogie
+## Pilotage et pédagogie
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails parallèles A/B/C/D/E et critères de fusion.
 
 ## Spec cœur
 
@@ -77,6 +77,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
 ## Interopérabilité et backends
+
+- [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — contrats BCE, séparation fourniture/fidélité, registre et planner multi-backend ; première tranche de planner pur à provider unique, registre versionné et matching sémantique non implémentés.
 
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
