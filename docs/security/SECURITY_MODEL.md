@@ -251,6 +251,9 @@ Les suggestions, analyses, correctifs et tests produits par un modèle sont des 
 **Règle absolue :** une IA peut proposer, implémenter ou rechercher une faille ; elle ne peut pas, par sa seule affirmation, établir qu'un composant est sûr, qu'une vulnérabilité est absente ou qu'un correctif est complet.
 ## 11. Chaîne d'approvisionnement CI
 
+La publication GitHub Pages sépare maintenant les privilèges : le job de build conserve uniquement `contents: read` et produit l'artefact ; le job de déploiement, qui ne checkout ni n'exécute le dépôt, reçoit seul `pages: write` et `id-token: write`. Le vérificateur de politique impose cette séparation. Ainsi, les étapes de compilation et de génération du site ne disposent pas du jeton OIDC de déploiement.
+
+
 La CI exécute du code contrôlé par le dépôt, y compris celui des pull requests. Ses permissions et ses outils doivent donc être traités comme une frontière de sécurité.
 
 - Les workflows actifs utilisent des permissions minimales explicites (`contents: read`), des délais maximaux et une politique de concurrence.
