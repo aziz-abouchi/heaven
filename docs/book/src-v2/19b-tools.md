@@ -15,6 +15,7 @@ rôle distinct — aucun ne remplace l'autre.
 | **mocker** | DI minimale (`fixed v`) | `core/std/mocker.hvn` |
 | **smocker** | Vrai spy (record + verify + seq) | `core/std/smocker.hvn` |
 | **quickcheck** | Property testing (points) | `core/std/quickcheck.hvn` |
+| **lawcheck** | Lois algébriques et round-trips bidirectionnels | `core/std/lawcheck.hvn` |
 | **fuzzer** | Fuzz (trajectoires de msgs) | `core/std/fuzzer.hvn` |
 | **loadtest** | Charge in-process (N itérations) | `core/std/loadtest.hvn` |
 
@@ -59,6 +60,14 @@ Usage typique :
         (lambda x -> (= (+ x 1) (+ 1 x)))
         (lambda s -> (Q.gen_int s))
         100) == true
+
+### lawcheck — lois et dualité
+
+`L.check_commutative` et `L.check_associative` vérifient des lois
+sur des échantillons déterministes. `L.check_roundtrip` retourne deux
+résultats distincts : chaque direction du round-trip est testée dans
+son propre domaine. Ces tests détectent des contre-exemples, mais ne
+constituent pas une preuve universelle.
 
 ### fuzzer — propriétés sur trajectoires
 
