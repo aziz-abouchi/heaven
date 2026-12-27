@@ -271,7 +271,8 @@ test "planner requires every declared target primitive" {
         .available_primitives = 0b011,
     }) == null);
     try std.testing.expect(select(&providers, .{
-        .target_backend = .wasi_component,
+        .target_backend = .wasm,
+        .target_profile = .wasm_wasi_component,
         .capability = .supervision,
         .available_primitives = 0b111,
     }) != null);
