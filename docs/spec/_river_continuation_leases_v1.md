@@ -12,7 +12,7 @@ Une tâche ne peut passer de `running` à `preempted` que si le runtime lui four
 
 Le scheduler n'alloue pas, ne sérialise pas et ne copie pas la continuation. Il conserve uniquement son identité. Cela garde la capture hors du hot path générique et laisse la propriété de l'objet au moteur d'évaluation.
 
-Le retour à `ready` se fait par `requeueRestoredContinuation`, après restauration effective par le runtime. Le jeton est à usage unique ; une génération ancienne, un mauvais identifiant ou une autre tâche sont rejetés.
+Le retour à `ready` est demandé par `requeueRestoredContinuation` après restauration effective par le runtime. **Limite de confiance actuelle :** le scheduler ne reçoit aucun reçu de restauration et ne peut pas vérifier que l'appelant a réellement restauré l'objet ; la méthode vérifie uniquement le jeton bearer, son identité, sa génération et son état. Un appelant qui possède le jeton peut donc ré-enfiler prématurément la tâche. Le contrat « après restauration » est une précondition imposée au runtime appelant, pas une garantie démontrée par cette API. Le jeton est à usage unique ; une génération ancienne, un mauvais identifiant ou une autre tâche sont rejetés.
 
 ## Transitions
 
@@ -31,7 +31,8 @@ L'épuisement du budget CPU reste une mesure, pas une préemption. Le scheduler 
 - Pas de pointeur conservé dans le tableau de tâches ; seuls des identifiants sont stockés.
 - Génération monotone avec rejet explicite en cas de dépassement.
 - Reprise à usage unique et protection contre les jetons périmés.
+- **Non garanti par l'API actuelle :** la restauration effective avant ré-enfilage ; un reçu opaque émis par le propriétaire de la continuation ou une opération atomique restore-and-requeue est requis.
 - Pas encore de capture réelle du contexte machine, de sauvegarde des registres, de pile native, de transfert de propriété ou d'intégration au moteur d'évaluation.
 - Pas encore de préemption asynchrone matérielle ni de garantie temps réel.
 
-La prochaine tranche doit relier le handle à l'objet `Continuation` de `src/core/continuation.zig`, définir son propriétaire et son cycle de vie, puis prouver les invariants de restauration avant d'autoriser la reprise.
+La prochaine tranche doit relier le handle à l'objet `Continuation` de `src/core/continuation.zig`, définir son propriétaire et son cycle de vie, remplacer le jeton bearer par un reçu de restauration émis par ce propriétaire (ou une opération atomique), puis vérifier les invariants avant d'autoriser la reprise.
