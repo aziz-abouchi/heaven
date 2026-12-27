@@ -303,22 +303,6 @@ fn max4Wide(values: [4]rational.WideRational) rational.WideRational {
     return result;
 }
 
-fn min4Exact(values: [4]rational.Rational) rational.Rational {
-    var result = values[0];
-    for (values[1..]) |value| {
-        if (value.compare(result) == .lt) result = value;
-    }
-    return result;
-}
-
-fn max4Exact(values: [4]rational.Rational) rational.Rational {
-    var result = values[0];
-    for (values[1..]) |value| {
-        if (value.compare(result) == .gt) result = value;
-    }
-    return result;
-}
-
 test "exact intervals preserve rational SI bounds and unit conversions" {
     const one = rational.Rational.one;
     const two = rational.Rational.fromInt(2);
