@@ -5,6 +5,10 @@
 > doivent être réconciliés avec `docs/STATUS.md`, les spécifications et la CI
 > avant toute annonce de version.
 
+## Politique de versionnement
+
+La convention publique est SemVer 2.0.0 : les jalons ci-dessous sont les releases candidates `0.1.0` à `1.0.0`, taguées uniquement lorsque leurs critères sont démontrés. Chaque artefact (Heaven, River, Hab, stdlib, ABI, formats et protocoles) conserve sa version indépendante. La politique normative et les gates **Green & Fast** sont définies dans [`docs/spec/_versioning_policy.md`](spec/_versioning_policy.md).
+
 ## Thèse produit
 
 **Heaven est un langage de programmation explicite et vérifiable. River est
@@ -35,14 +39,13 @@ figé.
 
 ## Jalons produit
 
-Les jalons 0.1 à 1.0 ci-dessous sont des **jalons produit proposés**, pas des
-versions SemVer déjà publiées ni des tags Git. Le dépôt possède déjà des mentions
-historiques de `0.1.0` ; avant toute publication, il faudra réconcilier ces
-nombres avec une politique de versionnement explicite. Les jalons ne sont
-franchis que lorsque les critères d'acceptation sont démontrés par des tests
-reproductibles.
+Les versions `0.1.0` à `1.0.0` ci-dessous sont des **cibles SemVer de release**,
+pas des versions déjà publiées ni des tags Git. Le dépôt possède des mentions
+historiques de `0.1.0` ; elles doivent être réconciliées avec l'inventaire des
+tags et artefacts avant toute nouvelle publication. Une release est reportée
+tant que ses critères Green & Fast ne sont pas démontrés.
 
-### 0.1 — Heaven Foundation
+### 0.1.0 — Heaven Foundation
 
 **Promesse :** un dépôt clonable et un outil en ligne de commande prévisibles.
 
@@ -59,7 +62,7 @@ Critères de sortie :
 - échecs parse/compile/run observables sans sortie trompeuse ;
 - versions de Zig, QBE et outils externes épinglées ou contrôlées.
 
-### 0.2 — Heaven Language Alpha
+### 0.2.0 — Heaven Language Alpha
 
 **Promesse :** écrire des programmes non triviaux dans un langage dont les
 règles sont compréhensibles et testées.
@@ -79,7 +82,7 @@ Critères de sortie :
 - les limites du checker et du noyau sont publiées ;
 - un petit projet peut être construit sans dépendre de magics non documentés.
 
-### 0.3 — River Runtime
+### 0.3.0 — River Runtime
 
 **Promesse :** exécuter des unités de travail isolées, observables et supervisées.
 
@@ -98,7 +101,7 @@ Critères de sortie :
   distribution ;
 - garanties de reprise et de supervision précisément bornées.
 
-### 0.4 — Heaven Interop
+### 0.4.0 — Heaven Interop
 
 **Promesse :** comprendre et transformer des programmes étrangers sans
 effacer leurs différences sémantiques.
@@ -115,7 +118,7 @@ Critères de sortie :
 - pas de traduction silencieuse d'une sémantique inconnue ;
 - corpus de conformité et de non-équivalence publié.
 
-### 0.5 — Heaven Verified
+### 0.5.0 — Heaven Verified
 
 **Promesse :** contrôler indépendamment certaines transformations du compilateur.
 
@@ -132,7 +135,7 @@ Critères de sortie :
 - aucune revendication de compilation entièrement prouvée tant que
   frontend, runtime, FFI et environnement ne sont pas couverts.
 
-### 0.6 — River Federation
+### 0.6.0 — River Federation
 
 **Promesse :** fédérer des processus et des machines autonomes avec des contrats
 de communication explicites.
@@ -150,7 +153,7 @@ Critères de sortie :
 - aucune promesse « exactement une fois » sans preuve du protocole ;
 - sécurité des capacités et des frontières de confiance auditée.
 
-### 1.0 — Écosystème Heaven / River
+### 1.0.0 — Écosystème Heaven / River
 
 **Promesse :** un environnement cohérent pour développer, vérifier, déployer et
 faire évoluer des programmes Heaven.
@@ -173,6 +176,19 @@ Conditions :
 L'axe 1 doit fournir régulièrement des usages concrets. L'axe 2 doit éviter
 que les promesses dépassent les preuves. L'axe 3 doit rester incrémental :
 un sous-ensemble utile vaut mieux qu'une prise en charge universelle fictive.
+
+## Objectifs GREEN & FAST
+
+GREEN & FAST sont deux objectifs d'efficacité mesurés indépendamment ; ils ne désignent pas l'état de la CI.
+
+- **Correctness (gate indépendant)** : CI, builds, tests, tests différentiels, fuzzing et garanties applicables doivent réussir sur le HEAD exact. Le vert de la CI ne dit rien, à lui seul, de la consommation ou de la vitesse.
+- **GREEN (sobriété)** : minimiser l'énergie (joules), le CPU, la mémoire (RSS au pic et stable), les allocations/octets alloués, les copies, les I/O et le trafic réseau, au total et par unité de travail utile.
+- **FAST (durée d'exécution)** : minimiser le temps écoulé et le démarrage, réduire les latences p50/p95/p99 et augmenter le débit à travail équivalent. Le temps de compilation est suivi séparément comme métrique du compilateur, pas comme définition de FAST.
+- **Comparaison** : mêmes résultats et garanties, même workload, entrées, machine, outils, options et cible ; répétitions et variance publiées. C, Rust et Zig sont des références explicites. Natif, WASM, navigateur, serveur et embarqué ont des profils séparés.
+- **Arbitrage** : publier mesures brutes, valeurs normalisées par opération, budgets par cible et front de Pareto. Ne pas fusionner GREEN et FAST dans un score qui masque un compromis. Tout gain de vitesse qui augmente les ressources, ou toute économie qui ralentit l'exécution, doit être explicite.
+- **Ambition** : dépasser C, Rust et Zig en mémoire, CPU, énergie et durée d'exécution sur des workloads représentatifs. C'est une cible stratégique à démontrer benchmark par benchmark, pas une revendication actuelle.
+- **Régressions** : calibrer les seuils sur le bruit et la variance propres à chaque benchmark. Une régression significative dépassement du budget est corrigée ou fait l'objet d'une exception documentée. Aucun seuil universel arbitraire.
+- Les optimisations ne peuvent sacrifier la correction, la sûreté, le déterminisme ou les diagnostics.
 
 ## Indicateurs de maturité
 
