@@ -122,14 +122,30 @@ pub const Typer = struct {
                                     .{ .line = 0, .col = 0 };
                                 const m_opt = std.fmt.allocPrint(
                                     self.allocator,
-                                    "arity mismatch: '{s}' attend {d} argument(s), reçu {d}",
-                                    .{ fname, expected, got },
+                                    "L'appel de '{s}' fournit {d} argument(s), alors que sa définition en exige {d}.",
+                                    .{ fname, got, expected },
                                 ) catch null;
-                                const msg: []const u8 = m_opt orelse "arity mismatch";
+                                var msg: []const u8 = "Nombre d'arguments incorrect : la fonction reçoit un nombre différent de celui attendu.";
                                 if (m_opt) |allocated| {
-                                    self.msg_pool.append(self.allocator, allocated) catch {};
+                                    if (self.msg_pool.append(self.allocator, allocated)) |_| {
+                                        msg = allocated;
+                                    } else |_| {
+                                        self.allocator.free(allocated);
+                                    }
                                 }
-                                self.diags.err(pos.line, pos.col, msg);
+                                const help = if (got < expected)
+                                    "Ajoutez les arguments manquants dans cet appel."
+                                else
+                                    "Retirez les arguments en trop ou vérifiez la définition de la fonction.";
+                                self.diags.errDetailed(
+                                    pos.line,
+                                    pos.col,
+                                    pos.line,
+                                    pos.col,
+                                    "E1002",
+                                    msg,
+                                    help,
+                                );
                             }
                         }
                     }
