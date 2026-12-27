@@ -88,6 +88,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
+- [PR #208](https://github.com/aziz-abouchi/heaven/pull/208) — inventaire de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy (document et test en revue).
+
 ## WebAssembly et interopérabilité WASI
 
 - [`_wasi_component_model.md`](./_wasi_component_model.md) — intégration de WASI 0.3.3 comme backend WebAssembly optionnel, mappings async/streams/futures, capabilities, bidirectionnalité et jalons d'intégration. Décision d'architecture ; backend Component Model non encore implémenté.
