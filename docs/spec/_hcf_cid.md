@@ -37,6 +37,8 @@ Les tests embarqués couvrent un vecteur CIDv1 raw/SHA2-256 connu pour le bloc v
 L'intégration à `zig build test` est ajoutée. Tant que la CI n'a pas terminé sur le commit exact, cette tranche reste **en attente de validation**. Aucun résultat de performance ou de conformité complète IPFS n'est revendiqué.
 
 ## Frontières de ressources et déni de service
+Le module expose aussi `Cid.verifyBounded(bytes, max_bytes)` : il refuse un bloc trop grand **avant** de lancer le hachage, distingue dépassement de quota, version non prise en charge et digest incorrect, et n'alloue pas. Les appels à `fromBytes`/ `verify` non bornés restent des primitives bas niveau : une frontière de confiance doit préférer l'API bornée et fournir son budget explicite.
+
 
 Le parseur CID est borné par construction (36 octets binaires, 59 caractères textuels) et n'alloue pas. En revanche, le calcul d'un multihash est proportionnel au nombre d'octets fournis : `Cid.fromBytes` et `Cid.verify` ne constituent pas une politique de quota.
 
