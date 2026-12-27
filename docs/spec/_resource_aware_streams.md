@@ -211,3 +211,187 @@ Benchmark dimensions separately: throughput, p50/p95/p99 latency, CPU time, peak
 - **S8 — Heaven-native runtime:** migrate scheduler, stream engine, effects and resource policies from Zig bootstrap to Heaven.
 
 No phase is considered complete from documentation alone. Each needs implementation, tests, measured results and an explicit bootstrap-removal path.
+
+## 12. Event-driven scheduling et processus légers
+
+Cette section précise comment appliquer S1/S2 sans introduire un second modèle
+de concurrence. Elle ne remplace ni C1-C5 de `_concurrency.md`, ni le contrat
+R1 de `_r1_eval_machine.md`.
+
+### 12.1 Vocabulaire et responsabilités
+
+- **OS worker** : thread hôte qui exécute le scheduler et les transitions.
+- **Process Heaven** : identité logique isolée, état, mailbox/capabilities et
+  politique de durée de vie ; ce n'est jamais un thread OS par défaut.
+- **Task** : unité exécutable ordonnançable, rattachée à un scope structuré ou
+  au traitement d'un acteur.
+- **Continuation** : état possédé qui permet de reprendre exactement au prochain
+  pas sémantique. Un simple index de tâche ou un budget épuisé n'en est pas une.
+- **Stream** : protocole de demande et de livraison d'items ; il n'est ni un
+  worker ni une tâche par élément.
+- **Event source** : poller I/O, timer, mailbox, canal ou source réactive qui
+  signale qu'une condition d'attente est satisfaite.
+
+Un acteur persistant peut traiter plusieurs messages séquentiellement avec une
+même identité et une même mailbox. Une tâche courte peut être créée pour une
+opération structurée. Le runtime ne doit pas créer automatiquement un process,
+une continuation heap-allocated ou une tâche par item de stream.
+
+### 12.2 Contrat d'attente événementielle
+
+Une opération asynchrone suit ce cycle conceptuel :
+
+1. La tâche en cours enregistre une attente sur une clé opaque
+   `WaitKey(source, generation, condition)`.
+2. La machine d'évaluation produit une continuation possédée et valide.
+3. Le scheduler associe continuation et attente, puis marque la tâche
+   `.blocked` dans une transition atomique du point de vue du runtime.
+4. Le worker exécute une autre tâche prête ; il ne boucle pas en attendant
+   l'événement et ne réserve pas un thread pour la tâche bloquée.
+5. Le poller ou la source publie un événement borné. Le coordinateur valide
+   la génération et réveille la tâche au plus une fois pour cette attente.
+6. La continuation est remise en file ; la reprise commence au prochain pas
+   sémantique, sans rejouer les effets déjà validés.
+
+Un événement de disponibilité n'est pas le résultat de l'opération : le
+consommateur doit encore lire/recevoir les données et traiter les erreurs.
+Les événements peuvent être fusionnés/coalescés uniquement si la source
+déclare une sémantique de niveau (level-triggered) ou si le protocole garantit
+que l'information n'est pas perdue. Pour une source edge-triggered, le handler
+doit drainer jusqu'à `WouldBlock` ou réarmer explicitement l'intérêt.
+
+### 12.3 Course, doublons et arrêt
+
+Chaque enregistrement d'attente possède une génération monotone. Les événements
+tardifs d'une génération antérieure sont ignorés ; un handle recyclé ne peut
+donc pas réveiller une tâche différente. Le réveil, l'annulation et la
+terminaison se disputent une transition unique :
+
+- `.blocked → .ready` : un événement valide gagne ;
+- `.blocked → .cancelled` : l'annulation gagne ;
+- les événements ultérieurs sont ignorés et ne réaniment jamais une tâche
+  terminale ;
+- un événement dupliqué ne produit ni double enqueue ni double resume ;
+- l'échec d'inscription à l'event source laisse la tâche dans son état
+  antérieur, sans attente orpheline.
+
+Le nettoyage de la registration, des buffers et des capabilities empruntées
+doit être exécuté exactement une fois. La fermeture d'une source réveille les
+attentes avec un résultat terminal explicite (`End` ou `Error`), jamais par
+un payload sentinelle.
+
+### 12.4 Files, batching et backpressure
+
+- Les files d'événements et de ready tasks ont des limites explicites en
+  nombre et en mémoire ; aucune file auxiliaire non bornée ne doit contourner
+  la limite de mailbox.
+- Les notifications redondantes pour une même clé peuvent être coalescées
+  dans un bit/état de readiness, sans perdre les messages déjà stockés dans
+  la mailbox.
+- Le poller retourne des lots bornés. Le scheduler traite un quantum borné
+  avant de repoller, afin d'éviter qu'un flot d'événements affame les tâches
+  CPU-bound ou que les tâches affament les événements I/O.
+- Les APIs de batch et de transfert de propriété sont préférées aux
+  allocations par message ; le chemin `Mailbox.sendOwned` existant fournit
+  déjà un transfert sans copie lorsque l'allocateur et la propriété sont
+  compatibles. Le chemin `send` reste une API de commodité qui copie.
+- Une mailbox pleine doit appliquer sa politique déclarée (suspension du
+  producteur, rejet ou politique de perte explicite) ; le scheduler ne doit
+  pas accepter un événement qui implique une allocation hors quota.
+
+### 12.5 Processus légers : choix à mesurer, pas à présumer
+
+Le contrat source reste uniforme, mais la représentation doit être choisie
+par cible et validée par benchmark :
+
+- **stackless/state-machine** : frames compactes possédées ; coût mémoire
+  proportionnel à l'état vivant ; suspension naturelle aux frontières de pas.
+- **stackful/fiber** : pile dédiée et reprise plus directe des appels ; coût
+  mémoire par pile, gestion des guards et contraintes de migration.
+- **OS thread** : réservé aux workers et aux appels bloquants isolés, jamais
+  créé par défaut pour chaque acteur ou tâche.
+
+Cette comparaison affine les profils d'implémentation sans annuler la décision
+hybride native/WASM déjà actée dans C1. Toute évolution de C1 devra être
+motivée par des mesures et une preuve d'équivalence sémantique.
+
+Le runtime doit réutiliser les workers : un grand nombre de tâches bloquées
+ne doit pas augmenter le nombre de threads hôtes. Les appels étrangers
+bloquants restent confinés dans un pool borné, avec quotas et propagation
+d'annulation lorsqu'elle est possible.
+
+### 12.6 Mesures GREEN & FAST et tests d'acceptation
+
+Ajouter des workloads comparables, en plus des microbenchmarks CPU/mémoire :
+
+- fan-in/fan-out de messages avec charge et tailles de payload identiques ;
+- pipeline source → map/filter → sink avec consommateur volontairement ralenti ;
+- nombreuses tâches attendant des timers/I/O, puis réveil en rafales ;
+- cancellation/wakeup race, doublons et événements obsolètes ;
+- actor long-lived traitant une séquence de messages sans création d'une tâche
+  par message, comparé à la variante task-per-message ;
+- transfert `sendOwned` contre copie `send`, avec résultats identiques.
+
+Mesurer séparément le débit utile, p50/p95/p99 end-to-end, CPU attribuable,
+mémoire live/pic, allocations, octets copiés, threads OS, changements de
+contexte, wakeups, profondeur de files et énergie/item si disponible. Les
+résultats doivent inclure le coût de création, la latence de queue et le coût
+de nettoyage ; une meilleure moyenne ne justifie pas une queue non bornée.
+
+Critères bloquants : aucune perte ni duplication, FIFO lorsque promis,
+absence de busy-poll, bornes respectées sous consommateur lent, absence de
+réveil après annulation/terminaison, nettoyage exactement une fois et reprise
+sans replay. Les tests de concurrence doivent inclure fuzzing des ordres
+d'événements et des générations, pas seulement des tests séquentiels.
+
+### 12.7 Ordre d'implémentation proposé
+
+1. Finaliser R1 (frames possédées et reprise exacte) avant d'autoriser un
+   scheduler à suspendre une expression arbitraire.
+2. Introduire `WaitKey` et le registre d'attentes avec générations, tests
+   déterministes et transition wake/cancel atomique.
+3. Brancher mailbox admission → readiness → scheduler, sans rendre le réveil
+   implicite dans une API qui peut échouer après admission.
+4. Ajouter le poller natif derrière une interface hôte et un adaptateur WASM
+   coopératif ; le modèle de résultat reste identique.
+5. Construire le protocole Stream sur ces primitives, puis fusionner les
+   opérateurs purs.
+6. Ajouter les workloads GREEN & FAST avant de changer la représentation
+   stackful/stackless ou les tailles de buffers.
+
+État honnête : ce contrat ne crée pas encore de poller, de registre d'attentes,
+de Stream asynchrone ni de processus légers Heaven-native. Il fixe les
+invariants et l'ordre qui empêchent ces ajouts de contourner la machine R1,
+les quotas ou la propriété des ressources.
+
+
+## 13. Première primitive exécutable : WaitKey (prototype scheduler)
+
+Le scheduler possède maintenant une première primitive locale de wait registration,
+sans poller ni I/O asynchrone :
+
+- `WaitKey = (task_id, source_id, generation)` ; les identifiants de source
+  restent opaques au scheduler.
+- `beginWait` n'accepte qu'une tâche `.ready` ou `.running`, incrémente
+  une génération monotone, conserve l'état antérieur et passe la tâche à
+  `.blocked` dans la même transition du scheduler.
+- `abortWait` restaure cet état si l'inscription de la source échoue ; tout
+  événement tardif portant la clé abandonnée est ensuite rejeté.
+- `wakeWait` valide l'identité unique de tâche, la génération et la source,
+  consomme l'attente et rend la tâche `.ready` une seule fois.
+- `cancelWait` consomme la même attente et passe la tâche à `.cancelled` ;
+  répéter l'annulation de cette génération renvoie `already_cancelled`.
+- Les événements retardés d'une génération antérieure, les sources incorrectes,
+  les TaskId absents ou ambigus, les réveils en double et le débordement de
+  génération sont refusés sans réveiller une mauvaise tâche.
+- Les API historiques `wake` et `wakeActor` restent compatibles et
+  invalident toute clé active ; les nouveaux producteurs d'événements doivent
+  utiliser `wakeWait`.
+
+Cette tranche est volontairement limitée : les méthodes du Scheduler sont
+sérialisées par le coordinateur runtime et ne prétendent pas être
+thread-safe à elles seules. Il n'existe pas encore de registre externe,
+de poller, de réservation atomique inter-threads, de rollback automatique
+côté source, ni de continuation R1 raccordée. Le producteur doit appeler
+`abortWait` si l'inscription de source échoue, puis retirer toute registration
+partielle ; il n'expose la clé à la source qu'après armement réussi.
