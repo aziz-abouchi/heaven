@@ -18,7 +18,7 @@ La dimension est vérifiée à l'addition/soustraction et composée à la multip
 
 Un intervalle borné n'est pas une distribution de probabilité, un écart-type, une covariance ni un intervalle de confiance. Il ne contient pas non plus de modèle de dépendance entre mesures. Les calculs utilisent `f64` et vérifient les valeurs non finies, mais ne garantissent pas l'inclusion mathématique par arrondi dirigé vers l'extérieur. Les résultats sont donc un prototype de propagation d'intervalles en virgule flottante, pas un calcul numérique certifié.
 
-`ExactBoundedQuantity` conserve les deux bornes comme rationnels réduits, applique les mêmes règles d'extrémités et rejette explicitement les dépassements de la représentation `i64/u64`. Elle ne garantit pas une précision arbitraire et n'est pas encore intégrée au typage statique de Heaven. Les unités affines, la calibration, les distributions, corrélations, méthodes Monte-Carlo et analyse dimensionnelle statique restent hors périmètre.
+`ExactBoundedQuantity` conserve les deux bornes comme rationnels réduits. Pour la multiplication et la division, les quatre candidats sont d'abord calculés dans `WideRational` (`i128/u128`) et comparés par fractions continues, sans produit croisé susceptible de déborder ; seules les deux bornes extrêmes sont ensuite réduites et vérifiées dans `i64/u64`. Un dépassement d'une borne finale reste une erreur explicite. Cette représentation intermédiaire n'est pas une précision arbitraire et n'est pas encore intégrée au typage statique de Heaven. Les unités affines, la calibration, les distributions, corrélations, méthodes Monte-Carlo et analyse dimensionnelle statique restent hors périmètre.
 
 ## Tests
 
