@@ -393,6 +393,7 @@ test "precompileReachableUserFns — chaîne transitive" {
         alloc, &store, &engine, "reach_f",
         try store.call("reach_g", &.{}),
     );
+    try store.setFunctionSignature("reach_f", &.{}, null);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
     defer mf.deinit();
@@ -413,6 +414,8 @@ test "precompileReachableUserFns — chaîne transitive" {
 
     try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_f").?));
     try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_g").?));
+    const reach_f_def = mf.fn_defs.get(store.interner.lookup("reach_f").?) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(mir.SignatureBindingStatus.attached, reach_f_def.signature.status);
 }
 
 test "precompileReachableUserFns — fonction morte exclue" {
