@@ -446,3 +446,21 @@ peut jamais s'attribuer le statut `kernel_checked`.
 Le contrat détaillé est dans
 [`docs/spec/_smtlib_interoperability.md`](../../spec/_smtlib_interoperability.md).
 L'émetteur et les adaptateurs de processus restent à implémenter.
+
+## 11. Index Mathlib sans transfert de confiance
+
+L'indexation Lean/Mathlib est un chantier distinct de l'import de preuves.
+La première tranche doit exporter les déclarations, leurs types structurés,
+leurs dépendances, les axiomes transitifs, les modules et le commit exact de
+la source. Le texte affiché d'un théorème sert à la recherche et à la lecture,
+jamais à reconstruire sa sémantique.
+
+Un résultat de l'index reste un candidat externe non fiable. Même si Lean a
+vérifié le théorème, Heaven ne peut lui attribuer le statut kernel_checked.
+Un éventuel pont de proof terms devra traduire le terme et son type, préserver
+les univers et hypothèses, inventorier les axiomes, refuser les constructions
+non supportées et faire vérifier le résultat par ProofCore/Kernel Heaven.
+
+Le contrat détaillé est dans
+[docs/spec/_mathlib_index_interop.md](../../spec/_mathlib_index_interop.md).
+Aucun connecteur Mathlib ni importeur de preuve n'est encore implémenté.
