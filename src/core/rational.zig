@@ -153,8 +153,8 @@ fn reverseOrder(order: std.math.Order) std.math.Order {
     };
 }
 
-/// Compare non-negative fractions without cross multiplication, which could
-/// overflow even u256 for the full wide domain.
+/// Compare non-negative fractions without cross multiplication, which would
+/// require a wider integer type than the u128 operands.
 fn comparePositiveFractions(
     left_n: u128,
     left_d: u128,
