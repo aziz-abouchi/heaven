@@ -400,3 +400,30 @@ Testé live (2026-10-20) : `HTTP/1.1 200 OK ... server: mw-web`.
 `examples/open_data/wikidata_live.hvn` marche end-to-end : TLS
 + HTTP/1.1 200 OK depuis `.hvn`. C'est le jalon.
 
+
+## 10. Solveurs SMT externes : des oracles, pas des noyaux
+
+Heaven doit pouvoir déléguer certaines contraintes à Z3 ou cvc5 via
+SMT-LIB. Cette interopérabilité ne signifie pas que le solveur devient
+une partie du noyau de preuve.
+
+La première étape prévue est un émetteur déterministe depuis une
+représentation de contraintes **déjà typée**. Il refusera les opérations
+hors du fragment pris en charge plutôt que de leur inventer une
+approximation SMT. Les scripts seront bornés et garderont les liens vers
+les obligations et leur provenance.
+
+Les réponses ont trois sens différents :
+
+- `sat` : un modèle candidat, à réévaluer dans Heaven ;
+- `unsat` : une affirmation du solveur sur le problème encodé, pas une
+  preuve locale ;
+- `unknown` : aucune conclusion.
+
+Même si Z3 ou cvc5 répond `unsat`, seule une obligation reformulée et
+acceptée par ProofCore pourra devenir une preuve Heaven. Le solveur ne
+peut jamais s'attribuer le statut `kernel_checked`.
+
+Le contrat détaillé est dans
+[`docs/spec/_smtlib_interoperability.md`](../../spec/_smtlib_interoperability.md).
+L'émetteur et les adaptateurs de processus restent à implémenter.
