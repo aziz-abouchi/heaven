@@ -42,6 +42,6 @@ for (const entry of entries) {
 
 const internal = entries.filter(entry => entry.module === "link-time");
 assert.deepEqual(internal.map(entry => entry.name), ["wasm_entry_process_input"], "internal link symbols must not be mistaken for JS imports");
-assert.match(wasmEntry, /export\\s+fn\\s+wasm_entry_process_input\\s*\\(/, "link-time symbol must resolve to the WASM entry implementation");
+assert.match(wasmEntry, /export\s+fn\s+wasm_entry_process_input\s*\(/, "link-time symbol must resolve to the WASM entry implementation");
 
 console.log("[wasm-host-abi] " + entries.length + " declarations inventoried; no drift");
