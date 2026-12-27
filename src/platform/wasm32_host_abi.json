@@ -1,0 +1,263 @@
+{
+  "abiVersion": 1,
+  "source": "src/platform/wasm32_freestanding.zig",
+  "pointerWidthBits": 32,
+  "imports": [
+    {
+      "name": "js_console_log",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "console.write",
+      "adapter": "explicit-in-repl",
+      "effect": "host-io"
+    },
+    {
+      "name": "js_console_error",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "console.error",
+      "adapter": "explicit-in-repl",
+      "effect": "host-io"
+    },
+    {
+      "name": "js_websocket_connect",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "network.websocket.connect",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_websocket_send",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "network.websocket.send",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_rtc_connect",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "network.webrtc.connect",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_rtc_send",
+      "module": "env",
+      "params": [
+        "peer_ptr32",
+        "peer_len32",
+        "data_ptr32",
+        "data_len32"
+      ],
+      "result": "void",
+      "capability": "network.webrtc.send",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_drain_message_queue",
+      "module": "env",
+      "params": [],
+      "result": "u32",
+      "capability": "network.queue.drain",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_get_peer_id",
+      "module": "env",
+      "params": [
+        "message_id:u32",
+        "out_ptr32"
+      ],
+      "result": "void",
+      "capability": "network.queue.peer_id",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_get_msg_type",
+      "module": "env",
+      "params": [
+        "message_id:u32"
+      ],
+      "result": "u8",
+      "capability": "network.queue.message_type",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_get_timestamp",
+      "module": "env",
+      "params": [
+        "message_id:u32"
+      ],
+      "result": "u64",
+      "capability": "network.queue.timestamp",
+      "adapter": "explicit-in-repl",
+      "effect": "clock.read"
+    },
+    {
+      "name": "js_get_payload_ptr",
+      "module": "env",
+      "params": [
+        "message_id:u32"
+      ],
+      "result": "u32",
+      "capability": "network.queue.payload_ptr",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_get_payload_len",
+      "module": "env",
+      "params": [
+        "message_id:u32"
+      ],
+      "result": "u32",
+      "capability": "network.queue.payload_len",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_free_message",
+      "module": "env",
+      "params": [
+        "message_id:u32"
+      ],
+      "result": "void",
+      "capability": "network.queue.release",
+      "adapter": "explicit-in-repl",
+      "effect": "network"
+    },
+    {
+      "name": "js_log",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "console.log.legacy",
+      "adapter": "unresolved-in-audited-adapters",
+      "effect": "host-io"
+    },
+    {
+      "name": "js_write_stdout",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "console.stdout",
+      "adapter": "explicit-in-repl",
+      "effect": "host-io"
+    },
+    {
+      "name": "js_write_stderr",
+      "module": "env",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "console.stderr",
+      "adapter": "explicit-in-repl",
+      "effect": "host-io"
+    },
+    {
+      "name": "js_vfs_read_file",
+      "module": "env",
+      "params": [
+        "path_ptr32",
+        "path_len32"
+      ],
+      "result": "usize32",
+      "capability": "vfs.read",
+      "adapter": "explicit-in-repl",
+      "effect": "filesystem.read"
+    },
+    {
+      "name": "js_vfs_copy_buffer",
+      "module": "env",
+      "params": [
+        "out_ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "vfs.copy",
+      "adapter": "explicit-in-repl",
+      "effect": "filesystem.read"
+    },
+    {
+      "name": "js_performance_now",
+      "module": "env",
+      "params": [],
+      "result": "f64",
+      "capability": "clock.monotonic",
+      "adapter": "explicit-in-repl",
+      "effect": "clock.read"
+    },
+    {
+      "name": "js_send",
+      "module": "js",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "network.send.legacy",
+      "adapter": "unresolved-in-audited-adapters",
+      "effect": "network"
+    },
+    {
+      "name": "wasm_entry_process_input",
+      "module": "link-time",
+      "params": [
+        "ptr32",
+        "len32"
+      ],
+      "result": "void",
+      "capability": "runtime.process_input",
+      "adapter": "internal-link-symbol",
+      "effect": "runtime"
+    },
+    {
+      "name": "js_emit_metrics",
+      "module": "env",
+      "params": [
+        "egraph_classes:u32",
+        "store_nodes:u32",
+        "message_count:u64"
+      ],
+      "result": "void",
+      "capability": "metrics.emit",
+      "adapter": "no-op-in-repl",
+      "effect": "metrics.write"
+    }
+  ]
+}
