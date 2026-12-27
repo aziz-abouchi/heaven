@@ -82,6 +82,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
 
+- [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — BCE : analyse et projection des capacités entre backends/providers, fidélité, sécurité et planner déterministe ; composition multi-provider encore à implémenter.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
