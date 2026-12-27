@@ -174,3 +174,27 @@ Ces constats sont des limites du chemin inspecté, pas l'affirmation qu'aucune i
 4. Les types dépendants et les signatures déclarées doivent conserver leur contexte/substitution ; une comparaison structurelle brute n'est pas automatiquement une égalité définitionnelle complète.
 
 Le prochain lot M0 doit donc cartographier le TypeChecker réellement appelé par les parcours de compilation (et pas seulement son API isolée), identifier les chemins qui n'appellent pas ce checker, et vérifier si les informations de `FunctionClause.return_type` / `fn_domains` sont consommées dans le lowering MIR.
+
+
+### 10.1 Le TypeChecker n'est pas encore un gate fiable du pipeline
+
+Le parcours `elaborateSourceImpl` dans `src/core/elab.zig` appelle `TypeChecker.inferType`, mais :
+- sur le chemin `CoreLowerer`, l'erreur est ignorée avec `catch {}` ;
+- sur le chemin Tree-sitter historique, les erreurs autres que OutOfMemory retournent l'expression sans échec ;
+- le commentaire source qualifie explicitement ce contrôle d'optionnel et tolère les cas NotImplemented/InvalidId ;
+- `inferType` retourne un type pour l'expression demandée, sans exposer de table persistante des types de tous les nœuds/résultats intermédiaires ;
+- le TypeChecker refuse les tags non primitifs par `NotImplemented` et utilise `unknown` pour trous/evars.
+
+Conséquence : on ne peut pas supposer que chaque expression qui atteint `MirFunction.compileExpr` a été entièrement vérifiée ni que son TypeId est disponible. M0 doit d'abord tracer l'ensemble des chemins d'élaboration, y compris les chemins permissifs, et décider où un typage complet devient une précondition stricte pour les modes de compilation typés. Ne pas durcir globalement le comportement existant sans corpus de compatibilité et diagnostics dédiés.
+
+### 10.2 Séparation actuelle entre signatures et corps
+
+Le parser/lowerer conserve un `return_type` optionnel sur les équations/fonctions, et `FunctionClause` le conserve. Le checker utilise `TypingContext` (nom → type) et `FunctionSignature` quand disponible. Le lowering MIR crée les registres de paramètres dans `FnDef.param_regs`, puis compile le corps, mais aucune preuve observée ne relie systématiquement chaque paramètre/retour de cette signature à un `ValueInfo` de registre.
+
+M0 doit vérifier séparément :
+- signatures de fonction syntaxiques et leur lowering ;
+- signatures inférées par le TypeChecker ;
+- signatures effectivement utilisées par l'évaluateur et les appels MIR ;
+- signatures ABI des fonctions externes.
+
+Ces quatre ensembles peuvent se recouper, mais ne doivent pas être considérés identiques sans test.
