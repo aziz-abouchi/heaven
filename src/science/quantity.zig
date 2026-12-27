@@ -5,7 +5,7 @@
 //! outside this first slice. Values are stored in canonical SI units.
 
 const std = @import("std");
-const rational = @import("../core/rational.zig");
+const rational = @import("rational");
 
 pub const DimensionError = error{ DimensionOverflow };
 pub const QuantityError = error{
