@@ -18,7 +18,7 @@ pub fn run(allocator: std.mem.Allocator, args: []const []const u8) !void {
         const output = try codegen.importWit(allocator, source);
         defer allocator.free(output);
         try std.fs.cwd().writeFile(.{ .sub_path = args[3], .data = output });
-        std.debug.print("[INTEROP] imported {s} -> {s}\\n", .{ args[1], args[3] });
+        std.debug.print("[INTEROP] imported {s} -> {s}\n", .{ args[1], args[3] });
         return;
     }
     if (std.mem.eql(u8, args[0], "validate") and args.len == 2) {
