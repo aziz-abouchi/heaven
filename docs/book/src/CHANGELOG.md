@@ -26,6 +26,7 @@
 - Ajout de `Cid.verifyBounded` : contrôle de taille avant hachage, sans allocation, avec erreurs distinctes pour quota, version et digest.
 - Tests de vecteurs connus, aller-retour, corruption, troncature, débordement, canonicalité et capacité des buffers.
 - Cette tranche ne fournit pas encore DAG-CBOR, CAR, ContentStore, transport réseau ni confiance éditeur.
+- Ajout du contrat de conception `_hcf_store.md` : quotas obligatoires, vérification avant admission, staging non visible, publication atomique et rollback ; aucune implémentation persistante n'est revendiquée.
 
 
 
