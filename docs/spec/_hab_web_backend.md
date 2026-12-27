@@ -163,10 +163,14 @@ Les source maps ne suffisent pas à garantir un round-trip sémantique : il faut
 ## 11. Jalons et critères d'acceptation
 
 ### HWT-0 : contrat et manifeste
-- schéma versionné du manifeste ;
-- profils `module`, `application`, `component` ;
-- inventaire des capacités et fidélités ;
+- schéma JSON Schema 2020-12 versionné : [hab-web-manifest-v1.schema.json](./schemas/hab-web-manifest-v1.schema.json) ;
+- exemple illustratif : [hab-web-manifest-v1.json](./examples/hab-web-manifest-v1.json) ;
+- profils `module`, `application`, `component`, `library` et `worker` ;
+- inventaire explicite des capacités, effets, imports externes, versions d'ABI et fidélités ;
+- manifeste déterministe, sans horodatage ni chemin absolu implicite ;
 - aucun code généré requis.
+
+Le schéma contrôle la forme et les types. Un validateur sémantique complémentaire doit également vérifier : unicité des chemins d'artefacts ; présence de `entry` dans `modules` ; résolution des imports locaux ; existence des modules référencés par les composants et source maps ; cohérence entre capacités et effets ; absence de chemins absolus, de traversée `..` et d'imports externes dépourvus d'intégrité. JSON Schema seul ne prouve ni l'existence des fichiers ni l'intégrité de leur contenu. Les empreintes SHA-256 sont recalculées sur les octets livrés.
 
 ### HWT-1 : émission JavaScript
 - typed MIR -> ESM ;
