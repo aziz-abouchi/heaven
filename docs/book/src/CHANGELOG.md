@@ -1,3 +1,9 @@
+## 2026-12-27 — Envoi Actor sans copie
+
+- Exposition de `Actor.sendOwned` en complément de `Actor.send` : transfert de propriété du buffer vers la mailbox sans copie du payload.
+- Le transfert n'a lieu qu'en cas de succès ; l'appelant conserve et libère son buffer si l'acteur est terminal ou si l'admission échoue.
+- Tests couvrant le transfert, la réception et les refus pour taille/quota et cycle de vie terminal.
+
 ## 2026-12-27 — Première primitive WaitKey du scheduler
 
 - Ajout d'une clé d'attente `(task_slot, task_id, source_id, generation)` avec slot append-only pour résolution O(1), validation d'identité et génération monotone par tâche.
