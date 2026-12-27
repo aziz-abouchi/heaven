@@ -73,3 +73,10 @@ Les premières vertical slices JVM/BEAM devront commencer par des programmes ét
 - `docs/spec/_jvm_beam_capability_research.md`
 - `docs/BACKENDS.md`
 - `docs/MIR_CONTRACT.md`
+
+
+## Préserver les signatures déclarées jusqu'à la MIR
+
+La première tranche M0 relie une fonction MIR à sa signature déclarée du Store au moyen d'un index stable, jamais d'un pointeur vers une liste susceptible de se réallouer. La liaison expose explicitement les états `absent`, `arity_mismatch`, `parameter_mismatch` et `attached`. Pour les paramètres désucrés en variables MIR synthétiques, l'association repose sur l'arité et l'ordre positionnel, et non sur la comparaison de noms source et synthétiques.
+
+Cette tranche ne type pas encore chaque registre, chaque instruction ou chaque phi. Elle ne prouve pas non plus que le corps respecte la signature. Le contrat et l'audit M0 sont dans `docs/spec/_mir_typed_m0_audit.md`.
