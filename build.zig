@@ -2329,6 +2329,17 @@ pub fn build(b: *std.Build) void {
     }) });
     test_step.dependOn(&b.addRunArtifact(test_proof_status).step);
 
+    // Exact bounded rational arithmetic (core/science foundation).
+    const test_rational = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/rational.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const run_test_rational = b.addRunArtifact(test_rational);
+    test_step.dependOn(&run_test_rational.step);
+    const test_rational_step = b.step("test-rational", "Run exact rational arithmetic tests");
+    test_rational_step.dependOn(&run_test_rational.step);
+
     const test_session = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/runtime/session.zig"),
         .target = target,
@@ -2358,15 +2369,26 @@ pub fn build(b: *std.Build) void {
 
     test_step.dependOn(&b.addRunArtifact(test_sexpr_dump).step);
     test_step.dependOn(&b.addRunArtifact(test_module_dump).step);
+    const rational_science_mod = b.createModule(.{
+        .root_source_file = b.path("src/core/rational.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const test_quantity = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/science/quantity.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rational", .module = rational_science_mod },
+        },
     }) });
     const test_uncertainty = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/science/uncertainty.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rational", .module = rational_science_mod },
+        },
     }) });
     const run_test_quantity = b.addRunArtifact(test_quantity);
     const run_test_uncertainty = b.addRunArtifact(test_uncertainty);

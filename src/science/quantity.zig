@@ -5,6 +5,7 @@
 //! outside this first slice. Values are stored in canonical SI units.
 
 const std = @import("std");
+const rational = @import("rational");
 
 pub const DimensionError = error{ DimensionOverflow };
 pub const QuantityError = error{
@@ -177,4 +178,105 @@ test "invalid scales, zero division, non-finite values and exponent overflow are
 
     const maximal = Dimension{ .exponents = .{ std.math.maxInt(i8), 0, 0, 0, 0, 0, 0 } };
     try std.testing.expectError(error.DimensionOverflow, maximal.mul(SI.metre.dimension));
+}
+
+
+/// Exact rational quantity. Unlike Quantity, this representation never
+/// converts the measured value or unit scale to floating point. Arithmetic
+/// is exact within Rational's documented i64/u64 bounds.
+pub const ExactQuantityError = QuantityError || rational.RationalError;
+
+fn exactUnitScale(unit: Unit) ExactQuantityError!rational.Rational {
+    if (unit.scale_num > @as(u64, @intCast(std.math.maxInt(i64)))) return error.Overflow;
+    return rational.Rational.init(@intCast(unit.scale_num), unit.scale_den);
+}
+
+pub const ExactQuantity = struct {
+    /// Canonical SI value, represented as a reduced exact rational.
+    si_value: rational.Rational,
+    dimension: Dimension,
+
+    pub fn from(value: rational.Rational, unit: Unit) ExactQuantityError!ExactQuantity {
+        try unit.validate();
+        const scale = try exactUnitScale(unit);
+        return .{
+            .si_value = try rational.Rational.mul(value, scale),
+            .dimension = unit.dimension,
+        };
+    }
+
+    pub fn in(self: ExactQuantity, unit: Unit) ExactQuantityError!rational.Rational {
+        try unit.validate();
+        if (!self.dimension.eql(unit.dimension)) return error.DimensionMismatch;
+        return rational.Rational.div(self.si_value, try exactUnitScale(unit));
+    }
+
+    pub fn add(a: ExactQuantity, b: ExactQuantity) ExactQuantityError!ExactQuantity {
+        if (!a.dimension.eql(b.dimension)) return error.DimensionMismatch;
+        return .{
+            .si_value = try rational.Rational.add(a.si_value, b.si_value),
+            .dimension = a.dimension,
+        };
+    }
+
+    pub fn sub(a: ExactQuantity, b: ExactQuantity) ExactQuantityError!ExactQuantity {
+        if (!a.dimension.eql(b.dimension)) return error.DimensionMismatch;
+        return .{
+            .si_value = try rational.Rational.sub(a.si_value, b.si_value),
+            .dimension = a.dimension,
+        };
+    }
+
+    pub fn mul(a: ExactQuantity, b: ExactQuantity) ExactQuantityError!ExactQuantity {
+        return .{
+            .si_value = try rational.Rational.mul(a.si_value, b.si_value),
+            .dimension = try a.dimension.mul(b.dimension),
+        };
+    }
+
+    pub fn div(a: ExactQuantity, b: ExactQuantity) ExactQuantityError!ExactQuantity {
+        return .{
+            .si_value = try rational.Rational.div(a.si_value, b.si_value),
+            .dimension = try a.dimension.div(b.dimension),
+        };
+    }
+};
+
+test "exact quantities convert SI scales without floating point" {
+    const one_kilometre = try ExactQuantity.from(rational.Rational.one, SI.kilometre);
+    try std.testing.expect((try one_kilometre.in(SI.metre)).eql(rational.Rational.fromInt(1000)));
+    try std.testing.expect((try one_kilometre.in(SI.centimetre)).eql(rational.Rational.fromInt(100000)));
+}
+
+test "exact quantities add rational measurements and preserve canonical units" {
+    const one_third = try ExactQuantity.from(try rational.Rational.init(1, 3), SI.metre);
+    const one_sixth = try ExactQuantity.from(try rational.Rational.init(1, 6), SI.metre);
+    const sum = try ExactQuantity.add(one_third, one_sixth);
+    try std.testing.expect((try sum.in(SI.metre)).eql(try rational.Rational.init(1, 2)));
+}
+
+test "exact quantities compose dimensions and rational values" {
+    const distance = try ExactQuantity.from(rational.Rational.fromInt(120), SI.metre);
+    const duration = try ExactQuantity.from(rational.Rational.fromInt(10), SI.second);
+    const speed = try ExactQuantity.div(distance, duration);
+    try std.testing.expect(speed.dimension.eql(SI.metre_per_second.dimension));
+    try std.testing.expect((try speed.in(SI.metre_per_second)).eql(rational.Rational.fromInt(12)));
+}
+
+test "exact quantities reject dimension mismatch, zero division and oversized scales" {
+    const length = try ExactQuantity.from(rational.Rational.one, SI.metre);
+    const time = try ExactQuantity.from(rational.Rational.one, SI.second);
+    try std.testing.expectError(error.DimensionMismatch, ExactQuantity.add(length, time));
+    try std.testing.expectError(error.DimensionMismatch, length.in(SI.second));
+
+    const zero = try ExactQuantity.from(rational.Rational.zero, SI.one);
+    const one = try ExactQuantity.from(rational.Rational.one, SI.one);
+    try std.testing.expectError(error.DivisionByZero, ExactQuantity.div(one, zero));
+
+    const oversized = Unit{
+        .symbol = "large",
+        .dimension = .dimensionless,
+        .scale_num = std.math.maxInt(u64),
+    };
+    try std.testing.expectError(error.Overflow, ExactQuantity.from(rational.Rational.one, oversized));
 }
