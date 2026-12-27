@@ -2380,6 +2380,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/core/mir/constant_fold_certificate.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+        },
     }) });
     const run_test_mir_fold_certificate = b.addRunArtifact(test_mir_fold_certificate);
     test_step.dependOn(&run_test_mir_fold_certificate.step);
