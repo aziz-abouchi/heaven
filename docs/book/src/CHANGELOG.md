@@ -1,5 +1,9 @@
 ## 2026-12-27 — Bidirectionnalité et dualité transversales
 
+- Formalisation de la distinction entre transformations dans les deux sens et dualité sémantique.
+- Contrats de round-trip, fidélité, pertes, provenance, ownership, rôles protocolaires et frontières Heaven/River/Hab.
+- Index, workstreams et chapitres Target-Native First synchronisés.
+- État documenté sans surdéclaration : dualité MPST existante mais partielle ; P2P WebRTC multi-processus toujours à valider.
 ## 2026-12-27 — Audit de l'intégration runtime WebRTC
 
 - Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
