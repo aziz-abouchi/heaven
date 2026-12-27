@@ -248,3 +248,17 @@ These tests do not yet prove that every MIR parameter register in every precompi
 
 
 Le statut `attached` exige donc deux égalités vérifiées : même arité et même identité des symboles de paramètres dans le même ordre. Un simple accord d'arité ne suffit pas à rattacher une signature à des registres MIR.
+
+
+## 13. M0 : projection explicite signature -> registre de paramètre
+
+Le second incrément ne duplique pas les registres dans une nouvelle allocation parallèle. `FnDef.signatureParameter(store, index)` résout à la demande une entrée de signature vers le registre canonique `param_regs[index]` et expose :
+
+- l'indice de paramètre ;
+- le registre MIR correspondant ;
+- la quantité QTT déclarée ;
+- l'identifiant de l'expression de type Core déclarée.
+
+La projection n'est disponible que si la signature est `attached`, que les trois tables ont la même arité et que l'indice est valide. Elle retourne `null` pour une signature absente, une arité incohérente ou un paramètre hors limites. Les registres ne sont pas copiés : les transformations qui déplacent les registres continuent à utiliser `param_regs` comme source canonique.
+
+Le test d'intégration vérifie désormais que le registre retourné est exactement celui de `param_regs[0]`, que `Quantity.one` et le type `Int` sont conservés, et que les liaisons incohérentes ne produisent aucune projection.
