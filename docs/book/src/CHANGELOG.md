@@ -1,5 +1,6 @@
 ## 2026-12-27 — Traversée des choix MPST polarisés
 
+- Les choix polarisés sont isolés dans `stdlib/mpst_polarized.hvn` (`STSelect` / `STOffer`) pour préserver sans changement l'algèbre historique `stdlib/mpst.hvn`.
 - `labels` et `project_side` traversent désormais les deux branches de `STSelect` et `STOffer`.
 - Tests ajoutés pour les labels et les projections directionnelles.
 - `MTChoice` multipartite reste explicitement non polarisé : pas de fausse revendication de projection globale correcte.
