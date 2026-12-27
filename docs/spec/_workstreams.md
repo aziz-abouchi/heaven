@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-27
-**Baseline :** `main` au commit `59679ee730f1a07c9ba903485a19443e65e46ad3` (2026-12-27).
+**Baseline de synchronisation :** `main` au commit `0ab3ff0700f82fd1bd30ccd4899a2f5a4c8f5430` (2026-12-27).
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -109,4 +109,17 @@ Toute intégration cible doit spécifier le chemin Heaven → cible et le chemin
 
 Cette tranche ne revendique pas une MIR entièrement typée : seuls les paramètres de fonctions utilisateur ayant une signature déclarée sont projetables. Les valeurs de résultat et les jonctions de contrôle restent à couvrir. Le contrat d'architecture est décrit dans `_mir_typed_values.md` et l'audit d'implémentation dans `_mir_typed_m0_audit.md`.
 
+## Versionnement et incréments — 2026-12-27
 
+La politique normative est `_versioning_policy.md`. SemVer 2.0.0 est la convention publique : les cibles roadmap sont `0.1.0` à `1.0.0`, taguées uniquement après satisfaction des critères. Heaven, River, Hab, stdlib, ABI, formats et protocoles ont des versions indépendantes. Les identifiants MIR `M*`, River `R*`, Hab `H*`, preuve `P*` et interop `I*` restent des repères internes de lots, jamais des versions.
+
+## Gates Correctness, GREEN & FAST — indépendants
+
+- **Correctness** : gate CI obligatoire, vérifié sur le HEAD exact. Build, tests, tests différentiels, fuzzing et contrôles de sûreté applicables doivent réussir. Une CI verte ne signifie pas que le programme est sobre ou rapide.
+- **GREEN** : mesurer la sobriété réelle — énergie (J), CPU, RSS pic/stable, allocations et octets alloués, copies, I/O et octets réseau. Conserver les totaux et les valeurs par unité de travail utile ; identifier les estimations et les compteurs indisponibles.
+- **FAST** : mesurer la durée murale d'exécution, startup, latences p50/p95/p99 et débit. Le temps de compilation est un indicateur séparé de l'efficacité du compilateur, pas la définition de FAST.
+- **Comparaisons** : même résultat et mêmes garanties, workload, entrées, machine, versions d'outils, options et cible ; répétitions, variance et états froid/chaud documentés. Comparer explicitement C, Rust et Zig. Distinguer natif, WASM, navigateur, serveur et embarqué.
+- **Objectif stratégique** : Heaven vise à surpasser C, Rust et Zig en mémoire, CPU, énergie et durée d'exécution. Ne revendiquer que les gains effectivement mesurés sur des workloads publiés et reproductibles.
+- **Pas de score composite** : afficher GREEN et FAST séparément, leurs budgets par cible/workload et le front de Pareto. Toute accélération qui consomme plus, ou économie qui ralentit, expose clairement son compromis.
+- Les budgets et seuils sont calibrés selon le bruit de mesure de chaque benchmark. Une régression significative est corrigée ou fait l'objet d'une exception documentée. Aucun seuil arbitraire universel.
+- Une optimisation ne compense jamais un échec du gate de correction ; elle préserve sémantique, sûreté, déterminisme et diagnostics.
