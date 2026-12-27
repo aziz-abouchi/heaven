@@ -1,8 +1,8 @@
-## 2026-12-27 — Conversion sûre des timeouts réseau
+## 2026-12-27 — Contrat d'interopérabilité SMT-LIB
 
-- `@net_set_timeout` valide le handle de capability, le descripteur et le nombre de secondes.
-- Le passage secondes→nanosecondes rejette les valeurs négatives et les dépassements de `u64` ; le chemin échoue fermé sur les cibles freestanding.
-- Ajout de tests unitaires pour zéro, une seconde, les valeurs négatives et le dépassement.
+- Spécification du futur émetteur SMT-LIB depuis des contraintes Heaven déjà typées, avec fragment initial volontairement limité et refus explicite des opérations non prises en charge.
+- Z3/cvc5 sont définis comme oracles : `sat` produit un témoin candidat, `unsat` reste une affirmation externe, `unknown` ne conclut rien.
+- Provenance, budgets, supervision des processus et vérification indépendante par ProofCore sont des exigences ; aucun émetteur ni adaptateur n'est revendiqué comme implémenté.
 
 ## 2026-12-26 — Orchestration bornée des moteurs de raisonnement
 
