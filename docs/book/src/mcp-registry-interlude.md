@@ -49,3 +49,8 @@ l'admission, mais ne génère pas encore la table de dispatch.
 La suite du chantier doit rapprocher schémas et parseurs, étendre les
 tests de bout en bout, puis remplacer progressivement le dispatch par
 une table d'implémentations contrôlée par le registre.
+
+
+## Validation des arguments avant dispatch
+
+Le serveur valide désormais les arguments de chaque appel contre le `inputSchema` du registre avant tout dispatch. Les champs obligatoires doivent être présents et les valeurs fournies doivent correspondre à leur type déclaré. La validation porte sur le sous-ensemble JSON Schema effectivement consommé ici (objet, propriétés, required et types primitifs) ; elle ne prétend pas implémenter l'intégralité de JSON Schema.

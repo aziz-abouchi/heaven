@@ -49,6 +49,17 @@ pub const McpTool = struct {
     input_schema: []const u8, // JSON Schema string
 };
 
+fn jsonValueMatchesSchemaType(value: std.json.Value, schema_type: []const u8) bool {
+    if (std.mem.eql(u8, schema_type, "string")) return value == .string;
+    if (std.mem.eql(u8, schema_type, "integer")) return value == .integer;
+    if (std.mem.eql(u8, schema_type, "number")) return value == .integer or value == .float or value == .number_string;
+    if (std.mem.eql(u8, schema_type, "boolean")) return value == .bool;
+    if (std.mem.eql(u8, schema_type, "object")) return value == .object;
+    if (std.mem.eql(u8, schema_type, "array")) return value == .array;
+    if (std.mem.eql(u8, schema_type, "null")) return value == .null;
+    return false;
+}
+
 pub const McpServer = struct {
     allocator: Allocator,
     heaven: ?*heaven_expr_mod.Heaven,
@@ -254,6 +265,65 @@ pub const McpServer = struct {
         return self.formatResponse(id, json);
     }
 
+fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Value) !?[]u8 {
+        const raw = try self.loadRegistryJson();
+        const parsed = try std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{});
+        defer parsed.deinit();
+
+        if (parsed.value != .object) return error.InvalidJson;
+        const tools_value = parsed.value.object.get("tools") orelse return error.InvalidJson;
+        if (tools_value != .array) return error.InvalidJson;
+
+        var schema_value: ?std.json.Value = null;
+        for (tools_value.array.items) |tool| {
+            if (tool != .object) continue;
+            const tool_name = tool.object.get("name") orelse continue;
+            if (tool_name == .string and std.mem.eql(u8, tool_name.string, name)) {
+                schema_value = tool.object.get("inputSchema");
+                break;
+            }
+        }
+        const schema = schema_value orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        if (schema != .object) return error.InvalidJson;
+        const schema_kind = schema.object.get("type") orelse return error.InvalidJson;
+        if (schema_kind != .string or !std.mem.eql(u8, schema_kind.string, "object")) return error.InvalidJson;
+        const properties = schema.object.get("properties") orelse return error.InvalidJson;
+        if (properties != .object) return error.InvalidJson;
+
+        const arg_object: ?std.json.ObjectMap = if (args) |value| blk: {
+            if (value != .object) return try self.allocator.dupe(u8, "arguments must be a JSON object");
+            break :blk value.object;
+        } else null;
+
+        if (schema.object.get("required")) |required| {
+            if (required != .array) return error.InvalidJson;
+            for (required.array.items) |required_name| {
+                if (required_name != .string) return error.InvalidJson;
+                const supplied = if (arg_object) |object| object.get(required_name.string) else null;
+                if (supplied == null) {
+                    return try std.fmt.allocPrint(self.allocator, "missing required argument '{s}'", .{required_name.string});
+                }
+            }
+        }
+
+        if (arg_object) |object| {
+            var property_it = properties.object.iterator();
+            while (property_it.next()) |entry| {
+                const supplied = object.get(entry.key_ptr.*) orelse continue;
+                const property_schema = entry.value_ptr.*;
+                if (property_schema != .object) return error.InvalidJson;
+                const expected = property_schema.object.get("type") orelse return error.InvalidJson;
+                if (expected != .string) return error.InvalidJson;
+                if (!jsonValueMatchesSchemaType(supplied, expected.string)) {
+                    return try std.fmt.allocPrint(self.allocator, "argument '{s}' must be {s}", .{ entry.key_ptr.*, expected.string });
+                }
+            }
+        }
+        return null;
+    }
+
+
+
     fn formatToolError(self: *McpServer, id: ?std.json.Value, message: []const u8) ![]const u8 {
         const escaped = try escapeJson(self.allocator, message);
         defer self.allocator.free(escaped);
@@ -287,6 +357,14 @@ pub const McpServer = struct {
         }
         if (!std.mem.eql(u8, admission, "true")) {
             return self.formatToolError(id, "tool is unknown or disabled");
+        }
+
+        const validation_error = self.validateToolArguments(name, args) catch {
+            return self.formatToolError(id, "tool schema unavailable or invalid");
+        };
+        if (validation_error) |message| {
+            defer self.allocator.free(message);
+            return self.formatToolError(id, message);
         }
 
         const result_text = blk: {
@@ -659,4 +737,55 @@ test "MCP JSON response escapes control bytes" {
     const escaped = try escapeJson(allocator, "a\x01b");
     defer allocator.free(escaped);
     try std.testing.expectEqualStrings("a\\u0001b", escaped);
+}
+
+
+test "MCP JSON schema primitive type matching is strict" {
+    try std.testing.expect(jsonValueMatchesSchemaType(.{ .string = "value" }, "string"));
+    try std.testing.expect(jsonValueMatchesSchemaType(.{ .integer = 7 }, "integer"));
+    try std.testing.expect(!jsonValueMatchesSchemaType(.{ .integer = 7 }, "string"));
+    try std.testing.expect(!jsonValueMatchesSchemaType(.{ .string = "7" }, "integer"));
+}
+
+
+test "MCP registry schema accepts valid string arguments and rejects missing or mistyped values" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    server.ensureHeaven();
+
+    const missing = try server.validateToolArguments("heaven_eval", null);
+    try std.testing.expect(missing != null);
+    std.testing.allocator.free(missing.?);
+
+    const valid_parsed = try std.json.parseFromSlice(
+        std.json.Value,
+        std.testing.allocator,
+        "{\"expression\":\"1 + 2\"}",
+        .{},
+    );
+    defer valid_parsed.deinit();
+    const valid_error = try server.validateToolArguments("heaven_eval", valid_parsed.value);
+    try std.testing.expect(valid_error == null);
+
+    const mistyped_parsed = try std.json.parseFromSlice(
+        std.json.Value,
+        std.testing.allocator,
+        "{\"expression\":42}",
+        .{},
+    );
+    defer mistyped_parsed.deinit();
+    const mistyped = try server.validateToolArguments("heaven_eval", mistyped_parsed.value);
+    try std.testing.expect(mistyped != null);
+    std.testing.allocator.free(mistyped.?);
+
+    const scalar_parsed = try std.json.parseFromSlice(
+        std.json.Value,
+        std.testing.allocator,
+        "\"not-an-object\"",
+        .{},
+    );
+    defer scalar_parsed.deinit();
+    const scalar = try server.validateToolArguments("heaven_eval", scalar_parsed.value);
+    try std.testing.expect(scalar != null);
+    std.testing.allocator.free(scalar.?);
 }
