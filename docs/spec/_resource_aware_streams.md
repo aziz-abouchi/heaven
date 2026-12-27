@@ -370,7 +370,8 @@ les quotas ou la propriété des ressources.
 Le scheduler possède maintenant une première primitive locale de wait registration,
 sans poller ni I/O asynchrone :
 
-- `WaitKey = (task_slot, task_id, source_id, generation)` ; le slot est un
+- `WaitKey = (task_slot, task_id, source_id, generation)` est une identité de
+  valeur gérée par le scheduler (pas un secret ni une capability cryptographique) ; le slot est un
   index append-only stable qui permet une résolution O(1), tandis que TaskId
   valide l'identité ; les identifiants de source restent opaques au scheduler.
 - `beginWait` n'accepte qu'une tâche `.ready` ou `.running`, incrémente
