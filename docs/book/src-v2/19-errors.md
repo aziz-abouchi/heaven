@@ -163,6 +163,16 @@ première, pour corriger au plus tôt.
 
 ## 5. Diagnostics du compilateur : expliquer et réparer
 
+### `E1001` — Référence non définie
+
+Le contrôle strict des noms peut signaler un symbole qui n'est défini
+dans aucun scope visible. Le diagnostic localise le symbole et conseille
+de vérifier l'orthographe, la déclaration et les alias d'import.
+Cette vérification reste opt-in et son modèle de portée est simplifié :
+un diagnostic est une indication du compilateur, pas une preuve qu'un
+import manque. Vérifiez le contexte avant d'appliquer la suggestion.
+
+
 La validation accumulative répond à « quelles règles ont échoué ? ».
 Un diagnostic de compilateur doit aussi répondre à « où, pourquoi et
 comment corriger ? ». Ce sont deux niveaux complémentaires : la liste

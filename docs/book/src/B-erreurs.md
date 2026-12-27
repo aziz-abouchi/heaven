@@ -16,6 +16,18 @@ puis les séparateurs et délimiteurs voisins.
 **Correctif** : corriger d'abord la première erreur signalée ; les erreurs
 suivantes peuvent être des conséquences de la récupération du parseur.
 
+### `E1001` — Référence à un nom non défini
+
+Le contrôle strict a rencontré un symbole qui ne correspond à aucune
+définition visible, aucun builtin reconnu ni alias d'import déclaré.
+La plage source souligne le nom concerné.
+
+**Correctif** : vérifiez son orthographe, sa déclaration et l'alias
+d'import. Si le symbole provient d'une API externe, ajoutez l'import
+ou la déclaration appropriée. Le contrôle strict reste opt-in et son
+analyse de portée est encore simplifiée ; examinez les faux positifs
+possibles avant de modifier le programme.
+
 ### `E1002` — Nombre d'arguments incorrect
 
 La fonction appelée a une arité connue et le nombre d'arguments fourni

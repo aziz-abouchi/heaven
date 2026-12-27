@@ -7,6 +7,8 @@
 const std = @import("std");
 const expr = @import("expr");
 const engine_expr = @import("engine_expr");
+const DiagnosticList = @import("../compiler/diagnostics.zig").DiagnosticList;
+const Position = @import("../compiler/diagnostics.zig").Position;
 
 const builtin = @import("builtin");
 const platform = @import("platform");
@@ -138,7 +140,8 @@ pub fn checkUnboundV2(
     store: *expr.Store,
     roots: []const expr.Id,
     extra_defined: []const []const u8,
-    file_path: []const u8,
+    positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
+    diagnostics: *DiagnosticList,
 ) usize {
     var defined = std.StringHashMap(void).init(allocator);
     defer defined.deinit();
@@ -195,7 +198,7 @@ pub fn checkUnboundV2(
     // Passe 2 : walker références
     var errors: usize = 0;
     for (roots) |rid| {
-        walkRefsV2(store, rid, &defined, &errors, file_path);
+        walkRefsV2(store, rid, &defined, &errors, positions, diagnostics);
     }
     return errors;
 }
@@ -242,7 +245,8 @@ fn walkRefsV2(
     id: expr.Id,
     defined: *std.StringHashMap(void),
     errors: *usize,
-    file_path: []const u8,
+    positions: *const std.AutoHashMapUnmanaged(expr.Id, Position),
+    diagnostics: *DiagnosticList,
 ) void {
     if (id >= store.len()) return;
     const node = store.get(id);
@@ -253,20 +257,61 @@ fn walkRefsV2(
             if (name.len == 0) return;
             if (defined.contains(name)) return;
             if (isFilteredV2(name)) return;
-            debugPrint(
-                "{s}: error: unbound variable '{s}'\n",
-                .{ file_path, name },
+            const pos = positions.get(id) orelse Position{ .line = 0, .col = 0 };
+            diagnostics.errDetailed(
+                pos.line,
+                pos.col,
+                pos.line,
+                pos.col + @as(u32, @intCast(name.len)),
+                "E1001",
+                "Référence non définie : ce nom n'est présent dans aucun scope visible.",
+                "Vérifiez l'orthographe, la déclaration et les alias d'import ; si ce nom vient d'une API externe, ajoutez l'import ou la déclaration correspondante.",
             );
             errors.* += 1;
         },
         .bind, .lambda, .letrec => {
             // payload = définition ; ne pas le visiter comme référence
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, file_path);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, file_path);
+            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, file_path);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, file_path);
+            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
     }
+}
+
+
+test "unbound references become located actionable compiler diagnostics" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const missing = try store.sym("missing_value");
+    const root = try store.bind("main", missing);
+
+    var positions = std.AutoHashMapUnmanaged(expr.Id, Position){};
+    defer positions.deinit(allocator);
+    try positions.put(allocator, missing, .{ .line = 4, .col = 8 });
+
+    var diagnostics = DiagnosticList.init(allocator);
+    defer diagnostics.deinit();
+
+    const count = checkUnboundV2(
+        allocator,
+        &store,
+        &.{root},
+        &.{},
+        &positions,
+        &diagnostics,
+    );
+
+    try std.testing.expectEqual(@as(usize, 1), count);
+    try std.testing.expectEqual(@as(usize, 1), diagnostics.items.items.len);
+    const diagnostic = diagnostics.items.items[0];
+    try std.testing.expectEqualStrings("E1001", diagnostic.code);
+    try std.testing.expectEqual(@as(u32, 4), diagnostic.start.line);
+    try std.testing.expectEqual(@as(u32, 8), diagnostic.start.col);
+    try std.testing.expectEqual(@as(u32, 21), diagnostic.end.col);
+    try std.testing.expect(diagnostic.help != null);
 }

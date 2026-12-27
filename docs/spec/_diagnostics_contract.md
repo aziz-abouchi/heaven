@@ -47,6 +47,7 @@ La première tranche stocke actuellement `severity`, `start/end`, `message`, `so
 |---|---|---|
 | `E0001` | Syntaxe non reconnue par le parseur | Émis par le pont AST ; message et plage source |
 | `E0002` | Collecte de diagnostics incomplète faute de mémoire | Signalé par le rendu terminal si l'ajout d'un diagnostic échoue |
+| `E1001` | Référence à un nom non défini | Émis par le contrôle strict des noms ; plage du symbole et aide de vérification |
 | `E1002` | Nombre d'arguments incorrect | Émis par le typer pour les fonctions dont l'arité est connue |
 | `E0000` | Diagnostic historique sans code spécialisé | Compatibilité transitoire, à éliminer progressivement |
 
@@ -92,4 +93,4 @@ Le diagnostic ne prétend pas connaître la valeur à fournir : il identifie seu
 
 ## Livraison actuelle et limites
 
-Cette tranche ajoute les champs `code` et `help`, des plages de début/fin, les méthodes détaillées du collecteur, le signalement terminal d'une collecte incomplète, un diagnostic de syntaxe `E0001`, un diagnostic d'arité `E1002` et leur transport LSP. Les autres domaines ci-dessus définissent le contrat cible ; ils ne sont pas encore tous raccordés à ce modèle.
+Cette tranche ajoute les champs `code` et `help`, des plages de début/fin, les méthodes détaillées du collecteur, le signalement terminal d'une collecte incomplète, un diagnostic de syntaxe `E0001`, un diagnostic d'arité `E1002`, un diagnostic de référence non définie `E1001` dans le contrôle strict, et leur transport LSP. Le contrôle strict reste opt-in et conserve ses limites de portée documentées ; les autres domaines ci-dessus définissent le contrat cible et ne sont pas encore tous raccordés à ce modèle.
