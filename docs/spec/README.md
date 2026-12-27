@@ -80,6 +80,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
 
+- [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, enveloppes polarisées `STSelect` / `STOffer` dans `stdlib/mpst.hvn`, projection et limites du checker runtime.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
