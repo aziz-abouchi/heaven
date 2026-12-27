@@ -1033,6 +1033,20 @@ pub const Store = struct {
         return null;
     }
 
+    /// Stable index for a declared function signature. Unlike a pointer into
+    /// function_signatures, the index survives ArrayList reallocation.
+    pub fn functionSignatureIndex(self: *const Store, name: Sym) ?usize {
+        for (self.function_signatures.items, 0..) |signature, index| {
+            if (signature.name == name) return index;
+        }
+        return null;
+    }
+
+    pub fn functionSignatureAt(self: *const Store, index: usize) ?*const FunctionSignature {
+        if (index >= self.function_signatures.items.len) return null;
+        return &self.function_signatures.items[index];
+    }
+
     pub fn symId(self: *Store, s: Sym) !Id {
         return self.addNode(.{ .tag = .sym, .payload = s, .aux = 0, .span_a = Span.EMPTY, .span_b = Span.EMPTY });
     }

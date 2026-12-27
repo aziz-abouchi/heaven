@@ -87,3 +87,12 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 
 Toute intégration cible doit spécifier le chemin Heaven → cible et le chemin cible → Heaven. Les transformations ne sont pas présumées inverses : chaque paire déclare sa fidélité (Exact, Normalized, Partial, Lossy), ses lois de round-trip, sa provenance, ses métadonnées résiduelles, ses pertes et ses tests sémantiques. Le contrat normatif est `docs/spec/_target_native_compilation.md`. Cette exigence s'applique à toutes les cibles et tous les formats, y compris QBE et WASM.
 
+## Typed MIR M0 — état au 2026-12-27
+
+| PR | Rail | État vérifié | Prochaine sortie |
+|---|---|---|---|
+| #256 — Typed MIR M0 sur main courant | A/B | index stable des signatures Core, liaison vérifiée à `FnDef`, projection `signatureParameter(store, index)` vers le registre canonique avec quantité QTT et type-expression Core ; tests de conservation CoreLowerer et intégration ajoutés ; CI du HEAD à suivre | table `Reg -> ValueInfo` pour résultats d'instructions, appels et phi ; propagation dans les transformations ; validation SSA typée |
+
+Cette tranche ne revendique pas une MIR entièrement typée : seuls les paramètres de fonctions utilisateur ayant une signature déclarée sont projetables. Les valeurs de résultat et les jonctions de contrôle restent à couvrir. Le contrat d'architecture est décrit dans `_mir_typed_values.md` et l'audit d'implémentation dans `_mir_typed_m0_audit.md`.
+
+
