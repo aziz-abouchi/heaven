@@ -334,7 +334,7 @@ pub fn importWit(allocator: Allocator, source: []const u8) ![]u8 {
     var function_count: usize = 0;
 
     while (!std.mem.eql(u8, try parser.peek(), "}")) {
-        if (try parser.peek() == "") return error.InvalidWit;
+        if (std.mem.eql(u8, try parser.peek(), "")) return error.InvalidWit;
         const function_name = try parser.identifier();
         try parser.expect(":");
         try parser.expect("func");
@@ -398,6 +398,51 @@ pub fn importWit(allocator: Allocator, source: []const u8) ![]u8 {
     errdefer allocator.free(contract);
     try validate(allocator, contract);
     return contract;
+}
+
+test "WIT scalar import round-trips the emitted neutral contract" {
+    const source =
+        \\{"package":"heaven:calculator","world":"calculator","interface":"api","direction":"export","functions":[{"name":"add","params":[{"name":"lhs","type":"s64"},{"name":"rhs","type":"s64"}],"result":"s64"},{"name":"reset","params":[],"result":null}]}
+    ;
+    const wit = try emitWit(std.testing.allocator, source);
+    defer std.testing.allocator.free(wit);
+    const imported = try importWit(std.testing.allocator, wit);
+    defer std.testing.allocator.free(imported);
+    try validate(std.testing.allocator, imported);
+    try std.testing.expect(std.mem.indexOf(u8, imported, "\"package\":\"heaven:calculator\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, imported, "\"direction\":\"export\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, imported, "\"result\":\"s64\"") != null);
+}
+
+test "WIT import accepts comments and rejects unsupported resources" {
+    const commented =
+        \\// canonical scalar contract
+        \\package heaven:calculator;
+        \\interface api {
+        \\  // simple operation
+        \\  ping: func();
+        \\}
+        \\world calculator { export api; }
+    ;
+    const imported = try importWit(std.testing.allocator, commented);
+    defer std.testing.allocator.free(imported);
+    try std.testing.expect(std.mem.indexOf(u8, imported, "\"name\":\"ping\"") != null);
+
+    const resource_wit =
+        \\package heaven:files;
+        \\interface api { resource file; }
+        \\world files { export api; }
+    ;
+    try std.testing.expectError(error.InvalidIdentifier, importWit(std.testing.allocator, resource_wit));
+}
+
+test "WIT import rejects package versions instead of discarding them" {
+    const versioned =
+        \\package heaven:calculator@1.2.3;
+        \\interface api { ping: func(); }
+        \\world calculator { export api; }
+    ;
+    try std.testing.expectError(error.UnsupportedPackageVersion, importWit(std.testing.allocator, versioned));
 }
 
 test "WIT and C emitters share a validated scalar contract" {
