@@ -2,7 +2,10 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
-## Pilotage et pédagogie## Pilotage et pédagogie
+## Pilotage et pédagogie
+
+- [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First : compatibilité sémantique, stratégies Reuse/Adapt/Lower/Implement et fidélité des intégrations bidirectionnelles.
+- [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — profils JVM/JDK 25 et BEAM/OTP 29 ; recherche documentaire, non implémentée.
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
