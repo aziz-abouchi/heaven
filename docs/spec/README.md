@@ -78,6 +78,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — contrats des backends JVM et BEAM, lowerings locaux, interopérabilité, QTT, OTP, BCE et critères de validation ; spécification, pas implémentation.
+
+
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
 ## WebAssembly et interopérabilité WASI
