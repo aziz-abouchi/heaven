@@ -22,7 +22,7 @@ Le profil initial est un FRP discret/événementiel avec comportements échantil
 
 Le noyau FRP est une bibliothèque temporelle construite au-dessus du substrat réactif commun : Cells pour l'état versionné, Derived pour les calculs purs incrémentaux, Transactions pour la publication cohérente, Propagators pour les relations et Event/Behavior pour le temps logique. FRP n'est donc pas le moteur universel de toutes les réactivités.
 
-La première implémentation Hab dans PR #205 fournit un prototype JavaScript de cellules, dérivations, transactions, scopes et bindings DOM. Elle ne constitue pas encore une implémentation Heaven-native de Event/Behavior ni une validation formelle de l'absence de glitches. Les opérateurs FRP doivent réutiliser les invariants du substrat plutôt que créer un deuxième graphe concurrent.
+La première implémentation Hab dans PR #205 fournit un prototype JavaScript de cellules, dérivations, transactions, scopes et bindings DOM. Son ordonnanceur draine les propagateurs directionnels multi-sauts jusqu'à quiescence avant les Derived et les effets ; il évite la réentrance des computations et borne les boucles de rétroaction. Ce substrat est un moteur de dataflow réactif général, pas encore une implémentation Heaven-native de Event/Behavior, un solveur de contraintes multidirectionnel ou une preuve formelle d'absence de glitches. Le FRP est la couche temporelle typée construite au-dessus de ce graphe, avec horloges, occurrences et échantillonnage. Les opérateurs FRP doivent réutiliser les invariants du substrat plutôt que créer un deuxième graphe concurrent.
 
 ## 2. Modèle conceptuel
 
