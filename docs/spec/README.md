@@ -8,7 +8,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails parallèles A/B/C/D/E et critères de fusion.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des six rails parallèles A/B/C/D/E/F et critères de fusion.
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit de livrabilité Hab, lacunes production et critères d'acceptation.
 
 ## Spec cœur
 
