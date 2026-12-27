@@ -1,3 +1,11 @@
+## 2026-12-27 — QuickCheck v2 : rapports et shrinking borné
+
+- Conservation de l'API `check` v1 et ajout de `check_seed` pour contrôler la reproductibilité.
+- Ajout de `check_report` : index du premier échec, seed et contre-exemple.
+- Shrinking générique piloté par un shrinker Heaven pur, avec budget total de candidats pour garantir la terminaison.
+- Le résultat est minimal relativement au shrinker et au budget, pas globalement.
+- Tests ajoutés ; validation CI sur le HEAD rebasé en attente.
+
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.

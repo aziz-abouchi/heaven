@@ -21,3 +21,53 @@ test "qc_add_identity_right":
 test "qc_add_comm_1":
   (Q.check (lambda x -> (= (+ x 1) (+ 1 x)))
            (lambda s -> (Q.gen_int s)) 100) == true
+
+
+-- v2 : seed explicite, contre-exemple et shrinking générique borné.
+report_status (pair status _) = status
+report_has_failure (pair _ none) = false
+report_has_failure (pair _ (some _)) = true
+report_failure_index (pair _ (some (pair index _))) = index
+report_failure_seed (pair _ (some (pair _ (pair seed _)))) = seed
+report_failure_value (pair _ (some (pair _ (pair _ value)))) = value
+
+test "qc_seed_is_configurable":
+  (Q.check_seed (lambda x -> (= x 33614))
+    (lambda s -> (Q.gen_int s)) 1 2) == true
+
+test "qc_report_captures_first_failure":
+  (report_has_failure
+    (Q.check_report (lambda _ -> false)
+      (lambda s -> (Q.gen_int s))
+      (lambda _ -> nil) 10 1 0)) == true
+
+test "qc_report_preserves_failure_index_and_seed":
+  (let report = (Q.check_report (lambda _ -> false)
+    (lambda s -> (Q.gen_int s))
+    (lambda _ -> nil) 10 1 0) in
+    (and (= (report_failure_index report) 0)
+         (= (report_failure_seed report) 1))) == true
+
+test "qc_shrinking_returns_bounded_counterexample":
+  (let report = (Q.check_report (lambda x -> false)
+    (lambda s -> (Q.gen_int s))
+    (lambda x -> (cons (- x 1) nil)) 1 1 8) in
+    (report_failure_value report)) == 16799
+
+test "qc_shrinking_preserves_failure_status":
+  (let report = (Q.check_report (lambda x -> false)
+    (lambda s -> (Q.gen_int s))
+    (lambda x -> (cons (- x 1) nil)) 1 1 8) in
+    (report_status report)) == false
+
+test "qc_report_empty_run_succeeds":
+  (let report = (Q.check_report (lambda _ -> false)
+    (lambda s -> (Q.gen_int s))
+    (lambda _ -> nil) 0 1 8) in
+    (report_status report)) == true
+
+test "qc_report_empty_run_has_no_counterexample":
+  (let report = (Q.check_report (lambda _ -> false)
+    (lambda s -> (Q.gen_int s))
+    (lambda _ -> nil) 0 1 8) in
+    (report_has_failure report)) == false

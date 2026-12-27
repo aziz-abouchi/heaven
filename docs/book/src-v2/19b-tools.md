@@ -15,7 +15,6 @@ rôle distinct — aucun ne remplace l'autre.
 | **mocker** | DI minimale (`fixed v`) | `core/std/mocker.hvn` |
 | **smocker** | Vrai spy (record + verify + seq) | `core/std/smocker.hvn` |
 | **quickcheck** | Property testing (points) | `core/std/quickcheck.hvn` |
-| **lawcheck** | Lois algébriques et round-trips bidirectionnels | `core/std/lawcheck.hvn` |
 | **fuzzer** | Fuzz (trajectoires de msgs) | `core/std/fuzzer.hvn` |
 | **loadtest** | Charge in-process (N itérations) | `core/std/loadtest.hvn` |
 
@@ -51,7 +50,10 @@ Le state est **threadé explicitement** via `let many`. Usage :
     Q.next seed                              -- PRNG déterministe
     Q.gen_int s                              -- entier ≥ 0
     Q.gen_range lo hi s                      -- dans [lo, hi]
-    Q.check prop gen n                       -- vérifie n fois
+    Q.check prop gen n                       -- vérifie n fois (API v1)
+    Q.check_seed prop gen n seed             -- seed reproductible
+    Q.check_report prop gen shrink n seed budget
+                                             -- premier contre-exemple réduit
 
 Usage typique :
 
@@ -61,13 +63,11 @@ Usage typique :
         (lambda s -> (Q.gen_int s))
         100) == true
 
-### lawcheck — lois et dualité
-
-`L.check_commutative` et `L.check_associative` vérifient des lois
-sur des échantillons déterministes. `L.check_roundtrip` retourne deux
-résultats distincts : chaque direction du round-trip est testée dans
-son propre domaine. Ces tests détectent des contre-exemples, mais ne
-constituent pas une preuve universelle.
+Pour diagnostiquer un échec, fournir un shrinker pur qui retourne une
+liste finie de candidats ordonnés. `check_report` renvoie le premier
+index fautif, le seed exact et le contre-exemple réduit. Son budget
+borne le nombre de candidats examinés : le résultat est minimal selon
+le shrinker et le budget, pas dans tout le domaine.
 
 ### fuzzer — propriétés sur trajectoires
 
