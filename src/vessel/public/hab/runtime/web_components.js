@@ -15,7 +15,7 @@
   function validateBoundAttribute(name, value) {
     if (value == null || value === false || !URL_ATTRIBUTES.has(name)) return;
     const raw = String(value).trim();
-    if (/[\\u0000-\\u001f\\u007f]/.test(raw))
+    if (/[\x00-\x1f\x7f]/.test(raw))
       throw new TypeError("[hab] URL attribute contains control characters: " + name);
     let parsed;
     try {
