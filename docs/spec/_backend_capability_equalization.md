@@ -255,3 +255,12 @@ Cette tranche ne réalise ni découverte automatique, ni validation sémantique 
 Au 2026-12-27, le dépôt définit déjà Target-Native First, les stratégies `Reuse/Adapt/Lower/Implement`, les niveaux de fidélité d'interopérabilité, des capabilities River et des contrats spécialisés WASI et OTP/Pony. Il ne possède pas encore de moteur BCE général, de registre versionné de providers ni de planner multi-provider.
 
 Cette spécification ajoute le principe d'acquisition inter-backends et le sépare explicitement de l'interopérabilité bidirectionnelle. La tranche de code actuelle ne choisit qu'un provider déjà déclaré : elle vérifie backend cible, capacité, fidélité maximale et primitives requises, puis classe par mode de fourniture, fidélité (à mode égal), coût déclaré et identifiant stable. Elle ne charge aucun code provider et n'établit aucune équivalence sémantique. Les tests ajoutés au build doivent être exécutés en CI avant de considérer cette tranche validée.
+
+
+## 17. Planification atomique de plusieurs exigences
+
+La tranche BCE V1 ajoute `planAll(allocator, providers, requests)`. Elle valide d'abord l'ensemble des demandes, rejette les doublons, puis sélectionne un provider par demande avec le classement déterministe existant. Aucun plan partiel n'est rendu si une capacité manque.
+
+Le plan emprunte les descripteurs du registre et possède uniquement son tableau d'entrées. Le registre doit rester vivant pendant l'utilisation du plan. La sélection est ordonnée et déterministe ; elle n'est pas une composition multi-provider.
+
+Voir [`_bce_batch_planning_v1.md`](./_bce_batch_planning_v1.md). La planification est hors du chemin d'exécution. Les contrats d'hôte et le matching exact des profils sont définis dans [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md).
