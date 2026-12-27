@@ -198,3 +198,28 @@ M0 doit vérifier séparément :
 - signatures ABI des fonctions externes.
 
 Ces quatre ensembles peuvent se recouper, mais ne doivent pas être considérés identiques sans test.
+
+
+## 11. HIR/CoreLowerer : informations déjà préservées, mais non consommées par MIR
+
+L'inspection de `src/syntax/core_lower.zig` précise le chemin moderne :
+
+- `lowerQuantity(ast.Quantity)` conserve les cinq états `zero`, `one`, `omega`, `linear`, `erased` dans `expr.Quantity`. Il ne faut donc pas réduire prématurément le domaine QTT à trois valeurs.
+- Pour un `fn_decl`, `CoreLowerer.lowerItem` construit un tableau de `FunctionParamSignature` avec nom, quantité et type abaissé, abaisse le type de retour, puis appelle `Store.setFunctionSignature`.
+- Les équations simples (`equation`) sont abaissées en `bind/lambda` sans créer de `FunctionSignature` correspondante.
+- Le `source_file` agrège les IDs des items, mais ne transporte pas un contexte typé propre au module.
+
+Le TypeChecker ne consomme pas correctement ce travail au niveau module : `inferType` commence par refuser tout tag qui n'est pas l'une des six primitives Core ; `source_file` renvoie donc `NotImplemented`. Le chemin moderne dans `elaborateSourceImpl` ignore cette erreur. Il n'y a pas de validation des corps de toutes les déclarations par ce passage.
+
+Enfin, `FnDef` dans `src/core/mir/types.zig` ne contient que `fn_mir`, `param_names` et `param_regs`. `precompileUserFns` et `precompileReachableUserFns` allouent les registres de paramètres depuis les motifs de `engine.FunctionDef`, sans relier les registres à `Store.functionSignature`. Les fonctions synthétiques de fusion SCC créent encore un autre `FnDef` sans métadonnées de signature.
+
+### Décision de migration M0 précisée
+
+1. Ne pas ajouter un pointeur brut vers `FunctionSignature` dans `FnDef` : la liste des signatures du Store peut se réallouer et invalider ce pointeur.
+2. Préférer un identifiant stable de signature (index dans le Store ou identifiant dédié) et une table de correspondance explicite entre `param_regs[i]` et `signature.params[i]`.
+3. Déclarer explicitement les états `signature_absent`, `arity_mismatch`, `signature_attached`. Ne jamais associer silencieusement une signature de mauvaise arité.
+4. Conserver les quantités `linear` et `erased` jusqu'à une passe sémantique qui décide leur relation avec QTT 0/1/ω ; ne pas les rabattre à l'enregistrement.
+5. Les fonctions synthétiques (closures, wrappers SCC, trampolines) doivent déclarer leur origine et leur règle de transfert des métadonnées, ou être marquées comme synthétiques sans signature source.
+6. Ajouter les tests de conservation au niveau CoreLowerer, de correspondance registre/paramètre au niveau MIR, et de stabilité pendant fusion SCC/lifting.
+
+Ce lot ne doit pas inférer les types des instructions MIR par heuristique. Il relie d'abord les signatures déclarées qui existent déjà, puis étend progressivement la couverture aux équations et aux expressions.
