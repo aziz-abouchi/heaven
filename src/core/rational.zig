@@ -161,9 +161,12 @@ test "rational multiplication and division cancel before overflow" {
 }
 
 test "rational handles the minimum signed numerator" {
-    const minimum = try Rational.init(std.math.minInt(i64), 2);
-    try std.testing.expect(minimum.eql(try Rational.init(-4_611_686_018_427_387_904, 1)));
+    const minimum = Rational.fromInt(std.math.minInt(i64));
+    try std.testing.expect(minimum.eql(try Rational.init(std.math.minInt(i64), 1)));
     try std.testing.expectError(error.Overflow, minimum.neg());
+
+    const half = try Rational.init(std.math.minInt(i64), 2);
+    try std.testing.expect(half.eql(Rational.fromInt(-4_611_686_018_427_387_904)));
 }
 
 test "rational rejects zero denominator and checked overflow" {
