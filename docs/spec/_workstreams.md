@@ -83,6 +83,10 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 - Après une fusion, resynchroniser les branches dépendantes et vérifier les changements de base.
 - Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation du résultat.
 
+## Exigence transversale : bidirectionnalité et dualité
+
+Toute frontière doit déclarer les directions disponibles, leurs contrats, les rôles duaux éventuels, l'ownership, les erreurs, les capacités, les pertes et les lois de cohérence. La bidirectionnalité n'implique pas l'inversibilité ; la dualité n'est ni une simple symétrie ni une négation. Les tests doivent couvrir les deux directions et les compositions de rôles. Le contrat transversal est `docs/spec/_bidirectional_duality.md`.
+
 ## Exigence transversale : compilation/transpilation bidirectionnelle
 
 Toute intégration cible doit spécifier le chemin Heaven → cible et le chemin cible → Heaven. Les transformations ne sont pas présumées inverses : chaque paire déclare sa fidélité (Exact, Normalized, Partial, Lossy), ses lois de round-trip, sa provenance, ses métadonnées résiduelles, ses pertes et ses tests sémantiques. Le contrat normatif est `docs/spec/_target_native_compilation.md`. Cette exigence s'applique à toutes les cibles et tous les formats, y compris QBE et WASM.
