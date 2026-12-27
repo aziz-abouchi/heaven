@@ -413,6 +413,8 @@ test "precompileReachableUserFns — chaîne transitive" {
 
     try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_f").?));
     try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_g").?));
+    const reach_f_def = mf.fn_defs.get(store.interner.lookup("reach_f").?) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(mir.SignatureBindingStatus.attached, reach_f_def.signature.status);
 }
 
 test "precompileReachableUserFns — fonction morte exclue" {
@@ -734,4 +736,45 @@ test "MIR validator rejects unresolved fallthrough" {
 
     _ = try mf.newBlock();
     try std.testing.expectError(error.UnresolvedFallthrough, mir.mir_validate.validate(&mf));
+}
+
+
+test "precompileUserFns attaches only matching declared signatures" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+    var store = expr.Store.init(alloc);
+    const env = try expr.Env.create(alloc);
+    var engine = engine_expr.Engine.initTest(alloc, &store, env);
+
+    const matching_name = try store.interner.intern("x");
+    const matching_pattern = try store.sym("x");
+    const matching_body = try store.int(1);
+    var matching_def = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
+    try matching_def.addClause(&.{matching_pattern}, matching_body, null);
+    try engine.fns.put(alloc, "typed_matching", matching_def);
+    const matching_signature_param = expr.FunctionParamSignature{ .name = matching_name, .quantity = .one, .ty = null };
+    try store.setFunctionSignature("typed_matching", &.{matching_signature_param}, null);
+
+    const wrong_signature_name = try store.interner.intern("y");
+    const mismatch_pattern = try store.sym("x");
+    var mismatch_def = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
+    try mismatch_def.addClause(&.{mismatch_pattern}, try store.int(2), null);
+    try engine.fns.put(alloc, "typed_parameter_mismatch", mismatch_def);
+    const mismatch_signature_param = expr.FunctionParamSignature{ .name = wrong_signature_name, .quantity = .one, .ty = null };
+    try store.setFunctionSignature("typed_parameter_mismatch", &.{mismatch_signature_param}, null);
+
+    try addReachabilityFn(alloc, &store, &engine, "typed_arity_mismatch", try store.int(3));
+    try store.setFunctionSignature("typed_arity_mismatch", &.{matching_signature_param}, null);
+
+    var mf = mir.MirFunction.initWithStore(alloc, &store);
+    defer mf.deinit();
+    mf.engine = &engine;
+    try mf.precompileUserFns();
+    const matching = mf.fn_defs.get(store.interner.lookup("typed_matching").?) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(mir.SignatureBindingStatus.attached, matching.signature.status);
+    const parameter_mismatch = mf.fn_defs.get(store.interner.lookup("typed_parameter_mismatch").?) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(mir.SignatureBindingStatus.parameter_mismatch, parameter_mismatch.signature.status);
+    const arity_mismatch = mf.fn_defs.get(store.interner.lookup("typed_arity_mismatch").?) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(mir.SignatureBindingStatus.arity_mismatch, arity_mismatch.signature.status);
 }
