@@ -17,11 +17,11 @@
 
 ## Convergence
 
-Le rail F est transverse au rail C : il ne redéfinit pas la sémantique Hab/River, mais transforme les composants existants en une suite web testable et exploitable. Voir [`_hab_production_readiness.md`](./_hab_production_readiness.md) pour l'audit et les critères d'acceptation. Le noyau FRP est suivi séparément dans [`_heaven_frp.md`](./_heaven_frp.md) : sa sémantique appartient au langage, son exécution à River et ses adaptateurs à Hab.
+Le rail F est transverse au rail C : il ne redéfinit pas la sémantique Hab/River, mais transforme les composants existants en une suite web testable et exploitable. Voir [`_hab_production_readiness.md`](./_hab_production_readiness.md) pour l'audit et les critères d'acceptation. La couche FRP est suivie dans [PR #204](https://github.com/aziz-abouchi/heaven/pull/204) et sa spécification `_hab_frp.md` : elle appartient à l'API temporelle de Hab, repose sur les types et le substrat réactif de Heaven, et s'exécute avec les services d'ordonnancement/annulation de River.
 
 - **Heaven** porte la syntaxe, les types, les effets, les invariants de propriété, les représentations sémantiques et les preuves.
 - **River** porte l'exécution : tâches, continuations, ordonnanceur, acteurs, supervision, ressources et transport.
-- **Hab** porte l'atelier : édition, dialogue, projets, compilation, tests, revue, visualisation et observabilité.
+- **Hab** porte le framework et la suite web : Web Components, composition UI, routing, formulaires, runtime navigateur, intégration WASM, build/packaging et outillage de développement.
 - **Artifact** (`src/core/artifact.zig`) est l'enveloppe d'échange versionnée. Pas de second registre d'artefacts.
 - **KnowledgeStore** et les moteurs existants restent propriétaires de leurs données. Pas de second CAS, e-graph, ontologie ou magasin conversationnel.
 - **Zig** est un bootstrap/adaptateur transitoire. Chaque composant Zig doit avoir une trajectoire Heaven-native ou une justification de primitive hôte.
@@ -39,7 +39,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | HIT | A/B/D | cible alignée sur le calcul cubique ; HIT natifs non implémentés | schémas admissibles, éliminateurs et règles de calcul mécanisés |
 | Heaven OTP | B/C | architecture proposée ; composants River existants partiels | contrat Service/StateMachine local puis supervision |
 | River | C | mailbox et continuations partielles ; préemption complète non établie | scheduler relié à une machine d'exécution reprenable |
-| Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
+| Hab | C/F | framework web en construction : MVU, renderer, routeur, adaptateur Web Components, pont runtime WASM et réactivité prototype ; non production-ready | bindings réactifs compilés, routing/forms, build reproductible, tests multi-navigateurs et intégration des effets River |
 | Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
 | Réactivité / propagateurs | B/C | bibliothèque monotone V0/V1.2 existante ; prototype Hab cells/derived/transactions/scopes dans PR #205 ; validation CI sur HEAD en cours | KnowledgeCell, provenance/rétractation, typage Heaven-native, extraction MIR, ordonnanceur River et bindings DOM navigateur |
@@ -47,8 +47,8 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Backend JavaScript MIR | A/E | PR #207 : contrat backend + profils `standalone`, `browser`, `node`, `deno`, `bun` ; aucun émetteur MIR JS ; MIR SSA pleinement typée non encore réalisée | M0-M2 MIR typée, puis JS-0/JS-1 et conformité par profil |
 | Hab Web Target | C/E/F | architecture et manifeste v1 documentés dans PR #206 ; smoke test CI, pas encore de backend MIR JS réutilisable | émetteur JS générique, packaging déterministe, validation réelle des artefacts et tests navigateur |
 | Production web | C/F | audit de maturité PR #203 ; application expérimentale, non production-ready | build reproductible, sécurité CSP, routing/forms, E2E Chromium/Firefox/WebKit, accessibilité et rollback |
-| Réactivité Hab | B/C | prototype JS cells/derived/propagators/scopes ; test CI ciblé validé, CI complète encore à confirmer | epochs/transactions formelles, erreurs récupérables, cycles, QTT scopes, instrumentation et tests property-based |
-| FRP Heaven | B/C | sémantique Event/Behavior spécifiée dans PR #204 ; pas d'implémentation Heaven-native | horloges virtuelles, événements typés, sample/snapshot, propagation sans glitches et preuve/test des invariants |
+| Réactivité Hab | B/C | prototype JS cells/derived/propagators/scopes ; ajout d'un test de graphe derived multi-niveau sur transactions atomiques ; CI du nouveau HEAD à confirmer | epochs/transactions formelles, erreurs récupérables, cycles, QTT scopes, instrumentation et tests property-based |
+| FRP Hab | B/C | couche temporelle Event/Behavior spécifiée dans PR #204 ; substrat réactif JS prototype dans #205 ; pas d'implémentation FRP complète | horloges virtuelles, événements typés, sample/snapshot, intégration MVU/Web Components, propagation transactionnelle sans glitches et tests des invariants |
 | Sécurité des capacités | A/C/E/F | séparation capability sémantique / support backend / permission hôte spécifiée, enforcement transversal incomplet | capability manifests, policy tests, CSP, imports minimaux, révocation et audit de provenance |
 | ABI hôte WASM | C/E/F | 22 déclarations externes cataloguées ; CI initiale a révélé un test d'artefact en CommonJS lancé comme ES module ; correction ESM poussée, nouveau run en cours ; fallbacks Proxy encore présents | valider l'introspection réelle du WASM construit, puis registre d'adaptateurs versionné, refus fermé, validation mémoire et tests de permissions |
 | Interopérabilité bidirectionnelle | A/E | contrats Target-Native First et fidélité documentés ; round-trip non généralisé | registre de mappings, provenance, tests round-trip et pertes explicitement diagnostiquées |
@@ -79,11 +79,11 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #200 — ownership continuations River | ouverte ; audit snapshot/restore | choix one-shot ou multi-shot QTT avant scheduler |
 | #201 — conformance WASI | ouverte ; niveaux WIT/bindings/émission/exécution séparés | composant réellement émis et exécuté |
 | #203 — productisation Hab | ouverte ; audit de maturité | gates E2E, sécurité et livraison |
-| #204 — FRP | ouverte ; sémantique Event/Behavior proposée | FRP sur le socle Cells/Transactions |
-| #205 — reactive cells / Hab | ouverte ; CI complète verte sur HEAD `db20666`, dont le contrôle réactif ciblé | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
+| #204 — Hab FRP | ouverte ; spécification renommée `_hab_frp.md`, sémantique Event/Behavior proposée pour Hab | implémenter la couche temporelle Hab sur le socle Cells/Transactions Heaven |
+| #205 — reactive cells / Hab | ouverte ; 21 tests ciblés avaient passé sur `db20666` ; test additionnel de graphe derived multi-niveau ajouté sur le nouveau HEAD, CI à confirmer | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
-| #208 — ABI hôte WASM | ouverte ; 25 imports catalogués sur trois sources ; test d'artefact ESM ; imports `js_ollama_query` et `send_proof_response` découverts puis catalogués ; XHR local protégé par opt-in hôte ; `send_proof_response` stub dans REPL-frame et `send_work_steal_response` sans adaptateur ; CI corrective en cours | confirmer l'introspection de l'artefact, étendre le refus fermé aux runtimes Proxy et documenter les permissions effectives |
+| #208 — ABI hôte WASM | ouverte ; 25 imports catalogués sur trois sources ; test d'artefact ESM ; imports `js_ollama_query` et `send_proof_response` découverts puis catalogués ; XHR local protégé par opt-in hôte ; `send_proof_response` stub dans REPL-frame et `send_work_steal_response` sans adaptateur ; CI du HEAD `7a309a7` en cours | confirmer l'introspection de l'artefact, étendre le refus fermé aux runtimes Proxy et documenter les permissions effectives |
 | #210 — backends JVM/BEAM | A/E | contrats de lowering local, interop Java/OTP, QTT, BCE, provenance et vérification ; documentation uniquement | audit et prototypes bloqués par Typed MIR M0-M2 |
 | #212 — Typed MIR M0 | A | audit des types logiques/quantités QTT ; CoreLowerer préserve déjà les signatures `fn_decl` dans Store, mais `source_file` rend `inferType` inopérant et `FnDef` n'attache pas ces signatures aux registres | proposer IDs stables de signatures, correspondances registre/paramètre et tests de non-perte avant M1 |
 
