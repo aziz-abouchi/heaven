@@ -67,7 +67,7 @@ Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il
 | #277 — BCE profils + batch planning | fusionnée | connecter le planner au choix effectif des backends |
 | #285 — rationnels et ExactQuantity | fusionnée (`878e492`) | compléter les intervalles exacts |
 | #286 — Hab Behavior/Event | fusionnée (`7a0c860`) | ajouter composition temporelle et scheduling River |
-| #291 — architecture, certificat MIR et leases River | ouverte ; CI en cours sur le HEAD `08ce5df` | valider la CI complète puis fusionner |
+| #291 — architecture, certificat MIR et leases River | ouverte ; CI à valider sur le HEAD exact | valider la CI complète puis fusionner |
 | #292 — ExactBoundedQuantity | ouverte ; CI en cours sur le HEAD `741cd4f` | valider la CI complète puis fusionner |
 
 Les PR #287/#288/#289 sont remplacées par #291 ; #290 est fermée comme doublon. Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
