@@ -117,6 +117,11 @@ jobs:
 
       - name: Benchmark metrics parser unit tests
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
+      # Executes the manifest workloads on optimized native binaries; results go to the job summary.
+      - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
+        run: |
+          python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
+          cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Differential fuzz smoke (50 fixed seeds)
         env:

@@ -337,3 +337,44 @@ Le protocole du harness impose désormais :
 Les anciens résultats produits avec la sélection du meilleur run ne doivent pas être mélangés avec les nouvelles séries médianes sans être réétiquetés. Le RSS reste une mesure de processus, pas un compteur d'allocations Heaven. Les résultats restent dépendants de la machine, du build et des outils utilisés.
 
 **Limite maintenue :** ce harness compare deux backends Heaven. Il ne mesure pas encore le temps de compilation isolé, ne fournit pas de baseline Zig équivalente et ne mesure pas directement les copies, branches, instructions ou énergie par tâche.
+
+## GREEN & FAST — comparaison native Heaven / C / Rust / Zig (2026-12-27)
+
+Une première tranche exécutable du comparateur inter-langages est disponible dans
+`bench/compare/`. Elle complète les trois backends Heaven ci-dessus et le
+harness de représentations ; elle ne les remplace pas.
+
+Depuis la racine, après `zig build -Doptimize=ReleaseFast` :
+
+```sh
+python3 bench/compare/run.py --runs 9 --require-all
+```
+
+Le manifeste `bench/compare/manifest.json` définit le workload commun
+`sum_squares(3_000_000)`, ses sources C/Rust/Zig et son programme Heaven
+compilé par QBE. Chaque binaire doit produire exactement la même valeur sur stdout avant
+que ses mesures soient admises ; stderr ne peut jamais servir de résultat.
+Les builds sont mesurés séparément des exécutions ; une chauffe est exclue,
+puis les répétitions brutes, leurs médianes et le p95 nearest-rank sont
+conservés. La durée murale correspond à un processus frais et inclut son
+lancement, sa terminaison et la capture de sortie, pas seulement le corps
+algorithmique.
+
+Le rapport JSON enregistre commit, environnement, processeur, versions de
+compilateurs, commandes/options, empreintes des sources, durée de build,
+durée murale, CPU, RSS et énergie package RAPL lorsque ces compteurs sont
+accessibles. Les dimensions manquantes restent nulles. L'énergie package
+inclut le bruit du système ; le RSS échantillonné à 1 ms peut manquer les pics
+très courts. Les compteurs d'allocations, octets alloués et octets copiés ne
+sont pas inventés à partir du RSS : ils restent indisponibles jusqu'à
+l'instrumentation dédiée des runtimes/allocateurs.
+
+Le front de Pareto traite séparément durée, RSS et énergie et ne classe pas
+une ligne dont une dimension manque. Le workload initial valide la chaîne
+comparative, pas une supériorité générale. Il faut étendre le corpus aux
+allocations et structures de données, chaînes/parsing, I/O, concurrence,
+acteurs River et workloads Hab avant de publier un classement global.
+
+Voir [bench/compare/README.md](../../bench/compare/README.md) pour le protocole,
+les limites et l'extension du manifeste.
+

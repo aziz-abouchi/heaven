@@ -5,9 +5,9 @@
 
 ## 1. Ambition
 
-Heaven vise à devenir plus rapide que Zig, Goose et Rattle sur des familles de charges de travail explicitement définies, tout en réduisant autant que possible le temps de compilation, l'empreinte mémoire, les allocations, l'énergie et le coût opérationnel.
+Heaven vise à surpasser **C, Rust et Zig** sur des familles de charges de travail explicites : durée d'exécution (FAST), mémoire, CPU et énergie (GREEN). Les temps de compilation et de démarrage sont des métriques d'ingénierie séparées. Goose et Rattle restent des références architecturales à étudier, pas les comparateurs prioritaires de ce programme de mesure.
 
-Cette ambition n'est pas une garantie universelle. Les comparaisons doivent identifier les projets exacts Goose et Rattle (dépôt, commit, version, configuration), la version Zig, les versions de Heaven, les cibles et les charges. Un nom seul ne constitue pas une baseline reproductible.
+Cette ambition n'est pas une garantie universelle. Les comparaisons doivent identifier les versions des compilateurs, options, bibliothèques, commits Heaven, cibles et workloads. Un nom de langage seul ne constitue pas une baseline reproductible.
 
 La correction, la sûreté mémoire, la fidélité sémantique et les garanties de preuve priment sur un gain de vitesse non justifié.
 
@@ -30,7 +30,7 @@ Pour chaque abstraction, conserver :
 Ne jamais réduire la performance à un score unique. Mesurer séparément :
 
 1. **Compilation** : clean build, build incrémental, temps à froid/chaud, latence premier diagnostic, débit de modules, pic RSS et taille du cache.
-2. **Exécution** : latence, débit, CPU, cycles/instructions si disponibles, allocations, octets copiés, RSS, taille binaire et démarrage.
+2. **Exécution (FAST)** : durée murale, latence, débit ; démarrage est isolé comme coût distinct. **GREEN** : CPU, cycles/instructions si disponibles, allocations, octets copiés, RSS, énergie et taille binaire.
 3. **Runtime concurrent** : coût par tâche/message, latence de réveil, temps de scheduling, équité, contention, coût de capture/reprise et débit sous charge.
 4. **Distribution** : coût de sérialisation, copies, latence, débit, allocations, retransmissions, ACK et déduplication, avec pertes et partitions contrôlées.
 5. **Écologie** : énergie mesurée sur matériel instrumenté, durée d'activité, mémoire retenue et travail évité. À défaut d'instrumentation, afficher « non mesuré », jamais une estimation déguisée en mesure.
@@ -57,8 +57,8 @@ Chaque programme doit avoir une spécification de résultat, une version de réf
 
 ## 5. Comparateurs
 
-- **Zig** : comparer avec la même version du compilateur, les mêmes options d'optimisation, le même allocator quand cela est pertinent et une implémentation idiomatique optimisée. Ne pas comparer Heaven ReleaseFast à Zig Debug.
-- **Goose** et **Rattle** : épingler dépôt, commit, version du compilateur/runtime, options, dépendances et environnement exacts avant de publier des résultats. Si l'identité ou l'interface d'un projet est ambiguë, suspendre cette comparaison plutôt que fabriquer une baseline.
+- **C, Rust et Zig** : comparateurs prioritaires. Utiliser des versions de compilateurs et options d'optimisation consignées, des implémentations idiomatiques optimisées et le même hôte/cible. Ne pas comparer Heaven ReleaseFast à un binaire de référence Debug ; préciser les allocateurs et bibliothèques.
+- **Goose et Rattle** : références architecturales distinctes. Une comparaison de performance future exige de verrouiller dépôt, commit, compilateur/runtime, options, dépendances et environnement ; aucune baseline ne doit être fabriquée si le projet exact n'est pas identifié.
 - Pour chaque langage, conserver le code source du benchmark, le script de build, les paramètres et les résultats bruts. Les optimisations manuelles doivent être documentées et équivalentes en intention.
 
 ## 6. Protocole expérimental
@@ -117,7 +117,7 @@ Une abstraction sans modèle de coût explicite n'entre pas dans le chemin criti
 
 ## 10. Trajectoire de validation
 
-- **P0 — Mesurabilité** : corpus, scripts, métadonnées et premières baselines Heaven/Zig.
+- **P0 — Mesurabilité** : corpus, scripts, métadonnées et premières baselines Heaven/C/Rust/Zig.
 - **P1 — Hot paths** : profiler, allocations, copies, branches et code généré pour Core, MIR, QBE/WASM et runtime.
 - **P2 — Zéro coût démontré** : tests différentiels abstraction/direct, inspection binaire et budgets.
 - **P3 — Comparaisons externes** : Goose/Rattle épinglés, benchmarks reproductibles et résultats publiés.
@@ -126,6 +126,6 @@ Une abstraction sans modèle de coût explicite n'entre pas dans le chemin criti
 
 ## 11. État initial honnête
 
-Au 2026-12-26, le dépôt possède des principes Green & Fast et plusieurs optimisations locales documentées, mais pas encore de suite comparative complète et reproductible contre Zig, Goose et Rattle. Les continuations R1, la comptabilisation CPU et le scheduler ne doivent pas être présentés comme des gains de performance tant que leurs coûts et leurs capacités opérationnelles ne sont pas mesurés.
+Au 2026-12-27, le dépôt possède un premier harness natif Heaven/C/Rust/Zig et deux workloads contrôlés : calcul entier et allocation/accès/libération d'un buffer de 8 MiB. Il ne constitue pas encore une suite complète : les workloads de réallocation, chaînes, copies, I/O et concurrence restent à ajouter ; les compteurs fiables d'allocations/copies ne sont pas encore raccordés. Les continuations R1 et le scheduler ne doivent pas être présentés comme des gains tant que leurs coûts ne sont pas mesurés.
 
-La priorité immédiate est de construire le protocole et les baselines avant de lancer une campagne d'optimisation. Objectif ambitieux, mesures modestes et falsifiables.
+La priorité suivante est d'étendre le corpus et d'instrumenter allocations et copies, puis d'établir des baselines par cible. Objectif ambitieux, mesures modestes et falsifiables.
