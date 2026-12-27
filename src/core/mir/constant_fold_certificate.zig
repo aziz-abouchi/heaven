@@ -161,6 +161,9 @@ pub fn verifyMirRewrite(rewrite: MirRewriteCertificate) VerifyError!void {
     {
         return error.RegisterMismatch;
     }
+    // A single SSA register cannot denote two different constant values.
+    if (left.dest == right.dest and left.value != right.value)
+        return error.RegisterMismatch;
     try verify(.{
         .op = operation.op,
         .lhs = left.value,
@@ -193,6 +196,15 @@ test "MIR rewrite certificate rejects mismatched registers and wrong result" {
     }));
 }
 
+
+test "MIR rewrite certificate rejects conflicting aliases for one input register" {
+    try std.testing.expectError(error.RegisterMismatch, verifyMirRewrite(.{
+        .left_definition = .{ .const_int = .{ .dest = 2, .value = 20 } },
+        .right_definition = .{ .const_int = .{ .dest = 2, .value = 22 } },
+        .operation = .{ .add = .{ .dest = 4, .lhs = 2, .rhs = 2 } },
+        .replacement = .{ .const_int = .{ .dest = 4, .value = 42 } },
+    }));
+}
 
 test "MIR rewrite certificate preserves modulo-2^64 overflow behavior" {
     try verifyMirRewrite(.{
