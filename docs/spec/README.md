@@ -122,6 +122,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Raisonnement et assistance au développement
 
+- [`_mathlib_index_interop.md`](./_mathlib_index_interop.md) — contrat d'indexation des déclarations Lean/Mathlib avec provenance immuable ; les énoncés importés restent externes et les proof terms exigent une vérification locale par ProofCore.
+
 - [`_smtlib_interoperability.md`](./_smtlib_interoperability.md) — contrat d'émission SMT-LIB bornée, d'oracles Z3/cvc5 et de certification indépendante par ProofCore ; émetteur et adaptateurs non implémentés.
 
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — contrat commun des résultats miniKanren/Prolog/ontologie, provenance et frontières de confiance, consommé par l'orchestrateur natif.
