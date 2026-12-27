@@ -416,6 +416,7 @@ test "precompileReachableUserFns — chaîne transitive" {
     try std.testing.expect(mf.fn_defs.contains(store.interner.lookup("reach_g").?));
     const reach_f_def = mf.fn_defs.get(store.interner.lookup("reach_f").?) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(mir.SignatureBindingStatus.attached, reach_f_def.signature.status);
+    try std.testing.expect(reach_f_def.signatureParameter(&store, 0) != null);
 }
 
 test "precompileReachableUserFns — fonction morte exclue" {
@@ -755,10 +756,11 @@ test "precompileUserFns attaches only matching declared signatures" {
     var matching_def = engine_expr.FunctionDef{ .clauses = undefined, .num_clauses = 0 };
     try matching_def.addClause(&.{matching_pattern}, matching_body, null);
     try engine.fns.put(alloc, "typed_matching", matching_def);
+    const int_type = try store.sym("Int");
     const matching_signature_param = expr.FunctionParamSignature{
         .name = matching_name,
         .quantity = .one,
-        .ty = null,
+        .ty = int_type,
     };
     try store.setFunctionSignature("typed_matching", &.{matching_signature_param}, null);
 
@@ -786,9 +788,16 @@ test "precompileUserFns attaches only matching declared signatures" {
 
     const matching = mf.fn_defs.get(store.interner.lookup("typed_matching").?) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(mir.SignatureBindingStatus.attached, matching.signature.status);
+    const parameter_binding = matching.signatureParameter(&store, 0) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(usize, 0), parameter_binding.parameter_index);
+    try std.testing.expectEqual(matching.param_regs[0], parameter_binding.reg);
+    try std.testing.expectEqual(expr.Quantity.one, parameter_binding.quantity.?);
+    try std.testing.expectEqual(int_type, parameter_binding.type_expr.?);
+    try std.testing.expect(matching.signatureParameter(&store, 1) == null);
 
     const parameter_mismatch = mf.fn_defs.get(store.interner.lookup("typed_parameter_mismatch").?) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(mir.SignatureBindingStatus.parameter_mismatch, parameter_mismatch.signature.status);
+    try std.testing.expect(parameter_mismatch.signatureParameter(&store, 0) == null);
 
     const arity_mismatch = mf.fn_defs.get(store.interner.lookup("typed_arity_mismatch").?) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(mir.SignatureBindingStatus.arity_mismatch, arity_mismatch.signature.status);
