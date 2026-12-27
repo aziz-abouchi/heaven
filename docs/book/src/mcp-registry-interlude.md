@@ -49,3 +49,8 @@ l'admission, mais ne génère pas encore la table de dispatch.
 La suite du chantier doit rapprocher schémas et parseurs, étendre les
 tests de bout en bout, puis remplacer progressivement le dispatch par
 une table d'implémentations contrôlée par le registre.
+
+
+## Extraction des arguments et portée filesystem
+
+Les outils MCP extraient les arguments depuis le JSON avec la primitive native `string_find_bytes`. Le wrapper `fs_read` acquiert une capability `fs:read:<path>` limitée au chemin effectivement extrait, plutôt qu'un scope filesystem global. Cette restriction de scope ne constitue pas une sandbox : l'acquisition reste self-service et les garanties de canonicalisation/symlinks/TOCTOU restent distinctes.
