@@ -1,0 +1,24 @@
+-- tests/test_knowledge_propagator.hvn
+-- A finite partial-information domain. These are algebraic tests, not a
+-- general proof of the laws for arbitrary user-defined domains.
+import "lib/heaven_knowledge.hvn" as K
+
+test "knowledge_bottom_left": K.knowledge_join K.Unknown (K.Known 7) == (K.Known 7)
+test "knowledge_bottom_right": K.knowledge_join (K.Known 7) K.Unknown == (K.Known 7)
+test "knowledge_idempotent": K.knowledge_join (K.Known 7) (K.Known 7) == (K.Known 7)
+test "knowledge_conflict": K.knowledge_join (K.Known 7) (K.Known 8) == K.Conflict
+test "knowledge_conflict_absorbing": K.knowledge_join K.Conflict (K.Known 7) == K.Conflict
+test "knowledge_commutative": K.knowledge_join (K.Known 7) (K.Known 8) == K.knowledge_join (K.Known 8) (K.Known 7)
+test "knowledge_associative":
+  K.knowledge_join (K.knowledge_join K.Unknown (K.Known 7)) (K.Known 8) ==
+  K.knowledge_join K.Unknown (K.knowledge_join (K.Known 7) (K.Known 8))
+test "knowledge_order_bottom": K.knowledge_le K.Unknown (K.Known 7) == true
+test "knowledge_order_reverse": K.knowledge_le (K.Known 7) K.Unknown == false
+test "knowledge_cell_merge_value":
+  K.knowledge_cell_value (K.knowledge_cell_merge
+    (K.knowledge_cell "answer" (K.Known 7))
+    (K.knowledge_cell "answer" (K.Known 8))) == K.Conflict
+test "knowledge_cell_merge_keeps_identity":
+  K.knowledge_cell_id (K.knowledge_cell_merge
+    (K.knowledge_cell "answer" (K.Known 7))
+    (K.knowledge_cell "other" (K.Known 8))) == "answer"
