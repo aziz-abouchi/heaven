@@ -23,6 +23,7 @@ Les chaînes, listes, ressources, résultats sum-types, async/futures/streams, c
 ```sh
 heaven interop validate examples/interop/calculator.contract.json
 heaven interop emit-wit examples/interop/calculator.contract.json -o /tmp/calculator.wit
+heaven interop import-wit /tmp/calculator.wit -o /tmp/calculator.imported.json
 heaven interop emit-c examples/interop/calculator.contract.json -o /tmp/calculator.h
 ```
 
@@ -54,3 +55,21 @@ WASI 0.3.3 est un backend Component Model optionnel, pas une couche d'exécution
 Le test CI `tests/wit_bindgen_c.sh` utilise la version épinglée de `wit-bindgen-cli` pour parser le WIT généré et produire les bindings C ainsi que l'objet de métadonnées Component Model du world. Le C généré est ensuite vérifié syntaxiquement par le compilateur C hôte.
 
 Cette étape valide le WIT avec l'implémentation amont du générateur et produit les métadonnées Canonical ABI. Elle ne compile pas encore le corps Heaven en module Core WASM et ne fabrique donc pas un composant exécutable. Cette dernière étape reste un jalon distinct, avec toolchain WASI SDK et `wasm-tools` épinglées.
+
+
+## Import WIT et round-trip
+
+```sh
+heaven interop import-wit examples/interop/calculator.wit -o /tmp/calculator.imported.json
+```
+
+L'importeur accepte volontairement un sous-ensemble borné : un package non versionné,
+une interface, un world qui importe ou exporte cette interface, des fonctions et des
+paramètres scalaires pris en charge par le générateur. Les commentaires `//` sont ignorés.
+Les ressources, les versions de package, les types composés, les interfaces multiples,
+les alias et les constructions async/future/stream sont rejetés explicitement.
+
+Le round-trip WIT → contrat neutre → WIT préserve exactement ce sous-ensemble.
+Il ne prétend pas reconstruire les commentaires, la mise en forme ni les constructions
+hors sous-ensemble. Les éléments non représentables ne sont pas supprimés silencieusement.
+Le test `tests/interop_codegen.sh` compare les contrats JSON avant et après import.
