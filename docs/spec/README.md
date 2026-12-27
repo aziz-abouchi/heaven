@@ -173,6 +173,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
 
+## Distribution et registre de paquets
+
+- [`_p2p_package_store.md`](./_p2p_package_store.md) — RFC du magasin fédéré HCF, identités immuables, signatures, transport P2P et marketplace Hab ; spécification, pas fonctionnalité complète livrée.
+
 ## Plans et chantiers
 
 - `_check_v2_plan.md` — détection des variables non définies.
