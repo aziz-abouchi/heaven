@@ -464,3 +464,9 @@ non supportées et faire vérifier le résultat par ProofCore/Kernel Heaven.
 Le contrat détaillé est dans
 [docs/spec/_mathlib_index_interop.md](../../spec/_mathlib_index_interop.md).
 Aucun connecteur Mathlib ni importeur de preuve n'est encore implémenté.
+
+## Premier émetteur SMT-LIB expérimental
+
+Heaven possède maintenant un sérialiseur pur et borné pour un sous-ensemble QF_LIA : constantes et variables Bool/Int, connecteurs booléens, égalité, addition, soustraction, multiplication par constante et comparaisons entières. Il génère des noms internes depuis des identifiants numériques, vérifie les sorts et borne le nombre de nœuds, symboles, assertions, la profondeur et la taille du script.
+
+Cette tranche ne lit pas le source Heaven, ne construit pas encore l'IR depuis le typechecker, n'exécute pas Z3/cvc5 et ne transforme pas `unsat` en preuve. Elle constitue uniquement le sérialiseur expérimental S1.
