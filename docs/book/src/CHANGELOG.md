@@ -1,3 +1,9 @@
+## 2026-12-27 — Politique de versionnement de l'écosystème
+
+- Distinction entre jalons produit (`0.1`–`1.0`), incréments techniques (MIR M*, River R*, Hab H*, preuve P*, interop I*) et versions SemVer réellement publiées.
+- Versions indépendantes pour Heaven, River, Hab, bibliothèques, ABI, formats et protocoles ; matrice de compatibilité requise pour les bundles.
+- Les numéros de roadmap ne sont ni des tags Git ni des déclarations de stabilité. Voir `docs/spec/_versioning_policy.md`.
+
 ## 2026-12-27 — Première tranche MIR M0 : liaison des signatures
 
 - Index stable des signatures déclarées dans le Store ; aucune conservation de pointeur invalide après réallocation.
