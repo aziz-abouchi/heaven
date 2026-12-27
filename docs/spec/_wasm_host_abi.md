@@ -75,7 +75,7 @@ Statuts d'adaptateur : explicit, stub, denied, unavailable. Un stub ne doit jama
 | Jalon | Sortie | Critère de sortie |
 |---|---|---|
 | ABI-0 | inventaire JSON versionné + test de dérive | toutes les déclarations extern Zig sont cataloguées, aucune entrée dupliquée |
-| ABI-1 | introspection des imports de l'artefact | liste réelle comparée au manifeste avant instanciation |
+| ABI-1 | introspection des imports de l'artefact | liste réelle comparée au manifeste après build ; imports non catalogués refusés |
 | ABI-2 | registre explicite d'adaptateurs | aucun Proxy de fallback ; imports inconnus refusés |
 | ABI-3 | mémoire et propriété | plages validées, limites, transfert/libération testés |
 | ABI-4 | capabilities et cancellation | permissions minimales, fermeture et erreurs testées |
@@ -83,7 +83,7 @@ Statuts d'adaptateur : explicit, stub, denied, unavailable. Un stub ne doit jama
 
 ## 7. Vérification actuellement ajoutée
 
-tests/wasm_host_abi_contract.js compare l'ensemble des déclarations extern de wasm32_freestanding.zig avec le manifeste JSON et vérifie que chaque entrée porte un module, une signature simplifiée, une capability, un effet et un statut d'adaptateur.
+tests/wasm_host_abi_contract.js compare l'ensemble des déclarations extern de wasm32_freestanding.zig avec le manifeste JSON, vérifie les modules, les adaptateurs REPL explicites et le symbole de linkage interne. tests/wasm_host_abi_artifact.js inspecte ensuite WebAssembly.Module.imports() sur zig-out/bin/heaven-freestanding.wasm après build.sh et refuse tout import de fonction ou import non-fonction non catalogué.
 
 Ce test détecte la dérive de l'inventaire. Il ne vérifie pas :
 - les signatures de l'artefact WASM effectivement produit ;
@@ -92,7 +92,7 @@ Ce test détecte la dérive de l'inventaire. Il ne vérifie pas :
 - l'autorisation effective des capabilities ;
 - la conformité multi-navigateurs.
 
-La validation de ces points est réservée aux jalons ABI-1 à ABI-5.
+L'introspection du module compilé est maintenant couverte par un premier contrôle CI ABI-1 ; elle ne vérifie pas encore le comportement des callbacks, la sûreté mémoire à l'exécution ni les autorisations effectives. La validation de ces points est réservée aux jalons ABI-2 à ABI-5.
 
 ## 8. Sources
 
