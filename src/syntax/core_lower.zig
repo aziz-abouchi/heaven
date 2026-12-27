@@ -236,3 +236,44 @@ pub const CoreLowerer = struct {
         return try self.store.apply(head_id, args_ids.items);
     }
 };
+test "CoreLowerer preserves declared function parameter types and all quantity states" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const params = [_]ast.FunctionParam{
+        .{ .name = "erased", .quantity = .erased, .ty = .{ .named = "Int" } },
+        .{ .name = "zero", .quantity = .zero, .ty = .{ .named = "Bool" } },
+        .{ .name = "one", .quantity = .one, .ty = .{ .named = "String" } },
+        .{ .name = "omega", .quantity = .omega, .ty = .{ .named = "Nat" } },
+        .{ .name = "linear", .quantity = .linear, .ty = .{ .named = "Resource" } },
+    };
+    const declaration = ast.FunctionDecl{
+        .name = "signature_probe",
+        .params = &params,
+        .body = .{ .int = 42 },
+        .return_type = .{ .named = "Int" },
+    };
+
+    var lowerer = CoreLowerer.init(allocator, &store);
+    _ = try lowerer.lowerItem(.{ .fn_decl = declaration });
+
+    const function_sym = store.interner.lookup("signature_probe") orelse return error.TestUnexpectedResult;
+    const signature = store.functionSignature(function_sym) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(usize, params.len), signature.params.len);
+
+    const expected_quantities = [_]expr.Quantity{ .erased, .zero, .one, .omega, .linear };
+    const expected_types = [_][]const u8{ "Int", "Bool", "String", "Nat", "Resource" };
+    for (signature.params, 0..) |parameter, index| {
+        try std.testing.expectEqual(expected_quantities[index], parameter.quantity.?);
+        const type_id = parameter.ty orelse return error.TestUnexpectedResult;
+        const type_node = store.get(type_id);
+        try std.testing.expectEqual(expr.Tag.sym, type_node.tag);
+        try std.testing.expectEqualStrings(expected_types[index], store.interner.resolve(type_node.payload));
+    }
+
+    const return_type_id = signature.return_type orelse return error.TestUnexpectedResult;
+    const return_type_node = store.get(return_type_id);
+    try std.testing.expectEqual(expr.Tag.sym, return_type_node.tag);
+    try std.testing.expectEqualStrings("Int", store.interner.resolve(return_type_node.payload));
+}
