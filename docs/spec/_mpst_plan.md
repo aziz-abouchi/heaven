@@ -54,7 +54,7 @@ avant que le scheduler ne fournisse le runtime.
 
 Le constructeur historique `STChoice` ne distingue pas le choix interne (`select`) du choix externe (`offer`). Conserver le même constructeur lors de `dual` ne permet donc pas d'exprimer la dualité MPST des choix.
 
-`stdlib/mpst.hvn` conserve volontairement l'algèbre historique `ST` à cinq constructeurs afin de ne pas casser les consommateurs existants. La nouvelle algèbre `STPolarized` de `stdlib/mpst_polarized.hvn` ajoute les enveloppes `STSelect` et `STOffer` autour de sous-protocoles `ST`. `dual` échange ces enveloppes et dualise récursivement chaque sous-protocole. La polarité demeure une propriété du rôle local et ne peut pas être déduite d'une trace seule.
+`stdlib/mpst.hvn` conserve volontairement l'algèbre historique `ST` à cinq constructeurs afin de ne pas casser les consommateurs existants. La nouvelle algèbre `STPolarized` de `stdlib/mpst.hvn` ajoute les enveloppes `STSelect` et `STOffer` autour de sous-protocoles `ST`. `dual` échange ces enveloppes et dualise récursivement chaque sous-protocole. La polarité demeure une propriété du rôle local et ne peut pas être déduite d'une trace seule.
 
 Cette première tranche permet des choix polarisés binaires dont chaque branche est un sous-protocole `ST` historique ; elle ne permet pas encore d'imbriquer un autre choix polarisé dans une branche. `STChoice` reste disponible dans l'algèbre historique pour compatibilité. Les tests couvrent les deux branches, les deux directions de dualisation et l'involution.
 
@@ -66,6 +66,6 @@ Pour une interaction binaire isolée, la projection locale de l'émetteur et cel
 
 ### Couverture des utilitaires de parcours
 
-Les fonctions auxiliaires `labels` et `project_side` de `stdlib/mpst_polarized.hvn` traversent les deux branches de `STSelect` et `STOffer`, sans modifier les fonctions historiques de `stdlib/mpst.hvn`. Elles agrègent les labels possibles des branches sans effacer la polarité du protocole lui-même. Cette agrégation est un inventaire de labels, pas une trace exécutable ni une preuve de compatibilité globale.
+Les fonctions auxiliaires `labels` et `project_side` de `stdlib/mpst.hvn` traversent les deux branches de `STSelect` et `STOffer`, sans modifier les fonctions historiques de `stdlib/mpst.hvn`. Elles agrègent les labels possibles des branches sans effacer la polarité du protocole lui-même. Cette agrégation est un inventaire de labels, pas une trace exécutable ni une preuve de compatibilité globale.
 
 La projection multipartite conserve encore `MTChoice` non polarisé : sans identité explicite du rôle qui décide et sans merge des projections des autres rôles, elle ne peut pas produire un `STSelect`/`STOffer` globalement correct. Le support de choix globaux polarisés est donc explicitement hors de cette tranche.
