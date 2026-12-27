@@ -17,50 +17,96 @@
     "externalImports",
     "capabilities",
     "effects",
-    "fidelity"
+    "fidelity",
+    "deterministic"
   ],
   "properties": {
-    "schemaVersion": { "const": "1" },
-    "target": { "const": "hab_web" },
-    "profile": {
-      "enum": ["module", "application", "component", "library", "worker"]
+    "schemaVersion": {
+      "const": "1"
     },
-    "entry": { "$ref": "#/$defs/artifactPath" },
+    "target": {
+      "const": "hab_web"
+    },
+    "profile": {
+      "enum": [
+        "module",
+        "application",
+        "component",
+        "library",
+        "worker"
+      ]
+    },
+    "entry": {
+      "$ref": "#/$defs/artifactPath"
+    },
     "compiler": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "revision"],
+      "required": [
+        "name",
+        "version",
+        "revision"
+      ],
       "properties": {
-        "name": { "const": "heaven" },
-        "version": { "type": "string", "minLength": 1 },
-        "revision": { "type": "string", "minLength": 1 }
+        "name": {
+          "const": "heaven"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "runtime": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "abi"],
+      "required": [
+        "name",
+        "version",
+        "abi"
+      ],
       "properties": {
-        "name": { "const": "hab" },
-        "version": { "type": "string", "minLength": 1 },
-        "abi": { "type": "string", "minLength": 1 }
+        "name": {
+          "const": "hab"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "abi": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "modules": {
       "type": "array",
-      "items": { "$ref": "#/$defs/module" }
+      "items": {
+        "$ref": "#/$defs/module"
+      },
+      "minItems": 1
     },
     "assets": {
       "type": "array",
-      "items": { "$ref": "#/$defs/asset" }
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
     },
     "externalImports": {
       "type": "array",
-      "items": { "$ref": "#/$defs/externalImport" }
+      "items": {
+        "$ref": "#/$defs/externalImport"
+      }
     },
     "components": {
       "type": "array",
-      "items": { "$ref": "#/$defs/component" }
+      "items": {
+        "$ref": "#/$defs/component"
+      }
     },
     "capabilities": {
       "type": "array",
@@ -99,72 +145,138 @@
     "fidelity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["types", "effects", "ownership", "roundTrip"],
+      "required": [
+        "types",
+        "effects",
+        "ownership",
+        "roundTrip"
+      ],
       "properties": {
-        "types": { "$ref": "#/$defs/fidelityLevel" },
-        "effects": { "$ref": "#/$defs/fidelityLevel" },
-        "ownership": { "$ref": "#/$defs/fidelityLevel" },
-        "roundTrip": { "$ref": "#/$defs/fidelityLevel" }
+        "types": {
+          "$ref": "#/$defs/fidelityLevel"
+        },
+        "effects": {
+          "$ref": "#/$defs/fidelityLevel"
+        },
+        "ownership": {
+          "$ref": "#/$defs/fidelityLevel"
+        },
+        "roundTrip": {
+          "$ref": "#/$defs/fidelityLevel"
+        }
       }
     },
     "sourceMaps": {
       "type": "array",
-      "items": { "$ref": "#/$defs/artifactPath" },
+      "items": {
+        "$ref": "#/$defs/artifactPath"
+      },
       "uniqueItems": true
     },
-    "deterministic": { "type": "boolean" }
+    "deterministic": {
+      "type": "boolean"
+    }
   },
   "$defs": {
     "artifactPath": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+$"
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*//)(?!.*\\/$)[A-Za-z0-9_-][A-Za-z0-9._/-]*$"
     },
     "sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     },
     "fidelityLevel": {
-      "enum": ["Exact", "Normalized", "Partial", "Lossy"]
+      "enum": [
+        "Exact",
+        "Normalized",
+        "Partial",
+        "Lossy"
+      ]
     },
     "module": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "sha256", "imports", "exports"],
+      "required": [
+        "path",
+        "sha256",
+        "imports",
+        "exports"
+      ],
       "properties": {
-        "path": { "$ref": "#/$defs/artifactPath" },
-        "sha256": { "$ref": "#/$defs/sha256" },
+        "path": {
+          "$ref": "#/$defs/artifactPath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
         "imports": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "uniqueItems": true
         },
         "exports": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 },
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
           "uniqueItems": true
         },
-        "sourceMap": { "$ref": "#/$defs/artifactPath" }
+        "sourceMap": {
+          "$ref": "#/$defs/artifactPath"
+        }
       }
     },
     "asset": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "mediaType", "sha256", "bytes"],
+      "required": [
+        "path",
+        "mediaType",
+        "sha256",
+        "bytes"
+      ],
       "properties": {
-        "path": { "$ref": "#/$defs/artifactPath" },
-        "mediaType": { "type": "string", "minLength": 1 },
-        "sha256": { "$ref": "#/$defs/sha256" },
-        "bytes": { "type": "integer", "minimum": 0 }
+        "path": {
+          "$ref": "#/$defs/artifactPath"
+        },
+        "mediaType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "externalImport": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["specifier", "kind", "integrity"],
+      "required": [
+        "specifier",
+        "kind",
+        "integrity"
+      ],
       "properties": {
-        "specifier": { "type": "string", "minLength": 1 },
-        "kind": { "enum": ["bare", "url"] },
+        "specifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "bare",
+            "url"
+          ]
+        },
         "integrity": {
           "type": "string",
           "pattern": "^sha256-[A-Za-z0-9+/]+={0,2}$"
@@ -174,23 +286,47 @@
     "component": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["tag", "module", "export", "properties", "events"],
+      "required": [
+        "tag",
+        "module",
+        "export",
+        "properties",
+        "events"
+      ],
       "properties": {
         "tag": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]*-[a-z0-9-]+$"
         },
-        "module": { "$ref": "#/$defs/artifactPath" },
-        "export": { "type": "string", "minLength": 1 },
+        "module": {
+          "$ref": "#/$defs/artifactPath"
+        },
+        "export": {
+          "type": "string",
+          "minLength": 1
+        },
         "properties": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["type"],
+            "required": [
+              "type"
+            ],
             "properties": {
-              "type": { "enum": ["string", "number", "boolean"] },
-              "attribute": { "type": ["string", "boolean"] }
+              "type": {
+                "enum": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "attribute": {
+                "type": [
+                  "string",
+                  "boolean"
+                ]
+              }
             }
           }
         },
@@ -204,5 +340,29 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "profile": {
+            "const": "component"
+          }
+        },
+        "required": [
+          "profile"
+        ]
+      },
+      "then": {
+        "required": [
+          "components"
+        ],
+        "properties": {
+          "components": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ]
 }
