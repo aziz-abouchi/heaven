@@ -17,7 +17,7 @@ Tout artefact distribué porte une version `MAJOR.MINOR.PATCH`, éventuellement 
 - **Préversions** : `alpha.N`, `beta.N`, `rc.N`. Elles sont explicitement instables et ne précèdent pas la release stable correspondante.
 - Les métadonnées `+BUILD` n'affectent pas l'ordre SemVer.
 
-Avant la première stabilité publique, chaque artefact reste en `0.y.z. La compatibilité peut évoluer, mais chaque rupture doit être signalée dans les notes de version et les migrations. Ne jamais prétendre à une compatibilité stable implicite en `0.x`.
+Avant la première stabilité publique, chaque artefact reste en `0.y.z). La compatibilité peut évoluer, mais chaque rupture doit être signalée dans les notes de version et les migrations. Ne jamais prétendre à une compatibilité stable implicite en `0.x`.
 
 Le tag Git et les métadonnées de release utilisent le préfixe `v` par convention (par exemple `v0.3.0`) ; la valeur SemVer reste `0.3.0`. Un tag ne doit être créé qu'après validation du commit exact et des artefacts correspondants.
 
