@@ -68,6 +68,12 @@
 - Z3/cvc5 sont définis comme oracles : `sat` produit un témoin candidat, `unsat` reste une affirmation externe, `unknown` ne conclut rien.
 - Provenance, budgets, supervision des processus et vérification indépendante par ProofCore sont des exigences ; aucun émetteur ni adaptateur n'est revendiqué comme implémenté.
 
+## 2026-12-27 — Politique de versionnement de l'écosystème
+
+- Distinction entre jalons produit (`0.1`–`1.0`), incréments techniques (MIR M*, River R*, Hab H*, preuve P*, interop I*) et versions SemVer réellement publiées.
+- Versions indépendantes pour Heaven, River, Hab, bibliothèques, ABI, formats et protocoles ; matrice de compatibilité requise pour les bundles.
+- Les numéros de roadmap ne sont ni des tags Git ni des déclarations de stabilité. Voir `docs/spec/_versioning_policy.md`.
+
 ## 2026-12-26 — Orchestration bornée des moteurs de raisonnement
 
 - Ajout d'un registre d'adaptateurs possédant ses métadonnées et d'un collecteur copiant les preuves et les identifiants de rapport.
