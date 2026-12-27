@@ -1,5 +1,57 @@
 # Annexe B — Erreurs courantes
 
+## Diagnostics de compilation structurés
+
+Les diagnostics de compilation récents possèdent un code stable, une
+plage source et, lorsqu'une action sûre est connue, une aide explicite.
+Le code ne dépend pas de la langue du message : les outils peuvent donc
+le reconnaître sans analyser le texte.
+
+### `E0001` — Syntaxe non reconnue
+
+Le parseur n'a pas reconnu une partie du fichier. Le diagnostic pointe
+la plage du nœud rejeté et conseille de vérifier le premier jeton,
+puis les séparateurs et délimiteurs voisins.
+
+**Correctif** : corriger d'abord la première erreur signalée ; les erreurs
+suivantes peuvent être des conséquences de la récupération du parseur.
+
+### `E1002` — Nombre d'arguments incorrect
+
+La fonction appelée a une arité connue et le nombre d'arguments fourni
+ne correspond pas à sa définition.
+
+Exemple de message :
+
+```text
+src/main.hvn:18:12: error [E1002]: L'appel de 'add' fournit 1 argument(s), alors que sa définition en exige 2.
+  help: Ajoutez les arguments manquants dans cet appel.
+```
+
+**Correctif** : ajoutez les arguments manquants, ou retirez les arguments
+en trop. L'aide n'invente pas les valeurs à fournir : elle indique
+seulement la correction structurelle certaine.
+
+### `E0002` — Diagnostics incomplets
+
+Heaven n'a pas pu enregistrer tous les diagnostics, faute de mémoire.
+Les messages déjà collectés peuvent être incomplets.
+
+**Correctif** : réduire la pression mémoire ou relancer dans un environnement
+disposant de davantage de mémoire. Ne considérez pas un résultat partiel
+comme une compilation valide.
+
+Le transport LSP expose le code dans `Diagnostic.code` et l'aide dans
+`Diagnostic.data.help`. Les chaînes sont échappées comme du JSON ;
+un guillemet ou un retour à la ligne dans un message ne doit jamais
+corrompre la réponse du serveur.
+
+Le catalogue complet et les règles de conception sont dans
+`docs/spec/_diagnostics_contract.md`. Les diagnostics QTT, MIR,
+capacités, concurrence et runtime doivent encore être raccordés au
+même modèle : ne supposez pas que tous les messages actuels ont déjà
+un code spécialisé ou une correction automatique.
+
 Cette annexe recense les erreurs que renvoie Heaven, ce qu'elles
 signifient, et comment les corriger.
 
