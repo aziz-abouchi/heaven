@@ -8,7 +8,7 @@
 -- STSend   : emission d'un label vers l'autre partie
 -- STRecv   : reception d'un label
 -- STSeq    : sequence
--- STPar    : choix interne (emission) / externe (reception)
+-- STSelect : choix interne (emission) ; STOffer : choix externe (reception)
 -- V0 : pas de recursion, pas de multipartite (>2). Binaire seulement.
 data ST = STEnd
         | STSend Str ST
@@ -82,7 +82,9 @@ labels STEnd = nil
 labels (STSend l rest) = (cons l (labels rest))
 labels (STRecv l rest) = (cons l (labels rest))
 labels (STSeq a b) = (append (labels a) (labels b))
-labels (STChoice a b) = (labels a)
+labels (STSelect a b) = (append (labels a) (labels b))
+labels (STOffer a b) = (append (labels a) (labels b))
+labels (STChoice a b) = (append (labels a) (labels b))
 
 project_side side STEnd = nil
 project_side side (STSend l rest) =
@@ -90,7 +92,9 @@ project_side side (STSend l rest) =
 project_side side (STRecv l rest) =
   if side == "recv" then cons l (project_side side rest) else project_side side rest
 project_side side (STSeq a b) = append (project_side side a) (project_side side b)
-project_side side (STChoice a b) = project_side side a
+project_side side (STSelect a b) = append (project_side side a) (project_side side b)
+project_side side (STOffer a b) = append (project_side side a) (project_side side b)
+project_side side (STChoice a b) = append (project_side side a) (project_side side b)
 
 -- ═══ V2a : MPST multipartite (2026-11-04) ═══
 -- STMulti : steps orientés (from, to, label). Projection vers ST binaire.
