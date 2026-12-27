@@ -259,5 +259,7 @@
       "adapter": "no-op-in-repl",
       "effect": "metrics.write"
     }
-  ]
+  ],
+  "artifactPath": "zig-out/bin/heaven-freestanding.wasm",
+  "nonFunctionImports": []
 }
