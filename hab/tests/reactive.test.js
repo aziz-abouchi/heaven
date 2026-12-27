@@ -99,3 +99,52 @@ test("derived equality suppresses downstream effects", () => {
   source.set(3); source.set(4); stop();
   assert.deepEqual(seen, [1, 0]);
 });
+
+test("derived computations are owned by their creation scope", () => {
+  let source, derived;
+  const owner = R.scope(() => {
+    source = R.cell(2);
+    derived = R.derive(() => source.get() * 3);
+    assert.equal(derived.get(), 6);
+  });
+  owner.dispose();
+  assert.throws(() => derived.get(), /disposed computation/);
+  assert.throws(() => source.get(), /disposed cell/);
+});
+
+test("failed computations release partially tracked dependencies", () => {
+  const source = R.cell(0);
+  let calls = 0;
+  assert.throws(() => R.effect(() => {
+    calls += 1;
+    source.get();
+    throw new Error("effect failed");
+  }), /effect failed/);
+  source.set(1);
+  assert.equal(calls, 1);
+});
+
+test("disposing a propagator input disposes the propagator", () => {
+  const input = R.cell(1), output = R.cell(0);
+  let calls = 0;
+  R.propagator([input], value => {
+    calls += 1;
+    output.set(value + 1);
+  });
+  assert.equal(output.get(), 2);
+  input.dispose();
+  assert.equal(calls, 1);
+  assert.equal(output.get(), 2);
+  assert.throws(() => input.get(), /disposed cell/);
+});
+
+test("a propagator that fails during initialization is detached", () => {
+  const input = R.cell(1);
+  let calls = 0;
+  assert.throws(() => R.propagator([input], () => {
+    calls += 1;
+    throw new Error("propagator failed");
+  }), /propagator failed/);
+  input.set(2);
+  assert.equal(calls, 1);
+});
