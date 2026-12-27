@@ -424,3 +424,58 @@ test "CPU accounting overflow and invalid index are transactional" {
     try std.testing.expectEqual(std.math.maxInt(u64), scheduler.taskAt(0).?.cpu_consumed_ns);
     try std.testing.expectError(Scheduler.CpuAccountingError.InvalidTaskIndex, scheduler.chargeCpu(1, 1));
 }
+
+
+test "scheduler preemption requires a captured continuation and requeues it once" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 41 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9001);
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?usize, null), scheduler.next());
+    try scheduler.requeueRestoredContinuation(0, token);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+    try std.testing.expectError(Scheduler.RequeueContinuationError.TaskNotPreempted,
+        scheduler.requeueRestoredContinuation(0, token));
+}
+
+test "scheduler rejects stale or cross-task continuation tokens" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 51 });
+    try scheduler.add(.{ .id = 52 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 7001);
+    try std.testing.expectError(Scheduler.RequeueContinuationError.StaleContinuation,
+        scheduler.requeueRestoredContinuation(1, token));
+    var forged = token;
+    forged.generation += 1;
+    try std.testing.expectError(Scheduler.RequeueContinuationError.StaleContinuation,
+        scheduler.requeueRestoredContinuation(0, forged));
+    try scheduler.requeueRestoredContinuation(0, token);
+}
+
+test "scheduler rejects preemption without running state or valid continuation id" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 61 });
+    try std.testing.expectError(Scheduler.CaptureContinuationError.TaskNotRunning,
+        scheduler.registerCapturedContinuation(0, 1));
+    try scheduler.start(0);
+    try std.testing.expectError(Scheduler.CaptureContinuationError.InvalidContinuationId,
+        scheduler.registerCapturedContinuation(0, 0));
+    try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
+}
+
+test "scheduler continuation generation overflow leaves task runnable" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 71, .continuation_generation = std.math.maxInt(u64) });
+    try scheduler.start(0);
+    try std.testing.expectError(Scheduler.CaptureContinuationError.GenerationOverflow,
+        scheduler.registerCapturedContinuation(0, 7001));
+    try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+}
