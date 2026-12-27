@@ -3,6 +3,7 @@
 - Ajout de `STSelect` et `STOffer` ; `dual` échange les deux constructeurs et dualise récursivement leurs branches.
 - Conservation de `STChoice` pour compatibilité, avec statut legacy non polarisé.
 - Ajout de tests sur les branches accept/reject, les deux directions de dualisation et l'involution.
+- Vérification bidirectionnelle de la loi de dualité entre les projections locales d'une interaction binaire.
 - Le checker reste un validateur de traces ; aucune garantie de progression ou de cohérence globale multipartite n'est revendiquée.
 
 ## 2026-12-27 — Allocation des positions source sans perte silencieuse
