@@ -1,3 +1,9 @@
+## 2026-12-27 — Conversion sûre des timeouts réseau
+
+- `@net_set_timeout` valide le handle de capability, le descripteur et le nombre de secondes.
+- Le passage secondes→nanosecondes rejette les valeurs négatives et les dépassements de `u64` ; le chemin échoue fermé sur les cibles freestanding.
+- Ajout de tests unitaires pour zéro, une seconde, les valeurs négatives et le dépassement.
+
 ## 2026-12-26 — Orchestration bornée des moteurs de raisonnement
 
 - Ajout d'un registre d'adaptateurs possédant ses métadonnées et d'un collecteur copiant les preuves et les identifiants de rapport.
