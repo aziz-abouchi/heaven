@@ -477,6 +477,7 @@
         },
 
         js_ollama_query: (promptPtr, promptLen, outPtr, outMax) => {
+          if (globalThis.heavenHostCapabilities?.localLlmQuery !== true) return 0;
           const prompt = readWasmString(promptPtr, promptLen);
           // Appel synchrone via XMLHttpRequest (bloquant, mais acceptable pour le WASM)
           const xhr = new XMLHttpRequest();
