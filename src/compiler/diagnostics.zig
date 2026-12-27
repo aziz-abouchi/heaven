@@ -95,7 +95,7 @@ pub const DiagnosticList = struct {
 
     pub fn print(self: *const DiagnosticList, file_path: []const u8) void {
         if (self.allocation_failed) {
-            platform.debug.print("{s}: error E0002: unable to record every diagnostic because memory allocation failed\\n", .{file_path});
+            platform.debug.print("{s}: error E0002: unable to record every diagnostic because memory allocation failed\n", .{file_path});
         }
         for (self.items.items) |d| {
             const sev: []const u8 = switch (d.severity) {
@@ -104,7 +104,7 @@ pub const DiagnosticList = struct {
                 .info => "info",
                 .hint => "hint",
             };
-            platform.debug.print("{s}:{d}:{d}: {s}: {s}\n", .{
+            platform.debug.print("{s}:{d}:{d}: {s} [{s}]: {s}\n", .{
                 file_path,
                 d.start.line + 1,
                 d.start.col + 1,
@@ -113,7 +113,7 @@ pub const DiagnosticList = struct {
                 d.message,
             });
             if (d.help) |help| {
-                platform.debug.print("  help: {s}\\n", .{help});
+                platform.debug.print("  help: {s}\n", .{help});
             }
         }
     }
