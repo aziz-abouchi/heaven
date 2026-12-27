@@ -96,6 +96,10 @@ fn deliveryRank(delivery: Delivery) u8 {
     };
 }
 
+fn fidelityRank(fidelity: Fidelity) u8 {
+    return @intFromEnum(fidelity);
+}
+
 /// Checks stable provider identity before planning.
 pub fn validateRegistry(providers: []const ProviderDescriptor) RegistryError!void {
     for (providers, 0..) |provider, index| {
@@ -109,9 +113,9 @@ pub fn validateRegistry(providers: []const ProviderDescriptor) RegistryError!voi
 /// Deterministic single-provider selection.
 ///
 /// Native target implementations always outrank adaptations and emulations.
-/// Among equal delivery classes, lower declared cost wins, then provider ID
-/// provides a stable tie-break. Fidelity and primitive requirements are hard
-/// constraints, never ranking hints. Multi-provider composition is a later
+/// Among equal delivery classes, higher fidelity wins before lower declared
+/// cost; provider ID provides the final stable tie-break. Fidelity and primitive
+/// requirements are hard constraints, never ranking hints. Multi-provider composition is a later
 /// planner phase and is deliberately not implied by this function.
 pub fn select(
     providers: []const ProviderDescriptor,
@@ -131,9 +135,14 @@ pub fn select(
             const candidate_rank = deliveryRank(candidate.delivery);
             const current_rank = deliveryRank(current.delivery);
             if (candidate_rank > current_rank) continue;
-            if (candidate_rank == current_rank and candidate.cost > current.cost) continue;
-            if (candidate_rank == current_rank and candidate.cost == current.cost and
-                !lessBytes(candidate.id, current.id)) continue;
+            if (candidate_rank == current_rank and
+                fidelityRank(candidate.fidelity) > fidelityRank(current.fidelity)) continue;
+            if (candidate_rank == current_rank and
+                fidelityRank(candidate.fidelity) == fidelityRank(current.fidelity) and
+                candidate.cost > current.cost) continue;
+            if (candidate_rank == current_rank and
+                fidelityRank(candidate.fidelity) == fidelityRank(current.fidelity) and
+                candidate.cost == current.cost and !lessBytes(candidate.id, current.id)) continue;
         }
         best = candidate;
     }
@@ -238,6 +247,35 @@ test "planner requires every declared target primitive" {
         .capability = .supervision,
         .available_primitives = 0b111,
     }) != null);
+}
+
+test "higher fidelity wins before declared cost within one delivery class" {
+    const providers = [_]ProviderDescriptor{
+        .{
+            .id = "cheap.partial",
+            .source_backend = .heaven_native,
+            .target_backend = .javascript,
+            .capability = .async_streams,
+            .delivery = .adapted,
+            .fidelity = .partial,
+            .cost = 1,
+        },
+        .{
+            .id = "costly.exact",
+            .source_backend = .heaven_native,
+            .target_backend = .javascript,
+            .capability = .async_streams,
+            .delivery = .adapted,
+            .fidelity = .exact,
+            .cost = 100,
+        },
+    };
+    const selected = select(&providers, .{
+        .target_backend = .javascript,
+        .capability = .async_streams,
+        .max_fidelity = .partial,
+    }) orelse return error.MissingProvider;
+    try std.testing.expectEqualStrings("costly.exact", selected.provider.id);
 }
 
 test "equal candidates resolve by stable provider ID" {
