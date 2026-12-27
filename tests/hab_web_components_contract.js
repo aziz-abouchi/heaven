@@ -55,7 +55,7 @@ class ImplicitStringElement extends api.HabElement {
 api.define("hab-implicit-string", ImplicitStringElement);
 assert.throws(
   () => api.create("hab-implicit-string", { label: 42 }),
-  /string property has wrong type/
+  /\[hab\] string property has wrong type: label/
 );
 assert.equal(api.create("hab-implicit-string", { label: "ok" }).label, "ok");
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
