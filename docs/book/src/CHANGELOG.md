@@ -1,3 +1,9 @@
+
+
+## 2026-12-27 — Précision du contrat d'allocateur Actor.sendOwned
+
+- Le buffer transféré doit être libérable par l'allocateur de la mailbox ; après succès, mailbox et destinataire utilisent cet allocateur.
+- En cas d'échec, l'appelant conserve le buffer et son allocateur d'origine. Si la compatibilité n'est pas garantie, utiliser l'API copiée `Actor.send`.
 ## 2026-12-27 — Envoi Actor sans copie
 
 - Exposition de `Actor.sendOwned` en complément de `Actor.send` : transfert de propriété du buffer vers la mailbox sans copie du payload.
