@@ -21,11 +21,14 @@ fixture_path = repo_root / "src/core/test_data/age_check_python.json"
 if not fixture_path.is_file():
     raise SystemExit(f"MCP lifecycle fixture not found from binary root: {fixture_path}")
 mlcpd = fixture_path.read_text()
+# The server inherits this controlled cwd; use a repo-relative path for the
+# platform filesystem API rather than relying on absolute-path behavior.
+fixture_arg = fixture_path.relative_to(repo_root).as_posix()
 tools = {
     "echo": ({"text": "hello"}, ["text"]),
     "time_now": ({}, []),
     "time_ms": ({}, []),
-    "fs_read": ({"path": str(fixture_path)}, ["path"]),
+    "fs_read": ({"path": fixture_arg}, ["path"]),
     "count_chars": ({"text": "hello"}, ["text"]),
     "heaven_eval": ({"expression": "1 + 2"}, ["expression"]),
     "heaven_derive": ({"expression": "x^2", "variable": "x"}, ["expression"]),
