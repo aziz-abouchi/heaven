@@ -37,19 +37,27 @@
     try {
       let rounds = 0;
       while (effectQueue.size || derivedQueue.size || propagatorQueue.size) {
-        if (++rounds > MAX_PROPAGATION_ROUNDS) throw new Error("[hab] reactive propagation exceeded its round budget");
-        const ps = Array.from(propagatorQueue).sort((a, b) => a.sequence - b.sequence);
-        for (const p of ps) {
-          propagatorQueue.delete(p);
-          if (!p.disposed) p.run();
+        // Drain directional propagation to quiescence before evaluating
+        // derived observers or externally visible effects.
+        while (propagatorQueue.size) {
+          if (++rounds > MAX_PROPAGATION_ROUNDS) throw new Error("[hab] reactive propagation exceeded its round budget");
+          const ps = Array.from(propagatorQueue).sort((a, b) => a.sequence - b.sequence);
+          for (const p of ps) {
+            propagatorQueue.delete(p);
+            if (!p.disposed) p.run();
+          }
         }
-        // Delete nodes individually: if a callback fails, unprocessed work
-        // remains queued for the next source change instead of being lost.
-        const derived = Array.from(derivedQueue);
-        for (const d of derived) {
-          derivedQueue.delete(d);
-          if (!d.disposed && d.stale) d.run();
+        // Derived dependencies also settle before effects observe the epoch.
+        while (derivedQueue.size) {
+          if (++rounds > MAX_PROPAGATION_ROUNDS) throw new Error("[hab] reactive propagation exceeded its round budget");
+          const derived = Array.from(derivedQueue);
+          for (const d of derived) {
+            derivedQueue.delete(d);
+            if (!d.disposed && d.stale) d.run();
+          }
         }
+        // Delete nodes individually: if an effect fails, unprocessed effects
+        // remain queued for the next source change instead of being lost.
         const effects = Array.from(effectQueue);
         for (const e of effects) {
           effectQueue.delete(e);
