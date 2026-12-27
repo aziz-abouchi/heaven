@@ -116,7 +116,8 @@
         this.disposed = true;
         for (const subscriber of this.subscribers) invalidate(subscriber);
         this.subscribers.clear();
-        for (const p of this.propagators) propagatorQueue.add(p);
+        // A propagator cannot remain runnable after one of its input cells dies.
+        for (const p of Array.from(this.propagators)) p.dispose();
         this.propagators.clear();
         flush();
       }
@@ -134,8 +135,12 @@
         cleanup(this);
         const previous = active; active = this;
         let next;
-        try { next = this.fn(); } finally { active = previous; }
-        const changed = !this.initialized || !this.equals(this.value, next);
+        try { next = this.fn(); }
+        catch (error) { cleanup(this); this.stale = true; throw error; }
+        finally { active = previous; }
+        let changed;
+        try { changed = !this.initialized || !this.equals(this.value, next); }
+        catch (error) { cleanup(this); this.stale = true; throw error; }
         this.value = next; this.initialized = true; this.stale = false;
         if (changed) for (const subscriber of this.subscribers) invalidate(subscriber);
         return this.value;
@@ -155,12 +160,16 @@
   }
   function derive(fn, options) {
     const opts = options || {};
-    return computation("derived", fn, opts.equals);
+    const node = computation("derived", fn, opts.equals);
+    own(() => node.dispose());
+    return node;
   }
   function effect(fn) {
     const node = computation("effect", fn);
-    node.run();
-    return own(() => node.dispose());
+    const dispose = own(() => node.dispose());
+    try { node.run(); }
+    catch (error) { node.dispose(); throw error; }
+    return dispose;
   }
   function propagator(inputs, run) {
     if (!Array.isArray(inputs) || inputs.length === 0 || typeof run !== "function")
@@ -179,7 +188,8 @@
     };
     for (const input of inputs) input.propagators.add(p);
     own(() => p.dispose());
-    p.run();
+    try { p.run(); }
+    catch (error) { p.dispose(); throw error; }
     return p;
   }
   function event() {
