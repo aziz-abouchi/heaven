@@ -4,13 +4,13 @@
 
 ## Runtime currently present
 
-hab/runtime/reactive.js prototypes equality-guarded versioned cells, dynamic dependency tracking, lazy derived values, effects, disposal, nested write transactions, atomic publication, deterministic registration-order scheduling that drains directional propagators to quiescence before derived observers and effects, initial propagator evaluation, events, subscription cleanup and scopes owning cells/derived/effects/propagators. Derived nodes are scope-owned, failed initial effects release partial dependency edges; recoverable derived/effect failures retain the dependencies needed for a later retry, and disposal cascades through dependent computations and directional propagators. The propagation budget also bounds synchronous effect feedback loops.
+hab/runtime/reactive.js prototypes equality-guarded versioned cells, dynamic dependency tracking, lazy derived values, effects, disposal, nested write transactions, atomic publication, deterministic registration-order scheduling that drains directional propagators to quiescence before derived observers and effects, initial propagator evaluation, events, subscription cleanup and scopes owning cells/derived/effects/propagators. Derived nodes are scope-owned, failed initial effects release partial dependency edges; recoverable derived/effect failures retain the dependencies needed for a later retry, and disposal cascades through dependent computations and directional propagators. The propagation budget also bounds synchronous effect feedback loops and cyclic directional propagator feedback. The separate Heaven library lib/heaven_knowledge.hvn contains a finite partial-information domain example; it is not integrated into this JavaScript runtime.
 
-Run: node --test hab/tests/reactive.test.js. CI invokes this command; a pass on the exact HEAD is required before claiming validation.
+Run: node --test hab/tests/reactive.test.js. CI invokes this command; tests cover feedback and cycle budgets. A pass on the exact HEAD is required before claiming validation.
 
 ## Deliberate limitations
 
-No multidirectional constraint solver, KnowledgeCell domains, provenance/retraction, async backpressure, distributed cells, QTT enforcement, compiler static extraction or direct DOM bindings. A bounded callback loop does not establish general glitch freedom.
+No runtime-integrated KnowledgeCell domains, multidirectional constraint solver, provenance/retraction, async backpressure, distributed cells, QTT enforcement or compiler static extraction. A bounded callback loop does not establish general glitch freedom.
 
 ## Component integration
 
