@@ -272,11 +272,46 @@ fn walkRefsV2(
         .bind, .lambda, .letrec => {
             // payload = définition ; ne pas le visiter comme référence
             for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, file_path);
+            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
         else => {
-            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, file_path);
-            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, file_path);
+            for (store.spanSliceConst(node.span_a)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
+            for (store.spanSliceConst(node.span_b)) |c| walkRefsV2(store, c, defined, errors, positions, diagnostics);
         },
     }
+}
+
+
+test "unbound references become located actionable compiler diagnostics" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const missing = try store.sym("missing_value");
+    const root = try store.bind("main", missing);
+
+    var positions = std.AutoHashMapUnmanaged(expr.Id, Position){};
+    defer positions.deinit(allocator);
+    try positions.put(allocator, missing, .{ .line = 4, .col = 8 });
+
+    var diagnostics = DiagnosticList.init(allocator);
+    defer diagnostics.deinit();
+
+    const count = checkUnboundV2(
+        allocator,
+        &store,
+        &.{root},
+        &.{},
+        &positions,
+        &diagnostics,
+    );
+
+    try std.testing.expectEqual(@as(usize, 1), count);
+    try std.testing.expectEqual(@as(usize, 1), diagnostics.items.items.len);
+    const diagnostic = diagnostics.items.items[0];
+    try std.testing.expectEqualStrings("E1001", diagnostic.code);
+    try std.testing.expectEqual(@as(u32, 4), diagnostic.start.line);
+    try std.testing.expectEqual(@as(u32, 8), diagnostic.start.col);
+    try std.testing.expectEqual(@as(u32, 20), diagnostic.end.col);
+    try std.testing.expect(diagnostic.help != null);
 }
