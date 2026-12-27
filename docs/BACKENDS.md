@@ -194,7 +194,7 @@ formes de motifs et de gardes.
 
 ## 10. Compilation multi-cible et réutilisation native
 
-Le Core/MIR générique actuel reste un point de départ commun, pas un IR universel déjà typé. Les représentations et ABI spécifiques sont introduites dans des couches MIR ciblées sans contaminer le Core. MIR-JVM et MIR-BEAM sont des objectifs architecturaux, pas des composants présents. Les capacités de la JVM (JIT, bibliothèques, concurrence, heap) et de BEAM (processus, scheduler, OTP, distribution) ne sont réutilisées qu'après vérification de leur contrat : par exemple, thread JVM ≠ acteur River, et réception sélective BEAM ≠ dequeue FIFO.
+Le Core/MIR générique actuel reste un point de départ commun, pas un IR universel déjà typé. Les représentations et ABI spécifiques sont introduites dans des couches MIR ciblées sans contaminer le Core. `JVMIR` et `BEAMIR` sont des IR de lowering dédiés prévus par l'architecture, pas des composants présents. Les capacités de la JVM (JIT, bibliothèques, concurrence, heap) et de BEAM (processus, scheduler, OTP, distribution) ne sont réutilisées qu'après vérification de leur contrat : par exemple, thread JVM ≠ acteur River, et réception sélective BEAM ≠ dequeue FIFO.
 
 Pour le statut des profils, des tests de compatibilité et des coûts, voir le contrat Target-Native First. Toute mesure doit comparer des sémantiques équivalentes et une baseline native de la cible.
 
@@ -205,3 +205,8 @@ Every backend and transpilation format must define both forward compilation and 
 The reverse path may be exact only when the target representation retains enough information. Otherwise it must classify the result as Normalized, Partial or Lossy, preserve unsupported constructs as explicit foreign/opaque nodes, and report missing information rather than inventing Heaven semantics. Source/target round trips, semantic differential tests, provenance, metadata versioning and loss diagnostics are mandatory. The normative contract and fidelity classes are specified in docs/spec/_target_native_compilation.md, section 11.
 
 This requirement does not promise byte-for-byte recovery of arbitrary machine code or stripped bytecode. It requires an honest, testable reverse transformation for every supported subset and a precise account of what cannot be recovered.
+
+
+## 12. Référentiel actuel des backends
+
+La séparation normative entre MIR typée commune, IR de lowering, backend et profil d'hôte est définie dans [`docs/spec/_target_ir_host_profiles.md`](spec/_target_ir_host_profiles.md). Le backend JavaScript est indépendant du navigateur : `js-standalone` et `js-browser` sont deux profils distincts, auxquels s'ajoutent Node, Deno et Bun. Le backend WASM distingue freestanding, WASI Preview 1 et WASI Component Model. Les familles JVM et BEAM disposent chacune de leur propre IR de lowering (`JVMIR`, `BEAMIR`), sans revendiquer d'émetteur opérationnel. Les états d'implémentation doivent être vérifiés sur les sources et CI, jamais déduits de ce contrat.
