@@ -153,6 +153,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Applications natives et Hab
 
 - [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
+- [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; tranche initiale, pas un moteur FRP général.
+- [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique de Cell et KnowledgeCell, propagation monotone, conflits et limites des propagateurs directionnels.
+- [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — contrat de lowering des bindings réactifs depuis les composants Hab vers le runtime navigateur.
+- [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — trajectoire de scheduling réactif River ; exécution synchrone bornée actuelle, préemption et backpressure non revendiquées.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
 
 ## Plans et chantiers
