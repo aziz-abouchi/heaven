@@ -299,3 +299,17 @@ Continuations délimitées utilisables depuis Heaven. One-shot.
   clonage env + store (complexe).
 - Pas de `@prompt` avec valeur de retour typée (le résultat reste
   un Id Store).
+
+
+## Audit de propriété du prototype — 2026-12-27
+
+Le prototype `src/core/continuation.zig` capture actuellement un segment de frames par copie (`captureCont`), incrémente les références des environnements, et laisse la pile source intacte. `throwCont` restaure depuis `*const Continuation` sans consommer la continuation. Les tests de continuations imbriquées réutilisent explicitement une même capture après une première restauration. Le comportement actuel est donc **répétable / multi-shot au niveau du modèle symbolique**, et non one-shot.
+
+Cette propriété n'est pas une garantie de multi-shot sémantiquement sûre : les frames ne sont pas encore branchées à l'évaluateur réel, les arguments déjà évalués peuvent être rejoués, et les effets/allocations ne sont pas journalisés. Elle ne doit pas être utilisée comme mécanisme de duplication de ressources Heaven.
+
+**Barrière QTT :** tant que la capture copie les frames et conserve la pile source, elle ne transfère pas l'ownership linéaire. Le prototype ne peut donc pas porter de ressources de multiplicité `1`, ni justifier une préemption reprenable. Avant l'intégration à l'évaluateur, il faudra choisir explicitement entre :
+
+1. transformer la primitive en capture one-shot qui consomme le segment source et invalide la continuation après reprise ;
+2. exposer une opération distincte de clonage multi-shot, typée et limitée aux environnements/valeurs duplicables (`ω`), avec les contraintes d'effets correspondantes.
+
+Les tests actuels de restauration répétée doivent rester des tests du prototype symbolique, pas devenir les tests de conformité du scheduler QTT. La transition devra ajouter des tests négatifs sur la double reprise, l'abandon/libération et le transfert exact des références.
