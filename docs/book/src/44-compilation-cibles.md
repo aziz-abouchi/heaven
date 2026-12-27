@@ -54,6 +54,14 @@ Les transformations ne sont pas supposées inverses. Chaque paire déclare sa fi
 
 La provenance, les versions de métadonnées, les constructions étrangères, les informations effacées et les lois de round-trip font partie du contrat. Un binaire arbitraire dépouillé de ses symboles n'est pas promis réversible.
 
+## Dualité et transformations à deux sens
+
+La compilation bidirectionnelle ne suffit pas à définir la dualité. Deux rôles sont duaux lorsqu'une règle sémantique précise échange leurs responsabilités — par exemple émission/réception dans un protocole session-typé. Ce n'est ni une négation ni une inversion automatique.
+
+Heaven doit rendre explicites les contrats des deux directions : types, effets, ownership, erreurs, capacités, provenance, métadonnées et pertes. Les lois de round-trip s'appliquent aux transformations ; les lois de dualité s'appliquent aux rôles et traces protocolaires. Il ne faut pas les confondre.
+
+Référence : `docs/spec/_bidirectional_duality.md`.
+
 ## Validation avant vertical slices
 
 Chaque capacité doit avoir :
