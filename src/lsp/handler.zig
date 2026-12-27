@@ -8,6 +8,12 @@ const DiagnosticList = @import("../compiler/diagnostics.zig").DiagnosticList;
 const Bridge = @import("../compiler/ast_bridge.zig").Bridge;
 const Typer = @import("../compiler/typer.zig").Typer;
 
+fn writeJsonString(allocator: std.mem.Allocator, writer: anytype, value: []const u8) !void {
+    const encoded = try std.json.Stringify.valueAlloc(allocator, value, .{});
+    defer allocator.free(encoded);
+    try writer.writeAll(encoded);
+}
+
 pub fn handleInitialize(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
     const caps = "{" ++ "\"capabilities\":{" ++ "\"textDocumentSync\":1," ++ "\"hoverProvider\":true," ++ "\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]}," ++ "\"documentSymbolProvider\":true" ++ "}," ++ "\"serverInfo\":{\"name\":\"heaven-lsp\",\"version\":\"0.1.0\"}" ++ "}";
     return protocol.formatResponse(allocator, id, caps);
@@ -224,9 +230,18 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
         try std.fmt.format(w, "{d}", .{d.end.col});
         try w.writeAll("}},\"severity\":");
         try std.fmt.format(w, "{d}", .{sev});
-        try w.writeAll(",\"source\":\"heaven\",\"message\":\"");
-        try w.writeAll(d.message);
-        try w.writeAll("\"}");
+        try w.writeAll(",\"source\":");
+        try writeJsonString(allocator, w, d.source);
+        try w.writeAll(",\"code\":");
+        try writeJsonString(allocator, w, d.code);
+        try w.writeAll(",\"message\":");
+        try writeJsonString(allocator, w, d.message);
+        if (d.help) |help| {
+            try w.writeAll(",\"data\":{\"help\":");
+            try writeJsonString(allocator, w, help);
+            try w.writeAll("}");
+        }
+        try w.writeAll("}");
     }
     try w.writeAll("]");
 
