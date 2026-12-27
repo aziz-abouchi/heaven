@@ -55,3 +55,6 @@ Le checker valide qu'une trace correspond à l'une des branches ; il ne prouve p
 
 
 La projection d'une interaction binaire fournit un test de dualité concret : pour `A -> B : Ping; B -> A : Pong`, les endpoints locaux projetés doivent être duels dans les deux sens. Les tests multipartites vérifient cette propriété sans prétendre que des projections globales de rôles différents sont toujours des duaux binaires.
+
+
+Les utilitaires d'inspection doivent eux aussi couvrir les deux branches de `STSelect` et `STOffer`. L'agrégation des labels possibles ne signifie pas que les deux branches sont exécutées successivement. Le choix multipartite global reste non polarisé tant que le rôle décideur et le merge des projections ne sont pas représentés explicitement.
