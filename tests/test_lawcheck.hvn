@@ -1,0 +1,30 @@
+-- tests/test_lawcheck.hvn
+import "core/std/quickcheck.hvn" as Q
+import "core/std/lawcheck.hvn" as L
+
+-- Les deux directions sont exposées, pas agrégées en un Bool opaque.
+roundtrip_left_ok (pair left _) = left
+roundtrip_right_ok (pair _ right) = right
+
+test "lawcheck_unary_identity":
+  (L.check_unary (lambda x -> (= (+ x 0) x))
+    (lambda seed -> (Q.gen_int seed)) 100) == true
+
+test "lawcheck_binary_commutativity":
+  (L.check_commutative (lambda a b -> (+ a b))
+    (lambda seed -> (Q.gen_range 0 100 seed)) 100) == true
+
+test "lawcheck_associativity":
+  (L.check_associative (lambda a b -> (+ a b))
+    (lambda seed -> (Q.gen_range 0 100 seed)) 100) == true
+
+test "lawcheck_roundtrip_both_directions":
+  (let result = (L.check_roundtrip
+    (lambda x -> x) (lambda x -> x)
+    (lambda seed -> (Q.gen_int seed))
+    (lambda seed -> (Q.gen_int seed)) 100) in
+    (and (roundtrip_left_ok result) (roundtrip_right_ok result))) == true
+
+test "lawcheck_involution_boolean_not":
+  (L.check_involution (lambda x -> (not x))
+    (lambda seed -> (Q.gen_bool seed)) 100) == true
