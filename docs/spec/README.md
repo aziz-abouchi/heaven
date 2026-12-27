@@ -8,7 +8,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des six axes parallèles A-F et critères de fusion.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
@@ -69,8 +69,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Fondements du noyau et HoTT
 
-- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.
-- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
+- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.\n- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
@@ -79,13 +78,13 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
+- [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
 - [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
 
-- [`_backend_interoperability.md`](./_backend_interoperability.md)
-- [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
 ## WebAssembly et interopérabilité WASI
