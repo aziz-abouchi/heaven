@@ -2376,6 +2376,16 @@ pub fn build(b: *std.Build) void {
     quantity_step.dependOn(&run_test_quantity.step);
     const uncertainty_step = b.step("test-uncertainty", "Run bounded uncertainty tests");
     uncertainty_step.dependOn(&run_test_uncertainty.step);
+    const test_mir_fold_certificate = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/mir/constant_fold_certificate.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const run_test_mir_fold_certificate = b.addRunArtifact(test_mir_fold_certificate);
+    test_step.dependOn(&run_test_mir_fold_certificate.step);
+    const test_mir_fold_certificate_step = b.step("test-mir-fold-certificate", "Run independent MIR constant-fold certificate tests");
+    test_mir_fold_certificate_step.dependOn(&run_test_mir_fold_certificate.step);
+
     const test_mir_soundness = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/test_mir_soundness.zig"),
         .target = target,
