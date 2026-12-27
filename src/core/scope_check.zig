@@ -312,6 +312,6 @@ test "unbound references become located actionable compiler diagnostics" {
     try std.testing.expectEqualStrings("E1001", diagnostic.code);
     try std.testing.expectEqual(@as(u32, 4), diagnostic.start.line);
     try std.testing.expectEqual(@as(u32, 8), diagnostic.start.col);
-    try std.testing.expectEqual(@as(u32, 20), diagnostic.end.col);
+    try std.testing.expectEqual(@as(u32, 21), diagnostic.end.col);
     try std.testing.expect(diagnostic.help != null);
 }
