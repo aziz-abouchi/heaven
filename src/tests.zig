@@ -8,4 +8,5 @@ test {
     _ = @import("artifact");
     _ = @import("capabilities");
     _ = @import("runtime/agent/intent.zig");
+    _ = @import("runtime/webrtc_signaling.zig");
 }
