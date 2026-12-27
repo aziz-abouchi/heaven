@@ -145,6 +145,11 @@ for name, (_, required) in tools.items():
     success = by_id[cursor]["result"]
     if success.get("isError") is not False:
         raise SystemExit(f"{name}: valid invocation failed: {success!r}")
+    if name == "fs_read":
+        content = success.get("content", [])
+        text = content[0].get("text", "") if content else ""
+        if "source_hash" not in text:
+            raise SystemExit(f"fs_read: expected fixture contents, got {success!r}")
     cursor += 1
     if required:
         missing = by_id[cursor]["result"]
