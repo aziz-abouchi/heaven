@@ -65,6 +65,9 @@ jobs:
       - name: Check Hab Web Components adapter contract
         run: node tests/hab_web_components_contract.js
 
+      - name: Check Hab reactive cells and propagators
+        run: node --test hab/tests/reactive.test.js
+
       - name: Install pinned Wasmtime
         shell: bash
         run: |
@@ -132,6 +135,9 @@ jobs:
 
       - name: Run Hab component tree tests
         run: ./zig-out/bin/heaven test tests/hab/render_basic.hvn
+
+      - name: Check Heaven partial-information propagator domain
+        run: ./zig-out/bin/heaven test tests/test_knowledge_propagator.hvn
 
       - name: Run Heaven regression suite (core/test_suite.hvn)
         run: zig build -Dnetwork=false test-regression
