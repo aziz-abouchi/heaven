@@ -4,6 +4,13 @@
 - Les positions des identifiants sont conservées depuis Tree-sitter jusqu'au collecteur commun de diagnostics et au LSP.
 - La vérification stricte reste opt-in et ses limites de portée sont explicitées ; aucune correction automatique n'est appliquée.
 
+## 2026-12-27 — Compilation Target-Native First
+
+- Ajout du contrat de sélection Reuse/Adapt/Lower/Implement selon la compatibilité sémantique des capacités natives.
+- Documentation des profils JVM/JDK 25 et BEAM/OTP 29 comme recherches prospectives, sans revendiquer de backend implémenté.
+- Formalisation de la compilation bidirectionnelle, des classes de fidélité Exact/Normalized/Partial/Lossy et des tests de round-trip.
+- Chapitre 44, interlude v2, schémas SVG et index des spécifications synchronisés.
+
 ## 2026-12-27 — Diagnostics structurés et actionnables (première tranche)
 
 - Ajout des codes stables, des plages source, des aides optionnelles et du signalement explicite d'une collecte incomplète.
