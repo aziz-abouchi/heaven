@@ -14,7 +14,9 @@ data ST = STEnd
         | STSend Str ST
         | STRecv Str ST
         | STSeq ST ST
-        | STChoice ST ST
+        | STSelect ST ST  -- choix interne : ce role choisit une branche
+        | STOffer ST ST   -- choix externe : l'autre role choisit
+        | STChoice ST ST  -- legacy non polarise ; preferer Select/Offer
 
 -- ─── Trace (ce qui s'est passe) ───
 data Trace = TNil
@@ -25,6 +27,10 @@ dual STEnd = STEnd
 dual (STSend l rest) = (STRecv l (dual rest))
 dual (STRecv l rest) = (STSend l (dual rest))
 dual (STSeq a b) = (STSeq (dual a) (dual b))
+dual (STSelect a b) = (STOffer (dual a) (dual b))
+dual (STOffer a b) = (STSelect (dual a) (dual b))
+-- Compatibilite historique : STChoice n'encode aucun role de choix.
+-- Ne pas l'utiliser pour declarer un protocole MPST polarise.
 dual (STChoice a b) = (STChoice (dual a) (dual b))
 
 -- ─── Check : trace conforme au protocole ? ───
@@ -44,6 +50,11 @@ check_split a b (TCons t rest) =
   (if (check a (TCons t rest)) (check b TNil) (check_split a b rest))
 
 -- ─── Choix : trace conforme a l'une des branches ───
+-- Les deux formes acceptent l'une des traces de branche ; leur polarite
+-- est portee par le constructeur et s'inverse dans dual.
+check (STSelect a b) tr = (if (check a tr) true (check b tr))
+check (STOffer a b) tr = (if (check a tr) true (check b tr))
+-- Ancien choix non polarise (compatibilite uniquement).
 check (STChoice a b) tr = (if (check a tr) true (check b tr))
 
 -- ─── Exemples de protocoles binaires (client / serveur) ───
