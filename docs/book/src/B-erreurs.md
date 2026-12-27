@@ -69,6 +69,9 @@ signifient, et comment les corriger.
 
 ## Erreurs d'evaluation
 
+
+**Fiabilité des positions** : l'enregistrement des bornes source fait partie de la construction du Core. Si cette allocation échoue, le contrôle s'arrête sur l'erreur de ressource au lieu d'émettre un diagnostic situé artificiellement en `0:0`.
+
 ### `error.ArityMismatch`
 
 Le nombre d'arguments ne correspond pas a la definition.
