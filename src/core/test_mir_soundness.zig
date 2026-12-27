@@ -792,16 +792,9 @@ test "precompileUserFns attaches only matching declared signatures" {
     try std.testing.expectEqual(expr.Quantity.one, parameter_binding.quantity.?);
     try std.testing.expectEqual(int_type, parameter_binding.type_expr.?);
     try std.testing.expect(matching.signatureParameter(&store, 1) == null);
-    const parameter_binding = matching.signatureParameter(&store, 0) orelse return error.TestUnexpectedResult;
-    try std.testing.expectEqual(@as(usize, 0), parameter_binding.parameter_index);
-    try std.testing.expectEqual(matching.param_regs[0], parameter_binding.reg);
-    try std.testing.expectEqual(expr.Quantity.one, parameter_binding.quantity.?);
-    try std.testing.expectEqual(int_type, parameter_binding.type_expr.?);
-    try std.testing.expect(matching.signatureParameter(&store, 1) == null);
 
     const parameter_mismatch = mf.fn_defs.get(store.interner.lookup("typed_parameter_mismatch").?) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(mir.SignatureBindingStatus.parameter_mismatch, parameter_mismatch.signature.status);
-    try std.testing.expect(parameter_mismatch.signatureParameter(&store, 0) == null);
     try std.testing.expect(parameter_mismatch.signatureParameter(&store, 0) == null);
 
     const arity_mismatch = mf.fn_defs.get(store.interner.lookup("typed_arity_mismatch").?) orelse return error.TestUnexpectedResult;
