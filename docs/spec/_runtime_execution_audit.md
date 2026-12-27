@@ -369,3 +369,26 @@ Le test compare les traces, le résultat, les ressources vivantes et les compteu
 - `docs/spec/_placement_migration.md` — placement et migration.
 - `docs/spec/_runtime_gaps.md` — journal historique de dettes.
 
+
+
+### 2.10 — WaitKey générationnelle et transfert Actor sans copie (prototype)
+
+Le scheduler expose désormais `WaitKey(task_slot, task_id, source_id, generation)`.
+`beginWait` bloque une tâche et conserve son état précédent ; `wakeWait`
+valide slot, identité, source et génération avant un réveil unique ;
+`abortWait` restaure l'état si l'armement de source échoue ; `cancelWait`
+consomme la même attente et rend l'annulation idempotente. Le slot append-only
+permet une résolution O(1), sans scan des tâches. Une clé est une valeur
+interne validée, pas un secret ni une capability cryptographique.
+
+Les méthodes restent sérialisées par le coordinateur : aucune sécurité
+multi-worker indépendante n'est revendiquée. Le registre d'event sources,
+le poller, le raccordement des continuations R1 et le Stream asynchrone
+n'existent pas encore. Les chemins historiques `wake`/`wakeActor`
+restent compatibles et invalident une attente active.
+
+`Actor.sendOwned` expose le transfert de propriété déjà fourni par
+`Mailbox.sendOwned`. Le test compare le pointeur reçu au pointeur d'origine,
+ce qui vérifie la conservation de la même allocation à travers enqueue/receive.
+Le buffer reste à l'appelant en cas de refus. `Actor.send` conserve sa
+sémantique de copie.
