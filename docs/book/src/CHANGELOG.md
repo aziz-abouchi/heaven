@@ -1,3 +1,9 @@
+## 2026-12-27 — Références non définies structurées
+
+- Le contrôle strict des noms émet désormais le code `E1001` avec plage source et aide de correction.
+- Les positions des identifiants sont conservées depuis Tree-sitter jusqu'au collecteur commun de diagnostics et au LSP.
+- La vérification stricte reste opt-in et ses limites de portée sont explicitées ; aucune correction automatique n'est appliquée.
+
 ## 2026-12-27 — Diagnostics structurés et actionnables (première tranche)
 
 - Ajout des codes stables, des plages source, des aides optionnelles et du signalement explicite d'une collecte incomplète.
