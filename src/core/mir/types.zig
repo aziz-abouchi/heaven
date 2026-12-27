@@ -79,6 +79,7 @@ pub const BasicBlock = struct {
 pub const SignatureBindingStatus = enum {
     absent,
     arity_mismatch,
+    parameter_mismatch,
     attached,
 };
 
