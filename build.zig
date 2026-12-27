@@ -2386,6 +2386,9 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/science/uncertainty.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rational", .module = rational_science_mod },
+        },
     }) });
     const run_test_quantity = b.addRunArtifact(test_quantity);
     const run_test_uncertainty = b.addRunArtifact(test_uncertainty);
