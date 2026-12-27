@@ -34,6 +34,8 @@ pub const Task = struct {
     wait_generation: u64 = 0,
     /// Present only while this task is blocked on the matching event source.
     active_wait: ?WaitKey = null,
+    /// State to restore if event-source registration is rolled back.
+    wait_previous_state: ?TaskState = null,
 
     /// Total CPU allowance for this task, when configured.
     cpu_budget_ns: ?Time = null,
