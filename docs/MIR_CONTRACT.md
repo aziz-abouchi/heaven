@@ -24,7 +24,10 @@
 | Instr | Effet |
 |---|---|
 | `const_int d v` | `d := v` |
-| `add/sub/mul/div d l r` | arithmétique ; div tronque vers 0 |
+| `add/sub/mul d l r` | arithmétique signée modulo 2^64 (`+%`, `-%`, `*%`) |
+| `div/rem d l r` | division tronquée vers 0 / reste signé ; diviseur nul et `minInt / -1` ou `minInt % -1` lèvent `error.DivisionByZero` / `error.Overflow` |
+| `band/bor d l r` | AND / OR bit à bit |
+| `shl/shr d l r` | décalage gauche / droit arithmétique ; le compte effectif est masqué sur 6 bits (`rhs mod 64`) dans l'interpréteur ; le lowering doit normalement fournir un compte dans `[0,63]` |
 | `cmp_lt/cmp_eq d l r` | `d := 1/0` (i64) |
 | `load d sym` | `d := global[sym]` (error si non défini) |
 | `store sym r` | `global[sym] := r` |
