@@ -31,6 +31,19 @@ The repository contains useful pieces, but they are not yet one working mechanis
 
 Consequently, the current scheduler is a selection skeleton plus cooperative yield/budget machinery, not a preemptive continuation scheduler.
 
+### Prototype capture semantics audit (2026-12-27)
+
+The current symbolic implementation is deliberately weaker than the target above:
+
+- `captureCont` copies the selected frame slice, retains each referenced `Env`, and leaves the source `CaptureStack` unchanged.
+- `throwCont` accepts `*const Continuation`; it restores a copy and does not mark the continuation consumed.
+- The nested-continuation tests explicitly restore two snapshots in sequence, demonstrating repeatable restoration in this model.
+- Frame arguments are not stored as evaluated values; the comments state that they may be re-evaluated. Effects and allocation replay are therefore not controlled.
+
+This is a symbolic snapshot/restore experiment, not a safe multi-shot continuation and not a one-shot continuation. In particular, retaining `Env` references is not equivalent to transferring QTT multiplicity-1 ownership. It must not be used to resume a task that owns linear resources or to claim preemption.
+
+The implementation gate is now explicit: either make capture consume the source segment and make resume consume/invalidate the continuation, or introduce a separate typed multi-shot clone operation restricted to duplicable (`ω`) state. The latter must account for effect replay and shared mutable state. Tests must cover double resume rejection, cancellation/drop cleanup, exact ownership transfer, and evaluator-level differential traces before the scheduler may rely on the primitive.
+
 ## Execution model
 
 ### Continuation representation
