@@ -16,18 +16,20 @@ assert.equal(manifest.abiVersion, 1, "host ABI version must be explicit");
 assert.equal(manifest.pointerWidthBits, 32, "this inventory describes wasm32");
 assert.equal(manifest.source, "src/platform/wasm32_freestanding.zig");
 
-const declared = new Set();
+const declared = new Map();
 const pattern = /(?:pub\s+)?extern(?:\s+"([^"]+)")?\s+fn\s+([A-Za-z0-9_]+)/g;
-for (const match of source.matchAll(pattern)) declared.add(match[2]);
+for (const match of source.matchAll(pattern)) declared.set(match[2], match[1] || "env");
 
 const entries = manifest.imports;
 assert.ok(Array.isArray(entries) && entries.length > 0, "manifest imports must be non-empty");
 const names = entries.map(entry => entry.name);
 assert.equal(new Set(names).size, names.length, "duplicate host ABI entry");
-assert.deepEqual([...names].sort(), [...declared].sort(), "host ABI inventory drifted from Zig extern declarations");
+assert.deepEqual([...names].sort(), [...declared.keys()].sort(), "host ABI inventory drifted from Zig extern declarations");
 
 for (const entry of entries) {
   assert.ok(["env", "js", "link-time"].includes(entry.module), entry.name + ": invalid module/linkage");
+  const expectedModule = entry.name === "wasm_entry_process_input" ? "link-time" : declared.get(entry.name);
+  assert.equal(entry.module, expectedModule, entry.name + ": module mismatch");
   assert.ok(Array.isArray(entry.params), entry.name + ": params missing");
   assert.ok(typeof entry.result === "string" && entry.result.length > 0, entry.name + ": result missing");
   assert.ok(typeof entry.capability === "string" && entry.capability.length > 0, entry.name + ": capability missing");
