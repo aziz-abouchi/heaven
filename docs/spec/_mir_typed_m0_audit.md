@@ -1,7 +1,7 @@
 # Audit M0 : préserver les types et quantités jusqu'à la MIR
 
 **Date :** 2026-12-27  
-**Statut :** audit source et premier incrément M0 implémenté partiellement : signatures déclarées reliées aux fonctions MIR et projection des paramètres vers leurs registres. Les valeurs de résultat, phi, transformations typées et le vérificateur SSA/QTT restent à implémenter.
+**Statut :** audit source et premier incrément M0 implémenté partiellement : signatures déclarées reliées aux fonctions MIR et projection des paramètres vers leurs registres. Les valeurs de résultat, phi et transformations typées restent à implémenter. Un validateur SSA V1 opt-in vérifie désormais dominance, disponibilité des registres et complétude des entrées phi ; les types, QTT et garanties de transformation restent à implémenter.
 
 ## 1. Objet et dépendances
 
@@ -104,7 +104,7 @@ Chaque réponse doit pointer vers un type, fonction, fichier et test du dépôt,
 Conserver le validateur structurel actuel, puis ajouter des passes indépendantes :
 
 - **V0 Structure** : bornes, blocs, définitions, terminators, predecessor phi.
-- **V1 SSA** : dominance, use-before-def, paramètres d'entrée, boucles et phi correctement placés.
+- **V1 SSA** : première tranche implémentée dans `src/core/mir/validate.zig` via `validateSsa(function, parameter_regs)` ; paramètres explicites, dominance, use-before-def et complétude phi. Les blocs inatteignables sont rejetés. Voir `_mir_ssa_v1.md`. Cette tranche n'est ni une preuve formelle ni une validation des types/QTT.
 - **V2 Types** : signatures des opcodes, compatibilité phi, arguments/résultats d'appels, types de retours, pointeurs et opérations mémoire.
 - **V3 QTT** : usage 0/1/ω, transferts, duplications, captures et frontières externes.
 - **V4 Layout/ABI** : cohérence de la représentation et du layout après la passe dédiée, sans polluer le type logique.
