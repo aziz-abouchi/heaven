@@ -214,7 +214,7 @@ Un provider sélectionné par le planner reste donc `declared`, pas `verified`. 
 
 Le prototype `src/core/mir/constant_fold_certificate.zig` vérifie maintenant un témoin liant deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Il contrôle les identités de registres, l'opcode et le résultat recalculé indépendamment.
 
-La sémantique suit le contrat MIR : arithmétique i64 modulo 2^64, division tronquée vers zéro, opérations bitwise et comparaisons 0/1. La division par zéro, `minInt / -1` et les shifts hors plage sont rejetés.
+La sémantique suit le contrat MIR : arithmétique i64 modulo 2^64, division tronquée vers zéro, opérations bitwise et comparaisons 0/1. La division par zéro et `minInt / -1` sont rejetés ; le reste `minInt % -1` vaut zéro. Les comptes de décalage sont masqués sur six bits, conformément à l'interpréteur MIR.
 
 **Portée exacte :** le vérificateur établit la validité locale de cette réécriture sur les quatre instructions fournies. Il ne prouve pas encore qu'elles appartiennent au même bloc/fonction, qu'elles ont été sélectionnées par une passe correcte, ni que les usages, effets, chemins CFG ou propriétés QTT du programme sont préservés. Il ne reçoit pas encore de hash canonique d'artefact.
 
