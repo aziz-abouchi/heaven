@@ -107,7 +107,7 @@ L'égalisation est additive :
 - conserver la possibilité d'appeler l'API native directement via une liaison déclarée ;
 - mesurer séparément le coût natif, ABI, adaptation, synthèse et émulation.
 
-Le planner privilégie le chemin le moins coûteux **parmi les chemins qui satisfont le contrat**. La performance ne peut pas justifier un affaiblissement silencieux de la sémantique ou de la sécurité.
+Le planner privilégie le chemin le moins coûteux **parmi les chemins qui satisfont le contrat**. Cette priorité au coût n'est appliquée qu'après les contraintes de sémantique, fidélité et sécurité. La performance ne peut pas justifier un affaiblissement silencieux de la sémantique ou de la sécurité.
 
 ## 8. Composition et résolution
 
@@ -231,7 +231,20 @@ La première tranche BCE ne doit donc pas détourner `knowledge.orchestrator.Reg
 
 Ce découpage évite de mélanger trois notions différentes : capability Heaven demandée par un programme, droit d'autorisation accordé par l'hôte, et capacité technique qu'un backend/provider sait réaliser.
 
-## 14. État réel
+## 14. Première tranche de planner
+
+Le module `src/backend/capability_equalization.zig` fournit désormais un planner pur à provider unique :
+
+- descripteurs déclaratifs avec backend source et backend cible ;
+- contraintes de capacité, fidélité maximale et primitives requises ;
+- priorité de sélection `Native → Adapted → Synthesized → Emulated` ;
+- coût déclaré puis identifiant stable comme critères de départage ;
+- validation d'identifiants de provider non vides et uniques ;
+- tests unitaires enregistrés dans `build.zig`.
+
+Cette tranche ne réalise ni découverte automatique, ni validation sémantique d'un provider, ni composition multi-provider, ni chargement de code. Elle ne modifie pas encore la sélection des backends du compilateur : c'est un moteur isolé à raccorder après revue et CI.
+
+## 15. État réel
 
 Au 2026-12-27, le dépôt définit déjà Target-Native First, les stratégies `Reuse/Adapt/Lower/Implement`, les niveaux de fidélité d'interopérabilité, des capabilities River et des contrats spécialisés WASI et OTP/Pony. Il ne possède pas encore de moteur BCE général, de registre versionné de providers ni de planner multi-provider.
 
