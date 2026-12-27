@@ -1,7 +1,7 @@
 # Profils de capacités JVM et BEAM — recherche versionnée
 
-**Date de relevé :** 2026-12-26  
-**Statut :** analyse documentaire sourcée, pas encore un profil de build validé ni un backend implémenté.  
+**Date de relevé :** 2026-12-26
+**Statut :** analyse documentaire sourcée, pas encore un profil de build validé ni un backend implémenté.
 **Contrat parent :** [Target-Native First Compilation](./_target_native_compilation.md).
 
 ## 1. JVM — profil de référence JDK 25
