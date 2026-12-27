@@ -32,3 +32,10 @@ Chaque format ou backend supporté doit définir un chemin Heaven → cible et u
 Les profils JVM/JDK 25 et BEAM/OTP 29 sont des recherches documentées, non des toolchains validées. Les vertical slices doivent commencer par un sous-ensemble étroit, être comparées à une baseline native équivalente et passer des tests différentiels et de round-trip.
 
 Références : `docs/spec/_target_native_compilation.md`, `docs/spec/_backend_strategy.md`, `docs/spec/_jvm_beam_capability_research.md`, `docs/BACKENDS.md` et `docs/MIR_CONTRACT.md`.
+
+
+### Première liaison de signature M0
+
+Les fonctions utilisateur précompilées conservent désormais un index stable vers leur signature déclarée, avec des états explicites en cas d'absence, d'arité incompatible ou de noms de paramètres incompatibles. Les quantités `erased`, `zero`, `one`, `omega` et `linear` sont testées au passage CoreLowerer → Store.
+
+Cela reste une préservation de signature, pas encore une MIR typée : aucune table complète `Reg → TypeId/Quantity` ni validation des opérations n'est revendiquée.
