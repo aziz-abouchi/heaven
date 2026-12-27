@@ -1,3 +1,9 @@
+## 2026-12-27 — Admission MCP par schéma du registre
+
+- Les appels `tools/call` sont validés avant dispatch contre le `inputSchema` provenant du registre Heaven.
+- Les arguments obligatoires absents, les objets d'arguments mal formés et les types incompatibles sont rejetés.
+- Le validateur implémente explicitement le sous-ensemble object/properties/required/types primitifs, pas tout JSON Schema.
+
 ## 2026-12-27 — Contrat d'interopérabilité SMT-LIB
 
 - Spécification du futur émetteur SMT-LIB depuis des contraintes Heaven déjà typées, avec fragment initial volontairement limité et refus explicite des opérations non prises en charge.
