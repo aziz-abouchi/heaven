@@ -159,24 +159,25 @@ assert.equal(reactiveElement.model.disposed, true);
 assert.throws(() => reactiveElement.model.get(), /disposed cell/);
 
 class UrlElement extends api.HabElement {
-  static get properties() { return { href: { type: RealmTypes.String, default: "" } }; }
+  onConnect() { this.href = window.HabReactive.cell("https://example.test/path"); }
   render() { return new FakeNode("div"); }
   afterRender() {
     const link = new FakeNode("a");
-    this.bindAttribute(link, "href", () => this.href);
+    this.bindAttribute(link, "href", () => this.href.get());
     this.link = link;
   }
 }
 api.define("hab-url-test", UrlElement);
-const urlElement = api.create("hab-url-test", { href: "https://example.test/path" });
+const urlElement = api.create("hab-url-test");
 urlElement.isConnected = true;
 urlElement.connectedCallback();
 pending.shift()();
 assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
-urlElement.href = "/relative/path";
+assert.throws(() => urlElement.href.set("javascript:alert(1)"), /unsafe URL scheme/);
+assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
+assert.throws(() => urlElement.href.set("data:text/html,<script>alert(1)</script>"), /unsafe URL scheme/);
+urlElement.href.set("/relative/path");
 assert.equal(urlElement.link.attributes.get("href"), "/relative/path");
-assert.throws(() => { urlElement.href = "javascript:alert(1)"; }, /unsafe URL scheme/);
-assert.throws(() => { urlElement.href = "data:text/html,<script>alert(1)</script>"; }, /unsafe URL scheme/);
 urlElement.disconnectedCallback();
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");
