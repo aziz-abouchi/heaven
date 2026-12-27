@@ -240,7 +240,7 @@ const WitParser = struct {
     source: []const u8,
     index: usize = 0,
 
-    fn skipSpace(self: *WitParser) void {
+    fn skipSpace(self: *WitParser) !void {
         while (self.index < self.source.len) {
             const ch = self.source[self.index];
             if (std.ascii.isWhitespace(ch)) {
@@ -254,7 +254,7 @@ const WitParser = struct {
             }
             if (ch == '/' and self.index + 1 < self.source.len and self.source[self.index + 1] == '*') {
                 self.index += 2;
-                const end = std.mem.indexOfPos(u8, self.source, self.index, "*/") orelse return;
+                const end = std.mem.indexOfPos(u8, self.source, self.index, "*/") orelse return error.InvalidWit;
                 self.index = end + 2;
                 continue;
             }
@@ -263,7 +263,7 @@ const WitParser = struct {
     }
 
     fn next(self: *WitParser) ![]const u8 {
-        self.skipSpace();
+        try self.skipSpace();
         if (self.index >= self.source.len) return "";
         const start = self.index;
         const ch = self.source[self.index];
