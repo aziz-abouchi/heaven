@@ -45,3 +45,10 @@ Heaven choisit le runtime — cohérent avec QTT, effects, préemption
 runtime. Moins fort qu'Agda, plus direct.
 
 Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
+
+
+## Choix interne et externe
+
+La dualité des choix doit être polarisée : `select` (le rôle choisit une branche) est dual de `offer` (le rôle reçoit le choix). Heaven expose maintenant `STSelect` et `STOffer` ; `dual` échange ces constructeurs et dualise leurs branches récursivement. L'ancien `STChoice` reste uniquement pour compatibilité et ne doit pas servir à décrire un protocole MPST polarisé.
+
+Le checker valide qu'une trace correspond à l'une des branches ; il ne prouve pas à lui seul la cohérence globale multipartite ni la progression. Ces garanties nécessitent la projection et le contrôle de compatibilité des rôles.
