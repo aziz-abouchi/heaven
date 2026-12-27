@@ -94,6 +94,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — distinction bidirectionnalité/dualité, lois de cohérence et fidélité par domaine.
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — contrats JVM/BEAM, profils de runtime et trajectoire de backends.
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — backend JavaScript depuis la MIR, statut réel et plan JSIR.
+
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
 - [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
 
@@ -160,6 +164,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`pattern-dispatch.md`](./pattern-dispatch.md) — décision d'architecture pour un dispatch partagé préservant first-match ; cible non implémentée.
 
 ## Applications natives et Hab
+
+- [`_hab_frp.md`](./_hab_frp.md) — sémantique FRP temporelle Hab au-dessus de Cells/Derived/Transactions/Propagators.
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit de livrabilité Hab, risques et critères production.
 
 - [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
