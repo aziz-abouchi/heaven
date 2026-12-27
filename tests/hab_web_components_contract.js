@@ -9,6 +9,10 @@ class FakeNode {
   constructor(name = "node", text = "") { this.name = name; this.textContent = text; this.children = []; }
   appendChild(node) { this.children.push(node); return node; }
   replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { (this.attributes ||= new Map()).set(name, value); }
+  removeAttribute(name) { this.attributes?.delete(name); }
+  addEventListener(type, listener) { (this.listeners ||= []).push([type, listener]); }
+  removeEventListener(type, listener) { this.listeners = (this.listeners || []).filter(x => x[0] !== type || x[1] !== listener); }
 }
 class FakeCustomEvent {
   constructor(type, options) { this.type = type; Object.assign(this, options); }
@@ -31,6 +35,8 @@ const window = {
   }
 };
 const context = vm.createContext({ window });
+vm.runInContext(fs.readFileSync("hab/runtime/reactive.js", "utf8"), context);
+window.HabReactive = context.HabReactive;
 vm.runInContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), context);
 const RealmTypes = vm.runInContext("({ String, Number, Boolean })", context);
 const api = window.habComponents;
@@ -55,9 +61,17 @@ class ImplicitStringElement extends api.HabElement {
 api.define("hab-implicit-string", ImplicitStringElement);
 assert.throws(
   () => api.create("hab-implicit-string", { label: 42 }),
-  /string property has wrong type/
+  /\[hab\] string property has wrong type: label/
 );
 assert.equal(api.create("hab-implicit-string", { label: "ok" }).label, "ok");
+assert.throws(
+  () => api.create("hab-counter", { amount: "12" }),
+  /\[hab\] number property has wrong type: amount/
+);
+assert.throws(
+  () => api.create("hab-counter", { active: 1 }),
+  /\[hab\] boolean property has wrong type: active/
+);
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
 assert.equal(element.amount, 4);
@@ -96,6 +110,11 @@ assert.equal(element.connected, true);
 assert.equal(pending.length, 1);
 pending.shift()();
 assert.equal(element.shadow.children[0].textContent, "7");
+element.value = "8";
+assert.equal(pending.length, 1);
+pending.shift()();
+assert.equal(element.shadow.children[0].textContent, "8");
+assert.throws(() => { element.amount = Infinity; }, /wrong type/);
 element.emit("counter-change", { value: 8 });
 assert.equal(element.lastEvent.type, "counter-change");
 assert.equal(element.lastEvent.bubbles, true);
@@ -118,5 +137,59 @@ element.disconnectedCallback();
 element.disconnectedCallback();
 assert.equal(element.disconnected, true);
 assert.equal(element.isConnected, true);
+
+class ReactiveElement extends api.HabElement {
+  onConnect() { this.model = window.HabReactive.cell("first"); }
+  render() { this.renderCount = (this.renderCount || 0) + 1; return new FakeNode("span"); }
+  afterRender() { this.bindText(this.renderRoot.children[0], () => this.model.get()); }
+}
+api.define("hab-reactive", ReactiveElement);
+const reactiveElement = api.create("hab-reactive");
+reactiveElement.isConnected = true;
+reactiveElement.connectedCallback();
+pending.shift()();
+assert.equal(reactiveElement.renderRoot.children[0].textContent, "first");
+assert.equal(reactiveElement.renderCount, 1);
+reactiveElement.model.set("second");
+assert.equal(reactiveElement.renderRoot.children[0].textContent, "second");
+assert.equal(reactiveElement.renderCount, 1, "cell updates must not replace the ShadowRoot");
+reactiveElement.disconnectedCallback();
+assert.equal(reactiveElement.model.disposed, true);
+assert.throws(() => reactiveElement.model.get(), /disposed cell/);
+
+class BindingElement extends api.HabElement {
+  onConnect() { this.model = window.HabReactive.cell("alpha"); }
+  render() {
+    this.bindingNode = new FakeNode("input");
+    return this.bindingNode;
+  }
+  afterRender() {
+    this.bindProperty(this.bindingNode, "value", () => this.model.get());
+    this.bindAttribute(this.bindingNode, "aria-label", () => this.model.get());
+    this.listen(this.bindingNode, "click", () => this.model.set("clicked"));
+  }
+}
+api.define("hab-binding-contract", BindingElement);
+const bindingElement = api.create("hab-binding-contract");
+bindingElement.isConnected = true;
+bindingElement.connectedCallback();
+pending.shift()();
+const firstBindingNode = bindingElement.bindingNode;
+assert.equal(firstBindingNode.value, "alpha");
+assert.equal(firstBindingNode.attributes.get("aria-label"), "alpha");
+bindingElement.model.set("beta");
+assert.equal(firstBindingNode.value, "beta");
+assert.equal(firstBindingNode.attributes.get("aria-label"), "beta");
+assert.equal(firstBindingNode.listeners.length, 1);
+firstBindingNode.listeners[0][1]();
+assert.equal(bindingElement.model.get(), "clicked");
+assert.equal(firstBindingNode.value, "clicked");
+bindingElement.requestUpdate();
+pending.shift()();
+assert.equal(firstBindingNode.listeners.length, 0, "render replacement must dispose old listeners");
+assert.equal(bindingElement.bindingNode.listeners.length, 1);
+bindingElement.disconnectedCallback();
+assert.equal(bindingElement.bindingNode.listeners.length, 0, "disconnect must dispose render listeners");
+assert.equal(bindingElement.model.disposed, true);
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");
