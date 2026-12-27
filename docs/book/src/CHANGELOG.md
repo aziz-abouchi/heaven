@@ -1,3 +1,11 @@
+## 2026-12-27 — Target-Native First et compilation bidirectionnelle
+
+- Formalisation du choix Reuse / Adapt / Lower / Implement selon les capacités natives et leur compatibilité sémantique.
+- Ajout des profils de recherche JVM/JDK 25 et BEAM/OTP 29 ; aucun backend Heaven JVM/BEAM opérationnel n'est revendiqué.
+- Précision de la frontière entre MIR générique et couches MIR ciblées.
+- Ajout du chapitre 44 v1, d'un interlude v2 et de leurs illustrations ; compilation inverse classée Exact / Normalized / Partial / Lossy.
+- Aucun gain de performance ni backend JVM/BEAM n'est revendiqué par cette documentation.
+
 ## 2026-12-26 — Orchestration bornée des moteurs de raisonnement
 
 - Ajout d'un registre d'adaptateurs possédant ses métadonnées et d'un collecteur copiant les preuves et les identifiants de rapport.
