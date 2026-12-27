@@ -27,3 +27,12 @@ test "proj_2_B": M.project_mult "B" (proto_2party 0) == M.STRecv "Ping" (M.STSen
 -- ─── Sanity : projection ignore les etapes des autres ───
 -- p3 pour A : seul "Hello" (send) et "Done" (recv) le concernent.
 test "len_A": length (M.labels (M.project_mult "A" (p3 0))) == 2
+
+-- ─── Dualite des endpoints projetes sur une session binaire ───
+-- Les deux projections d'une meme conversation doivent etre duelles.
+test "proj_2_endpoints_are_dual":
+  M.dual (M.project_mult "A" (proto_2party 0)) ==
+    M.project_mult "B" (proto_2party 0)
+test "proj_2_endpoints_dual_involution":
+  M.dual (M.project_mult "B" (proto_2party 0)) ==
+    M.project_mult "A" (proto_2party 0)
