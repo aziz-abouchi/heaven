@@ -89,11 +89,19 @@ def command_version(command):
         return None
 
 
+def normalize_output(value):
+    """Remove at most one terminal line ending; preserve all other bytes."""
+    if value.endswith("\r\n"):
+        return value[:-2]
+    if value.endswith(("\n", "\r")):
+        return value[:-1]
+    return value
+
+
 def observed_output(sample):
-    stdout = sample.get("stdout") or ""
     # Only stdout is the program result. Stderr is diagnostic output and must
     # never make a program with missing stdout appear correct.
-    return stdout.rstrip("\r\n")
+    return normalize_output(sample.get("stdout") or "")
 
 
 def run_measured(argv, timeout):
@@ -287,7 +295,7 @@ def main():
                 warmup = run_measured(row["run_command"], args.timeout)
                 row["warmup_status"] = warmup["status"]
                 row["warmup_stdout"] = observed_output(warmup)
-                if warmup["status"] != "success" or row["warmup_stdout"] != workload["expected_stdout"].rstrip("\r\n"):
+                if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
                     row["status"] = "wrong_output_or_runtime_failure"
                     row["warmup"] = warmup
                     hard_failure = True
@@ -296,7 +304,7 @@ def main():
                 for index in range(args.runs):
                     sample = run_measured(row["run_command"], args.timeout)
                     actual = observed_output(sample)
-                    sample["output_matches"] = sample["status"] == "success" and actual == workload["expected_stdout"].rstrip("\r\n")
+                    sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
                     if not sample["output_matches"]:
                         row["status"] = "invalid_result"
                         hard_failure = True
