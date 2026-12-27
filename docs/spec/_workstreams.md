@@ -1,8 +1,8 @@
-# Pilotage des chantiers Heaven — quatre rails
+# Pilotage des chantiers Heaven — cinq rails coordonnés
 
-**Date de synchronisation :** 2026-12-26  
-**Baseline :** `main` après fusion des PR #117, commit `63f6d92`.  
-**Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
+**Date de synchronisation :** 2026-12-27  
+**Baseline vérifiée :** `main` à `a2f799053ecfb32d662220c141df5fb6a332b390`.  
+**Règle :** avancer en parallèle avec des lots indépendants, des contrats stables, des dépendances explicites et des niveaux de garantie vérifiables. Les lignes de l'ancien tableau PR ci-dessous sont un historique du 2026-12-26, pas un état courant.
 
 ## Rails
 
@@ -11,7 +11,7 @@
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
-| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |\n| **E — Interop / BCE** | profils sémantiques, imports/exports bidirectionnels, providers, WASI Component Model, ABI, acquisition et projection de capacités | round-trip et pertes explicites ; planner déterministe ; priorité aux capacités natives ; aucune équivalence non démontrée |
 
 ## Convergence
 
@@ -38,7 +38,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
 | Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
-| QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
+| QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |\n| BCE / providers | A/E | contrat BCE spécifié ; planner pur à provider unique ajouté dans `src/backend/capability_equalization.zig`, tests enregistrés dans `build.zig` ; registre de providers, composition et exécution non implémentés | connecter les exigences de capacités au MIR/backend, puis ajouter manifests versionnés et matching contractuel |
 
 ## État des PR synchronisées
 
@@ -81,3 +81,25 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 - Ne pas merger une PR draft avant revue, CI verte sur le HEAD exact et vérification de la mergeabilité.
 - Après une fusion, resynchroniser les branches dépendantes et vérifier les changements de base.
 - Ne pas prétendre à du travail en arrière-plan : une opération n'est annoncée comme faite qu'après confirmation du résultat.
+
+
+## Synchronisation GitHub — 2026-12-27
+
+Baseline courante vérifiée : `main` = `a2f799053ecfb32d662220c141df5fb6a332b390`. Les PR suivantes sont ouvertes d'après la recherche GitHub effectuée pendant cette synchronisation ; leur statut CI doit être vérifié sur leur HEAD exact avant toute fusion :
+
+| PR | Sujet | État observé | Relation entre chantiers |
+|---|---|---|---|
+| #199 | BCE : contrat, premier planner et tests | ouverte, draft | A/E ; tranche BCE sans runtime de providers |
+| #198 / #182 / #126 | validation des schémas MCP | ouvertes | D ; sécuriser les contrats d'outils et leurs arguments |
+| #197 | extraction JSON native pour MCP | ouverte | D ; parsing sans hypothèse fragile |
+| #196 | propriétés réactives Hab Web Components | ouverte | C ; propriétés réactives et contrat DOM |
+| #195 / #124 | Target-Native First et compilation bidirectionnelle | ouvertes | A/E ; profils et provenance |
+| #194 / #193 / #173 | durcissement réseau et capabilities TCP/TLS | ouvertes | C/E ; scopes, timeouts et handles |
+
+### Règle de synchronisation continue
+
+- Chaque changement de contrat doit mettre à jour le document propriétaire et l'index si nécessaire dans le même lot.
+- Les tests du planner BCE sont des tests unitaires locaux ; ils ne prouvent ni l'équivalence sémantique d'un provider ni la conformité d'un backend.
+- Les contrats WASI 0.3.3, River continuations/QTT et Hab Web Components restent des rails autonomes : BCE les référence, mais ne les absorbe pas.
+- Toute dépendance nouvelle doit être inscrite dans le graphe des chantiers avant d'être introduite dans le build.
+- Une PR de documentation ne doit pas être présentée comme une implémentation ; une implémentation non testée doit garder un statut explicite.
