@@ -40,6 +40,31 @@ fn isHeapTaglessCtor(engine: anytype, name: []const u8) bool {
     return false;
 }
 
+fn declaredSignatureBinding(
+    store: *const Store,
+    name_sym: Sym,
+    parameter_names: []const Sym,
+    names_are_lowered: bool,
+) mir_mod.SignatureBinding {
+    const index = store.functionSignatureIndex(name_sym) orelse return .{};
+    const signature = store.functionSignatureAt(index) orelse {
+        return .{ .signature_index = index, .status = .arity_mismatch };
+    };
+    if (signature.params.len != parameter_names.len) {
+        return .{ .signature_index = index, .status = .arity_mismatch };
+    }
+    // Desugaring replaces source names with generated locals. In that case
+    // positional correspondence is authoritative; otherwise verify identity.
+    if (!names_are_lowered) {
+        for (signature.params, parameter_names) |parameter, lowered_name| {
+            if (parameter.name != lowered_name) {
+                return .{ .signature_index = index, .status = .parameter_mismatch };
+            }
+        }
+    }
+    return .{ .signature_index = index, .status = .attached };
+}
+
 pub fn precompileUserFns(self: *MirFunction) !void {
     const engine = self.engine orelse return;
     const store = self.store orelse return;
@@ -123,6 +148,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
             .fn_mir = fn_mir,
             .param_names = param_names,
             .param_regs = param_regs,
+            .signature = declaredSignatureBinding(store, name_sym, param_names, needsDesugar(store, &fn_def_user)),
         });
     }
 
@@ -393,6 +419,7 @@ fn compileReachableUserFn(
         .fn_mir = fn_mir,
         .param_names = param_names.?,
         .param_regs = param_regs.?,
+        .signature = declaredSignatureBinding(store, name_sym, param_names.?, needsDesugar(store, &user_def)),
     });
 
     transferred = true;
