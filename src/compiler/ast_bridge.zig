@@ -421,9 +421,13 @@ pub const Bridge = struct {
             return self.store.boolean(std.mem.eql(u8, text, "true"));
         } else if (std.mem.eql(u8, ntype, "identifier")) {
             const name = self.nodeText(node);
-            return self.store.sym(name);
+            const id = try self.store.sym(name);
+            self.recordPos(id, node);
+            return id;
         } else if (std.mem.eql(u8, ntype, "type_name")) {
-            return self.store.sym(self.nodeText(node));
+            const id = try self.store.sym(self.nodeText(node));
+            self.recordPos(id, node);
+            return id;
         } else if (std.mem.eql(u8, ntype, "binary")) {
             return self.buildBinary(node);
         } else if (std.mem.eql(u8, ntype, "call") or std.mem.eql(u8, ntype, "app_expr")) {
@@ -438,7 +442,9 @@ pub const Bridge = struct {
         } else if (std.mem.eql(u8, ntype, "lambda")) {
             return self.buildLambda(node);
         } else if (std.mem.eql(u8, ntype, "atom")) {
-            return self.store.sym(self.nodeText(node));
+            const id = try self.store.sym(self.nodeText(node));
+            self.recordPos(id, node);
+            return id;
         } else if (std.mem.eql(u8, ntype, "arr")) {
             return self.buildArray(node);
         } else if (std.mem.eql(u8, ntype, "if_expr")) {
