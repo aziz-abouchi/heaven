@@ -1,5 +1,9 @@
 ## 2026-12-27 — Première tranche MIR M0 : liaison des signatures
 
+- Index stable des signatures déclarées dans le Store ; aucune conservation de pointeur invalide après réallocation.
+- Métadonnées de liaison explicites sur les définitions MIR : absent, arité incompatible, paramètres incompatibles ou attachée.
+- Préservation testée des types déclarés et des cinq quantités `erased/zero/one/omega/linear` au CoreLowerer.
+- Limite : pas encore de table complète par registre, ni de vérificateur MIR typé/SSA/QTT.
 ## 2026-12-27 — Audit de l'intégration runtime WebRTC
 
 - Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
