@@ -32,3 +32,8 @@ Chaque format ou backend supporté doit définir un chemin Heaven → cible et u
 Les profils JVM/JDK 25 et BEAM/OTP 29 sont des recherches documentées, non des toolchains validées. Les vertical slices doivent commencer par un sous-ensemble étroit, être comparées à une baseline native équivalente et passer des tests différentiels et de round-trip.
 
 Références : `docs/spec/_target_native_compilation.md`, `docs/spec/_backend_strategy.md`, `docs/spec/_jvm_beam_capability_research.md`, `docs/BACKENDS.md` et `docs/MIR_CONTRACT.md`.
+
+
+## Bidirectionnalité et dualité
+
+Deux chemins aller-retour ne sont pas nécessairement inverses. Deux rôles duaux ne sont pas deux copies symétriques : dans un protocole session-typé, le dual échange émission et réception selon les règles de session types. La composition des rôles doit respecter traces, progression, erreurs et ownership. Cette distinction vaut aussi pour les streams, interfaces, réactivité et frontières Heaven/River/Hab. Référence : `docs/spec/_bidirectional_duality.md`.
