@@ -81,11 +81,11 @@ fn validateNode(problem: Problem, index: usize, depth: usize, budget: *Budget) a
     switch (node.op) {
         .bool_const => {
             if (node.sort != .boolean) return error.SortMismatch;
-            return .bool;
+            return .boolean;
         },
         .int_const => {
             if (node.sort != .integer) return error.SortMismatch;
-            return .int;
+            return .integer;
         },
         .variable => {
             const declared = try symbolSort(problem, node.symbol_id);
@@ -96,41 +96,41 @@ fn validateNode(problem: Problem, index: usize, depth: usize, budget: *Budget) a
             if (node.sort != .boolean) return error.SortMismatch;
             if (try validateNode(problem, try child(problem, node.lhs), depth + 1, budget) != .boolean)
                 return error.SortMismatch;
-            return .bool;
+            return .boolean;
         },
         .logical_and, .logical_or, .implies => {
             if (node.sort != .boolean) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
             if (left != .boolean or right != .boolean) return error.SortMismatch;
-            return .bool;
+            return .boolean;
         },
         .equal => {
             if (node.sort != .boolean) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
             if (left != right) return error.SortMismatch;
-            return .bool;
+            return .boolean;
         },
         .add, .sub => {
             if (node.sort != .integer) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
             if (left != .integer or right != .integer) return error.SortMismatch;
-            return .int;
+            return .integer;
         },
         .mul_const => {
             if (node.sort != .integer) return error.SortMismatch;
             if (try validateNode(problem, try child(problem, node.lhs), depth + 1, budget) != .integer)
                 return error.SortMismatch;
-            return .int;
+            return .integer;
         },
         .less, .less_equal => {
             if (node.sort != .boolean) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
             if (left != .integer or right != .integer) return error.SortMismatch;
-            return .bool;
+            return .boolean;
         },
     }
 }
