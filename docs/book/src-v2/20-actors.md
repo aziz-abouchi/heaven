@@ -26,7 +26,7 @@ promesse de runtime distribué ou de préemption reprenable. Les messages
 Core sont encore liés au Store local ; le scheduler ne sait pas encore
 reprendre une computation arbitraire après épuisement du budget.
 
-Côté runtime Zig, Scheduler.wakeActor(actor_id) fournit une transition contrôlée pour réveiller l'unique tâche bloquée et vivante d'un acteur après l'admission d'un message. Actor.makeTask() reflète le cycle de vie et la présence de messages ; Actor.send() refuse un acteur arrêté ou en échec. Le coordinateur doit encore appeler explicitement le scheduler : cette primitive n'est pas reliée automatiquement à Actor.send ou à Engine.Process.
+Côté runtime Zig, Scheduler.wakeActor(actor_id) fournit une transition contrôlée pour réveiller l'unique tâche bloquée et vivante d'un acteur après l'admission d'un message. Actor.makeTask() reflète le cycle de vie et la présence de messages ; Actor.send() refuse un acteur arrêté ou en échec. Le coordinateur doit encore appeler explicitement le scheduler : cette primitive n'est pas reliée automatiquement à Actor.send ou à Engine.Process. L'API runtime expose aussi `Actor.sendOwned(sender, payload)` : elle transfère un buffer compatible à la mailbox sans recopier ses octets ; la propriété ne change qu'en cas de succès, et le consommateur en devient propriétaire après `receive`. `Scheduler.beginWait/wakeWait/abortWait/cancelWait` fournit maintenant un prototype local de wait generation-safe à résolution O(1), mais il n'est pas encore relié à un poller, à Engine.Process ou à un Stream asynchrone. Les méthodes du scheduler restent sérialisées par le coordinateur.
 
 ## 1. Pourquoi des acteurs
 
