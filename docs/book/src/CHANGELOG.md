@@ -1,3 +1,9 @@
+## 2026-12-27 — Contrat d'interopérabilité SMT-LIB
+
+- Spécification du futur émetteur SMT-LIB depuis des contraintes Heaven déjà typées, avec fragment initial volontairement limité et refus explicite des opérations non prises en charge.
+- Z3/cvc5 sont définis comme oracles : `sat` produit un témoin candidat, `unsat` reste une affirmation externe, `unknown` ne conclut rien.
+- Provenance, budgets, supervision des processus et vérification indépendante par ProofCore sont des exigences ; aucun émetteur ni adaptateur n'est revendiqué comme implémenté.
+
 ## 2026-12-26 — Capabilities TLS par opération
 
 - `@tls_connect/read/write/close` exigent désormais des capabilities distinctes ; la connexion vérifie le scope hostname.
