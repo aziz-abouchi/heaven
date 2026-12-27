@@ -83,7 +83,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
 - [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, choix binaires polarisés `STSelect` / `STOffer`, dualité et limites de projection.
 
-- [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
+- [`_mir_ssa_v1.md`](./_mir_ssa_v1.md) — validateur SSA V1 : dominance, disponibilité des registres et entrées phi, avec coûts et limites explicites.\n- [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
 
 ## Interopérabilité et backends
 
