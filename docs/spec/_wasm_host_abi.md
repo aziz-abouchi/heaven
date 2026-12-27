@@ -14,7 +14,7 @@ Le chantier est distinct du backend JavaScript MIR :
 
 ## 2. Inventaire de code
 
-Sources de référence : src/platform/wasm32_freestanding.zig et src/runtime/agent/llm.zig. Le manifeste src/platform/wasm32_host_abi.json catalogue les imports provenant de plusieurs unités Zig, leur module, signature ABI simplifiée, capacité, effet, autorisation et état de l'adaptateur identifié.
+Sources de référence : src/platform/wasm32_freestanding.zig, src/runtime/agent/llm.zig et src/core/network/handlers.zig. Le manifeste src/platform/wasm32_host_abi.json catalogue les imports provenant de plusieurs unités Zig, leur module, signature ABI simplifiée, capacité, effet, autorisation et état de l'adaptateur par hôte.
 
 | Groupe | Imports | Capacité |
 |---|---|---|
@@ -25,10 +25,11 @@ Sources de référence : src/platform/wasm32_freestanding.zig et src/runtime/age
 | Horloge | js_performance_now | clock.monotonic |
 | Métriques | js_emit_metrics | metrics.write |
 | LLM local | js_ollama_query | network.local_llm.query, opt-in hôte |
+| Réponses réseau | send_proof_response, send_work_steal_response | network.proof.response / network.work_steal.response |
 
 wasm_entry_process_input est également déclaré extern dans le fichier, mais sa définition est fournie par src/vessel/wasm_entry.zig. Le catalogue le marque link-time : ce symbole ne doit pas être présenté comme une capability navigateur.
 
-Les signatures utilisent des pointeurs wasm32 et des tailles explicites. `js_ollama_query` est déclaré dans `src/runtime/agent/llm.zig`, pas dans le module de plateforme. Ses adaptateurs REPL utilisent un XHR synchrone vers `localhost:11434`, mais retournent immédiatement 0 sauf si l'hôte embarquant définit explicitement `globalThis.heavenHostCapabilities.localLlmQuery = true` avant l'initialisation du runtime. Le manifeste classe cette opération en `network.local_llm.query` et impose l'opt-in hôte ; l'API synchrone reste legacy et devra être remplacée par une API asynchrone/annulable. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
+Les signatures utilisent des pointeurs wasm32 et des tailles explicites. `js_ollama_query` est déclaré dans `src/runtime/agent/llm.zig`, pas dans le module de plateforme. Ses adaptateurs REPL utilisent un XHR synchrone vers `localhost:11434`, mais retournent immédiatement 0 sauf si l'hôte embarquant définit explicitement `globalThis.heavenHostCapabilities.localLlmQuery = true` avant l'initialisation du runtime. Le manifeste classe cette opération en `network.local_llm.query` et impose l'opt-in hôte ; l'API synchrone reste legacy et devra être remplacée par une API asynchrone/annulable. `send_proof_response` est implémenté dans `repl.html` mais reste un stub dans `repl-frame.html`. `send_work_steal_response` est déclaré dans `handlers.zig`, sans adaptateur identifié dans ces deux hôtes. Le statut est donc attaché à chaque hôte, et non réduit à un booléen global. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
 
 ## 3. Écart entre hôtes existants
 
