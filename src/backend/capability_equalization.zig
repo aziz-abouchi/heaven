@@ -32,6 +32,7 @@ pub const TargetProfile = enum(u8) {
     wasm_freestanding,
     wasm_wasi_preview1,
     wasm_wasi_component,
+    jvm_classfile,
     beam_otp,
 };
 
@@ -616,4 +617,29 @@ test "batch planner rejects duplicate target capability requirements" {
         error.DuplicateRequest,
         planAll(std.testing.allocator, &.{}, &requests),
     );
+}
+
+
+test "JVM classfile profile is distinct from generic JVM backend" {
+    const providers = [_]ProviderDescriptor{.{
+        .id = "jvm.classfile.default",
+        .source_backend = .jvm,
+        .target_backend = .jvm,
+        .target_profile = .jvm_classfile,
+        .capability = .actors,
+        .delivery = .native,
+        .fidelity = .partial,
+    }};
+    try std.testing.expect(select(&providers, .{
+        .target_backend = .jvm,
+        .capability = .actors,
+        .max_fidelity = .lossy,
+    }) == null);
+    const selected = select(&providers, .{
+        .target_backend = .jvm,
+        .target_profile = .jvm_classfile,
+        .capability = .actors,
+        .max_fidelity = .lossy,
+    }) orelse return error.MissingProvider;
+    try std.testing.expectEqualStrings("jvm.classfile.default", selected.provider.id);
 }
