@@ -26,6 +26,7 @@ const registry = new Map();
 const window = {
   HTMLElement: FakeHTMLElement, Node: FakeNode, CustomEvent: FakeCustomEvent,
   queueMicrotask: fn => pending.push(fn),
+  URL,
   customElements: {
     define(name, ctor) { if (registry.has(name)) throw new Error("duplicate"); registry.set(name, ctor); },
     get(name) { return registry.get(name); }
@@ -156,5 +157,26 @@ assert.equal(reactiveElement.renderCount, 1, "cell updates must not replace the 
 reactiveElement.disconnectedCallback();
 assert.equal(reactiveElement.model.disposed, true);
 assert.throws(() => reactiveElement.model.get(), /disposed cell/);
+
+class UrlElement extends api.HabElement {
+  static get properties() { return { href: { type: RealmTypes.String, default: "" } }; }
+  render() { return new FakeNode("div"); }
+  afterRender() {
+    const link = new FakeNode("a");
+    this.bindAttribute(link, "href", () => this.href);
+    this.link = link;
+  }
+}
+api.define("hab-url-test", UrlElement);
+const urlElement = api.create("hab-url-test", { href: "https://example.test/path" });
+urlElement.isConnected = true;
+urlElement.connectedCallback();
+pending.shift()();
+assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
+urlElement.href = "/relative/path";
+assert.equal(urlElement.link.attributes.get("href"), "/relative/path");
+assert.throws(() => { urlElement.href = "javascript:alert(1)"; }, /unsafe URL scheme/);
+assert.throws(() => { urlElement.href = "data:text/html,<script>alert(1)</script>"; }, /unsafe URL scheme/);
+urlElement.disconnectedCallback();
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");
