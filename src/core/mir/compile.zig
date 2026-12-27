@@ -40,6 +40,24 @@ fn isHeapTaglessCtor(engine: anytype, name: []const u8) bool {
     return false;
 }
 
+fn declaredSignatureBinding(
+    store: *const Store,
+    name_sym: Sym,
+    parameter_count: usize,
+) mir_mod.SignatureBinding {
+    const index = store.functionSignatureIndex(name_sym) orelse return .{};
+    const signature = store.functionSignatureAt(index) orelse {
+        return .{
+            .signature_index = index,
+            .status = .arity_mismatch,
+        };
+    };
+    return .{
+        .signature_index = index,
+        .status = if (signature.params.len == parameter_count) .attached else .arity_mismatch,
+    };
+}
+
 pub fn precompileUserFns(self: *MirFunction) !void {
     const engine = self.engine orelse return;
     const store = self.store orelse return;
@@ -123,6 +141,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
             .fn_mir = fn_mir,
             .param_names = param_names,
             .param_regs = param_regs,
+            .signature = declaredSignatureBinding(store, name_sym, clause.num_patterns),
         });
     }
 
@@ -393,6 +412,7 @@ fn compileReachableUserFn(
         .fn_mir = fn_mir,
         .param_names = param_names.?,
         .param_regs = param_regs.?,
+        .signature = declaredSignatureBinding(store, name_sym, arity),
     });
 
     transferred = true;
