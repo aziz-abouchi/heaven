@@ -94,3 +94,6 @@ Le diagnostic ne prétend pas connaître la valeur à fournir : il identifie seu
 ## Livraison actuelle et limites
 
 Cette tranche ajoute les champs `code` et `help`, des plages de début/fin, les méthodes détaillées du collecteur, le signalement terminal d'une collecte incomplète, un diagnostic de syntaxe `E0001`, un diagnostic d'arité `E1002`, un diagnostic de référence non définie `E1001` dans le contrôle strict, et leur transport LSP. Le contrôle strict reste opt-in et conserve ses limites de portée documentées ; les autres domaines ci-dessus définissent le contrat cible et ne sont pas encore tous raccordés à ce modèle.
+
+
+La conservation des plages source est elle-même une opération obligatoire. Si l'allocation d'une entrée de position échoue pendant la construction de l'AST/Core, le compilateur propage l'erreur de ressource et interrompt ce contrôle ; il ne continue pas avec une position artificielle `0:0`. Les deux bornes (début et fin) doivent être enregistrées avant que le nœud puisse être consommé par le contrôle strict.
