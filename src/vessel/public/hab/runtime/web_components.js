@@ -4,15 +4,31 @@
   "use strict";
 
   const definitions = new Map();
+  const propertyValues = new WeakMap();
+  const BINDABLE_PROPERTIES = new Set(["value", "checked", "disabled", "hidden", "selected", "textContent", "title", "tabIndex"]);
   const FORBIDDEN_PROPERTIES = new Set([
     "__proto__", "prototype", "constructor", "innerHTML", "outerHTML",
     "insertAdjacentHTML", "srcdoc", "style", "onload", "onclick"
   ]);
 
+  function validatePropertyValue(property, declaration, value) {
+    const type = declaration.type || String;
+    if (value !== null &&
+        ((type === Number && !Number.isFinite(value)) ||
+         (type === String && typeof value !== "string") ||
+         (type === Boolean && typeof value !== "boolean"))) {
+      const typeName = type === Number ? "number" :
+        type === Boolean ? "boolean" : "string";
+      throw new TypeError("[hab] " + typeName + " property has wrong type: " + property);
+    }
+  }
+
   class HabElement extends global.HTMLElement {
     #root;
     #connected = false;
     #pending = false;
+    #reactiveScope = null;
+    #renderScope = null;
 
     constructor() {
       super();
@@ -29,7 +45,11 @@
     connectedCallback() {
       if (!this.#connected) {
         this.#connected = true;
-        if (typeof this.onConnect === "function") this.onConnect();
+        if (global.HabReactive) {
+          this.#reactiveScope = global.HabReactive.scope(() => {
+            if (typeof this.onConnect === "function") this.onConnect();
+          });
+        } else if (typeof this.onConnect === "function") this.onConnect();
       }
       this.requestUpdate();
     }
@@ -37,7 +57,14 @@
     disconnectedCallback() {
       if (!this.#connected) return;
       this.#connected = false;
-      if (typeof this.onDisconnect === "function") this.onDisconnect();
+      try {
+        if (typeof this.onDisconnect === "function") this.onDisconnect();
+      } finally {
+        if (this.#renderScope) this.#renderScope.dispose();
+        if (this.#reactiveScope) this.#reactiveScope.dispose();
+        this.#renderScope = null;
+        this.#reactiveScope = null;
+      }
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
@@ -86,12 +113,19 @@
         this.#pending = false;
         if (!this.#connected || !this.isConnected) return;
         try {
+          if (this.#renderScope) this.#renderScope.dispose();
+          this.#renderScope = null;
           const output = this.render();
           if (!(output instanceof global.Node)) {
             throw new TypeError("[hab] render() must return a DOM Node");
           }
           this.#root.replaceChildren(output);
-          if (typeof this.afterRender === "function") this.afterRender(this.#root);
+          if (typeof this.afterRender === "function") {
+            if (this.#reactiveScope && global.HabReactive) {
+              this.#renderScope = global.HabReactive.scope(() => {});
+              this.#renderScope.run(() => this.afterRender(this.#root));
+            } else this.afterRender(this.#root);
+          }
         } catch (error) {
           this.dispatchEvent(new global.CustomEvent("hab-render-error", {
             detail: { message: String(error && error.message || error) },
@@ -104,6 +138,50 @@
 
     render() {
       throw new Error("[hab] HabElement.render() is abstract");
+    }
+
+
+    bindText(node, read) {
+      if (!(node instanceof global.Node) || typeof read !== "function")
+        throw new TypeError("[hab] bindText expects a DOM Node and a reader");
+      if (!this.#renderScope || !global.HabReactive)
+        throw new Error("[hab] bindText requires an active reactive render scope");
+      return this.#renderScope.run(() => global.HabReactive.effect(() => {
+        const value = read();
+        node.textContent = value == null ? "" : String(value);
+      }));
+    }
+
+    bindProperty(node, property, read) {
+      if (!(node instanceof global.Node) || !BINDABLE_PROPERTIES.has(property) ||
+          FORBIDDEN_PROPERTIES.has(property) || typeof read !== "function")
+        throw new TypeError("[hab] unsafe or invalid property binding");
+      if (!this.#renderScope || !global.HabReactive)
+        throw new Error("[hab] bindProperty requires an active reactive render scope");
+      return this.#renderScope.run(() => global.HabReactive.effect(() => { node[property] = read(); }));
+    }
+
+    bindAttribute(node, name, read) {
+      if (!(node instanceof global.Node) || typeof name !== "string" ||
+          !/^[a-z][a-z0-9-]*$/.test(name) || /^on/.test(name) ||
+          ["style", "srcdoc"].includes(name) || typeof read !== "function")
+        throw new TypeError("[hab] unsafe or invalid attribute binding");
+      if (!this.#renderScope || !global.HabReactive)
+        throw new Error("[hab] bindAttribute requires an active reactive render scope");
+      return this.#renderScope.run(() => global.HabReactive.effect(() => {
+        const value = read();
+        if (value == null || value === false) node.removeAttribute(name);
+        else node.setAttribute(name, value === true ? "" : String(value));
+      }));
+    }
+
+    listen(node, type, listener) {
+      if (!(node instanceof global.Node) || typeof type !== "string" ||
+          !/^[a-z][a-z0-9-]*$/.test(type) || typeof listener !== "function")
+        throw new TypeError("[hab] invalid event listener binding");
+      if (!this.#renderScope) throw new Error("[hab] listen requires an active render scope");
+      node.addEventListener(type, listener);
+      return this.#renderScope.own(() => node.removeEventListener(type, listener));
     }
 
     emit(type, detail) {
@@ -140,13 +218,7 @@
       }
       const propertyType = declaration.type || String;
       if (Object.prototype.hasOwnProperty.call(declaration, "default")) {
-        const value = declaration.default;
-        if (value !== null &&
-            ((propertyType === String && typeof value !== "string") ||
-             (propertyType === Number && !Number.isFinite(value)) ||
-             (propertyType === Boolean && typeof value !== "boolean"))) {
-          throw new TypeError("[hab] invalid default value type: " + key);
-        }
+        validatePropertyValue(key, declaration, declaration.default);
       }
       if (declaration.attribute !== undefined &&
           declaration.attribute !== false &&
@@ -163,10 +235,41 @@
         }
         observed.add(attribute);
       }
+
+      let prototype = ElementClass.prototype;
+      while (prototype && prototype !== Object.prototype) {
+        if (Object.prototype.hasOwnProperty.call(prototype, key)) {
+          throw new TypeError("[hab] component property conflicts with a class member: " + key);
+        }
+        prototype = Object.getPrototypeOf(prototype);
+      }
     }
     if (definitions.has(name) || global.customElements.get(name)) {
       throw new Error("[hab] custom element already defined: " + name);
     }
+
+    for (const [key, declaration] of Object.entries(properties)) {
+      Object.defineProperty(ElementClass.prototype, key, {
+        configurable: false,
+        enumerable: true,
+        get() {
+          const values = propertyValues.get(this);
+          return values ? values[key] : undefined;
+        },
+        set(value) {
+          validatePropertyValue(key, declaration, value);
+          let values = propertyValues.get(this);
+          if (!values) {
+            values = Object.create(null);
+            propertyValues.set(this, values);
+          }
+          if (Object.is(values[key], value)) return;
+          values[key] = value;
+          this.requestUpdate();
+        }
+      });
+    }
+
     global.customElements.define(name, ElementClass);
     definitions.set(name, ElementClass);
     return ElementClass;
@@ -192,19 +295,8 @@
         if (!Object.prototype.hasOwnProperty.call(declarations, key)) {
           throw new TypeError("[hab] undeclared component property: " + key);
         }
-        const declaration = declarations[key];
-        const value = descriptor.value;
-        const type = declaration.type || String;
-        if (value !== null && type === Number && !Number.isFinite(value)) {
-          throw new TypeError("[hab] numeric property must be finite: " + key);
-        }
-        if (value !== null && type === String && typeof value !== "string") {
-          throw new TypeError("[hab] string property has wrong type: " + key);
-        }
-        if (value !== null && type === Boolean && typeof value !== "boolean") {
-          throw new TypeError("[hab] boolean property has wrong type: " + key);
-        }
-        element[key] = value;
+        validatePropertyValue(key, declarations[key], descriptor.value);
+        element[key] = descriptor.value;
       }
     }
     if (children != null) {
