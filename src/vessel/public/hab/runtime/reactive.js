@@ -56,6 +56,10 @@
             if (!d.disposed && d.stale) d.run();
           }
         }
+        // Effect feedback is also budgeted: an effect that writes one of
+        // its own dependencies must not create an unbounded synchronous loop.
+        if (effectQueue.size && ++rounds > MAX_PROPAGATION_ROUNDS)
+          throw new Error("[hab] reactive propagation exceeded its round budget");
         // Delete nodes individually: if an effect fails, unprocessed effects
         // remain queued for the next source change instead of being lost.
         const effects = Array.from(effectQueue);
