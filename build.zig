@@ -2358,6 +2358,24 @@ pub fn build(b: *std.Build) void {
 
     test_step.dependOn(&b.addRunArtifact(test_sexpr_dump).step);
     test_step.dependOn(&b.addRunArtifact(test_module_dump).step);
+    const test_quantity = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/science/quantity.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const test_uncertainty = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/science/uncertainty.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const run_test_quantity = b.addRunArtifact(test_quantity);
+    const run_test_uncertainty = b.addRunArtifact(test_uncertainty);
+    test_step.dependOn(&run_test_quantity.step);
+    test_step.dependOn(&run_test_uncertainty.step);
+    const quantity_step = b.step("test-quantity", "Run scientific quantity tests");
+    quantity_step.dependOn(&run_test_quantity.step);
+    const uncertainty_step = b.step("test-uncertainty", "Run bounded uncertainty tests");
+    uncertainty_step.dependOn(&run_test_uncertainty.step);
     const test_mir_soundness = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/test_mir_soundness.zig"),
         .target = target,
