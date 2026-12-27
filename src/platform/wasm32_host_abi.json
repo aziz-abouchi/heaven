@@ -274,11 +274,50 @@
       "effect": "network.sync",
       "authorization": "explicit-host-opt-in",
       "notes": "Legacy synchronous XHR to localhost:11434; disabled unless the embedding host sets globalThis.heavenHostCapabilities.localLlmQuery = true."
+    },
+    {
+      "name": "send_proof_response",
+      "module": "env",
+      "params": [
+        "peer_id_ptr32",
+        "peer_id_len32",
+        "data_ptr32",
+        "data_len32"
+      ],
+      "result": "void",
+      "capability": "network.proof.response",
+      "adapter": "partial",
+      "hostAdapters": {
+        "repl.html": "explicit",
+        "repl-frame.html": "stub"
+      },
+      "effect": "network",
+      "notes": "REPL stores response and peer id; REPL-frame adapter is currently a no-op."
+    },
+    {
+      "name": "send_work_steal_response",
+      "module": "env",
+      "params": [
+        "peer_id_ptr32",
+        "peer_id_len32",
+        "data_ptr32",
+        "data_len32"
+      ],
+      "result": "void",
+      "capability": "network.work_steal.response",
+      "adapter": "unresolved",
+      "hostAdapters": {
+        "repl.html": "missing",
+        "repl-frame.html": "missing"
+      },
+      "effect": "network",
+      "notes": "Extern declared by network handlers; no adapter found in the audited REPL hosts."
     }
   ],
   "artifactPath": "zig-out/bin/heaven-freestanding.wasm",
   "nonFunctionImports": [],
   "additionalSources": [
-    "src/runtime/agent/llm.zig"
+    "src/runtime/agent/llm.zig",
+    "src/core/network/handlers.zig"
   ]
 }
