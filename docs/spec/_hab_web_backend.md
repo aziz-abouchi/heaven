@@ -26,7 +26,7 @@ Le terme *Hab* désigne donc l'écosystème web ; le nom de cible canonique dans
 | `hab_web` | application web Heaven avec runtime et manifeste Hab | navigateur, PWA, composants web |
 | `llvm` | IR/objet natif | cibles natives optimisées |
 
-`hab_web` peut réutiliser le backend JavaScript pour l'émission de code, mais ajoute un contrat de produit : résolution des modules, graphe d'assets, chargement du runtime Hab, génération de bindings, métadonnées de composants, ressources statiques, source maps/provenance, et éventuellement manifeste de déploiement. Il ne faut pas dupliquer le générateur JS si un lowerer JS commun peut être partagé.
+`hab_web` devra mutualiser l'émetteur JavaScript générique lorsqu'il existera, mais ajoute dans tous les cas un contrat de produit : résolution des modules, graphe d'assets, chargement du runtime Hab, génération de bindings, métadonnées de composants, ressources statiques, source maps/provenance, et éventuellement manifeste de déploiement. **État du dépôt au 2026-12-27 : aucun émetteur JavaScript générique depuis MIR typée n'est démontré.** La mutualisation est donc une contrainte d'architecture future, pas une dépendance disponible. L'ordre d'implémentation est : (1) définir et tester la projection typed MIR -> JS ESM générique ; (2) isoler son émetteur ; (3) construire `hab_web` autour de cet émetteur et du packaging web. Il ne faut ni inventer un backend existant ni dupliquer prématurément un générateur.
 
 ## 3. Architecture en couches
 
