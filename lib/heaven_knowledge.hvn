@@ -1,8 +1,6 @@
 -- lib/heaven_knowledge.hvn
 -- Minimal partial-information lattice for propagator experiments.
 -- Unknown is bottom; Conflict is an explicit inconsistent top.
-module Knowledge
-
 data Knowledge a = Unknown | Known a | Conflict
 
 knowledge_join Unknown value = value
