@@ -15,6 +15,8 @@ pub const Backend = enum(u8) {
     javascript,
     llvm,
     qbe,
+    /// Hab web application target; distinct from generic JavaScript emission.
+    hab_web,
 };
 
 pub const Capability = enum(u8) {
@@ -27,6 +29,11 @@ pub const Capability = enum(u8) {
     tls,
     gpu_compute,
     proof_checking,
+    dom,
+    web_fetch,
+    web_storage,
+    web_workers,
+    web_crypto,
 };
 
 pub const Delivery = enum(u8) {
@@ -331,4 +338,31 @@ test "planner rejects a cross-backend provider mislabeled as native" {
         .capability = .actors,
     }) orelse return error.MissingProvider;
     try std.testing.expectEqualStrings("portable.actor.adapter", selected.provider.id);
+}
+
+test "Hab Web Target is distinct from generic JavaScript" {
+    const providers = [_]ProviderDescriptor{
+        .{
+            .id = "javascript.dom.generic",
+            .source_backend = .javascript,
+            .target_backend = .javascript,
+            .capability = .dom,
+            .delivery = .native,
+            .fidelity = .partial,
+        },
+        .{
+            .id = "hab.web.dom",
+            .source_backend = .hab_web,
+            .target_backend = .hab_web,
+            .capability = .dom,
+            .delivery = .native,
+            .fidelity = .exact,
+        },
+    };
+    const selected = select(&providers, .{
+        .target_backend = .hab_web,
+        .capability = .dom,
+        .max_fidelity = .exact,
+    }) orelse return error.MissingProvider;
+    try std.testing.expectEqualStrings("hab.web.dom", selected.provider.id);
 }
