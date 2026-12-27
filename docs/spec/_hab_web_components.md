@@ -24,7 +24,7 @@ Le runtime initial se trouve dans `hab/runtime/web_components.js`. Il expose `wi
 1. **Custom Elements** : noms minuscules avec tiret, enregistrement unique, classes dérivées de `HabElement`.
 2. **Shadow DOM** : mode fermé ou ouvert sera une décision par composant ; le premier adaptateur utilise `open` pour faciliter l'inspection Hab. L'isolation n'est pas une frontière de sécurité.
 3. **Composition** : les enfants sont des nœuds DOM ; les slots natifs assurent la projection de contenu.
-4. **Réactivité** : `requestUpdate()` regroupe les invalidations dans une microtask. Le modèle Heaven reste la source de vérité ; l'adaptateur ne crée pas une seconde source d'état.
+4. **Réactivité** : les propriétés déclarées sont exposées par des accesseurs typés ; toute mutation effective invalide le composant et `requestUpdate()` regroupe les invalidations dans une microtask. Les écritures identiques ne déclenchent pas de rendu. Le modèle Heaven reste la source de vérité ; l'adaptateur ne crée pas une seconde source d'état.
 5. **Propriétés et attributs** : les propriétés portent les valeurs structurées. Les attributs observés sont des entrées sérialisables et doivent être validés/convertis par le composant.
 6. **Événements** : `emit(type, detail)` produit des Custom Events bubbling et composed. Les noms et payloads sont des contrats versionnés ; les événements ne confèrent aucune capability.
 7. **Cycle de vie** : les abonnements, observers, timers et flux doivent être libérés dans `onDisconnect()`. Une reconnexion doit pouvoir réinstaller proprement les ressources.
