@@ -177,3 +177,32 @@ WASI Component Model/WIT peut inspirer les contrats d'interface, de ressources e
 ## Conclusion
 
 Le premier travail n'est pas d'émettre rapidement du JavaScript, mais d'établir la sémantique exacte du sous-ensemble MIR que l'on peut émettre. JS-0 est un audit de contrat ; JS-1 sera un émetteur limité, sans fallback silencieux. Cette séquence fournit à hab_web une base réutilisable et testable.
+
+
+## 12. Profils d'exécution JavaScript
+
+Le backend `javascript` désigne le langage et le format de sortie, pas un environnement d'exécution unique. Le profil est un contrat séparé, sélectionné explicitement lors du build et vérifié lors du chargement.
+
+| Profil | Hôte attendu | Capacités disponibles par déclaration | Exclusions par défaut |
+|---|---|---|---|
+| `standalone` | Runtime ECMAScript conforme | primitives ECMAScript, imports ABI explicitement fournis | DOM, filesystem, réseau, processus |
+| `browser` | navigateur | DOM, Fetch, workers, stockage, crypto selon permissions et APIs disponibles | accès Node, filesystem arbitraire |
+| `node` | Node.js | modules Node, filesystem, réseau, processus selon policy | DOM sauf environnement explicitement simulé |
+| `deno` | Deno | APIs Deno et imports compatibles, selon permissions | accès implicite non autorisé |
+| `bun` | Bun | APIs Bun et compatibilité Node effectivement disponible | supposer une équivalence totale Node/Bun |
+
+Ces profils ne sont pas des backends ni des MIR séparés. Ils partagent l'émetteur JavaScript et déclarent chacun un identifiant/version, une matrice d'APIs et de capacités, un manifeste d'imports externes et leurs signatures, une politique d'autorisation hôte, les représentations ABI des valeurs/erreurs/ressources/callbacks, les garanties de fidélité et les exigences minimales de runtime.
+
+Le profil `standalone` est le socle le plus strict : un programme ne peut utiliser que les primitives du langage et les imports explicitement fournis par son hôte. Il peut être exécuté par un moteur ECMAScript embarqué ou autonome sans DOM. Il ne doit pas être confondu avec Node.js.
+
+Le profil `browser` n'accorde aucune permission par le seul fait de compiler pour navigateur. Une API disponible peut encore être refusée par le navigateur, la politique CSP, le contexte sécurisé, la politique de permissions ou le sandbox.
+
+Node.js, Deno et Bun sont des environnements distincts. Leurs API communes peuvent être regroupées dans une couche de compatibilité seulement si la sémantique et les garanties sont documentées ; les extensions propres à chaque runtime restent des capacités spécifiques.
+
+### Relation avec Hab
+
+`hab_web` est une cible produit au-dessus du profil JavaScript `browser`. Elle ajoute le runtime Hab, les métadonnées des composants, les assets, le manifeste d'application et les contrats Web Components. Elle ne doit pas absorber le profil browser générique, ni empêcher la compilation JavaScript browser sans Hab.
+
+### Tests de conformité des profils
+
+Chaque profil doit fournir des tests de chargement et résolution des imports, des tests positifs et négatifs de capabilities, des tests ABI sur valeurs/erreurs/callbacks/ressources, un test de refus des APIs absentes et des tests différentiels du même corpus Heaven quand la sémantique commune le permet. Aucun profil n'est « supporté » sur la seule base d'une génération syntaxiquement valide.
