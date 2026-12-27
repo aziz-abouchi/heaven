@@ -114,7 +114,8 @@
       dispose() {
         if (this.disposed) return;
         this.disposed = true;
-        for (const subscriber of this.subscribers) invalidate(subscriber);
+        // Dependents cannot remain valid when their source identity is gone.
+        for (const subscriber of Array.from(this.subscribers)) subscriber.dispose();
         this.subscribers.clear();
         // A propagator cannot remain runnable after one of its input cells dies.
         for (const p of Array.from(this.propagators)) p.dispose();
@@ -153,7 +154,8 @@
       dispose() {
         if (this.disposed) return;
         this.disposed = true; cleanup(this);
-        for (const subscriber of this.subscribers) invalidate(subscriber);
+        // Disposing a derived value invalidates its entire dependent subgraph.
+        for (const subscriber of Array.from(this.subscribers)) subscriber.dispose();
         this.subscribers.clear(); effectQueue.delete(this); derivedQueue.delete(this);
       }
     };
