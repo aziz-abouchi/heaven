@@ -27,3 +27,13 @@ test "select_accept_branch": M.check (select_proto 0) (M.TCons "Accept" (M.TCons
 test "select_reject_branch": M.check (select_proto 0) (M.TCons "Reject" M.TNil) == true
 test "offer_accept_branch": M.check (offer_proto 0) (M.TCons "Accept" (M.TCons "Ack" M.TNil)) == true
 test "offer_reject_branch": M.check (offer_proto 0) (M.TCons "Reject" M.TNil) == true
+
+-- Les utilitaires de parcours doivent couvrir les deux branches polarisees.
+test "labels_select_includes_both_branches":
+  length (M.labels (select_proto 0)) == 3
+test "labels_offer_includes_both_branches":
+  length (M.labels (offer_proto 0)) == 3
+test "project_side_select_send":
+  length (M.project_side "send" (select_proto 0)) == 2
+test "project_side_offer_recv":
+  length (M.project_side "recv" (offer_proto 0)) == 2
