@@ -249,3 +249,15 @@ Les suggestions, analyses, correctifs et tests produits par un modèle sont des 
 - les inconnues et les risques résiduels restent explicitement documentés.
 
 **Règle absolue :** une IA peut proposer, implémenter ou rechercher une faille ; elle ne peut pas, par sa seule affirmation, établir qu'un composant est sûr, qu'une vulnérabilité est absente ou qu'un correctif est complet.
+## 11. Chaîne d'approvisionnement CI
+
+La CI exécute du code contrôlé par le dépôt, y compris celui des pull requests. Ses permissions et ses outils doivent donc être traités comme une frontière de sécurité.
+
+- Les workflows actifs utilisent des permissions minimales explicites (`contents: read`), des délais maximaux et une politique de concurrence.
+- Les actions GitHub tierces sont référencées par SHA de commit complet, pas par tag mutable.
+- Les archives Zig, QBE, mdBook et Wasmtime sont vérifiées par SHA-256 avant utilisation ; les versions seules ne constituent pas une preuve d'intégrité.
+- L'installation de Wasmtime utilise désormais l'archive de la release versionnée et son digest SHA-256 publié par l'API de release GitHub ; aucun script d'installation distant mutable n'est exécuté par pipe vers le shell.
+- Les dépendances Rust installées par Cargo sont verrouillées (`--locked`) et la version de l'outil est explicitement fixée.
+- Les workflows refusent `pull_request_target`, les runners `ubuntu-latest` non déterministes et les références d'actions mutables.
+
+**Limites restantes :** les dépôts apt et leurs paquets, certaines dépendances téléchargées à partir de dépôts Git épinglés par commit, l'index Cargo et l'image exacte du runner ne constituent pas encore une construction hermétique/reproductible complète. Les checksums garantissent l'identité de l'archive attendue, pas l'innocuité du contenu ni la sûreté de l'éditeur. Une provenance signée, des SBOM et une stratégie de mises à jour contrôlées restent nécessaires.
