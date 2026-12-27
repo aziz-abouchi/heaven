@@ -62,7 +62,7 @@ Le type Instr de src/core/mir/types.zig expose les familles suivantes. La liste 
 |---|---|---|
 | Constantes | const_int, const_str | représentation exacte des i64 et encodage des chaînes |
 | Arithmétique | add, sub, mul, div, rem | overflow, division par zéro, troncature et cas limites |
-| Bits | band, bor, shl, shr | largeur 64 bits, décalage arithmétique, compte hors plage |
+| Bits | band, bor, shl, shr | opérations i64 ; compte de décalage masqué sur six bits (`rhs mod 64`), `shr` arithmétique |
 | Comparaisons | cmp_lt, cmp_eq | domaine numérique, égalité et représentation booléenne |
 | CFG | jump, branch, ret | ordre des blocs, terminaison et valeur de retour |
 | SSA | phi | sélection par prédécesseur, y compris boucles et branches critiques |
@@ -79,7 +79,7 @@ JavaScript Number ne représente pas exactement tous les entiers signés 64 bits
 
 Le profil initial doit utiliser BigInt pour les opérations entières exactes, ou rejeter explicitement une opération tant que sa sémantique n'est pas définie. Les opérateurs binaires JavaScript sur Number sont limités à 32 bits ; ils ne sont pas un remplacement de l'algèbre bit-à-bit 64 bits de Heaven. Le coût éventuel de BigInt doit être mesuré, pas masqué.
 
-Les règles de débordement, de division, de reste et de décalage doivent être reprises des contrats MIR/QBE/WAT et couvertes par des tests différentiels avant d'être qualifiées d'exactes.
+Le contrat MIR courant masque les comptes de `shl` et `shr` sur six bits, y compris pour les comptes négatifs, et définit `shr` comme un décalage arithmétique. Le backend JS devra appliquer explicitement ce masque avant les opérateurs BigInt ; la sémantique BigInt native d'un décalage négatif ne doit pas être laissée modifier la direction. Les règles de débordement, division et reste doivent également suivre le profil MIR et être couvertes par des tests différentiels.
 
 ## 4. Lowering du CFG et de phi
 
