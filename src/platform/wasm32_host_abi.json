@@ -273,7 +273,7 @@
       "adapter": "explicit-in-repl",
       "effect": "network.sync",
       "authorization": "explicit-host-opt-in",
-      "notes": "Legacy synchronous XHR to localhost:11434; host must explicitly permit the local service."
+      "notes": "Legacy synchronous XHR to localhost:11434; disabled unless the embedding host sets globalThis.heavenHostCapabilities.localLlmQuery = true."
     }
   ],
   "artifactPath": "zig-out/bin/heaven-freestanding.wasm",
