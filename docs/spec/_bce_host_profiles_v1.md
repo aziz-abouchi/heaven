@@ -23,6 +23,7 @@ Un backend générique n'implique pas un profil hôte particulier. En particulie
 | WASM | `wasm_freestanding` | imports explicitement déclarés, sans ABI WASI implicite |
 | WASM | `wasm_wasi_preview1` | ABI historique Preview 1 |
 | WASM | `wasm_wasi_component` | Component Model, WIT et Canonical ABI |
+| JVM | `jvm_classfile` | format classfile et contrat de vérification JVM ; version JDK/classfile à déclarer dans les métadonnées |
 | BEAM | `beam_otp` | VM BEAM avec contrat OTP, à préciser par versions |
 
 Le profil `generic` est le défaut conservateur. Un provider profile-specific ne satisfait jamais une demande générique, et un provider générique ne satisfait pas une demande profile-specific. L'égalité exacte du profil est exigée dans le matching V1.
