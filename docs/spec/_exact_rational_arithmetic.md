@@ -17,7 +17,7 @@ La représentation est exacte tant que les résultats intermédiaires et finaux 
 
 Le module fournit construction, normalisation, comparaison exacte, addition, soustraction, multiplication, division, négation et conversion explicite vers `f64`.
 
-Les multiplications et divisions annulent les facteurs communs avant de multiplier. Les additions/soustractions utilisent le PGCD des dénominateurs. Les produits et sommes intermédiaires sont contrôlés avant réduction.
+Les multiplications et divisions annulent les facteurs communs avant de multiplier. Les additions/soustractions utilisent le PGCD des dénominateurs et réduisent les intermédiaires en `i128/u128` avant de vérifier la représentation finale. `WideRational` expose des produits et quotients intermédiaires exacts en `i128/u128`, compare les fractions sans multiplication croisée (algorithme des quotients continus), puis autorise une réduction vers `Rational` seulement après sélection des extrema.
 
 ## Intérêt architectural
 
@@ -37,7 +37,7 @@ La représentation est compacte et sans allocation. Les opérations sont bornée
 ## Limites
 
 - Ce n'est pas une arithmétique de précision arbitraire.
-- Les opérations exactes peuvent échouer par dépassement.
+- Les opérations exactes peuvent échouer si le résultat canonique final dépasse `i64/u64` ; `WideRational` reste borné à `i128/u128` et ne constitue pas un BigInt.
 - La conversion vers `f64` est explicitement approximative.
 - Les sérialisations canoniques, les rationnels multi-précision et les preuves mécanisées des lois algébriques sont hors de cette tranche.
 - Les tests valident le comportement de l'implémentation, pas une preuve formelle de celle-ci.
