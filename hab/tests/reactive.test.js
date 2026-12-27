@@ -32,6 +32,30 @@ test("transactions publish one coherent snapshot", () => {
   assert.deepEqual(seen, [3, 30]);
 });
 
+test("multi-level derived graph is glitch-free across an atomic transaction", () => {
+  const a = R.cell(1), b = R.cell(1);
+  const doubled = R.derive(() => a.get() * 2);
+  const tripled = R.derive(() => b.get() * 3);
+  const total = R.derive(() => doubled.get() + tripled.get());
+  const snapshots = [];
+  const stop = R.effect(() => snapshots.push({
+    doubled: doubled.get(),
+    tripled: tripled.get(),
+    total: total.get()
+  }));
+
+  R.transaction(() => {
+    a.set(5);
+    b.set(7);
+  });
+  stop();
+
+  assert.deepEqual(snapshots, [
+    { doubled: 2, tripled: 3, total: 5 },
+    { doubled: 10, tripled: 21, total: 31 }
+  ]);
+});
+
 test("failed outer transaction discards staged writes and leaves engine usable", () => {
   const value = R.cell(1);
   assert.throws(() => R.transaction(() => { value.set(2); throw new Error("abort"); }), /abort/);
