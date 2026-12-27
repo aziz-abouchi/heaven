@@ -32,6 +32,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
   Heaven (ce que Heaven ajoute / perd).
 
+- [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) — distinction backend/profil d'hôte et matching exact des profils JavaScript/WASM.
+
 ## Convergence des talents
 
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
