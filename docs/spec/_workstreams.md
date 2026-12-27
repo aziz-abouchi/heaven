@@ -37,6 +37,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | River | C | mailbox et continuations partielles ; préemption complète non établie | scheduler relié à une machine d'exécution reprenable |
 | Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
 | Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
+| BCE / providers | A/E | contrat BCE spécifié ; planner pur à provider unique ajouté dans `src/backend/capability_equalization.zig`, tests enregistrés dans `build.zig` ; registre dynamique, composition et exécution non implémentés | connecter les exigences de capacités au MIR/backend, puis ajouter manifests versionnés et matching contractuel |
 | Target-Native First | A | contrat Reuse/Adapt/Lower/Implement, profils JVM/BEAM documentés ; aucun backend JVM/BEAM implémenté | établir une vertical slice minimale après audit des sémantiques natives |
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
 | QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
