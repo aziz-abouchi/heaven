@@ -1,3 +1,9 @@
+## 2026-12-27 — Extraction des arguments MCP
+
+- Les clés JSON de `lib/mcp/tools.hvn` sont localisées par `string_find_bytes` plutôt que par une recherche récursive Heaven.
+- `fs_read` construit désormais un scope de capability limité au chemin extrait.
+- Ajout de tests pour les arguments compacts, imbriqués et la lecture réelle de la fixture.
+
 ## 2026-12-27 — Contrat d'interopérabilité SMT-LIB
 
 - Spécification du futur émetteur SMT-LIB depuis des contraintes Heaven déjà typées, avec fragment initial volontairement limité et refus explicite des opérations non prises en charge.
