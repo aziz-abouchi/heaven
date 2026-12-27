@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — quatre rails
 
 **Date de synchronisation :** 2026-12-27
-**Baseline :** `main` resynchronisée sur le commit `d8e03e2` (2026-12-27).
+**Baseline :** `main` au commit `59679ee730f1a07c9ba903485a19443e65e46ad3` (2026-12-27).
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -25,6 +25,19 @@
 - Le philosophe/agent propose ; il ne modifie pas seul le dépôt, ne fusionne pas, ne déploie pas et ne change jamais la base de confiance.
 
 Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_hkt_hit.md` pour les contrats détaillés.
+
+## Contrat transversal Green & Fast / dualité / preuves
+
+Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il s'applique aux quatre rails sans créer un cinquième compilateur ni un second magasin d'artefacts.
+
+- Le chemin d'exécution reste compact et ne lance pas de recherche de preuve.
+- Le chemin de certification vérifie des certificats locaux, versionnés et liés aux profils sémantiques.
+- Le chemin de recherche (SMT, SAT, CAS, e-graphs, induction) produit des témoins, jamais une certification par autorité propre.
+- Les traductions déclarent leur classe : exacte, modulo normalisation, partielle ou avec perte.
+- Les dualités déclarent leurs objets, morphismes, lois, domaines et preuves.
+- Le mode rapide ne peut pas produire un statut `[PROVED]`. Les artefacts de production soumis à une exigence formelle doivent passer le mode certifié.
+
+**Critère commun :** aucun composant ne peut être promu `formally_proven` sur la seule base de tests, de fuzzing, de hashes ou d'une CI verte.
 
 ## Chantiers parallèles actifs
 
