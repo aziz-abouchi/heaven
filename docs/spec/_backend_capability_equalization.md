@@ -1,7 +1,7 @@
 # Backend Capability Equalization (BCE)
 
 **Date** : 2026-12-27  
-**Statut** : décision d'architecture et contrat de conception. Le moteur BCE, son registre de providers et son planificateur ne sont pas encore implémentés.
+**Statut au 2026-12-27** : contrat d'architecture et première tranche de planner pur à provider unique ajoutée dans `src/backend/capability_equalization.zig`, avec tests unitaires enregistrés dans `build.zig`. Le registre versionné, le matching sémantique complet, la composition multi-provider et l'exécution des providers ne sont pas implémentés.
 
 ## 1. Objectif
 
@@ -235,4 +235,4 @@ Ce découpage évite de mélanger trois notions différentes : capability Heaven
 
 Au 2026-12-27, le dépôt définit déjà Target-Native First, les stratégies `Reuse/Adapt/Lower/Implement`, les niveaux de fidélité d'interopérabilité, des capabilities River et des contrats spécialisés WASI et OTP/Pony. Il ne possède pas encore de moteur BCE général, de registre versionné de providers ni de planner multi-provider.
 
-Cette spécification ajoute le principe d'acquisition inter-backends et le sépare explicitement de l'interopérabilité bidirectionnelle. Elle ne constitue pas une preuve d'implémentation.
+Cette spécification ajoute le principe d'acquisition inter-backends et le sépare explicitement de l'interopérabilité bidirectionnelle. La tranche de code actuelle ne choisit qu'un provider déjà déclaré : elle vérifie backend cible, capacité, fidélité maximale et primitives requises, puis classe par mode de fourniture, coût déclaré et identifiant stable. Elle ne charge aucun code provider et n'établit aucune équivalence sémantique. Les tests ajoutés au build doivent être exécutés en CI avant de considérer cette tranche validée.
