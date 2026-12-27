@@ -122,8 +122,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Raisonnement et assistance au développement
 
-- [`_mathlib_index_interop.md`](./_mathlib_index_interop.md) — contrat d'indexation des déclarations Lean/Mathlib avec provenance immuable ; les énoncés importés restent externes et les proof terms exigent une vérification locale par ProofCore.
-
 - [`_smtlib_interoperability.md`](./_smtlib_interoperability.md) — contrat d'émission SMT-LIB bornée, d'oracles Z3/cvc5 et de certification indépendante par ProofCore ; émetteur et adaptateurs non implémentés.
 
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — contrat commun des résultats miniKanren/Prolog/ontologie, provenance et frontières de confiance, consommé par l'orchestrateur natif.
@@ -136,6 +134,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Modèle de valeurs et MIR typé
 
 - [`_representation_model.md`](./_representation_model.md) — distinction type logique / classe de représentation / layout et audit du modèle actuel.
+- [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
 - [`_mir_typed_values.md`](./_mir_typed_values.md) — décision retenue pour un MIR SSA typé, inspiré de Lys mais indépendant des backends ; implémentation à réaliser.
 - [`_mir_ssa_validation_v1.md`](./_mir_ssa_validation_v1.md) — contrat proposé pour dominance SSA, usages de registres, entrées de phi et validation progressive ; V1 non implémenté.
 
