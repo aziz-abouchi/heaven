@@ -96,7 +96,7 @@ test("manifest validator rejects path traversal and missing entry modules", () =
 test("manifest validator rejects duplicate module paths", () => {
   const invalid = JSON.parse(JSON.stringify(fixture));
   invalid.modules.push(JSON.parse(JSON.stringify(invalid.modules[0])));
-  assert.ok(validateManifest(invalid).includes("duplicate module path"));
+  assert.ok(validateManifest(invalid).includes("duplicate artifact path"));
 });
 
 test("manifest validator rejects undeclared or unpinned external imports", () => {
