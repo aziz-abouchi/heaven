@@ -46,6 +46,8 @@ pub const Cid = struct {
     hash_code: HashCode,
     digest: Digest,
 
+    /// Hash caller-provided bytes. This is O(bytes.len): callers handling external
+    /// input MUST enforce their profile's byte/time budget before invoking it.
     pub fn fromBytes(codec: Codec, hash_code: HashCode, bytes: []const u8) Cid {
         var digest: Digest = undefined;
         switch (hash_code) {
