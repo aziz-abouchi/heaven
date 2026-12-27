@@ -417,3 +417,11 @@ sont explicites ; aucun partage mutable implicite ni durée de vie empruntée
 n'est introduit. Cette primitive réduit une copie et une allocation de payload
 lorsque l'appelant possède déjà un buffer compatible. Le gain réel dépend de
 la taille et du profil d'utilisation et reste à mesurer.
+
+
+**Contrainte d'allocateur :** le buffer passé à `Actor.sendOwned` doit être libérable
+par l'allocateur de la mailbox. Après succès, la mailbox puis le destinataire
+le libèrent avec cet allocateur. En cas d'échec, l'appelant conserve le buffer
+et le libère avec son allocateur d'origine. Si cette compatibilité n'est pas
+garantie, utiliser `Actor.send`, qui copie les octets dans l'allocateur de la
+mailbox.
