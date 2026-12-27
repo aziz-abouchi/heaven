@@ -1,0 +1,112 @@
+# ABI hôte WASM navigateur — inventaire et trajectoire de durcissement
+
+**Date :** 2026-12-27  
+**Statut :** inventaire statique du code source et contrat de migration. Ce document n'est pas une certification de sécurité et ne prétend pas décrire les imports d'un artefact WASM construit précis.
+
+## 1. Pourquoi isoler ce chantier
+
+La cible wasm32-freestanding utilise des fonctions externes Zig pour joindre le navigateur : console, VFS, WebSocket, WebRTC, files de messages, horloge et métriques. Ces fonctions constituent une ABI hôte. Elles ne doivent pas rester un ensemble de conventions implicites dispersées entre Zig et plusieurs pages HTML.
+
+Le chantier est distinct du backend JavaScript MIR :
+- le backend JavaScript produit un module JS à partir de MIR ;
+- l'ABI hôte WASM relie un module WASM existant à un environnement JavaScript ;
+- le futur hab_web pourra empaqueter plusieurs artefacts, mais ne doit pas fusionner ces deux contrats.
+
+## 2. Inventaire de code
+
+Source de référence : src/platform/wasm32_freestanding.zig. Le fichier src/platform/wasm32_host_abi.json catalogue les déclarations externes observées, leur module, signature ABI simplifiée, capacité, effet et état de l'adaptateur identifié.
+
+| Groupe | Imports | Capacité |
+|---|---|---|
+| Console | js_console_log, js_console_error, js_log, js_write_stdout, js_write_stderr | console.write / console.error |
+| Réseau | js_websocket_connect, js_websocket_send, js_rtc_connect, js_rtc_send, js_send | network.websocket / network.webrtc |
+| Queue | js_drain_message_queue, js_get_peer_id, js_get_msg_type, js_get_timestamp, js_get_payload_ptr, js_get_payload_len, js_free_message | network.queue |
+| VFS | js_vfs_read_file, js_vfs_copy_buffer | filesystem.read |
+| Horloge | js_performance_now | clock.monotonic |
+| Métriques | js_emit_metrics | metrics.write |
+
+wasm_entry_process_input est également déclaré extern dans le fichier, mais sa définition est fournie par src/vessel/wasm_entry.zig. Le catalogue le marque link-time : ce symbole ne doit pas être présenté comme une capability navigateur.
+
+Les signatures utilisent des pointeurs wasm32 et des tailles explicites. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
+
+## 3. Écart entre hôtes existants
+
+Les hôtes ne présentent pas le même contrat :
+
+- src/vessel/public/repl.html fournit un ensemble explicite d'adaptateurs pour console, VFS, WebSocket, WebRTC, queue, horloge et métriques. L'export métriques est un no-op.
+- src/vessel/public/repl-frame.html expose un ensemble proche, mais son implémentation et ses fonctions globales ne sont pas garanties identiques.
+- src/vessel/public/heaven_host.js ne couvre qu'un sous-ensemble console, WebSocket et horloge.
+- src/vessel/public/wasm-core.js utilise un Proxy qui fabrique un fallback pour les imports absents, avec heuristiques sur les noms.
+- hab/runtime/hab_runtime.js utilise également un Proxy générique : les noms contenant now/time reçoivent performance.now(), ceux contenant len/read_file reçoivent 0, les autres reçoivent undefined.
+
+Le fallback évite parfois un LinkError mais masque les imports manquants et peut transformer une capability indisponible en opération silencieusement vide ou en valeur de repli. Il ne constitue pas un contrat d'ABI sûr. Le runtime Hab doit passer à un registre explicite, versionné et strict, après inventaire des imports de chaque artefact réellement chargé.
+
+Le fichier hab_runtime.js est actuellement un pont vers l'évaluateur Heaven embarqué en WASM : il écrit des expressions et les fait évaluer par le moteur. Il ne doit pas être présenté comme un runtime d'application compilée depuis une MIR JavaScript.
+
+## 4. Contrat cible
+
+Chaque import hôte doit déclarer :
+- nom exact et module WASM ;
+- version d'ABI et signature, incluant largeur des pointeurs et types de retour ;
+- capability requise et politique d'autorisation ;
+- effets observables et budgets ;
+- validation des plages mémoire avant toute lecture/écriture ;
+- comportement d'erreur, cancellation et fermeture ;
+- adaptateurs qui l'implémentent, avec statut explicite ;
+- statut de fidélité et limites connues.
+
+Statuts d'adaptateur : explicit, stub, denied, unavailable. Un stub ne doit jamais être confondu avec une implémentation réelle. Une fonction absente doit faire échouer l'instanciation ou produire un diagnostic explicite, jamais être inventée par un Proxy permissif.
+
+## 5. Sécurité et propriété
+
+- Vérifier ptr + len sans overflow et contre memory.buffer.byteLength avant toute vue typée.
+- Borner les tailles de messages, fichiers, files et chaînes.
+- Ne pas supposer que le pointeur reste valide après croissance de WebAssembly.Memory ; reconstruire les vues après croissance.
+- Vérifier que les identifiants de messages existent et appartiennent à la file courante.
+- Garantir exactement une libération des messages et buffers transférés.
+- Interdire les URL de WebSocket non autorisées par la policy hôte ; exiger wss en production sauf exception explicitement documentée.
+- Définir les permissions WebRTC, les serveurs ICE et les destinations réseau comme configuration d'hôte, pas comme valeur implicite du programme.
+- Distinguer une fonction no-op d'une capability effectivement disponible.
+- Révoquer les callbacks et fermer les canaux lorsque le scope ou le composant est détruit.
+
+## 6. Jalons
+
+| Jalon | Sortie | Critère de sortie |
+|---|---|---|
+| ABI-0 | inventaire JSON versionné + test de dérive | toutes les déclarations extern Zig sont cataloguées, aucune entrée dupliquée |
+| ABI-1 | introspection des imports de l'artefact | liste réelle comparée au manifeste avant instanciation |
+| ABI-2 | registre explicite d'adaptateurs | aucun Proxy de fallback ; imports inconnus refusés |
+| ABI-3 | mémoire et propriété | plages validées, limites, transfert/libération testés |
+| ABI-4 | capabilities et cancellation | permissions minimales, fermeture et erreurs testées |
+| ABI-5 | convergence Hab/River | scopes, métriques, traces, tests navigateur et budgets |
+
+## 7. Vérification actuellement ajoutée
+
+tests/wasm_host_abi_contract.js compare l'ensemble des déclarations extern de wasm32_freestanding.zig avec le manifeste JSON et vérifie que chaque entrée porte un module, une signature simplifiée, une capability, un effet et un statut d'adaptateur.
+
+Ce test détecte la dérive de l'inventaire. Il ne vérifie pas :
+- les signatures de l'artefact WASM effectivement produit ;
+- le comportement des adaptateurs JS ;
+- la sûreté mémoire à l'exécution ;
+- l'autorisation effective des capabilities ;
+- la conformité multi-navigateurs.
+
+La validation de ces points est réservée aux jalons ABI-1 à ABI-5.
+
+## 8. Sources
+
+- src/platform/wasm32_freestanding.zig
+- src/platform/wasm32_wasi.zig
+- src/vessel/wasm_entry.zig
+- src/vessel/public/repl.html
+- src/vessel/public/repl-frame.html
+- src/vessel/public/wasm-core.js
+- src/vessel/public/heaven_host.js
+- hab/runtime/hab_runtime.js
+- docs/spec/_hab_production_readiness.md
+- docs/spec/_hab_web_backend.md
+- docs/spec/_wasi_component_model.md
+
+## Conclusion
+
+L'ABI hôte WASM est une frontière de confiance et de propriété, pas une simple collection de callbacks JS. Le premier livrable rend ses déclarations visibles et détecte leur dérive. La migration vers des imports explicites et autorisés reste à réaliser ; les fallbacks Proxy actuels ne doivent pas être considérés comme une solution de production.
