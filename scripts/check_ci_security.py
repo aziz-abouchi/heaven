@@ -75,9 +75,9 @@ deploy = Path(".github/workflows/deploy.yml").read_text(encoding="utf-8")
 deploy_global = deploy.split("jobs:", 1)[0]
 if "pages: write" in deploy_global or "id-token: write" in deploy_global:
     errors.append("Deploy: Pages write and OIDC permissions must not be granted workflow-wide")
-if not re.search(r"(?ms)^  build:\\n(?:(?!^  deploy:).)*?^    permissions:\\n      contents: read\\n", deploy):
+if not re.search(r"(?ms)^  build:\n(?:(?!^  deploy:).)*?^    permissions:\n      contents: read\n", deploy):
     errors.append("Deploy: build job must have an explicit read-only contents permission")
-if not re.search(r"(?ms)^  deploy:\\n(?:(?!^  [A-Za-z0-9_-]+:).)*?^    needs: build\\n", deploy):
+if not re.search(r"(?ms)^  deploy:\n(?:(?!^  [A-Za-z0-9_-]+:).)*?^    needs: build\n", deploy):
     errors.append("Deploy: privileged deployment job must depend on the build job")
 deploy_job = deploy.split("  deploy:", 1)[1] if "  deploy:" in deploy else ""
 if "pages: write" not in deploy_job or "id-token: write" not in deploy_job:
