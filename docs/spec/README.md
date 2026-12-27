@@ -163,7 +163,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Compilation certifiée
 - [`_mir_local_fold_certificate_v1.md`](./_mir_local_fold_certificate_v1.md) — vérification indépendante d'une réécriture locale de constant folding MIR.
 
-- [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
+- [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture de validation indépendante Core → MIR → backend et limites du TCB ; premier vérificateur local MIR implémenté, chaîne complète non disponible.
 
 ## Modèle de valeurs et MIR typé
 
