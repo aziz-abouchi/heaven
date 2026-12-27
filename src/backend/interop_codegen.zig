@@ -433,7 +433,7 @@ test "WIT import accepts comments and rejects unsupported resources" {
         \\interface api { resource file; }
         \\world files { export api; }
     ;
-    try std.testing.expectError(error.InvalidIdentifier, importWit(std.testing.allocator, resource_wit));
+    try std.testing.expectError(error.InvalidWit, importWit(std.testing.allocator, resource_wit));
 }
 
 test "WIT import rejects package versions instead of discarding them" {
