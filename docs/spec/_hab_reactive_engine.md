@@ -1,6 +1,6 @@
 # Hab Reactive Engine
 
-**Status:** JavaScript bootstrap runtime prototype with Node contract tests. Not yet integrated with Heaven-generated bindings or the Web Components lifecycle.
+**Status:** JavaScript bootstrap runtime prototype with Node contract tests and a first Web Components lifecycle adapter. Not integrated with Heaven-generated bindings or a production browser build.
 
 ## Runtime currently present
 
@@ -16,10 +16,10 @@ No multidirectional constraint solver, KnowledgeCell domains, provenance/retract
 
 Hab retains pure MVU init/update/view. Fine-grained cells serve local state and derived UI values; MVU remains useful for explicit transitions, replay and application messages. Typed adapters connect the two.
 
-The next DOM adapter creates one reactive scope per connected component, binds each derived value to the smallest relevant DOM sink (text, property, attribute, class or event), disposes the scope on disconnection and creates a fresh one on reconnection. It never replaces the whole ShadowRoot for a scalar update. Untrusted values use text/property APIs, never HTML concatenation.
+The Web Components adapter now creates a component scope on connection and a render scope for DOM bindings. It exposes bindText, bindProperty, bindAttribute and listen; the render scope is disposed before a replacement render and on disconnection. A fine-grained cell update can update a bound text node without rerendering or replacing the ShadowRoot. This is a contract prototype, not yet a production browser build. Untrusted values use text/property APIs, never HTML concatenation.
 
 Custom Elements, Shadow DOM and Custom Events remain the browser-native boundary. No Virtual DOM is required.
 
 ## Verification gates
 
-Add real-browser tests for disconnect/reconnect, cleanup, transaction snapshots, nested updates, event order, attribute/property reflection, focus retention and accessibility. DOM simulation does not replace Chromium/Firefox/WebKit integration.
+Add real-browser tests for disconnect/reconnect, cleanup, transaction snapshots, nested updates, event order, attribute/property reflection, focus retention and accessibility. The Node contract harness uses a simulated DOM and does not replace Chromium/Firefox/WebKit integration.

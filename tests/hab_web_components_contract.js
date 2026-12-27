@@ -9,6 +9,10 @@ class FakeNode {
   constructor(name = "node", text = "") { this.name = name; this.textContent = text; this.children = []; }
   appendChild(node) { this.children.push(node); return node; }
   replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { (this.attributes ||= new Map()).set(name, value); }
+  removeAttribute(name) { this.attributes?.delete(name); }
+  addEventListener(type, listener) { (this.listeners ||= []).push([type, listener]); }
+  removeEventListener(type, listener) { this.listeners = (this.listeners || []).filter(x => x[0] !== type || x[1] !== listener); }
 }
 class FakeCustomEvent {
   constructor(type, options) { this.type = type; Object.assign(this, options); }
@@ -31,6 +35,8 @@ const window = {
   }
 };
 const context = vm.createContext({ window });
+vm.runInContext(fs.readFileSync("hab/runtime/reactive.js", "utf8"), context);
+window.HabReactive = context.HabReactive;
 vm.runInContext(fs.readFileSync("hab/runtime/web_components.js", "utf8"), context);
 const RealmTypes = vm.runInContext("({ String, Number, Boolean })", context);
 const api = window.habComponents;
@@ -118,5 +124,24 @@ element.disconnectedCallback();
 element.disconnectedCallback();
 assert.equal(element.disconnected, true);
 assert.equal(element.isConnected, true);
+
+class ReactiveElement extends api.HabElement {
+  onConnect() { this.model = window.HabReactive.cell("first"); }
+  render() { this.renderCount = (this.renderCount || 0) + 1; return new FakeNode("span"); }
+  afterRender() { this.bindText(this.renderRoot.children[0], () => this.model.get()); }
+}
+api.define("hab-reactive", ReactiveElement);
+const reactiveElement = api.create("hab-reactive");
+reactiveElement.isConnected = true;
+reactiveElement.connectedCallback();
+pending.shift()();
+assert.equal(reactiveElement.renderRoot.children[0].textContent, "first");
+assert.equal(reactiveElement.renderCount, 1);
+reactiveElement.model.set("second");
+assert.equal(reactiveElement.renderRoot.children[0].textContent, "second");
+assert.equal(reactiveElement.renderCount, 1, "cell updates must not replace the ShadowRoot");
+reactiveElement.disconnectedCallback();
+assert.equal(reactiveElement.model.disposed, true);
+assert.throws(() => reactiveElement.model.get(), /disposed cell/);
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");

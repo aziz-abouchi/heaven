@@ -13,6 +13,10 @@ const componentSource = fs.readFileSync(componentSourcePath, "utf8");
 const componentServed = fs.readFileSync(componentServedPath, "utf8");
 const debugSource = fs.readFileSync("hab/runtime/debug.html", "utf8");
 const debugServed = fs.readFileSync("src/vessel/public/hab/runtime/debug.html", "utf8");
+const reactiveSource = fs.readFileSync("hab/runtime/reactive.js", "utf8");
+const reactiveServed = fs.readFileSync("src/vessel/public/hab/runtime/reactive.js", "utf8");
+const indexSource = fs.readFileSync("hab/runtime/index.html", "utf8");
+const indexServed = fs.readFileSync("src/vessel/public/hab/runtime/index.html", "utf8");
 const indexSource = fs.readFileSync("hab/runtime/index.html", "utf8");
 const indexServed = fs.readFileSync("src/vessel/public/hab/runtime/index.html", "utf8");
 
@@ -20,6 +24,9 @@ const indexServed = fs.readFileSync("src/vessel/public/hab/runtime/index.html", 
 assert.equal(served, source, "Hab runtime copies must remain byte-for-byte identical");
 assert.equal(componentServed, componentSource, "Hab Web Components copies must remain byte-for-byte identical");
 assert.equal(debugServed, debugSource, "Hab debug entrypoint copies must remain byte-for-byte identical");
+assert.equal(reactiveServed, reactiveSource, "Hab reactive runtime copies must remain byte-for-byte identical");
+assert.equal(indexServed, indexSource, "Hab index entrypoint copies must remain byte-for-byte identical");
+assert.ok(indexSource.indexOf("reactive.js") < indexSource.indexOf("web_components.js"), "Hab reactive runtime must load before Web Components");
 assert.equal(indexServed, indexSource, "Hab index entrypoint copies must remain byte-for-byte identical");
 assert.ok(indexSource.indexOf("reactive.js") < indexSource.indexOf("web_components.js"), "Hab reactive runtime must load before Web Components");
 

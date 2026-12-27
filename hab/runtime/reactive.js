@@ -6,7 +6,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
   let active = null, activeScope = null, transactionDepth = 0, pendingWrites = null, flushing = false, nextSequence = 1;
-  const effectQueue = new Set(), propagatorQueue = new Set();
+  const derivedQueue = new Set(), effectQueue = new Set(), propagatorQueue = new Set();
   const MAX_PROPAGATION_ROUNDS = 1000;
 
   function own(dispose) {
@@ -25,19 +25,24 @@
   function invalidate(node) {
     if (node.disposed || node.stale) return;
     node.stale = true;
-    for (const subscriber of node.subscribers) invalidate(subscriber);
-    if (node.kind === "effect") effectQueue.add(node);
+    if (node.kind === "derived") {
+      if (node.subscribers.size) derivedQueue.add(node);
+    } else if (node.kind === "effect") effectQueue.add(node);
   }
   function flush() {
     if (flushing || transactionDepth !== 0) return;
     flushing = true;
     try {
       let rounds = 0;
-      while (effectQueue.size || propagatorQueue.size) {
+      while (effectQueue.size || derivedQueue.size || propagatorQueue.size) {
         if (++rounds > MAX_PROPAGATION_ROUNDS) throw new Error("[hab] reactive propagation exceeded its round budget");
         const ps = Array.from(propagatorQueue).sort((a, b) => a.sequence - b.sequence);
         propagatorQueue.clear();
         for (const p of ps) if (!p.disposed) p.run();
+        // Recompute derived nodes before waking consumers; equal results suppress downstream work.
+        const derived = Array.from(derivedQueue);
+        derivedQueue.clear();
+        for (const d of derived) if (!d.disposed && d.stale) d.run();
         const effects = Array.from(effectQueue);
         effectQueue.clear();
         for (const e of effects) if (!e.disposed && e.stale) e.run();
@@ -144,7 +149,7 @@
         if (this.disposed) return;
         this.disposed = true; cleanup(this);
         for (const subscriber of this.subscribers) invalidate(subscriber);
-        this.subscribers.clear(); effectQueue.delete(this);
+        this.subscribers.clear(); effectQueue.delete(this); derivedQueue.delete(this);
       }
     };
   }
@@ -207,11 +212,26 @@
     try { current.value = fn(); }
     catch (error) { activeScope = parent; disposeScope(current); throw error; }
     activeScope = parent;
-    return Object.freeze({
+    const handle = Object.freeze({
       value: current.value,
       get disposed() { return current.disposed; },
+      run(callback) {
+        if (current.disposed) throw new Error("[hab] run in disposed scope");
+        if (typeof callback !== "function") throw new TypeError("[hab] scope.run expects a function");
+        const previous = activeScope;
+        activeScope = current;
+        try { return callback(); } finally { activeScope = previous; }
+      },
+      own(dispose) {
+        if (current.disposed) throw new Error("[hab] resource registered in disposed scope");
+        if (typeof dispose !== "function") throw new TypeError("[hab] scope.own expects a disposer");
+        current.disposers.push(dispose);
+        return dispose;
+      },
       dispose() { disposeScope(current); }
     });
+    own(() => disposeScope(current));
+    return handle;
   }
   return Object.freeze({ cell, derive, effect, event, propagator, transaction, scope });
 });
