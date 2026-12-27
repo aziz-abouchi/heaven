@@ -125,6 +125,20 @@ le nettoyage global de libdatachannel est chargé de vider ce registre.
 Cette stratégie évite de détruire une ressource en concurrence avec
 le nettoyage global.
 
+### Disponibilité du DataChannel
+
+L'adaptateur natif suit désormais l'état d'ouverture du DataChannel dans
+un indicateur atomique propre au pair. Les callbacks open/closed mettent
+cet état à jour ; la fermeture du pair le remet à false avant de détacher
+les handles. `heaven_rtc_send` refuse donc un envoi tant que le canal
+n'a pas signalé son ouverture, au lieu de confondre l'existence d'un
+handle avec la disponibilité du transport.
+
+Cette garde est une protection locale de cycle de vie, pas une preuve de
+livraison distante. Le retour positif de `rtcSendMessage` indique
+l'acceptation par libdatachannel, pas l'acquittement applicatif du pair.
+Le test de bout en bout entre deux processus indépendants reste requis.
+
 ## Vérifications
 
 Le build natif avec `zig build -Dwebrtc-native=true` et le build
