@@ -1,0 +1,53 @@
+-- core/std/lawcheck.hvn — vérification de lois algébriques et duales.
+--
+-- Lawcheck compose Quickcheck : les lois restent des fonctions Heaven
+-- ordinaires et les campagnes sont déterministes par seed.
+-- Les résultats distinguent les deux sens d'une loi bidirectionnelle.
+import "core/std/quickcheck.hvn" as Q
+
+-- Adapte une propriété unaire à la campagne Quickcheck.
+check_unary law gen n =
+  (Q.check (lambda x -> (law x)) gen n)
+
+-- Adaptateur binaire. Les deux valeurs sont générées avec des états
+-- consécutifs pour éviter de réutiliser accidentellement le même sample.
+binary_holds law (pair a b) = (law a b)
+binary_sample gen_a gen_b seed =
+  (pair (gen_a seed) (gen_b (Q.next seed)))
+check_binary law gen_a gen_b n =
+  (Q.check
+    (lambda sample -> (binary_holds law sample))
+    (lambda seed -> (binary_sample gen_a gen_b seed))
+    n)
+
+-- Vérifie séparément les deux directions d'une équivalence/inverse :
+-- left_to_right : right(left(x)) = x
+-- right_to_left : left(right(y)) = y
+roundtrip_lr left right x = (= (right (left x)) x)
+roundtrip_rl left right y = (= (left (right y)) y)
+check_roundtrip left right gen_left gen_right n =
+  (pair
+    (check_unary (lambda x -> (roundtrip_lr left right x)) gen_left n)
+    (check_unary (lambda y -> (roundtrip_rl left right y)) gen_right n))
+
+-- Une involution est sa propre inverse : f(f(x)) = x.
+check_involution f gen n =
+  (check_unary (lambda x -> (= (f (f x)) x)) gen n)
+
+-- Une opération binaire est commutative si op(a,b) = op(b,a).
+check_commutative op gen n =
+  (check_binary (lambda a b -> (= (op a b) (op b a))) gen gen n)
+
+-- Une opération binaire est associative si op(op(a,b),c)=op(a,op(b,c)).
+ternary_holds law (pair a (pair b c)) = (law a b c)
+ternary_sample gen seed =
+  (pair (gen seed) (pair (gen (Q.next seed)) (gen (Q.next (Q.next seed)))))
+check_ternary law gen n =
+  (Q.check
+    (lambda sample -> (ternary_holds law sample))
+    (lambda seed -> (ternary_sample gen seed))
+    n)
+check_associative op gen n =
+  (check_ternary
+    (lambda a b c -> (= (op (op a b) c) (op a (op b c))))
+    gen n)
