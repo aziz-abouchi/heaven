@@ -393,6 +393,7 @@ test "precompileReachableUserFns — chaîne transitive" {
         alloc, &store, &engine, "reach_f",
         try store.call("reach_g", &.{}),
     );
+    try store.setFunctionSignature("reach_f", &.{}, null);
 
     var mf = mir.MirFunction.initWithStore(alloc, &store);
     defer mf.deinit();
