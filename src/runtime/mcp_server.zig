@@ -746,3 +746,46 @@ test "MCP JSON schema primitive type matching is strict" {
     try std.testing.expect(!jsonValueMatchesSchemaType(.{ .integer = 7 }, "string"));
     try std.testing.expect(!jsonValueMatchesSchemaType(.{ .string = "7" }, "integer"));
 }
+
+
+test "MCP registry schema accepts valid string arguments and rejects missing or mistyped values" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    server.ensureHeaven();
+
+    const missing = try server.validateToolArguments("heaven_eval", null);
+    try std.testing.expect(missing != null);
+    std.testing.allocator.free(missing.?);
+
+    const valid_parsed = try std.json.parseFromSlice(
+        std.json.Value,
+        std.testing.allocator,
+        "{\\"expression\\":\\"1 + 2\\"}",
+        .{},
+    );
+    defer valid_parsed.deinit();
+    const valid_error = try server.validateToolArguments("heaven_eval", valid_parsed.value);
+    try std.testing.expect(valid_error == null);
+
+    const mistyped_parsed = try std.json.parseFromSlice(
+        std.json.Value,
+        std.testing.allocator,
+        "{\\"expression\\":42}",
+        .{},
+    );
+    defer mistyped_parsed.deinit();
+    const mistyped = try server.validateToolArguments("heaven_eval", mistyped_parsed.value);
+    try std.testing.expect(mistyped != null);
+    std.testing.allocator.free(mistyped.?);
+
+    const scalar_parsed = try std.json.parseFromSlice(
+        std.json.Value,
+        std.testing.allocator,
+        "\\"not-an-object\\"",
+        .{},
+    );
+    defer scalar_parsed.deinit();
+    const scalar = try server.validateToolArguments("heaven_eval", scalar_parsed.value);
+    try std.testing.expect(scalar != null);
+    std.testing.allocator.free(scalar.?);
+}
