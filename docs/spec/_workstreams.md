@@ -85,8 +85,8 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
 | #208 — ABI hôte WASM | ouverte ; 25 imports catalogués sur trois sources ; test d'artefact ESM ; imports `js_ollama_query` et `send_proof_response` découverts puis catalogués ; XHR local protégé par opt-in hôte ; `send_proof_response` stub dans REPL-frame et `send_work_steal_response` sans adaptateur ; CI du HEAD `7a309a7` en cours | confirmer l'introspection de l'artefact, étendre le refus fermé aux runtimes Proxy et documenter les permissions effectives |
 | #210 — backends JVM/BEAM | A/E | contrats de lowering local, interop Java/OTP, QTT, BCE, provenance et vérification ; documentation uniquement | audit et prototypes bloqués par Typed MIR M0-M2 |
-| #212 — Typed MIR M0 | A | audit des types logiques/quantités QTT ; CoreLowerer préserve déjà les signatures `fn_decl` dans Store, mais `source_file` rend `inferType` inopérant et `FnDef` n'attache pas ces signatures aux registres | proposer IDs stables de signatures, correspondances registre/paramètre et tests de non-perte avant M1 |
-| #215 — CoreLowerer signature regression | A/B | test empilé sur #212 ; vérifie les cinq états de quantité, types/ordre des paramètres et type de retour dans `Store.FunctionSignature` ; CI en cours | étendre la conservation à la correspondance `param_regs` puis aux valeurs SSA |
+| #221 — Typed MIR M0 | A/B/E | index stable des signatures déclarées, statut de correspondance par fonction et tests de conservation CoreLowerer ; CI en cours | mapping explicite des paramètres MIR vers la signature, puis ValueInfo par registre |
+| #221 — Typed MIR M0 signature preservation | A/B | audit M0, test CoreLowerer des cinq quantités et premier raccordement `FnDef.signature` avec index stable et états `absent/arity_mismatch/parameter_mismatch/attached` ; CI en cours | valider CI, puis matérialiser le mapping par registre et propager à SSA/closures/SCC |
 
 
 
