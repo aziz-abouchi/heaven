@@ -406,6 +406,8 @@ pub fn planAll(
     const entries = allocator.alloc(PlanEntry, requests.len) catch return error.OutOfMemory;
     errdefer allocator.free(entries);
 
+    // Validate the request set before provider selection so an earlier
+    // missing provider cannot mask a duplicate requirement later in the batch.
     for (requests, 0..) |request, request_index| {
         for (requests[0..request_index]) |previous| {
             if (previous.target_backend == request.target_backend and
@@ -414,6 +416,9 @@ pub fn planAll(
                 return error.DuplicateRequest;
             }
         }
+    }
+
+    for (requests, 0..) |request, request_index| {
         const selected = select(providers, request) orelse return error.MissingCapability;
         entries[request_index] = .{
             .request_index = request_index,
