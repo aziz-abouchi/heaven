@@ -28,8 +28,9 @@ name_pat _ = (q 0) + "name" + (q 0) + ":"
 path_pat _ = (q 0) + "path" + (q 0) + ":"
 
 extract_at body pat_str =
-  if (find_str_from body pat_str 0) < 0 then ""
-  else str_val body ((find_str_from body pat_str 0) + (string_length pat_str))
+  let pos = string_find_bytes body pat_str in
+  if pos < 0 then ""
+  else str_val body (pos + (string_length pat_str))
 extract_text body = extract_at body (text_pat 0)
 extract_name body = extract_at body (name_pat 0)
 extract_path body = extract_at body (path_pat 0)
@@ -38,7 +39,7 @@ extract_path body = extract_at body (path_pat 0)
 run_echo body = extract_text body
 run_time_sec _ = int_to_string (T.now_sec 0)
 run_time_ms _ = int_to_string (T.now_ms 0)
-run_fs_read body = @fs_read (cap_acquire "fs:read") (extract_path body)
+run_fs_read body = let path = extract_path body in @fs_read (cap_acquire (string_concat "fs:read:" path)) path
 run_count body = int_to_string (string_length (extract_text body))
 
 -- Wrappers locaux (evite le bug qualifie-direct dans if)
