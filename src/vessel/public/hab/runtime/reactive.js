@@ -274,6 +274,7 @@
       if (disposed) throw new Error("[hab] read from disposed behavior");
     }
     return Object.freeze({
+      get disposed() { return disposed; },
       sample() { ensureLive(); return source.get(); },
       get() { ensureLive(); return source.get(); },
       set(value) {
