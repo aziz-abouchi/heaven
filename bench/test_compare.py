@@ -18,7 +18,8 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_stdout_is_the_only_program_result(self):
         self.assertEqual(observed_output({"stdout": "42\n", "stderr": "warning"}), "42")
         self.assertEqual(observed_output({"stdout": " 42 \n", "stderr": "warning"}), " 42 ")
-        self.assertEqual(observed_output({"stdout": "", "stderr": "42\\n"}), "")
+        self.assertEqual(observed_output({"stdout": "42\n\n", "stderr": "warning"}), "42\n")
+        self.assertEqual(observed_output({"stdout": "", "stderr": "42\n"}), "")
 
     def test_p95_uses_nearest_rank(self):
         self.assertEqual(percentile(list(range(1, 21)), 0.95), 19)
