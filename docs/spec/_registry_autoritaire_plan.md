@@ -149,3 +149,8 @@ src/runtime/mcp_server.zig : les noms, descriptions et schémas annoncés
 ne sont plus dupliqués dans le transport Zig. Le dispatch des fonctions
 reste une table de branches Zig, ce qui est un sujet distinct à traiter
 après l'admission centralisée.
+
+
+## Admission et validation des appels
+
+Le serveur MCP doit valider les arguments de `tools/call` à partir du `inputSchema` autoritaire du registre avant tout effet. Le sous-ensemble V0 couvre les objets, propriétés, champs `required` et types JSON primitifs. La conformité intégrale JSON Schema, les contraintes avancées, la canonicalisation filesystem et l'isolation des outils restent hors de ce V0.
