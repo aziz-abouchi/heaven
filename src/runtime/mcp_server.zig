@@ -760,7 +760,7 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     const valid_parsed = try std.json.parseFromSlice(
         std.json.Value,
         std.testing.allocator,
-        "{\\"expression\\":\\"1 + 2\\"}",
+        "{\"expression\":\"1 + 2\"}",
         .{},
     );
     defer valid_parsed.deinit();
@@ -770,7 +770,7 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     const mistyped_parsed = try std.json.parseFromSlice(
         std.json.Value,
         std.testing.allocator,
-        "{\\"expression\\":42}",
+        "{\"expression\":42}",
         .{},
     );
     defer mistyped_parsed.deinit();
@@ -781,7 +781,7 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     const scalar_parsed = try std.json.parseFromSlice(
         std.json.Value,
         std.testing.allocator,
-        "\\"not-an-object\\"",
+        "\"not-an-object\"",
         .{},
     );
     defer scalar_parsed.deinit();
