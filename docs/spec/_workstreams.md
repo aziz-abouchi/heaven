@@ -1,7 +1,7 @@
 # Pilotage des chantiers Heaven — cinq rails
 
 **Date de synchronisation :** 2026-12-27
-**Baseline :** `main` après fusion du socle scientifique, du validateur SSA V1 et du runtime réactif Hab, commit `0ab3ff0700f82fd1bd30ccd4899a2f5a4c8f5430` (2026-12-27).
+**Baseline :** `main` après les fusions #285 (ExactQuantity) et #286 (Hab Behavior/Event), commit `971c5e5e5fb5d1cfc32d3b04a46cba077dc711e3` (2026-12-27).
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -42,42 +42,35 @@ Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il
 
 ## Chantiers parallèles actifs
 
-| Chantier | Rail | État vérifié au 2026-12-26 | Prochaine sortie |
+| Chantier | Rail | État vérifié au 2026-12-27 | Prochaine sortie |
 |---|---|---|---|
-| Noyau cubique | A/D | cible HoTT cubique computationnelle décidée ; PR #112 fusionnée ; implémentation cubique non revendiquée | audit unique des représentations, substitutions, conversion et chemins de vérification |
-| HKT | B | architecture décrite dans `_heaven_otp_hkt_hit.md` ; implémentation non vérifiée | kind system minimal, polymorphisme de constructeurs et tests négatifs |
-| HIT | A/B/D | cible alignée sur le calcul cubique ; HIT natifs non implémentés | schémas admissibles, éliminateurs et règles de calcul mécanisés |
-| Heaven OTP | B/C | architecture proposée ; composants River existants partiels | contrat Service/StateMachine local puis supervision |
-| River | C | mailbox et continuations partielles ; préemption complète non établie | scheduler relié à une machine d'exécution reprenable |
-| Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
-| Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
-| BCE / providers | A/E | contrat BCE spécifié ; planner pur à provider unique ajouté dans `src/backend/capability_equalization.zig`, tests enregistrés dans `build.zig` ; registre dynamique, composition et exécution non implémentés | connecter les exigences de capacités au MIR/backend, puis ajouter manifests versionnés et matching contractuel |
-| Target-Native First | A | contrat Reuse/Adapt/Lower/Implement, profils JVM/BEAM documentés ; aucun backend JVM/BEAM implémenté | établir une vertical slice minimale après audit des sémantiques natives |
-| Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
+| Noyau cubique / HoTT | A/D | fondation et audit cubiques documentés ; aucun noyau HoTT complet ni univalence computationnelle prouvée revendiqués | mécaniser une règle de calcul cubique dans un noyau indépendant |
+| HKT / HIT / Heaven OTP | A/B/C/D | contrats d'architecture existants ; intégration native complète non établie | kind system minimal, HIT admissibles, comportements et supervision vérifiables |
+| River | C | scheduler possède un jeton de continuation opaque, génération et reprise one-shot dans la PR #291 ; capture/restauration machine non intégrée | relier le handle à l'objet Continuation et à son propriétaire runtime |
+| Hab | C | runtime réactif fusionné (#269), Behavior/Event fusionné (#286) ; IDE, renderer et debugger restent incomplets | composants, SSR, routage et observabilité sur les événements réels |
+| Bootstrap / self-hosting | A/C | frontière Zig transitoire documentée ; compilation Core/MIR/QBE entièrement auto-hébergée non atteinte | inventaire de migration par composant et première tranche Heaven-native |
+| BCE / providers | A/E | profils d'hôte et planification atomique fusionnés (#277) ; résolution multi-provider et exécution dynamique non implémentées | connecter les exigences de capacités au MIR/backend |
+| Target-Native First | A | profils JVM/BEAM/JS documentés dans la consolidation #291 ; backends JVM/BEAM non opérationnels | vertical slice JVM ou BEAM avec sémantique et round-trip mesurés |
+| Compilation certifiée | A/D | vérificateur indépendant d'une réécriture locale MIR candidat dans #291 ; aucune préservation globale démontrée | lier le témoin au bloc/fonction, à la dominance et aux artefacts canoniques |
+| Sciences / métrologie | E | `Rational` et `ExactQuantity` fusionnés (#285) ; intervalles rationnels exacts candidats dans #292 | propriétés, unités composées et provenance des mesures |
+| Pattern dispatch | B | cascade ordonnée existante ; exhaustivité et inaccessibilité des clauses à étendre | tests exhaustivité, clauses inaccessibles, gardes et effets |
 | QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 
 ## État des PR synchronisées
 
-| PR | État vérifié au 2026-12-26 | Suite |
+| PR | État vérifié au 2026-12-27 | Suite |
 |---|---|---|
-| #102 — charte Green & Fast / streams resource-aware | fusionnée, CI verte sur le HEAD fusionné | appliquer les budgets aux implémentations réelles |
-| #103 — harness de benchmark | fusionnée, CI verte sur le HEAD testé | étendre corpus et baselines externes |
-| #104 — dequeue FIFO amorti | fusionnée, optimisation algorithmique locale | mesurer coût, copies et allocations |
-| #105 — intégrité épistémique / développement conversationnel | fusionnée (`d846107`), CI verte sur le HEAD exact | intégrer les contrats sans systèmes parallèles |
-| #107 — contrats Heaven/River/Hab | fusionnée (`6eb7d55`) | appliquer les contrats au parcours vertical |
-| #110 — transfert owned de mailbox | fusionnée (`4351842`) ; CI verte sur HEAD exact `92f36b4` | mesurer les coûts de bout en bout ; ne pas généraliser à toute la chaîne de messages |
-| #111 — formalisation Heaven / interop Pony | fermée, remplacée par PR #117 | suivre la PR #117 |
-| #112 — fondation HoTT cubique computationnelle | fusionnée (`dd99aa0`), CI verte sur le HEAD exact | prototyper les règles cubiques et comparer CCHM / Cartesian |
-| #113 — Heaven OTP, HKT et HIT | fusionnée (`15f58b2`) ; CI verte sur le HEAD exact `1dbf825` | intégrer les comportements dans River/Hab et mécaniser HKT/HIT |
-| #114 — audit du noyau cubique | fusionnée (`6d3c83e`) ; CI verte sur le HEAD exact `8c4c929` | corriger application, conversion et règles cubiques avant extension du noyau |
-| #115 — Target-Native First JVM/BEAM | fermée, remplacée par PR #124 | suivre la PR #124 |
-| #117 — formalisation Heaven / interop Pony | fusionnée (`63f6d92`) ; CI verte sur le HEAD exact `27dde925` | poursuivre la mécanisation cubique et l'interop par tranches vérifiées |
-| #118 — Target-Native First JVM/BEAM | fermée, remplacée par PR #124 après resynchronisation du main | suivre la PR #124 |
-| #120 — contrat de validation SSA V1 | fermée, remplacée par PR #125 sur la base `63f6d92` | valider la revue et la CI du contrat SSA V1 |
-| #124 — Target-Native First + bidirectionnel | ouverte ; HEAD `edc4ae0` ; CI en cours | valider la CI puis prototyper profils et vertical slices JVM/BEAM |
-| #125 — contrat de validation SSA V1 | reconstruction sur le `main` courant ; CI à lancer | préciser les invariants d'entrée/CFG puis implémenter V1a |
+| #264 — contrat Green & Fast / dualité | fusionnée | appliquer aux implémentations et aux profils sémantiques |
+| #265 — fondations scientifiques | fusionnée | étendre quantités, incertitude et provenance |
+| #266 — validateur MIR SSA V1 | fusionnée | brancher progressivement les contrôles sur les frontières de certification |
+| #269 — runtime réactif Hab | fusionnée | poursuivre composants et intégration serveur |
+| #277 — BCE profils + batch planning | fusionnée | connecter le planner au choix effectif des backends |
+| #285 — rationnels et ExactQuantity | fusionnée (`878e492`) | compléter les intervalles exacts |
+| #286 — Hab Behavior/Event | fusionnée (`7a0c860`) | ajouter composition temporelle et scheduling River |
+| #291 — architecture, certificat MIR et leases River | ouverte ; CI en cours sur le HEAD `08ce5df` | valider la CI complète puis fusionner |
+| #292 — ExactBoundedQuantity | ouverte ; CI en cours sur le HEAD `741cd4f` | valider la CI complète puis fusionner |
 
-Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
+Les PR #287/#288/#289 sont remplacées par #291 ; #290 est fermée comme doublon. Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
 ## Règles anti-interférence
 
