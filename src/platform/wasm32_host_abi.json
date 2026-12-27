@@ -258,8 +258,27 @@
       "capability": "metrics.emit",
       "adapter": "no-op-in-repl",
       "effect": "metrics.write"
+    },
+    {
+      "name": "js_ollama_query",
+      "module": "env",
+      "params": [
+        "prompt_ptr32",
+        "prompt_len32",
+        "out_ptr32",
+        "out_max32"
+      ],
+      "result": "usize32",
+      "capability": "network.local_llm.query",
+      "adapter": "explicit-in-repl",
+      "effect": "network.sync",
+      "authorization": "explicit-host-opt-in",
+      "notes": "Legacy synchronous XHR to localhost:11434; host must explicitly permit the local service."
     }
   ],
   "artifactPath": "zig-out/bin/heaven-freestanding.wasm",
-  "nonFunctionImports": []
+  "nonFunctionImports": [],
+  "additionalSources": [
+    "src/runtime/agent/llm.zig"
+  ]
 }
