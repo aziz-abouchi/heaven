@@ -49,9 +49,8 @@ pub const Rational = struct {
         const left = @as(i128, a.numerator) * @as(i128, a_factor);
         const right = @as(i128, b.numerator) * @as(i128, b_factor);
         const sum = std.math.add(i128, left, right) catch return error.Overflow;
-        const numerator = try checkedI64(sum);
-        const denominator = try checkedU64(@as(u128, a.denominator) * @as(u128, a_factor));
-        return init(numerator, denominator);
+        const denominator = @as(u128, a.denominator) * @as(u128, a_factor);
+        return normalizeWide(sum, denominator);
     }
 
     pub fn sub(a: Rational, b: Rational) RationalError!Rational {
@@ -61,9 +60,8 @@ pub const Rational = struct {
         const left = @as(i128, a.numerator) * @as(i128, a_factor);
         const right = @as(i128, b.numerator) * @as(i128, b_factor);
         const difference = std.math.sub(i128, left, right) catch return error.Overflow;
-        const numerator = try checkedI64(difference);
-        const denominator = try checkedU64(@as(u128, a.denominator) * @as(u128, a_factor));
-        return init(numerator, denominator);
+        const denominator = @as(u128, a.denominator) * @as(u128, a_factor);
+        return normalizeWide(difference, denominator);
     }
 
     pub fn mul(a: Rational, b: Rational) RationalError!Rational {
@@ -128,6 +126,44 @@ fn gcd(a: u64, b: u64) u64 {
     return if (x == 0) 1 else x;
 }
 
+fn magnitude128(value: i128) u128 {
+    if (value >= 0) return @intCast(value);
+    return @as(u128, @intCast(-(value + 1))) + 1;
+}
+
+fn gcd128(a: u128, b: u128) u128 {
+    var x = a;
+    var y = b;
+    while (y != 0) {
+        const remainder = x % y;
+        x = y;
+        y = remainder;
+    }
+    return if (x == 0) 1 else x;
+}
+
+fn divideSigned128(value: i128, divisor: u128) i128 {
+    const quotient = magnitude128(value) / divisor;
+    if (value >= 0) return @intCast(quotient);
+    if (quotient == (@as(u128, 1) << 127)) return std.math.minInt(i128);
+    return -@as(i128, @intCast(quotient));
+}
+
+/// Reduce in the wide domain before checking the public i64/u64 representation.
+/// This accepts results whose unreduced intermediate numerator/denominator are
+/// outside the public bounds but whose canonical fraction fits.
+fn normalizeWide(numerator: i128, denominator: u128) RationalError!Rational {
+    if (denominator == 0) return error.DivisionByZero;
+    if (numerator == 0) return Rational.zero;
+    const divisor = gcd128(magnitude128(numerator), denominator);
+    const reduced_numerator = divideSigned128(numerator, divisor);
+    const reduced_denominator = denominator / divisor;
+    return .{
+        .numerator = try checkedI64(reduced_numerator),
+        .denominator = try checkedU64(reduced_denominator),
+    };
+}
+
 fn checkedI64(value: i128) RationalError!i64 {
     if (value < std.math.minInt(i64) or value > std.math.maxInt(i64)) return error.Overflow;
     return @intCast(value);
@@ -143,6 +179,19 @@ test "rational normalization and exact comparisons" {
     try std.testing.expect(half.eql(try Rational.init(1, 2)));
     try std.testing.expectEqual(std.math.Order.lt, half.compare(Rational.one));
     try std.testing.expect((try Rational.init(-6, 9)).eql(try Rational.init(-2, 3)));
+}
+
+test "addition reduces wide intermediates before checking canonical bounds" {
+    const x = try Rational.init(std.math.maxInt(i64), @as(u64, 1) << 63);
+    const doubled = try Rational.add(x, x);
+    try std.testing.expect(doubled.eql(try Rational.init(std.math.maxInt(i64), @as(u64, 1) << 62)));
+}
+
+test "subtraction reduces wide intermediates before checking canonical bounds" {
+    const x = try Rational.init(std.math.maxInt(i64), @as(u64, 1) << 63);
+    const negative_x = try Rational.neg(x);
+    const doubled = try Rational.sub(x, negative_x);
+    try std.testing.expect(doubled.eql(try Rational.init(std.math.maxInt(i64), @as(u64, 1) << 62)));
 }
 
 test "rational addition and subtraction stay exact" {
