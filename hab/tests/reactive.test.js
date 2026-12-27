@@ -189,3 +189,14 @@ test("a failed effect keeps its dependency edges and can recover", () => {
   stop();
   assert.deepEqual(seen, [false, false]);
 });
+
+test("effects observe only after multi-hop propagators reach quiescence", () => {
+  const source = R.cell(1), middle = R.cell(0), final = R.cell(0);
+  const seen = [];
+  const first = R.propagator([source], value => middle.set(value + 1));
+  const second = R.propagator([middle], value => final.set(value + 1));
+  const stop = R.effect(() => seen.push([middle.get(), final.get()]));
+  source.set(10);
+  stop(); first.dispose(); second.dispose();
+  assert.deepEqual(seen, [[2, 3], [11, 12]]);
+});
