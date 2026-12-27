@@ -150,3 +150,27 @@ Les backends peuvent mener leurs audits en parallèle, mais aucun ne doit annonc
 ## Conclusion
 
 M0 est un travail de préservation de l'information, non un changement de représentation machine. Il doit rendre les types logiques et les quantités QTT traçables jusqu'à chaque valeur MIR. M1 pourra alors introduire une table de types explicite ; M2 pourra typer et vérifier les opérations, blocs, appels et accès mémoire. Cette séquence fournit un socle commun aux backends et évite trois migrations divergentes.
+
+
+## 10. Cartographie complémentaire des sources de types et quantités
+
+Une lecture ciblée de `src/core/elab.zig`, `src/core/types.zig`, `src/core/engine_expr.zig` et `src/core/mir/compile.zig` précise plusieurs points du risque M0 :
+
+- `TypeChecker.inferType(ctx, id)` retourne un `Id` de type pour une expression, mais l'API observée ne construit pas à elle seule une table persistante `ExprId -> TypeId` destinée au lowering MIR.
+- Le TypeChecker dépend d'un `TypingContext` dont les bindings sont des noms et des `type_id`. Il traite les nœuds primitifs et délègue les applications, mais les trous/evars reçoivent le type `unknown`, et les tags non primitifs non pris en charge retournent `NotImplemented`. Il ne faut donc pas supposer que le HIR courant porte déjà un typage complet de toutes les expressions.
+- `FunctionClause.return_type` conserve un `?Id` déclaré, et le registre de fonctions vérifie la cohérence structurelle des types de retour déclarés. Cela ne constitue pas encore une signature complète et résolue pour chaque fonction MIR.
+- `FunctionDef.ctor_field_kinds` et `FieldKind {unknown, int, str}` fournissent une classification locale de certains champs de constructeurs. Le commentaire source précise que la MIR transporte des i64 sans type ; cette classification n'est pas un substitut à TypeId.
+- `LinearChecker` dans `src/core/types.zig` utilise `Quantity {zero, one, many}`, mais suit les usages par nom de variable dans des maps séparées. La présence de ce checker ne prouve pas que la quantité QTT est attachée à chaque valeur SSA ni transportée dans `param_regs`, phi, captures et appels.
+- `MirFunction.FnDef` conserve `param_names` et `param_regs` à côté de la fonction MIR ; la structure `MirFunction` elle-même ne porte pas la signature complète dans le code inspecté.
+- Le chemin `compileExpr` émet les registres et instructions à partir de l'expression, sans métadonnée TypeId/Quantity par registre visible dans la structure actuelle.
+
+Ces constats sont des limites du chemin inspecté, pas l'affirmation qu'aucune information de type n'existe ailleurs. M0 doit suivre le parcours concret des types déclarés, des signatures, des expressions élaborées et des quantités jusqu'à chaque création de registre, puis ajouter des tests de conservation.
+
+### Risques à ne pas masquer
+
+1. `unknown` ne doit pas être converti en `Int`, en pointeur ni en représentation machine par défaut.
+2. `typeSize` et ses tailles de repli ne sont pas un layout universel : le layout doit être demandé à une policy cible typée et échouer pour les types inconnus.
+3. Une quantité calculée par nom avant lowering ne doit pas être projetée sur un registre après shadowing, closure lifting ou fusion SCC sans preuve de correspondance.
+4. Les types dépendants et les signatures déclarées doivent conserver leur contexte/substitution ; une comparaison structurelle brute n'est pas automatiquement une égalité définitionnelle complète.
+
+Le prochain lot M0 doit donc cartographier le TypeChecker réellement appelé par les parcours de compilation (et pas seulement son API isolée), identifier les chemins qui n'appellent pas ce checker, et vérifier si les informations de `FunctionClause.return_type` / `fn_domains` sont consommées dans le lowering MIR.
