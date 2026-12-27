@@ -14,7 +14,7 @@ Le chantier est distinct du backend JavaScript MIR :
 
 ## 2. Inventaire de code
 
-Source de référence : src/platform/wasm32_freestanding.zig. Le fichier src/platform/wasm32_host_abi.json catalogue les déclarations externes observées, leur module, signature ABI simplifiée, capacité, effet et état de l'adaptateur identifié.
+Sources de référence : src/platform/wasm32_freestanding.zig et src/runtime/agent/llm.zig. Le manifeste src/platform/wasm32_host_abi.json catalogue les imports provenant de plusieurs unités Zig, leur module, signature ABI simplifiée, capacité, effet, autorisation et état de l'adaptateur identifié.
 
 | Groupe | Imports | Capacité |
 |---|---|---|
@@ -24,10 +24,11 @@ Source de référence : src/platform/wasm32_freestanding.zig. Le fichier src/pla
 | VFS | js_vfs_read_file, js_vfs_copy_buffer | filesystem.read |
 | Horloge | js_performance_now | clock.monotonic |
 | Métriques | js_emit_metrics | metrics.write |
+| LLM local | js_ollama_query | network.local_llm.query, opt-in hôte |
 
 wasm_entry_process_input est également déclaré extern dans le fichier, mais sa définition est fournie par src/vessel/wasm_entry.zig. Le catalogue le marque link-time : ce symbole ne doit pas être présenté comme une capability navigateur.
 
-Les signatures utilisent des pointeurs wasm32 et des tailles explicites. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
+Les signatures utilisent des pointeurs wasm32 et des tailles explicites. `js_ollama_query` est déclaré dans `src/runtime/agent/llm.zig`, pas dans le module de plateforme. Ses adaptateurs REPL utilisent un XHR synchrone vers `localhost:11434`. Cette intégration historique est cataloguée comme réseau local soumis à opt-in explicite de l'hôte ; elle ne doit pas être activée implicitement dans une application web de production. Le catalogue est un inventaire de déclarations Zig ; le module et les imports réellement présents doivent toujours être confirmés sur l'artefact final avec WebAssembly.Module.imports().
 
 ## 3. Écart entre hôtes existants
 
