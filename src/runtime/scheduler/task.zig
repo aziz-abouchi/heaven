@@ -5,6 +5,8 @@ pub const Time = u64;
 /// Opaque identity for one task wait registration. A generation prevents a
 /// delayed event from waking a later wait owned by the same task.
 pub const WaitKey = struct {
+    /// Stable append-only scheduler slot; avoids a linear TaskId lookup per event.
+    task_index: usize,
     task_id: TaskId,
     source_id: u64,
     generation: u64,
