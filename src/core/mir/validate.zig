@@ -165,3 +165,292 @@ pub fn validate(function: anytype) ValidationError!void {
         }
     }
 }
+
+/// Additional SSA validation. The caller must provide the exact entry
+/// parameter registers: MirFunction stores this mapping on FnDef today.
+/// This pass is opt-in and never infers parameters from undefined registers.
+///
+/// V1 rejects unreachable blocks so that every accepted block is covered.
+/// Ordinary uses are checked at their instruction position; phi operands are
+/// checked on their predecessor edge. Types, QTT, effects, memory safety and
+/// semantic preservation remain separate validation obligations.
+pub const SsaValidationError = ValidationError || error{
+    ValueNotDefined,
+    UseBeforeDefinition,
+    DefinitionDoesNotDominateUse,
+    UnreachableBlock,
+    PhiMissingPredecessor,
+};
+
+fn hasEdge(block: BasicBlock, target: usize) bool {
+    return switch (block.terminator) {
+        .jump => |to| @as(usize, to) == target,
+        .branch => |branch| @as(usize, branch.then_block) == target or
+            @as(usize, branch.else_block) == target,
+        .ret, .fallthrough => false,
+    };
+}
+
+fn instructionDestination(instruction: Instr) ?Reg {
+    return switch (instruction) {
+        .const_int => |item| item.dest,
+        .const_str => |item| item.dest,
+        .add => |item| item.dest,
+        .sub => |item| item.dest,
+        .mul => |item| item.dest,
+        .div => |item| item.dest,
+        .rem => |item| item.dest,
+        .band => |item| item.dest,
+        .bor => |item| item.dest,
+        .shl => |item| item.dest,
+        .shr => |item| item.dest,
+        .cmp_lt => |item| item.dest,
+        .cmp_eq => |item| item.dest,
+        .phi => |item| item.dest,
+        .load => |item| item.dest,
+        .alloc => |item| item.dest,
+        .load_at => |item| item.dest,
+        .call_user => |item| item.dest,
+        .extern_call => |item| item.dest,
+        .fn_ref => |item| item.dest,
+        .call_indirect => |item| item.dest,
+        .jump, .branch, .ret, .store, .store_at => null,
+    };
+}
+
+fn checkSsaUse(
+    reg: Reg,
+    use_block: usize,
+    use_position: usize,
+    definitions: []const usize,
+    positions: []const usize,
+    dominators: []const bool,
+    block_count: usize,
+) SsaValidationError!void {
+    try checkReg(reg, definitions.len);
+    const index: usize = reg;
+    const def_block = definitions[index];
+    if (def_block == std.math.maxInt(usize)) return error.ValueNotDefined;
+    if (def_block == std.math.maxInt(usize) - 1) return; // entry parameter
+    if (def_block == use_block) {
+        if (positions[index] >= use_position) return error.UseBeforeDefinition;
+        return;
+    }
+    if (!dominators[use_block * block_count + def_block]) {
+        return error.DefinitionDoesNotDominateUse;
+    }
+}
+
+fn checkInstructionSsaUses(
+    instruction: Instr,
+    block_index: usize,
+    position: usize,
+    definitions: []const usize,
+    positions: []const usize,
+    dominators: []const bool,
+    block_count: usize,
+) SsaValidationError!void {
+    switch (instruction) {
+        .const_int, .const_str, .load, .alloc, .fn_ref, .phi => {},
+        .add => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .sub => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .mul => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .div => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .rem => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .band => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .bor => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .shl => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .shr => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .cmp_lt => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .cmp_eq => |item| {
+            try checkSsaUse(item.lhs, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.rhs, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .store => |item| try checkSsaUse(item.src, block_index, position, definitions, positions, dominators, block_count),
+        .load_at => |item| try checkSsaUse(item.base, block_index, position, definitions, positions, dominators, block_count),
+        .store_at => |item| {
+            try checkSsaUse(item.base, block_index, position, definitions, positions, dominators, block_count);
+            try checkSsaUse(item.src, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .call_user => |item| for (item.args) |arg| {
+            try checkSsaUse(arg, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .extern_call => |item| for (item.args) |arg| {
+            try checkSsaUse(arg, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .call_indirect => |item| {
+            try checkSsaUse(item.callee, block_index, position, definitions, positions, dominators, block_count);
+            for (item.args) |arg| try checkSsaUse(arg, block_index, position, definitions, positions, dominators, block_count);
+        },
+        .jump, .branch, .ret => return error.TerminatorInInstructionList,
+    }
+}
+
+/// Validate classical SSA availability and dominance for a function.
+/// The caller supplies the exact entry parameter register list. This is an
+/// explicit checker pass and is not part of code generation's hot path.
+pub fn validateSsa(function: anytype, parameter_regs: []const Reg) SsaValidationError!void {
+    try validate(function);
+    const blocks = function.blocks.items;
+    const block_count = blocks.len;
+    const register_count: usize = function.next_value;
+    const allocator = function.allocator;
+
+    const matrix_len = std.math.mul(usize, block_count, block_count) catch return error.OutOfMemory;
+    const dominators = try allocator.alloc(bool, matrix_len);
+    defer allocator.free(dominators);
+    @memset(dominators, false);
+
+    const reachable = try allocator.alloc(bool, block_count);
+    defer allocator.free(reachable);
+    @memset(reachable, false);
+    const queue = try allocator.alloc(usize, block_count);
+    defer allocator.free(queue);
+    var head: usize = 0;
+    var tail: usize = 0;
+    reachable[0] = true;
+    queue[tail] = 0;
+    tail += 1;
+    while (head < tail) : (head += 1) {
+        const source = queue[head];
+        for (0..block_count) |target| {
+            if (!reachable[target] and hasEdge(blocks[source], target)) {
+                reachable[target] = true;
+                queue[tail] = target;
+                tail += 1;
+            }
+        }
+    }
+    for (reachable) |is_reachable| {
+        if (!is_reachable) return error.UnreachableBlock;
+    }
+
+    dominators[0] = true;
+    for (1..block_count) |block| {
+        @memset(dominators[block * block_count ..][0..block_count], true);
+    }
+    const scratch = try allocator.alloc(bool, block_count);
+    defer allocator.free(scratch);
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (1..block_count) |block| {
+            @memset(scratch, true);
+            var has_predecessor = false;
+            for (0..block_count) |predecessor| {
+                if (!hasEdge(blocks[predecessor], block)) continue;
+                if (!has_predecessor) {
+                    @memcpy(scratch, dominators[predecessor * block_count ..][0..block_count]);
+                    has_predecessor = true;
+                } else {
+                    for (0..block_count) |candidate| {
+                        scratch[candidate] = scratch[candidate] and dominators[predecessor * block_count + candidate];
+                    }
+                }
+            }
+            if (!has_predecessor) @memset(scratch, false);
+            scratch[block] = true;
+            const row = dominators[block * block_count ..][0..block_count];
+            for (0..block_count) |candidate| {
+                if (row[candidate] != scratch[candidate]) changed = true;
+            }
+            @memcpy(row, scratch);
+        }
+    }
+
+    const definitions = try allocator.alloc(usize, register_count);
+    defer allocator.free(definitions);
+    const positions = try allocator.alloc(usize, register_count);
+    defer allocator.free(positions);
+    @memset(definitions, std.math.maxInt(usize));
+    @memset(positions, 0);
+
+    for (parameter_regs) |reg| {
+        try checkReg(reg, register_count);
+        const index: usize = reg;
+        if (definitions[index] != std.math.maxInt(usize)) return error.DuplicateDefinition;
+        definitions[index] = std.math.maxInt(usize) - 1;
+    }
+    for (blocks, 0..) |block, block_index| {
+        for (block.instrs.items, 0..) |instruction, position| {
+            if (instructionDestination(instruction)) |dest| {
+                const index: usize = dest;
+                if (definitions[index] != std.math.maxInt(usize)) return error.DuplicateDefinition;
+                definitions[index] = block_index;
+                positions[index] = position;
+            }
+        }
+    }
+
+    for (blocks, 0..) |block, block_index| {
+        for (block.instrs.items, 0..) |instruction, position| {
+            switch (instruction) {
+                .phi => |phi| {
+                    var expected_predecessors: usize = 0;
+                    for (0..block_count) |predecessor| {
+                        if (hasEdge(blocks[predecessor], block_index)) expected_predecessors += 1;
+                    }
+                    if (phi.incoming.len != expected_predecessors) return error.PhiMissingPredecessor;
+                    for (phi.incoming) |incoming| {
+                        const predecessor: usize = incoming.block;
+                        try checkSsaUse(
+                            incoming.value,
+                            predecessor,
+                            blocks[predecessor].instrs.items.len,
+                            definitions,
+                            positions,
+                            dominators,
+                            block_count,
+                        );
+                    }
+                },
+                else => try checkInstructionSsaUses(
+                    instruction,
+                    block_index,
+                    position,
+                    definitions,
+                    positions,
+                    dominators,
+                    block_count,
+                ),
+            }
+        }
+        const terminator_position = block.instrs.items.len;
+        switch (block.terminator) {
+            .branch => |branch| try checkSsaUse(branch.cond, block_index, terminator_position, definitions, positions, dominators, block_count),
+            .ret => |value| try checkSsaUse(value, block_index, terminator_position, definitions, positions, dominators, block_count),
+            .jump => {},
+            .fallthrough => return error.UnresolvedFallthrough,
+        }
+    }
+}
