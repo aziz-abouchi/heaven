@@ -38,6 +38,8 @@ pub const Error = error{
     InputTooLarge,
     OutputTooSmall,
     InvalidCid,
+    ContentTooLarge,
+    DigestMismatch,
 };
 
 pub const Cid = struct {
@@ -63,6 +65,14 @@ pub const Cid = struct {
         if (self.version != 1) return false;
         const actual = fromBytes(self.codec, self.hash_code, bytes);
         return std.mem.eql(u8, &self.digest, &actual.digest);
+    }
+
+    /// Verify untrusted or externally sourced bytes under an explicit caller
+    /// budget. The size check happens before any hashing work.
+    pub fn verifyBounded(self: Cid, bytes: []const u8, max_bytes: usize) Error!void {
+        if (bytes.len > max_bytes) return error.ContentTooLarge;
+        if (self.version != 1) return error.UnsupportedVersion;
+        if (!self.verify(bytes)) return error.DigestMismatch;
     }
 
     /// Encode the binary CIDv1 form into caller-owned storage.
@@ -201,6 +211,18 @@ fn readVarint(bytes: []const u8, index: *usize) Error!u64 {
         shift += 7;
     }
     return error.InvalidVarint;
+}
+
+test "bounded verification rejects oversized input before hashing" {
+    const cid = Cid.fromBytes(.raw, .sha2_256, "1234");
+    try cid.verifyBounded("1234", 4);
+    try std.testing.expectError(error.ContentTooLarge, cid.verifyBounded("12345", 4));
+    try std.testing.expectError(error.DigestMismatch, cid.verifyBounded("1235", 4));
+
+    var unsupported = cid;
+    unsupported.version = 2;
+    try std.testing.expectError(error.ContentTooLarge, unsupported.verifyBounded("12345", 4));
+    try std.testing.expectError(error.UnsupportedVersion, unsupported.verifyBounded("1234", 4));
 }
 
 test "CID encoding accepts exact caller-owned buffers" {
