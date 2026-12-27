@@ -1,5 +1,7 @@
 ## 2026-12-27 — Garde-fous de sécurité pour le développement assisté par IA
 
+- Durcit la supply chain CI : Wasmtime est téléchargé depuis une release versionnée et son archive est vérifiée par SHA-256 avant extraction ; suppression du pipe direct d'un installateur distant mutable.
+
 - Traite le code, les analyses et les correctifs générés comme non fiables jusqu'à validation indépendante.
 - Ajoute des règles contre la prompt injection, l'exécution non isolée, les permissions excessives et l'exposition de secrets.
 - Exige revue du diff, tests négatifs, traçabilité et validation sur le commit exact ; une CI verte ou un scanner IA ne prouve pas l'absence de vulnérabilité.
