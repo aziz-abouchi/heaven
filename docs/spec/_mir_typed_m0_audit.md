@@ -1,7 +1,7 @@
 # Audit M0 : préserver les types et quantités jusqu'à la MIR
 
 **Date :** 2026-12-27  
-**Statut :** audit source ciblé et proposition de contrat M0. Aucun changement de représentation MIR ni vérificateur typé n'est implémenté par ce document.
+**Statut :** audit source et premier incrément M0 implémenté partiellement : signatures déclarées reliées aux fonctions MIR et projection des paramètres vers leurs registres. Les valeurs de résultat, phi, transformations typées et le vérificateur SSA/QTT restent à implémenter.
 
 ## 1. Objet et dépendances
 
@@ -11,7 +11,7 @@ La décision de référence reste `_mir_typed_values.md` : distinguer type logiq
 
 ## 2. État observé dans le code
 
-Les constats ci-dessous proviennent de la lecture de `src/core/mir/types.zig`, `src/core/mir.zig`, `src/core/mir/validate.zig` et de la spécification de migration.
+Les constats initiaux ci-dessous proviennent de la lecture de `src/core/mir/types.zig`, `src/core/mir.zig`, `src/core/mir/validate.zig` et de la spécification de migration.
 
 | Élément | État observé | Conséquence |
 |---|---|---|
@@ -262,3 +262,18 @@ Le second incrément ne duplique pas les registres dans une nouvelle allocation 
 La projection n'est disponible que si la signature est `attached`, que les trois tables ont la même arité et que l'indice est valide. Elle retourne `null` pour une signature absente, une arité incohérente ou un paramètre hors limites. Les registres ne sont pas copiés : les transformations qui déplacent les registres continuent à utiliser `param_regs` comme source canonique.
 
 Le test d'intégration vérifie désormais que le registre retourné est exactement celui de `param_regs[0]`, que `Quantity.one` et le type `Int` sont conservés, et que les liaisons incohérentes ne produisent aucune projection.
+
+
+## 14. Limites et prochaine étape
+
+La projection actuelle couvre les paramètres d'une fonction utilisateur dont la signature est connue. Elle ne constitue pas encore une table globale `Reg -> ValueInfo` : les registres produits par les instructions, les appels, les chargements, les constructeurs et les nœuds `phi` restent sans type logique/quantité explicites.
+
+La prochaine tranche doit introduire un `ValueInfo` indexé par registre, sans déduire silencieusement les types d'une représentation machine. Elle devra distinguer au minimum :
+
+1. type logique Core ;
+2. classe de représentation candidate ;
+3. layout éventuel ;
+4. quantité QTT et état d'usage ;
+5. provenance de l'information (signature, inférence, primitive, phi, conversion ou ABI).
+
+Les types inconnus doivent rester explicitement inconnus. Les conversions et les fusions de blocs devront préserver ou invalider ces informations de manière déclarée. Le validateur SSA typé viendra ensuite, avant toute revendication de MIR typée complète.
