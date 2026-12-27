@@ -248,6 +248,20 @@ Les changements de documentation doivent préserver les marqueurs générés
 et ne pas présenter une proposition, un prototype ou une analogie comme
 une fonctionnalité stable.
 
+## Compilation multi-cible et intégrations bidirectionnelles
+
+Le Core/MIR générique actuel est un point de départ commun, pas un IR universel
+déjà typé. Les profils JVM/JDK 25 et BEAM/OTP 29 sont des recherches
+documentaires : aucun backend Heaven JVM/BEAM opérationnel n'est revendiqué.
+Zig reste un bootstrap et adaptateur hôte transitoire, pas une cible de
+production durable.
+
+Pour chaque capacité, la stratégie doit choisir **Reuse**, **Adapt**, **Lower**
+ou **Implement** après vérification de la compatibilité sémantique. Toute
+intégration cible doit définir les chemins Heaven → cible et cible → Heaven,
+avec une fidélité déclarée : Exact, Normalized, Partial ou Lossy. Voir
+`docs/spec/_target_native_compilation.md`.
+
 ## Licence
 
 Apache-2.0.
