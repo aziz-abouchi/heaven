@@ -1,4 +1,4 @@
-# Pilotage des chantiers Heaven — cinq rails
+# Pilotage des chantiers Heaven — six rails
 
 **Date de synchronisation :** 2026-12-27  
 **Baseline :** `main` observé au démarrage de cette synchronisation ; SHA exact à lire dans les métadonnées de branche GitHub.  
@@ -12,8 +12,11 @@
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
 | **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |\n| **E — Interop / BCE** | Target-Native First, contrats de capacités, providers, imports/exports bidirectionnels, WASI/WIT/ABI et fidélité des mappings | sélection déterministe explicable ; versions/provenance verrouillées ; aucun affaiblissement sémantique ou d'autorité |
+| **F — Productisation web** | Hab comme suite web livrable : build, runtime navigateur, routing, formulaires, sécurité, SSR optionnel, accessibilité, tests E2E, observabilité et déploiement | application exemple reproductible ; tests multi-navigateurs ; sécurité vérifiée ; budgets et rollback exercés |
 
 ## Convergence
+
+Le rail F est transverse au rail C : il ne redéfinit pas la sémantique Hab/River, mais transforme les composants existants en une suite web testable et exploitable. Voir [`_hab_production_readiness.md`](./_hab_production_readiness.md) pour l'audit et les critères d'acceptation.
 
 - **Heaven** porte la syntaxe, les types, les effets, les invariants de propriété, les représentations sémantiques et les preuves.
 - **River** porte l'exécution : tâches, continuations, ordonnanceur, acteurs, supervision, ressources et transport.
