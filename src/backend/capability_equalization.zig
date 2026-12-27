@@ -366,3 +366,123 @@ test "Hab Web Target is distinct from generic JavaScript" {
     }) orelse return error.MissingProvider;
     try std.testing.expectEqualStrings("hab.web.dom", selected.provider.id);
 }
+
+
+pub const PlanEntry = struct {
+    request_index: usize,
+    selection: Selection,
+};
+
+/// An all-or-nothing batch plan. Provider descriptors and their ID slices are
+/// borrowed from the registry; the registry must outlive this plan.
+pub const Plan = struct {
+    allocator: std.mem.Allocator,
+    entries: []PlanEntry,
+
+    pub fn deinit(self: *Plan) void {
+        self.allocator.free(self.entries);
+        self.entries = &.{};
+    }
+};
+
+pub const PlanError = RegistryError || error{
+    DuplicateRequest,
+    MissingCapability,
+    OutOfMemory,
+};
+
+/// Resolve a set of independent capability requirements atomically.
+///
+/// Request order is preserved. Each request is selected with the same stable
+/// single-provider ranking as select(). No partial plan escapes on failure.
+/// This is batch planning, not multi-provider composition: every requested
+/// capability must be satisfied by one descriptor.
+pub fn planAll(
+    allocator: std.mem.Allocator,
+    providers: []const ProviderDescriptor,
+    requests: []const Request,
+) PlanError!Plan {
+    try validateRegistry(providers);
+    const entries = allocator.alloc(PlanEntry, requests.len) catch return error.OutOfMemory;
+    errdefer allocator.free(entries);
+
+    for (requests, 0..) |request, request_index| {
+        for (requests[0..request_index]) |previous| {
+            if (previous.target_backend == request.target_backend and
+                previous.capability == request.capability)
+            {
+                return error.DuplicateRequest;
+            }
+        }
+        const selected = select(providers, request) orelse return error.MissingCapability;
+        entries[request_index] = .{
+            .request_index = request_index,
+            .selection = selected,
+        };
+    }
+
+    return .{ .allocator = allocator, .entries = entries };
+}
+
+test "batch planner preserves request order and chooses deterministic providers" {
+    const providers = [_]ProviderDescriptor{
+        .{
+            .id = "js.dom.native",
+            .source_backend = .javascript,
+            .target_backend = .javascript,
+            .capability = .dom,
+            .delivery = .native,
+            .fidelity = .exact,
+        },
+        .{
+            .id = "beam.actors.adapter",
+            .source_backend = .beam,
+            .target_backend = .javascript,
+            .capability = .actors,
+            .delivery = .adapted,
+            .fidelity = .exact,
+        },
+    };
+    const requests = [_]Request{
+        .{ .target_backend = .javascript, .capability = .actors },
+        .{ .target_backend = .javascript, .capability = .dom },
+    };
+    var plan = try planAll(std.testing.allocator, &providers, &requests);
+    defer plan.deinit();
+
+    try std.testing.expectEqual(@as(usize, 2), plan.entries.len);
+    try std.testing.expectEqual(@as(usize, 0), plan.entries[0].request_index);
+    try std.testing.expectEqualStrings("beam.actors.adapter", plan.entries[0].selection.provider.id);
+    try std.testing.expectEqual(@as(usize, 1), plan.entries[1].request_index);
+    try std.testing.expectEqualStrings("js.dom.native", plan.entries[1].selection.provider.id);
+}
+
+test "batch planner fails atomically when any capability is unavailable" {
+    const providers = [_]ProviderDescriptor{.{
+        .id = "js.dom.native",
+        .source_backend = .javascript,
+        .target_backend = .javascript,
+        .capability = .dom,
+        .delivery = .native,
+        .fidelity = .exact,
+    }};
+    const requests = [_]Request{
+        .{ .target_backend = .javascript, .capability = .dom },
+        .{ .target_backend = .javascript, .capability = .tls },
+    };
+    try std.testing.expectError(
+        error.MissingCapability,
+        planAll(std.testing.allocator, &providers, &requests),
+    );
+}
+
+test "batch planner rejects duplicate target capability requirements" {
+    const requests = [_]Request{
+        .{ .target_backend = .javascript, .capability = .dom },
+        .{ .target_backend = .javascript, .capability = .dom, .max_fidelity = .partial },
+    };
+    try std.testing.expectError(
+        error.DuplicateRequest,
+        planAll(std.testing.allocator, &.{}, &requests),
+    );
+}
