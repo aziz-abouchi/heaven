@@ -242,13 +242,17 @@ pub const ExactBoundedQuantity = struct {
 
     pub fn mul(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!ExactBoundedQuantity {
         const dimension = try a.dimension.mul(b.dimension);
-        const products = [_]rational.Rational{
-            try rational.Rational.mul(a.lower_si, b.lower_si),
-            try rational.Rational.mul(a.lower_si, b.upper_si),
-            try rational.Rational.mul(a.upper_si, b.lower_si),
-            try rational.Rational.mul(a.upper_si, b.upper_si),
+        const products = [_]rational.WideRational{
+            rational.Rational.mulWide(a.lower_si, b.lower_si),
+            rational.Rational.mulWide(a.lower_si, b.upper_si),
+            rational.Rational.mulWide(a.upper_si, b.lower_si),
+            rational.Rational.mulWide(a.upper_si, b.upper_si),
         };
-        return exactChecked(min4Exact(products), max4Exact(products), dimension);
+        return exactChecked(
+            try min4Wide(products).toRational(),
+            try max4Wide(products).toRational(),
+            dimension,
+        );
     }
 
     pub fn div(a: ExactBoundedQuantity, b: ExactBoundedQuantity) ExactBoundedQuantityError!ExactBoundedQuantity {
@@ -256,13 +260,17 @@ pub const ExactBoundedQuantity = struct {
             b.upper_si.compare(rational.Rational.zero) != .lt)
             return error.IntervalContainsZero;
         const dimension = try a.dimension.div(b.dimension);
-        const quotients = [_]rational.Rational{
-            try rational.Rational.div(a.lower_si, b.lower_si),
-            try rational.Rational.div(a.lower_si, b.upper_si),
-            try rational.Rational.div(a.upper_si, b.lower_si),
-            try rational.Rational.div(a.upper_si, b.upper_si),
+        const quotients = [_]rational.WideRational{
+            try rational.Rational.divWide(a.lower_si, b.lower_si),
+            try rational.Rational.divWide(a.lower_si, b.upper_si),
+            try rational.Rational.divWide(a.upper_si, b.lower_si),
+            try rational.Rational.divWide(a.upper_si, b.upper_si),
         };
-        return exactChecked(min4Exact(quotients), max4Exact(quotients), dimension);
+        return exactChecked(
+            try min4Wide(quotients).toRational(),
+            try max4Wide(quotients).toRational(),
+            dimension,
+        );
     }
 };
 
@@ -277,6 +285,22 @@ fn exactChecked(
 ) ExactBoundedQuantityError!ExactBoundedQuantity {
     if (lower.compare(upper) == .gt) return error.InvalidBounds;
     return .{ .lower_si = lower, .upper_si = upper, .dimension = dimension };
+}
+
+fn min4Wide(values: [4]rational.WideRational) rational.WideRational {
+    var result = values[0];
+    for (values[1..]) |value| {
+        if (value.compare(result) == .lt) result = value;
+    }
+    return result;
+}
+
+fn max4Wide(values: [4]rational.WideRational) rational.WideRational {
+    var result = values[0];
+    for (values[1..]) |value| {
+        if (value.compare(result) == .gt) result = value;
+    }
+    return result;
 }
 
 fn min4Exact(values: [4]rational.Rational) rational.Rational {
@@ -318,6 +342,23 @@ test "exact interval arithmetic uses endpoint extrema" {
     const product = try ExactBoundedQuantity.mul(a, b);
     try std.testing.expect(product.lower_si.eql(rational.Rational.fromInt(-12)));
     try std.testing.expect(product.upper_si.eql(rational.Rational.fromInt(15)));
+}
+
+test "exact interval multiplication narrows only final extrema" {
+    const p = @as(u64, 1) << 63;
+    const a = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.fromInt(-1),
+        try rational.Rational.init(-1, p),
+        q.SI.one,
+    );
+    const b = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.fromInt(-1),
+        try rational.Rational.init(1, 2),
+        q.SI.one,
+    );
+    const product = try ExactBoundedQuantity.mul(a, b);
+    try std.testing.expect(product.lower_si.eql(try rational.Rational.init(-1, 2)));
+    try std.testing.expect(product.upper_si.eql(rational.Rational.one));
 }
 
 test "exact interval division rejects zero and handles negative denominator" {
