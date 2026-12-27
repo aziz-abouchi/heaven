@@ -568,3 +568,25 @@ test "wait cancellation does not confuse a later task cancellation with an earli
 
     try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.cancelWait(key));
 }
+
+
+test "wait resolution rejects invalid stable slots and mismatched task identities" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 50, .state = .ready });
+    const key = try scheduler.beginWait(0, 600);
+
+    var invalid_slot = key;
+    invalid_slot.task_index = 99;
+    try std.testing.expectError(Scheduler.WaitResolutionError.TaskNotFound, scheduler.wakeWait(invalid_slot));
+    try std.testing.expectError(Scheduler.WaitResolutionError.TaskNotFound, scheduler.abortWait(invalid_slot));
+    try std.testing.expectError(Scheduler.WaitResolutionError.TaskNotFound, scheduler.cancelWait(invalid_slot));
+
+    var wrong_identity = key;
+    wrong_identity.task_id = 51;
+    try std.testing.expectError(Scheduler.WaitResolutionError.StaleWait, scheduler.wakeWait(wrong_identity));
+
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+    try scheduler.wakeWait(key);
+}
