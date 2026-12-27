@@ -259,6 +259,67 @@
       get subscriberCount() { return listeners.size; }
     };
   }
+
+  // A Behavior is a time-varying value backed by the same Cell/Derived graph.
+  // Its changes stream observes committed values, not intermediate writes.
+  function makeBehavior(source, writable, disposeExtra) {
+    const changes = event();
+    let initialized = false, disposed = false;
+    const stopChanges = effect(() => {
+      const value = source.get();
+      if (initialized) changes.emit(value);
+      else initialized = true;
+    });
+    function ensureLive() {
+      if (disposed) throw new Error("[hab] read from disposed behavior");
+    }
+    return Object.freeze({
+      get disposed() { return disposed; },
+      sample() { ensureLive(); return source.get(); },
+      get() { ensureLive(); return source.get(); },
+      set(value) {
+        ensureLive();
+        if (!writable) throw new Error("[hab] cannot write to a derived behavior");
+        return source.set(value);
+      },
+      update(fn) {
+        ensureLive();
+        if (!writable) throw new Error("[hab] cannot update a derived behavior");
+        if (typeof fn !== "function") throw new TypeError("[hab] behavior.update expects a function");
+        return source.update(fn);
+      },
+      map(fn, options) {
+        ensureLive();
+        if (typeof fn !== "function") throw new TypeError("[hab] behavior.map expects a function");
+        return makeBehavior(derive(() => fn(source.get()), options), false);
+      },
+      changes,
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        stopChanges();
+        if (disposeExtra) disposeExtra();
+        if (typeof source.dispose === "function") source.dispose();
+      }
+    });
+  }
+  function behavior(initial, options) {
+    return makeBehavior(cell(initial, options), true);
+  }
+  function hold(stream, initial, options) {
+    if (!stream || typeof stream.subscribe !== "function")
+      throw new TypeError("[hab] hold expects an event stream");
+    const source = cell(initial, options);
+    const unsubscribe = stream.subscribe(value => source.set(value));
+    return makeBehavior(source, true, unsubscribe);
+  }
+  function combine(left, right, fn, options) {
+    if (!left || typeof left.sample !== "function" ||
+        !right || typeof right.sample !== "function" || typeof fn !== "function")
+      throw new TypeError("[hab] combine expects two behaviors and a function");
+    return makeBehavior(derive(() => fn(left.sample(), right.sample()), options), false);
+  }
+
   function disposeScope(current) {
     if (current.disposed) return;
     current.disposed = true;
@@ -298,5 +359,5 @@
     own(() => disposeScope(current));
     return handle;
   }
-  return Object.freeze({ cell, derive, effect, event, propagator, transaction, scope });
+  return Object.freeze({ cell, derive, effect, event, behavior, hold, combine, propagator, transaction, scope });
 });
