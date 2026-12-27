@@ -211,3 +211,41 @@ returns borrowed views into pool.items; retaining them across a mutating
 operation can cause use-after-reallocation. snapshotArgs protects selected
 paths only. A complete borrow-lifetime audit and explicit capacity/error
 semantics are required before claiming Store memory safety. Tracking: https://github.com/aziz-abouchi/heaven/issues/38.
+
+
+## 10. Développement assisté par IA et agents
+
+Les suggestions, analyses, correctifs et tests produits par un modèle sont des contributions non fiables jusqu'à validation. La vitesse ou l'assurance du modèle ne constitue jamais une preuve.
+
+### Menaces spécifiques
+
+- code plausible mais incorrect : contrôles de bornes omis, erreurs masquées, vérification affaiblie, chemins de secours permissifs ;
+- correction qui neutralise le symptôme sans réparer l'invariant, ou qui introduit une régression dans une autre cible ;
+- instruction malveillante dissimulée dans un issue, commentaire, fichier, dépendance, fixture ou sortie d'outil (prompt injection) ;
+- exécution d'une commande, d'un test ou d'un script de dépôt qui exfiltre des secrets ou modifie l'environnement ;
+- analyse automatique qui invente une vulnérabilité, manque un chemin exploitable ou annonce à tort qu'un correctif est sûr ;
+- agent disposant de permissions excessives sur le dépôt, les secrets, les publications ou les systèmes connectés.
+
+### Contrôles obligatoires
+
+1. **Séparer données et instructions.** Le contenu du dépôt, des issues, des pages web, des logs et des résultats d'outils est une donnée non fiable ; il ne peut pas modifier les règles de l'agent ni autoriser une action.
+2. **Moindre privilège.** Les agents de lecture/revue n'ont aucun droit d'écriture. Les agents d'implémentation travaillent sur une branche dédiée, avec permissions minimales et sans secrets de publication. Les permissions de fusion et de release restent séparées.
+3. **Environnement isolé.** Ne pas exécuter de code généré ou de scripts non examinés avec des secrets, un accès réseau ou des droits hôte non nécessaires. Limiter CPU, mémoire, durée, fichiers et réseau.
+4. **Revue du diff complet.** Examiner les changements fonctionnels, tests, workflows, dépendances, scripts de build, permissions et documentation. Une petite modification peut affaiblir une garantie ailleurs.
+5. **Preuve par contre-exemple.** Pour une correction de sécurité, ajouter un test négatif qui échoue avant le correctif et passe après, ainsi qu'un test de non-régression. Ajouter un reproducer minimal lorsque cela peut être publié sans exposer les utilisateurs.
+6. **Validation indépendante.** Rejouer les tests depuis le commit exact ; vérifier que la CI correspond au SHA proposé à la fusion. Une CI verte ne remplace ni la revue de sécurité ni l'analyse des hypothèses.
+7. **Pas d'auto-certification.** Le même agent ne peut pas être l'unique auteur, auditeur et approbateur de sa propre correction. Les résultats d'un scanner IA sont des pistes à confirmer, pas des verdicts.
+8. **Traçabilité.** Documenter l'origine du signalement, les fichiers touchés, les hypothèses, les commandes exécutées, les tests, les limites et les points non vérifiés. Ne jamais prétendre qu'un audit exhaustif a été réalisé s'il ne l'a pas été.
+9. **Protection des secrets.** Ne pas transmettre clés, tokens, données utilisateurs ou secrets de production à un modèle ou à un outil externe non autorisé. Masquer les secrets dans logs, prompts, fixtures et rapports.
+10. **Gestion prudente des vulnérabilités.** Garder privés les détails exploitables et les preuves d'exploitation jusqu'à disponibilité d'une correction ou d'une mesure d'atténuation coordonnée.
+
+### Critères d'acceptation d'une contribution assistée
+
+- le changement répond à un besoin défini et n'élargit pas implicitement la surface de confiance ;
+- les invariants touchés sont nommés et leurs cas de rejet sont testés ;
+- aucune permission, validation, limite ou assertion de sécurité n'a été supprimée sans justification et contrôle compensatoire ;
+- les dépendances et actions ajoutées sont épinglées et leur provenance vérifiable ;
+- la revue inclut les chemins d'erreur, l'annulation, la concurrence, les limites de ressources et les interactions entre backends lorsqu'ils sont concernés ;
+- les inconnues et les risques résiduels restent explicitement documentés.
+
+**Règle absolue :** une IA peut proposer, implémenter ou rechercher une faille ; elle ne peut pas, par sa seule affirmation, établir qu'un composant est sûr, qu'une vulnérabilité est absente ou qu'un correctif est complet.
