@@ -245,13 +245,10 @@ pub const Orchestrator = struct {
                 .engine = adapter.engine,
                 .trust_ceiling = registered.trust_ceiling,
             };
-            const status: InvocationStatus = adapter.execute(
-                adapter.context,
-                request,
-                &collector,
-            ) catch {
+            var status: InvocationStatus = .completed;
+            adapter.execute(adapter.context, request, &collector) catch {
                 discardResultsFrom(self.allocator, &report.results, before);
-                .failed
+                status = .failed;
             };
 
             const owned_adapter_name = try self.allocator.dupe(u8, adapter.name);
