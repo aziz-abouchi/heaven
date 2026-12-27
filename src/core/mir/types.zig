@@ -90,12 +90,48 @@ pub const SignatureBinding = struct {
     status: SignatureBindingStatus = .absent,
 };
 
+/// Typed view of one function parameter as it crosses the Core -> MIR boundary.
+/// The register is resolved from FnDef.param_regs by position, so SCC register
+/// shifting and closure ownership keep using the canonical register table.
+pub const SignatureParameterBinding = struct {
+    parameter_index: usize,
+    reg: Reg,
+    quantity: ?expr_mod.Quantity,
+    type_expr: ?Id,
+};
+
 pub fn FnDef(comptime MirFnType: type) type {
     return struct {
         fn_mir: MirFnType,
         param_names: []const Sym,
         param_regs: []const Reg,
         signature: SignatureBinding = .{},
+
+        /// Resolve the declared signature entry to its actual MIR parameter
+        /// register. Returns null unless the declaration is attached and all
+        /// parallel tables still agree on arity.
+        pub fn signatureParameter(
+            self: *const @This(),
+            store: *const expr_mod.Store,
+            index: usize,
+        ) ?SignatureParameterBinding {
+            if (self.signature.status != .attached) return null;
+            const signature_index = self.signature.signature_index orelse return null;
+            const signature = store.functionSignatureAt(signature_index) orelse return null;
+            if (signature.params.len != self.param_regs.len or
+                self.param_names.len != self.param_regs.len or
+                index >= self.param_regs.len)
+            {
+                return null;
+            }
+            const parameter = signature.params[index];
+            return .{
+                .parameter_index = index,
+                .reg = self.param_regs[index],
+                .quantity = parameter.quantity,
+                .type_expr = parameter.ty,
+            };
+        }
     };
 }
 
