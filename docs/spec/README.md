@@ -8,7 +8,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails coordonnés A/B/C/D/E et critères de fusion.
 
 ## Spec cœur
 
@@ -67,7 +67,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Fondements du noyau et HoTT
 
-- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.\n- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
+- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.
+- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
