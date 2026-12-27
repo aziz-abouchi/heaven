@@ -142,6 +142,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
 
+- [`_exact_rational_arithmetic.md`](./_exact_rational_arithmetic.md) — rationnels exacts bornés, sans allocation, pour CAS, unités scientifiques et normalisation algébrique.
+
 ## Modèle de valeurs et MIR typé
 
 - [`_representation_model.md`](./_representation_model.md) — distinction type logique / classe de représentation / layout et audit du modèle actuel.
