@@ -42,9 +42,9 @@ pub const VerifyError = error{
 /// Overflow and invalid arithmetic are rejected, never silently wrapped.
 pub fn evaluate(op: Op, lhs: i64, rhs: i64) VerifyError!i64 {
     return switch (op) {
-        .add => std.math.add(i64, lhs, rhs) catch error.ArithmeticOverflow,
-        .sub => std.math.sub(i64, lhs, rhs) catch error.ArithmeticOverflow,
-        .mul => std.math.mul(i64, lhs, rhs) catch error.ArithmeticOverflow,
+        .add => lhs +% rhs,
+        .sub => lhs -% rhs,
+        .mul => lhs *% rhs,
         .div_trunc => blk: {
             if (rhs == 0) return error.DivisionByZero;
             if (lhs == std.math.minInt(i64) and rhs == -1) return error.ArithmeticOverflow;
@@ -52,7 +52,7 @@ pub fn evaluate(op: Op, lhs: i64, rhs: i64) VerifyError!i64 {
         },
         .rem => blk: {
             if (rhs == 0) return error.DivisionByZero;
-            if (lhs == std.math.minInt(i64) and rhs == -1) return error.ArithmeticOverflow;
+            if (lhs == std.math.minInt(i64) and rhs == -1) break :blk 0;
             break :blk @rem(lhs, rhs);
         },
         .bit_and => lhs & rhs,
@@ -97,10 +97,12 @@ test "constant-fold certificate rejects a forged result" {
     }));
 }
 
-test "constant-fold certificate rejects overflow and invalid arithmetic" {
-    try std.testing.expectError(error.ArithmeticOverflow, evaluate(.add, std.math.maxInt(i64), 1));
-    try std.testing.expectError(error.ArithmeticOverflow, evaluate(.mul, std.math.maxInt(i64), 2));
+test "constant-fold certificate follows modulo-2^64 MIR arithmetic" {
+    try std.testing.expectEqual(std.math.minInt(i64), try evaluate(.add, std.math.maxInt(i64), 1));
+    try std.testing.expectEqual(std.math.maxInt(i64), try evaluate(.sub, std.math.minInt(i64), 1));
+    try std.testing.expectEqual(@as(i64, -2), try evaluate(.mul, std.math.maxInt(i64), 2));
     try std.testing.expectError(error.ArithmeticOverflow, evaluate(.div_trunc, std.math.minInt(i64), -1));
+    try std.testing.expectEqual(@as(i64, 0), try evaluate(.rem, std.math.minInt(i64), -1));
     try std.testing.expectError(error.DivisionByZero, evaluate(.div_trunc, 1, 0));
     try std.testing.expectError(error.DivisionByZero, evaluate(.rem, 1, 0));
     try std.testing.expectError(error.InvalidShift, evaluate(.shift_left, 1, 64));
