@@ -160,3 +160,32 @@ test("disposing a source cascades through derived values and effects", () => {
   assert.throws(() => derived.get(), /disposed computation/);
   stop();
 });
+
+test("a failed derived recomputation can recover after a later source change", () => {
+  const fail = R.cell(false), source = R.cell(1);
+  const doubled = R.derive(() => {
+    const value = source.get();
+    if (fail.get()) throw new Error("temporary derived failure");
+    return value * 2;
+  });
+  const seen = [];
+  const stop = R.effect(() => seen.push(doubled.get()));
+  assert.deepEqual(seen, [2]);
+  assert.throws(() => fail.set(true), /temporary derived failure/);
+  fail.set(false);
+  stop();
+  assert.deepEqual(seen, [2, 2]);
+});
+
+test("a failed effect keeps its dependency edges and can recover", () => {
+  const enabled = R.cell(false), seen = [];
+  const stop = R.effect(() => {
+    const value = enabled.get();
+    if (value) throw new Error("temporary effect failure");
+    seen.push(value);
+  });
+  assert.throws(() => enabled.set(true), /temporary effect failure/);
+  enabled.set(false);
+  stop();
+  assert.deepEqual(seen, [false, false]);
+});
