@@ -1,37 +1,25 @@
 # Hab Reactive Engine
 
-**Status: first JavaScript runtime prototype; not yet integrated with the Heaven compiler or the existing Web Components adapter.**
+**Status:** JavaScript bootstrap runtime prototype with Node contract tests. Not yet integrated with Heaven-generated bindings or the Web Components lifecycle.
 
-## 1. Objective
+## Runtime currently present
 
-Hab specializes Heaven's reactive substrate for browser interfaces. It combines compile-time dependency extraction where possible with a fine-grained runtime fallback for dynamic dependencies. It does not require a Virtual DOM.
+hab/runtime/reactive.js prototypes equality-guarded versioned cells, dynamic dependency tracking, lazy derived values, effects, disposal, nested write transactions, atomic publication, deterministic registration-order scheduling for directional propagators, initial propagator evaluation, events, subscription cleanup and scopes owning cells/effects/propagators.
 
-## 2. Runtime slice
+Run: node --test hab/tests/reactive.test.js. CI invokes this command; a pass on the exact HEAD is required before claiming validation.
 
-hab/runtime/reactive.js currently prototypes:
-- equality-guarded, versioned cells;
-- derived computations with dynamic dependency tracking;
-- effects with explicit disposal;
-- nested write transactions that publish all staged cell values before invalidation;
-- explicit event subscriptions;
-- directional propagator callbacks scheduled from declared input cells;
-- a bounded propagation loop that reports non-convergence.
+## Deliberate limitations
 
-This is a JavaScript bootstrap adapter, not the definitive semantics or a production-ready scheduler. Multidirectional domain narrowing, contribution provenance, retraction, async backpressure, QTT ownership, static compiler extraction and direct DOM bindings are not implemented by this slice.
+No multidirectional constraint solver, KnowledgeCell domains, provenance/retraction, async backpressure, distributed cells, QTT enforcement, compiler static extraction or direct DOM bindings. A bounded callback loop does not establish general glitch freedom.
 
-## 3. Intended component model
+## Component integration
 
-Hab components keep their pure MVU init/update/view model. Cells are suitable for local fine-grained state and derived UI values. MVU remains useful for explicit state transitions and replayable application messages. The two models should interoperate through typed adapters rather than one replacing the other.
+Hab retains pure MVU init/update/view. Fine-grained cells serve local state and derived UI values; MVU remains useful for explicit transitions, replay and application messages. Typed adapters connect the two.
 
-## 4. Web boundary
+The next DOM adapter creates one reactive scope per connected component, binds each derived value to the smallest relevant DOM sink (text, property, attribute, class or event), disposes the scope on disconnection and creates a fresh one on reconnection. It never replaces the whole ShadowRoot for a scalar update. Untrusted values use text/property APIs, never HTML concatenation.
 
-Custom Elements, Shadow DOM and Custom Events remain the browser-native boundary. DOM effects are explicit and scope-bound. Disconnection disposes component-owned subscriptions; reconnection may establish a fresh scope. Untrusted values must be written as text or validated properties, never concatenated into HTML.
+Custom Elements, Shadow DOM and Custom Events remain the browser-native boundary. No Virtual DOM is required.
 
-## 5. Next gates
+## Verification gates
 
-1. Integrate HabReactive into the Web Components lifecycle with per-instance scopes.
-2. Replace whole-root rendering for scalar changes with targeted DOM bindings.
-3. Add transaction/glitch tests using a real browser harness.
-4. Add async cancellation and bounded queues.
-5. Connect typed Heaven-generated bindings.
-6. Implement multidirectional propagators only for domains with explicit merge, contradiction, provenance and retraction semantics.
+Add real-browser tests for disconnect/reconnect, cleanup, transaction snapshots, nested updates, event order, attribute/property reflection, focus retention and accessibility. DOM simulation does not replace Chromium/Firefox/WebKit integration.

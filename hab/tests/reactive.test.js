@@ -22,7 +22,7 @@ test("derived computations track dynamic dependencies", () => {
   assert.deepEqual(seen, [10, 11, 20, 21]);
 });
 
-test("transactions publish a coherent snapshot", () => {
+test("transactions publish one coherent snapshot", () => {
   const first = R.cell(1), second = R.cell(2);
   const total = R.derive(() => first.get() + second.get());
   const seen = [];
@@ -32,16 +32,58 @@ test("transactions publish a coherent snapshot", () => {
   assert.deepEqual(seen, [3, 30]);
 });
 
-test("propagators run after input changes and update outputs", () => {
+test("failed outer transaction discards staged writes and leaves engine usable", () => {
+  const value = R.cell(1);
+  assert.throws(() => R.transaction(() => { value.set(2); throw new Error("abort"); }), /abort/);
+  assert.equal(value.get(), 1);
+  assert.equal(value.version, 0);
+  value.set(3);
+  assert.equal(value.get(), 3);
+});
+
+test("nested transactions join the outer write set", () => {
+  const a = R.cell(1), b = R.cell(2);
+  R.transaction(() => { a.set(3); R.transaction(() => b.set(4)); });
+  assert.equal(a.get(), 3);
+  assert.equal(b.get(), 4);
+  assert.equal(a.version, 1);
+  assert.equal(b.version, 1);
+});
+
+test("throwing equality cannot partially publish a transaction", () => {
+  const a = R.cell(1);
+  const b = R.cell(2, { equals: () => { throw new Error("bad equality"); } });
+  assert.throws(() => R.transaction(() => { a.set(10); b.set(20); }), /bad equality/);
+  assert.equal(a.get(), 1);
+  assert.equal(b.get(), 2);
+});
+
+test("propagators establish their relation and rerun after input changes", () => {
   const a = R.cell(2), b = R.cell(3), sum = R.cell(0);
   let calls = 0;
   const p = R.propagator([a, b], (x, y) => { calls += 1; sum.set(x + y); });
+  assert.equal(sum.get(), 5);
   a.set(4);
   assert.equal(sum.get(), 7);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   p.dispose(); b.set(8);
   assert.equal(sum.get(), 7);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
+});
+
+test("scope disposal releases cells and effects", () => {
+  let source, observed = 0;
+  const owner = R.scope(() => {
+    source = R.cell(1);
+    R.effect(() => { source.get(); observed += 1; });
+  });
+  assert.equal(observed, 1);
+  source.set(2);
+  assert.equal(observed, 2);
+  owner.dispose();
+  assert.equal(owner.disposed, true);
+  assert.throws(() => source.get(), /disposed cell/);
+  assert.throws(() => source.set(3), /disposed cell/);
 });
 
 test("events preserve order and unsubscribe", () => {
@@ -49,4 +91,11 @@ test("events preserve order and unsubscribe", () => {
   const stop = clicks.subscribe(value => seen.push(value));
   clicks.emit("a"); stop(); clicks.emit("b");
   assert.deepEqual(seen, ["a"]);
+});
+
+test("derived equality suppresses downstream effects", () => {
+  const source = R.cell(1), parity = R.derive(() => source.get() % 2), seen = [];
+  const stop = R.effect(() => seen.push(parity.get()));
+  source.set(3); source.set(4); stop();
+  assert.deepEqual(seen, [1, 0]);
 });
