@@ -232,6 +232,174 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
     return out.toOwnedSlice(allocator);
 }
 
+
+/// Parser for the deliberately bounded WIT scalar subset emitted above.
+/// Unsupported WIT constructs are rejected instead of being silently erased.
+const WitParser = struct {
+    source: []const u8,
+    index: usize = 0,
+
+    fn skipSpace(self: *WitParser) void {
+        while (self.index < self.source.len) {
+            const ch = self.source[self.index];
+            if (std.ascii.isWhitespace(ch)) {
+                self.index += 1;
+                continue;
+            }
+            if (ch == '/' and self.index + 1 < self.source.len and self.source[self.index + 1] == '/') {
+                self.index += 2;
+                while (self.index < self.source.len and self.source[self.index] != '\n') self.index += 1;
+                continue;
+            }
+            if (ch == '/' and self.index + 1 < self.source.len and self.source[self.index + 1] == '*') {
+                self.index += 2;
+                const end = std.mem.indexOfPos(u8, self.source, self.index, "*/") orelse return;
+                self.index = end + 2;
+                continue;
+            }
+            break;
+        }
+    }
+
+    fn next(self: *WitParser) ![]const u8 {
+        self.skipSpace();
+        if (self.index >= self.source.len) return "";
+        const start = self.index;
+        const ch = self.source[self.index];
+        if (ch == '-' and self.index + 1 < self.source.len and self.source[self.index + 1] == '>') {
+            self.index += 2;
+            return self.source[start..self.index];
+        }
+        if (std.mem.indexOfScalar(u8, ":;{}(),@", ch) != null) {
+            self.index += 1;
+            return self.source[start..self.index];
+        }
+        while (self.index < self.source.len) {
+            const c = self.source[self.index];
+            if (std.ascii.isWhitespace(c) or std.mem.indexOfScalar(u8, ":;{}(),@", c) != null) break;
+            if (c == '/' and self.index + 1 < self.source.len and
+                (self.source[self.index + 1] == '/' or self.source[self.index + 1] == '*')) break;
+            if (!((c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '-'))
+                return error.InvalidWit;
+            self.index += 1;
+        }
+        if (self.index == start) return error.InvalidWit;
+        return self.source[start..self.index];
+    }
+
+    fn peek(self: *WitParser) ![]const u8 {
+        const saved = self.index;
+        defer self.index = saved;
+        return self.next();
+    }
+
+    fn expect(self: *WitParser, expected: []const u8) !void {
+        const actual = try self.next();
+        if (!std.mem.eql(u8, actual, expected)) return error.InvalidWit;
+    }
+
+    fn identifier(self: *WitParser) ![]const u8 {
+        const value = try self.next();
+        if (!validKebab(value)) return error.InvalidIdentifier;
+        return value;
+    }
+
+    fn witScalar(self: *WitParser) ![]const u8 {
+        const value = try self.identifier();
+        _ = try witType(value);
+        return value;
+    }
+};
+
+/// Import a WIT package containing exactly one scalar interface and one
+/// world import/export. The returned neutral JSON contract is round-trippable
+/// through emitWit; unsupported versions, resources and richer types fail.
+pub fn importWit(allocator: Allocator, source: []const u8) ![]u8 {
+    var parser = WitParser{ .source = source };
+    try parser.expect("package");
+    const namespace = try parser.identifier();
+    try parser.expect(":");
+    const package_name = try parser.identifier();
+    if (std.mem.eql(u8, try parser.peek(), "@")) return error.UnsupportedPackageVersion;
+    try parser.expect(";");
+    const package = try std.fmt.allocPrint(allocator, "{s}:{s}", .{ namespace, package_name });
+    defer allocator.free(package);
+    if (!validPackage(package)) return error.InvalidIdentifier;
+
+    try parser.expect("interface");
+    const interface_name = try parser.identifier();
+    try parser.expect("{");
+    var functions: std.ArrayList(u8) = .empty;
+    defer functions.deinit(allocator);
+    var function_count: usize = 0;
+
+    while (!std.mem.eql(u8, try parser.peek(), "}")) {
+        if (try parser.peek() == "") return error.InvalidWit;
+        const function_name = try parser.identifier();
+        try parser.expect(":");
+        try parser.expect("func");
+        try parser.expect("(");
+        var params: std.ArrayList(u8) = .empty;
+        defer params.deinit(allocator);
+        var param_count: usize = 0;
+        if (!std.mem.eql(u8, try parser.peek(), ")")) {
+            while (true) {
+                const param_name = try parser.identifier();
+                try parser.expect(":");
+                const param_type = try parser.witScalar();
+                if (param_count != 0) try append(allocator, &params, ",");
+                try appendFmt(allocator, &params, "{{\"name\":\"{s}\",\"type\":\"{s}\"}}", .{ param_name, param_type });
+                param_count += 1;
+                if (std.mem.eql(u8, try parser.peek(), ",")) {
+                    try parser.expect(",");
+                    continue;
+                }
+                break;
+            }
+        }
+        try parser.expect(")");
+        var result: ?[]const u8 = null;
+        if (std.mem.eql(u8, try parser.peek(), "->")) {
+            try parser.expect("->");
+            result = try parser.witScalar();
+        }
+        try parser.expect(";");
+        if (function_count != 0) try append(allocator, &functions, ",");
+        try appendFmt(allocator, &functions, "{{\"name\":\"{s}\",\"params\":[{s}],\"result\":", .{ function_name, params.items });
+        if (result) |result_type| {
+            try appendFmt(allocator, &functions, "\"{s}\"", .{result_type});
+        } else {
+            try append(allocator, &functions, "null");
+        }
+        try append(allocator, &functions, "}");
+        function_count += 1;
+    }
+    try parser.expect("}");
+    if (function_count == 0) return error.ExpectedNonEmptyFunctions;
+
+    try parser.expect("world");
+    const world_name = try parser.identifier();
+    try parser.expect("{");
+    const direction = try parser.next();
+    if (!std.mem.eql(u8, direction, "import") and !std.mem.eql(u8, direction, "export"))
+        return error.InvalidDirection;
+    const world_interface = try parser.identifier();
+    if (!std.mem.eql(u8, world_interface, interface_name)) return error.InvalidWit;
+    try parser.expect(";");
+    try parser.expect("}");
+    if (!std.mem.eql(u8, try parser.next(), "")) return error.InvalidWit;
+
+    var output: std.ArrayList(u8) = .empty;
+    errdefer output.deinit(allocator);
+    try appendFmt(allocator, &output,
+        "{{\"package\":\"{s}\",\"world\":\"{s}\",\"interface\":\"{s}\",\"direction\":\"{s}\",\"functions\":[{s}]}}",
+        .{ package, world_name, interface_name, direction, functions.items });
+    const contract = try output.toOwnedSlice(allocator);
+    errdefer allocator.free(contract);
+    try validate(allocator, contract);
+    return contract;
+}
+
 test "WIT and C emitters share a validated scalar contract" {
     const source =
         \\{
