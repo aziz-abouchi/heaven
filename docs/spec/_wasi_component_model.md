@@ -134,3 +134,18 @@ Le passage à WASI 0.3.3 nécessite un backend composant et des outils qui prenn
 - [Component Model FAQ](https://component-model.bytecodealliance.org/reference/faq.html)
 - [Wasmtime](https://wasmtime.dev/)
 
+
+
+## 10. Garde de conformité de la chaîne d'outillage
+
+Le test actuel `tests/wit_bindgen_c.sh` vérifie uniquement que la CLI `wit-bindgen` épinglée parse le package WIT, génère les bindings C et les métadonnées de type de composant, puis que le C généré passe un contrôle syntaxique. Il ne produit pas un composant WASM, ne valide pas le Canonical ABI d'un artefact final et n'exécute aucun world sous Wasmtime.
+
+Les rapports CI doivent donc distinguer les niveaux suivants :
+
+1. **WIT parsed** : syntaxe et résolution des interfaces/packages acceptées par la version épinglée de `wit-bindgen`.
+2. **Bindings generated** : bindings de langage et métadonnées produites ; cela ne prouve pas l'existence d'un composant.
+3. **Component emitted** : un artefact `.wasm` composant est effectivement produit par un outil compatible et son format est validé.
+4. **Component executed** : le runtime épinglé instancie le world et exécute les exports/imports testés.
+5. **Boundary semantics tested** : tests de ressources, erreurs, async, futures, streams, annulation et backpressure à travers une frontière de composant.
+
+Aucun niveau ne doit être inféré du niveau précédent. Le jalon de sortie du profil 0.3.3 exige au minimum les niveaux 3 et 4 ; le jalon async exige également le niveau 5. Les métadonnées générées par `wit-bindgen` restent un contrôle de génération, pas une preuve d'exécution ni une preuve de conformité complète du Canonical ABI.
