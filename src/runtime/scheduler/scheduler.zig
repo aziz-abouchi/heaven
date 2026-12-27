@@ -448,6 +448,8 @@ test "scheduler rejects stale or cross-task continuation tokens" {
     try scheduler.add(.{ .id = 52 });
     try scheduler.start(0);
     const token = try scheduler.registerCapturedContinuation(0, 7001);
+    try scheduler.start(1);
+    _ = try scheduler.registerCapturedContinuation(1, 7002);
     try std.testing.expectError(Scheduler.RequeueContinuationError.StaleContinuation,
         scheduler.requeueRestoredContinuation(1, token));
     var forged = token;
