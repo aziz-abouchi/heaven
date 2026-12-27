@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">Target-Native First et compilation bidirectionnelle</title>
+  <desc id="desc">Heaven Core et MIR générique analysent un profil de capacités versionné et vérifient la compatibilité sémantique avant de choisir Reuse, Adapt, Lower ou Implement. Le chemin inverse reconstruit avec une fidélité explicitée. JVM et BEAM sont prospectifs, non implémentés.</desc>
+  <defs>
+    <style>
+      .h{font:700 22px sans-serif;fill:#172033}.p{font:16px sans-serif;fill:#263449}.s{font:14px sans-serif;fill:#40516a}
+      .core{fill:#eef5ff;stroke:#2563eb;stroke-width:2}.gate{fill:#f1f5f9;stroke:#64748b;stroke-width:2}
+      .reuse{fill:#ecfdf5;stroke:#059669;stroke-width:2}.adapt{fill:#eff6ff;stroke:#3b82f6;stroke-width:2}
+      .lower{fill:#f5f3ff;stroke:#7c3aed;stroke-width:2}.impl{fill:#fff7ed;stroke:#d97706;stroke-width:2}
+      .target{fill:#f8fafc;stroke:#475569;stroke-width:2}.reverse{fill:#fdf2f8;stroke:#db2777;stroke-width:2}
+      .line{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#a)}
+    </style>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#64748b"/></marker>
+  </defs>
+  <text x="600" y="40" text-anchor="middle" class="h">Target-Native First : réutiliser avant de réimplémenter</text>
+  <rect x="35" y="85" width="300" height="115" rx="14" class="core"/>
+  <text x="185" y="125" text-anchor="middle" class="h">Heaven Core / MIR</text>
+  <text x="185" y="157" text-anchor="middle" class="p">sémantique générique</text>
+  <text x="185" y="181" text-anchor="middle" class="s">MIR actuel surtout i64, limites documentées</text>
+  <rect x="450" y="85" width="300" height="115" rx="14" class="gate"/>
+  <text x="600" y="125" text-anchor="middle" class="h">Profil de capacités</text>
+  <text x="600" y="157" text-anchor="middle" class="p">runtime + version + ABI</text>
+  <text x="600" y="181" text-anchor="middle" class="s">JDK 25 / OTP 29 : recherche, non validation</text>
+  <rect x="865" y="85" width="300" height="115" rx="14" class="gate"/>
+  <text x="1015" y="125" text-anchor="middle" class="h">Compatibilité sémantique</text>
+  <text x="1015" y="157" text-anchor="middle" class="p">ownership · effets · erreurs</text>
+  <text x="1015" y="181" text-anchor="middle" class="s">ordonnancement · mémoire · protocoles</text>
+  <path d="M335 142 H450" class="line"/><path d="M750 142 H865" class="line"/>
+  <path d="M1015 200 V245 H600 V280" class="line"/>
+  <rect x="45" y="280" width="250" height="100" rx="12" class="reuse"/>
+  <text x="170" y="320" text-anchor="middle" class="h">Reuse</text>
+  <text x="170" y="350" text-anchor="middle" class="s">capacité native compatible</text>
+  <rect x="325" y="280" width="250" height="100" rx="12" class="adapt"/>
+  <text x="450" y="320" text-anchor="middle" class="h">Adapt</text>
+  <text x="450" y="350" text-anchor="middle" class="s">adapter / wrapper vérifié</text>
+  <rect x="605" y="280" width="250" height="100" rx="12" class="lower"/>
+  <text x="730" y="320" text-anchor="middle" class="h">Lower</text>
+  <text x="730" y="350" text-anchor="middle" class="s">traduction vers primitives cibles</text>
+  <rect x="885" y="280" width="250" height="100" rx="12" class="impl"/>
+  <text x="1010" y="320" text-anchor="middle" class="h">Implement</text>
+  <text x="1010" y="350" text-anchor="middle" class="s">implémenter si rien n'est compatible</text>
+  <path d="M170 380 V425 H600" class="line"/><path d="M450 380 V425 H600" class="line"/><path d="M730 380 V425 H600" class="line"/><path d="M1010 380 V425 H600" class="line"/>
+  <rect x="360" y="425" width="480" height="75" rx="14" class="target"/>
+  <text x="600" y="455" text-anchor="middle" class="h">Runtime cible</text>
+  <text x="600" y="481" text-anchor="middle" class="s">JVM / BEAM prospectifs · QBE / WASM actuels</text>
+  <path d="M600 500 V535" class="line"/>
+  <rect x="180" y="535" width="840" height="90" rx="14" class="reverse"/>
+  <text x="600" y="570" text-anchor="middle" class="h">Chemin inverse : import / reconstruction</text>
+  <text x="600" y="600" text-anchor="middle" class="p">provenance + round-trip + fidélité Exact / Normalized / Partial / Lossy</text>
+  <text x="600" y="670" text-anchor="middle" class="s">Aucune promesse de récupération exacte d'un binaire arbitraire ou dépouillé de ses métadonnées.</text>
+</svg>
