@@ -13,12 +13,12 @@ fn lspCharacterFromByteColumn(source: []const u8, line: u32, byte_col: u32) u32 
     var line_start: usize = 0;
     var current_line: u32 = 0;
     while (current_line < line and line_start < source.len) {
-        if (source[line_start] == '\\n') current_line += 1;
+        if (source[line_start] == '\n') current_line += 1;
         line_start += 1;
     }
 
     var line_end = line_start;
-    while (line_end < source.len and source[line_end] != '\\n') : (line_end += 1) {}
+    while (line_end < source.len and source[line_end] != '\n') : (line_end += 1) {}
 
     const limit = @min(@as(usize, byte_col), line_end - line_start);
     var byte_index: usize = 0;
@@ -278,7 +278,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
 
 test "LSP columns convert UTF-8 byte offsets to UTF-16 units" {
     try std.testing.expectEqual(@as(u32, 4), lspCharacterFromByteColumn("aé😀z", 0, 7));
-    try std.testing.expectEqual(@as(u32, 2), lspCharacterFromByteColumn("x\\nab", 1, 2));
+    try std.testing.expectEqual(@as(u32, 2), lspCharacterFromByteColumn("x\nab", 1, 2));
 }
 
 test "LSP diagnostic JSON strings are escaped" {
