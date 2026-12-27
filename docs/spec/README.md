@@ -80,6 +80,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit des types logiques et quantités QTT de HIR à MIR, préservation des signatures et critères M0 ; état et limites explicites.
+
+
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
 ## WebAssembly et interopérabilité WASI
