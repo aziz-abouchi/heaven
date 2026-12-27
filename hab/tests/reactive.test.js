@@ -200,3 +200,11 @@ test("effects observe only after multi-hop propagators reach quiescence", () => 
   stop(); first.dispose(); second.dispose();
   assert.deepEqual(seen, [[2, 3], [11, 12]]);
 });
+
+test("effect feedback is bounded by the propagation budget", () => {
+  const counter = R.cell(0);
+  assert.throws(() => R.effect(() => {
+    counter.set(counter.get() + 1);
+  }), /reactive propagation exceeded its round budget/);
+  assert.throws(() => counter.get(), /disposed cell/);
+});
