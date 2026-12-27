@@ -11,7 +11,7 @@ Cette tranche vérifie un témoin local de réécriture MIR : deux définitions 
 - addition, soustraction et multiplication i64 modulo 2^64, sans détection de dépassement ;
 - division tronquée, avec rejet du diviseur nul et du cas `minInt / -1` ;
 - reste, avec rejet du diviseur nul et résultat zéro pour `minInt % -1` ;
-- AND, OR, décalage gauche modulo la largeur i64, décalage arithmétique droit ;
+- AND, OR, décalage gauche et décalage arithmétique droit avec compte masqué sur six bits ;
 - comparaisons strictement inférieure et égalité, encodées en 0/1.
 
 ## Frontière de confiance
