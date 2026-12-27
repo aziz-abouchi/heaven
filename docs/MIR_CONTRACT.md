@@ -235,7 +235,7 @@ réel et l'extension des invariants SSA.
 La validation CI de cette tranche doit être rattachée au SHA exact de la
 branche dédiée.
 
-## 9. Frontière générique / MIR ciblés (2026-12-26)
+## 12. Frontière générique / MIR ciblés (2026-12-26)
 
 Ce contrat décrit le MIR actuellement présent dans le dépôt. Il ne constitue pas une garantie de typage universel : `Instr` expose aujourd'hui un jeu d'opérations principalement i64, avec chaînes indexées, mémoire explicite, appels et CFG. La validation structurelle de `validate.zig` vérifie des invariants de forme ; son propre contrat exclut explicitement dominance SSA, typage, sûreté mémoire et préservation sémantique.
 
