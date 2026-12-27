@@ -148,3 +148,15 @@ test("a propagator that fails during initialization is detached", () => {
   input.set(2);
   assert.equal(calls, 1);
 });
+
+test("disposing a source cascades through derived values and effects", () => {
+  const source = R.cell(1);
+  const derived = R.derive(() => source.get() + 1);
+  const seen = [];
+  const stop = R.effect(() => seen.push(derived.get()));
+  assert.deepEqual(seen, [2]);
+  source.dispose();
+  assert.deepEqual(seen, [2]);
+  assert.throws(() => derived.get(), /disposed computation/);
+  stop();
+});
