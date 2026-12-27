@@ -189,3 +189,18 @@ T0 est partagé avec la migration Typed MIR. JVM-1 et BEAM-1 sont bloqués tant 
 - `_actor_interop_otp_pony.md` : interopérabilité acteurs/OTP/Pony.
 - `_wasi_component_model.md` : contrats WASI et Component Model.
 - `_workstreams.md` : suivi des rails de développement.
+
+
+### 4.5 Frontière de stabilité du format BEAM
+
+Le backend `beam` ne doit pas traiter le format binaire interne des fichiers BEAM comme une ABI publique stable entre versions OTP. La première voie de livraison recommandée est une génération de formes Erlang/abstract forms ou de source Erlang contrôlée, suivie du compilateur OTP explicitement versionné. Cette voie permet de déléguer à OTP la production d'un module BEAM cohérent avec l'ERTS cible.
+
+Une émission directe de bytecode/assembly BEAM ne pourra être introduite qu'avec :
+- une matrice précise des versions OTP/ERTS prises en charge ;
+- une validation par les outils de la version cible ;
+- des tests de chargement et d'exécution ;
+- un contrôle des opcodes et du format d'artefact ;
+- un contrat de compatibilité inter-version ;
+- une justification mesurée montrant l'avantage par rapport à la compilation via OTP.
+
+Le statut BCE doit distinguer une émission native directe d'une émission adaptée via le compilateur OTP. Les deux peuvent produire un artefact BEAM, mais leur chaîne de confiance, leurs dépendances et leur fidélité ne sont pas identiques.
