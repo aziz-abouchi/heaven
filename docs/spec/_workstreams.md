@@ -85,7 +85,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
 | #208 — ABI hôte WASM | ouverte ; 23 imports catalogués sur deux sources ; test d'artefact ESM ; import `js_ollama_query` découvert puis catalogué ; XHR local protégé par opt-in hôte ; CI corrective en cours | confirmer l'introspection de l'artefact, étendre le refus fermé aux runtimes Proxy et documenter les permissions effectives |
 | #210 — backends JVM/BEAM | A/E | contrats de lowering local, interop Java/OTP, QTT, BCE, provenance et vérification ; documentation uniquement | audit et prototypes bloqués par Typed MIR M0-M2 |
-| #212 — Typed MIR M0 | A | audit des types logiques/quantités QTT et des transformations HIR→MIR ; critères M0 et validation en couches | cartographier les sources HIR/type checker et ajouter tests de non-perte avant M1 |
+| #212 — Typed MIR M0 | A | audit des types logiques/quantités QTT ; CoreLowerer préserve déjà les signatures `fn_decl` dans Store, mais `source_file` rend `inferType` inopérant et `FnDef` n'attache pas ces signatures aux registres | proposer IDs stables de signatures, correspondances registre/paramètre et tests de non-perte avant M1 |
 
 
 
