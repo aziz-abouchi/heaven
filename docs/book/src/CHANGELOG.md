@@ -1,5 +1,7 @@
 ## 2026-12-27 — Garde-fous de sécurité pour le développement assisté par IA
 
+- Isole les permissions GitHub Pages : compilation avec accès en lecture seule, déploiement dans un job distinct avec permissions Pages/OIDC minimales.
+
 - Durcit la supply chain CI : Wasmtime est téléchargé depuis une release versionnée et son archive est vérifiée par SHA-256 avant extraction ; suppression du pipe direct d'un installateur distant mutable.
 
 - Traite le code, les analyses et les correctifs générés comme non fiables jusqu'à validation indépendante.
