@@ -1,6 +1,6 @@
 # Contrat commun des résultats de raisonnement
 
-**Statut :** première couche de représentation implémentée ; l'orchestration commune des solveurs reste à construire.
+**Statut :** contrat de représentation implémenté ; l'orchestration native RDFS/Prolog/miniKanren est décrite dans [_reasoning_orchestrator.md](./_reasoning_orchestrator.md).
 
 ## Objectif
 
@@ -14,7 +14,7 @@ miniKanren, Prolog et le moteur d'ontologie doivent pouvoir contribuer à l'assi
 - **Certificat externe déclaré** : assertion provenant d'un outil externe ; ce statut ne vaut pas vérification locale.
 - **Preuve vérifiée localement** : statut réservé à un parcours effectif par un vérificateur de confiance.
 
-Le statut historique `Assertion.Status.certified` est donc importé comme `externally_claimed`, jamais comme `kernel_checked`. Les valeurs du contrat sont des données descriptives, pas un mécanisme d'authentification : un consommateur ne doit jamais faire confiance à un champ reçu d'un pair ou d'un solveur sans passer par le vérificateur.
+Le statut historique `Assertion.Status.certified` est donc importé comme `externally_claimed`, jamais comme `kernel_checked`. Les valeurs du contrat sont des données descriptives, pas un mécanisme d'authentification : un consommateur ne doit jamais faire confiance à un champ reçu d'un pair ou d'un solveur sans passer par le vérificateur. Le plafond de confiance est une politique du code hôte, non une valeur choisie par l'adaptateur.
 
 ## Préservation de provenance
 
@@ -24,19 +24,22 @@ Une preuve dérivée doit conserver :
 - l'identité du moteur lorsqu'elle est connue ;
 - le type de résultat et son niveau de confiance.
 
-Le contrat ne devine pas le moteur d'origine : une assertion générique du KnowledgeStore reste attribuée au KnowledgeStore. Seules les sources explicitement RDFS/OWL ou LLM reçoivent ces identités.
+Le contrat ne devine pas le moteur d'origine : une assertion générique du KnowledgeStore reste attribuée au KnowledgeStore. Les sources explicitement RDFS/OWL, SMT, Lean, Rocq ou LLM reçoivent respectivement les identités ontologie, solveur SMT, Lean, Rocq ou LLM. Cette attribution décrit la provenance déclarée ; elle ne certifie pas le résultat.
 
 ## Périmètre actuel
 
 Implémenté :
 - types `Engine`, `Outcome`, `Trust` et `Evidence` ;
+- identités distinctes pour moteurs SMT et Lean/Mathlib ;
 - conversion conservatrice d'une assertion en evidence ;
 - vue read-only du KnowledgeStore ;
+- consommation par l'orchestrateur natif avec copie des prémisses et provenance du moteur imposée par le registre ;
+- plafond de confiance contrôlé par l'hôte, `untrusted` par défaut et `inferred` uniquement pour l'adaptateur RDFS intégré ;
 - tests distinguant faits importés, inférences et certificats externes.
 
 Non implémenté :
-- adaptateurs exécutables miniKanren ↔ Prolog ↔ ontologie ;
-- exécution de requêtes partagées et budgets ;
+- adaptateurs de services externes (SMT-LIB/Z3/cvc5, Mathlib/Lean, LLM et recherche sémantique) ;
+- exécution concurrente, délais et annulation ;
 - preuve complète des dérivations et vérification kernel ;
 - liaison aux holes, tactiques, TypeRegistry et E-Graphs ;
 - protocole d'échange et vérification des résultats via WebRTC.

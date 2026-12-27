@@ -118,12 +118,21 @@ pub const Kanren = struct {
         try self.kb.append(self.allocator, id);
     }
     pub fn queryPattern(self: *Kanren, pattern: Id) !Stream {
+        return self.queryPatternBounded(pattern, std.math.maxInt(usize), std.math.maxInt(usize));
+    }
+
+    /// Bounded query for orchestrators and externally supplied relation patterns.
+    pub fn queryPatternBounded(self: *Kanren, pattern: Id, max_answers: usize, max_fact_inspections: usize) !Stream {
         var stream = Stream.init(self.allocator);
+        errdefer stream.deinit();
         const node = self.store.get(pattern);
         if (node.tag != .relation) return stream;
         const head = node.payload;
         const pool = self.store.pool.items;
+        var inspected: usize = 0;
         for (self.kb.items) |fact_id| {
+            if (inspected >= max_fact_inspections) return error.KanrenStepLimitExceeded;
+            inspected += 1;
             const fact = self.store.get(fact_id);
             if (fact.tag != .relation) continue;
             if (fact.payload != head) continue;
@@ -131,17 +140,25 @@ pub const Kanren = struct {
             const fact_args = fact.span_a.slice(pool);
             if (pat_args.len != fact_args.len) continue;
             var subst = Subst.init(self.allocator);
+            var subst_owned = true;
+            errdefer if (subst_owned) subst.deinit();
             var ok = true;
             for (pat_args, fact_args) |pa, fa| {
-                unify(self.store, &subst, pa, fa) catch {
-                    ok = false;
-                    break;
+                unify(self.store, &subst, pa, fa) catch |err| {
+                    if (err == error.Failure or err == error.OccursCheck) {
+                        ok = false;
+                        break;
+                    }
+                    return err;
                 };
             }
             if (ok) {
+                if (stream.answers.items.len >= max_answers) return error.KanrenResultLimitExceeded;
                 try stream.answers.append(self.allocator, subst);
+                subst_owned = false;
             } else {
                 subst.deinit();
+                subst_owned = false;
             }
         }
         return stream;
@@ -158,6 +175,23 @@ test "unify — holes" {
     const val = try store.int(42);
     try unify(&store, &subst, h, val);
     try std.testing.expect(subst.walk(&store, h) == val);
+}
+
+test "kanren bounded query enforces fact and answer budgets" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var kanren = Kanren.init(&store, allocator);
+    defer kanren.deinit();
+    try kanren.assertFact(try store.relation("human", &.{try store.sym("socrate")}, &.{}));
+    try kanren.assertFact(try store.relation("human", &.{try store.sym("platon")}, &.{}));
+    const pattern = try store.relation("human", &.{try store.hole(0)}, &.{});
+
+    try std.testing.expectError(error.KanrenStepLimitExceeded, kanren.queryPatternBounded(pattern, 10, 1));
+    try std.testing.expectError(error.KanrenResultLimitExceeded, kanren.queryPatternBounded(pattern, 1, 10));
+    var results = try kanren.queryPatternBounded(pattern, 2, 2);
+    defer results.deinit();
+    try std.testing.expectEqual(@as(usize, 2), results.len());
 }
 
 test "kanren — query" {

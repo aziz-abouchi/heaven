@@ -366,16 +366,11 @@ le montre `examples/open_data/wikidata_live.hvn`.
 
     -- fetch : TLS + HTTP, requete inline (pas de helper dynamique)
     fetch ip _ = let cap = (cap_acquire "net:connect") in
-                 let close_cap = (cap_acquire "net:close") in
-                 let tc = (cap_acquire "tls:connect:www.wikidata.org") in
-                 let tw = (cap_acquire "tls:write") in
-                 let tr = (cap_acquire "tls:read") in
-                 let tx = (cap_acquire "tls:close") in
                  let fd = (@net_connect cap ip 443) in
-                 let h = (@tls_connect tc fd "www.wikidata.org") in
-                 let _ = (@tls_write tw h (req unit)) in
-                 let resp = (@tls_read tr h) in
-                 let _ = (@tls_close tx h) in
+                 let h = (@tls_connect fd "www.wikidata.org") in
+                 let _ = (@tls_write h (req unit)) in
+                 let resp = (@tls_read h) in
+                 let _ = (@tls_close h) in
                  let _ = (@net_close close_cap fd) in resp
 
     -- Test : "HTTP/1.1 200 OK" dans la reponse brute.
@@ -400,3 +395,27 @@ Testé live (2026-10-20) : `HTTP/1.1 200 OK ... server: mw-web`.
 `examples/open_data/wikidata_live.hvn` marche end-to-end : TLS
 + HTTP/1.1 200 OK depuis `.hvn`. C'est le jalon.
 
+
+
+## 10. Plusieurs moteurs, une provenance commune (2026-12-26)
+
+Le raisonnement ne repose pas sur un unique algorithme. Heaven conserve des moteurs spécialisés et les relie par un orchestrateur :
+
+- **RDFS** : fermeture ontologique et conséquences de sous-classe ;
+- **Prolog** : clauses de Horn et recherche de substitutions ;
+- **miniKanren** : unification relationnelle sur les termes Core ;
+- **SMT** (à connecter) : contraintes et modèles via SMT-LIB, Z3 ou cvc5 ;
+- **Lean/Mathlib** (à indexer) : déclarations, dépendances et preuves formalisées ;
+- **recherche sémantique et LLM** (à connecter) : retrouver des éléments pertinents et proposer des pistes.
+
+Le registre d'adaptateurs sélectionne les moteurs selon leurs capacités. Chaque résultat porte l'identité du moteur, son type, ses prémisses et son niveau de confiance. Les moteurs ne fusionnent donc pas leurs sémantiques : seule la représentation de leurs résultats est commune. Les métadonnées sont possédées par le registre et les rapports restent valides après sa destruction.
+
+### Frontière de confiance
+
+Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas automatiquement une preuve. Les adaptateurs externes ont un plafond de confiance `untrusted` imposé par l'hôte ; seul l'adaptateur RDFS intégré reçoit `inferred`. Les moteurs ne choisissent pas eux-mêmes ce plafond et ne peuvent pas se déclarer vérifiés. Seul un vérificateur local indépendant pourra élever un résultat au statut de preuve acceptée.
+
+### État d'implémentation
+
+L'infrastructure native `src/knowledge/orchestrator.zig` possède des adaptateurs RDFS, Prolog et miniKanren. RDFS est borné par la taille du snapshot, les inspections d'arêtes et le budget de résultats ; Prolog par les inspections de clauses, la profondeur, l'arité et le nombre de solutions ; miniKanren par les inspections de faits et le nombre de réponses. Les erreurs d'allocation et les dépassements de budgets ne sont pas transformés en absence de résultat. L'adaptateur miniKanren reçoit encore un motif Core préconstruit. L'exécution est séquentielle.
+
+Les connecteurs SMT-LIB/Z3/cvc5, l'index Mathlib/Lean, les fournisseurs LLM, la recherche vectorielle, les délais d'exécution et l'annulation restent à construire. Cette infrastructure Zig est un composant interne de développement : elle ne signifie pas que le langage Heaven expose déjà une API publique d'orchestration.

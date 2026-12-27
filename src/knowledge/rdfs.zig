@@ -42,6 +42,20 @@ pub const Reasoner = struct {
         self: *const Reasoner,
         store: *const store_mod.Store,
     ) !std.ArrayListUnmanaged(assertion.Assertion) {
+        return self.closeBounded(store, std.math.maxInt(usize), std.math.maxInt(usize), std.math.maxInt(usize));
+    }
+
+    /// Bounded variant used by orchestration and untrusted query paths.
+    /// `max_work` counts edge inspections across all breadth-first traversals.
+    pub fn closeBounded(
+        self: *const Reasoner,
+        store: *const store_mod.Store,
+        max_results: usize,
+        max_work: usize,
+        max_source_assertions: usize,
+    ) !std.ArrayListUnmanaged(assertion.Assertion) {
+        if (store.assertions.items.len > max_source_assertions) return error.SourceLimitExceeded;
+        var work: usize = 0;
         var result: std.ArrayListUnmanaged(assertion.Assertion) = .{};
         errdefer deinitResults(self.allocator, &result);
         const source_snapshot_id = store.snapshotId();
@@ -87,6 +101,8 @@ pub const Reasoner = struct {
                         path_cursor = parent_nodes.items[path_cursor];
                     }
 
+                    if (result.items.len >= max_results) return error.ResultLimitExceeded;
+
                     const premises = try self.allocator.alloc(usize, reverse_path.items.len + 1);
                     errdefer self.allocator.free(premises);
                     premises[0] = start.assertion_index;
@@ -122,6 +138,8 @@ pub const Reasoner = struct {
                 }
 
                 for (edges.items) |edge| {
+                    work += 1;
+                    if (work > max_work) return error.WorkLimitExceeded;
                     if (!edge.from.eql(current) or edge.to.eql(start.from) or containsNode(nodes.items, edge.to)) continue;
                     try nodes.append(self.allocator, edge.to);
                     try parent_nodes.append(self.allocator, cursor);
@@ -266,6 +284,30 @@ fn subclass(subject: []const u8, object: []const u8) assertion.Assertion {
         .status = .asserted,
         .provenance = .{ .source = .user },
     };
+}
+
+test "RDFS bounded closure enforces source, work and result budgets" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    const edges = [_]struct { from: []const u8, to: []const u8 }{
+        .{ .from = "urn:Dog", .to = "urn:Mammal" },
+        .{ .from = "urn:Mammal", .to = "urn:Animal" },
+    };
+    for (edges) |edge| {
+        _ = try store.add(.{
+            .triple = .{
+                .subject = .{ .resource = .{ .uri = edge.from } },
+                .predicate = .{ .resource = .{ .uri = RDFS_SUBCLASS_OF } },
+                .object = .{ .resource = .{ .uri = edge.to } },
+            },
+            .status = .asserted,
+            .provenance = .{ .source = .user },
+        });
+    }
+    const reasoner = Reasoner.init(std.testing.allocator);
+    try std.testing.expectError(error.SourceLimitExceeded, reasoner.closeBounded(&store, 10, 100, 1));
+    try std.testing.expectError(error.WorkLimitExceeded, reasoner.closeBounded(&store, 10, 0, 10));
+    try std.testing.expectError(error.ResultLimitExceeded, reasoner.closeBounded(&store, 0, 100, 10));
 }
 
 test "RDFS transitivity records the exact premise chain" {
