@@ -206,5 +206,7 @@ test("effect feedback is bounded by the propagation budget", () => {
   assert.throws(() => R.effect(() => {
     counter.set(counter.get() + 1);
   }), /reactive propagation exceeded its round budget/);
-  assert.throws(() => counter.get(), /disposed cell/);
+  const before = counter.get();
+  counter.set(before + 1);
+  assert.equal(counter.get(), before + 1);
 });
