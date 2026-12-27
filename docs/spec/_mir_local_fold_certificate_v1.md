@@ -4,7 +4,7 @@
 
 ## But
 
-Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 modulo 2^64. Les opérations arithmétiques binaires add/sub/mul suivent donc le wrapping modulo 2^64, sans trap de dépassement. La division par zéro, le cas `minInt / -1` pour la division et les décalages hors plage sont rejetés ; le reste `minInt % -1` vaut zéro.
+Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 modulo 2^64. Les opérations arithmétiques binaires add/sub/mul suivent donc le wrapping modulo 2^64, sans trap de dépassement. La division par zéro et le cas `minInt / -1` sont rejetés ; le reste `minInt % -1` vaut zéro. Les comptes de décalage sont masqués sur six bits (`rhs mod 64`), conformément à la sémantique de l'interpréteur MIR.
 
 ## Couverture
 
