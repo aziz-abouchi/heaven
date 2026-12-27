@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1",
+  "target": "hab_web",
+  "profile": "application",
+  "entry": "app.js",
+  "compiler": {
+    "name": "heaven",
+    "version": "0.1.0",
+    "revision": "example-revision"
+  },
+  "runtime": {
+    "name": "hab",
+    "version": "0.1.0",
+    "abi": "hab-web-1"
+  },
+  "modules": [
+    {
+      "path": "app.js",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "imports": ["./counter.js"],
+      "exports": ["mount"]
+    },
+    {
+      "path": "counter.js",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "imports": [],
+      "exports": ["Counter"]
+    }
+  ],
+  "assets": [],
+  "externalImports": [],
+  "components": [
+    {
+      "tag": "hab-counter",
+      "module": "counter.js",
+      "export": "Counter",
+      "properties": {
+        "count": { "type": "number", "attribute": "count" }
+      },
+      "events": ["count-change"]
+    }
+  ],
+  "capabilities": ["dom"],
+  "effects": ["dom.read", "dom.write"],
+  "fidelity": {
+    "types": "Exact",
+    "effects": "Exact",
+    "ownership": "Normalized",
+    "roundTrip": "Partial"
+  },
+  "sourceMaps": [],
+  "deterministic": true
+}
