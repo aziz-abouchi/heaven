@@ -111,3 +111,8 @@ Voir `docs/book/src/39-selfhosting.md`.
 (SHA256 a6d50eb...5368225d) est identique a l upstream. Dette long terme :
 Wayback peut disparaitre aussi. Option durable : commiter
 `vendor/cache/qbe-1.2.tar.xz` (246 Ko) une fois, supprimer la dependance reseau.
+
+
+## IR de cible et profils d'hôte
+
+La MIR typée Heaven est commune et indépendante des backends. Chaque cible peut avoir un IR de lowering dédié (`JSIR`, `WasmIR`, `JVMIR`, `BEAMIR`, `QBEIR`), sans créer plusieurs MIR sémantiques. Le backend JavaScript n'implique pas le navigateur : `js-standalone`, `js-browser`, `js-node`, `js-deno` et `js-bun` sont des profils d'hôte séparés. De même, WASM freestanding et WASI sont des profils ABI/hôte distincts. JVM et BEAM nécessitent chacun leur propre IR de lowering, car leurs modèles de bytecode et d'exécution diffèrent. Voir [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md).
