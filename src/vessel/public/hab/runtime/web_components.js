@@ -16,7 +16,9 @@
         ((type === Number && !Number.isFinite(value)) ||
          (type === String && typeof value !== "string") ||
          (type === Boolean && typeof value !== "boolean"))) {
-      throw new TypeError("[hab] property has wrong type: " + property);
+      const typeName = type === Number ? "number" :
+        type === Boolean ? "boolean" : "string";
+      throw new TypeError("[hab] " + typeName + " property has wrong type: " + property);
     }
   }
 
