@@ -23,7 +23,7 @@ offer_proto _ = P.STOffer
 
 test "select_duals_to_offer": P.dual (select_proto 0) == offer_proto 0
 test "offer_duals_to_select": P.dual (offer_proto 0) == select_proto 0
-test "polarized_dual_involution": M.dual (P.dual (select_proto 0)) == select_proto 0
+test "polarized_dual_involution": P.dual (P.dual (select_proto 0)) == select_proto 0
 test "select_accept_branch": P.check (select_proto 0) (M.TCons "Accept" (M.TCons "Ack" M.TNil)) == true
 test "select_reject_branch": P.check (select_proto 0) (M.TCons "Reject" M.TNil) == true
 test "offer_accept_branch": P.check (offer_proto 0) (M.TCons "Accept" (M.TCons "Ack" M.TNil)) == true
