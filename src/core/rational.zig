@@ -92,6 +92,26 @@ pub const Rational = struct {
         return init(try checkedI64(numerator), denominator);
     }
 
+    /// Exact wide product for algorithms that must compare candidates before
+    /// deciding which bounded endpoints survive.
+    pub fn mulWide(a: Rational, b: Rational) WideRational {
+        return .{
+            .numerator = @as(i128, a.numerator) * @as(i128, b.numerator),
+            .denominator = @as(u128, a.denominator) * @as(u128, b.denominator),
+        };
+    }
+
+    /// Exact wide quotient. The denominator is positive and non-zero.
+    pub fn divWide(a: Rational, b: Rational) RationalError!WideRational {
+        if (b.numerator == 0) return error.DivisionByZero;
+        var numerator = @as(i128, a.numerator) * @as(i128, b.denominator);
+        if (b.numerator < 0) numerator = -numerator;
+        return .{
+            .numerator = numerator,
+            .denominator = @as(u128, a.denominator) * @as(u128, magnitude(b.numerator)),
+        };
+    }
+
     pub fn neg(self: Rational) RationalError!Rational {
         if (self.numerator == std.math.minInt(i64)) return error.Overflow;
         return .{ .numerator = -self.numerator, .denominator = self.denominator };
@@ -102,6 +122,70 @@ pub const Rational = struct {
             @as(f64, @floatFromInt(self.denominator));
     }
 };
+
+
+/// Intermediate exact fraction. It intentionally permits wider bounds than
+/// Rational so callers can select extrema before narrowing the final result.
+pub const WideRational = struct {
+    numerator: i128,
+    denominator: u128,
+
+    pub fn compare(a: WideRational, b: WideRational) std.math.Order {
+        if (a.numerator < 0 and b.numerator >= 0) return .lt;
+        if (a.numerator >= 0 and b.numerator < 0) return .gt;
+        const order = comparePositiveFractions(
+            magnitude128(a.numerator), a.denominator,
+            magnitude128(b.numerator), b.denominator,
+        );
+        return if (a.numerator < 0) reverseOrder(order) else order;
+    }
+
+    pub fn toRational(self: WideRational) RationalError!Rational {
+        return normalizeWide(self.numerator, self.denominator);
+    }
+};
+
+fn reverseOrder(order: std.math.Order) std.math.Order {
+    return switch (order) {
+        .lt => .gt,
+        .eq => .eq,
+        .gt => .lt,
+    };
+}
+
+/// Compare non-negative fractions without cross multiplication, which could
+/// overflow even u256 for the full wide domain.
+fn comparePositiveFractions(
+    left_n: u128,
+    left_d: u128,
+    right_n: u128,
+    right_d: u128,
+) std.math.Order {
+    var ln = left_n;
+    var ld = left_d;
+    var rn = right_n;
+    var rd = right_d;
+    var reversed = false;
+    while (true) {
+        const lq = ln / ld;
+        const rq = rn / rd;
+        if (lq != rq) {
+            const order: std.math.Order = if (lq < rq) .lt else .gt;
+            return if (reversed) reverseOrder(order) else order;
+        }
+        const lr = ln % ld;
+        const rr = rn % rd;
+        if (lr == 0 or rr == 0) {
+            const order: std.math.Order = if (lr == rr) .eq else if (lr == 0) .lt else .gt;
+            return if (reversed) reverseOrder(order) else order;
+        }
+        ln = ld;
+        ld = lr;
+        rn = rd;
+        rd = rr;
+        reversed = !reversed;
+    }
+}
 
 fn magnitude(value: i64) u64 {
     if (value >= 0) return @intCast(value);
@@ -192,6 +276,28 @@ test "subtraction reduces wide intermediates before checking canonical bounds" {
     const negative_x = try Rational.neg(x);
     const doubled = try Rational.sub(x, negative_x);
     try std.testing.expect(doubled.eql(try Rational.init(std.math.maxInt(i64), @as(u64, 1) << 62)));
+}
+
+test "wide rational compares fractions without cross multiplication" {
+    const tiny = Rational.mulWide(
+        try Rational.init(-1, @as(u64, 1) << 63),
+        try Rational.init(1, 2),
+    );
+    const half = Rational.mulWide(Rational.fromInt(-1), try Rational.init(1, 2));
+    try std.testing.expectEqual(std.math.Order.gt, tiny.compare(half));
+    try std.testing.expectEqual(std.math.Order.lt, half.compare(tiny));
+}
+
+test "wide rational narrows only after interval extrema are selected" {
+    const p = @as(u64, 1) << 63;
+    const a = try Rational.init(-1, 1);
+    const a_hi = try Rational.init(-1, p);
+    const b = try Rational.init(-1, 1);
+    const b_hi = try Rational.init(1, 2);
+    const non_extreme = Rational.mulWide(a_hi, b_hi);
+    const minimum = Rational.mulWide(a, b_hi);
+    try std.testing.expectError(error.Overflow, non_extreme.toRational());
+    try std.testing.expect(minimum.toRational()).eql(try Rational.init(-1, 2));
 }
 
 test "rational addition and subtraction stay exact" {
