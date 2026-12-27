@@ -46,7 +46,13 @@ L'import doit préserver autant que possible types, identité, provenance et él
 
 BCE est une couche du compilateur et de son modèle de capacités, pas une collection ad hoc de wrappers par backend.
 
-## 4. Niveaux de fourniture
+## 4. Backend et profil d'hôte
+
+Le backend et le profil sont des dimensions distinctes. Le backend identifie la famille de code ; le profil décrit l'ABI, les imports, les APIs et les permissions disponibles. La sélection BCE exige une égalité exacte du profil demandé. Un provider navigateur ne satisfait pas une cible JavaScript standalone ; un provider WASI ne satisfait pas une cible WASM freestanding.
+
+Voir [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) et [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md). La première implémentation introduit `Backend.wasm` et `TargetProfile`. Le profil générique ne reçoit pas implicitement de capacités spécifiques à un hôte.
+
+## 5. Niveaux de fourniture
 
 Chaque capacité et chaque cible reçoit exactement un statut effectif pour une configuration de build :
 
@@ -67,7 +73,7 @@ Ces statuts décrivent le mode de fourniture, pas la fidélité. Chaque résulta
 
 Ainsi, `Native + Partial` est possible : une API native peut ne fournir qu'une partie du contrat Heaven. `Emulated + Exact` peut aussi exister sur un domaine borné, si l'équivalence est démontrée pour ce domaine.
 
-## 5. Contrat d'une capacité
+## 6. Contrat d'une capacité
 
 Un descripteur neutre doit inclure au minimum :
 
@@ -83,7 +89,7 @@ Un descripteur neutre doit inclure au minimum :
 
 Le contrat sépare les garanties obligatoires des propriétés souhaitables. Un provider ne peut pas remplacer une garantie obligatoire par une optimisation ou une convention de plateforme.
 
-## 6. Acquisition et égalisation entre backends
+## 7. Acquisition et égalisation entre backends
 
 La capacité est décrite une seule fois dans le Core, puis projetée sur chaque cible. BCE peut importer une capacité d'un backend A et l'exposer à un backend B via trois voies :
 
@@ -97,7 +103,7 @@ Exemple : un comportement de supervision OTP peut être exposé sur une cible Ja
 
 Autre exemple : un stream WASI peut être adapté à AsyncIterator côté JavaScript seulement si fin, erreur, annulation, propriété des buffers et backpressure sont préservées ou si les écarts sont explicitement déclarés.
 
-## 7. Non-régression des capacités natives
+## 8. Non-régression des capacités natives
 
 L'égalisation est additive :
 
@@ -109,7 +115,7 @@ L'égalisation est additive :
 
 Le planner privilégie le chemin le moins coûteux **parmi les chemins qui satisfont le contrat**. Cette priorité au coût n'est appliquée qu'après les contraintes de sémantique, fidélité et sécurité. La performance ne peut pas justifier un affaiblissement silencieux de la sémantique ou de la sécurité.
 
-## 8. Composition et résolution
+## 9. Composition et résolution
 
 Une capacité peut être fournie par plusieurs providers. Le planner construit un graphe de dépendances, vérifie les contraintes de version et de compatibilité, puis recherche une composition valide.
 
@@ -123,7 +129,7 @@ La résolution doit être :
 
 En cas d'ambiguïté sémantique, de conflit de versions ou d'absence de preuve exigée, le planner échoue fermé. L'utilisateur peut choisir explicitement un provider, sans pouvoir masquer une incompatibilité obligatoire.
 
-## 9. Sécurité, confiance et provenance
+## 10. Sécurité, confiance et provenance
 
 Les providers sont des dépendances exécutables ou génératrices de code, donc des éléments de la supply chain.
 
@@ -136,7 +142,7 @@ Les providers sont des dépendances exécutables ou génératrices de code, donc
 
 La BCE ne doit pas étendre le Trusted Computing Base par défaut. Les providers génératifs non vérifiés restent hors TCB ; leur sortie est validée par les contrôles indépendants de Heaven.
 
-## 10. Manifeste et observabilité
+## 11. Manifeste et observabilité
 
 Chaque artefact doit pouvoir exposer un rapport machine-readable comprenant :
 
@@ -151,7 +157,7 @@ Chaque artefact doit pouvoir exposer un rapport machine-readable comprenant :
 
 Hab visualise ce rapport : matrice capacité × backend, graphe des providers, raisons de sélection, écarts, coûts et dépendances. Les données mesurées sont distinguées des estimations.
 
-## 11. Tests et critères d'acceptation
+## 12. Tests et critères d'acceptation
 
 Pour chaque capacité :
 
@@ -173,7 +179,7 @@ Critères globaux :
 - un build verrouillé reproduit le même graphe de providers ;
 - les échecs de sécurité et de sémantique ferment la compilation.
 
-## 12. Séquencement d'implémentation
+## 13. Séquencement d'implémentation
 
 ### BCE-0 — Contrats et inventaire
 - stabiliser le schéma Capability Contract ;
@@ -207,7 +213,7 @@ Critères globaux :
 
 L'ordre est volontaire : ne pas commencer par un catalogue massif de plugins ou un générateur de wrappers avant d'avoir des contrats et un planner corrects.
 
-## 13. Points d'ancrage dans le dépôt
+## 14. Points d'ancrage dans le dépôt
 
 Les mécanismes existants sont réutilisables comme précédents d'architecture, mais ne doivent pas être confondus avec le futur registre BCE :
 
@@ -231,7 +237,7 @@ La première tranche BCE ne doit donc pas détourner `knowledge.orchestrator.Reg
 
 Ce découpage évite de mélanger trois notions différentes : capability Heaven demandée par un programme, droit d'autorisation accordé par l'hôte, et capacité technique qu'un backend/provider sait réaliser.
 
-## 14. Première tranche de planner
+## 15. Première tranche de planner
 
 Le module `src/backend/capability_equalization.zig` fournit désormais un planner pur à provider unique :
 
@@ -244,7 +250,7 @@ Le module `src/backend/capability_equalization.zig` fournit désormais un planne
 
 Cette tranche ne réalise ni découverte automatique, ni validation sémantique d'un provider, ni composition multi-provider, ni chargement de code. Elle ne modifie pas encore la sélection des backends du compilateur : c'est un moteur isolé à raccorder après revue et CI.
 
-## 15. État réel
+## 16. État réel
 
 Au 2026-12-27, le dépôt définit déjà Target-Native First, les stratégies `Reuse/Adapt/Lower/Implement`, les niveaux de fidélité d'interopérabilité, des capabilities River et des contrats spécialisés WASI et OTP/Pony. Il ne possède pas encore de moteur BCE général, de registre versionné de providers ni de planner multi-provider.
 
