@@ -76,11 +76,60 @@ pub const BasicBlock = struct {
     },
 };
 
+pub const SignatureBindingStatus = enum {
+    absent,
+    arity_mismatch,
+    parameter_mismatch,
+    attached,
+};
+
+/// Index into Store.function_signatures; never retain a pointer into a
+/// reallocating ArrayList.
+pub const SignatureBinding = struct {
+    signature_index: ?usize = null,
+    status: SignatureBindingStatus = .absent,
+};
+
+/// Typed view of one function parameter at the Core -> MIR boundary.
+pub const SignatureParameterBinding = struct {
+    parameter_index: usize,
+    reg: Reg,
+    quantity: ?expr_mod.Quantity,
+    type_expr: ?Id,
+};
+
 pub fn FnDef(comptime MirFnType: type) type {
     return struct {
         fn_mir: MirFnType,
         param_names: []const Sym,
         param_regs: []const Reg,
+        signature: SignatureBinding = .{},
+
+        /// Resolve one declaration entry to its canonical MIR parameter
+        /// register. No parallel register array is allocated, so later
+        /// transformations continue to use param_regs as the source of truth.
+        pub fn signatureParameter(
+            self: *const @This(),
+            store: *const expr_mod.Store,
+            index: usize,
+        ) ?SignatureParameterBinding {
+            if (self.signature.status != .attached) return null;
+            const signature_index = self.signature.signature_index orelse return null;
+            const signature = store.functionSignatureAt(signature_index) orelse return null;
+            if (signature.params.len != self.param_regs.len or
+                self.param_names.len != self.param_regs.len or
+                index >= self.param_regs.len)
+            {
+                return null;
+            }
+            const parameter = signature.params[index];
+            return .{
+                .parameter_index = index,
+                .reg = self.param_regs[index],
+                .quantity = parameter.quantity,
+                .type_expr = parameter.ty,
+            };
+        }
     };
 }
 
