@@ -132,6 +132,7 @@ pub const Scheduler = struct {
         const generation = std.math.add(u64, task.wait_generation, 1) catch
             return WaitError.GenerationExhausted;
         const key: WaitKey = .{
+            .task_index = task_index,
             .task_id = task.id,
             .source_id = source_id,
             .generation = generation,
@@ -145,7 +146,6 @@ pub const Scheduler = struct {
 
     pub const WaitResolutionError = error{
         TaskNotFound,
-        AmbiguousTaskId,
         StaleWait,
         InvalidWaitKey,
         WaitAlreadyResolved,
@@ -156,24 +156,19 @@ pub const Scheduler = struct {
         already_cancelled,
     };
 
-    /// Find a task by stable ID. Duplicate IDs are rejected rather than
-    /// allowing an event to wake an arbitrary task.
-    fn uniqueTaskIndex(self: *Scheduler, task_id: TaskId) WaitResolutionError!usize {
-        var found: ?usize = null;
-        for (self.tasks.items, 0..) |task, index| {
-            if (task.id != task_id) continue;
-            if (found != null) return WaitResolutionError.AmbiguousTaskId;
-            found = index;
-        }
-        return found orelse WaitResolutionError.TaskNotFound;
+    /// Resolve a wait through its stable append-only task slot. Keeping the
+    /// slot in the key avoids an O(number of tasks) scan on every event wake.
+    fn taskForWait(self: *Scheduler, key: WaitKey) WaitResolutionError!*Task {
+        const task = self.taskAt(key.task_index) orelse return WaitResolutionError.TaskNotFound;
+        if (task.id != key.task_id) return WaitResolutionError.StaleWait;
+        return task;
     }
 
     /// Resolve a wait from an event source. A valid key can wake exactly once.
     /// Scheduler methods are serialized by the owning runtime coordinator;
     /// this method does not claim to be independently thread-safe.
     pub fn wakeWait(self: *Scheduler, key: WaitKey) WaitResolutionError!void {
-        const index = try self.uniqueTaskIndex(key.task_id);
-        const task = self.taskAt(index).?;
+        const task = try self.taskForWait(key);
         if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
         const active = task.active_wait orelse return WaitResolutionError.WaitAlreadyResolved;
         if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
@@ -537,21 +532,17 @@ test "wait registration rejects invalid states and generation overflow transacti
     try std.testing.expectError(Scheduler.WaitError.InvalidTaskIndex, scheduler.beginWait(2, 3));
 }
 
-test "wait resolution rejects missing and ambiguous task identities" {
+test "wait resolution uses stable task slots without scanning or misrouting duplicate IDs" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
 
     try scheduler.add(.{ .id = 47, .state = .ready });
     const key = try scheduler.beginWait(0, 300);
-    try std.testing.expectError(Scheduler.WaitResolutionError.TaskNotFound, scheduler.wakeWait(.{
-        .task_id = 999,
-        .source_id = 300,
-        .generation = 1,
-    }));
-
     try scheduler.add(.{ .id = 47, .state = .blocked });
-    try std.testing.expectError(Scheduler.WaitResolutionError.AmbiguousTaskId, scheduler.wakeWait(key));
-    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+
+    try scheduler.wakeWait(key);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
 }
 
 test "failed event-source registration can abort a wait without losing task state" {
