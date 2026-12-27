@@ -1597,6 +1597,20 @@ pub fn build(b: *std.Build) void {
     }) });
     const run_test_interop_codegen = b.addRunArtifact(test_interop_codegen);
 
+    // SCI-02: dimension-safe scientific quantities (prototype).
+    const test_quantity = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/science/quantity.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
+    // SCI-03: bounded interval uncertainty (not a probability model).
+    const test_uncertainty = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/science/uncertainty.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
     const test_expr = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/expr.zig"),
         .target = target,
@@ -2122,6 +2136,8 @@ pub fn build(b: *std.Build) void {
         },
     }) });
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(&b.addRunArtifact(test_quantity).step);
+    test_step.dependOn(&b.addRunArtifact(test_uncertainty).step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
     // Swarm runtime ownership tests need the real network/protocol dependency

@@ -8,9 +8,15 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails parallèles A/B/C/D/E et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
+
+## Programme scientifique transversal
+
+- [`_cross_disciplinary_foundations.md`](./_cross_disciplinary_foundations.md) — programme scientifique : métrologie, unités, incertitude, provenance, causalité, modèles disciplinaires et validation reproductible.
+- [`../science/quantity.md`](../science/quantity.md) — prototype de quantités dimensionnées SI et conversions ; non intégré au type checker Heaven.
+- [`../science/uncertainty.md`](../science/uncertainty.md) — prototype d'intervalles bornés ; pas de modèle probabiliste ni de garantie d'arrondi dirigé.
 
 ## Spec cœur
 

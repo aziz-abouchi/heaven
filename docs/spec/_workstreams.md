@@ -1,4 +1,4 @@
-# Pilotage des chantiers Heaven — quatre rails
+# Pilotage des chantiers Heaven — cinq rails
 
 **Date de synchronisation :** 2026-12-27
 **Baseline :** `main` resynchronisée sur le commit `d8e03e2` (2026-12-27).
@@ -11,7 +11,8 @@
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
-| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **D — Recherche fondamentale** | HoTT cubique, CAT, mécanisation, sémantique, calcul différentiel et preuves | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **E — Sciences et ingénierie** | métrologie, unités, incertitude, causalité, provenance, modèles disciplinaires, simulation et validation empirique | objets sémantiques typés, hypothèses et limites explicites, corpus reproductibles, provenance et mesures ; aucune prétention de preuve sans mécanisation |
 
 ## Convergence
 
@@ -24,9 +25,11 @@
 - Les événements et mesures Hab sont versionnés, horodatés, sourcés et marquent leur disponibilité/précision. Une donnée absente n'est jamais un zéro.
 - Le philosophe/agent propose ; il ne modifie pas seul le dépôt, ne fusionne pas, ne déploie pas et ne change jamais la base de confiance.
 
-Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_hkt_hit.md` pour les contrats détaillés.
+Voir `_integration_contracts.md`, `_runtime_execution_audit.md`, `_heaven_otp_hkt_hit.md` et [`_cross_disciplinary_foundations.md`](./_cross_disciplinary_foundations.md) pour les contrats détaillés.
 
 ## Chantiers parallèles actifs
+
+Le rail E est piloté par douze chantiers SCI-01 à SCI-12. La première vague est SCI-01 (ontologie des objets scientifiques), SCI-02 (quantités et unités), SCI-04 (provenance) et SCI-09 (validation reproductible). Le programme est détaillé dans [les fondations scientifiques](./_cross_disciplinary_foundations.md). SCI-02 dispose d'un prototype Zig autonome de quantités SI et SCI-03 d'un prototype d'intervalles bornés ; les deux sont branchés à `zig build test` et documentés dans [`docs/science/quantity.md`](../science/quantity.md) et [`docs/science/uncertainty.md`](../science/uncertainty.md). Aucun n'est encore intégré au système de types Heaven, et l'arithmétique d'intervalles ne garantit pas encore l'arrondi dirigé.
 
 | Chantier | Rail | État vérifié au 2026-12-26 | Prochaine sortie |
 |---|---|---|---|
@@ -61,6 +64,14 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #120 — contrat de validation SSA V1 | fermée, remplacée par PR #125 sur la base `63f6d92` | valider la revue et la CI du contrat SSA V1 |
 | #124 — Target-Native First + bidirectionnel | ouverte ; HEAD `edc4ae0` ; CI en cours | valider la CI puis prototyper profils et vertical slices JVM/BEAM |
 | #125 — contrat de validation SSA V1 | reconstruction sur le `main` courant ; CI à lancer | préciser les invariants d'entrée/CFG puis implémenter V1a |
+| #205 — Hab cellules / propagateurs | branche historique, remplacée pour resynchronisation par PR #254 | ne pas fusionner la branche obsolète ; conserver comme provenance |
+| #231 — MIR typée M0 | branche historique, remplacée pour resynchronisation par PR #256 | ne pas fusionner la branche obsolète ; conserver comme provenance |
+| #238 — MPST dualité polarisée | branche historique, remplacée pour resynchronisation par PR #252 | ne pas fusionner la branche obsolète ; conserver comme provenance |
+| #246 — programme scientifique + prototypes SI / incertitude | ouverte, draft ; branche à jour sur `main`, mergeable ; CI en cours sur le HEAD actuel | revue SCI-02/03, résultat CI puis validation des prototypes avant changement de statut |
+| #252 — choix MPST binaires polarisés | ouverte, draft ; 5 commits en avance, à jour sur `main`, mergeable ; CI en cours | vérifier dualité, traces, tests multipartites et limites de projection |
+| #254 — Hab cellules / propagateurs | ouverte, draft ; 16 commits en avance, à jour sur `main`, mergeable ; CI en cours | vérifier runtime, contrats Web Components, miroirs et tests de domaine Knowledge |
+| #256 — liaison signatures/QTT MIR M0 | ouverte, draft ; 10 commits en avance, à jour sur `main`, mergeable ; CI en cours | valider la conservation des signatures et des quantités, puis poursuivre M1 par valeur SSA |
+
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
