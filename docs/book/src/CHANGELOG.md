@@ -1,7 +1,7 @@
 ## 2026-12-27 — Première primitive WaitKey du scheduler
 
 - Ajout d'une clé d'attente opaque `(task_id, source_id, generation)` et d'une génération monotone par tâche.
-- `beginWait`, `wakeWait` et `cancelWait` réalisent les transitions blocked/ready/cancelled, rejettent les clés obsolètes et empêchent le double réveil.
+- `beginWait`, `wakeWait`, `abortWait` et `cancelWait` réalisent les transitions blocked/ready/cancelled, restaurent l'état initial si l'inscription de source échoue, rejettent les clés obsolètes et empêchent le double réveil.
 - Annulation répétée idempotente ; TaskId absents/ambigus, mauvaise source et overflow de génération refusés sans mutation incorrecte.
 - Les API historiques `wake`/`wakeActor` restent compatibles et invalident les clés actives.
 - Tests de régression ajoutés dans le module scheduler.
