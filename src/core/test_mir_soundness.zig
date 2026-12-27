@@ -871,7 +871,9 @@ test "MIR SSA validator rejects a definition that does not dominate a use" {
 }
 
 test "MIR SSA validator accepts complete phi inputs on predecessor edges" {
-    const alloc = std.testing.allocator;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
     var mf = mir.MirFunction.init(alloc);
     defer mf.deinit();
 
@@ -913,7 +915,9 @@ test "MIR SSA validator accepts complete phi inputs on predecessor edges" {
 }
 
 test "MIR SSA validator rejects a phi missing a predecessor input" {
-    const alloc = std.testing.allocator;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
     var mf = mir.MirFunction.init(alloc);
     defer mf.deinit();
 
