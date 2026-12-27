@@ -70,6 +70,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Formalisation et interopérabilité
 
+- [`_river_continuation_leases_v1.md`](./_river_continuation_leases_v1.md) — transitions de préemption/reprise liées à un jeton de continuation opaque ; capture réelle encore à intégrer.
+
 - [`_formal_specification.md`](./_formal_specification.md) — contrat et trajectoire de spécification auto-hébergée de Heaven ; non implémenté comme chaîne complète.
 - [`_peano_kernel_semantics.md`](./_peano_kernel_semantics.md) — inventaire descriptif du noyau Peano actif, de ses garanties et de ses limites.
 - [`_actor_interop_otp_pony.md`](./_actor_interop_otp_pony.md) — contrats d'interopérabilité River avec Erlang/OTP et Pony ; passerelles et mobilité non implémentées.
