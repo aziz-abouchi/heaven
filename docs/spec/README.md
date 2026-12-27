@@ -95,6 +95,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) — matching strict des profils JavaScript/WASM distincts des familles de backend.
+- [`_bce_batch_planning_v1.md`](./_bce_batch_planning_v1.md) — résolution atomique et déterministe d'un ensemble d'exigences de capacités.
+
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
 - [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
 
