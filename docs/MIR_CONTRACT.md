@@ -25,6 +25,8 @@
 |---|---|
 | `const_int d v` | `d := v` |
 | `add/sub/mul/div d l r` | arithmétique ; div tronque vers 0 |
+| `band/bor d l r` | opérations bit-à-bit sur i64 |
+| `shl/shr d l r` | décalage gauche / droit arithmétique ; compte masqué sur six bits (`rhs mod 64`) |
 | `cmp_lt/cmp_eq d l r` | `d := 1/0` (i64) |
 | `load d sym` | `d := global[sym]` (error si non défini) |
 | `store sym r` | `global[sym] := r` |
