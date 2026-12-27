@@ -121,8 +121,9 @@ pub const Scheduler = struct {
     pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted };
 
     /// Register a wait and block the task in one scheduler-owned transition.
-    /// The caller must only publish the returned key after its event source
-    /// registration succeeds; otherwise it must cancel/rollback this wait.
+    /// The source should be armed for source_id first; its callback must enqueue
+    /// readiness to the serialized coordinator until this key is available.
+    /// If a later arming step fails, abortWait restores the prior task state.
     pub fn beginWait(self: *Scheduler, task_index: usize, source_id: u64) WaitError!WaitKey {
         const task = self.taskAt(task_index) orelse return WaitError.InvalidTaskIndex;
         if (task.state != .ready and task.state != .running) return WaitError.TaskNotWaitable;
