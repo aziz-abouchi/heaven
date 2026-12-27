@@ -79,6 +79,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Interopérabilité et backends
 
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
+- [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — BCE : acquisition et projection de capacités entre backends, providers, synthèse, niveaux de fourniture/fidélité, sécurité et planner déterministe. Contrat d'architecture ; moteur BCE non implémenté.
 
 ## WebAssembly et interopérabilité WASI
 
