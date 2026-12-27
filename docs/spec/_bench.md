@@ -352,7 +352,7 @@ python3 bench/compare/run.py --runs 9 --require-all
 
 Le manifeste `bench/compare/manifest.json` définit le workload commun
 `sum_squares(3_000_000)`, ses sources C/Rust/Zig et son programme Heaven
-compilé par QBE. Chaque binaire doit produire exactement la même valeur sur stdout avant
+compilé par QBE. Chaque binaire doit produire exactement la même valeur sur stdout (un seul saut de ligne final est normalisé) avant
 que ses mesures soient admises ; stderr ne peut jamais servir de résultat.
 Les builds sont mesurés séparément des exécutions ; une chauffe est exclue,
 puis les répétitions brutes, leurs médianes et le p95 nearest-rank sont
