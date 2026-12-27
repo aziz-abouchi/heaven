@@ -2,8 +2,8 @@ pub const TaskId = u64;
 pub const ActorId = u64;
 pub const Time = u64;
 
-/// Opaque identity for one task wait registration. A generation prevents a
-/// delayed event from waking a later wait owned by the same task.
+/// Value identity for one task wait registration. Treat it as scheduler-owned;
+/// its fields are validated, but it is not a cryptographic capability or secret.
 pub const WaitKey = struct {
     /// Stable append-only scheduler slot; avoids a linear TaskId lookup per event.
     task_index: usize,
