@@ -32,7 +32,6 @@ pub const Certificate = struct {
 pub const VerifyError = error{
     ArithmeticOverflow,
     DivisionByZero,
-    InvalidShift,
     ResultMismatch,
     UnsupportedInstruction,
     RegisterMismatch,
@@ -57,14 +56,8 @@ pub fn evaluate(op: Op, lhs: i64, rhs: i64) VerifyError!i64 {
         },
         .bit_and => lhs & rhs,
         .bit_or => lhs | rhs,
-        .shift_left => blk: {
-            if (rhs < 0 or rhs >= 64) return error.InvalidShift;
-            break :blk lhs << @as(u6, @intCast(rhs));
-        },
-        .shift_right_arithmetic => blk: {
-            if (rhs < 0 or rhs >= 64) return error.InvalidShift;
-            break :blk lhs >> @as(u6, @intCast(rhs));
-        },
+        .shift_left => lhs << @as(u6, @truncate(@as(u64, @bitCast(rhs)))),
+        .shift_right_arithmetic => lhs >> @as(u6, @truncate(@as(u64, @bitCast(rhs)))),
         .compare_lt => if (lhs < rhs) 1 else 0,
         .compare_eq => if (lhs == rhs) 1 else 0,
     };
@@ -105,8 +98,10 @@ test "constant-fold certificate follows modulo-2^64 MIR arithmetic" {
     try std.testing.expectEqual(@as(i64, 0), try evaluate(.rem, std.math.minInt(i64), -1));
     try std.testing.expectError(error.DivisionByZero, evaluate(.div_trunc, 1, 0));
     try std.testing.expectError(error.DivisionByZero, evaluate(.rem, 1, 0));
-    try std.testing.expectError(error.InvalidShift, evaluate(.shift_left, 1, 64));
-    try std.testing.expectError(error.InvalidShift, evaluate(.shift_right_arithmetic, 1, -1));
+    // MIR masks shift counts to six bits, matching the interpreter and targets.
+    try std.testing.expectEqual(@as(i64, 1), try evaluate(.shift_left, 1, 64));
+    try std.testing.expectEqual(std.math.minInt(i64), try evaluate(.shift_left, 1, -1));
+    try std.testing.expectEqual(@as(i64, -16), try evaluate(.shift_right_arithmetic, -32, 65));
 }
 
 
