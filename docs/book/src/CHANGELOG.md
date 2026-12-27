@@ -1510,3 +1510,11 @@ sont déjà intégrées dans les chapitres :
 
 - `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
 - Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
+
+
+## 2026-12-27 — Bidirectionnalité et dualité transversales
+
+- Ajout de `docs/spec/_bidirectional_duality.md` : distinction entre transformations dans les deux sens et dualité sémantique, contrats de frontière, lois de round-trip et dualité des protocoles.
+- Index et workstreams synchronisés ; les rails Fondation, Langage, River/Hab, réseau et Knowledge reçoivent des critères explicites.
+- Chapitres v1/v2 Target-Native First enrichis.
+- État documenté sans surdéclaration : la dualité MPST est un précédent, pas encore une dualité générale mécanisée ; le P2P WebRTC multi-processus reste à valider.
