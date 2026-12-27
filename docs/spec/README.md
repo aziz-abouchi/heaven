@@ -78,6 +78,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — contrat et audit du futur backend JavaScript depuis la MIR ; le générateur d'expressions JS existant n'est pas un backend MIR.
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 
 ## WebAssembly et interopérabilité WASI
