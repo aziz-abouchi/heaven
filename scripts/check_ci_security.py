@@ -53,11 +53,18 @@ for action, expected_sha in expected_actions.items():
         errors.append(f"{action} must use its reviewed immutable commit")
 
 ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+wasmtime_sha = "d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b"
 if "WASMTIME_VERSION: v52.0.1" not in ci:
     errors.append("CI: Wasmtime must be pinned to the reviewed v52.0.1 release")
-if 'bash -s -- --version "$WASMTIME_VERSION"' not in ci:
-    errors.append("CI: Wasmtime installer must receive the pinned version")
-if 'wasmtime" --version | grep -F ' not in ci:
+if f"WASMTIME_SHA256: {wasmtime_sha}" not in ci:
+    errors.append("CI: Wasmtime release archive must use its reviewed SHA256")
+if "https://github.com/bytecodealliance/wasmtime/releases/download/" not in ci:
+    errors.append("CI: Wasmtime must be downloaded from the versioned official release")
+if "sha256sum --check -" not in ci or "WASMTIME_SHA256" not in ci:
+    errors.append("CI: Wasmtime archive must be SHA256-verified before extraction")
+if "curl -fsSL https://wasmtime.dev/install.sh | bash" in ci:
+    errors.append("CI: mutable remote Wasmtime installer scripts are forbidden")
+if 'wasmtime --version | grep -F ' not in ci:
     errors.append("CI: Wasmtime installation must verify the installed version")
 if any(pattern not in ci for pattern in ("build.sh", "vendor/manifest.lock", "lib/**/*.hvn", "tests/**/*.hvn")):
     errors.append("CI: Zig cache key must include build script, vendor pins, libraries and tests")

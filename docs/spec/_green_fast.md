@@ -6,11 +6,11 @@
 ## Intention
 
 Heaven doit viser simultanément une empreinte sobre et une exécution rapide.
-« Green » ne signifie pas seulement consommer moins d'énergie : cela commence
-par éviter le travail inutile, les allocations et copies superflues, les
-dépendances coûteuses et les processus qui tournent sans nécessité. « Fast »
-concerne le temps de démarrage, le temps de compilation et l'exécution des
-programmes.
+« Green » signifie réduire les ressources consommées : énergie, CPU, mémoire,
+allocations, copies, I/O et réseau. « Fast » signifie réduire la durée réelle
+d'exécution du programme, sa latence et augmenter son débit. Le démarrage et
+la compilation sont suivis séparément comme métriques d'ingénierie ; ils ne
+redéfinissent pas FAST.
 
 Ces objectifs ne prévalent jamais sur la correction sémantique, la sûreté des
 ressources ou la fidélité aux profils sémantiques des langages importés.
@@ -119,8 +119,24 @@ une vérification nécessaire à la sûreté ou à la correction.
 
 ## Comparaison externe et objectifs mesurables — 2026-12-26
 
-La charte [`_performance_charter.md`](./_performance_charter.md) rend ces principes opérationnels : corpus reproductible, comparaisons Zig/Goose/Rattle épinglées, axes compilation/exécution/runtime/distribution/énergie séparés, budgets de coût et validation du code généré. L'ambition de dépasser ces références est un objectif, pas un résultat établi.
+La charte [`_performance_charter.md`](./_performance_charter.md) rend ces principes opérationnels : corpus reproductible, comparaisons Heaven/C/Rust/Zig, axes GREEN (ressources) et FAST (durée d'exécution) séparés, budgets de coût et validation du code généré. L'ambition de dépasser ces références est un objectif, pas un résultat établi.
 
 ## Runtime réactif et orienté flux — 2026-12-26
 
 Green & Fast s'applique aussi aux programmes asynchrones et continus : files bornées, backpressure de bout en bout, suspension non bloquante, annulation structurée, fusion des opérateurs purs, allocations liées aux durées de vie et métriques attribuées à leur véritable portée. Mesure, budget, admission et enforcement restent distincts. Voir [`_resource_aware_streams.md`](./_resource_aware_streams.md).
+
+## Comparaison native inter-langages — 2026-12-27
+
+Le premier banc exécutable Heaven/C/Rust/Zig est dans
+`bench/compare/`. Il compile les quatre implémentations en natif optimisé,
+vérifie leur résultat avant mesure et conserve les commandes, versions,
+options, empreintes et données brutes. Il mesure séparément durée d'exécution,
+CPU, RSS et énergie package RAPL lorsque disponible. Les allocations et
+copies restent non mesurées tant qu'un compteur fiable n'est pas branché.
+
+Cette première tranche est un smoke benchmark comparatif, pas encore un
+classement représentatif : les prochains workloads doivent couvrir allocations,
+structures de données, chaînes, parsing, I/O et concurrence. L'ambition est de
+dépasser C, Rust et Zig sur des workloads publiés et reproductibles, sans
+revendiquer de gain avant mesure.
+

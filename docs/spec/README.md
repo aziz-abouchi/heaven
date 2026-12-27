@@ -24,9 +24,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Conventions et style
 
-- `_green_fast.md` — principes Green & Fast : coûts mesurables, sobriété mémoire/CPU et garde-fous de performance.
+- [`_green_fast.md`](./_green_fast.md) — principes GREEN (sobriété ressources) et FAST (durée d'exécution), avec limites de mesure.
 - [`_green_fast_bidirectional_proof_contract.md`](./_green_fast_bidirectional_proof_contract.md) — contrat Green & Fast de bidirectionnalité, dualité, certificats incrémentaux et preuves de préservation ; architecture normative proposée, non chaîne complète implémentée.
 - [`_performance_charter.md`](./_performance_charter.md) — protocole reproductible, corpus et budgets pour les comparaisons de performance ; objectifs, pas résultats établis.
+- [`_bench.md`](./_bench.md) — benchmarks Heaven et harness natif inter-langages.
 - `_style_infix.md` — politique infixe par défaut (opérateurs,
   branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
 - `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison
