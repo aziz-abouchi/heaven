@@ -78,6 +78,12 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
+- [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — modèle commun Heaven de cellules, calculs incrémentaux, domaines d'information, transactions et propagateurs.
+- [`_propagators.md`](./_propagators.md) — état de la bibliothèque monotone existante et distinction avec le moteur réactif incrémental.
+- [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime finement réactif Hab et intégration DOM sans Virtual DOM.
+- [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — extraction statique et proposition de Reactive Graph IR.
+- [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — epochs, ordonnanceur, annulation, backpressure et distribution River.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
