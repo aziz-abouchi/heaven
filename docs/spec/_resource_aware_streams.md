@@ -374,8 +374,10 @@ sans poller ni I/O asynchrone :
 - `WaitKey = (task_id, source_id, generation)` ; les identifiants de source
   restent opaques au scheduler.
 - `beginWait` n'accepte qu'une tâche `.ready` ou `.running`, incrémente
-  une génération monotone et passe la tâche à `.blocked` dans la même
-  transition du scheduler.
+  une génération monotone, conserve l'état antérieur et passe la tâche à
+  `.blocked` dans la même transition du scheduler.
+- `abortWait` restaure cet état si l'inscription de la source échoue ; tout
+  événement tardif portant la clé abandonnée est ensuite rejeté.
 - `wakeWait` valide l'identité unique de tâche, la génération et la source,
   consomme l'attente et rend la tâche `.ready` une seule fois.
 - `cancelWait` consomme la même attente et passe la tâche à `.cancelled` ;
@@ -391,5 +393,6 @@ Cette tranche est volontairement limitée : les méthodes du Scheduler sont
 sérialisées par le coordinateur runtime et ne prétendent pas être
 thread-safe à elles seules. Il n'existe pas encore de registre externe,
 de poller, de réservation atomique inter-threads, de rollback automatique
-d'inscription de source, ni de continuation R1 raccordée. Le producteur
-doit donc n'exposer la clé qu'après avoir réussi son inscription à la source.
+côté source, ni de continuation R1 raccordée. Le producteur doit appeler
+`abortWait` si l'inscription de source échoue, puis retirer toute registration
+partielle ; il n'expose la clé à la source qu'après armement réussi.
