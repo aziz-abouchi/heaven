@@ -45,3 +45,8 @@ Le navigateur fournit déjà un modèle d'éléments, de sous-arbres et de cycle
 - **H3, SSR/hydratation et accessibilité** : rendu serveur, reprise côté navigateur, clavier, focus, ARIA et tests multi-navigateurs.
 
 Chaque étape doit être mesurée, testée et documentée. Le runtime WASM actuel reste un moteur d'exécution de logique Heaven ; il ne devient pas un runtime DOM implicite.
+
+
+### Diagnostics de propriétés
+
+Les erreurs de validation d'une propriété déclarée identifient le type attendu (`string`, `number` ou `boolean`) et le nom de la propriété. Les valeurs `null` restent autorisées pour les propriétés non obligatoires ; les valeurs numériques non finies sont rejetées. Les messages sont testés par le contrat Node.
