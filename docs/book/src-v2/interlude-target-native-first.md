@@ -39,3 +39,8 @@ Références : `docs/spec/_target_native_compilation.md`, `docs/spec/_backend_st
 Les fonctions utilisateur précompilées conservent désormais un index stable vers leur signature déclarée, avec des états explicites en cas d'absence, d'arité incompatible ou de noms de paramètres incompatibles. Les quantités `erased`, `zero`, `one`, `omega` et `linear` sont testées au passage CoreLowerer → Store.
 
 Cela reste une préservation de signature, pas encore une MIR typée : aucune table complète `Reg → TypeId/Quantity` ni validation des opérations n'est revendiquée.
+
+
+## Bidirectionnalité et dualité
+
+Deux chemins aller-retour ne sont pas nécessairement inverses. Deux rôles duaux ne sont pas deux copies symétriques : dans un protocole session-typé, le dual échange émission et réception selon les règles de session types. La composition des rôles doit respecter traces, progression, erreurs et ownership. Cette distinction vaut aussi pour les streams, interfaces, réactivité et frontières Heaven/River/Hab. Référence : `docs/spec/_bidirectional_duality.md`.
