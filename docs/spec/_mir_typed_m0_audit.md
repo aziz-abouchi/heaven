@@ -223,3 +223,15 @@ Enfin, `FnDef` dans `src/core/mir/types.zig` ne contient que `fn_mir`, `param_na
 6. Ajouter les tests de conservation au niveau CoreLowerer, de correspondance registre/paramètre au niveau MIR, et de stabilité pendant fusion SCC/lifting.
 
 Ce lot ne doit pas inférer les types des instructions MIR par heuristique. Il relie d'abord les signatures déclarées qui existent déjà, puis étend progressivement la couverture aux équations et aux expressions.
+
+
+## 12. Premier raccordement M0 : identifiant stable de signature sur FnDef
+
+Le prototype M0 ajoute maintenant une liaison déclarative limitée, sans prétendre typer tous les registres :
+
+- `Store.functionSignatureIndex(name)` retourne un index numérique stable dans la table append-only des signatures ; `functionSignatureAt(index)` résout cet index sans conserver de pointeur invalide après réallocation.
+- `FnDef` porte une `SignatureBinding` avec `signature_index` et un état `absent`, `arity_mismatch` ou `attached`.
+- Les deux chemins de précompilation de fonctions utilisateur associent la signature du Store à la définition MIR par symbole et vérifient l'arité avant de marquer la liaison `attached`.
+- Les fonctions synthétiques qui ne proviennent pas d'une déclaration source gardent l'état `absent` par défaut. Les wrappers SCC conservent la liaison de la fonction d'origine ; les fonctions SCC synthétiques n'inventent pas de signature.
+
+Ce raccordement ne crée pas encore une table `Reg -> TypeId/Quantity`, ne valide pas les corps et ne prouve pas l'égalité entre signatures Core et signatures du registre d'exécution. Il établit seulement une référence stable et vérifiable entre une définition utilisateur MIR et une déclaration de signature existante.
