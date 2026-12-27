@@ -342,6 +342,7 @@ pub fn main() !void {
             \\Backends:
             \\  interop validate <contract.json>               Validate a neutral ABI contract
             \\  interop emit-wit <contract.json> -o <out.wit> Emit WIT from the contract
+            \\  interop import-wit <in.wit> -o <contract.json> Import the supported WIT subset
             \\  interop emit-c <contract.json> -o <out.h>     Emit a native C ABI header
             \\  compile <file.hvn>                        Generate C code (output.c)
             \\  compile-qbe  <src.hvn> -o <bin>  [--target <name>]  Native via QBE
