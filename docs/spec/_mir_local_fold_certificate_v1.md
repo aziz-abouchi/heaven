@@ -4,11 +4,7 @@
 
 ## But
 
-Cette tranche vérifie un témoin local de réécriture arithmétique/bitwise :
-
-`(opcode, lhs, rhs, claimed_result)`
-
-Le vérificateur recalcule l'opération avec le profil i64 actuel et accepte le témoin uniquement si le résultat correspond exactement. Les dépassements, divisions invalides et décalages hors plage sont rejetés.
+Cette tranche vérifie un témoin local de réécriture MIR : deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Le vérificateur lie l'opcode, les trois identités de registre et les valeurs des constantes, puis recalcule l'opération avec le profil i64 actuel. Les dépassements, divisions invalides et décalages hors plage sont rejetés.
 
 ## Couverture
 
@@ -19,7 +15,7 @@ Le vérificateur recalcule l'opération avec le profil i64 actuel et accepte le 
 
 ## Frontière de confiance
 
-Le module `src/core/mir/constant_fold_certificate.zig` ne dépend pas du code du compilateur qui aurait produit le résultat. Il constitue un vérificateur de règle locale, pas une preuve complète de compilation :
+Le module `src/core/mir/constant_fold_certificate.zig` ne dépend pas du code du compilateur qui aurait produit le résultat. `verifyMirRewrite` lie le témoin aux instructions MIR fournies, mais ne prouve pas encore que ces instructions appartiennent au même bloc ou à la même fonction. Il constitue un vérificateur de règle locale, pas une preuve complète de compilation :
 
 1. il ne prouve pas que le compilateur a identifié les bons opérandes dans l'IR ;
 2. il ne lie pas encore le certificat aux hashes canoniques des fonctions MIR d'entrée et de sortie ;
