@@ -174,6 +174,8 @@ urlElement.connectedCallback();
 pending.shift()();
 assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
 assert.throws(() => urlElement.href.set("javascript:alert(1)"), /unsafe URL scheme/);
+assert.throws(() => urlElement.href.set("javascript:" + String.fromCharCode(10) + "alert(1)"),
+  /control characters/);
 assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
 assert.throws(() => urlElement.href.set("data:text/html,<script>alert(1)</script>"), /unsafe URL scheme/);
 urlElement.href.set("/relative/path");
