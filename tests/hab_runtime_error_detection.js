@@ -24,9 +24,9 @@ assert.equal(componentServed, componentSource, "Hab Web Components copies must r
 assert.equal(debugServed, debugSource, "Hab debug entrypoint copies must remain byte-for-byte identical");
 assert.equal(reactiveServed, reactiveSource, "Hab reactive runtime copies must remain byte-for-byte identical");
 assert.equal(indexServed, indexSource, "Hab browser entrypoint copies must remain byte-for-byte identical");
-assert.equal((indexSource.match(/<script src="\\/hab\\/runtime\\/reactive\\.js"><\\/script>/g) || []).length, 1,
+assert.equal((indexSource.split('<script src="/hab/runtime/reactive.js"></script>').length - 1), 1,
   "Hab reactive runtime must be loaded exactly once");
-assert.equal((indexSource.match(/<script src="\\/hab\\/runtime\\/web_components\\.js"><\\/script>/g) || []).length, 1,
+assert.equal((indexSource.split('<script src="/hab/runtime/web_components.js"></script>').length - 1), 1,
   "Hab Web Components runtime must be loaded exactly once");
 
 // A double-escaped \\b matches a literal backslash and 'b', not a word boundary.
