@@ -1,7 +1,9 @@
 # Interopérabilité SMT-LIB : émission sûre et oracles externes
 
-> Statut : **contrat d'architecture / première tranche à implémenter**.
-> Ce document ne signifie pas qu'un émetteur SMT-LIB ou un adaptateur Z3/cvc5 existe déjà.
+> Statut : **contrat d'architecture / émetteur QF_LIA expérimental**.
+> L'émetteur pur existe dans `src/knowledge/smtlib.zig`, mais il n'est pas encore
+> connecté à une IR de contraintes produite par le typechecker, ni à Z3/cvc5.
+> Aucun adaptateur externe ni certification locale n'est revendiqué.
 
 ## 1. Objectif et frontière de confiance
 
@@ -157,7 +159,11 @@ La tranche émetteur doit inclure :
 1. **S0 — IR de contraintes** : identifier la représentation typée réellement
    produite par Heaven ; ne pas inventer un second langage de contraintes.
 2. **S1 — émetteur pur** : sérialisation déterministe, bornée et testée, sans
-   processus externe.
+   processus externe. Une première bibliothèque expérimentale `src/knowledge/smtlib.zig`
+   couvre un AST de contraintes QF_LIA explicite (Bool/Int, variables, logique
+   booléenne, égalité, arithmétique linéaire et comparaisons), avec limites de
+   volume/profondeur et validation des sorts. Elle n'est pas encore branchée au
+   typechecker ni à ProofCore.
 3. **S2 — adaptateur de processus** : supervision, timeout, budgets, parsing,
    annulation et provenance.
 4. **S3 — contre-modèles** : réévaluation dans Heaven et diagnostics source.
