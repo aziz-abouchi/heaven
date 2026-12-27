@@ -259,3 +259,53 @@ test("cyclic directional propagators stop at the deterministic budget", () => {
   stable.set(5);
   assert.equal(stable.get(), 5);
 });
+
+test("behaviors sample current values and map without a second graph", () => {
+  const count = R.behavior(2);
+  const doubled = count.map(value => value * 2);
+  assert.equal(count.sample(), 2);
+  assert.equal(doubled.sample(), 4);
+  count.set(3);
+  assert.equal(doubled.sample(), 6);
+  assert.throws(() => doubled.set(9), /derived behavior/);
+  doubled.dispose();
+  count.dispose();
+});
+
+test("behavior changes publish committed values once per transaction", () => {
+  const value = R.behavior(0), seen = [];
+  const stop = value.changes.subscribe(next => seen.push(next));
+  R.transaction(() => {
+    value.set(1);
+    value.set(2);
+    value.set(3);
+  });
+  value.set(4);
+  stop();
+  value.set(5);
+  assert.deepEqual(seen, [3, 4]);
+  value.dispose();
+});
+
+test("hold converts an event stream into a behavior", () => {
+  const source = R.event();
+  const current = R.hold(source, "idle");
+  source.emit("loading");
+  source.emit("ready");
+  assert.equal(current.sample(), "ready");
+  current.dispose();
+  source.emit("disposed");
+  assert.equal(current.disposed, true);
+  assert.throws(() => current.sample(), /disposed behavior/);
+});
+
+test("combine derives a read-only behavior from two sources", () => {
+  const left = R.behavior(2), right = R.behavior(5);
+  const total = R.combine(left, right, (a, b) => a + b);
+  assert.equal(total.sample(), 7);
+  R.transaction(() => { left.set(10); right.set(20); });
+  assert.equal(total.sample(), 30);
+  total.dispose();
+  left.dispose();
+  right.dispose();
+});
