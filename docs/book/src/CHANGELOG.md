@@ -1,3 +1,9 @@
+## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
+
+- Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
+- Ajout de `check_roundtrip`, qui distingue explicitement les deux directions d'une transformation inverse.
+- Tests ajoutés ; ces campagnes restent des vérifications par échantillonnage, pas des preuves universelles.
+
 ## 2026-12-27 — Première tranche MIR M0 : liaison des signatures
 
 - Index stable des signatures déclarées dans le Store ; aucune conservation de pointeur invalide après réallocation.
