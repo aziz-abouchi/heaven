@@ -30,6 +30,7 @@ struct PeerContext {
     std::mutex handles_mutex;
     int pc = -1;
     int dc = -1;
+    std::atomic<bool> data_channel_open{false};
     std::atomic<bool> active{true};
 };
 
@@ -190,8 +191,25 @@ void onPeerState(int pc, rtcState state, void *) noexcept {
     } catch (...) {}
 }
 
-void onChannelOpen(int, void *) noexcept {}
-void onChannelClosed(int, void *) noexcept {}
+void onChannelOpen(int dc, void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
+    try {
+        auto ctx = findDc(dc);
+        if (ctx && ctx->active.load(std::memory_order_acquire))
+            ctx->data_channel_open.store(true, std::memory_order_release);
+    } catch (...) {}
+}
+
+void onChannelClosed(int dc, void *) noexcept {
+    CallbackGuard callback;
+    if (!callback) return;
+    try {
+        auto ctx = findDc(dc);
+        if (ctx)
+            ctx->data_channel_open.store(false, std::memory_order_release);
+    } catch (...) {}
+}
 
 void onChannelError(int dc, const char *error, void *) noexcept {
     CallbackGuard callback;
@@ -325,6 +343,7 @@ void retirePeer(const std::shared_ptr<PeerContext>& ctx) {
     {
         std::lock_guard<std::mutex> handles_lock(ctx->handles_mutex);
 
+        ctx->data_channel_open.store(false, std::memory_order_release);
         dc = ctx->dc;
         pc = ctx->pc;
         ctx->dc = -1;
@@ -533,7 +552,8 @@ int heaven_rtc_send(const uint8_t peer_id[HEAVEN_RTC_PEER_ID_SIZE],
             ctx = it->second;
         }
         std::lock_guard<std::mutex> handles_lock(ctx->handles_mutex);
-        if (!ctx->active.load(std::memory_order_acquire) || ctx->dc < 0)
+        if (!ctx->active.load(std::memory_order_acquire) || ctx->dc < 0 ||
+            !ctx->data_channel_open.load(std::memory_order_acquire))
             return -1;
 
         // Le C API libdatachannel accepte nullptr si size == 0, mais un
