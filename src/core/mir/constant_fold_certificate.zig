@@ -38,7 +38,7 @@ pub const VerifyError = error{
 };
 
 /// Recompute the operation under the current MIR i64 profile.
-/// Add/sub/mul wrap modulo 2^64. Invalid division and shifts are rejected.
+/// Add/sub/mul wrap modulo 2^64. Division errors are rejected; shift counts are masked to six bits.
 pub fn evaluate(op: Op, lhs: i64, rhs: i64) VerifyError!i64 {
     return switch (op) {
         .add => lhs +% rhs,
