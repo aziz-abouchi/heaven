@@ -2131,6 +2131,13 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run all tests");
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
+    // Heaven Content Fabric: CIDv1 parsing and content integrity.
+    const test_hcf_cid = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/core/hcf_cid.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    test_step.dependOn(&b.addRunArtifact(test_hcf_cid).step);
     // Swarm runtime ownership tests need the real network/protocol dependency
     // graph. Keep this native-only: the UDP transport is not a WASM target.
     if (target.query.cpu_arch != .wasm32) {
