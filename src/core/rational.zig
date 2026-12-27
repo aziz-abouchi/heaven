@@ -297,7 +297,8 @@ test "wide rational narrows only after interval extrema are selected" {
     const non_extreme = Rational.mulWide(a_hi, b_hi);
     const minimum = Rational.mulWide(a, b_hi);
     try std.testing.expectError(error.Overflow, non_extreme.toRational());
-    try std.testing.expect(minimum.toRational()).eql(try Rational.init(-1, 2));
+    const minimum_rational = try minimum.toRational();
+    try std.testing.expect(minimum_rational.eql(try Rational.init(-1, 2)));
 }
 
 test "rational addition and subtraction stay exact" {
