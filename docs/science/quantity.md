@@ -9,7 +9,9 @@ Une `Dimension` est un vecteur de sept exposants entiers signés, dans l'ordre S
 
 Une `Unit` associe un symbole, une dimension et un facteur multiplicatif rationnel positif. Les unités affines (Celsius), les préfixes arbitraires et les unités composées déclaratives ne font pas partie de cette tranche.
 
-Une `Quantity` stocke sa valeur canonique en unités SI. Ainsi, les conversions ne modifient pas la dimension et l'addition ne dépend pas du symbole d'unité : elle exige seulement des dimensions égales. La multiplication et la division composent les exposants.
+Une `Quantity` stocke sa valeur canonique en unités SI sous forme `f64`. Ainsi, les conversions ne modifient pas la dimension et l'addition ne dépend pas du symbole d'unité : elle exige seulement des dimensions égales. La multiplication et la division composent les exposants.
+
+Une `ExactQuantity` parallèle stocke la valeur canonique sous forme de rationnel réduit `i64/u64` fourni par `src/core/rational.zig`. Les conversions km/m/cm et les opérations arithmétiques sont exactes tant que les bornes du rationnel sont respectées ; tout dépassement est un rejet explicite. `Quantity` reste disponible pour les mesures flottantes et les interfaces numériques.
 
 ## Exemple Zig
 
@@ -25,13 +27,14 @@ const metres_per_second = try speed.in(q.SI.metre_per_second);
 
 - Rejets testés : dimension incompatible, facteur nul, division par zéro, valeur non finie et dépassement d'exposant.
 - Conversions de km, m et cm ; sept unités de base ; m/s et N comme unités dérivées d'exemple.
-- Les facteurs sont stockés sous forme rationnelle, mais les valeurs mesurées sont des `f64` : le calcul des valeurs n'est donc pas exact en arithmétique réelle.
+- `Quantity` conserve des valeurs `f64` : ses calculs ne sont pas exacts en arithmétique réelle.
+- `ExactQuantity` conserve des valeurs rationnelles exactes et rejette les dépassements `i64/u64` ; elle n'est pas une arithmétique de précision arbitraire.
 - Aucune incertitude, propagation statistique, calibration, parsing, sérialisation ni intégration au système de types Heaven n'est revendiquée.
 - Les tests Zig établissent le comportement du prototype pour les cas couverts ; ils ne constituent pas une preuve formelle du module.
 
 ## Étapes suivantes
 
-1. Représenter les facteurs d'échelle composés sans perte et définir les unités affines séparément.
+1. Étendre l'usage des rationnels exacts aux facteurs d'échelle composés et définir les unités affines séparément.
 2. Ajouter `Uncertainty` et les règles de propagation en conservant la provenance des mesures.
 3. Définir un format sérialisé versionné et des adaptateurs UCUM/QUDT/OM.
 4. Introduire une représentation typée de quantité dans l'élaboration Heaven, seulement après contrat de compatibilité et diagnostics.
