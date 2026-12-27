@@ -10,10 +10,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des six rails parallèles A/B/C/D/E/F et critères de fusion.
 - [`_hab_production_readiness.md`](./_hab_production_readiness.md)
-- [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — prototype réactif Hab : Cells, Derived, propagateurs, scopes, erreurs et bindings DOM ; ne constitue pas encore le FRP Heaven-native.
-- [`_hab_web_backend.md`](./_hab_web_backend.md) — séparation du framework Hab et de la cible de compilation hab_web, manifeste, packaging et capacités navigateur.
-- [`_heaven_frp.md`](./_heaven_frp.md) — sémantique cible Event/Behavior, horloges logiques, transactions et intégration River/Hab ; non implémentée.
-- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — contrat et audit du futur backend JavaScript depuis la MIR ; le générateur d'expressions JS existant n'est pas un backend MIR. — audit de livrabilité Hab, lacunes production et critères d'acceptation.
+- [PR #205](https://github.com/aziz-abouchi/heaven/pull/205) — prototype réactif Hab : Cells, Derived, propagateurs, scopes, erreurs et bindings DOM ; ne constitue pas encore le FRP Heaven-native.
+- [PR #206](https://github.com/aziz-abouchi/heaven/pull/206) — séparation du framework Hab et de la cible de compilation hab_web, manifeste, packaging et capacités navigateur.
+- [PR #204](https://github.com/aziz-abouchi/heaven/pull/204) — sémantique cible Event/Behavior, horloges logiques, transactions et intégration River/Hab ; non implémentée.
+- [PR #207](https://github.com/aziz-abouchi/heaven/pull/207) — contrat et audit du futur backend JavaScript depuis la MIR ; le générateur d'expressions JS existant n'est pas un backend MIR. — audit de livrabilité Hab, lacunes production et critères d'acceptation.
 
 ## Spec cœur
 
