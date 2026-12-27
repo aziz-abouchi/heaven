@@ -11,7 +11,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails A/B/C/D/E et critères de fusion.
 - [`_versioning_policy.md`](./_versioning_policy.md) — politique SemVer, versions indépendantes et gates de compatibilité.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails A/B/C/D/E et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
