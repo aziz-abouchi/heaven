@@ -75,8 +75,6 @@ Les premières vertical slices JVM/BEAM devront commencer par des programmes ét
 - `docs/MIR_CONTRACT.md`
 
 
-## Préserver les signatures déclarées jusqu'à la MIR
+## Dualité et transformations à deux sens
 
-La première tranche M0 relie une fonction MIR à sa signature déclarée du Store au moyen d'un index stable, jamais d'un pointeur vers une liste susceptible de se réallouer. La liaison expose explicitement les états `absent`, `arity_mismatch`, `parameter_mismatch` et `attached`. Pour les paramètres désucrés en variables MIR synthétiques, l'association repose sur l'arité et l'ordre positionnel, et non sur la comparaison de noms source et synthétiques.
-
-Cette tranche ne type pas encore chaque registre, chaque instruction ou chaque phi. Elle ne prouve pas non plus que le corps respecte la signature. Le contrat et l'audit M0 sont dans `docs/spec/_mir_typed_m0_audit.md`.
+La compilation bidirectionnelle ne suffit pas à définir la dualité. Deux rôles sont duaux lorsqu'une règle sémantique précise échange leurs responsabilités — par exemple émission/réception dans un protocole session-typé. Ce n'est ni une négation ni une inversion automatique. Les contrats des deux directions doivent rendre explicites types, effets, ownership, erreurs, capacités, provenance, métadonnées et pertes. Référence : `docs/spec/_bidirectional_duality.md`.
