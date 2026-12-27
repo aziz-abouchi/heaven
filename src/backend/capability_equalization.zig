@@ -121,6 +121,8 @@ pub fn select(
 
     for (providers) |candidate| {
         if (candidate.target_backend != request.target_backend) continue;
+        // A provider cannot label a cross-backend bridge as native.
+        if (candidate.delivery == .native and candidate.source_backend != candidate.target_backend) continue;
         if (candidate.capability != request.capability) continue;
         if (@intFromEnum(candidate.fidelity) > @intFromEnum(request.max_fidelity)) continue;
         if (!hasRequirements(candidate.required_primitives, request.available_primitives)) continue;
@@ -265,4 +267,30 @@ test "equal candidates resolve by stable provider ID" {
         .max_fidelity = .normalized,
     }) orelse return error.MissingProvider;
     try std.testing.expectEqualStrings("provider.a", selected.provider.id);
+}
+
+test "planner rejects a cross-backend provider mislabeled as native" {
+    const providers = [_]ProviderDescriptor{
+        .{
+            .id = "foreign.native.claim",
+            .source_backend = .beam,
+            .target_backend = .javascript,
+            .capability = .actors,
+            .delivery = .native,
+            .fidelity = .exact,
+        },
+        .{
+            .id = "portable.actor.adapter",
+            .source_backend = .heaven_native,
+            .target_backend = .javascript,
+            .capability = .actors,
+            .delivery = .adapted,
+            .fidelity = .exact,
+        },
+    };
+    const selected = select(&providers, .{
+        .target_backend = .javascript,
+        .capability = .actors,
+    }) orelse return error.MissingProvider;
+    try std.testing.expectEqualStrings("portable.actor.adapter", selected.provider.id);
 }
