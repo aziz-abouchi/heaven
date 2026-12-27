@@ -1,0 +1,22 @@
+-- lib/heaven_knowledge.hvn
+-- Minimal partial-information lattice for propagator experiments.
+-- Unknown is bottom; Conflict is an explicit inconsistent top.
+data Knowledge a = Unknown | Known a | Conflict
+
+knowledge_join Unknown value = value
+knowledge_join value Unknown = value
+knowledge_join Conflict _ = Conflict
+knowledge_join _ Conflict = Conflict
+knowledge_join (Known left) (Known right) =
+  if left == right then Known left else Conflict
+
+-- The information order induced by join.
+knowledge_le left right = (knowledge_join left right) == right
+
+knowledge_cell id value = pair id value
+knowledge_cell_id (pair id _) = id
+knowledge_cell_value (pair _ value) = value
+
+knowledge_cell_merge left right =
+  pair (knowledge_cell_id left)
+       (knowledge_join (knowledge_cell_value left) (knowledge_cell_value right))
