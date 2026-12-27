@@ -18,6 +18,12 @@ Ces éléments sont utiles mais ne définissent pas encore de valeurs temporelle
 
 Le profil initial est un FRP discret/événementiel avec comportements échantillonnés par horloges explicites. Le temps continu mathématique pourra être exploré comme profil de recherche, mais ne doit pas être simulé par polling ou imposé au runtime général.
 
+## 2 bis. Dépendance au socle réactif Heaven
+
+Le noyau FRP est une bibliothèque temporelle construite au-dessus du substrat réactif commun : Cells pour l'état versionné, Derived pour les calculs purs incrémentaux, Transactions pour la publication cohérente, Propagators pour les relations et Event/Behavior pour le temps logique. FRP n'est donc pas le moteur universel de toutes les réactivités.
+
+La première implémentation Hab dans PR #205 fournit un prototype JavaScript de cellules, dérivations, transactions, scopes et bindings DOM. Elle ne constitue pas encore une implémentation Heaven-native de Event/Behavior ni une validation formelle de l'absence de glitches. Les opérateurs FRP doivent réutiliser les invariants du substrat plutôt que créer un deuxième graphe concurrent.
+
 ## 2. Modèle conceptuel
 
 Deux abstractions centrales :
