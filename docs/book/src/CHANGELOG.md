@@ -1,3 +1,9 @@
+## 2026-12-27 — Allocation des positions source sans perte silencieuse
+
+- `Bridge.recordPos` propage désormais les erreurs d'allocation des tables de positions au lieu de les ignorer.
+- Le contrôle strict s'interrompt si une plage source ne peut pas être conservée, évitant les diagnostics trompeurs en `0:0`.
+- Les contrats et livres v1/v2 précisent cette exigence de correction.
+
 ## 2026-12-27 — Références non définies structurées
 
 - Le contrôle strict des noms émet désormais le code `E1001` avec plage source et aide de correction.
