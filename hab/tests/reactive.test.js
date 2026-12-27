@@ -50,6 +50,20 @@ test("nested transactions join the outer write set", () => {
   assert.equal(b.version, 1);
 });
 
+test("caught nested transaction errors do not create implicit savepoints", () => {
+  const outer = R.cell(0), inner = R.cell(0), after = R.cell(0);
+  R.transaction(() => {
+    outer.set(1);
+    try {
+      R.transaction(() => { inner.set(2); throw new Error("inner abort"); });
+    } catch (error) {
+      assert.match(error.message, /inner abort/);
+    }
+    after.set(3);
+  });
+  assert.deepEqual([outer.get(), inner.get(), after.get()], [1, 2, 3]);
+});
+
 test("throwing equality cannot partially publish a transaction", () => {
   const a = R.cell(1);
   const b = R.cell(2, { equals: () => { throw new Error("bad equality"); } });
