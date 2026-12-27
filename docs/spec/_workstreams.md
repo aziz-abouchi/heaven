@@ -68,9 +68,9 @@ Le rail E est piloté par douze chantiers SCI-01 à SCI-12. La première vague e
 | #231 — MIR typée M0 | branche historique, remplacée pour resynchronisation par PR #256 | ne pas fusionner la branche obsolète ; conserver comme provenance |
 | #238 — MPST dualité polarisée | branche historique, remplacée pour resynchronisation par PR #252 | ne pas fusionner la branche obsolète ; conserver comme provenance |
 | #246 — programme scientifique + prototypes SI / incertitude | ouverte, draft ; branche à jour sur `main`, mergeable ; CI en cours sur le HEAD actuel | revue SCI-02/03, résultat CI puis validation des prototypes avant changement de statut |
-| #252 — choix MPST binaires polarisés | ouverte, draft ; 5 commits en avance, à jour sur `main`, mergeable ; CI en cours | vérifier dualité, traces, tests multipartites et limites de projection |
-| #254 — Hab cellules / propagateurs | ouverte, draft ; 16 commits en avance, à jour sur `main`, mergeable ; CI en cours | vérifier runtime, contrats Web Components, miroirs et tests de domaine Knowledge |
-| #256 — liaison signatures/QTT MIR M0 | ouverte, draft ; 10 commits en avance, à jour sur `main`, mergeable ; CI en cours | valider la conservation des signatures et des quantités, puis poursuivre M1 par valeur SSA |
+| #252 — choix MPST binaires polarisés | ouverte, draft ; resynchronisée sur le `main` courant, mergeable ; CI en cours | vérifier dualité, traces, tests multipartites et limites de projection |
+| #254 — Hab cellules / propagateurs | ouverte, draft ; resynchronisée sur le `main` courant, mergeable ; CI en cours | vérifier runtime, contrats Web Components, miroirs et tests de domaine Knowledge |
+| #256 — liaison signatures/QTT MIR M0 | ouverte, draft ; resynchronisée sur le `main` courant, mergeable ; CI en cours | valider la conservation des signatures et des quantités, puis poursuivre M1 par valeur SSA |
 
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
