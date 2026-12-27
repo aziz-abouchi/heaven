@@ -1,5 +1,8 @@
 ## 2026-12-27 — Traversée des choix MPST polarisés
 
+- `labels` et `project_side` traversent désormais les deux branches de `STSelect` et `STOffer`.
+- Tests ajoutés pour les labels et les projections directionnelles.
+- `MTChoice` multipartite reste explicitement non polarisé : pas de fausse revendication de projection globale correcte.
 ## 2026-12-27 — Audit de l'intégration runtime WebRTC
 
 - Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
