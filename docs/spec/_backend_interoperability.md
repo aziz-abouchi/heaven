@@ -103,3 +103,12 @@ Hab doit pouvoir afficher ce manifeste, expliquer les décisions, visualiser les
 ## 9. État d'implémentation
 
 La stratégie Target-Native First est une décision d'architecture. Le dépôt possède plusieurs backends partiels et des liaisons existantes, mais ne dispose pas encore d'un moteur général de découverte de capacités, de comparaison de contrats et de sélection automatique. Les tables ci-dessus ne signifient donc pas que chaque liaison est implémentée.
+
+
+## Relation avec la BCE
+
+Target-Native First définit la politique de sélection entre réutilisation native, adaptation, lowering et implémentation. La BCE ajoute un mécanisme d'acquisition : un provider issu d'un écosystème peut rendre une capacité disponible sur une autre cible. Elle ne remplace ni les profils sémantiques ni les règles de fidélité de ce document.
+
+La sélection doit conserver deux coordonnées indépendantes : (1) le mode de fourniture (`Native`, `Adapted`, `Synthesized`, `Emulated`) et (2) la fidélité (`Exact`, `Normalized`, `Partial`, `Lossy`). Une capacité non satisfaite reste `Unsupported`. Le planner ne peut promouvoir une adaptation en équivalence exacte sur la seule base d'une signature ou d'un nom d'API.
+
+Voir [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) pour le contrat BCE et son état d'implémentation.
