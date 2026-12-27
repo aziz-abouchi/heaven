@@ -119,6 +119,7 @@ test "ICE candidate payload JSON round-trip" {
 test "ICE candidate payload rejects malformed and oversized metadata" {
     const allocator = std.testing.allocator;
     try std.testing.expectError(error.SyntaxError, decodeIceCandidate(allocator, "{"));
-    try std.testing.expectError(error.InvalidMid, encodeIceCandidate(allocator, "candidate:1", "x" ** 257));
+    const too_long_mid = [_]u8{'x'} ** 257;
+    try std.testing.expectError(error.InvalidMid, encodeIceCandidate(allocator, "candidate:1", &too_long_mid));
     try std.testing.expectError(error.EmbeddedNul, encodeIceCandidate(allocator, "candidate\x00bad", ""));
 }
