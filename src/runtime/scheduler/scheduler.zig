@@ -135,6 +135,7 @@ pub const Scheduler = struct {
             .generation = generation,
         };
         task.wait_generation = generation;
+        task.wait_previous_state = task.state;
         task.active_wait = key;
         task.state = .blocked;
         return key;
@@ -177,7 +178,24 @@ pub const Scheduler = struct {
         if (task.state != .blocked) return WaitResolutionError.WaitAlreadyResolved;
 
         task.active_wait = null;
+        task.wait_previous_state = null;
         task.state = .ready;
+    }
+
+    /// Roll back a wait if the event source could not be armed. Late events
+    /// carrying this key are rejected and cannot wake the restored task.
+    pub fn abortWait(self: *Scheduler, key: WaitKey) WaitResolutionError!void {
+        const index = try self.uniqueTaskIndex(key.task_id);
+        const task = self.taskAt(index).?;
+        if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
+        const active = task.active_wait orelse return WaitResolutionError.WaitAlreadyResolved;
+        if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
+        if (task.state != .blocked) return WaitResolutionError.WaitAlreadyResolved;
+        const previous = task.wait_previous_state orelse return WaitResolutionError.WaitAlreadyResolved;
+
+        task.active_wait = null;
+        task.wait_previous_state = null;
+        task.state = previous;
     }
 
     /// Cancellation wins the same single-resolution race as wakeup.
@@ -194,6 +212,7 @@ pub const Scheduler = struct {
         if (task.state != .blocked) return WaitResolutionError.WaitAlreadyResolved;
 
         task.active_wait = null;
+        task.wait_previous_state = null;
         task.state = .cancelled;
         return .cancelled;
     }
@@ -209,6 +228,7 @@ pub const Scheduler = struct {
         const task = self.taskAt(task_index) orelse return WakeError.InvalidTaskIndex;
         if (task.state != .blocked) return WakeError.NotBlocked;
         task.active_wait = null; // Legacy wake invalidates any generation key.
+        task.wait_previous_state = null;
         task.state = .ready;
     }
     pub const ActorWakeError = error{ ActorTaskNotFound, AmbiguousActorTasks, ActorTaskNotBlocked };
@@ -229,6 +249,7 @@ pub const Scheduler = struct {
         const task = self.taskAt(index).?;
         if (task.state != .blocked) return ActorWakeError.ActorTaskNotBlocked;
         task.active_wait = null; // Actor mailbox wake resolves a legacy wait.
+        task.wait_previous_state = null;
         task.state = .ready;
         return index;
     }
@@ -523,4 +544,18 @@ test "wait resolution rejects missing and ambiguous task identities" {
     try scheduler.add(.{ .id = 47, .state = .blocked });
     try std.testing.expectError(Scheduler.WaitResolutionError.AmbiguousTaskId, scheduler.wakeWait(key));
     try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+}
+
+test "failed event-source registration can abort a wait without losing task state" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 48, .state = .running });
+    const key = try scheduler.beginWait(0, 400);
+    try scheduler.abortWait(key);
+
+    try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
+    try std.testing.expect(scheduler.taskAt(0).?.active_wait == null);
+    try std.testing.expect(scheduler.taskAt(0).?.wait_previous_state == null);
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
 }
