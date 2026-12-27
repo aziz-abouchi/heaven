@@ -1,7 +1,7 @@
-# Pilotage des chantiers Heaven — quatre rails
+# Pilotage des chantiers Heaven — cinq rails
 
 **Date de synchronisation :** 2026-12-27
-**Baseline :** `main` au commit `59679ee730f1a07c9ba903485a19443e65e46ad3` (2026-12-27).
+**Baseline :** `main` après fusion du socle scientifique, commit `201946c848d25b4ec13fe34512cc84bb05229e23` (2026-12-27).
 **Règle :** avancer en parallèle avec des lots indépendants, des contrats stables et des niveaux de garantie explicites.
 
 ## Rails
@@ -11,7 +11,8 @@
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
 | **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves et HIT | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
 | **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité et Workbench | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
-| **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **D — Recherche fondamentale** | HoTT cubique, CAT, mécanisation, sémantique, calcul différentiel et preuves | spécification ou prototype isolé ; aucune modification implicite du chemin stable |
+| **E — Sciences et ingénierie** | métrologie, unités, incertitude, causalité, provenance, modèles disciplinaires, simulation et validation empirique | objets sémantiques typés, hypothèses et limites explicites, corpus reproductibles, provenance et mesures ; aucune prétention de preuve sans mécanisation |
 
 ## Convergence
 
@@ -28,7 +29,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 
 ## Contrat transversal Green & Fast / dualité / preuves
 
-Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il s'applique aux quatre rails sans créer un cinquième compilateur ni un second magasin d'artefacts.
+Le contrat détaillé est dans `_green_fast_bidirectional_proof_contract.md`. Il s'applique aux cinq rails sans créer un sixième compilateur ni un second magasin d'artefacts.
 
 - Le chemin d'exécution reste compact et ne lance pas de recherche de preuve.
 - Le chemin de certification vérifie des certificats locaux, versionnés et liés aux profils sémantiques.
