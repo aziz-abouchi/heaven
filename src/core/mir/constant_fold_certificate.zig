@@ -192,3 +192,13 @@ test "MIR rewrite certificate rejects mismatched registers and wrong result" {
         .replacement = .{ .const_int = .{ .dest = 4, .value = 41 } },
     }));
 }
+
+
+test "MIR rewrite certificate preserves modulo-2^64 overflow behavior" {
+    try verifyMirRewrite(.{
+        .left_definition = .{ .const_int = .{ .dest = 2, .value = std.math.maxInt(i64) } },
+        .right_definition = .{ .const_int = .{ .dest = 3, .value = 1 } },
+        .operation = .{ .add = .{ .dest = 4, .lhs = 2, .rhs = 3 } },
+        .replacement = .{ .const_int = .{ .dest = 4, .value = std.math.minInt(i64) } },
+    });
+}
