@@ -235,3 +235,13 @@ Le prototype M0 ajoute maintenant une liaison déclarative limitée, sans préte
 - Les fonctions synthétiques qui ne proviennent pas d'une déclaration source gardent l'état `absent` par défaut. Les wrappers SCC conservent la liaison de la fonction d'origine ; les fonctions SCC synthétiques n'inventent pas de signature.
 
 Ce raccordement ne crée pas encore une table `Reg -> TypeId/Quantity`, ne valide pas les corps et ne prouve pas l'égalité entre signatures Core et signatures du registre d'exécution. Il établit seulement une référence stable et vérifiable entre une définition utilisateur MIR et une déclaration de signature existante.
+
+
+### 12.1 Tests for the first M0 slice
+
+The regression tests added alongside the implementation cover two separate boundaries:
+
+- CoreLowerer → Store: declared parameter order, type IDs, return type and the five quantity states survive lowering.
+- Store → MIR declaration binding: numeric signature indices survive Store table growth; a matching arity is marked `attached`, a mismatch is marked `arity_mismatch`, and an absent signature remains `absent`.
+
+These tests do not yet prove that every MIR parameter register in every precompilation path is bound correctly. That integration coverage is the next M0 test target.
