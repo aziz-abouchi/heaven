@@ -91,7 +91,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
 
 - [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
-- [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — planner déterministe BCE, exigences de capacités, fidélité et sélection déclarative d'un provider ; première tranche pure à provider unique.
+- [`_bce_batch_planning_v1.md`](./_bce_batch_planning_v1.md) — planification atomique de plusieurs exigences de capacités, sélection déterministe et limites de composition.\n- [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — planner déterministe BCE, exigences de capacités, fidélité et sélection déclarative d'un provider ; première tranche pure à provider unique.
 
 ## WebAssembly et interopérabilité WASI
 
