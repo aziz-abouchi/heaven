@@ -90,11 +90,11 @@ Un certificat local peut être un petit arbre de dérivation. Exemple :
 Entrée : add(const 2, const 3)
 Sortie : const 5
 Règle  : fold.add.i64
-Hypothèse : arithmétique i64 du profil, sans effet observable d'overflow
+Hypothèse : profil MIR i64 modulo 2^64, sans trap d'overflow
 Preuve : le validateur recalcule 2 + 3 = 5
 ~~~
 
-Cet exemple ne généralise pas la règle à une sémantique entière arbitraire. Pour overflow, divisions, NaN, exceptions, effets, allocations ou appels externes, la règle doit être différente ou refuser la transformation.
+Cet exemple ne généralise pas la règle à une sémantique entière arbitraire. Le profil MIR courant définit add/sub/mul modulo 2^64 ; une source où le dépassement déclenche un trap exige une règle distincte ou un rejet. Les divisions, NaN, exceptions, effets, allocations et appels externes exigent également des règles propres ou un rejet.
 
 ## 5. Ne pas aplatir les sémantiques des langages sources
 
