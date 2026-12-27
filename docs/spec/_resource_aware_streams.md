@@ -398,3 +398,21 @@ de poller, de réservation atomique inter-threads, de rollback automatique
 côté source, ni de continuation R1 raccordée. Le producteur doit appeler
 `abortWait` si l'inscription de source échoue, puis retirer toute registration
 partielle ; il n'expose la clé à la source qu'après armement réussi.
+
+
+## 14. Transfert de propriété depuis l'API Actor
+
+`Actor.sendOwned(sender, payload)` expose désormais le transfert de buffer déjà
+présent dans `Mailbox.sendOwned` :
+
+- succès : la mailbox devient propriétaire du buffer, sans copie du payload ;
+- refus (acteur terminal, quota, taille, allocation de métadonnées) : le
+  propriétaire appelant conserve le buffer et doit le libérer ;
+- après `receive`, le destinataire devient propriétaire et libère le payload
+  avec l'allocateur convenu.
+
+L'API `send` reste la voie de commodité qui copie les octets. Les deux contrats
+sont explicites ; aucun partage mutable implicite ni durée de vie empruntée
+n'est introduit. Cette primitive réduit une copie et une allocation de payload
+lorsque l'appelant possède déjà un buffer compatible. Le gain réel dépend de
+la taille et du profil d'utilisation et reste à mesurer.
