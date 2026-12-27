@@ -118,5 +118,7 @@ Wayback peut disparaitre aussi. Option durable : commiter
 La MIR typée Heaven est commune et indépendante des backends. Chaque cible peut avoir un IR de lowering dédié (`JSIR`, `WasmIR`, `JVMIR`, `BEAMIR`, `QBEIR`), sans créer plusieurs MIR sémantiques. Le backend JavaScript n'implique pas le navigateur : `js-standalone`, `js-browser`, `js-node`, `js-deno` et `js-bun` sont des profils d'hôte séparés. De même, WASM freestanding et WASI sont des profils ABI/hôte distincts. JVM et BEAM nécessitent chacun leur propre IR de lowering, car leurs modèles de bytecode et d'exécution diffèrent. Voir [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md).
 
 
+## Cible Web Hab (décision du 2026-12-27)
+
 Le framework Hab et le backend `hab_web` sont deux couches complémentaires. `hab_web` compile Heaven vers des artefacts web (ESM, manifeste, assets, bindings et métadonnées), en mutualisant l'émetteur JavaScript générique. Il peut compiler Hab lui-même, mais n'impose pas le framework aux programmes Heaven qui ciblent le navigateur. Voir [`_hab_web_backend.md`](./_hab_web_backend.md). Cette cible est spécifiée mais pas implémentée ni sélectionnée en production.
 
