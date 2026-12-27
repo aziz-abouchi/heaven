@@ -231,7 +231,7 @@ Le prototype M0 ajoute maintenant une liaison déclarative limitée, sans préte
 
 - `Store.functionSignatureIndex(name)` retourne un index numérique stable dans la table append-only des signatures ; `functionSignatureAt(index)` résout cet index sans conserver de pointeur invalide après réallocation.
 - `FnDef` porte une `SignatureBinding` avec `signature_index` et un état `absent`, `arity_mismatch` ou `attached`.
-- Les deux chemins de précompilation de fonctions utilisateur associent la signature du Store à la définition MIR par symbole et vérifient l'arité avant de marquer la liaison `attached`.
+- Les deux chemins de précompilation de fonctions utilisateur associent la signature du Store à la définition MIR par symbole et vérifient l'arité et l'ordre des noms de paramètres avant de marquer la liaison `attached`.
 - Les fonctions synthétiques qui ne proviennent pas d'une déclaration source gardent l'état `absent` par défaut. Les wrappers SCC conservent la liaison de la fonction d'origine ; les fonctions SCC synthétiques n'inventent pas de signature.
 
 Ce raccordement ne crée pas encore une table `Reg -> TypeId/Quantity`, ne valide pas les corps et ne prouve pas l'égalité entre signatures Core et signatures du registre d'exécution. Il établit seulement une référence stable et vérifiable entre une définition utilisateur MIR et une déclaration de signature existante.
@@ -245,3 +245,6 @@ The regression tests added alongside the implementation cover two separate bound
 - Store → MIR declaration binding: numeric signature indices survive Store table growth; a matching arity is marked `attached`, a mismatch is marked `arity_mismatch`, and an absent signature remains `absent`.
 
 These tests do not yet prove that every MIR parameter register in every precompilation path is bound correctly. That integration coverage is the next M0 test target.
+
+
+Le statut `attached` exige donc deux égalités vérifiées : même arité et même identité des symboles de paramètres dans le même ordre. Un simple accord d'arité ne suffit pas à rattacher une signature à des registres MIR.
