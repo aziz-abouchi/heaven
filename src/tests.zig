@@ -9,4 +9,5 @@ test {
     _ = @import("capabilities");
     _ = @import("runtime/agent/intent.zig");
     _ = @import("runtime/webrtc_signaling.zig");
+    _ = @import("knowledge/smtlib.zig");
 }

@@ -1,3 +1,9 @@
+## 2026-12-27 — Premier émetteur SMT-LIB QF_LIA
+
+- Ajout d'un sérialiseur pur, déterministe et borné pour un sous-ensemble Bool/Int QF_LIA.
+- Validation des sorts, identifiants de symboles et racines d'assertions ; rejet des symboles dupliqués et nœuds invalides.
+- Tests golden/déterminisme et cas de refus.
+- Aucun adaptateur Z3/cvc5, connexion typechecker ou certification ProofCore n'est revendiqué.
 ## 2026-12-27 — Audit de l'intégration runtime WebRTC
 
 - Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
