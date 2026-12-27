@@ -356,13 +356,18 @@ little-endian, puis le payload. Les types acceptés vont de 1 à 6.
 Une enveloppe trop courte ou un type inconnu est rejeté. Le payload est
 copié avant son insertion dans la file.
 
-Il faut distinguer ce pont du transport lui-même. Le backend natif
-Linux libdatachannel est intégré et son linkage est validé. Il est
-optionnel : sans `-Dwebrtc-native=true`, le build conserve le stub.
-Cette validation ne prouve pas encore un échange réel entre deux pairs :
-SDP, ICE, ouverture du DataChannel et messages de bout en bout restent
-à tester. Les chemins WASM/JS qui décodent déjà l'enveloppe ne doivent
-pas la décoder une seconde fois.
+Il faut distinguer ce pont du transport lui-même. Le backend C++
+libdatachannel et l'ABI native `heaven_rtc_*` sont présents et leur
+linkage optionnel est validé, mais le runtime appelle encore l'API
+historique : son `rtc_send` est inerte et le bridge n'initialise pas
+`NativeWebRTC`. Les callbacks modernes SDP/ICE/DataChannel ne sont pas
+encore raccordés à la signalisation TCP ni à la file applicative.
+L'échange entre deux processus Heaven n'est donc pas opérationnel ni
+validé. La prochaine tranche doit relier le cycle de vie moderne,
+la signalisation et les callbacks, puis tester offre/réponse, ICE,
+messages bidirectionnels, fermeture et reconnexion. Sans
+`-Dwebrtc-native=true`, le build conserve le stub. Les chemins WASM/JS
+qui décodent déjà l'enveloppe ne doivent pas la décoder une seconde fois.
 
 La spécification détaillée du contrat mémoire et de ses limites est
 dans [`docs/spec/_network_ownership.md`](../../spec/_network_ownership.md).

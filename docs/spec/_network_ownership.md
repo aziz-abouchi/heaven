@@ -139,6 +139,47 @@ livraison distante. Le retour positif de `rtcSendMessage` indique
 l'acceptation par libdatachannel, pas l'acquittement applicatif du pair.
 Le test de bout en bout entre deux processus indépendants reste requis.
 
+## Intégration runtime : frontière réelle au 27 décembre 2026
+
+Le backend C++ moderne libdatachannel et son ABI `heaven_rtc_*` sont
+présents et peuvent être liés avec `-Dwebrtc-native=true`. Cela ne
+signifie pas que le runtime Heaven les utilise.
+
+Le chemin actuellement appelé depuis `src/main.zig` reste l'API
+historique `platform.rtc.WebRTC.init(on_rtc_message)`. Dans
+`src/platform/webrtc_impl.cpp`, cette API historique est seulement
+un shim : `rtc_init` mémorise le callback, `rtc_send` renvoie
+systématiquement une erreur, `rtc_poll` ne fait rien et les fonctions
+SDP historiques sont inertes. Le bridge Zig correspondant décode bien
+l'enveloppe et alimente la file, mais il n'initialise pas
+`NativeWebRTC`.
+
+L'API moderne (`NativeWebRTC.init/createPeer/setRemoteDescription/
+addRemoteCandidate/send/closePeer/deinit`) est déclarée dans
+`src/platform/webrtc.zig` et implémentée en C++, mais aucune utilisation
+depuis le runtime n'est actuellement raccordée. Ses callbacks SDP,
+ICE, état, message et erreur ne sont donc pas encore reliés au serveur
+de signalisation TCP ni à la file applicative.
+
+**État exact :** compilation/linkage optionnels et adaptateur C++
+présents ; bridge runtime encore historique ; négociation SDP/ICE et
+échange DataChannel entre deux processus Heaven non validés. Il ne faut
+pas présenter le transport P2P comme opérationnel.
+
+### Prochaine tranche obligatoire
+
+1. Remplacer l'initialisation historique par un cycle de vie explicite
+   de `NativeWebRTC`, avec rollback si une étape échoue.
+2. Relier les callbacks description/candidat aux messages de
+   signalisation, en validant identité, type, tailles et état du pair.
+3. Créer/fermer les pairs à partir des événements de signalisation et
+   router les callbacks de message vers la file avec copie des buffers.
+4. Définir la synchronisation entre arrêt du runtime, callbacks en vol,
+   fermeture des pairs et `NativeWebRTC.deinit`.
+5. Ajouter un test d'intégration automatisé entre deux processus
+   Heaven indépendants : offre/réponse, ICE, DataChannel ouvert,
+   payloads dans les deux sens, fermeture et reconnexion.
+
 ## Vérifications
 
 Le build natif avec `zig build -Dwebrtc-native=true` et le build
