@@ -50,7 +50,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Réactivité Hab | B/C | prototype JS cells/derived/propagators/scopes ; test CI ciblé validé, CI complète encore à confirmer | epochs/transactions formelles, erreurs récupérables, cycles, QTT scopes, instrumentation et tests property-based |
 | FRP Heaven | B/C | sémantique Event/Behavior spécifiée dans PR #204 ; pas d'implémentation Heaven-native | horloges virtuelles, événements typés, sample/snapshot, propagation sans glitches et preuve/test des invariants |
 | Sécurité des capacités | A/C/E/F | séparation capability sémantique / support backend / permission hôte spécifiée, enforcement transversal incomplet | capability manifests, policy tests, CSP, imports minimaux, révocation et audit de provenance |
-| ABI hôte WASM | C/E/F | 22 déclarations externes cataloguées ; test de dérive ajouté ; fallbacks Proxy encore présents dans plusieurs runtimes | introspection des imports réels, registre d'adaptateurs versionné, refus fermé, validation mémoire et tests de permissions |
+| ABI hôte WASM | C/E/F | 22 déclarations externes cataloguées ; tests de dérive source et d'introspection de l'artefact ajoutés ; fallbacks Proxy encore présents | vérifier les imports du WASM construit en CI, puis registre d'adaptateurs versionné, refus fermé, validation mémoire et tests de permissions |
 | Interopérabilité bidirectionnelle | A/E | contrats Target-Native First et fidélité documentés ; round-trip non généralisé | registre de mappings, provenance, tests round-trip et pertes explicitement diagnostiquées |
 
 
@@ -83,7 +83,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #205 — reactive cells / Hab | ouverte ; prototype JS, 21 tests réactifs ciblés verts ; CI complète relancée après correction de l'export du domaine Knowledge | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
-| #208 — ABI hôte WASM | ouverte ; inventaire 22/22 et test CI de dérive/adaptateurs passé ; build global en cours | introspection imports artefact, registre strict et retrait des Proxy permissifs |
+| #208 — ABI hôte WASM | ouverte ; inventaire 22/22, test de dérive source/adaptateurs et introspection WebAssembly.Module.imports() ajoutés ; CI à valider | stabiliser le manifeste sur l'artefact, registre strict et retrait des Proxy permissifs |
 
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
