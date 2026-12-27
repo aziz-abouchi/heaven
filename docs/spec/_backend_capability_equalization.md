@@ -207,7 +207,31 @@ Critères globaux :
 
 L'ordre est volontaire : ne pas commencer par un catalogue massif de plugins ou un générateur de wrappers avant d'avoir des contrats et un planner corrects.
 
-## 13. État réel
+## 13. Points d'ancrage dans le dépôt
+
+Les mécanismes existants sont réutilisables comme précédents d'architecture, mais ne doivent pas être confondus avec le futur registre BCE :
+
+| Composant existant | Apport réutilisable | Ce qu'il ne fournit pas |
+|---|---|---|
+| `src/core/capabilities.zig` | Descripteurs statiques versionnés d'opérations Heaven, lookup par ID et tests d'unicité | Découverte de providers de backends, matching sémantique ou planification |
+| `src/knowledge/orchestrator.zig` | Registre borné d'adaptateurs, filtrage par capacités, limites d'exécution et plafond de confiance | Projection de capacités de compilation ni preuve d'équivalence entre runtimes |
+| `src/platform/abi/capability.zig` | Modèle de droits typés et dérivation restrictive | Description des fonctionnalités offertes par une cible |
+| `docs/spec/talent-registry.json` | Échelle de maturité et discipline de déclaration des écarts | Catalogue d'implémentations backend utilisables à la compilation |
+
+La première tranche BCE ne doit donc pas détourner `knowledge.orchestrator.Registry` ni assimiler une capability d'autorisation à une capacité fonctionnelle. Elle peut reprendre leurs invariants utiles : identifiants stables, bornes explicites, métadonnées possédées, confiance plafonnée, absence d'auto-certification et tests négatifs.
+
+### Première tranche technique proposée
+
+1. Définir un type `BackendId`, un `CapabilityId` stable et un `ProviderDescriptor` déclaratif, sans exécution de code externe.
+2. Séparer `provides` (contrats satisfaits) de `requires` (primitives nécessaires au provider).
+3. Représenter les contraintes de cible : architecture, OS, ABI, runtime, versions, features et grants hôte.
+4. Ajouter un planner pur et déterministe qui produit un plan explicable ; il ne charge ni n'exécute encore de provider.
+5. Tester en priorité les décisions `Native` vs `Adapted`, le refus des faux équivalents, les conflits de versions, les cycles de dépendances et la reproductibilité.
+6. N'activer l'exécution/génération qu'après verrouillage du manifeste et validation des contrats.
+
+Ce découpage évite de mélanger trois notions différentes : capability Heaven demandée par un programme, droit d'autorisation accordé par l'hôte, et capacité technique qu'un backend/provider sait réaliser.
+
+## 14. État réel
 
 Au 2026-12-27, le dépôt définit déjà Target-Native First, les stratégies `Reuse/Adapt/Lower/Implement`, les niveaux de fidélité d'interopérabilité, des capabilities River et des contrats spécialisés WASI et OTP/Pony. Il ne possède pas encore de moteur BCE général, de registre versionné de providers ni de planner multi-provider.
 
