@@ -71,3 +71,6 @@ test "mcp_fs_read_fixture": contains (TT.run_fs_read "\"path\":\"src/core/test_d
 
 test "mcp_extract_path_nested_args": TT.extract_path "\"name\":\"fs_read\",\"arguments\":{\"path\":\"src/core/test_data/age_check_python.json\"}" == "src/core/test_data/age_check_python.json"
 test "mcp_run_tool_nested_args_fixture": contains (TT.run_tool "\"name\":\"fs_read\",\"arguments\":{\"path\":\"src/core/test_data/age_check_python.json\"}") "\"language\": \"python\"" == true
+
+mcp_fs_body _ = (@char_string 123) + "\"name\":\"fs_read\",\"arguments\":{\"path\":\"src/core/test_data/age_check_python.json\"}" + (@char_string 125)
+test "mcp_run_tool_full_request_fixture": contains (TT.run_tool (mcp_fs_body 0)) "\"language\": \"python\"" == true
