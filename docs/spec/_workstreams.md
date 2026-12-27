@@ -110,3 +110,12 @@ Toute intégration cible doit spécifier le chemin Heaven → cible et le chemin
 Cette tranche ne revendique pas une MIR entièrement typée : seuls les paramètres de fonctions utilisateur ayant une signature déclarée sont projetables. Les valeurs de résultat et les jonctions de contrôle restent à couvrir. Le contrat d'architecture est décrit dans `_mir_typed_values.md` et l'audit d'implémentation dans `_mir_typed_m0_audit.md`.
 
 
+
+
+## Versionnement de l'écosystème — 2026-12-27
+
+La convention publique est SemVer 2.0.0. Les versions candidates de la roadmap sont des objectifs de release, jamais des tags ou déclarations de stabilité automatiques. La politique normative est `_versioning_policy.md`.
+
+Heaven, River, Hab, la stdlib, les ABI, les formats d'artefacts et les protocoles possèdent des versions indépendantes. Un bundle distribué doit déclarer sa matrice de compatibilité. Les incréments techniques M*/R*/H*/P*/I*/BCE sont des identifiants de lots, pas des versions publiques.
+
+**Baseline de cette mise à jour :** main après fusion du socle scientifique, commit `201946c848d25b4ec13fe34512cc84bb05229e23`. Les branches de travail doivent être resynchronisées après chaque fusion ; les SHA et runs CI sur le HEAD exact sont l'autorité.
