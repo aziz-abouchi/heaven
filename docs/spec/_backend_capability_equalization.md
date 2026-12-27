@@ -52,7 +52,7 @@ Le backend et le profil sont des dimensions distinctes. Le backend identifie la 
 
 Voir [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) et [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md). La première implémentation introduit `Backend.wasm` et `TargetProfile`. Le profil générique ne reçoit pas implicitement de capacités spécifiques à un hôte.
 
-## 6. Niveaux de fourniture
+## 5. Niveaux de fourniture
 
 Chaque capacité et chaque cible reçoit exactement un statut effectif pour une configuration de build :
 
@@ -73,7 +73,7 @@ Ces statuts décrivent le mode de fourniture, pas la fidélité. Chaque résulta
 
 Ainsi, `Native + Partial` est possible : une API native peut ne fournir qu'une partie du contrat Heaven. `Emulated + Exact` peut aussi exister sur un domaine borné, si l'équivalence est démontrée pour ce domaine.
 
-## 5. Contrat d'une capacité
+## 6. Contrat d'une capacité
 
 Un descripteur neutre doit inclure au minimum :
 
