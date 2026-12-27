@@ -243,7 +243,20 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
         }
         try w.writeAll("}");
     }
+    if (diags.allocation_failed) {
+        if (diags.items.items.len > 0) try w.writeAll(",");
+        try w.writeAll("{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":0}},\"severity\":1,\"source\":\"heaven\",\"code\":\"E0002\",\"message\":\"Diagnostic collection was incomplete because memory allocation failed.\"}");
+    }
     try w.writeAll("]");
 
     return protocol.formatDiagnostics(allocator, uri, diag_json.items);
+}
+
+test "LSP diagnostic JSON strings are escaped" {
+    const allocator = std.testing.allocator;
+    var output: std.ArrayListUnmanaged(u8) = .{};
+    defer output.deinit(allocator);
+
+    try writeJsonString(allocator, output.writer(allocator), "quote: \" and newline:\n");
+    try std.testing.expectEqualStrings("\"quote: \\\" and newline:\\n\"", output.items);
 }
