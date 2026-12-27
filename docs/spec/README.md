@@ -31,6 +31,12 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
   Heaven (ce que Heaven ajoute / perd).
 
+## Sciences et ingénierie
+
+- [`_cross_disciplinary_foundations.md`](./_cross_disciplinary_foundations.md) — programme de représentations sémantiques multidisciplinaires et de méthodes scientifiques.
+- [`../science/quantity.md`](../science/quantity.md) — prototype de quantités dimensionnées et unités SI.
+- [`../science/uncertainty.md`](../science/uncertainty.md) — prototype d'incertitude bornée par intervalles et limites numériques.
+
 ## Convergence des talents
 
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
