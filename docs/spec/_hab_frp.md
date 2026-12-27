@@ -40,11 +40,11 @@ Behavior A
 map : (A -> B) -> Event A -> Event B
 filter : (A -> Bool) -> Event A -> Event A
 fold : (S -> A -> S) -> S -> Event A -> Behavior S
-sample : Behavior A -> Event B -> Event (A, B)
+sample : Behavior A -> Event B -> Event A
 snapshot : Behavior A -> Event B -> Event (A, B)
 ```
 
-La différence entre `sample` et `snapshot` devra être définie précisément : lecture de la valeur au point logique de l'occurrence, et non lecture opportuniste d'un état mutable.
+`sample` émet uniquement la valeur du Behavior au point logique de chaque occurrence de l'Event déclencheur. `snapshot` émet le couple formé de cette valeur et de la charge utile de l'occurrence. Les deux lisent le même instant logique cohérent ; aucun ne lit opportunément un état mutable intermédiaire.
 
 Les noms et signatures sont conceptuels. Ils ne prétendent pas être déjà acceptés par le parser ou le type-checker.
 
