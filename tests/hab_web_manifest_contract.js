@@ -30,9 +30,11 @@ function validateManifest(manifest) {
   if (typeof manifest.deterministic !== "boolean") errors.push("deterministic");
 
   const modules = new Map();
+  const artifactPaths = new Set();
   for (const mod of manifest.modules || []) {
     if (!safeArtifactPath(mod.path)) errors.push("unsafe module path");
-    if (modules.has(mod.path)) errors.push("duplicate module path");
+    if (artifactPaths.has(mod.path)) errors.push("duplicate artifact path");
+    artifactPaths.add(mod.path);
     modules.set(mod.path, mod);
     if (!/^[a-f0-9]{64}$/.test(mod.sha256 || "")) errors.push("module digest");
   }
@@ -55,11 +57,22 @@ function validateManifest(manifest) {
   }
   const assetPaths = new Set();
   for (const asset of manifest.assets || []) {
-    if (!safeArtifactPath(asset.path) || assetPaths.has(asset.path)) errors.push("asset path");
+    if (!safeArtifactPath(asset.path) || artifactPaths.has(asset.path)) errors.push("asset path");
+    artifactPaths.add(asset.path);
     assetPaths.add(asset.path);
     if (!/^[a-f0-9]{64}$/.test(asset.sha256 || "") || !Number.isSafeInteger(asset.bytes) || asset.bytes < 0) errors.push("asset integrity");
   }
+  const sourceMaps = new Set(manifest.sourceMaps || []);
+  for (const sourceMap of sourceMaps) {
+    if (!safeArtifactPath(sourceMap) || !assetPaths.has(sourceMap)) errors.push("source map asset");
+  }
+  for (const mod of manifest.modules || []) {
+    if (mod.sourceMap && (!sourceMaps.has(mod.sourceMap) || !assetPaths.has(mod.sourceMap))) errors.push("module source map reference");
+  }
+  const componentTags = new Set();
   for (const component of manifest.components || []) {
+    if (componentTags.has(component.tag)) errors.push("duplicate component tag");
+    componentTags.add(component.tag);
     const mod = modules.get(component.module);
     if (!/^[a-z][a-z0-9]*-[a-z0-9-]+$/.test(component.tag || "") ||
         !mod || !Array.isArray(mod.exports) || !mod.exports.includes(component.export)) errors.push("component export");
