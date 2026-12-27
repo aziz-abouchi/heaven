@@ -74,7 +74,10 @@ pub fn decodeIceCandidate(
     payload: []const u8,
 ) !std.json.Parsed(IceCandidate) {
     try validateText(payload);
-    var parsed = try std.json.parseFromSlice(IceCandidate, allocator, payload, .{});
+    var parsed = std.json.parseFromSlice(IceCandidate, allocator, payload, .{}) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return error.InvalidCandidatePayload,
+    };
     errdefer parsed.deinit();
     try validateText(parsed.value.candidate);
     if (parsed.value.mid.len > 256 or
@@ -118,7 +121,7 @@ test "ICE candidate payload JSON round-trip" {
 
 test "ICE candidate payload rejects malformed and oversized metadata" {
     const allocator = std.testing.allocator;
-    try std.testing.expectError(error.SyntaxError, decodeIceCandidate(allocator, "{"));
+    try std.testing.expectError(error.InvalidCandidatePayload, decodeIceCandidate(allocator, "{"));
     const too_long_mid = [_]u8{'x'} ** 257;
     try std.testing.expectError(error.InvalidMid, encodeIceCandidate(allocator, "candidate:1", &too_long_mid));
     try std.testing.expectError(error.EmbeddedNul, encodeIceCandidate(allocator, "candidate\x00bad", ""));
