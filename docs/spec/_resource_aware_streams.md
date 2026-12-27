@@ -364,3 +364,32 @@ d'événements et des générations, pas seulement des tests séquentiels.
 de Stream asynchrone ni de processus légers Heaven-native. Il fixe les
 invariants et l'ordre qui empêchent ces ajouts de contourner la machine R1,
 les quotas ou la propriété des ressources.
+
+
+## 13. Première primitive exécutable : WaitKey (prototype scheduler)
+
+Le scheduler possède maintenant une première primitive locale de wait registration,
+sans poller ni I/O asynchrone :
+
+- `WaitKey = (task_id, source_id, generation)` ; les identifiants de source
+  restent opaques au scheduler.
+- `beginWait` n'accepte qu'une tâche `.ready` ou `.running`, incrémente
+  une génération monotone et passe la tâche à `.blocked` dans la même
+  transition du scheduler.
+- `wakeWait` valide l'identité unique de tâche, la génération et la source,
+  consomme l'attente et rend la tâche `.ready` une seule fois.
+- `cancelWait` consomme la même attente et passe la tâche à `.cancelled` ;
+  répéter l'annulation de cette génération renvoie `already_cancelled`.
+- Les événements retardés d'une génération antérieure, les sources incorrectes,
+  les TaskId absents ou ambigus, les réveils en double et le débordement de
+  génération sont refusés sans réveiller une mauvaise tâche.
+- Les API historiques `wake` et `wakeActor` restent compatibles et
+  invalident toute clé active ; les nouveaux producteurs d'événements doivent
+  utiliser `wakeWait`.
+
+Cette tranche est volontairement limitée : les méthodes du Scheduler sont
+sérialisées par le coordinateur runtime et ne prétendent pas être
+thread-safe à elles seules. Il n'existe pas encore de registre externe,
+de poller, de réservation atomique inter-threads, de rollback automatique
+d'inscription de source, ni de continuation R1 raccordée. Le producteur
+doit donc n'exposer la clé qu'après avoir réussi son inscription à la source.
