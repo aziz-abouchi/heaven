@@ -19,6 +19,7 @@ pub const Bridge = struct {
     /// tree-sitter `sym(ntype)`). Utilisé par unbound_check.
     roots: std.ArrayListUnmanaged(Id) = .{},
     node_positions: std.AutoHashMapUnmanaged(Id, Position) = .{},
+    node_end_positions: std.AutoHashMapUnmanaged(Id, Position) = .{},
 
     pub fn init(
         allocator: std.mem.Allocator,
@@ -42,12 +43,15 @@ pub const Bridge = struct {
 
     pub fn deinitPositions(self: *Bridge) void {
         self.node_positions.deinit(self.allocator);
+        self.node_end_positions.deinit(self.allocator);
     }
 
     fn recordPos(self: *Bridge, id: Id, node: ts.TSNode) void {
         if (id == expr.NULL) return;
-        const pt = ts.ts_node_start_point(node);
-        self.node_positions.put(self.allocator, id, .{ .line = pt.row, .col = pt.column }) catch {};
+        const start = ts.ts_node_start_point(node);
+        const end = ts.ts_node_end_point(node);
+        self.node_positions.put(self.allocator, id, .{ .line = start.row, .col = start.column }) catch {};
+        self.node_end_positions.put(self.allocator, id, .{ .line = end.row, .col = end.column }) catch {};
     }
 
     pub fn buildFile(self: *Bridge, root: ts.TSNode) !void {
@@ -74,7 +78,16 @@ pub const Bridge = struct {
 //             );
             if (std.mem.eql(u8, self.nodeType(child), "ERROR")) {
                 const start = ts.ts_node_start_point(child);
-                self.diags.err(start.row, start.column, "syntax error in source");
+                const end = ts.ts_node_end_point(child);
+                self.diags.errDetailed(
+                    start.row,
+                    start.column,
+                    end.row,
+                    end.column,
+                    "E0001",
+                    "Syntaxe invalide : le parseur ne reconnaît pas cette partie du fichier.",
+                    "Vérifiez le premier jeton signalé, puis les séparateurs et délimiteurs autour de cette expression.",
+                );
                 continue;
             }
             const id = try self.buildTopLevel(child);

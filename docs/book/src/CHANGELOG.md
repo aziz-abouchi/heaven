@@ -1,3 +1,10 @@
+## 2026-12-27 — Diagnostics structurés et actionnables (première tranche)
+
+- Ajout des codes stables, des plages source, des aides optionnelles et du signalement explicite d'une collecte incomplète.
+- Les erreurs de syntaxe `E0001` et d'arité `E1002` donnent désormais une localisation et une piste de correction.
+- Le LSP transporte le code et l'aide, avec échappement JSON correct des chaînes.
+- Le contrat complet est défini dans `docs/spec/_diagnostics_contract.md` ; les diagnostics QTT, MIR, capacités, concurrence et runtime restent à raccorder.
+
 ## 2026-12-27 — Admission MCP par schéma du registre
 
 - Les appels `tools/call` sont validés avant dispatch contre le `inputSchema` provenant du registre Heaven.

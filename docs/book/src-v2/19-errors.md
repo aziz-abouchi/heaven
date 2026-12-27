@@ -161,6 +161,47 @@ première, pour corriger au plus tôt.
 > `Functor`/`Applicative` (ch9). C'est la roadmap `_hkt_v1b_plan.md`
 > — 2 sessions après le noyau. En V0, `combine` manuel, c'est tout.
 
+## 5. Diagnostics du compilateur : expliquer et réparer
+
+La validation accumulative répond à « quelles règles ont échoué ? ».
+Un diagnostic de compilateur doit aussi répondre à « où, pourquoi et
+comment corriger ? ». Ce sont deux niveaux complémentaires : la liste
+d'erreurs ne suffit pas si chaque entrée reste un simple texte opaque.
+
+Un diagnostic Heaven structuré porte au minimum :
+
+- un **code stable** (ex. `E1002`), indépendant de la langue ;
+- une **plage source** pour naviguer directement vers l'expression ;
+- un **message factuel** décrivant ce que le compilateur a observé ;
+- une **aide facultative** indiquant une prochaine action sûre ;
+- une **source** identifiant le composant qui a émis le diagnostic.
+
+Exemple :
+
+```text
+src/main.hvn:18:12: error [E1002]: L'appel de 'add' fournit 1 argument(s), alors que sa définition en exige 2.
+  help: Ajoutez les arguments manquants dans cet appel.
+```
+
+Le code est destiné aux outils et aux tests ; le message est destiné
+aux personnes. Le LSP transporte le code dans `Diagnostic.code` et
+l'aide dans `Diagnostic.data.help`. Hab peut ainsi afficher la cause,
+ouvrir le fichier à la bonne position et présenter les corrections
+sans analyser le texte du message.
+
+**Une suggestion n'est pas une preuve.** Heaven ne doit pas inventer
+les valeurs manquantes ni modifier silencieusement le programme. Si
+plusieurs corrections sont possibles ou si la sémantique peut changer,
+l'outil présente des pistes et laisse le développeur décider. En
+l'absence de correction sûre, le champ d'aide reste absent.
+
+La première tranche implémente `E0001` (syntaxe), `E1002` (arité)
+et `E0002` (collecte de diagnostics incomplète faute de mémoire).
+Les diagnostics de types plus riches, QTT, MIR, capacités, concurrence
+et runtime doivent rejoindre le même contrat. Voir
+`docs/spec/_diagnostics_contract.md` pour la spécification complète
+et ses critères d'acceptation.
+
 ## Ce qu'on a appris
 
 - **Result** (Monad) est **séquentiel** : première erreur, stop.
