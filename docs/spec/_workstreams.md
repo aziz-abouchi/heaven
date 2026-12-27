@@ -50,6 +50,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Réactivité Hab | B/C | prototype JS cells/derived/propagators/scopes ; test CI ciblé validé, CI complète encore à confirmer | epochs/transactions formelles, erreurs récupérables, cycles, QTT scopes, instrumentation et tests property-based |
 | FRP Heaven | B/C | sémantique Event/Behavior spécifiée dans PR #204 ; pas d'implémentation Heaven-native | horloges virtuelles, événements typés, sample/snapshot, propagation sans glitches et preuve/test des invariants |
 | Sécurité des capacités | A/C/E/F | séparation capability sémantique / support backend / permission hôte spécifiée, enforcement transversal incomplet | capability manifests, policy tests, CSP, imports minimaux, révocation et audit de provenance |
+| ABI hôte WASM | C/E/F | 22 déclarations externes cataloguées ; test de dérive ajouté ; fallbacks Proxy encore présents dans plusieurs runtimes | introspection des imports réels, registre d'adaptateurs versionné, refus fermé, validation mémoire et tests de permissions |
 | Interopérabilité bidirectionnelle | A/E | contrats Target-Native First et fidélité documentés ; round-trip non généralisé | registre de mappings, provenance, tests round-trip et pertes explicitement diagnostiquées |
 
 
@@ -82,6 +83,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #205 — reactive cells / Hab | ouverte ; prototype JS et tests CI | sémantique Heaven-native, propagateurs de contraintes et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit et contrat JS-0 documentés, aucun émetteur implémenté | construire JS-1 et la suite de tests différentiels |
+| #208 — ABI hôte WASM | ouverte ; inventaire JSON 22/22 et test de dérive Zig/JSON ajouté, CI à valider | introspection imports artefact, registre strict et retrait des Proxy permissifs |
 
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
@@ -120,6 +122,7 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 | #205 | B/C | moteur réactif Hab : cellules, propagateurs, scopes, récupération d'erreurs et quiescence | ouverte ; contrôle réactif ciblé passé, CI complète en cours |
 | #206 | C/E/F | architecture Hab framework + Hab Web Target, manifeste v1 et smoke test | ouverte ; test manifeste passé, CI complète en cours |
 | #207 | A/E | contrat du backend JavaScript depuis MIR, inventaire d'opcodes et jalons JS-0..JS-5 | ouverte ; documentation uniquement |
+| #208 | C/E/F | inventaire de l'ABI hôte WASM, test de dérive et plan de durcissement des adaptateurs | ouverte ; CI à valider |
 
 
 Ces états sont des instantanés, pas des garanties permanentes. Les HEAD, checks et conflits GitHub font foi. Les PR drafts ne sont pas prêtes à fusionner par défaut.
