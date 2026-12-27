@@ -295,7 +295,8 @@ test("hold converts an event stream into a behavior", () => {
   assert.equal(current.sample(), "ready");
   current.dispose();
   source.emit("disposed");
-  assert.equal(current.disposed, undefined);
+  assert.equal(current.disposed, true);
+  assert.throws(() => current.sample(), /disposed behavior/);
 });
 
 test("combine derives a read-only behavior from two sources", () => {
