@@ -212,6 +212,9 @@ et runtime doivent rejoindre le même contrat. Voir
 `docs/spec/_diagnostics_contract.md` pour la spécification complète
 et ses critères d'acceptation.
 
+
+La plage source doit être fiable jusque dans les cas de pression mémoire : si le compilateur ne peut pas conserver ses positions, il interrompt le contrôle avec l'erreur d'allocation au lieu de produire une localisation fictive `0:0`.
+
 ## Ce qu'on a appris
 
 - **Result** (Monad) est **séquentiel** : première erreur, stop.
