@@ -15,6 +15,10 @@ Le dépôt contient actuellement :
 
 L'inventaire de src/backend sur la baseline consultée ne contient pas mir_js.zig. Les usages de codegen_expr_js dans build.zig ne démontrent donc pas une projection MIR vers JavaScript.
 
+**Autre constat bloquant : la MIR actuelle n'est pas encore une MIR SSA pleinement typée.** Le contrat retenu dans docs/spec/_mir_typed_values.md est une décision d'architecture, pas une implémentation terminée. Les registres sont des Reg u32, mais les instructions n'embarquent pas de type logique par registre ; MirFunction conserve notamment une table values d'i64, et reg_kinds ne couvre que des cas locaux de champs de constructeurs. Le type de retour des fonctions et les quantités ne traversent pas encore tout le pipeline MIR.
+
+Le futur backend ne doit donc pas être qualifié de backend « typed MIR » tant que M0-M2 du contrat MIR typé ne sont pas atteints. JS-0 doit d'abord établir quelles informations de type sont réellement disponibles, lesquelles sont perdues, et quels programmes doivent être refusés. Un émetteur provisoire sur le MIR actuel devra porter explicitement ce statut et ne pourra pas inférer un type manquant à partir de la seule forme du code.
+
 **Nom du backend générique :** javascript.  
 **Cible produit web :** hab_web, qui réutilisera à terme l'émetteur générique et lui ajoutera packaging, manifeste, graphe d'assets, bindings Hab et métadonnées navigateur. hab_web ne doit pas être une dépendance du backend javascript.
 
@@ -118,7 +122,7 @@ La cible navigateur peut adapter cette ABI, mais les capacités DOM, Fetch, stoc
 
 | Jalon | Sortie | Critère de sortie |
 |---|---|---|
-| JS-0 | inventaire MIR et contrat sémantique | chaque opcode a une règle, un test ou un rejet explicite |
+| JS-0 | audit de sémantique et de typage MIR | chaque opcode a une règle, un test ou un rejet explicite ; les types/logical representations manquants sont identifiés, sans les inventer |
 | JS-1 | émetteur scalaire minimal | constantes, arithmétique définie, comparaisons, CFG, phi, ret ; tests de parité avec l'interpréteur |
 | JS-2 | chaînes et mémoire | layout documenté, bornes, traps et tests mémoire différentiels |
 | JS-3 | fonctions et ABI | appels directs, imports déclarés, références et appels indirects typés |
@@ -160,6 +164,7 @@ WASI Component Model/WIT peut inspirer les contrats d'interface, de ressources e
 ## 11. Sources du dépôt
 
 - src/core/mir/types.zig : définition des instructions et des terminateurs.
+- [`_mir_typed_values.md`](./_mir_typed_values.md) : décision de migration vers un MIR SSA typé, non encore réalisée de bout en bout.
 - src/core/mir.zig : structure MirFunction, fonctions et données associées.
 - src/core/mir/validate.zig : validation MIR à auditer et réutiliser.
 - src/core/mir/interp.zig : référence sémantique de l'interpréteur.
