@@ -4,6 +4,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
+- [`_versioning_policy.md`](./_versioning_policy.md) — SemVer 2.0.0, versions indépendantes Heaven/River/Hab et compatibilité des ABI/formats/protocoles.
+
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
@@ -90,10 +92,13 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
 - [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, choix binaires polarisés `STSelect` / `STOffer`, dualité et limites de projection.
 
-- [`_mir_ssa_v1.md`](./_mir_ssa_v1.md) — validateur SSA V1 : dominance, disponibilité des registres et entrées phi, avec coûts et limites explicites.
 - [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
 
 ## Interopérabilité et backends
+
+- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — distinction bidirectionnalité/dualité, lois de cohérence et fidélité par domaine.
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — contrats JVM/BEAM, profils de runtime et trajectoire de backends.
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — backend JavaScript depuis la MIR, statut réel et plan JSIR.
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
 - [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
@@ -162,10 +167,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
-- [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
-- [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
-- [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — contrat de lowering des graphes réactifs depuis Heaven vers les runtimes.
-- [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — frontière Heaven/River/Hab et scheduling réactif.
+- [`_hab_frp.md`](./_hab_frp.md) — sémantique FRP temporelle Hab au-dessus de Cells/Derived/Transactions/Propagators.
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit de livrabilité Hab, risques et critères production.
 
 - [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
