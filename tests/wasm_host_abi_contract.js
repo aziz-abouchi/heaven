@@ -54,7 +54,7 @@ for (const entry of entries) {
   if (entry.authorization === "explicit-host-opt-in") {
     assert.ok(entry.capability.startsWith("network."), entry.name + ": opt-in capability must be network-scoped");
     assert.ok(typeof entry.notes === "string" && entry.notes.length > 0, entry.name + ": opt-in rationale missing");
-    const optInGuard = /globalThis\\.heavenHostCapabilities\\?\\.localLlmQuery\\s*!==\\s*true/;
+    const optInGuard = /globalThis\.heavenHostCapabilities\?\.localLlmQuery\s*!==\s*true/;
     assert.match(repl, optInGuard, entry.name + ": REPL adapter must enforce host opt-in");
     assert.match(replFrame, optInGuard, entry.name + ": REPL-frame adapter must enforce host opt-in");
   }
