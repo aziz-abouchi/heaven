@@ -42,6 +42,7 @@ Les hôtes ne présentent pas le même contrat :
 Le fallback évite parfois un LinkError mais masque les imports manquants et peut transformer une capability indisponible en opération silencieusement vide ou en valeur de repli. Il ne constitue pas un contrat d'ABI sûr. Le runtime Hab doit passer à un registre explicite, versionné et strict, après inventaire des imports de chaque artefact réellement chargé.
 
 Le fichier hab_runtime.js est actuellement un pont vers l'évaluateur Heaven embarqué en WASM : il écrit des expressions et les fait évaluer par le moteur. Il ne doit pas être présenté comme un runtime d'application compilée depuis une MIR JavaScript.
+Deux fonctions locales du namespace js_env méritent une distinction : js_env.js_performance_now retourne 0.0, et js_env.js_broadcast_proof_request est un no-op. Elles ne sont pas des déclarations extern supplémentaires du catalogue, mais elles peuvent diverger des adaptateurs JS explicites et ne doivent pas être décrites comme des capabilities navigateur effectives.
 
 ## 4. Contrat cible
 
