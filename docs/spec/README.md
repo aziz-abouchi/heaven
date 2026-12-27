@@ -4,7 +4,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
-- [`_heaven_frp.md`](./_heaven_frp.md) — décision et roadmap du noyau FRP fonctionnel : Event/Behavior, horloges, transactions, propagation sans glitches, QTT et intégration Hab/River.## Pilotage et pédagogie
+- [`_hab_frp.md`](./_hab_frp.md) — décision et roadmap du noyau FRP fonctionnel : Event/Behavior, horloges, transactions, propagation sans glitches, QTT et intégration Hab/River.## Pilotage et pédagogie
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
