@@ -68,7 +68,7 @@ Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne pr
 
 | PR | Rail | État vérifié | Prochaine sortie |
 |---|---|---|---|
-| #231 — Typed MIR M0 sur main courant | A/B | index stable des signatures Core, liaison vérifiée à `FnDef`, projection `signatureParameter(store, index)` vers le registre canonique avec quantité QTT et type-expression Core ; tests de conservation CoreLowerer et intégration ajoutés ; CI du HEAD à suivre | table `Reg -> ValueInfo` pour résultats d'instructions, appels et phi ; propagation dans les transformations ; validation SSA typée |
+| #241 — Typed MIR M0 sur main courant | A/B | index stable des signatures Core, liaison vérifiée à `FnDef`, projection `signatureParameter(store, index)` vers le registre canonique avec quantité QTT et type-expression Core ; tests de conservation CoreLowerer et intégration ajoutés ; CI du HEAD à suivre | table `Reg -> ValueInfo` pour résultats d'instructions, appels et phi ; propagation dans les transformations ; validation SSA typée |
 
 Cette tranche ne revendique pas une MIR entièrement typée : seuls les paramètres de fonctions utilisateur ayant une signature déclarée sont projetables. Les valeurs de résultat et les jonctions de contrôle restent à couvrir. Le contrat d'architecture est décrit dans `_mir_typed_values.md` et l'audit d'implémentation dans `_mir_typed_m0_audit.md`.
 
