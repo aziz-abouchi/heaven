@@ -78,6 +78,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
 
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit des écarts de livraison Hab et jalons de préparation production.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
