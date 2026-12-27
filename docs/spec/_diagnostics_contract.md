@@ -28,7 +28,7 @@ Chaque diagnostic expose :
 - `notes` : explication de la règle et du raisonnement ;
 - `fixes` : modifications proposées, avec plages et texte de remplacement, sans application implicite.
 
-La première tranche stocke actuellement `severity`, `start/end`, `message`, `source`, `code` et `help`. Les informations liées, notes, corrections structurées et conversion exacte des offsets UTF-8 vers UTF-16 restent à implémenter.
+La première tranche stocke actuellement `severity`, `start/end`, `message`, `source`, `code` et `help`. Les informations liées, notes et corrections structurées restent à implémenter. Le LSP convertit désormais les colonnes Tree-sitter (offsets octet UTF-8) en unités de code UTF-16 ; la validation exhaustive des séquences UTF-8 mal formées reste à renforcer.
 
 ## Règles de qualité
 
