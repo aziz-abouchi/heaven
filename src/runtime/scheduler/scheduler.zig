@@ -4,6 +4,8 @@ const scheduler_task = @import("scheduler_task");
 const Task = scheduler_task.Task;
 const TaskState = scheduler_task.TaskState;
 const TaskId = scheduler_task.TaskId;
+const WaitKey = scheduler_task.WaitKey;
+const WaitResolution = scheduler_task.WaitResolution;
 
 const Policy = @import("policy.zig").Policy;
 
@@ -116,6 +118,110 @@ pub const Scheduler = struct {
         return selected;
     }
 
+    pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted };
+
+    /// Register a wait and block the task in one scheduler-owned transition.
+    /// The source should be armed for source_id first; its callback must enqueue
+    /// readiness to the serialized coordinator until this key is available.
+    /// If a later arming step fails, abortWait restores the prior task state.
+    pub fn beginWait(self: *Scheduler, task_index: usize, source_id: u64) WaitError!WaitKey {
+        const task = self.taskAt(task_index) orelse return WaitError.InvalidTaskIndex;
+        if (task.state != .ready and task.state != .running) return WaitError.TaskNotWaitable;
+        if (task.active_wait != null) return WaitError.TaskNotWaitable;
+
+        const generation = std.math.add(u64, task.wait_generation, 1) catch
+            return WaitError.GenerationExhausted;
+        const key: WaitKey = .{
+            .task_id = task.id,
+            .source_id = source_id,
+            .generation = generation,
+        };
+        task.wait_generation = generation;
+        task.wait_previous_state = task.state;
+        task.active_wait = key;
+        task.state = .blocked;
+        return key;
+    }
+
+    pub const WaitResolutionError = error{
+        TaskNotFound,
+        AmbiguousTaskId,
+        StaleWait,
+        InvalidWaitKey,
+        WaitAlreadyResolved,
+    };
+
+    pub const CancelWaitOutcome = enum {
+        cancelled,
+        already_cancelled,
+    };
+
+    /// Find a task by stable ID. Duplicate IDs are rejected rather than
+    /// allowing an event to wake an arbitrary task.
+    fn uniqueTaskIndex(self: *Scheduler, task_id: TaskId) WaitResolutionError!usize {
+        var found: ?usize = null;
+        for (self.tasks.items, 0..) |task, index| {
+            if (task.id != task_id) continue;
+            if (found != null) return WaitResolutionError.AmbiguousTaskId;
+            found = index;
+        }
+        return found orelse WaitResolutionError.TaskNotFound;
+    }
+
+    /// Resolve a wait from an event source. A valid key can wake exactly once.
+    /// Scheduler methods are serialized by the owning runtime coordinator;
+    /// this method does not claim to be independently thread-safe.
+    pub fn wakeWait(self: *Scheduler, key: WaitKey) WaitResolutionError!void {
+        const index = try self.uniqueTaskIndex(key.task_id);
+        const task = self.taskAt(index).?;
+        if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
+        const active = task.active_wait orelse return WaitResolutionError.WaitAlreadyResolved;
+        if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
+        if (task.state != .blocked) return WaitResolutionError.WaitAlreadyResolved;
+
+        task.active_wait = null;
+        task.wait_previous_state = null;
+        task.last_wait_resolution = .woken;
+        task.state = .ready;
+    }
+
+    /// Roll back a wait if the event source could not be armed. Late events
+    /// carrying this key are rejected and cannot wake the restored task.
+    pub fn abortWait(self: *Scheduler, key: WaitKey) WaitResolutionError!void {
+        const index = try self.uniqueTaskIndex(key.task_id);
+        const task = self.taskAt(index).?;
+        if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
+        const active = task.active_wait orelse return WaitResolutionError.WaitAlreadyResolved;
+        if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
+        if (task.state != .blocked) return WaitResolutionError.WaitAlreadyResolved;
+        const previous = task.wait_previous_state orelse return WaitResolutionError.WaitAlreadyResolved;
+
+        task.active_wait = null;
+        task.wait_previous_state = null;
+        task.last_wait_resolution = .aborted;
+        task.state = previous;
+    }
+
+    /// Cancellation wins the same single-resolution race as wakeup.
+    /// Repeating cancellation for the same generation is idempotent.
+    pub fn cancelWait(self: *Scheduler, key: WaitKey) WaitResolutionError!CancelWaitOutcome {
+        const index = try self.uniqueTaskIndex(key.task_id);
+        const task = self.taskAt(index).?;
+        if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
+        const active = task.active_wait orelse {
+            if (task.last_wait_resolution == .cancelled) return .already_cancelled;
+            return WaitResolutionError.WaitAlreadyResolved;
+        };
+        if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
+        if (task.state != .blocked) return WaitResolutionError.WaitAlreadyResolved;
+
+        task.active_wait = null;
+        task.wait_previous_state = null;
+        task.last_wait_resolution = .cancelled;
+        task.state = .cancelled;
+        return .cancelled;
+    }
+
     pub const WakeError = error{ InvalidTaskIndex, NotBlocked };
 
     /// Makes a blocked task runnable after the event it awaited has arrived.
@@ -126,6 +232,9 @@ pub const Scheduler = struct {
     pub fn wake(self: *Scheduler, task_index: usize) WakeError!void {
         const task = self.taskAt(task_index) orelse return WakeError.InvalidTaskIndex;
         if (task.state != .blocked) return WakeError.NotBlocked;
+        if (task.active_wait != null) task.last_wait_resolution = .woken;
+        task.active_wait = null; // Legacy wake invalidates any generation key.
+        task.wait_previous_state = null;
         task.state = .ready;
     }
     pub const ActorWakeError = error{ ActorTaskNotFound, AmbiguousActorTasks, ActorTaskNotBlocked };
@@ -145,6 +254,9 @@ pub const Scheduler = struct {
         const index = found orelse return ActorWakeError.ActorTaskNotFound;
         const task = self.taskAt(index).?;
         if (task.state != .blocked) return ActorWakeError.ActorTaskNotBlocked;
+        if (task.active_wait != null) task.last_wait_resolution = .woken;
+        task.active_wait = null; // Actor mailbox wake resolves a legacy wait.
+        task.wait_previous_state = null;
         task.state = .ready;
         return index;
     }
@@ -349,4 +461,121 @@ test "CPU accounting overflow and invalid index are transactional" {
     try std.testing.expectError(Scheduler.CpuAccountingError.TimeOverflow, scheduler.chargeCpu(0, 1));
     try std.testing.expectEqual(std.math.maxInt(u64), scheduler.taskAt(0).?.cpu_consumed_ns);
     try std.testing.expectError(Scheduler.CpuAccountingError.InvalidTaskIndex, scheduler.chargeCpu(1, 1));
+}
+
+test "wait keys block and wake a task exactly once" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 41, .state = .running });
+    const key = try scheduler.beginWait(0, 9001);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+    try std.testing.expect(scheduler.taskAt(0).?.active_wait != null);
+    try std.testing.expect(std.meta.eql(key, scheduler.taskAt(0).?.active_wait.?));
+    try std.testing.expect(scheduler.next() == null);
+
+    try scheduler.wakeWait(key);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    try std.testing.expect(scheduler.taskAt(0).?.active_wait == null);
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+}
+
+test "wait generations reject delayed events from an earlier wait" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 42, .state = .ready });
+    const first = try scheduler.beginWait(0, 10);
+    try scheduler.wakeWait(first);
+    const second = try scheduler.beginWait(0, 10);
+
+    try std.testing.expect(second.generation > first.generation);
+    try std.testing.expectError(Scheduler.WaitResolutionError.StaleWait, scheduler.wakeWait(first));
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+    try scheduler.wakeWait(second);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+}
+
+test "wait keys validate their event source without consuming a valid wait" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 43, .state = .ready });
+    const key = try scheduler.beginWait(0, 100);
+    var forged = key;
+    forged.source_id = 101;
+
+    try std.testing.expectError(Scheduler.WaitResolutionError.InvalidWaitKey, scheduler.wakeWait(forged));
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+    try scheduler.wakeWait(key);
+}
+
+test "wait cancellation is idempotent and defeats later wakeups" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 44, .state = .running });
+    const key = try scheduler.beginWait(0, 200);
+    try std.testing.expectEqual(Scheduler.CancelWaitOutcome.cancelled, try scheduler.cancelWait(key));
+    try std.testing.expectEqual(Scheduler.CancelWaitOutcome.already_cancelled, try scheduler.cancelWait(key));
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+    try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
+    try std.testing.expect(scheduler.next() == null);
+}
+
+test "wait registration rejects invalid states and generation overflow transactionally" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 45, .state = .finished });
+    try scheduler.add(.{ .id = 46, .state = .ready, .wait_generation = std.math.maxInt(u64) });
+
+    try std.testing.expectError(Scheduler.WaitError.TaskNotWaitable, scheduler.beginWait(0, 1));
+    try std.testing.expectError(Scheduler.WaitError.GenerationExhausted, scheduler.beginWait(1, 2));
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(1).?.state);
+    try std.testing.expect(scheduler.taskAt(1).?.active_wait == null);
+    try std.testing.expectError(Scheduler.WaitError.InvalidTaskIndex, scheduler.beginWait(2, 3));
+}
+
+test "wait resolution rejects missing and ambiguous task identities" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 47, .state = .ready });
+    const key = try scheduler.beginWait(0, 300);
+    try std.testing.expectError(Scheduler.WaitResolutionError.TaskNotFound, scheduler.wakeWait(.{
+        .task_id = 999,
+        .source_id = 300,
+        .generation = 1,
+    }));
+
+    try scheduler.add(.{ .id = 47, .state = .blocked });
+    try std.testing.expectError(Scheduler.WaitResolutionError.AmbiguousTaskId, scheduler.wakeWait(key));
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+}
+
+test "failed event-source registration can abort a wait without losing task state" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 48, .state = .running });
+    const key = try scheduler.beginWait(0, 400);
+    try scheduler.abortWait(key);
+
+    try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
+    try std.testing.expect(scheduler.taskAt(0).?.active_wait == null);
+    try std.testing.expect(scheduler.taskAt(0).?.wait_previous_state == null);
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+}
+
+test "wait cancellation does not confuse a later task cancellation with an earlier wait cancellation" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 49, .state = .ready });
+    const key = try scheduler.beginWait(0, 500);
+    try scheduler.wakeWait(key);
+    scheduler.taskAt(0).?.state = .cancelled;
+
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.cancelWait(key));
 }
