@@ -9,7 +9,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails A/B/C/D/E et critères de fusion.
+- [`_versioning_policy.md`](./_versioning_policy.md) — politique SemVer, versions indépendantes et gates de compatibilité.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des cinq rails A/B/C/D/E et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
@@ -22,6 +24,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_magics.md` — magics d'algebre symbolique (expand/integrate/solve). Livre `b615f69`.
 
 ## Conventions et style
+- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — contrats de compilation bidirectionnelle, fidélité et provenance.
 
 - `_green_fast.md` — principes Green & Fast : coûts mesurables, sobriété mémoire/CPU et garde-fous de performance.
 - [`_green_fast_bidirectional_proof_contract.md`](./_green_fast_bidirectional_proof_contract.md) — contrat Green & Fast de bidirectionnalité, dualité, certificats incrémentaux et preuves de préservation ; architecture normative proposée, non chaîne complète implémentée.
@@ -76,6 +79,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_conversational_development.md`](./_conversational_development.md) — cible du développement conversationnel avec le philosophe : dialogue, formalisation, artefacts vérifiables, intégration Hab/River et critères D0-D8. Proposition, non implémentation.
 
 ## Formalisation et interopérabilité
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — trajectoire des backends JVM et BEAM.
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — backend JavaScript et séparation standalone/browser.
 
 - [`_formal_specification.md`](./_formal_specification.md) — contrat et trajectoire de spécification auto-hébergée de Heaven ; non implémenté comme chaîne complète.
 - [`_peano_kernel_semantics.md`](./_peano_kernel_semantics.md) — inventaire descriptif du noyau Peano actif, de ses garanties et de ses limites.
@@ -120,6 +125,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_packages_deployment_node_lifecycle.md`](./_packages_deployment_node_lifecycle.md) — contrat cible pour packages, registre, lockfile, supply chain, déploiements versionnés, hot reload, rollback et cycle de vie/drainage des nœuds ; architecture proposée, non implémentée.
 
 ## Runtime, continuations et mémoire
+- [`_river_continuation_leases_v1.md`](./_river_continuation_leases_v1.md) — préemption et reprise liées à un jeton de continuation opaque.
 
 - [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
@@ -156,6 +162,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d’adaptateurs, sélection par capacités, adaptateurs RDFS, Prolog et miniKanren natifs, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
 
 ## Compilation certifiée
+- [`_mir_local_fold_certificate_v1.md`](./_mir_local_fold_certificate_v1.md) — vérification indépendante d'une réécriture locale de constant folding MIR.
 
 - [`_proof_carrying_compilation.md`](./_proof_carrying_compilation.md) — architecture proposée de validation indépendante Core → MIR → backend, certificats locaux, profils sémantiques et limites du TCB. Non implémentée.
 
@@ -171,6 +178,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`pattern-dispatch.md`](./pattern-dispatch.md) — décision d'architecture pour un dispatch partagé préservant first-match ; cible non implémentée.
 
 ## Applications natives et Hab
+- [`_hab_frp.md`](./_hab_frp.md) — modèle temporel FRP, Events et Behaviors de Hab.
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — critères de maturité et d'exploitation de la suite Web Hab.
 
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
 
