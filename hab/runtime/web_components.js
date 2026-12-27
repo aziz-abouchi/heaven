@@ -4,10 +4,21 @@
   "use strict";
 
   const definitions = new Map();
+  const propertyValues = new WeakMap();
   const FORBIDDEN_PROPERTIES = new Set([
     "__proto__", "prototype", "constructor", "innerHTML", "outerHTML",
     "insertAdjacentHTML", "srcdoc", "style", "onload", "onclick"
   ]);
+
+  function validatePropertyValue(property, declaration, value) {
+    const type = declaration.type || String;
+    if (value !== null &&
+        ((type === Number && !Number.isFinite(value)) ||
+         (type === String && typeof value !== "string") ||
+         (type === Boolean && typeof value !== "boolean"))) {
+      throw new TypeError("[hab] property has wrong type: " + property);
+    }
+  }
 
   class HabElement extends global.HTMLElement {
     #root;
@@ -140,13 +151,7 @@
       }
       const propertyType = declaration.type || String;
       if (Object.prototype.hasOwnProperty.call(declaration, "default")) {
-        const value = declaration.default;
-        if (value !== null &&
-            ((propertyType === String && typeof value !== "string") ||
-             (propertyType === Number && !Number.isFinite(value)) ||
-             (propertyType === Boolean && typeof value !== "boolean"))) {
-          throw new TypeError("[hab] invalid default value type: " + key);
-        }
+        validatePropertyValue(key, declaration, declaration.default);
       }
       if (declaration.attribute !== undefined &&
           declaration.attribute !== false &&
@@ -163,10 +168,41 @@
         }
         observed.add(attribute);
       }
+
+      let prototype = ElementClass.prototype;
+      while (prototype && prototype !== Object.prototype) {
+        if (Object.prototype.hasOwnProperty.call(prototype, key)) {
+          throw new TypeError("[hab] component property conflicts with a class member: " + key);
+        }
+        prototype = Object.getPrototypeOf(prototype);
+      }
     }
     if (definitions.has(name) || global.customElements.get(name)) {
       throw new Error("[hab] custom element already defined: " + name);
     }
+
+    for (const [key, declaration] of Object.entries(properties)) {
+      Object.defineProperty(ElementClass.prototype, key, {
+        configurable: false,
+        enumerable: true,
+        get() {
+          const values = propertyValues.get(this);
+          return values ? values[key] : undefined;
+        },
+        set(value) {
+          validatePropertyValue(key, declaration, value);
+          let values = propertyValues.get(this);
+          if (!values) {
+            values = Object.create(null);
+            propertyValues.set(this, values);
+          }
+          if (Object.is(values[key], value)) return;
+          values[key] = value;
+          this.requestUpdate();
+        }
+      });
+    }
+
     global.customElements.define(name, ElementClass);
     definitions.set(name, ElementClass);
     return ElementClass;
@@ -192,19 +228,8 @@
         if (!Object.prototype.hasOwnProperty.call(declarations, key)) {
           throw new TypeError("[hab] undeclared component property: " + key);
         }
-        const declaration = declarations[key];
-        const value = descriptor.value;
-        const type = declaration.type || String;
-        if (value !== null && type === Number && !Number.isFinite(value)) {
-          throw new TypeError("[hab] numeric property must be finite: " + key);
-        }
-        if (value !== null && type === String && typeof value !== "string") {
-          throw new TypeError("[hab] string property has wrong type: " + key);
-        }
-        if (value !== null && type === Boolean && typeof value !== "boolean") {
-          throw new TypeError("[hab] boolean property has wrong type: " + key);
-        }
-        element[key] = value;
+        validatePropertyValue(key, declarations[key], descriptor.value);
+        element[key] = descriptor.value;
       }
     }
     if (children != null) {
