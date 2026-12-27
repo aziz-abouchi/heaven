@@ -23,6 +23,7 @@
 - Ajout du parsing strict CIDv1 (base32 minuscule, sans padding), des codecs raw/DAG-CBOR et des multihash SHA2-256/BLAKE3-256.
 - Vérification du contenu par digest, décodage canonique des varints et refus explicite des formats/algorithmes non supportés.
 - Encodage sans allocation implicite avec buffers fournis par l'appelant ; limites documentées de 36 octets binaires et 59 caractères base32.
+- Ajout de `Cid.verifyBounded` : contrôle de taille avant hachage, sans allocation, avec erreurs distinctes pour quota, version et digest.
 - Tests de vecteurs connus, aller-retour, corruption, troncature, débordement, canonicalité et capacité des buffers.
 - Cette tranche ne fournit pas encore DAG-CBOR, CAR, ContentStore, transport réseau ni confiance éditeur.
 
