@@ -10,6 +10,25 @@
     "__proto__", "prototype", "constructor", "innerHTML", "outerHTML",
     "insertAdjacentHTML", "srcdoc", "style", "onload", "onclick"
   ]);
+  const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster", "cite"]);
+
+  function validateBoundAttribute(name, value) {
+    if (value == null || value === false || !URL_ATTRIBUTES.has(name)) return;
+    const raw = String(value).trim();
+    if (/[\\u0000-\\u001f\\u007f]/.test(raw))
+      throw new TypeError("[hab] URL attribute contains control characters: " + name);
+    let parsed;
+    try {
+      parsed = new global.URL(raw, global.document.baseURI || "https://hab.invalid/");
+    } catch {
+      throw new TypeError("[hab] invalid URL attribute: " + name);
+    }
+    const allowed = name === "href" || name === "cite"
+      ? new Set(["http:", "https:", "mailto:", "tel:"])
+      : new Set(["http:", "https:"]);
+    if (!allowed.has(parsed.protocol))
+      throw new TypeError("[hab] unsafe URL scheme for attribute: " + name);
+  }
 
   function validatePropertyValue(property, declaration, value) {
     const type = declaration.type || String;
@@ -170,6 +189,7 @@
         throw new Error("[hab] bindAttribute requires an active reactive render scope");
       return this.#renderScope.run(() => global.HabReactive.effect(() => {
         const value = read();
+        validateBoundAttribute(name, value);
         if (value == null || value === false) node.removeAttribute(name);
         else node.setAttribute(name, value === true ? "" : String(value));
       }));
