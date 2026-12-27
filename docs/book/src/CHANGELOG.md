@@ -1,3 +1,13 @@
+## 2026-12-27 — Contrat event-driven pour streams async et processus légers
+
+- Précision des rôles OS worker / process / task / continuation / stream / event source.
+- Formalisation des attentes par clés opaques à génération, du réveil sans doublon et des courses wake/cancel/close.
+- Ajout des invariants de files d'événements bornées, batching, coalescence sûre et absence de busy-poll.
+- Comparaison stackless/fiber/thread explicitement soumise à mesure, sans contredire C1.
+- Workloads GREEN & FAST définis pour fan-in/fan-out, pipelines sous backpressure, réveils en rafale, cancellation races et transfert sans copie.
+- Correction de l'audit mailbox : `send` copie, `sendOwned` transfère la propriété sans copie.
+- Contrat architectural uniquement : aucun poller, registre WaitKey ou Stream asynchrone complet n'est revendiqué comme implémenté.
+
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
