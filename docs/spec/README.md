@@ -168,4 +168,4 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 
 - `_leibniz_mir_plan.md` — décision d'architecture MIR (chemin d'exécution unique, phases P1→P6) et carte stratégique Leibniz.
 
-- [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST, projection, dualité polarisée `STSelect` / `STOffer` et limites du checker runtime.
+- [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, enveloppes polarisées `STSelect` / `STOffer` dans `stdlib/mpst_polarized.hvn`, projection et limites du checker runtime.
