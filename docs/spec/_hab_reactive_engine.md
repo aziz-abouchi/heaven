@@ -6,7 +6,7 @@
 
 hab/runtime/reactive.js prototypes equality-guarded versioned cells, dynamic dependency tracking, lazy derived values, effects, disposal, nested write transactions that join the outer write set (caught inner errors do not create implicit savepoints), atomic publication, deterministic registration-order scheduling that drains directional propagators to quiescence before derived observers and effects, initial propagator evaluation, events, subscription cleanup and scopes owning cells/derived/effects/propagators. Derived nodes are scope-owned, failed initial effects release partial dependency edges; recoverable derived/effect failures retain the dependencies needed for a later retry, and disposal cascades through dependent computations and directional propagators. The propagation budget also bounds synchronous effect feedback loops and cyclic directional propagator feedback. The separate Heaven library lib/heaven_knowledge.hvn contains a finite partial-information domain example; it is not integrated into this JavaScript runtime.
 
-Run: node --test hab/tests/reactive.test.js. CI invokes this command; tests cover feedback and cycle budgets. A pass on the exact HEAD is required before claiming validation.
+Run: node --test hab/tests/reactive.test.js. CI invokes this command; tests cover feedback and cycle budgets, atomic snapshots and a multi-level derived diamond graph to detect stale intermediate observations. A pass on the exact HEAD is required before claiming validation.
 
 ## Deliberate limitations
 
