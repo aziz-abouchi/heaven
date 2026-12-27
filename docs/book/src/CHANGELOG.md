@@ -1,3 +1,9 @@
+## 2026-12-27 — Traversée des choix MPST polarisés
+
+- `labels` et `project_side` traversent désormais les deux branches de `STSelect` et `STOffer`.
+- Tests ajoutés pour les labels et les projections directionnelles.
+- `MTChoice` multipartite reste explicitement non polarisé : pas de fausse revendication de projection globale correcte.
+
 ## 2026-12-27 — Dualité MPST des choix polarisés
 
 - Ajout de `STSelect` et `STOffer` ; `dual` échange les deux constructeurs et dualise récursivement leurs branches.
