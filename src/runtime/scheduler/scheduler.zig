@@ -75,10 +75,10 @@ pub const Scheduler = struct {
         // FIFO and the not-yet-implemented energy policy use stable
         // insertion order. Priority and EDF rotate equal-ranked candidates.
         const rotates_ties = self.policy == .priority or self.policy == .edf;
-        const start = if (rotates_ties) self.cursor % items.len else 0;
+        const scan_start = if (rotates_ties) self.cursor % items.len else 0;
         var best_index: ?usize = null;
 
-        var index = start;
+        var index = scan_start;
         for (0..items.len) |_| {
             const scanned_index = index;
             // Advance on every iteration, including non-ready entries.
