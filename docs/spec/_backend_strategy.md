@@ -111,3 +111,8 @@ Voir `docs/book/src/39-selfhosting.md`.
 (SHA256 a6d50eb...5368225d) est identique a l upstream. Dette long terme :
 Wayback peut disparaitre aussi. Option durable : commiter
 `vendor/cache/qbe-1.2.tar.xz` (246 Ko) une fois, supprimer la dependance reseau.
+
+
+## Cible Web Hab (décision du 2026-12-27)
+
+Le framework Hab et le backend `hab_web` sont deux couches complémentaires. `hab_web` compile Heaven vers des artefacts web (ESM, manifeste, assets, bindings et métadonnées), en mutualisant l'émetteur JavaScript générique. Il peut compiler Hab lui-même, mais n'impose pas le framework aux programmes Heaven qui ciblent le navigateur. Voir [`_hab_web_backend.md`](./_hab_web_backend.md). Cette cible est spécifiée mais pas implémentée ni sélectionnée en production.
