@@ -58,6 +58,14 @@ assert.throws(
   /\[hab\] string property has wrong type: label/
 );
 assert.equal(api.create("hab-implicit-string", { label: "ok" }).label, "ok");
+assert.throws(
+  () => api.create("hab-counter", { amount: "12" }),
+  /\[hab\] number property has wrong type: amount/
+);
+assert.throws(
+  () => api.create("hab-counter", { active: 1 }),
+  /\[hab\] boolean property has wrong type: active/
+);
 const element = api.create("hab-counter", { value: "7" }, [new FakeNode("slot-child")]);
 assert.equal(element.value, "7");
 assert.equal(element.amount, 4);
