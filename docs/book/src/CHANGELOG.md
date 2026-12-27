@@ -1,11 +1,3 @@
-## 2026-12-27 — Première tranche du comparateur GREEN & FAST
-
-- Ajout d'un harness natif configurable Heaven/C/Rust/Zig et de deux workloads communs (sum-of-squares CPU et buffer mémoire 8 MiB) avec vérification exacte du résultat avant mesure.
-- Compilation mesurée séparément ; warmup exclu ; répétitions, médianes, données brutes, versions, options, commit et empreintes des sources conservés en JSON.
-- Mesures optionnelles de durée murale, CPU, RSS et énergie package RAPL ; compteurs absents conservés comme indisponibles.
-- Front de Pareto séparé sur durée, RSS et énergie ; tests unitaires du parseur RAPL, du Pareto et des statuts d'exécution.
-- Limites explicites : RSS échantillonné, énergie package sensible au bruit système, allocations et octets copiés pas encore instrumentés ; un workload ne constitue pas un classement universel.
-
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
@@ -37,6 +29,14 @@
 - Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
 - `NativeWebRTC` n'est pas encore raccordé au bridge, à la signalisation TCP ni à la file applicative ; aucun P2P entre deux processus Heaven n'est revendiqué.
 - La suite requise est le raccordement du cycle SDP/ICE/DataChannel, puis un test bidirectionnel multi-processus incluant fermeture et reconnexion.
+
+## 2026-12-27 — Première tranche du comparateur GREEN & FAST
+
+- Ajout d'un harness natif configurable Heaven/C/Rust/Zig et de deux workloads communs (sum-of-squares CPU et buffer mémoire 8 MiB) avec vérification exacte du résultat avant mesure.
+- Compilation mesurée séparément ; warmup exclu ; répétitions, médianes, données brutes, versions, options, commit et empreintes des sources conservés en JSON.
+- Mesures optionnelles de durée murale, CPU, RSS et énergie package RAPL ; compteurs absents conservés comme indisponibles.
+- Front de Pareto séparé sur durée, RSS et énergie ; tests unitaires du parseur RAPL, du Pareto et des statuts d'exécution.
+- Limites explicites : RSS échantillonné, énergie package sensible au bruit système, allocations et octets copiés pas encore instrumentés ; un workload ne constitue pas un classement universel.
 
 ## 2026-12-27 — Allocation des positions source sans perte silencieuse
 
