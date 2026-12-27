@@ -463,7 +463,8 @@ test "wait keys block and wake a task exactly once" {
     try scheduler.add(.{ .id = 41, .state = .running });
     const key = try scheduler.beginWait(0, 9001);
     try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
-    try std.testing.expectEqual(@as(?WaitKey, key), scheduler.taskAt(0).?.active_wait);
+    try std.testing.expect(scheduler.taskAt(0).?.active_wait != null);
+    try std.testing.expect(std.meta.eql(key, scheduler.taskAt(0).?.active_wait.?));
     try std.testing.expect(scheduler.next() == null);
 
     try scheduler.wakeWait(key);
