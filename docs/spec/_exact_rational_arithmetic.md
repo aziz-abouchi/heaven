@@ -1,6 +1,6 @@
 # Arithmétique rationnelle exacte bornée
 
-**Statut :** module autonome implémenté dans `src/core/rational.zig`, tests enregistrés dans `zig build test` et dans l'étape ciblée `zig build test-rational`. Il n'est pas encore branché au CAS, aux unités scientifiques ni au noyau de preuve.
+**Statut :** module implémenté dans `src/core/rational.zig`, tests enregistrés dans `zig build test` et dans l'étape ciblée `zig build test-rational`. Il est utilisé par `ExactQuantity` (`src/science/quantity.zig`) et `ExactBoundedQuantity` (`src/science/uncertainty.zig`). Il n'est pas encore branché au CAS ni au noyau de preuve.
 
 ## Représentation
 
@@ -23,7 +23,6 @@ Les multiplications et divisions annulent les facteurs communs avant de multipli
 
 Ce module peut devenir une brique commune pour :
 
-- facteurs d'échelle des unités SI et conversions exactes ;
 - coefficients rationnels de calcul symbolique et de CAS ;
 - exposants dimensionnels rationnels si le modèle d'unités l'exige ;
 - constantes de temps et de fréquence ;
