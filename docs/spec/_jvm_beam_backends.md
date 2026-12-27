@@ -35,7 +35,7 @@ Le backend reçoit une MIR validée et ne réinterprète pas l'AST. Toute instru
 | `wasm` | WASM module ou component | freestanding, WASI, host ABI dédié | imports, mémoire et capacités vérifiés |
 | `hab_web` | application web + manifeste/assets | browser + runtime Hab | produit web, Web Components et intégration réactive |
 
-Le langage cible, le format d'artefact, l'environnement hôte, l'ABI et le runtime sont des dimensions séparées. Par exemple, JavaScript standalone n'implique ni DOM ni Node ; WASM freestanding n'implique pas WASI ; JVM ne garantit pas la disponibilité de toutes les bibliothèques Java ; BEAM n'accorde pas automatiquement l'accès réseau ou fichiers.
+Le langage cible, le format d'artefact, l'environnement hôte, l'ABI et le runtime sont des dimensions séparées. Le profil MIR i64 courant masque les comptes de décalage sur six bits (`rhs mod 64`) et définit `shr` comme arithmétique ; les lowerings JVM/BEAM/JS/WASM doivent préserver ce comportement, même si les primitives natives de la cible ont des règles différentes. Par exemple, JavaScript standalone n'implique ni DOM ni Node ; WASM freestanding n'implique pas WASI ; JVM ne garantit pas la disponibilité de toutes les bibliothèques Java ; BEAM n'accorde pas automatiquement l'accès réseau ou fichiers.
 
 ## 3. Backend JVM
 
