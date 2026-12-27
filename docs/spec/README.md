@@ -82,6 +82,13 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
 
+- [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — modèle commun Heaven de cellules, calculs incrémentaux, domaines d'information, transactions et propagateurs.
+- [`_propagators.md`](./_propagators.md) — état de la bibliothèque monotone existante et distinction avec le moteur réactif incrémental.
+- [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime finement réactif Hab et intégration DOM sans Virtual DOM.
+- [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — extraction statique et proposition de Reactive Graph IR.
+- [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — epochs, ordonnanceur, annulation, backpressure et distribution River.
+- [`_hab_web_backend.md`](./_hab_web_backend.md) — distinction framework Hab / backend `hab_web`, pipeline de compilation, capacités navigateur, sécurité et jalons.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
