@@ -46,6 +46,7 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &bridge.node_positions;
+    typer.node_end_positions = &bridge.node_end_positions;
     typer.checkAll();
 
     // v2 : walker unbound. Opt-in via HEAVEN_CHECK_STRICT=1.
