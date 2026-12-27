@@ -4,7 +4,7 @@
 
 ## Runtime currently present
 
-hab/runtime/reactive.js prototypes equality-guarded versioned cells, dynamic dependency tracking, lazy derived values, effects, disposal, nested write transactions, atomic publication, deterministic registration-order scheduling for directional propagators, initial propagator evaluation, events, subscription cleanup and scopes owning cells/effects/propagators.
+hab/runtime/reactive.js prototypes equality-guarded versioned cells, dynamic dependency tracking, lazy derived values, effects, disposal, nested write transactions, atomic publication, deterministic registration-order scheduling for directional propagators, initial propagator evaluation, events, subscription cleanup and scopes owning cells/derived/effects/propagators. Derived nodes are scope-owned, failed computations detach partial dependency edges, and disposing an input cell disposes its dependent directional propagators.
 
 Run: node --test hab/tests/reactive.test.js. CI invokes this command; a pass on the exact HEAD is required before claiming validation.
 
