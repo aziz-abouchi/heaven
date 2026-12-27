@@ -49,6 +49,10 @@ for (const entry of entries) {
       const property = new RegExp("\\b" + entry.name + "\\s*:");
       if (status === "explicit" || status === "stub") {
         assert.match(hosts[hostName], property, entry.name + ": declared adapter missing from " + hostName);
+        if (status === "stub") {
+          const noOp = new RegExp(entry.name + "\\s*:\\s*\\(\\)\\s*=>\\s*\\{\\s*\\}");
+          assert.match(hosts[hostName], noOp, entry.name + ": stub status does not match no-op implementation");
+        }
       } else if (status === "missing") {
         assert.doesNotMatch(hosts[hostName], property, entry.name + ": adapter unexpectedly appeared in " + hostName);
       } else {
