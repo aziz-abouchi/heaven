@@ -9,8 +9,8 @@
 | Rail | Périmètre | Critère de passage |
 |---|---|---|
 | **A — Fondation** | Core, MIR, représentations typées, backends, différentiel, compilation vérifiée et noyau cubique | CI de référence verte ; chaque forme MIR est testée ou explicitement rejetée ; noyau limité et auditable |
-| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves, HIT et noyau FRP Event/Behavior | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
-| **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité, Workbench et adaptateurs FRP | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
+| **B — Langage** | syntaxe infixe, clauses équationnelles, élaboration, HKT, QTT, stdlib, preuves, HIT et socle Cells/Derived/Propagators, Event/Behavior | règles de formation/élaboration explicites ; exemples exécutables ou rejets précis ; spécialisation et exhaustivité testées |
+| **C — River / Hab** | continuations, effets, scheduler, acteurs, Heaven OTP, supervision, préemption, distribution, observabilité, Workbench et moteur réactif Hab, bindings DOM et adaptateurs FRP | parcours local de bout en bout avec ownership, annulation, budgets, traces et mesures fidèles |
 | **D — Recherche** | HoTT cubique, CAT, ontologies, notations disciplinaires, Leibniz-MIR, essaim et mécanisation | spécification ou prototype isolé ; aucune modification implicite du chemin stable |\n| **E — Interop / BCE** | Target-Native First, contrats de capacités, providers, imports/exports bidirectionnels, WASI/WIT/ABI et fidélité des mappings | sélection déterministe explicable ; versions/provenance verrouillées ; aucun affaiblissement sémantique ou d'autorité |
 | **F — Productisation web** | Hab comme suite web livrable : build, runtime navigateur, routing, formulaires, sécurité, SSR optionnel, accessibilité, tests E2E, observabilité et déploiement | application exemple reproductible ; tests multi-navigateurs ; sécurité vérifiée ; budgets et rollback exercés |
 
@@ -41,6 +41,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | Hab | C | IDE/REPL/dashboard fragmentés ; renderer et debugger incomplets | Type/Protocol/Supervisor Studio sur événements réels versionnés |
 | Bootstrap | A/C | frontière Zig/Heaven-native documentée | inventaire de migration par composant, Core/MIR/QBE en Heaven |
 | Pattern dispatch | B | cascade ordonnée actuelle ; préservation de l'ordre documentée | tests exhaustivité, clauses inaccessibles, gardes et effets |
+| Réactivité / propagateurs | B/C | bibliothèque monotone V0/V1.2 existante ; prototype Hab cells/derived/transactions/scopes dans PR #205 ; validation CI sur HEAD en cours | KnowledgeCell, provenance/rétractation, typage Heaven-native, extraction MIR, ordonnanceur River et bindings DOM navigateur |
 | QTT / mémoire | A/B/C | signatures et prototypes existants ; enforcement complet non établi | multiplicités MIR, ownership et régions de bout en bout |
 
 ## État des PR synchronisées
@@ -63,6 +64,13 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #120 — contrat de validation SSA V1 | fermée, remplacée par PR #125 sur la base `63f6d92` | valider la revue et la CI du contrat SSA V1 |
 | #124 — Target-Native First + bidirectionnel | ouverte ; HEAD `edc4ae0` ; CI en cours | valider la CI puis prototyper profils et vertical slices JVM/BEAM |
 | #125 — contrat de validation SSA V1 | reconstruction sur le `main` courant ; CI à lancer | préciser les invariants d'entrée/CFG puis implémenter V1a |
+| #196 — propriétés réactives Hab | ouverte ; adapter Web Components et propriétés typées | intégrer les scopes réactifs et vérifier le rendu ciblé |
+| #199 — BCE provider planner | ouverte ; planner déterministe partiel | registre versionné, provenance et raccordement backend |
+| #200 — ownership continuations River | ouverte ; audit snapshot/restore | choix one-shot ou multi-shot QTT avant scheduler |
+| #201 — conformance WASI | ouverte ; niveaux WIT/bindings/émission/exécution séparés | composant réellement émis et exécuté |
+| #203 — productisation Hab | ouverte ; audit de maturité | gates E2E, sécurité et livraison |
+| #204 — FRP | ouverte ; sémantique Event/Behavior proposée | FRP sur le socle Cells/Transactions |
+| #205 — reactive cells / Hab | ouverte ; prototype JS et tests CI | sémantique Heaven-native, propagateurs de contraintes et intégration compilateur/River |
 
 Les SHA et runs GitHub sont l'autorité en cas de divergence. Une CI verte ne prouve pas la correction sémantique ; un test différentiel n'est pas un théorème.
 
