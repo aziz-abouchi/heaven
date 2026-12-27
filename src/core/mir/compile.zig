@@ -43,7 +43,7 @@ fn isHeapTaglessCtor(engine: anytype, name: []const u8) bool {
 fn declaredSignatureBinding(
     store: *const Store,
     name_sym: Sym,
-    parameter_count: usize,
+    parameter_names: []const Sym,
 ) mir_mod.SignatureBinding {
     const index = store.functionSignatureIndex(name_sym) orelse return .{};
     const signature = store.functionSignatureAt(index) orelse {
@@ -52,10 +52,15 @@ fn declaredSignatureBinding(
             .status = .arity_mismatch,
         };
     };
-    return .{
-        .signature_index = index,
-        .status = if (signature.params.len == parameter_count) .attached else .arity_mismatch,
-    };
+    if (signature.params.len != parameter_names.len) {
+        return .{ .signature_index = index, .status = .arity_mismatch };
+    }
+    for (signature.params, parameter_names) |parameter, lowered_name| {
+        if (parameter.name != lowered_name) {
+            return .{ .signature_index = index, .status = .parameter_mismatch };
+        }
+    }
+    return .{ .signature_index = index, .status = .attached };
 }
 
 pub fn precompileUserFns(self: *MirFunction) !void {
@@ -141,7 +146,7 @@ pub fn precompileUserFns(self: *MirFunction) !void {
             .fn_mir = fn_mir,
             .param_names = param_names,
             .param_regs = param_regs,
-            .signature = declaredSignatureBinding(store, name_sym, clause.num_patterns),
+            .signature = declaredSignatureBinding(store, name_sym, param_names),
         });
     }
 
@@ -412,7 +417,7 @@ fn compileReachableUserFn(
         .fn_mir = fn_mir,
         .param_names = param_names.?,
         .param_regs = param_regs.?,
-        .signature = declaredSignatureBinding(store, name_sym, arity),
+        .signature = declaredSignatureBinding(store, name_sym, param_names.?),
     });
 
     transferred = true;
@@ -2064,4 +2069,45 @@ fn isStaticString(store: *Store, id: Id) bool {
         if (std.mem.eql(u8, h, name)) return true;
     }
     return false;
+}
+
+
+test "declared MIR signature binding uses stable indices and checks parameter identity" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const parameter_name = try store.interner.intern("value");
+    const int_type = try store.sym("Int");
+    const parameter = expr_mod.FunctionParamSignature{
+        .name = parameter_name,
+        .quantity = .one,
+        .ty = int_type,
+    };
+    try store.setFunctionSignature("signature_probe", &.{parameter}, int_type);
+
+    const function_sym = store.interner.lookup("signature_probe") orelse return error.TestUnexpectedResult;
+    const attached = declaredSignatureBinding(&store, function_sym, &.{parameter_name});
+    try std.testing.expectEqual(mir_mod.SignatureBindingStatus.attached, attached.status);
+    const signature_index = attached.signature_index orelse return error.TestUnexpectedResult;
+
+    // Appending another signature may move the backing slice. The numeric ID
+    // remains stable and still resolves to the original declaration.
+    try store.setFunctionSignature("second_signature", &.{}, int_type);
+    try std.testing.expectEqual(signature_index, store.functionSignatureIndex(function_sym).?);
+    const resolved = store.functionSignatureAt(signature_index) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("signature_probe", store.interner.resolve(resolved.name));
+
+    const arity_mismatch = declaredSignatureBinding(&store, function_sym, &.{ parameter_name, parameter_name });
+    try std.testing.expectEqual(mir_mod.SignatureBindingStatus.arity_mismatch, arity_mismatch.status);
+    try std.testing.expectEqual(signature_index, arity_mismatch.signature_index.?);
+
+    const wrong_name = try store.interner.intern("not_value");
+    const parameter_mismatch = declaredSignatureBinding(&store, function_sym, &.{wrong_name});
+    try std.testing.expectEqual(mir_mod.SignatureBindingStatus.parameter_mismatch, parameter_mismatch.status);
+
+    const missing_sym = try store.interner.intern("no_signature");
+    const missing = declaredSignatureBinding(&store, missing_sym, &.{});
+    try std.testing.expectEqual(mir_mod.SignatureBindingStatus.absent, missing.status);
+    try std.testing.expect(missing.signature_index == null);
 }
