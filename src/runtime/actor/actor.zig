@@ -209,12 +209,14 @@ test "actor — sendOwned transfers payload ownership without copying" {
     try actor.start();
 
     const payload = try std.testing.allocator.dupe(u8, "owned-payload");
+    const original_ptr = payload.ptr;
     _ = try actor.sendOwned(3, payload);
 
     try std.testing.expectEqual(@as(usize, 1), actor.mailboxLen());
     const message = try actor.mailbox.receive();
     defer std.testing.allocator.free(message.payload);
     try std.testing.expectEqualStrings("owned-payload", message.payload);
+    try std.testing.expect(message.payload.ptr == original_ptr);
 }
 
 test "actor — sendOwned preserves caller ownership when admission fails" {
