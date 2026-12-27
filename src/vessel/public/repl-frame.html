@@ -276,6 +276,7 @@
       js_get_payload_len: (msgId) => messageMetadata[msgId]?.payload.length || 0,
       js_free_message: (msgId) => { delete messageMetadata[msgId]; },
       js_ollama_query: (promptPtr, promptLen, outPtr, outMax) => {
+          if (globalThis.heavenHostCapabilities?.localLlmQuery !== true) return 0;
         const prompt = readWasmString(promptPtr, promptLen);
         const xhr = new XMLHttpRequest();
         xhr.open('POST', 'http://localhost:11434/api/generate', false);
