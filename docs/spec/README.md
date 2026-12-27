@@ -83,6 +83,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_bidirectional_duality.md`](./_bidirectional_duality.md) — contrat transversal distinguant transformations bidirectionnelles et dualité sémantique, lois de round-trip, rôles protocolaires et limites.
 - [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit des écarts de livraison Hab et jalons de préparation production.
 
+- [`_hab_frp.md`](./_hab_frp.md) — spécification de la couche temporelle FRP de Hab : Event/Behavior, horloges, transactions, propagation sans glitches, QTT et intégration River.
+
 ## Interopérabilité et backends
 
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
