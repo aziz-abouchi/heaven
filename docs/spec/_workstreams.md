@@ -83,7 +83,7 @@ Voir `_integration_contracts.md`, `_runtime_execution_audit.md` et `_heaven_otp_
 | #205 — reactive cells / Hab | ouverte ; CI complète verte sur HEAD `db20666`, dont le contrôle réactif ciblé | sémantique Heaven-native, propagateurs de contraintes, ownership QTT et intégration compilateur/River |
 | #206 — Hab Web Target | ouverte ; contrat framework/backend séparé, schéma manifeste et smoke test | implémenter l'émetteur JS MIR générique puis brancher packaging web |
 | #207 — backend JavaScript MIR | ouverte ; audit JS-0 documenté ; prérequis MIR SSA typée M0-M2 explicité ; aucun émetteur implémenté | migrer les types logiques/représentations jusqu'à MIR avant JS-1 |
-| #208 — ABI hôte WASM | ouverte ; inventaire 22/22 et introspection d'artefact ajoutés ; premier run échoué sur `require` en mode ESM, correction ESM poussée ; CI relancée | stabiliser le manifeste sur l'artefact, registre strict et retrait des Proxy permissifs |
+| #208 — ABI hôte WASM | ouverte ; 23 imports catalogués sur deux sources ; test d'artefact ESM ; import `js_ollama_query` découvert puis catalogué ; XHR local protégé par opt-in hôte ; CI corrective en cours | confirmer l'introspection de l'artefact, étendre le refus fermé aux runtimes Proxy et documenter les permissions effectives |
 | #210 — backends JVM/BEAM | A/E | contrats de lowering local, interop Java/OTP, QTT, BCE, provenance et vérification ; documentation uniquement | audit et prototypes bloqués par Typed MIR M0-M2 |
 | #212 — Typed MIR M0 | A | audit des types logiques/quantités QTT et des transformations HIR→MIR ; critères M0 et validation en couches | cartographier les sources HIR/type checker et ajouter tests de non-perte avant M1 |
 
