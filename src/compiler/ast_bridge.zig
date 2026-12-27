@@ -46,12 +46,14 @@ pub const Bridge = struct {
         self.node_end_positions.deinit(self.allocator);
     }
 
-    fn recordPos(self: *Bridge, id: Id, node: ts.TSNode) void {
+    fn recordPos(self: *Bridge, id: Id, node: ts.TSNode) !void {
         if (id == expr.NULL) return;
         const start = ts.ts_node_start_point(node);
         const end = ts.ts_node_end_point(node);
-        self.node_positions.put(self.allocator, id, .{ .line = start.row, .col = start.column }) catch {};
-        self.node_end_positions.put(self.allocator, id, .{ .line = end.row, .col = end.column }) catch {};
+        // Une plage source est une donnée de correction, pas une métadonnée
+        // facultative : propager OOM évite de fabriquer un diagnostic à 0:0.
+        try self.node_positions.put(self.allocator, id, .{ .line = start.row, .col = start.column });
+        try self.node_end_positions.put(self.allocator, id, .{ .line = end.row, .col = end.column });
     }
 
     pub fn buildFile(self: *Bridge, root: ts.TSNode) !void {
@@ -186,8 +188,8 @@ pub const Bridge = struct {
 
         const fn_id = try self.store.lambda(param_names.items, body_id);
         const bind_id = try self.store.bind(name, fn_id);
-        self.recordPos(fn_id, node);
-        self.recordPos(bind_id, node);
+        try self.recordPos(fn_id, node);
+        try self.recordPos(bind_id, node);
         try self.scope.define(name, .{ .type_name = "fn", .expr_id = fn_id, .kind = .function });
         return bind_id;
     }
@@ -284,7 +286,7 @@ pub const Bridge = struct {
                 // l'ancienne boucle skippait 'identifier' AVANT de tester
                 // seen_eq, donc un body comme 't1' tombait en fallback.
                 body_id = try self.buildExpr(child);
-                self.recordPos(body_id, child);
+                try self.recordPos(body_id, child);
                 continue;
             }
             if (std.mem.eql(u8, ct, "pattern")) {
@@ -422,11 +424,11 @@ pub const Bridge = struct {
         } else if (std.mem.eql(u8, ntype, "identifier")) {
             const name = self.nodeText(node);
             const id = try self.store.sym(name);
-            self.recordPos(id, node);
+            try self.recordPos(id, node);
             return id;
         } else if (std.mem.eql(u8, ntype, "type_name")) {
             const id = try self.store.sym(self.nodeText(node));
-            self.recordPos(id, node);
+            try self.recordPos(id, node);
             return id;
         } else if (std.mem.eql(u8, ntype, "binary")) {
             return self.buildBinary(node);
@@ -443,7 +445,7 @@ pub const Bridge = struct {
             return self.buildLambda(node);
         } else if (std.mem.eql(u8, ntype, "atom")) {
             const id = try self.store.sym(self.nodeText(node));
-            self.recordPos(id, node);
+            try self.recordPos(id, node);
             return id;
         } else if (std.mem.eql(u8, ntype, "arr")) {
             return self.buildArray(node);
@@ -491,7 +493,7 @@ pub const Bridge = struct {
             }
         }
         const call_id = try self.store.apply(func_id, args.items);
-        self.recordPos(call_id, node);
+        try self.recordPos(call_id, node);
         return call_id;
     }
 
