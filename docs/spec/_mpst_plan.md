@@ -49,3 +49,23 @@ avant que le scheduler ne fournisse le runtime.
 - Vérifier qu'un serveur respecte le dual.
 - Base pour WebRTC (handshake SDP = protocole de session).
 - Base pour Diameter (protocole multi-étapes).
+
+## Polarité des choix — tranche de correction
+
+Le constructeur historique `STChoice` ne distingue pas le choix interne (`select`) du choix externe (`offer`). Conserver le même constructeur lors de `dual` ne permet donc pas d'exprimer la dualité MPST des choix.
+
+La bibliothèque introduit désormais `STSelect` et `STOffer`. `dual` échange ces constructeurs et dualise récursivement chaque branche. Le checker accepte les traces de l'une ou l'autre branche ; la polarité demeure une propriété du rôle local et ne peut pas être déduite d'une trace seule.
+
+`STChoice` reste disponible pour compatibilité mais est déprécié dans les nouveaux protocoles. Les nouveaux tests couvrent les deux branches, les deux directions de dualisation et l'involution sur un protocole avec choix.
+
+
+### Dualité des projections binaires
+
+Pour une interaction binaire isolée, la projection locale de l'émetteur et celle du destinataire doivent être duelles : `dual(project(P, A)) = project(P, B)`. Les tests `proj_2_endpoints_are_dual` et son inverse vérifient cette loi. Cette propriété ne s'étend pas naïvement à la totalité des projections multipartites lorsque chaque rôle observe des interactions avec plusieurs partenaires ; la cohérence globale exige une vérification par interaction et une projection MPST bien définie.
+
+
+### Couverture des utilitaires de parcours
+
+Les fonctions auxiliaires `labels` et `project_side` doivent traverser les deux branches de `STSelect` et `STOffer`, pas uniquement le constructeur historique `STChoice`. Elles agrègent les labels possibles des branches sans effacer la polarité du protocole lui-même. Cette agrégation est un inventaire de labels, pas une trace exécutable ni une preuve de compatibilité globale.
+
+La projection multipartite conserve encore `MTChoice` non polarisé : sans identité explicite du rôle qui décide et sans merge des projections des autres rôles, elle ne peut pas produire un `STSelect`/`STOffer` globalement correct. Le support de choix globaux polarisés est donc explicitement hors de cette tranche.
