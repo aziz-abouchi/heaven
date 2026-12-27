@@ -1,17 +1,17 @@
-"use strict";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-const manifest = JSON.parse(fs.readFileSync(path.join(root, "src/platform/wasm32_host_abi.json"), "utf8"));
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const manifest = JSON.parse(readFileSync(path.join(root, "src/platform/wasm32_host_abi.json"), "utf8"));
 assert.equal(manifest.abiVersion, 1);
 assert.ok(typeof manifest.artifactPath === "string" && manifest.artifactPath.length > 0);
 
 const artifactPath = path.join(root, manifest.artifactPath);
-assert.ok(fs.existsSync(artifactPath), "freestanding WASM artifact is missing: " + manifest.artifactPath);
-const bytes = fs.readFileSync(artifactPath);
+assert.ok(existsSync(artifactPath), "freestanding WASM artifact is missing: " + manifest.artifactPath);
+const bytes = readFileSync(artifactPath);
 const module = new WebAssembly.Module(bytes);
 const actual = WebAssembly.Module.imports(module);
 
