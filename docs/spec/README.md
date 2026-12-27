@@ -12,6 +12,13 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
+## Réactivité et Hab
+
+- [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime finement réactif Hab, cellules versionnées, transactions, propagateurs directionnels et cycle de vie.
+- [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — distinction entre état mutable, connaissance monotone et propagation incrémentale.
+- [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — trajectoire vers une Reactive Graph IR et extraction statique.
+- [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — epochs, ordonnancement, annulation, backpressure et distribution River.
+
 ## Spec cœur
 
 - `_audit.md` — inventaire descriptif du dispatch `eval` (Phase 1).
