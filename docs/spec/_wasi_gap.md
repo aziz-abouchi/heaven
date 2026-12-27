@@ -14,6 +14,12 @@
 - `src/vessel/wasi_main.zig` : supporte l'expression directe, `--fuel <n>` et `--eval-file <path>` avec liberation propre de `Heaven` via `Heaven.deinit()`.
 - `src/backend/mir_wat.zig` : tas lineaire + croissance `memory.grow` en place ; `call_user` hors `fn_defs` rejette explicitement (`error.UnsupportedCall`) et `.extern_call` emet `unreachable`.
 
+## Frontière BCE
+
+WASI Preview 1 et WASI Component Model sont des providers/cibles distincts. La BCE ne doit pas traiter la présence d'un runtime WASI comme une capability Heaven automatiquement accordée, ni faire de WASI le backend pivot des autres plateformes. Les imports WIT sont dérivés des capabilities explicitement accordées à l'hôte ; les autres cibles gardent leurs mécanismes natifs.
+
+La première tranche BCE sait uniquement sélectionner un descripteur déjà déclaré. Aucun provider WASI 0.3.3 n'est encore enregistré ou exécutable dans le dépôt.
+
 ## Ecarts restants
 
 - Ajouter un backend distinct WASM Component Model avec WIT et Canonical ABI, sans casser le module Preview 1.
