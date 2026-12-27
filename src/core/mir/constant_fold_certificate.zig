@@ -4,6 +4,9 @@
 //! that a compiler pass selected the right input instruction or preserved
 //! the surrounding program semantics; those require a separate binding proof.
 const std = @import("std");
+const mir_types = @import("types.zig");
+const Instr = mir_types.Instr;
+const Reg = mir_types.Reg;
 
 pub const Op = enum {
     add,
@@ -31,6 +34,8 @@ pub const VerifyError = error{
     DivisionByZero,
     InvalidShift,
     ResultMismatch,
+    UnsupportedInstruction,
+    RegisterMismatch,
 };
 
 /// Recompute the operation under the current MIR i64 profile.
@@ -100,4 +105,88 @@ test "constant-fold certificate rejects overflow and invalid arithmetic" {
     try std.testing.expectError(error.DivisionByZero, evaluate(.rem, 1, 0));
     try std.testing.expectError(error.InvalidShift, evaluate(.shift_left, 1, 64));
     try std.testing.expectError(error.InvalidShift, evaluate(.shift_right_arithmetic, 1, -1));
+}
+
+
+pub const MirRewriteCertificate = struct {
+    left_definition: Instr,
+    right_definition: Instr,
+    operation: Instr,
+    replacement: Instr,
+};
+
+const BinaryInstruction = struct {
+    op: Op,
+    dest: Reg,
+    lhs: Reg,
+    rhs: Reg,
+};
+
+fn constantDefinition(instruction: Instr) VerifyError!struct { dest: Reg, value: i64 } {
+    return switch (instruction) {
+        .const_int => |item| .{ .dest = item.dest, .value = item.value },
+        else => error.UnsupportedInstruction,
+    };
+}
+
+fn binaryInstruction(instruction: Instr) VerifyError!BinaryInstruction {
+    return switch (instruction) {
+        .add => |item| .{ .op = .add, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .sub => |item| .{ .op = .sub, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .mul => |item| .{ .op = .mul, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .div => |item| .{ .op = .div_trunc, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .rem => |item| .{ .op = .rem, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .band => |item| .{ .op = .bit_and, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .bor => |item| .{ .op = .bit_or, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .shl => |item| .{ .op = .shift_left, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .shr => |item| .{ .op = .shift_right_arithmetic, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .cmp_lt => |item| .{ .op = .compare_lt, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        .cmp_eq => |item| .{ .op = .compare_eq, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
+        else => error.UnsupportedInstruction,
+    };
+}
+
+/// Verify a local MIR rewrite from two constant definitions and one binary
+/// instruction to a constant definition. This binds the arithmetic witness
+/// to the exact register identities and opcode in the supplied instructions.
+pub fn verifyMirRewrite(rewrite: MirRewriteCertificate) VerifyError!void {
+    const left = try constantDefinition(rewrite.left_definition);
+    const right = try constantDefinition(rewrite.right_definition);
+    const operation = try binaryInstruction(rewrite.operation);
+    const replacement = try constantDefinition(rewrite.replacement);
+    if (operation.lhs != left.dest or operation.rhs != right.dest or
+        operation.dest != replacement.dest)
+    {
+        return error.RegisterMismatch;
+    }
+    try verify(.{
+        .op = operation.op,
+        .lhs = left.value,
+        .rhs = right.value,
+        .result = replacement.value,
+    });
+}
+
+test "MIR rewrite certificate binds constants, opcode and destination register" {
+    try verifyMirRewrite(.{
+        .left_definition = .{ .const_int = .{ .dest = 2, .value = 20 } },
+        .right_definition = .{ .const_int = .{ .dest = 3, .value = 22 } },
+        .operation = .{ .add = .{ .dest = 4, .lhs = 2, .rhs = 3 } },
+        .replacement = .{ .const_int = .{ .dest = 4, .value = 42 } },
+    });
+}
+
+test "MIR rewrite certificate rejects mismatched registers and wrong result" {
+    try std.testing.expectError(error.RegisterMismatch, verifyMirRewrite(.{
+        .left_definition = .{ .const_int = .{ .dest = 2, .value = 20 } },
+        .right_definition = .{ .const_int = .{ .dest = 3, .value = 22 } },
+        .operation = .{ .add = .{ .dest = 4, .lhs = 2, .rhs = 9 } },
+        .replacement = .{ .const_int = .{ .dest = 4, .value = 42 } },
+    }));
+    try std.testing.expectError(error.ResultMismatch, verifyMirRewrite(.{
+        .left_definition = .{ .const_int = .{ .dest = 2, .value = 20 } },
+        .right_definition = .{ .const_int = .{ .dest = 3, .value = 22 } },
+        .operation = .{ .add = .{ .dest = 4, .lhs = 2, .rhs = 3 } },
+        .replacement = .{ .const_int = .{ .dest = 4, .value = 41 } },
+    }));
 }
