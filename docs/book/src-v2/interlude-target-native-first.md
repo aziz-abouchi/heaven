@@ -25,6 +25,12 @@ JVM et BEAM ont des capacités précieuses, mais elles ne sont pas automatiqueme
 
 Le MIR actuel est principalement i64 et sa validation structurelle ne prouve ni typage universel ni dominance SSA. MIR-JVM et MIR-BEAM sont des couches futures, pas des implémentations présentes.
 
+## Bidirectionnalité et dualité
+
+Deux chemins aller-retour ne sont pas nécessairement inverses. Et deux rôles duaux ne sont pas deux copies symétriques : dans un protocole, le dual d'un endpoint échange notamment émission et réception selon les règles de session types. La composition des deux rôles doit respecter les traces, la progression, les erreurs et l'ownership.
+
+Cette distinction vaut aussi pour les streams, les interfaces, la réactivité et les frontières Heaven/River/Hab. Les contrats et lois applicables sont décrits dans `docs/spec/_bidirectional_duality.md`.
+
 ## Contrat bidirectionnel
 
 Chaque format ou backend supporté doit définir un chemin Heaven → cible et un chemin cible → Heaven. La réversibilité est classée **Exact**, **Normalized**, **Partial** ou **Lossy**. Les métadonnées, la provenance, les constructions étrangères et les pertes doivent rester explicites. Cela ne promet pas la reconstruction exacte d'un binaire arbitraire.
