@@ -29,7 +29,7 @@ The separate src/core/react.zig ReactionEngine is a rule/fact reaction mechanism
 
 A transaction stages a write set and publishes it atomically. No observer sees a partially published set. Propagation then invalidates dependent computations, schedules propagators deterministically, reaches a coherent snapshot, and only then runs externally visible effects.
 
-Nested transactions join their outer transaction. Savepoints require a separate explicit construct. A failed outer transaction publishes none of its staged writes. Errors during propagation are distinct from callback errors because committed state may already be visible.
+Nested transactions join their outer transaction. A caught inner error does not roll back its staged writes or create an implicit savepoint; only failure of the outer transaction discards the complete write set. Savepoints require a separate explicit construct. A failed outer transaction publishes none of its staged writes. Errors during propagation are distinct from callback errors because committed state may already be visible.
 
 The target scheduler phase order is: validate writes and equality relations; publish the complete write set; invalidate graph nodes; run pure propagators to quiescence within budgets; recompute derived values in topological/epoch order; publish host effects against the coherent snapshot.
 
