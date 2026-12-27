@@ -195,3 +195,16 @@ Les certificats ne doivent jamais être confondus avec une signature de provenan
 5. **Échec :** une passe sans règle vérifiable est marquée unverified ou rejetée en mode strict. Pas de fallback silencieux.
 
 **Décision proposée :** commencer PCC-0 et PCC-1 en parallèle de la stabilisation du pipeline self-host. Ne pas retarder B1/B2 pour construire un vérificateur général ; certifier d'abord les transformations MIR les plus simples et les plus stables.
+
+
+## BCE : obligations propres aux providers
+
+Le planner BCE ne certifie pas les providers qu'il sélectionne. Il vérifie uniquement des contraintes déclaratives (cible, capacité, fidélité maximale et primitives requises). Chaque provider devra ensuite être soumis à des obligations distinctes :
+
+1. conformité au contrat de capacité Heaven ;
+2. validation des conversions de types, effets, erreurs, ownership QTT et annulation ;
+3. tests différentiels contre une implémentation de référence ;
+4. vérification des scopes de capabilities et des frontières de confiance ;
+5. conservation de la provenance du provider, de sa version et de ses artefacts.
+
+Un provider sélectionné par le planner reste donc `declared`, pas `verified`. Les statuts de preuve de ce document s'appliquent aux adaptateurs BCE sans raccourci : un test différentiel n'est pas une preuve formelle et une déclaration du fournisseur n'est pas une validation indépendante.
