@@ -57,3 +57,8 @@ Le constructeur historique `STChoice` ne distingue pas le choix interne (`select
 La bibliothèque introduit désormais `STSelect` et `STOffer`. `dual` échange ces constructeurs et dualise récursivement chaque branche. Le checker accepte les traces de l'une ou l'autre branche ; la polarité demeure une propriété du rôle local et ne peut pas être déduite d'une trace seule.
 
 `STChoice` reste disponible pour compatibilité mais est déprécié dans les nouveaux protocoles. Les nouveaux tests couvrent les deux branches, les deux directions de dualisation et l'involution sur un protocole avec choix.
+
+
+### Dualité des projections binaires
+
+Pour une interaction binaire isolée, la projection locale de l'émetteur et celle du destinataire doivent être duelles : `dual(project(P, A)) = project(P, B)`. Les tests `proj_2_endpoints_are_dual` et son inverse vérifient cette loi. Cette propriété ne s'étend pas naïvement à la totalité des projections multipartites lorsque chaque rôle observe des interactions avec plusieurs partenaires ; la cohérence globale exige une vérification par interaction et une projection MPST bien définie.
