@@ -1,7 +1,7 @@
 # ABI hôte WASM navigateur — inventaire et trajectoire de durcissement
 
 **Date :** 2026-12-27  
-**Statut :** inventaire statique du code source et contrat de migration. Ce document n'est pas une certification de sécurité et ne prétend pas décrire les imports d'un artefact WASM construit précis.
+**Statut :** inventaire multi-source, test de dérive, introspection automatisée de l'artefact freestanding et contrat de durcissement. Le dernier run a révélé des imports absents du premier inventaire ; le manifeste a été étendu à 25 déclarations sur trois unités Zig. La CI corrective du HEAD courant doit encore confirmer l'introspection complète. Ce document n'est pas une certification de sécurité.
 
 ## 1. Pourquoi isoler ce chantier
 
@@ -113,3 +113,16 @@ L'introspection du module compilé est maintenant couverte par un premier contr�
 ## Conclusion
 
 L'ABI hôte WASM est une frontière de confiance et de propriété, pas une simple collection de callbacks JS. Le premier livrable rend ses déclarations visibles et détecte leur dérive. La migration vers des imports explicites et autorisés reste à réaliser ; les fallbacks Proxy actuels ne doivent pas être considérés comme une solution de production.
+
+
+## 7. Preuve d'artefact et état courant
+
+Le workflow CI construit `zig-out/bin/heaven-freestanding.wasm`, puis utilise `WebAssembly.Module.imports()` pour refuser tout import fonctionnel ou non fonctionnel absent du manifeste.
+
+Observations des runs correctifs :
+- le premier inventaire à 22 déclarations a manqué `env::js_ollama_query`, déclaré dans `src/runtime/agent/llm.zig` ;
+- après extension, l'artefact a révélé `env::send_proof_response`, déclaré dans `src/core/network/handlers.zig` ;
+- le manifeste couvre maintenant 25 déclarations externes provenant de trois unités Zig, dont `send_work_steal_response` même si le linker ne retient pas nécessairement cette fonction dans chaque artefact ;
+- le nouveau run doit confirmer que l'ensemble des imports réellement liés est inclus. Tant qu'il n'est pas vert sur le HEAD exact, l'ABI-1 reste en validation.
+
+Le test d'artefact contrôle la présence et le kind des imports. Il ne valide pas à lui seul les signatures binaires complètes, les bornes mémoire, le comportement des handlers ni les autorisations navigateur. Ces dimensions restent des tests distincts.
