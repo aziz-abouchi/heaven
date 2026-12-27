@@ -5,11 +5,11 @@
 > doivent être réconciliés avec `docs/STATUS.md`, les spécifications et la CI
 > avant toute annonce de version.
 
-## Thèse produit
-
 ## Politique de versionnement
 
-La convention publique est SemVer 2.0.0 : les jalons ci-dessous sont les releases candidates `0.1.0` à `1.0.0`, taguées uniquement lorsque leurs critères sont démontrés. Chaque artefact (Heaven, River, Hab, stdlib, ABI, formats et protocoles) conserve sa version indépendante. La politique normative et les gates GREEN & FAST sont définies dans [`docs/spec/_versioning_policy.md`](spec/_versioning_policy.md).
+La convention publique est SemVer 2.0.0 : les jalons ci-dessous sont les releases candidates `0.1.0` à `1.0.0`, taguées uniquement lorsque leurs critères sont démontrés. Chaque artefact (Heaven, River, Hab, stdlib, ABI, formats et protocoles) conserve sa version indépendante. La politique normative et les gates **Green & Fast** sont définies dans [`docs/spec/_versioning_policy.md`](spec/_versioning_policy.md).
+
+## Thèse produit
 
 **Heaven est un langage de programmation explicite et vérifiable. River est
 l'environnement d'exécution qui fait vivre ses programmes, depuis un processus
@@ -43,7 +43,7 @@ Les versions `0.1.0` à `1.0.0` ci-dessous sont des **cibles SemVer de release**
 pas des versions déjà publiées ni des tags Git. Le dépôt possède des mentions
 historiques de `0.1.0` ; elles doivent être réconciliées avec l'inventaire des
 tags et artefacts avant toute nouvelle publication. Une release est reportée
-tant que ses critères GREEN & FAST ne sont pas démontrés.
+tant que ses critères Green & Fast ne sont pas démontrés.
 
 ### 0.1.0 — Heaven Foundation
 
@@ -187,7 +187,7 @@ GREEN & FAST sont deux objectifs d'efficacité mesurés indépendamment ; ils ne
 - **Comparaison** : mêmes résultats et garanties, même workload, entrées, machine, outils, options et cible ; répétitions et variance publiées. C, Rust et Zig sont des références explicites. Natif, WASM, navigateur, serveur et embarqué ont des profils séparés.
 - **Arbitrage** : publier mesures brutes, valeurs normalisées par opération, budgets par cible et front de Pareto. Ne pas fusionner GREEN et FAST dans un score qui masque un compromis. Tout gain de vitesse qui augmente les ressources, ou toute économie qui ralentit l'exécution, doit être explicite.
 - **Ambition** : dépasser C, Rust et Zig en mémoire, CPU, énergie et durée d'exécution sur des workloads représentatifs. C'est une cible stratégique à démontrer benchmark par benchmark, pas une revendication actuelle.
-- **Régressions** : calibrer les seuils sur le bruit et la variance propres à chaque benchmark. Une régression significative au-delà du budget est corrigée ou fait l'objet d'une exception documentée. Aucun seuil universel arbitraire.
+- **Régressions** : calibrer les seuils sur le bruit et la variance propres à chaque benchmark. Une régression significative dépassement du budget est corrigée ou fait l'objet d'une exception documentée. Aucun seuil universel arbitraire.
 - Les optimisations ne peuvent sacrifier la correction, la sûreté, le déterminisme ou les diagnostics.
 
 ## Indicateurs de maturité
