@@ -8,6 +8,10 @@ const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "src/platform/wasm32_freestanding.zig"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "src/platform/wasm32_host_abi.json"), "utf8"));
 
+const repl = fs.readFileSync(path.join(root, "src/vessel/public/repl.html"), "utf8");
+const replFrame = fs.readFileSync(path.join(root, "src/vessel/public/repl-frame.html"), "utf8");
+const wasmEntry = fs.readFileSync(path.join(root, "src/vessel/wasm_entry.zig"), "utf8");
+
 assert.equal(manifest.abiVersion, 1, "host ABI version must be explicit");
 assert.equal(manifest.pointerWidthBits, 32, "this inventory describes wasm32");
 assert.equal(manifest.source, "src/platform/wasm32_freestanding.zig");
@@ -29,9 +33,15 @@ for (const entry of entries) {
   assert.ok(typeof entry.capability === "string" && entry.capability.length > 0, entry.name + ": capability missing");
   assert.ok(typeof entry.adapter === "string" && entry.adapter.length > 0, entry.name + ": adapter status missing");
   assert.ok(typeof entry.effect === "string" && entry.effect.length > 0, entry.name + ": effect classification missing");
+  if (entry.adapter === "explicit-in-repl" || entry.adapter === "no-op-in-repl") {
+    const property = new RegExp("\\b" + entry.name + "\\s*:");
+    assert.match(repl, property, entry.name + ": missing explicit REPL adapter");
+    assert.match(replFrame, property, entry.name + ": missing explicit REPL-frame adapter");
+  }
 }
 
 const internal = entries.filter(entry => entry.module === "link-time");
 assert.deepEqual(internal.map(entry => entry.name), ["wasm_entry_process_input"], "internal link symbols must not be mistaken for JS imports");
+assert.match(wasmEntry, /export\\s+fn\\s+wasm_entry_process_input\\s*\\(/, "link-time symbol must resolve to the WASM entry implementation");
 
 console.log("[wasm-host-abi] " + entries.length + " declarations inventoried; no drift");
