@@ -419,3 +419,30 @@ Un résultat de Prolog, miniKanren, d'un solveur SMT ou d'un LLM n'est pas autom
 L'infrastructure native `src/knowledge/orchestrator.zig` possède des adaptateurs RDFS, Prolog et miniKanren. RDFS est borné par la taille du snapshot, les inspections d'arêtes et le budget de résultats ; Prolog par les inspections de clauses, la profondeur, l'arité et le nombre de solutions ; miniKanren par les inspections de faits et le nombre de réponses. Les erreurs d'allocation et les dépassements de budgets ne sont pas transformés en absence de résultat. L'adaptateur miniKanren reçoit encore un motif Core préconstruit. L'exécution est séquentielle.
 
 Les connecteurs SMT-LIB/Z3/cvc5, l'index Mathlib/Lean, les fournisseurs LLM, la recherche vectorielle, les délais d'exécution et l'annulation restent à construire. Cette infrastructure Zig est un composant interne de développement : elle ne signifie pas que le langage Heaven expose déjà une API publique d'orchestration.
+
+## 10. Solveurs SMT externes : des oracles, pas des noyaux
+
+Heaven doit pouvoir déléguer certaines contraintes à Z3 ou cvc5 via
+SMT-LIB. Cette interopérabilité ne signifie pas que le solveur devient
+une partie du noyau de preuve.
+
+La première étape prévue est un émetteur déterministe depuis une
+représentation de contraintes **déjà typée**. Il refusera les opérations
+hors du fragment pris en charge plutôt que de leur inventer une
+approximation SMT. Les scripts seront bornés et garderont les liens vers
+les obligations et leur provenance.
+
+Les réponses ont trois sens différents :
+
+- `sat` : un modèle candidat, à réévaluer dans Heaven ;
+- `unsat` : une affirmation du solveur sur le problème encodé, pas une
+  preuve locale ;
+- `unknown` : aucune conclusion.
+
+Même si Z3 ou cvc5 répond `unsat`, seule une obligation reformulée et
+acceptée par ProofCore pourra devenir une preuve Heaven. Le solveur ne
+peut jamais s'attribuer le statut `kernel_checked`.
+
+Le contrat détaillé est dans
+[`docs/spec/_smtlib_interoperability.md`](../../spec/_smtlib_interoperability.md).
+L'émetteur et les adaptateurs de processus restent à implémenter.
