@@ -4,6 +4,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
+- [`_hcf_store.md`](./_hcf_store.md) — contrat d'admission atomique et bornée du futur ContentStore HCF.
+- [`_hcf_cid.md`](./_hcf_cid.md) — contrat HCF-CID v1 : CIDv1/base32, codecs et multihash supportés, vérification de blocs et limites de la première tranche de code.
+
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 

@@ -18,6 +18,18 @@
 - Tests ajoutés pour les labels et les projections directionnelles.
 - `MTChoice` multipartite reste explicitement non polarisé : pas de fausse revendication de projection globale correcte.
 
+## 2026-12-27 — HCF : première tranche CIDv1
+
+- Ajout du parsing strict CIDv1 (base32 minuscule, sans padding), des codecs raw/DAG-CBOR et des multihash SHA2-256/BLAKE3-256.
+- Vérification du contenu par digest, décodage canonique des varints et refus explicite des formats/algorithmes non supportés.
+- Encodage sans allocation implicite avec buffers fournis par l'appelant ; limites documentées de 36 octets binaires et 59 caractères base32.
+- Ajout de `Cid.verifyBounded` : contrôle de taille avant hachage, sans allocation, avec erreurs distinctes pour quota, version et digest.
+- Tests de vecteurs connus, aller-retour, corruption, troncature, débordement, canonicalité et capacité des buffers.
+- Cette tranche ne fournit pas encore DAG-CBOR, CAR, ContentStore, transport réseau ni confiance éditeur.
+- Ajout du contrat de conception `_hcf_store.md` : quotas obligatoires, vérification avant admission, staging non visible, publication atomique et rollback ; aucune implémentation persistante n'est revendiquée.
+
+
+
 ## 2026-12-27 — QuickCheck v2 : rapports et shrinking borné
 
 - Conservation de l'API `check` v1 et ajout de `check_seed` pour contrôler la reproductibilité.
