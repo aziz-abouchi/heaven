@@ -13,11 +13,21 @@ const componentSource = fs.readFileSync(componentSourcePath, "utf8");
 const componentServed = fs.readFileSync(componentServedPath, "utf8");
 const debugSource = fs.readFileSync("hab/runtime/debug.html", "utf8");
 const debugServed = fs.readFileSync("src/vessel/public/hab/runtime/debug.html", "utf8");
+const reactiveSource = fs.readFileSync("hab/runtime/reactive.js", "utf8");
+const reactiveServed = fs.readFileSync("src/vessel/public/hab/runtime/reactive.js", "utf8");
+const indexSource = fs.readFileSync("hab/runtime/index.html", "utf8");
+const indexServed = fs.readFileSync("src/vessel/public/hab/runtime/index.html", "utf8");
 
 // Browser-served runtime assets must not drift from maintained sources.
 assert.equal(served, source, "Hab runtime copies must remain byte-for-byte identical");
 assert.equal(componentServed, componentSource, "Hab Web Components copies must remain byte-for-byte identical");
 assert.equal(debugServed, debugSource, "Hab debug entrypoint copies must remain byte-for-byte identical");
+assert.equal(reactiveServed, reactiveSource, "Hab reactive runtime copies must remain byte-for-byte identical");
+assert.equal(indexServed, indexSource, "Hab browser entrypoint copies must remain byte-for-byte identical");
+assert.equal((indexSource.match(/<script src="\\/hab\\/runtime\\/reactive\\.js"><\\/script>/g) || []).length, 1,
+  "Hab reactive runtime must be loaded exactly once");
+assert.equal((indexSource.match(/<script src="\\/hab\\/runtime\\/web_components\\.js"><\\/script>/g) || []).length, 1,
+  "Hab Web Components runtime must be loaded exactly once");
 
 // A double-escaped \\b matches a literal backslash and 'b', not a word boundary.
 const expectedCheck = String.raw`if (/^error\b/i.test(r.trim()))`;
