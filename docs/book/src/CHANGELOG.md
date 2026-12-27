@@ -1,3 +1,9 @@
+## 2026-12-27 — Audit de l'intégration runtime WebRTC
+
+- Précision documentaire : le backend C++ libdatachannel et l'ABI moderne sont présents et liables, mais le runtime appelle encore le shim historique dont l'envoi est inerte.
+- `NativeWebRTC` n'est pas encore raccordé au bridge, à la signalisation TCP ni à la file applicative ; aucun P2P entre deux processus Heaven n'est revendiqué.
+- La suite requise est le raccordement du cycle SDP/ICE/DataChannel, puis un test bidirectionnel multi-processus incluant fermeture et reconnexion.
+
 ## 2026-12-27 — Diagnostics structurés et actionnables (première tranche)
 
 - Ajout des codes stables, des plages source, des aides optionnelles et du signalement explicite d'une collecte incomplète.
