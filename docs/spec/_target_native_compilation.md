@@ -1,6 +1,6 @@
 # Target-Native First Compilation
 
-**Date:** 2026-12-26  
+**Date:** 2026-12-26
 **Status:** architecture decision and implementation plan; JVM and BEAM backends are not implemented by this document.
 
 ## 1. Decision
