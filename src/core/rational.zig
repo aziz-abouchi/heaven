@@ -39,7 +39,7 @@ pub const Rational = struct {
     pub fn compare(a: Rational, b: Rational) std.math.Order {
         const left = @as(i128, a.numerator) * @as(i128, b.denominator);
         const right = @as(i128, b.numerator) * @as(i128, a.denominator);
-        return std.math.order(left, right);
+        return if (left < right) .lt else if (left > right) .gt else .eq;
     }
 
     pub fn add(a: Rational, b: Rational) RationalError!Rational {
@@ -48,7 +48,8 @@ pub const Rational = struct {
         const b_factor = a.denominator / common;
         const left = @as(i128, a.numerator) * @as(i128, a_factor);
         const right = @as(i128, b.numerator) * @as(i128, b_factor);
-        const numerator = try checkedI64(left + right);
+        const sum = std.math.add(i128, left, right) catch return error.Overflow;
+        const numerator = try checkedI64(sum);
         const denominator = try checkedU64(@as(u128, a.denominator) * @as(u128, a_factor));
         return init(numerator, denominator);
     }
@@ -59,7 +60,8 @@ pub const Rational = struct {
         const b_factor = a.denominator / common;
         const left = @as(i128, a.numerator) * @as(i128, a_factor);
         const right = @as(i128, b.numerator) * @as(i128, b_factor);
-        const numerator = try checkedI64(left - right);
+        const difference = std.math.sub(i128, left, right) catch return error.Overflow;
+        const numerator = try checkedI64(difference);
         const denominator = try checkedU64(@as(u128, a.denominator) * @as(u128, a_factor));
         return init(numerator, denominator);
     }
