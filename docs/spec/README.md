@@ -4,6 +4,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
+- [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes et gates de compatibilité.
+
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
@@ -95,6 +97,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — contrats bidirectionnels et dualité sémantique.
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — trajectoire JVM/BEAM.
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — backend JavaScript depuis MIR.
+
 - [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) — matching strict des profils JavaScript/WASM distincts des familles de backend.
 - [`_bce_batch_planning_v1.md`](./_bce_batch_planning_v1.md) — résolution atomique et déterministe d'un ensemble d'exigences de capacités.
 
@@ -164,6 +170,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`pattern-dispatch.md`](./pattern-dispatch.md) — décision d'architecture pour un dispatch partagé préservant first-match ; cible non implémentée.
 
 ## Applications natives et Hab
+
+- [`_hab_frp.md`](./_hab_frp.md) — sémantique FRP temporelle et trajectoire Event/Behavior.
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit de maturité et critères production.
 
 - [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
 - [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
