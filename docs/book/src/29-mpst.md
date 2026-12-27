@@ -49,7 +49,7 @@ Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
 
 ## Choix interne et externe
 
-La dualité des choix doit être polarisée : `select` (le rôle choisit une branche) est dual de `offer` (le rôle reçoit le choix). Pour préserver l'algèbre historique `ST`, Heaven isole les enveloppes `STSelect` et `STOffer` dans `stdlib/mpst_polarized.hvn` ; `dual` échange ces constructeurs et dualise leurs sous-protocoles `ST`. Cette première tranche n'imbrique pas encore des choix polarisés dans les branches.
+La dualité des choix doit être polarisée : `select` (le rôle choisit une branche) est dual de `offer` (le rôle reçoit le choix). Pour préserver l'algèbre historique `ST`, Heaven isole les enveloppes `STSelect` et `STOffer` dans `stdlib/mpst.hvn` ; `dual` échange ces constructeurs et dualise leurs sous-protocoles `ST`. Cette première tranche n'imbrique pas encore des choix polarisés dans les branches.
 
 Le checker valide qu'une trace correspond à l'une des branches ; il ne prouve pas à lui seul la cohérence globale multipartite ni la progression. Ces garanties nécessitent la projection et le contrôle de compatibilité des rôles.
 
@@ -57,4 +57,4 @@ Le checker valide qu'une trace correspond à l'une des branches ; il ne prouve p
 La projection d'une interaction binaire fournit un test de dualité concret : pour `A -> B : Ping; B -> A : Pong`, les endpoints locaux projetés doivent être duels dans les deux sens. Les tests multipartites vérifient cette propriété sans prétendre que des projections globales de rôles différents sont toujours des duaux binaires.
 
 
-Les utilitaires d'inspection de `stdlib/mpst_polarized.hvn` couvrent eux aussi les deux branches de `STSelect` et `STOffer`. L'agrégation des labels possibles ne signifie pas que les deux branches sont exécutées successivement. Le choix multipartite global reste non polarisé tant que le rôle décideur et le merge des projections ne sont pas représentés explicitement.
+Les utilitaires d'inspection de `stdlib/mpst.hvn` couvrent eux aussi les deux branches de `STSelect` et `STOffer`. L'agrégation des labels possibles ne signifie pas que les deux branches sont exécutées successivement. Le choix multipartite global reste non polarisé tant que le rôle décideur et le merge des projections ne sont pas représentés explicitement.
