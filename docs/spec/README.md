@@ -4,6 +4,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
+
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
@@ -44,6 +45,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
 - [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
+
+## Outils de validation
+
+- [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
 ## Bugs actifs (documentés, non corrigés)
 - `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)

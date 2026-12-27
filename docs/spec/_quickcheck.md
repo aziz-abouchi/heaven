@@ -1,7 +1,7 @@
 # Quickchecker — design
 
 **Date** : 2026-10-27
-**Statut** : v1 livrée (PRNG pur + `check` minimal), v2 backlog.
+**Statut** : v1 livrée ; v2 implémentée dans la PR #272, validation CI sur le HEAD courant en attente.
 
 ## V1 — Property-based testing minimaliste
 
@@ -28,13 +28,13 @@ Aucune ligne Zig. Déterministe (seed initial = 1). Reproductible.
 - Pas d'intégration avec les lois (`tests/test_laws.hvn`).
 - PRNG Lehmer : suffisant pour du test, pas pour la crypto.
 
-## V2 (backlog)
+## V2 — livrée dans la PR #272
 
-- `check_debug` : retourne (Bool, valeur_fautive).
-- Shrinking automatique (logique pure Heaven).
-- Générateurs de structures : `gen_list`, `gen_option`, `gen_pair`.
-- Seed configurable.
-- Intégration `tests/test_laws.hvn`.
+- `check_seed` permet de fixer explicitement la seed ; les seeds valides sont dans `[1, 2^31-2]`.
+- `check_report` retourne `(success, Option((index, (seed, contre_exemple))))`.
+- Le shrinking est piloté par un shrinker pur fourni par l'utilisateur et un budget global de candidats.
+- La réduction est locale à l'ordre des candidats et au budget : elle ne garantit pas un minimum global.
+- Le PRNG Lehmer reste réservé aux tests et ne doit pas servir à la cryptographie.
 
 ## Lien avec Smocker
 

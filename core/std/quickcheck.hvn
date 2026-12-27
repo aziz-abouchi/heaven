@@ -1,23 +1,18 @@
--- core/std/quickcheck.hvn (Quickchecker v1)
+-- core/std/quickcheck.hvn — Quickchecker v2
 --
--- Property-based testing minimaliste : PRNG pur déterministe, 3
--- générateurs, un combinateur `check`. 0 ligne Zig.
+-- Property-based testing pur Heaven : PRNG déterministe, générateurs,
+-- seed configurable, rapport du premier contre-exemple et shrinking
+-- générique borné par un shrinker fourni par l'utilisateur.
 --
--- Déterministe : seed fixe (1), même séquence à chaque exécution.
--- Reproductible. Pas de shrinking (v2), pas de report de la valeur
--- fautive (v2). Voir docs/spec/_quickcheck.md.
-
--- PRNG : Lehmer MINSTD (Park & Miller, 1988).
--- a = 16807, m = 2^31 - 1 = 2147483647. Seed initial = 1.
--- Qualité suffisante pour du test (pas pour la crypto).
--- Invariant : seed dans [1, m-1] ; next(0) = 0 (cycle trivial).
+-- Lehmer MINSTD : a=16807, m=2^31-1. Réservé aux tests, jamais à la crypto.
+-- Les seeds valides sont dans [1, m-1].
 
 next seed  = mod (16807 * seed) 2147483647
 
 -- gen_int seed : entier dans [0, m-1].
 gen_int seed  = next seed
 
--- gen_bool seed : Bool (alternance pair/impair).
+-- gen_bool seed : Bool déterministe.
 gen_bool seed = (= (mod (next seed) 2) 0)
 
 -- gen_range lo hi seed : entier dans [lo, hi] inclus.
@@ -25,12 +20,48 @@ gen_bool seed = (= (mod (next seed) 2) 0)
 gen_range lo hi seed =
   (if (lo > hi) then lo else (lo + (mod (next seed) ((hi - lo) + 1))))
 
--- check_iter : une itération du combinateur.
--- Évalue (prop (gen s)), récurse si vrai.
-check_iter prop gen i n s =
-  (if (i >= n) then true else (if (prop (gen s)) then (check_iter prop gen (i + 1) n (next s)) else false))
+-- API v1 conservée : même seed initial et même comportement.
+check_iter prop gen i n seed =
+  (if (i >= n) then true else
+    (if (prop (gen seed)) then (check_iter prop gen (i + 1) n (next seed)) else false))
 
--- check prop gen n : exécute prop sur n valeurs générées.
--- Retourne true si toutes passent, false sinon.
--- Génère à partir de seed=1, déterministe.
-check prop gen n  = check_iter prop gen 0 n 1
+check prop gen n = check_iter prop gen 0 n 1
+
+-- check_seed : variante reproductible avec seed explicite.
+check_seed_iter prop gen i n seed =
+  (if (i >= n) then true else
+    (if (prop (gen seed)) then (check_seed_iter prop gen (i + 1) n (next seed)) else false))
+
+check_seed prop gen n seed = check_seed_iter prop gen 0 n seed
+
+-- Shrinking générique. Le shrinker fourni retourne une liste finie de
+-- candidats, ordonnée du plus intéressant au moins intéressant.
+-- Chaque candidat examiné consomme un budget : cycles et listes trop
+-- longues ne peuvent donc pas bloquer le rapport.
+shrink_candidates _ _ nil _ fallback = fallback
+shrink_candidates prop shrink (cons candidate rest) budget fallback =
+  (if (budget <= 0) then fallback else
+    (if (prop candidate) then
+      (shrink_candidates prop shrink rest (budget - 1) fallback)
+    else
+      (shrink_failure prop shrink candidate (budget - 1))))
+
+shrink_failure prop shrink value budget =
+  (if (budget <= 0) then value else
+    (shrink_candidates prop shrink (shrink value) budget value))
+
+-- check_report prop gen shrink n seed budget :
+-- pair(success, Option(pair(index, pair(seed, counterexample)))).
+-- Le rapport capture le premier échec et le plus petit contre-exemple
+-- trouvé selon le shrinker et le budget. Ce n'est pas une preuve.
+check_report_iter prop gen shrink i n seed budget =
+  (if (i >= n) then (pair true none) else
+    (let value = (gen seed) in
+      (if (prop value) then
+        (check_report_iter prop gen shrink (i + 1) n (next seed) budget)
+      else
+        (let minimal = (shrink_failure prop shrink value budget) in
+          (pair false (some (pair i (pair seed minimal))))))))
+
+check_report prop gen shrink n seed budget =
+  check_report_iter prop gen shrink 0 n seed budget
