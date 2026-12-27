@@ -49,13 +49,17 @@ volontairement petit :
 - booléens : constantes, égalité, `not`, `and`, `or`, implication ;
 - entiers : constantes, addition, soustraction, multiplication par constante,
   égalité et comparaisons ;
-- variables libres déclarées explicitement avec leur sort ;
-- quantification seulement lorsque les variables liées et leur portée sont
-  représentées explicitement dans l'IR de contraintes.
+- variables libres déclarées explicitement avec leur sort.
 
-Les divisions, réels, flottants IEEE, chaînes, tableaux, fonctions
-d'ordre supérieur, types dépendants, effets, capacités, ressources QTT et
-protocoles ne sont **pas** encodés implicitement dans cette première tranche.
+La première tranche est quantifier-free et utilise la logique SMT-LIB
+`QF_LIA` (arithmétique linéaire entière quantifier-free). Les quantificateurs,
+même si leur portée est représentée explicitement dans une future IR, sont
+reportés à une extension dédiée.
+
+Les multiplications entre deux variables, divisions, réels, flottants IEEE,
+chaînes, tableaux, fonctions d'ordre supérieur, types dépendants, effets,
+capacités, ressources QTT et protocoles ne sont **pas** encodés implicitement
+dans cette première tranche.
 Une extension exige une décision sémantique et des tests de fidélité propres.
 
 Aucune coercition silencieuse n'est permise. Une opération dont le sort ne
@@ -67,7 +71,7 @@ Le sérialiseur doit :
 
 1. produire un script SMT-LIB déterministe pour un même ensemble de contraintes ;
 2. déclarer chaque symbole une seule fois, avec un nom échappé et sans collision ;
-3. émettre les sorts et signatures explicitement ;
+3. émettre `(set-logic QF_LIA)` puis les sorts et signatures explicitement ;
 4. associer chaque assertion à un identifiant d'obligation et à sa provenance ;
 5. terminer avec `check-sat` ; n'émettre `get-model` qu'à la demande du client
    après une réponse `sat` ;
