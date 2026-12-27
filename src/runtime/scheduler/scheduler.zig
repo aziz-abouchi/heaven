@@ -116,6 +116,80 @@ pub const Scheduler = struct {
         return selected;
     }
 
+
+    pub const StartError = error{ InvalidTaskIndex, NotReady };
+
+    /// Transition a selected ready task to running before invoking its body.
+    pub fn start(self: *Scheduler, task_index: usize) StartError!void {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        if (task.state != .ready) return error.NotReady;
+        task.state = .running;
+    }
+
+    pub const ContinuationToken = struct {
+        task_id: TaskId,
+        continuation_id: scheduler_task.ContinuationId,
+        generation: u64,
+    };
+
+    pub const CaptureContinuationError = error{
+        InvalidTaskIndex,
+        InvalidContinuationId,
+        TaskNotRunning,
+        TaskAlreadyHasContinuation,
+        GenerationOverflow,
+    };
+
+    /// Register a continuation that the evaluator has already captured.
+    /// This does not capture machine state itself; it binds the scheduler task
+    /// to an opaque, runtime-owned continuation handle.
+    pub fn registerCapturedContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        continuation_id: scheduler_task.ContinuationId,
+    ) CaptureContinuationError!ContinuationToken {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        if (continuation_id == 0) return error.InvalidContinuationId;
+        if (task.state != .running) return error.TaskNotRunning;
+        if (task.continuation_id != null) return error.TaskAlreadyHasContinuation;
+        const generation = std.math.add(u64, task.continuation_generation, 1) catch
+            return error.GenerationOverflow;
+        task.continuation_generation = generation;
+        task.continuation_id = continuation_id;
+        task.state = .preempted;
+        return .{
+            .task_id = task.id,
+            .continuation_id = continuation_id,
+            .generation = generation,
+        };
+    }
+
+    pub const RequeueContinuationError = error{
+        InvalidTaskIndex,
+        TaskNotPreempted,
+        StaleContinuation,
+    };
+
+    /// Requeue only after the runtime has restored the matching continuation.
+    /// A token is one-shot: successful requeue clears its task-side identity.
+    pub fn requeueRestoredContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        token: ContinuationToken,
+    ) RequeueContinuationError!void {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        if (task.state != .preempted) return error.TaskNotPreempted;
+        if (task.id != token.task_id or
+            task.continuation_id == null or
+            task.continuation_id.? != token.continuation_id or
+            task.continuation_generation != token.generation)
+        {
+            return error.StaleContinuation;
+        }
+        task.continuation_id = null;
+        task.state = .ready;
+    }
+
     pub const WakeError = error{ InvalidTaskIndex, NotBlocked };
 
     /// Makes a blocked task runnable after the event it awaited has arrived.
