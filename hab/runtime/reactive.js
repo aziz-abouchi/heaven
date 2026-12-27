@@ -27,6 +27,7 @@
     // Sets already deduplicate scheduling. Re-enqueue stale nodes after a
     // failed propagation attempt so a later source change can recover them.
     node.stale = true;
+    if (node.running) node.rerun = true;
     if (node.kind === "derived") {
       if (node.subscribers.size) derivedQueue.add(node);
     } else if (node.kind === "effect") effectQueue.add(node);
@@ -151,20 +152,46 @@
     if (typeof fn !== "function") throw new TypeError("[hab] computation expects a function");
     return {
       kind, fn, equals: equals || Object.is, value: undefined, initialized: false,
-      stale: true, failed: false, disposed: false, dependencies: new Set(), subscribers: new Set(),
+      stale: true, failed: false, running: false, rerun: false, disposed: false,
+      dependencies: new Set(), subscribers: new Set(),
       run() {
         if (this.disposed) return this.value;
+        // Never re-enter a computation. A write to one of its dependencies
+        // marks a deferred rerun, which is scheduled after the current value
+        // has been committed.
+        if (this.running) {
+          this.rerun = true;
+          this.stale = true;
+          return this.value;
+        }
+        this.running = true;
+        this.rerun = false;
         cleanup(this);
         const previous = active; active = this;
         let next;
         try { next = this.fn(); }
-        catch (error) { this.failed = true; this.stale = true; throw error; }
-        finally { active = previous; }
+        catch (error) {
+          this.failed = true; this.stale = true; this.running = false; this.rerun = false;
+          throw error;
+        } finally { active = previous; }
         let changed;
         try { changed = this.failed || !this.initialized || !this.equals(this.value, next); }
-        catch (error) { this.failed = true; this.stale = true; throw error; }
-        this.value = next; this.initialized = true; this.stale = false; this.failed = false;
+        catch (error) {
+          this.failed = true; this.stale = true; this.running = false; this.rerun = false;
+          throw error;
+        }
+        this.value = next; this.initialized = true; this.failed = false;
+        const rerun = this.rerun;
+        this.rerun = false;
+        this.stale = rerun;
+        this.running = false;
         if (changed) for (const subscriber of this.subscribers) invalidate(subscriber);
+        if (rerun) {
+          if (this.kind === "derived") {
+            if (this.subscribers.size) derivedQueue.add(this);
+          } else if (this.kind === "effect") effectQueue.add(this);
+          flush();
+        }
         return this.value;
       },
       get() {
