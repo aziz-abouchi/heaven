@@ -11,3 +11,29 @@ test "server_bad_order": (M.check (M.proto_server 0) (M.TCons "Resp" (M.TCons "R
 test "end_empty": (M.check M.STEnd M.TNil) == true
 test "end_nonempty": (M.check M.STEnd (M.TCons "x" M.TNil)) == false
 test "dual_involution": (M.dual (M.dual (M.proto_client 0))) == (M.proto_client 0)
+
+-- ─── Choix polarises : dualite select <-> offer ───
+select_proto _ = M.STSelect
+  (M.STSend "Accept" (M.STRecv "Ack" M.STEnd))
+  (M.STSend "Reject" M.STEnd)
+offer_proto _ = M.STOffer
+  (M.STRecv "Accept" (M.STSend "Ack" M.STEnd))
+  (M.STRecv "Reject" M.STEnd)
+
+test "select_duals_to_offer": M.dual (select_proto 0) == offer_proto 0
+test "offer_duals_to_select": M.dual (offer_proto 0) == select_proto 0
+test "polarized_dual_involution": M.dual (M.dual (select_proto 0)) == select_proto 0
+test "select_accept_branch": M.check (select_proto 0) (M.TCons "Accept" (M.TCons "Ack" M.TNil)) == true
+test "select_reject_branch": M.check (select_proto 0) (M.TCons "Reject" M.TNil) == true
+test "offer_accept_branch": M.check (offer_proto 0) (M.TCons "Accept" (M.TCons "Ack" M.TNil)) == true
+test "offer_reject_branch": M.check (offer_proto 0) (M.TCons "Reject" M.TNil) == true
+
+-- Les utilitaires de parcours doivent couvrir les deux branches polarisees.
+test "labels_select_includes_both_branches":
+  length (M.labels (select_proto 0)) == 3
+test "labels_offer_includes_both_branches":
+  length (M.labels (offer_proto 0)) == 3
+test "project_side_select_send":
+  length (M.project_side "send" (select_proto 0)) == 2
+test "project_side_offer_recv":
+  length (M.project_side "recv" (offer_proto 0)) == 2
