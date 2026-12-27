@@ -5,6 +5,7 @@ const Task = scheduler_task.Task;
 const TaskState = scheduler_task.TaskState;
 const TaskId = scheduler_task.TaskId;
 const WaitKey = scheduler_task.WaitKey;
+const WaitResolution = scheduler_task.WaitResolution;
 
 const Policy = @import("policy.zig").Policy;
 
@@ -179,6 +180,7 @@ pub const Scheduler = struct {
 
         task.active_wait = null;
         task.wait_previous_state = null;
+        task.last_wait_resolution = .woken;
         task.state = .ready;
     }
 
@@ -195,6 +197,7 @@ pub const Scheduler = struct {
 
         task.active_wait = null;
         task.wait_previous_state = null;
+        task.last_wait_resolution = .aborted;
         task.state = previous;
     }
 
@@ -205,7 +208,7 @@ pub const Scheduler = struct {
         const task = self.taskAt(index).?;
         if (task.wait_generation != key.generation) return WaitResolutionError.StaleWait;
         const active = task.active_wait orelse {
-            if (task.state == .cancelled) return .already_cancelled;
+            if (task.last_wait_resolution == .cancelled) return .already_cancelled;
             return WaitResolutionError.WaitAlreadyResolved;
         };
         if (!std.meta.eql(active, key)) return WaitResolutionError.InvalidWaitKey;
@@ -213,6 +216,7 @@ pub const Scheduler = struct {
 
         task.active_wait = null;
         task.wait_previous_state = null;
+        task.last_wait_resolution = .cancelled;
         task.state = .cancelled;
         return .cancelled;
     }
@@ -227,6 +231,7 @@ pub const Scheduler = struct {
     pub fn wake(self: *Scheduler, task_index: usize) WakeError!void {
         const task = self.taskAt(task_index) orelse return WakeError.InvalidTaskIndex;
         if (task.state != .blocked) return WakeError.NotBlocked;
+        if (task.active_wait != null) task.last_wait_resolution = .woken;
         task.active_wait = null; // Legacy wake invalidates any generation key.
         task.wait_previous_state = null;
         task.state = .ready;
@@ -248,6 +253,7 @@ pub const Scheduler = struct {
         const index = found orelse return ActorWakeError.ActorTaskNotFound;
         const task = self.taskAt(index).?;
         if (task.state != .blocked) return ActorWakeError.ActorTaskNotBlocked;
+        if (task.active_wait != null) task.last_wait_resolution = .woken;
         task.active_wait = null; // Actor mailbox wake resolves a legacy wait.
         task.wait_previous_state = null;
         task.state = .ready;
@@ -559,4 +565,16 @@ test "failed event-source registration can abort a wait without losing task stat
     try std.testing.expect(scheduler.taskAt(0).?.active_wait == null);
     try std.testing.expect(scheduler.taskAt(0).?.wait_previous_state == null);
     try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+}
+
+test "wait cancellation does not confuse a later task cancellation with an earlier wait cancellation" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 49, .state = .ready });
+    const key = try scheduler.beginWait(0, 500);
+    try scheduler.wakeWait(key);
+    scheduler.taskAt(0).?.state = .cancelled;
+
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.cancelWait(key));
 }
