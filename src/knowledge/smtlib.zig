@@ -10,15 +10,15 @@ pub const MAX_DEPTH: usize = 128;
 pub const MAX_VISITS: usize = 100_000;
 pub const MAX_SCRIPT_BYTES: usize = 1024 * 1024;
 
-pub const Sort = enum { bool, int };
+pub const Sort = enum { boolean, integer };
 
 pub const Op = enum {
     bool_const,
     int_const,
     variable,
     not,
-    and,
-    or,
+    logical_and,
+    logical_or,
     implies,
     equal,
     add,
@@ -80,11 +80,11 @@ fn validateNode(problem: Problem, index: usize, depth: usize, budget: *Budget) a
 
     switch (node.op) {
         .bool_const => {
-            if (node.sort != .bool) return error.SortMismatch;
+            if (node.sort != .boolean) return error.SortMismatch;
             return .bool;
         },
         .int_const => {
-            if (node.sort != .int) return error.SortMismatch;
+            if (node.sort != .integer) return error.SortMismatch;
             return .int;
         },
         .variable => {
@@ -93,43 +93,43 @@ fn validateNode(problem: Problem, index: usize, depth: usize, budget: *Budget) a
             return declared;
         },
         .not => {
-            if (node.sort != .bool) return error.SortMismatch;
-            if (try validateNode(problem, try child(problem, node.lhs), depth + 1, budget) != .bool)
+            if (node.sort != .boolean) return error.SortMismatch;
+            if (try validateNode(problem, try child(problem, node.lhs), depth + 1, budget) != .boolean)
                 return error.SortMismatch;
             return .bool;
         },
-        .and, .or, .implies => {
-            if (node.sort != .bool) return error.SortMismatch;
+        .logical_and, .logical_or, .implies => {
+            if (node.sort != .boolean) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
-            if (left != .bool or right != .bool) return error.SortMismatch;
+            if (left != .boolean or right != .boolean) return error.SortMismatch;
             return .bool;
         },
         .equal => {
-            if (node.sort != .bool) return error.SortMismatch;
+            if (node.sort != .boolean) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
             if (left != right) return error.SortMismatch;
             return .bool;
         },
         .add, .sub => {
-            if (node.sort != .int) return error.SortMismatch;
+            if (node.sort != .integer) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
-            if (left != .int or right != .int) return error.SortMismatch;
+            if (left != .integer or right != .integer) return error.SortMismatch;
             return .int;
         },
         .mul_const => {
-            if (node.sort != .int) return error.SortMismatch;
-            if (try validateNode(problem, try child(problem, node.lhs), depth + 1, budget) != .int)
+            if (node.sort != .integer) return error.SortMismatch;
+            if (try validateNode(problem, try child(problem, node.lhs), depth + 1, budget) != .integer)
                 return error.SortMismatch;
             return .int;
         },
         .less, .less_equal => {
-            if (node.sort != .bool) return error.SortMismatch;
+            if (node.sort != .boolean) return error.SortMismatch;
             const left = try validateNode(problem, try child(problem, node.lhs), depth + 1, budget);
             const right = try validateNode(problem, try child(problem, node.rhs), depth + 1, budget);
-            if (left != .int or right != .int) return error.SortMismatch;
+            if (left != .integer or right != .integer) return error.SortMismatch;
             return .bool;
         },
     }
@@ -178,10 +178,10 @@ fn renderNode(
             try renderNode(allocator, output, problem, try child(problem, node.lhs), depth + 1, budget);
             try appendBytes(allocator, output, ")");
         },
-        .and, .or, .implies, .equal, .add, .sub, .less, .less_equal => {
+        .logical_and, .logical_or, .implies, .equal, .add, .sub, .less, .less_equal => {
             const operator = switch (node.op) {
-                .and => "and",
-                .or => "or",
+                .logical_and => "and",
+                .logical_or => "or",
                 .implies => "=>",
                 .equal => "=",
                 .add => "+",
@@ -224,13 +224,13 @@ pub fn emit(allocator: std.mem.Allocator, problem: Problem) ![]u8 {
             allocator,
             &output,
             "(declare-fun h_{d} () {s})\n",
-            .{ symbol.id, if (symbol.sort == .bool) "Bool" else "Int" },
+            .{ symbol.id, if (symbol.sort == .boolean) "Bool" else "Int" },
         );
     }
 
     for (problem.assertions) |root| {
         var validation_budget = Budget{};
-        if (try validateNode(problem, root, 0, &validation_budget) != .bool)
+        if (try validateNode(problem, root, 0, &validation_budget) != .boolean)
             return error.AssertionMustBeBoolean;
         try appendBytes(allocator, &output, "(assert ");
         var render_budget = Budget{};
@@ -243,11 +243,11 @@ pub fn emit(allocator: std.mem.Allocator, problem: Problem) ![]u8 {
 
 test "QF_LIA emitter is deterministic and declares generated symbols" {
     const nodes = [_]Node{
-        .{ .op = .variable, .sort = .int, .symbol_id = 7 },
-        .{ .op = .int_const, .sort = .int, .integer = 42 },
-        .{ .op = .less, .sort = .bool, .lhs = 0, .rhs = 1 },
+        .{ .op = .variable, .sort = .integer, .symbol_id = 7 },
+        .{ .op = .int_const, .sort = .integer, .integer = 42 },
+        .{ .op = .less, .sort = .boolean, .lhs = 0, .rhs = 1 },
     };
-    const symbols = [_]Symbol{.{ .id = 7, .sort = .int }};
+    const symbols = [_]Symbol{.{ .id = 7, .sort = .integer }};
     const assertions = [_]usize{2};
     const problem = Problem{ .nodes = &nodes, .symbols = &symbols, .assertions = &assertions };
     const first = try emit(std.testing.allocator, problem);
@@ -262,15 +262,15 @@ test "QF_LIA emitter is deterministic and declares generated symbols" {
 
 test "QF_LIA emitter rejects sort mismatch and unknown symbols" {
     const bad_sort = [_]Node{
-        .{ .op = .int_const, .sort = .int, .integer = 1 },
-        .{ .op = .not, .sort = .bool, .lhs = 0 },
+        .{ .op = .int_const, .sort = .integer, .integer = 1 },
+        .{ .op = .not, .sort = .boolean, .lhs = 0 },
     };
     const root = [_]usize{1};
     try std.testing.expectError(error.SortMismatch, emit(std.testing.allocator, .{
         .nodes = &bad_sort, .symbols = &.{}, .assertions = &root,
     }));
 
-    const unknown = [_]Node{.{ .op = .variable, .sort = .int, .symbol_id = 999 }};
+    const unknown = [_]Node{.{ .op = .variable, .sort = .integer, .symbol_id = 999 }};
     const unknown_root = [_]usize{0};
     try std.testing.expectError(error.UnknownSymbol, emit(std.testing.allocator, .{
         .nodes = &unknown, .symbols = &.{}, .assertions = &unknown_root,
@@ -279,24 +279,24 @@ test "QF_LIA emitter rejects sort mismatch and unknown symbols" {
 
 test "QF_LIA emitter rejects duplicate symbols and malformed nodes" {
     const nodes = [_]Node{
-        .{ .op = .variable, .sort = .int, .symbol_id = 1 },
-        .{ .op = .equal, .sort = .bool, .lhs = 0, .rhs = 0 },
+        .{ .op = .variable, .sort = .integer, .symbol_id = 1 },
+        .{ .op = .equal, .sort = .boolean, .lhs = 0, .rhs = 0 },
     };
     const duplicate_symbols = [_]Symbol{
-        .{ .id = 1, .sort = .int },
-        .{ .id = 1, .sort = .int },
+        .{ .id = 1, .sort = .integer },
+        .{ .id = 1, .sort = .integer },
     };
     const root = [_]usize{1};
     try std.testing.expectError(error.DuplicateSymbol, emit(std.testing.allocator, .{
         .nodes = &nodes, .symbols = &duplicate_symbols, .assertions = &root,
     }));
     try std.testing.expectError(error.InvalidNodeIndex, emit(std.testing.allocator, .{
-        .nodes = &nodes, .symbols = &.{.{ .id = 1, .sort = .int }}, .assertions = &.{99},
+        .nodes = &nodes, .symbols = &.{.{ .id = 1, .sort = .integer }}, .assertions = &.{99},
     }));
 }
 
 test "QF_LIA emitter rejects assertion that is not boolean" {
-    const nodes = [_]Node{.{ .op = .int_const, .sort = .int, .integer = 1 }};
+    const nodes = [_]Node{.{ .op = .int_const, .sort = .integer, .integer = 1 }};
     try std.testing.expectError(error.AssertionMustBeBoolean, emit(std.testing.allocator, .{
         .nodes = &nodes, .symbols = &.{}, .assertions = &.{0},
     }));
