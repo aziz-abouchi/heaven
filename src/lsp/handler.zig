@@ -8,6 +8,29 @@ const DiagnosticList = @import("../compiler/diagnostics.zig").DiagnosticList;
 const Bridge = @import("../compiler/ast_bridge.zig").Bridge;
 const Typer = @import("../compiler/typer.zig").Typer;
 
+/// Tree-sitter columns are UTF-8 byte offsets; LSP positions use UTF-16 code units.
+fn lspCharacterFromByteColumn(source: []const u8, line: u32, byte_col: u32) u32 {
+    var line_start: usize = 0;
+    var current_line: u32 = 0;
+    while (current_line < line and line_start < source.len) {
+        if (source[line_start] == '\\n') current_line += 1;
+        line_start += 1;
+    }
+
+    var line_end = line_start;
+    while (line_end < source.len and source[line_end] != '\\n') : (line_end += 1) {}
+
+    const limit = @min(@as(usize, byte_col), line_end - line_start);
+    var byte_index: usize = 0;
+    var utf16_units: u32 = 0;
+    while (byte_index < limit) : (byte_index += 1) {
+        const byte = source[line_start + byte_index];
+        if ((byte & 0xC0) == 0x80) continue;
+        utf16_units += if (byte >= 0xF0) 2 else 1;
+    }
+    return utf16_units;
+}
+
 fn writeJsonString(allocator: std.mem.Allocator, writer: anytype, value: []const u8) !void {
     const encoded = try std.json.Stringify.valueAlloc(allocator, value, .{});
     defer allocator.free(encoded);
@@ -205,6 +228,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
 
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
+    typer.node_positions = &bridge.node_positions;
     typer.checkAll();
 
     var diag_json = std.ArrayListUnmanaged(u8){};
@@ -223,11 +247,11 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
         try w.writeAll("{\"range\":{\"start\":{\"line\":");
         try std.fmt.format(w, "{d}", .{d.start.line});
         try w.writeAll(",\"character\":");
-        try std.fmt.format(w, "{d}", .{d.start.col});
+        try std.fmt.format(w, "{d}", .{lspCharacterFromByteColumn(text, d.start.line, d.start.col)});
         try w.writeAll("},\"end\":{\"line\":");
         try std.fmt.format(w, "{d}", .{d.end.line});
         try w.writeAll(",\"character\":");
-        try std.fmt.format(w, "{d}", .{d.end.col});
+        try std.fmt.format(w, "{d}", .{lspCharacterFromByteColumn(text, d.end.line, d.end.col)});
         try w.writeAll("}},\"severity\":");
         try std.fmt.format(w, "{d}", .{sev});
         try w.writeAll(",\"source\":");
@@ -250,6 +274,11 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     try w.writeAll("]");
 
     return protocol.formatDiagnostics(allocator, uri, diag_json.items);
+}
+
+test "LSP columns convert UTF-8 byte offsets to UTF-16 units" {
+    try std.testing.expectEqual(@as(u32, 4), lspCharacterFromByteColumn("aé😀z", 0, 7));
+    try std.testing.expectEqual(@as(u32, 2), lspCharacterFromByteColumn("x\\nab", 1, 2));
 }
 
 test "LSP diagnostic JSON strings are escaped" {
