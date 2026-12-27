@@ -12,6 +12,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
+## Protocoles de session
+
+- [`_mpst_polarized_choices.md`](./_mpst_polarized_choices.md) — choix binaires `select`/`offer`, dualité, tests et limites de projection multipartite.
+
 ## Spec cœur
 
 - `_audit.md` — inventaire descriptif du dispatch `eval` (Phase 1).
