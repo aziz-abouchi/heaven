@@ -23,7 +23,9 @@
     node.dependencies.clear();
   }
   function invalidate(node) {
-    if (node.disposed || node.stale) return;
+    if (node.disposed) return;
+    // Sets already deduplicate scheduling. Re-enqueue stale nodes after a
+    // failed propagation attempt so a later source change can recover them.
     node.stale = true;
     if (node.kind === "derived") {
       if (node.subscribers.size) derivedQueue.add(node);
@@ -37,15 +39,22 @@
       while (effectQueue.size || derivedQueue.size || propagatorQueue.size) {
         if (++rounds > MAX_PROPAGATION_ROUNDS) throw new Error("[hab] reactive propagation exceeded its round budget");
         const ps = Array.from(propagatorQueue).sort((a, b) => a.sequence - b.sequence);
-        propagatorQueue.clear();
-        for (const p of ps) if (!p.disposed) p.run();
-        // Recompute derived nodes before waking consumers; equal results suppress downstream work.
+        for (const p of ps) {
+          propagatorQueue.delete(p);
+          if (!p.disposed) p.run();
+        }
+        // Delete nodes individually: if a callback fails, unprocessed work
+        // remains queued for the next source change instead of being lost.
         const derived = Array.from(derivedQueue);
-        derivedQueue.clear();
-        for (const d of derived) if (!d.disposed && d.stale) d.run();
+        for (const d of derived) {
+          derivedQueue.delete(d);
+          if (!d.disposed && d.stale) d.run();
+        }
         const effects = Array.from(effectQueue);
-        effectQueue.clear();
-        for (const e of effects) if (!e.disposed && e.stale) e.run();
+        for (const e of effects) {
+          effectQueue.delete(e);
+          if (!e.disposed && e.stale) e.run();
+        }
       }
     } finally { flushing = false; }
   }
@@ -130,19 +139,19 @@
     if (typeof fn !== "function") throw new TypeError("[hab] computation expects a function");
     return {
       kind, fn, equals: equals || Object.is, value: undefined, initialized: false,
-      stale: true, disposed: false, dependencies: new Set(), subscribers: new Set(),
+      stale: true, failed: false, disposed: false, dependencies: new Set(), subscribers: new Set(),
       run() {
         if (this.disposed) return this.value;
         cleanup(this);
         const previous = active; active = this;
         let next;
         try { next = this.fn(); }
-        catch (error) { cleanup(this); this.stale = true; throw error; }
+        catch (error) { this.failed = true; this.stale = true; throw error; }
         finally { active = previous; }
         let changed;
-        try { changed = !this.initialized || !this.equals(this.value, next); }
-        catch (error) { cleanup(this); this.stale = true; throw error; }
-        this.value = next; this.initialized = true; this.stale = false;
+        try { changed = this.failed || !this.initialized || !this.equals(this.value, next); }
+        catch (error) { this.failed = true; this.stale = true; throw error; }
+        this.value = next; this.initialized = true; this.stale = false; this.failed = false;
         if (changed) for (const subscriber of this.subscribers) invalidate(subscriber);
         return this.value;
       },
