@@ -301,7 +301,25 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
                 break;
             }
         }
-        const schema = schema_value orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        const schema_field = schema_value orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        // The Heaven registry serializes inputSchema as a JSON string (the
+        // schema_for functions return Str). Accept an already-decoded object
+        // as well, but parse string schemas before validating their shape.
+        var nested_schema: ?std.json.Parsed(std.json.Value) = null;
+        defer if (nested_schema) |parsed_schema| parsed_schema.deinit();
+        const schema: std.json.Value = switch (schema_field) {
+            .object => schema_field,
+            .string => blk: {
+                nested_schema = try std.json.parseFromSlice(
+                    std.json.Value,
+                    self.allocator,
+                    schema_field.string,
+                    .{},
+                );
+                break :blk nested_schema.?.value;
+            },
+            else => return error.InvalidJson,
+        };
         if (schema != .object) return error.InvalidJson;
         const schema_kind = schema.object.get("type") orelse return error.InvalidJson;
         if (schema_kind != .string or !std.mem.eql(u8, schema_kind.string, "object")) return error.InvalidJson;
