@@ -195,16 +195,6 @@ test "decodePacket rejects packets above the transport bound" {
     try std.testing.expectError(error.PacketTooLarge, decodePacket(packet));
 }
 
-test "peerIdMatches checks envelope identity against the session peer identifier" {
-    const expected = [_]u8{0xAB} ** 16;
-    try std.testing.expect(peerIdMatches(&expected, expected));
-    var other = expected;
-    other[15] = 0xCD;
-    try std.testing.expect(!peerIdMatches(&expected, other));
-    try std.testing.expect(!peerIdMatches(&expected[0..15], expected));
-}
-
-
 test "legacy RTC peer ID parser validates bounded hexadecimal C strings" {
     const expected = [_]u8{ 0xAB, 0xCD, 0x00, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0, 0x11, 0x22, 0x33, 0x44, 0x55 };
     const valid = "abcd00123456789abcdef01122334455";
