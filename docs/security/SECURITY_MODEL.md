@@ -1,7 +1,7 @@
 # Heaven Security Engineering
 
-**Date : 2026-12-24**  
-**Statut : cadre proposé, première revue du dépôt ; contrôles partiellement absents ou non vérifiés.**  
+**Date de révision : 2026-12-28**  
+**Statut : cadre de référence maintenu ; contrôles et limites sont réévalués au fil des changements, plusieurs audits restent ouverts.**  
 **Portée : langage, compilateur, runtime, backends, outils, chaîne de build et distribution.**
 
 Ce document établit une méthode de réduction du risque. Il ne prétend ni que Heaven est sécurisé, ni qu'une suite de tests peut démontrer l'absence de vulnérabilités inconnues.
@@ -19,6 +19,8 @@ Nous poursuivons cinq objectifs :
 5. pouvoir identifier, corriger, retirer et reconstruire rapidement un artefact vulnérable.
 
 **Règle fail-closed :** entrée invalide, certificat absent, profil sémantique inconnu, budget épuisé ou dépendance non vérifiée ne doivent jamais être interprétés comme une autorisation implicite.
+
+L'état concret des autorisations est suivi dans la matrice des capabilities (`docs/spec/_capabilities_gap.md`) ; les garanties et limites mémoire du Store sont suivies dans le trust base (`docs/spec/_trust_base.md`). Ces documents décrivent l'état observé du code et ne remplacent pas une revue de sécurité indépendante.
 
 ## 2. Modèle de menace
 
@@ -110,21 +112,19 @@ Mesures à mettre en place progressivement :
 - séparer les workflows de PR, nightly, publication et déploiement ; ne pas exposer de secrets aux PR provenant de forks ;
 - artefacts produits par CI associés au commit exact et non réutilisables depuis une autre révision.
 
-### Constat initial sur la CI actuelle
+### État révisé de la CI (2026-12-28)
 
-La revue du 2026-12-24 a relevé des points à traiter, sans les qualifier à tort de vulnérabilités exploitées :
+La CI actuelle a déjà corrigé plusieurs constats historiques ; ils ne doivent plus être présentés comme des défauts encore actifs :
 
-- `.github/workflows/ci.yml` définit globalement `HEAVEN_NO_LEAK_CHECK: "1"` pour le mode rapide ; les campagnes générales utilisent donc `page_allocator`. `tests/leak_guard.sh` réactive explicitement le GPA pour ses scénarios ciblés. Le panic historique du DebugAllocator a été évité par `retain_metadata=false`, mais le contrôle GPA complet doit encore être étendu à une campagne dédiée.
-- `src/main.zig` testait historiquement seulement la présence de `HEAVEN_NO_LEAK_CHECK` : la valeur `0`, pourtant documentée comme réactivation du contrôle, sélectionnait encore `page_allocator`. PR #31 corrige cette sémantique et ajoute un test explicite ; le contournement par défaut reste actif tant que le défaut DebugAllocator n'est pas résolu.
-- `.github/workflows/ci.yml` installe Wasmtime via `curl https://wasmtime.dev/install.sh | bash` ; au moment de l'audit, la release n'était pas épinglée et l'installateur n'était pas vérifié. Le correctif S1 en cours épingle `v52.0.1` et vérifie la version du binaire ; le script d'installation lui-même reste à authentifier par empreinte ou provenance.
-- le workflow utilise des références d'actions de forme `@v4` ; elles ne sont pas immuables comme un SHA complet.
-- les téléchargements Zig 0.15.2, QBE 1.3 et mdBook 0.4.40 étaient versionnés mais sans vérification SHA256. PR #26 ajoute des empreintes pour les archives Zig et QBE et mdBook, ainsi qu'un contrôle automatique.
-- les workflows utilisaient `ubuntu-latest` ; PR #26 fixe l'image sur `ubuntu-24.04` et épingle les actions actives sur des SHA complets.
-- l'ancienne clé de cache Zig omettait `lib/**/*.hvn`, les tests, le script de build et le manifeste vendor ; elle pouvait donc restaurer un cache non invalidé par des changements Heaven. PR #26 étend la clé à ces entrées.
-- Wasmtime, utilisé comme oracle d'exécution WASM dans la suite différentielle, a publié `v52.0.1` le 2026-12-22 avec des correctifs pour [GHSA-2fwf-9c8x-wc25](https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-2fwf-9c8x-wc25), [GHSA-pjcp-54pf-p75p](https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-pjcp-54pf-p75p) et [GHSA-gcf4-4grr-pjg8](https://github.com/bytecodealliance/wasmtime/security/advisories/GHSA-gcf4-4grr-pjg8). La CI doit donc fixer une version connue et vérifier l'installation, au lieu de demander silencieusement « latest ».
-- les dépendances TCC et Tree-sitter sont partiellement épinglées et les parsers ont des empreintes contrôlées : c'est une bonne base à étendre.
-- la CI contient déjà tests différentiels, fuzz smoke, depth guard, leak guard, tests de soundness et contrôles MCP. Il faut vérifier leur portée réelle et leurs déclenchements, pas seulement compter leur présence.
+- Le runner de validation principal est fixé à `ubuntu-24.04`. Les actions Checkout et Cache utilisées par ce workflow sont épinglées sur des SHA complets, et les permissions globales sont limitées à `contents: read`.
+- Zig `0.15.2` est téléchargé avec une empreinte SHA256 vérifiée. Wasmtime `v52.0.1` est téléchargé depuis l'archive de release avec empreinte SHA256 vérifiée ; l'ancien installateur `curl | bash` n'est plus utilisé.
+- `wit-bindgen-cli` est installé à la version `0.64.1` avec Cargo `--locked`. La provenance complète du binaire installé reste à renforcer.
+- La clé de cache Zig inclut le build, le manifeste vendor, les sources Zig/Heaven, les tests et le manifeste VFS.
+- La politique CI est contrôlée par `scripts/check_ci_security.py` et des fixtures adversariales. Les tests navigateur, WebRTC, Hab et le manifeste VFS font partie du workflow.
+- `HEAVEN_NO_LEAK_CHECK=1` reste activé pour la campagne CI rapide : cette configuration utilise `page_allocator` et ne vérifie donc pas les fuites sur chaque scénario. `tests/leak_guard.sh` réactive le GPA pour ses scénarios ciblés ; une campagne GPA plus large et stable reste nécessaire.
+- Les objectifs non encore démontrés comprennent la provenance/signature des artefacts, un SBOM par release, l'analyse continue des dépendances et une couverture de leak-check plus large. Les contrôles existants réduisent le risque mais ne constituent pas une preuve d'absence de vulnérabilité.
 
+Les références historiques aux anciennes versions d'actions, à `ubuntu-latest`, à l'installation non vérifiée de Wasmtime et aux anciennes clés de cache sont conservées dans l'historique Git, pas comme état présent du dépôt.
 ## 5. Portes de sécurité obligatoires
 
 ### Pour chaque pull request
@@ -204,13 +204,19 @@ La maturité de sécurité sera mesurée par les invariants effectivement testé
 
 ## S0: Store slice lifetime
 
-The Core Store currently uses reallocating ArrayListUnmanaged backing storage.
-Store.init attempts large preallocations but swallows allocation failures, so
-this is a mitigation rather than a memory-stability guarantee. spanSliceConst
-returns borrowed views into pool.items; retaining them across a mutating
-operation can cause use-after-reallocation. snapshotArgs protects selected
-paths only. A complete borrow-lifetime audit and explicit capacity/error
-semantics are required before claiming Store memory safety. Tracking: https://github.com/aziz-abouchi/heaven/issues/38.
+The Core Store uses reallocating ArrayListUnmanaged backing storage.
+Store.init now creates an empty Store without hidden best-effort preallocation;
+initWithCapacity reserves nodes, pool and lits explicitly, propagates failures,
+and cleans up partial reservations. The previous swallowed-preallocation-error
+risk is fixed, but this does not stabilize buffer addresses.
+
+spanSliceConst and applyArgs still return borrowed views into pool.items.
+Several recursive evaluation, derivation, lowering, substitution, TypeChecker
+and E-graph paths now snapshot children before mutation and have forced-growth
+regressions. The S0 borrow-lifetime audit remains open: not every borrow and
+transitive effect has been exhaustively classified. Do not claim global Store
+memory safety until issue #38 acceptance criteria are met:
+https://github.com/aziz-abouchi/heaven/issues/38.
 
 ## 10. Développement assisté par IA et agents
 
