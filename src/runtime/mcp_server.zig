@@ -118,7 +118,10 @@ pub const McpServer = struct {
     fn writeStdoutAll(bytes: []const u8) !void {
         var offset: usize = 0;
         while (offset < bytes.len) {
-            const written = try platform.writeStdout(bytes[offset..]);
+            const written = platform.writeStdout(bytes[offset..]) catch |err| {
+                if (err == error.Interrupted) continue;
+                return err;
+            };
             if (written == 0) return error.IoError;
             offset += written;
         }
@@ -153,7 +156,10 @@ pub const McpServer = struct {
         defer pending.deinit(self.allocator);
 
         while (true) {
-            const bytes_read = try platform.readStdin(&buf);
+            const bytes_read = platform.readStdin(&buf) catch |err| {
+                if (err == error.Interrupted) continue;
+                return err;
+            };
             if (bytes_read == 0) break;
 
             var remaining = buf[0..bytes_read];
