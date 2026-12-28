@@ -35,9 +35,18 @@ ep_send (MkEndpoint pid (STTSend label _tn rest) role) payload =
 
 ep_send _ _ = (abort "ep_send: session type not STTSend")
 
-ep_recv (MkEndpoint pid (STTRecv _label _tn rest) role) =
+-- The protocol label is checked at runtime. Payload type names remain
+-- metadata until the P2 runtime type-checking gate.
+ep_recv_message expected_label (pair actual_label payload) next =
+  (if (str_eq expected_label actual_label)
+    (pair payload next)
+    (abort "ep_recv: message label mismatch"))
+
+ep_recv_message _ _ _ = (abort "ep_recv: malformed message")
+
+ep_recv (MkEndpoint pid (STTRecv label _tn rest) role) =
   (let many msg = (recv pid) in
-   (pair msg (MkEndpoint pid rest role)))
+   (ep_recv_message label msg (MkEndpoint pid rest role)))
 
 ep_recv _ = (abort "ep_recv: session type not STTRecv")
 
