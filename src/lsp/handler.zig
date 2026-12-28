@@ -87,11 +87,14 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     else
         std.fmt.bufPrint(&msg_buf, "**{s}** ({s})", .{ name, ntype }) catch name;
 
-    var result_buf: [512]u8 = undefined;
-    const result = std.fmt.bufPrint(&result_buf, "{{\"contents\":{{\"kind\":\"markdown\",\"value\":\"{s}\"}}}}", .{msg}) catch
-        return handleHover(allocator, id);
+    var result_buf: std.ArrayListUnmanaged(u8) = .{};
+    defer result_buf.deinit(allocator);
+    const result_writer = result_buf.writer(allocator);
+    try result_writer.writeAll("{\\\"contents\\\":{\\\"kind\\\":\\\"markdown\\\",\\\"value\\\":");
+    try writeJsonString(allocator, result_writer, msg);
+    try result_writer.writeAll("}}");
 
-    return protocol.formatResponse(allocator, id, result);
+    return protocol.formatResponse(allocator, id, result_buf.items);
 }
 
 pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
