@@ -216,6 +216,7 @@ test "LSP JSON-RPC fields reject wrong types and negative positions" {
     try std.testing.expectEqual(@as(u32, 2), jsonU32Field(position, "character").?);
 }
 const maxLspMessageBytes: usize = 16 * 1024 * 1024;
+const maxLspHeaderBytes: usize = 8 * 1024;
 
 fn parseContentLengthHeader(header: []const u8) ?usize {
     const colon = std.mem.indexOfScalar(u8, header, ':') orelse return null;
@@ -243,11 +244,14 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     var header_buf: [256]u8 = undefined;
     var hi: usize = 0;
     var header_overflow = false;
+    var header_total: usize = 0;
 
     while (true) {
         var byte: [1]u8 = undefined;
         const n = platform.readStdin(&byte) catch return null;
         if (n == 0) return null;
+        header_total += 1;
+        if (header_total > maxLspHeaderBytes) return null;
         if (byte[0] == '\n') {
             const trimmed = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', '\n', ' ' });
             if (trimmed.len == 0) break;
