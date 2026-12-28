@@ -1554,13 +1554,23 @@ pub const TypeChecker = struct {
                 const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
                 defer self.allocator.free(args);
 
-                // Π and Σ bind their first argument's name in the second
-                // argument only. The domain itself remains outside the scope.
+                // Pi, Sigma and QPi bind the variable only in their codomain.
+                // QPi carries its quantity as a separate first argument.
                 const func_node = self.store.get(node.payload);
-                if (func_node.tag == .sym and args.len == 2) {
+                if (func_node.tag == .sym) {
                     const constructor = self.store.interner.resolve(func_node.payload);
-                    if (std.mem.eql(u8, constructor, "Pi") or std.mem.eql(u8, constructor, "Sigma")) {
-                        const binder_node = self.store.get(args[0]);
+                    const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                    const is_dependent_binder = is_qpi or
+                        std.mem.eql(u8, constructor, "Pi") or
+                        std.mem.eql(u8, constructor, "Sigma");
+                    if (is_dependent_binder) {
+                        if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                            return error.ExtensionNotLowered;
+                        const binder_index: usize = if (is_qpi) 1 else 0;
+                        const codomain_index: usize = if (is_qpi) 2 else 1;
+                        if (is_qpi and self.quantityFromTypeTerm(args[0]) == null)
+                            return error.ExtensionNotLowered;
+                        const binder_node = self.store.get(args[binder_index]);
                         if (binder_node.tag != .bind) return error.ExtensionNotLowered;
                         const binder_children = try self.store.snapshotArgs(
                             self.allocator,
@@ -1571,7 +1581,7 @@ pub const TypeChecker = struct {
 
                         const bound_name = self.store.interner.resolve(binder_node.payload);
                         const new_domain = try self.substVar(binder_children[0], var_name, replacement);
-                        var codomain = args[1];
+                        var codomain = args[codomain_index];
                         var binder = binder_node.payload;
                         if (!std.mem.eql(u8, bound_name, var_name)) {
                             if (try self.hasFreeSymbol(replacement, bound_name)) {
@@ -1582,6 +1592,7 @@ pub const TypeChecker = struct {
                             codomain = try self.substVar(codomain, var_name, replacement);
                         }
                         const new_binder = try self.store.bind(self.store.interner.resolve(binder), new_domain);
+                        if (is_qpi) return self.store.apply(node.payload, &.{ args[0], new_binder, codomain });
                         return self.store.apply(node.payload, &.{ new_binder, codomain });
                     }
                 }
