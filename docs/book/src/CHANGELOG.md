@@ -5,6 +5,7 @@
 - Centralise les écritures stdout jusqu'à complétion ; une écriture nulle ou une erreur interrompt le serveur au lieu de poursuivre avec un flux tronqué.
 - Évite les déplacements répétés du tampon : le consommateur avance un curseur et compacte une seule fois avant la lecture suivante.
 - Préserve les IDs JSON-RPC chaîne et numériques, supprime les réponses aux notifications et décode les chaînes JSON retournées par Heaven.
+- Valide les arguments depuis le registre ; un schéma compilé de secours n'est utilisé que pour les outils Zig natifs et ne contourne jamais le contrôle d'admission.
 - Ajoute des tests unitaires de frontières de lecture, CRLF, lots, EOF incomplet, dépassement et écritures partielles/en erreur. Le test E2E echo avec caractères arbitraires reste à compléter.
 
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
