@@ -17,6 +17,7 @@ pub const WaitResolution = enum {
     woken,
     cancelled,
     aborted,
+    terminated,
 };
 
 pub const TaskState = enum {
