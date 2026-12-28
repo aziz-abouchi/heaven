@@ -81,15 +81,26 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-
 
-      - name: Install Zig
+      - name: Cache checksum-verified Zig toolchain archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig-${{ env.ZIG_VERSION }}.tar.xz
+          key: ${{ runner.os }}-zig-toolchain-${{ env.ZIG_VERSION }}-${{ env.ZIG_SHA256 }}
+
+      - name: Install checksum-verified Zig
+        shell: bash
         run: |
-          cd /tmp
-          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
-          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum --check -
-          tar -xf zig.tar.xz
-          sudo mv "zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
+          set -euo pipefail
+          archive="$RUNNER_TEMP/zig-${ZIG_VERSION}.tar.xz"
+          if [[ ! -s "$archive" ]]; then
+            curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o "$archive"
+          fi
+          echo "$ZIG_SHA256  $archive" | sha256sum --check -
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          sudo install -d /opt/zig
+          sudo cp -a "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}/." /opt/zig/
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
-          zig version
+          test "$(zig version)" = "$ZIG_VERSION"
 
       - name: Install system dependencies
         run: |
@@ -110,17 +121,25 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-vendor-${{ hashFiles('build.sh', 'vendor/manifest.lock') }}-
 
+      - name: Cache checksum-verified Wasmtime archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/wasmtime-${{ env.WASMTIME_VERSION }}-x86_64-linux.tar.xz
+          key: ${{ runner.os }}-wasmtime-${{ env.WASMTIME_VERSION }}-${{ env.WASMTIME_SHA256 }}
+
       - name: Install checksum-verified Wasmtime
         shell: bash
         run: |
           set -euo pipefail
           archive="wasmtime-${WASMTIME_VERSION}-x86_64-linux.tar.xz"
-          url="https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${archive}"
-          curl -fsSL "$url" -o "$RUNNER_TEMP/$archive"
+          if [[ ! -s "$RUNNER_TEMP/$archive" ]]; then
+            url="https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${archive}"
+            curl -fsSL "$url" -o "$RUNNER_TEMP/$archive"
+          fi
           echo "$WASMTIME_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
           tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/wasmtime-${WASMTIME_VERSION}-x86_64-linux/wasmtime" /usr/local/bin/wasmtime
-          wasmtime --version | grep -F "${WASMTIME_VERSION#v}"
+          wasmtime --version | grep -Fx "wasmtime ${WASMTIME_VERSION#v}"
 
       - name: Cache wit-bindgen Cargo installation
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -139,8 +158,8 @@ jobs:
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
           if command -v wit-bindgen >/dev/null 2>&1 &&
-             wit-bindgen --version | grep -F "$WIT_BINDGEN_VERSION"; then
-            echo "Reusing checksum-independent version-pinned cached wit-bindgen binary"
+             [[ "$(wit-bindgen --version)" == "wit-bindgen-cli $WIT_BINDGEN_VERSION" ]]; then
+            echo "Reusing version-pinned cached wit-bindgen binary"
           else
             cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
           fi
