@@ -108,7 +108,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
                 documents.open(uri, text, version) catch break :blk null;
                 const opened = documents.get(uri) orelse break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, opened.text) catch null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, opened.text, opened.version) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didChange")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
@@ -120,14 +120,14 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
                 documents.changeMany(uri, parsed_changes, version) catch break :blk null;
                 const changed = documents.get(uri) orelse break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, changed.text) catch null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, changed.text, changed.version) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didClose")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
                 const uri = jsonStringField(document, "uri") orelse break :blk null;
                 _ = documents.close(uri);
                 // LSP clients must clear diagnostics when a document closes.
-                break :blk handler.runDiagnostics(allocator, parser, uri, "") catch null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, "", null) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/hover")) {
                 const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
