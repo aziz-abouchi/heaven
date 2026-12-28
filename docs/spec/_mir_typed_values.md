@@ -301,6 +301,8 @@ Le lot M1 est désormais partiellement implémenté dans la branche de travail :
 - `validateTypedMetadata` contrôle les registres alloués et les types logiques résolus.
 - `validateTypedSsaMetadata` ajoute le contrôle des contrats attachés aux destinations de `phi` : chaque entrée doit porter le même type logique et la même quantité.
 - La validation store-aware contrôle aussi les résultats des `call_user` contre la signature Core résolue : type de retour et quantité déclarés sont comparés aux métadonnées du registre destination ; une signature complète sans métadonnées est rejetée. Les signatures partielles ne créent pas artificiellement un contrat complet.
+- Pour les arguments des `call_user` et `extern_call`, toute métadonnée déjà disponible est comparée au type et à la quantité du paramètre correspondant. L'absence de métadonnées d'argument reste tolérée pendant la migration ; le validateur ne fabrique pas de type.
+
 - Les frontières `mir_lower`, `commands/mir_lower` et `compile_c_cmd` exécutent maintenant cette validation avant d'exposer le MIR aux consommateurs/backends.
 
 ### Limites encore ouvertes
