@@ -503,49 +503,52 @@ fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared:
     };
 }
 
-/// Check every direct call against the declared result contract when one is
-/// available. A complete declaration requires metadata; partial declarations
-/// constrain only the field they actually specify. This is contract checking,
-/// not inference of arbitrary indirect-call signatures.
+/// Validate one direct call against available parameter and result contracts.
+fn validateOneTypedDirectCall(function: anytype, store: anytype, call: anytype) TypedSsaMetadataValidationError!void {
+    const signature = store.functionSignature(call.name) orelse return;
+    // Check every argument for which both sides already expose metadata.
+    // Missing legacy argument metadata is tolerated during migration; it is
+    // never fabricated here.
+    const checked_args = @min(call.args.len, signature.params.len);
+    for (call.args[0..checked_args], signature.params[0..checked_args]) |argument, parameter| {
+        if (function.typed_values.get(argument)) |argument_metadata| {
+            if (parameter.ty) |parameter_type| {
+                if (!logicalTypeMatchesDeclaredExpr(argument_metadata.logical_type, parameter_type))
+                    return error.CallArgumentLogicalTypeMismatch;
+            }
+            if (parameter.quantity) |parameter_quantity| {
+                if (argument_metadata.quantity != parameter_quantity)
+                    return error.CallArgumentQuantityMismatch;
+            }
+        }
+    }
+
+    const declared_type = signature.return_type;
+    const declared_quantity = signature.return_quantity;
+    if (declared_type == null and declared_quantity == null) return;
+    const metadata = function.typed_values.get(call.dest) orelse {
+        if (declared_type != null and declared_quantity != null)
+            return error.MissingCallResultMetadata;
+        return;
+    };
+    if (declared_type) |type_id| {
+        if (!logicalTypeMatchesDeclaredExpr(metadata.logical_type, type_id))
+            return error.CallResultLogicalTypeMismatch;
+    }
+    if (declared_quantity) |quantity| {
+        if (metadata.quantity != quantity)
+            return error.CallResultQuantityMismatch;
+    }
+}
+
+/// Check direct user and external calls against their declared Core contracts.
+/// Indirect calls need an independently resolved function-type contract.
 pub fn validateTypedCallResults(function: anytype, store: anytype) TypedSsaMetadataValidationError!void {
     for (function.blocks.items) |block| {
         for (block.instrs.items) |instruction| {
             switch (instruction) {
-                .call_user, .extern_call => |call| {
-                    const signature = store.functionSignature(call.name) orelse continue;
-                    // Check every argument for which both sides already expose
-                    // metadata. Missing legacy argument metadata is tolerated
-                    // during migration; it is never fabricated here.
-                    const checked_args = @min(call.args.len, signature.params.len);
-                    for (call.args[0..checked_args], signature.params[0..checked_args]) |argument, parameter| {
-                        if (function.typed_values.get(argument)) |argument_metadata| {
-                            if (parameter.ty) |parameter_type| {
-                                if (!logicalTypeMatchesDeclaredExpr(argument_metadata.logical_type, parameter_type))
-                                    return error.CallArgumentLogicalTypeMismatch;
-                            }
-                            if (parameter.quantity) |parameter_quantity| {
-                                if (argument_metadata.quantity != parameter_quantity)
-                                    return error.CallArgumentQuantityMismatch;
-                            }
-                        }
-                    }
-                    const declared_type = signature.return_type;
-                    const declared_quantity = signature.return_quantity;
-                    if (declared_type == null and declared_quantity == null) continue;
-                    const metadata = function.typed_values.get(call.dest) orelse {
-                        if (declared_type != null and declared_quantity != null)
-                            return error.MissingCallResultMetadata;
-                        continue;
-                    };
-                    if (declared_type) |type_id| {
-                        if (!logicalTypeMatchesDeclaredExpr(metadata.logical_type, type_id))
-                            return error.CallResultLogicalTypeMismatch;
-                    }
-                    if (declared_quantity) |quantity| {
-                        if (metadata.quantity != quantity)
-                            return error.CallResultQuantityMismatch;
-                    }
-                },
+                .call_user => |call| try validateOneTypedDirectCall(function, store, call),
+                .extern_call => |call| try validateOneTypedDirectCall(function, store, call),
                 else => {},
             }
         }
