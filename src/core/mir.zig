@@ -1618,10 +1618,6 @@ test "mir — direct call argument metadata is checked against Core parameter co
     defer mir.deinit();
     const argument = mir.newReg();
     const destination = mir.newReg();
-    try mir.setValueMetadata(argument, .{
-        .logical_type = .{ .dependent_expr = argument_type + 1 },
-        .quantity = .one,
-    });
     try mir.blocks.append(allocator, .{
         .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .call_user = .{ .dest = destination, .name = function_sym, .args = &.{argument} } }}) },
         .terminator = .fallthrough,
@@ -1629,6 +1625,11 @@ test "mir — direct call argument metadata is checked against Core parameter co
     // Legacy producers may not yet attach argument metadata; validation must
     // tolerate absence rather than inventing a type or quantity.
     try mir.validateTypedSsaMetadata();
+
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type + 1 },
+        .quantity = .one,
+    });
     try std.testing.expectError(error.CallArgumentLogicalTypeMismatch, mir.validateTypedSsaMetadata());
 
     try mir.setValueMetadata(argument, .{
