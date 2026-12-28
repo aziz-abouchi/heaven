@@ -43,6 +43,7 @@ pub const Subst = struct {
 pub const UnifyError = error{ Failure, OccursCheck, StepLimitExceeded, OutOfMemory };
 
 const MAX_UNIFY_DEPTH: usize = 256;
+const MAX_UNIFY_INSPECTIONS: usize = 100_000;
 const MAX_OCCURS_INSPECTIONS: usize = 100_000;
 
 /// Occurs-check over the complete Core expression graph. It follows expression
@@ -84,8 +85,9 @@ fn occurs(
     return false;
 }
 
-fn unifyInner(store: *const Store, subst: *Subst, a_raw: Id, b_raw: Id, depth: usize) UnifyError!void {
-    if (depth >= MAX_UNIFY_DEPTH) return error.StepLimitExceeded;
+fn unifyInner(store: *const Store, subst: *Subst, a_raw: Id, b_raw: Id, depth: usize, budget: *usize) UnifyError!void {
+    if (depth >= MAX_UNIFY_DEPTH or budget.* == 0) return error.StepLimitExceeded;
+    budget.* -= 1;
     const a = subst.walk(store, a_raw);
     const b = subst.walk(store, b_raw);
     if (a == b) return;
@@ -117,22 +119,22 @@ fn unifyInner(store: *const Store, subst: *Subst, a_raw: Id, b_raw: Id, depth: u
             if (!la.eql(lb)) return error.Failure;
         },
         .apply => {
-            try unifyInner(store, subst, na.payload, nb.payload, depth + 1);
+            try unifyInner(store, subst, na.payload, nb.payload, depth + 1, budget);
             const aa = na.span_a.slice(pool);
             const ab = nb.span_a.slice(pool);
             if (aa.len != ab.len) return error.Failure;
-            for (aa, ab) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1);
+            for (aa, ab) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1, budget);
         },
         .bind => {
             if (na.payload != nb.payload) return error.Failure;
             const aa = na.span_a.slice(pool);
             const ab = nb.span_a.slice(pool);
             if (aa.len != ab.len) return error.Failure;
-            for (aa, ab) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1);
+            for (aa, ab) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1, budget);
             const ba = na.span_b.slice(pool);
             const bb = nb.span_b.slice(pool);
             if (ba.len != bb.len) return error.Failure;
-            for (ba, bb) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1);
+            for (ba, bb) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1, budget);
         },
         .relation => {
             if (na.payload != nb.payload) return error.Failure;
@@ -141,8 +143,8 @@ fn unifyInner(store: *const Store, subst: *Subst, a_raw: Id, b_raw: Id, depth: u
             const ba = na.span_b.slice(pool);
             const bb = nb.span_b.slice(pool);
             if (aa.len != ab.len or ba.len != bb.len) return error.Failure;
-            for (aa, ab) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1);
-            for (ba, bb) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1);
+            for (aa, ab) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1, budget);
+            for (ba, bb) |ca, cb| try unifyInner(store, subst, ca, cb, depth + 1, budget);
         },
         // Lambda and evar unification need binder-aware semantics. Rejecting
         // them is safer than pretending ordinary structural equality is sound.
@@ -161,7 +163,8 @@ pub fn unify(store: *const Store, subst: *Subst, a: Id, b: Id) UnifyError!void {
     while (iterator.next()) |entry| {
         try staged.bind(entry.key_ptr.*, entry.value_ptr.*);
     }
-    try unifyInner(store, &staged, a, b, 0);
+    var budget = MAX_UNIFY_INSPECTIONS;
+    try unifyInner(store, &staged, a, b, 0, &budget);
 
     subst.map.deinit(subst.allocator);
     subst.map = staged.map;
@@ -339,6 +342,25 @@ test "unify preserves existing bindings when a later field fails" {
     try std.testing.expectEqual(@as(usize, 1), subst.map.count());
     try std.testing.expectEqual(existing_value, subst.walk(&store, existing_hole));
     try std.testing.expect(subst.lookup(1) == null);
+}
+
+test "unify bounds total structural inspections" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var subst = Subst.init(allocator);
+    defer subst.deinit();
+
+    const f = try store.sym("f");
+    const child = try store.int(1);
+    const args = try allocator.alloc(Id, MAX_UNIFY_INSPECTIONS + 1);
+    defer allocator.free(args);
+    @memset(args, child);
+
+    const left = try store.apply(f, args);
+    const right = try store.apply(f, args);
+    try std.testing.expectError(error.StepLimitExceeded, unify(&store, &subst, left, right));
+    try std.testing.expectEqual(@as(usize, 0), subst.map.count());
 }
 
 test "unify bounds recursive structural depth" {
