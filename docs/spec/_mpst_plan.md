@@ -127,3 +127,10 @@ garantis par l'intégration River avant toute revendication de fidélité runtim
 ### Forme canonique des séquences projetées
 
 `MTStep` représente une action suivie de sa continuation : sa projection produit donc directement `STSendTo` ou `STRecvFrom` avec le reste du protocole dans le champ de continuation. `MTSeq` représente au contraire une composition séquentielle explicite et se projette en `STSeq`. Les tests distinguent désormais ces deux formes. Il ne faut pas normaliser toutes les chaînes `MTStep` en `STSeq`, car cela effacerait la distinction entre continuation d'une action et composition explicite.
+
+
+### Merge récursif des préfixes de réception communs
+
+Le merge externe accepte désormais deux projections qui commencent par une réception du même émetteur vers le même destinataire avec le même label. Il conserve cette réception commune et fusionne récursivement les continuations. Si la fusion d'une continuation échoue, l'ensemble est rejeté (`STInvalid`) au lieu de conserver un préfixe qui masquerait une divergence non mergeable. Lorsque les labels initiaux diffèrent mais que le pair est identique, le merge produit un `STOffer`.
+
+Cette règle améliore la couverture des choix externes imbriqués sans prétendre implémenter l'algorithme général de merge MPST. Les choix restent limités aux branches dont les premières actions observables permettent d'identifier le même pair ; les choix récursifs, payloads typés, contraintes de progression et sémantique d'échec distribuée restent distincts.
