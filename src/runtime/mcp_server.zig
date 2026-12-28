@@ -128,9 +128,6 @@ pub const McpServer = struct {
         const line = std.mem.trim(u8, frame, " \t\r");
         if (line.len == 0) return;
 
-        // notifications/initialized n'a pas de réponse.
-        if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) return;
-
         const response = self.handleMessage(line) catch |err| {
             const err_msg = switch (err) {
                 error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
@@ -212,6 +209,9 @@ pub const McpServer = struct {
             return try self.callTool(id, tool_name.string, args);
         }
 
+        // JSON-RPC notifications (absence d'id) never receive a response,
+        // including methods unknown to this server.
+        if (id == null) return "";
         return error.UnknownMethod;
     }
 
