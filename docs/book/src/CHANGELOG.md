@@ -1,3 +1,8 @@
+## 2026-12-28 — RDFS9 : budget de travail réellement borné
+
+- Le budget RDFS9 inclut désormais les inspections d'arêtes et les scans du Store nécessaires pour ne pas réémettre un `rdf:type` déjà explicite.
+- Une régression force le dépassement dans le parcours de vérification des assertions existantes, et pas uniquement dans le parcours des arêtes.
+
 ## 2026-12-28 — RDFS9 : propagation bornée de rdf:type
 
 - Ajout de `Reasoner.inferTypesBounded` : `x rdf:type A` et `A rdfs:subClassOf B` produisent `x rdf:type B`.
