@@ -181,26 +181,26 @@ pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id: i64, parser: *ts.
         if (!first) try w.writeAll(",");
         first = false;
 
-        try w.writeAll("{\"name\":\"");
-        try w.writeAll(name);
-        try w.writeAll("\",\"kind\":");
+        try w.writeAll("{\"name\":");
+        try writeJsonString(allocator, w, name);
+        try w.writeAll(",\"kind\":");
         try std.fmt.format(w, "{d}", .{kind});
         try w.writeAll(",\"range\":{\"start\":{\"line\":");
         try std.fmt.format(w, "{d}", .{start.row});
         try w.writeAll(",\"character\":");
-        try std.fmt.format(w, "{d}", .{start.column});
+        try std.fmt.format(w, "{d}", .{lspCharacterFromByteColumn(text, start.row, start.column)});
         try w.writeAll("},\"end\":{\"line\":");
         try std.fmt.format(w, "{d}", .{end.row});
         try w.writeAll(",\"character\":");
-        try std.fmt.format(w, "{d}", .{end.column});
+        try std.fmt.format(w, "{d}", .{lspCharacterFromByteColumn(text, end.row, end.column)});
         try w.writeAll("}},\"selectionRange\":{\"start\":{\"line\":");
-        try std.fmt.format(w, "{d}", .{start.row});
+        try std.fmt.format(w, "{d}", .{name_start.row});
         try w.writeAll(",\"character\":");
-        try std.fmt.format(w, "{d}", .{start.column});
+        try std.fmt.format(w, "{d}", .{lspCharacterFromByteColumn(text, name_start.row, name_start.column)});
         try w.writeAll("},\"end\":{\"line\":");
-        try std.fmt.format(w, "{d}", .{start.row});
+        try std.fmt.format(w, "{d}", .{name_end.row});
         try w.writeAll(",\"character\":");
-        try std.fmt.format(w, "{d}", .{start.column + @as(u32, @intCast(name.len))});
+        try std.fmt.format(w, "{d}", .{lspCharacterFromByteColumn(text, name_end.row, name_end.column)});
         try w.writeAll("}}}");
     }
     try w.writeAll("]");
