@@ -236,7 +236,7 @@ jobs:
           set -euo pipefail
           evidence="$RUNNER_TEMP/heaven-test-evidence"
           mkdir -p "$evidence"
-          printf '%s\\n' "$(git rev-parse HEAD)" > "$evidence/commit"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$evidence/commit"
           zig build -Dnetwork=false test --summary all 2>&1 | tee "$evidence/zig-test.log"
           touch "$evidence/zig-test.ok"
 
