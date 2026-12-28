@@ -17,6 +17,7 @@
 
 const std = @import("std");
 const mcp_label = @import("mcp_label.zig");
+const mcp_framing = @import("mcp_framing.zig");
 const Allocator = std.mem.Allocator;
 const platform = @import("platform");
 const heaven_expr_mod = @import("heaven_expr");
@@ -111,27 +112,24 @@ pub const McpServer = struct {
         }
     }
 
-    /// Boucle principale MCP: lit JSON-RPC sur stdin, répond sur stdout
+    /// Boucle principale MCP: assemble les frames JSON-RPC indépendamment
+    /// des frontières read(2), avec une limite stricte de 1 MiB par message.
     pub fn run(self: *McpServer) !void {
+        var frames = mcp_framing.FrameBuffer.init(self.allocator);
+        defer frames.deinit();
         var buf: [65536]u8 = undefined;
 
         while (true) {
-            const bytes_read = platform.readStdin(&buf) catch break;
-            if (bytes_read == 0) break;
-            const data = buf[0..bytes_read];
+            const bytes_read = platform.readStdin(&buf) catch return error.IoError;
+            if (bytes_read == 0) {
+                try frames.finish();
+                break;
+            }
+            try frames.append(buf[0..bytes_read]);
 
-            // Traiter chaque ligne JSON séparément (newline-delimited JSON-RPC)
-            var remaining = data;
-            while (remaining.len > 0) {
-                const newline_pos = std.mem.indexOfScalar(u8, remaining, '\n');
-                const line_end = newline_pos orelse remaining.len;
-                const line = std.mem.trim(u8, remaining[0..line_end], " \t\r");
-                remaining = if (newline_pos != null) remaining[line_end + 1 ..] else "";
-
+            while (try frames.popFrame()) |line| {
+                defer self.allocator.free(line);
                 if (line.len == 0) continue;
-
-                // notifications/initialized n'a pas de réponse
-                if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) continue;
 
                 const response = self.handleMessage(line) catch |err| {
                     const err_msg = switch (err) {
@@ -139,14 +137,14 @@ pub const McpServer = struct {
                         error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
                         else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
                     };
-                    _ = platform.writeStdout(err_msg) catch {};
+                    try writeAllStdout(err_msg);
                     continue;
                 };
 
                 if (response.len > 0) {
-                    _ = platform.writeStdout(response) catch {};
-                    _ = platform.writeStdout("\n") catch {};
-                    self.allocator.free(response);
+                    defer self.allocator.free(response);
+                    try writeAllStdout(response);
+                    try writeAllStdout("\n");
                 }
             }
         }
