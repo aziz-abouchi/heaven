@@ -1,3 +1,10 @@
+## 2026-12-28 — Turtle : validation lexicale des tags de langue et blank nodes
+
+- Les tags de langue sont désormais validés : sous-tag initial alphabétique, sous-tags suivants alphanumériques et séparateurs tiret non vides.
+- Les formes numériques, les doubles tirets, les suffixes vides et les underscores sont rejetés.
+- Les blank nodes sans label (_:) sont refusés au lieu d'être enregistrés avec une identité vide.
+- Tests positifs et négatifs ajoutés ; exécution CI en attente.
+
 ## 2026-12-28 — Turtle : refus explicite des échappements non décodés
 
 - Le parseur rejette désormais les échappements de littéraux (`UnsupportedEscape`) au lieu de conserver silencieusement leur syntaxe encodée comme valeur lexicale.
