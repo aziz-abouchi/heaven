@@ -2167,6 +2167,9 @@ pub fn build(b: *std.Build) void {
                 .optimize = optimize,
                 .imports = &.{
                     .{ .name = "platform", .module = platform_mod },
+                    .{ .name = "expr", .module = expr_mod },
+                    .{ .name = "protocol", .module = protocol_mod },
+                    .{ .name = "types", .module = types_mod },
                 },
             }),
         });
