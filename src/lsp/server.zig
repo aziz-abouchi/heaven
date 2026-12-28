@@ -106,8 +106,8 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 return;
             } else if (std.mem.eql(u8, method, "textDocument/didOpen")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
+                const uri = parseTextDocumentUri(params) orelse break :blk null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
-                const uri = jsonStringField(document, "uri") orelse break :blk null;
                 const text = jsonStringField(document, "text") orelse break :blk null;
                 const version = jsonI32Field(document, "version") orelse break :blk null;
 
@@ -116,8 +116,8 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 break :blk handler.runDiagnostics(allocator, parser, uri, opened.text, opened.version) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didChange")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
+                const uri = parseTextDocumentUri(params) orelse break :blk null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
-                const uri = jsonStringField(document, "uri") orelse break :blk null;
                 const version = jsonI32Field(document, "version") orelse break :blk null;
                 const changes = parseContentChanges(allocator, params) catch break :blk null;
                 const parsed_changes = changes orelse break :blk null;
@@ -128,8 +128,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 break :blk handler.runDiagnostics(allocator, parser, uri, changed.text, changed.version) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didClose")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
-                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
-                const uri = jsonStringField(document, "uri") orelse break :blk null;
+                const uri = parseTextDocumentUri(params) orelse break :blk null;
                 _ = documents.close(uri);
                 // LSP clients must clear diagnostics when a document closes.
                 break :blk handler.runDiagnostics(allocator, parser, uri, "", null) catch null;
@@ -144,8 +143,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 break :blk handler.handleCompletion(allocator, id) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/documentSymbol")) {
                 const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const uri = jsonStringField(document, "uri") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const uri = parseTextDocumentUri(params) orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const opened = documents.get(uri) orelse break :blk handler.handleDocumentSymbols(allocator, id, parser, "") catch null;
                 break :blk handler.handleDocumentSymbols(allocator, id, parser, opened.text) catch null;
             } else {
@@ -342,13 +340,39 @@ fn validDocumentUri(uri: []const u8) bool {
     return uri.len > 0 and uri.len <= document_store.MAX_DOCUMENT_URI_BYTES;
 }
 
-fn parseTextDocumentPositionParams(params: std.json.Value) ?TextDocumentPositionParams {
+/// Validate the common TextDocumentIdentifier shape used by notifications
+/// and requests. Keep URI bounds consistent at every entry point.
+fn parseTextDocumentUri(params: std.json.Value) ?[]const u8 {
     const document = jsonObjectField(params, "textDocument") orelse return null;
     const uri = jsonStringField(document, "uri") orelse return null;
     if (!validDocumentUri(uri)) return null;
+    return uri;
+}
+
+fn parseTextDocumentPositionParams(params: std.json.Value) ?TextDocumentPositionParams {
+    const uri = parseTextDocumentUri(params) orelse return null;
     const position_value = jsonObjectField(params, "position") orelse return null;
     const position = jsonPosition(position_value) orelse return null;
     return .{ .uri = uri, .position = position };
+}
+
+test "LSP text document URI parser enforces a shared identifier contract" {
+    const allocator = std.testing.allocator;
+    const valid = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{"uri":"file:///a.hvn"}}, .{});
+    defer valid.deinit();
+    try std.testing.expectEqualStrings("file:///a.hvn", parseTextDocumentUri(valid.value).?);
+
+    const empty = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{"uri":""}}, .{});
+    defer empty.deinit();
+    try std.testing.expect(parseTextDocumentUri(empty.value) == null);
+
+    const absent = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{}}, .{});
+    defer absent.deinit();
+    try std.testing.expect(parseTextDocumentUri(absent.value) == null);
+
+    const wrong_type = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{"uri":42}}, .{});
+    defer wrong_type.deinit();
+    try std.testing.expect(parseTextDocumentUri(wrong_type.value) == null);
 }
 
 test "LSP text document position params reject malformed URIs and coordinates" {
