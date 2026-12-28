@@ -2163,8 +2163,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "expr", .module = expr_mod },
             .{ .name = "platform", .module = platform_mod },
-            .{ .name = "compiler_scope", .module = compiler_scope_mod },
-            .{ .name = "compiler_diagnostics", .module = compiler_diagnostics_mod },
+            .{ .name = "scope.zig", .module = compiler_scope_mod },
+            .{ .name = "diagnostics.zig", .module = compiler_diagnostics_mod },
         },
     });
     const compiler_typer_mod = b.createModule(.{
@@ -2175,8 +2175,8 @@ pub fn build(b: *std.Build) void {
             .{ .name = "expr", .module = expr_mod },
             .{ .name = "platform", .module = platform_mod },
             .{ .name = "types", .module = types_mod },
-            .{ .name = "compiler_scope", .module = compiler_scope_mod },
-            .{ .name = "compiler_diagnostics", .module = compiler_diagnostics_mod },
+            .{ .name = "scope.zig", .module = compiler_scope_mod },
+            .{ .name = "diagnostics.zig", .module = compiler_diagnostics_mod },
         },
     });
 
@@ -2208,8 +2208,8 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "expr", .module = expr_mod },
                     .{ .name = "protocol", .module = protocol_mod },
                     .{ .name = "types", .module = types_mod },
-                    .{ .name = "compiler_scope", .module = compiler_scope_mod },
-                    .{ .name = "compiler_diagnostics", .module = compiler_diagnostics_mod },
+                    .{ .name = "scope.zig", .module = compiler_scope_mod },
+                    .{ .name = "diagnostics.zig", .module = compiler_diagnostics_mod },
                     .{ .name = "compiler_ast_bridge", .module = compiler_ast_bridge_mod },
                     .{ .name = "compiler_typer", .module = compiler_typer_mod },
                 },
