@@ -528,7 +528,11 @@ pub const Infer = struct {
     }
 
     fn isTypeVariable(name: []const u8) bool {
-        return std.mem.startsWith(u8, name, "_t");
+        if (!std.mem.startsWith(u8, name, "_t") or name.len <= 2) return false;
+        for (name[2..]) |digit| {
+            if (digit < '0' or digit > '9') return false;
+        }
+        return true;
     }
 
     fn resolveType(self: *Infer, ty: Id) TypeError!Id {
@@ -758,7 +762,7 @@ pub const Infer = struct {
                     return try allocator.dupe(u8, "?");
                 }
                 const name = self.store.interner.resolve(node.payload);
-                if (std.mem.startsWith(u8, name, "_t")) {
+                if (isTypeVariable(name)) {
                     return try allocator.dupe(u8, name);
                 }
                 return try allocator.dupe(u8, name);
@@ -876,6 +880,15 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "type variable names require a numeric suffix" {
+    try std.testing.expect(Infer.isTypeVariable("_t0"));
+    try std.testing.expect(Infer.isTypeVariable("_t42"));
+    try std.testing.expect(!Infer.isTypeVariable("_text"));
+    try std.testing.expect(!Infer.isTypeVariable("_t"));
+    try std.testing.expect(!Infer.isTypeVariable("_t1x"));
+    try std.testing.expect(!Infer.isTypeVariable("t0"));
+}
 
 test "infer — int literal" {
     const allocator = std.testing.allocator;
