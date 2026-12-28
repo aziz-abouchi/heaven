@@ -5,7 +5,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Pilotage et pédagogie
 
 - [`_hcf_store.md`](./_hcf_store.md) — contrat d'admission atomique et bornée du futur ContentStore HCF.
-- [`_p2p_package_store.md`](./_p2p_package_store.md) — RFC package manager/marketplace fédérée et distribution P2P par contenu vérifié ; CIDv1 livré, ContentStore/résolution/transports restant à implémenter.
 - [`_hcf_cid.md`](./_hcf_cid.md) — contrat HCF-CID v1 : CIDv1/base32, codecs et multihash supportés, vérification de blocs et limites de la première tranche de code.
 
 
@@ -178,20 +177,14 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
-- [`_hab_framework_roadmap.md`](./_hab_framework_roadmap.md) — feuille de route indépendante du framework web généraliste Hab : runtime réactif, composants, plateforme navigateur, accessibilité, sécurité, performance et migration Heaven-native.
-
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
 
-- [`_heaven_web_ide.md`](./_heaven_web_ide.md) — feuille de route H0–H4 de l'application Heaven Web IDE construite avec Hab ; Hab reste un framework web généraliste indépendant.
-- [`_hde_control_plane.md`](./_hde_control_plane.md) — contrat commun HDE pour identités, événements, métriques, commandes, capacités, permissions et isolation ; architecture proposée, pas un service unifié déjà implémenté.
-- [`_repl_type_driven_development.md`](./_repl_type_driven_development.md) — REPL de première classe du Web IDE, développement piloté par les types, holes, contraintes, preuves et séparation exploration/vérification/exécution ; spécification cible, pas une implémentation complète.
-- [`_heaven_development_environment.md`](./_heaven_development_environment.md) — architecture de la suite d'outils distincts : Debugger, Process Manager, Resources Manager, Profiler, Quality & Verification, E-Graph Studio et REPL.
 - [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
 - [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
 - [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — contrat de lowering des graphes réactifs depuis Heaven vers les runtimes.
 - [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — frontière Heaven/River/Hab et scheduling réactif.
 
-- [`_hab_workbench.md`](./_hab_workbench.md) — ancien document de cadrage du Workbench, conservé comme pointeur historique ; son périmètre produit est remplacé par les documents HDE et Heaven Web IDE ci-dessus.
+- [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
 
 ## Plans et chantiers
@@ -212,3 +205,5 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 ## Documents récents (2026-11-30)
 
 - `_leibniz_mir_plan.md` — décision d'architecture MIR (chemin d'exécution unique, phases P1→P6) et carte stratégique Leibniz.
+
+- [`_mir_typed_metadata_m1.md`](./_mir_typed_metadata_m1.md) — fondations des métadonnées MIR typées et propagation conservative.
