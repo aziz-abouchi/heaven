@@ -150,6 +150,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
   mathématique.
 
 - [`_proof_driven_development.md`](./_proof_driven_development.md) — programmation pilotée par les types, les preuves et la sémantique : état réel des holes/cases, invariants, synthèse guidée, certificats MIR/e-graph et vérification distribuée.
+- [`_repl_type_driven_development.md`](./_repl_type_driven_development.md) — REPL de première classe dans la suite Web : développement interactif type-driven, exploration, holes, preuves, évaluation sûre et jalons de vérification.
 
 ## Raisonnement et assistance au développement
 
