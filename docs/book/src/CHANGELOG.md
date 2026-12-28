@@ -1,9 +1,3 @@
-## 2026-12-28 — Rapport JSON du doctor natif
-
-- Ajout d'une sortie JSON structurée pour les 12 entrées contrôlées par le doctor natif.
-- CI vérifie unicité des contrôles, forme du rapport et statut de chaque entrée.
-- Limites documentées : inventaire de présence uniquement, pas un audit complet de l'environnement ni une preuve de sécurité.
-
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
@@ -11,6 +5,12 @@
 - Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
 - Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
 - Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
+
+## 2026-12-28 — Rapport JSON du doctor natif
+
+- Ajout d'une sortie JSON structurée pour les 12 entrées contrôlées par le doctor natif.
+- CI vérifie unicité des contrôles, forme du rapport et statut de chaque entrée.
+- Limites documentées : inventaire de présence uniquement, pas un audit complet de l'environnement ni une preuve de sécurité.
 
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
