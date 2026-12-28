@@ -7,14 +7,12 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_hcf_store.md`](./_hcf_store.md) — contrat d'admission atomique et bornée du futur ContentStore HCF.
 - [`_hcf_cid.md`](./_hcf_cid.md) — contrat HCF-CID v1 : CIDv1/base32, codecs et multihash supportés, vérification de blocs et limites de la première tranche de code.
 
-
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes des composants et gates Correctness/GREEN/FAST.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
-
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
 ## Spec cœur
@@ -31,17 +29,13 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_green_fast_bidirectional_proof_contract.md`](./_green_fast_bidirectional_proof_contract.md) — contrat Green & Fast de bidirectionnalité, dualité, certificats incrémentaux et preuves de préservation ; architecture normative proposée, non chaîne complète implémentée.
 - [`_performance_charter.md`](./_performance_charter.md) — protocole reproductible, corpus et budgets pour les comparaisons de performance ; objectifs, pas résultats établis.
 - [`_bench.md`](./_bench.md) — benchmarks Heaven et harness natif inter-langages.
-- `_style_infix.md` — politique infixe par défaut (opérateurs,
-  branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
-- `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison
-  structurelle (N1 résolu, N2 ouvert).
-- `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
-  Heaven (ce que Heaven ajoute / perd).
+- `_style_infix.md` — politique infixe par défaut (opérateurs, branches d'`if`). Formes préfixes proscrites (`(== a b)`, etc.).
+- `_h1_qualified_sym.md` — Sym qualifié (`module.Sym`), comparaison structurelle (N1 résolu, N2 ouvert).
+- `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules Heaven (ce que Heaven ajoute / perd).
 
 ## Sciences et ingénierie
 
 - [`_exact_rational_arithmetic.md`](./_exact_rational_arithmetic.md) — rationnels exacts bornés pour conversions et calculs scientifiques sans arrondi.
-
 - [`_cross_disciplinary_foundations.md`](./_cross_disciplinary_foundations.md) — programme de représentations sémantiques multidisciplinaires et de méthodes scientifiques.
 - [`../science/quantity.md`](../science/quantity.md) — prototype de quantités dimensionnées et unités SI.
 - [`../science/uncertainty.md`](../science/uncertainty.md) — prototypes d'intervalles bornés `f64` et rationnels exacts bornés, sans revendication probabiliste ni garantie d'arrondi dirigé.
@@ -56,18 +50,11 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
 ## Bugs actifs (documentés, non corrigés)
-- `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
-  faux positifs sur fichiers valides. Contournement : `--run-test`.
-- `_module_value_ref_bug.md` — référence qualifiée à une valeur de
-  module (`TR.registry_builtin`) ne se résout pas cross-module.
-  Contournement : exposer comme fonction zéro-arg.
-- `_heaven_prove_kernel_bug.md` — `Heaven.evalProve` retourne
-  `Ok("Usage: …")` sur input invalide, panic sur tactics block.
-  Contournement : `heaven_prove` limité à `a == b`.
+- `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter) faux positifs sur fichiers valides. Contournement : `--run-test`.
+- `_module_value_ref_bug.md` — référence qualifiée à une valeur de module (`TR.registry_builtin`) ne se résout pas cross-module. Contournement : exposer comme fonction zéro-arg.
+- `_heaven_prove_kernel_bug.md` — `Heaven.evalProve` retourne `Ok("Usage: …")` sur input invalide, panic sur tactics block. Contournement : `heaven_prove` limité à `a == b`.
 - `_mir_let_gap.md` — `let x = v in body` non normalisé par compile-qbe, run OK (2026-11-30).
-- `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables,
-  3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`.
-  `egraph_query` et `heaven_expand` désactivés (`3f878fc`).
+- `_tool_audit_2026-11-09.md` — audit des 16 outils MCP : 6 stables, 3 faux, 1 crash, 1 suspect, 5 invisibles via `heaven mcp`. `egraph_query` et `heaven_expand` désactivés (`3f878fc`).
 
 ## Problèmes résolus conservés comme historique
 
@@ -88,7 +75,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Fondements du noyau et HoTT
 
-- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.\n- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
+- [`_cubical_foundations_roadmap.md`](./_cubical_foundations_roadmap.md) — fondation cible HoTT cubique computationnelle, univalence computationnelle, HITs et intégration QTT ; prototype cubique et mécanisation non implémentés.
+- [`_heaven_otp_hkt_hit.md`](./_heaven_otp_hkt_hit.md) — comportements Heaven OTP, HKT, HIT, supervision, protocoles et intégration Hab/River. Décision d'architecture proposée, non implémentée.
 - [`_core_syntax.md`](./_core_syntax.md) — draft descriptif de la syntaxe du noyau ; les écarts et points à vérifier sont explicitement signalés.
 - [`_hott.md`](./_hott.md) — analyse historique des voies axiomatique et cubique.
 
@@ -96,12 +84,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_zig_bootstrap_boundary.md`](./_zig_bootstrap_boundary.md) — décision : Zig est un bootstrap transitoire ; contrats, catégories de composants et trajectoire de migration Heaven-native.
 - [`_selfhosting_roadmap.md`](./_selfhosting_roadmap.md) — étapes historiques et état du self-hosting ; à lire avec la frontière Zig/Heaven-native.
-
 - [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
-
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
 - [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, choix binaires polarisés `STSelect` / `STOffer`, dualité et limites de projection.
-
 - [`_mir_ssa_v1.md`](./_mir_ssa_v1.md) — validateur SSA V1 : dominance, disponibilité des registres et entrées phi, avec coûts et limites explicites.
 - [`_mir_typed_m0_audit.md`](./_mir_typed_m0_audit.md) — audit M0 de la préservation des signatures, quantités QTT et projection vers les registres de paramètres MIR ; premier incrément implémenté, typage des résultats et validation SSA encore à réaliser.
 
@@ -109,11 +94,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) — matching strict des profils JavaScript/WASM distincts des familles de backend.
 - [`_bce_batch_planning_v1.md`](./_bce_batch_planning_v1.md) — résolution atomique et déterministe d'un ensemble d'exigences de capacités.
-
 - [`_target_native_compilation.md`](./_target_native_compilation.md) — contrat Target-Native First, sélection Reuse/Adapt/Lower/Implement, profils versionnés et compilation bidirectionnelle ; JVM/BEAM prospectifs.
-- [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend opérationnel revendiqué.
-
-- [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection `Reuse/Adapt/Lower/Implement`, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
+- [`_jvm_beam_capability_research.md`](./_jvm_beam_capability_research.md) — recherche des capacités JVM/JDK 25 et BEAM/OTP 29 ; aucune toolchain ni backend JVM/BEAM implémenté.
+- [`_backend_interoperability.md`](./_backend_interoperability.md) — principe Target-Native First, sélection Reuse/Adapt/Lower/Implement, contrats de capacités, fidélité et interopérabilité multi-cibles. Décision d'architecture, moteur générique non implémenté.
 - [`_backend_capability_equalization.md`](./_backend_capability_equalization.md) — planner déterministe BCE, exigences de capacités, fidélité et sélection déclarative d'un provider ; première tranche pure à provider unique.
 
 ## WebAssembly et interopérabilité WASI
@@ -121,22 +104,19 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_wasi_component_model.md`](./_wasi_component_model.md) — intégration de WASI 0.3.3 comme backend WebAssembly optionnel, mappings async/streams/futures, capabilities, bidirectionnalité et jalons d'intégration. Décision d'architecture ; backend Component Model non encore implémenté.
 - [`_wasi_gap.md`](./_wasi_gap.md) — état vérifié du module WASI Preview 1 et écarts vers le Component Model.
 - [`_wasm_targets.md`](./_wasm_targets.md) — séparation WASM freestanding, module WASI Preview 1 et composant WASI 0.3.3.
-
 - [`_packages_deployment_node_lifecycle.md`](./_packages_deployment_node_lifecycle.md) — contrat cible pour packages, registre, lockfile, supply chain, déploiements versionnés, hot reload, rollback et cycle de vie/drainage des nœuds ; architecture proposée, non implémentée.
 
 ## Runtime, continuations et mémoire
 
 - [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
-
-
 - [`_r1_eval_machine.md`](./_r1_eval_machine.md) — contrat de machine d'évaluation explicite : frames, slot de résultat, reprise sans replay, migration R1 et tests bloquants. Décision d'architecture ; implémentation en cours.
 - [`_runtime_execution_audit.md`](./_runtime_execution_audit.md) — audit transversal faisant foi pour l'état réel et la convergence effets/continuations/scheduler/acteurs/OTP/QTT/distribution ; séquencement R0-R8.
 - [`_preemptive_continuations_qtt.md`](./_preemptive_continuations_qtt.md) — cible de multitâche préemptif aux safepoints, reprise par continuation one-shot et transfert de propriété QTT. Décision d'architecture et plan, non implémentés de bout en bout.
 - [`_continuations.md`](./_continuations.md) — historique du prototype prompts/continuations ; lire avec la nouvelle spécification pour distinguer les prototypes partiels de la préemption effective.
 - [`_memory.md`](./_memory.md) — état de la couche mémoire, QTT et Perceus/FBIP ; la vérification dépendante complète reste à implémenter.
 - [`_memory_regions.md`](./_memory_regions.md) — contrat commun des régions mémoire pour l'interpréteur, QBE et WASM ; niveaux de garantie et séquencement QTT/ownership.
-- [`_http_debug_crash.md`](./_http_debug_crash.md) — historique du panic DebugAllocator, expérience `retain_metadata=false`, contrôle GPA et reproducer `compile-qbe`.
+- [`_http_debug_crash.md`](./_http_debug_crash.md) — historique du panic DebugAllocator, expérience retain_metadata=false, contrôle GPA et reproducer compile-qbe.
 
 ## Sécurité
 
@@ -144,21 +124,15 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Base de confiance et garanties
 
-- [`_trust_base.md`](./_trust_base.md) : périmètre réel du noyau Peano,
-  hypothèses axiomatiques, statuts de preuve, limites G1-G4 et contrôles CI.
-  `tests/trust_check.sh` vérifie la cohérence structurelle, pas la soundness
-  mathématique.
-
+- [`_trust_base.md`](./_trust_base.md) — périmètre réel du noyau Peano, hypothèses axiomatiques, statuts de preuve, limites G1-G4 et contrôles CI. tests/trust_check.sh vérifie la cohérence structurelle, pas la soundness mathématique.
 - [`_proof_driven_development.md`](./_proof_driven_development.md) — programmation pilotée par les types, les preuves et la sémantique : état réel des holes/cases, invariants, synthèse guidée, certificats MIR/e-graph et vérification distribuée.
 
 ## Raisonnement et assistance au développement
 
 - [`_mathlib_index_interop.md`](./_mathlib_index_interop.md) — contrat d'indexation des déclarations Lean/Mathlib avec provenance immuable ; les énoncés importés restent externes et les proof terms exigent une vérification locale par ProofCore.
-
 - [`_smtlib_interoperability.md`](./_smtlib_interoperability.md) — contrat d'émission SMT-LIB bornée, d'oracles Z3/cvc5 et de certification indépendante par ProofCore ; émetteur et adaptateurs non implémentés.
-
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — contrat commun des résultats miniKanren/Prolog/ontologie, provenance et frontières de confiance, consommé par l'orchestrateur natif.
-- [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d’adaptateurs, sélection par capacités, adaptateurs RDFS, Prolog et miniKanren natifs, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
+- [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre borné d'adaptateurs, sélection par capacités, adaptateurs RDFS, Prolog et miniKanren natifs, collecte des résultats et frontières de confiance ; connecteurs externes encore à construire.
 
 ## Compilation certifiée
 
@@ -177,27 +151,26 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
+- [`_hab_framework_roadmap.md`](./_hab_framework_roadmap.md) — feuille de route indépendante du framework web généraliste Hab : runtime réactif, composants, plateforme navigateur, accessibilité, sécurité, performance et migration Heaven-native.
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
-
 - [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
 - [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
 - [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — contrat de lowering des graphes réactifs depuis Heaven vers les runtimes.
 - [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — frontière Heaven/River/Hab et scheduling réactif.
 
-- [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
+- [`_hab_workbench.md`](./_hab_workbench.md) — ancien document de cadrage ; voir les spécifications distinctes du framework Hab, du Heaven Web IDE et du Heaven Development Environment.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
 
 ## Plans et chantiers
 
-- `_check_v2_plan.md` — détection des variables non définies.
-  Fondation `Bridge.roots` en place (`7430b15`), walker à implémenter.
+- `_check_v2_plan.md` — détection des variables non définies. Fondation Bridge.roots en place (7430b15), walker à implémenter.
 
 Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 
 ## Session 48 — documents (2026-11-10)
 
-- `_qtt_fn_design.md` — décision QTT fn : `linear` nu (4ccf1bf).
-- `_qtt_bindings_bugs.md` — 3 bugs pipeline `let linear`.
+- `_qtt_fn_design.md` — décision QTT fn : linear nu (4ccf1bf).
+- `_qtt_bindings_bugs.md` — 3 bugs pipeline let linear.
 - `_selfhosting_roadmap.md` — roadmap auto-hébergement (Phase A+B, Session 49).
 - `_registry_autoritaire_plan.md` — plan B1-B7 MCP, dont cycle de vie, admission et tests de protocole.
 - `_unbound_walker_gaps.md` — limites walker unbound (269→266 sur lib/).
