@@ -19,14 +19,45 @@ fn lspCharacterFromByteColumn(source: []const u8, line: u32, byte_col: u32) u32 
 
     var line_end = line_start;
     while (line_end < source.len and source[line_end] != '\n') : (line_end += 1) {}
+    // CRLF is one line ending: the carriage return is not an LSP character.
+    if (line_end > line_start and source[line_end - 1] == '\r') line_end -= 1;
 
     const limit = @min(@as(usize, byte_col), line_end - line_start);
     var byte_index: usize = 0;
     var utf16_units: u32 = 0;
-    while (byte_index < limit) : (byte_index += 1) {
+    while (byte_index < limit) {
         const byte = source[line_start + byte_index];
-        if ((byte & 0xC0) == 0x80) continue;
-        utf16_units += if (byte >= 0xF0) 2 else 1;
+        const sequence_len: usize = if (byte < 0x80)
+            1
+        else if (byte >= 0xC2 and byte <= 0xDF)
+            2
+        else if (byte >= 0xE0 and byte <= 0xEF)
+            3
+        else if (byte >= 0xF0 and byte <= 0xF4)
+            4
+        else
+            1;
+
+        // A byte column inside a multi-byte code point maps to the position
+        // before that code point; Tree-sitter normally reports boundaries.
+        if (sequence_len > limit - byte_index) break;
+
+        var valid = true;
+        var continuation: usize = 1;
+        while (continuation < sequence_len) : (continuation += 1) {
+            if ((source[line_start + byte_index + continuation] & 0xC0) != 0x80) {
+                valid = false;
+                break;
+            }
+        }
+        if (!valid) {
+            byte_index += 1;
+            utf16_units += 1; // malformed byte is represented as U+FFFD
+            continue;
+        }
+
+        byte_index += sequence_len;
+        utf16_units += if (sequence_len == 4) 2 else 1;
     }
     return utf16_units;
 }
@@ -87,11 +118,14 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     else
         std.fmt.bufPrint(&msg_buf, "**{s}** ({s})", .{ name, ntype }) catch name;
 
-    var result_buf: [512]u8 = undefined;
-    const result = std.fmt.bufPrint(&result_buf, "{{\"contents\":{{\"kind\":\"markdown\",\"value\":\"{s}\"}}}}", .{msg}) catch
-        return handleHover(allocator, id);
+    var result_buf: std.ArrayListUnmanaged(u8) = .{};
+    defer result_buf.deinit(allocator);
+    const result_writer = result_buf.writer(allocator);
+    try result_writer.writeAll("{\"contents\":{\"kind\":\"markdown\",\"value\":");
+    try writeJsonString(allocator, result_writer, msg);
+    try result_writer.writeAll("}}");
 
-    return protocol.formatResponse(allocator, id, result);
+    return protocol.formatResponse(allocator, id, result_buf.items);
 }
 
 pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
@@ -290,4 +324,34 @@ test "LSP diagnostic JSON strings are escaped" {
 
     try writeJsonString(allocator, output.writer(allocator), "quote: \" and newline:\n");
     try std.testing.expectEqualStrings("\"quote: \\\" and newline:\\n\"", output.items);
+}
+
+
+test "LSP UTF-16 conversion handles BMP and supplementary characters" {
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn("", 0, 0));
+    try std.testing.expectEqual(@as(u32, 1), lspCharacterFromByteColumn("é", 0, 2));
+    try std.testing.expectEqual(@as(u32, 2), lspCharacterFromByteColumn("😀", 0, 4));
+    try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn("a😀b", 0, 5));
+}
+
+test "LSP UTF-16 conversion is line-local for CRLF documents" {
+    const source = "first\r\né😀z";
+    try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn(source, 1, 6));
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn(source, 2, 0));
+}
+
+test "LSP UTF-16 conversion clamps byte columns to the line boundary" {
+    try std.testing.expectEqual(@as(u32, 4), lspCharacterFromByteColumn("aé😀", 0, 99));
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn("abc", 1, 3));
+}
+
+test "LSP UTF-16 conversion excludes CR from CRLF line endings" {
+    const source = "abc\\r\\nnext";
+    try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn(source, 0, 4));
+    try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn(source, 0, 99));
+}
+
+test "LSP UTF-16 conversion does not count a partial UTF-8 sequence" {
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn("éx", 0, 1));
+    try std.testing.expectEqual(@as(u32, 1), lspCharacterFromByteColumn("aéx", 0, 2));
 }
