@@ -2630,10 +2630,20 @@ pub fn nativeToSExpr(input: []const u8, allocator: std.mem.Allocator) NativeErro
     return allocator.dupe(u8, result); // copie hors de l'arène
 }
 
-/// Compte les occurrences d'un symbole `name` dans l'arbre d'AST `id`.
-/// Gère le shadowing : un `lambda` ou un `bind` qui rebinde `name`
-/// masque les occurrences dans son corps.
+/// Saturating addition for usage counts. maxInt is the conservative
+/// "unknown/unsupported shape" sentinel and must never wrap to zero.
+fn addUsageCounts(a: usize, b: usize) usize {
+    const unknown = std.math.maxInt(usize);
+    if (a == unknown or b == unknown or b > unknown - a) return unknown;
+    return a + b;
+}
+
+/// Counts free occurrences of `name` in the primitive Core subset.
+/// Unsupported/unlowered tags return maxInt(usize), a fail-closed sentinel:
+/// QTT callers comparing the count with 0 or 1 will reject instead of
+/// silently accepting a term whose usages were not traversed.
 pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
+    if (id >= store.len()) return std.math.maxInt(usize);
     const node = store.get(id);
     switch (node.tag) {
         .sym => {
@@ -2644,45 +2654,42 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
         .apply => {
             var total = countSymUses(store, node.payload, name);
             for (store.spanSliceConst(node.span_a)) |child| {
-                total += countSymUses(store, child, name);
+                total = addUsageCounts(total, countSymUses(store, child, name));
             }
             return total;
         },
         .lambda => {
-            // Un paramètre de lambda masque le nom extérieur — comportement
-            // correct pour le shadowing.
             const bound = store.interner.resolve(node.payload);
             if (std.mem.eql(u8, bound, name)) return 0;
             var total: usize = 0;
             for (store.spanSliceConst(node.span_a)) |child| {
-                total += countSymUses(store, child, name);
+                total = addUsageCounts(total, countSymUses(store, child, name));
             }
             return total;
         },
         .bind => {
-            // La valeur est évaluée dans la portée extérieure : elle doit
-            // donc toujours être parcourue, même si le binding masque name.
             const children = store.spanSliceConst(node.span_a);
-            if (children.len == 0) return 0;
-
+            if (children.len == 0) return std.math.maxInt(usize);
             var total = countSymUses(store, children[0], name);
-
-            // Seul le corps est dans la portée du nouveau binding.
             const bound = store.interner.resolve(node.payload);
             if (!std.mem.eql(u8, bound, name)) {
                 for (children[1..]) |child| {
-                    total += countSymUses(store, child, name);
+                    total = addUsageCounts(total, countSymUses(store, child, name));
                 }
             }
             return total;
         },
         .relation => {
             var total: usize = 0;
-            for (store.spanSliceConst(node.span_a)) |child| total += countSymUses(store, child, name);
-            for (store.spanSliceConst(node.span_b)) |child| total += countSymUses(store, child, name);
+            for (store.spanSliceConst(node.span_a)) |child| {
+                total = addUsageCounts(total, countSymUses(store, child, name));
+            }
+            for (store.spanSliceConst(node.span_b)) |child| {
+                total = addUsageCounts(total, countSymUses(store, child, name));
+            }
             return total;
         },
-        else => return 0,
+        else => return std.math.maxInt(usize),
     }
 }
 
@@ -3285,6 +3292,28 @@ test "countSymUses — bind n'affecte pas les autres noms" {
 
     try std.testing.expectEqual(@as(usize, 2), countSymUses(&store, b, "y"));
     try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, b, "x"));
+}
+
+test "countSymUses fails closed on unsupported Core tags" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const unknown = try store.hole(0);
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, unknown, "x"));
+
+    const x = try store.sym("x");
+    const wrapped = try store.apply(x, &.{unknown});
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, wrapped, "x"));
+}
+
+test "countSymUses saturates instead of wrapping unsupported usage to zero" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const unknown = try store.hole(0);
+    const x = try store.sym("x");
+    const wrapped = try store.apply(x, &.{ unknown, unknown });
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, wrapped, "x"));
 }
 
 test "evar — mkEvar crée des payloads uniques" {
