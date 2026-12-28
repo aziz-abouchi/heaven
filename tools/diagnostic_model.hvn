@@ -1,7 +1,7 @@
 -- Heaven-native diagnostic contract predicates.
--- The current source frontend does not yet provide a stable record/ADT
--- boundary for this shape, so this module validates each field group
--- independently. Transport adapters assemble the concrete LSP payload.
+-- Keep predicates in public infix syntax: prefix binary operators are not
+-- part of the supported expression surface. The CLI/LSP adapters still
+-- assemble the concrete transport records.
 
 severity_error = "error"
 severity_warning = "warning"
@@ -14,70 +14,47 @@ proof_differentially_validated = "differentially_validated"
 proof_trusted = "trusted"
 proof_proved = "proved"
 
-nonempty_string value = (> (string_length value) 0)
+nonempty_string value = string_length value > 0
 
 severity_valid severity =
-  (if (= severity severity_error) true
-    (if (= severity severity_warning) true
-      (if (= severity severity_info) true
-        (= severity severity_hint))))
+  severity == severity_error || severity == severity_warning ||
+  severity == severity_info || severity == severity_hint
 
 proof_status_valid status =
-  (if (= status proof_not_applicable) true
-    (if (= status proof_tested) true
-      (if (= status proof_differentially_validated) true
-        (if (= status proof_trusted) true
-          (= status proof_proved)))))
+  status == proof_not_applicable || status == proof_tested ||
+  status == proof_differentially_validated || status == proof_trusted ||
+  status == proof_proved
 
-ascii_upper c = (if (>= c 65) (<= c 90) false)
+ascii_upper c = c >= 65 && c <= 90
 
 diagnostic_code_valid code =
-  (if (>= (string_length code) 5)
-    (if (<= (string_length code) 13)
-      (ascii_upper (peek_byte (string_ptr code) 0))
-      false)
-    false)
+  string_length code >= 5 && string_length code <= 13 &&
+  ascii_upper (peek_byte (string_ptr code) 0)
 
-position_valid line character =
-  (if (>= line 0) (>= character 0) false)
+position_valid line character = line >= 0 && character >= 0
 
 position_before_or_equal start_line start_character end_line end_character =
-  (if (< start_line end_line) true
-    (if (> start_line end_line) false
-      (if (< start_character end_character)
-        true
-        (= start_character end_character))))
+  start_line < end_line ||
+  (start_line == end_line && start_character <= end_character)
 
 range_valid start_line start_character end_line end_character =
-  (if (position_valid start_line start_character)
-    (if (position_valid end_line end_character)
-      (position_before_or_equal start_line start_character end_line end_character)
-      false)
-    false)
+  position_valid start_line start_character &&
+  position_valid end_line end_character &&
+  position_before_or_equal start_line start_character end_line end_character
 
-related_count_valid count =
-  (if (>= count 0) (<= count 64) false)
+related_count_valid count = count >= 0 && count <= 64
 
 proof_evidence_valid kernel version digest =
-  (if (nonempty_string kernel)
-    (if (nonempty_string version) (nonempty_string digest) false)
-    false)
+  nonempty_string kernel && nonempty_string version && nonempty_string digest
 
 proof_claim_valid status has_evidence kernel version digest =
-  (if (= status proof_proved)
-    (if has_evidence (proof_evidence_valid kernel version digest) false)
-    (if has_evidence false true))
+  (status == proof_proved && has_evidence && proof_evidence_valid kernel version digest) ||
+  (status != proof_proved && has_evidence == false)
 
 diagnostic_valid code severity message source status related_count =
-  (if (diagnostic_code_valid code)
-    (if (severity_valid severity)
-      (if (proof_status_valid status)
-        (if (nonempty_string message)
-          (if (nonempty_string source) (related_count_valid related_count) false)
-          false)
-        false)
-      false)
-    false)
+  diagnostic_code_valid code && severity_valid severity &&
+  proof_status_valid status && nonempty_string message &&
+  nonempty_string source && related_count_valid related_count
 
 model_check true = "Heaven diagnostic model: ok"
 model_check false = "Heaven diagnostic model: invalid"
