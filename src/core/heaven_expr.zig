@@ -281,14 +281,26 @@ pub const Heaven = struct {
     imported_files: std.StringHashMapUnmanaged([]const u8) = .{},
 
     pub fn init(allocator: std.mem.Allocator) !*Heaven {
-        const self = try allocator.create(Heaven);
-        errdefer allocator.destroy(self);
-        const store = try allocator.create(Store);
-        errdefer allocator.destroy(store);
         const is_wasm = builtin.cpu.arch == .wasm32;
         const initial_nodes: usize = if (is_wasm) 16_384 else 200_000;
         const initial_pool: usize = if (is_wasm) 4_096 else 50_000;
         const initial_lits: usize = if (is_wasm) 8_192 else 100_000;
+        return initWithCapacity(allocator, initial_nodes, initial_pool, initial_lits);
+    }
+
+    /// Initialize a compiler/runtime context with explicit Store reservations.
+    /// The caller may choose a source-sized initial capacity; Store growth
+    /// remains fallible, so this is a memory/latency hint, never a hard limit.
+    pub fn initWithCapacity(
+        allocator: std.mem.Allocator,
+        initial_nodes: usize,
+        initial_pool: usize,
+        initial_lits: usize,
+    ) !*Heaven {
+        const self = try allocator.create(Heaven);
+        errdefer allocator.destroy(self);
+        const store = try allocator.create(Store);
+        errdefer allocator.destroy(store);
         store.* = try Store.initWithCapacity(allocator, initial_nodes, initial_pool, initial_lits);
         errdefer store.deinit();
         const env = try engine_expr.Env.create(allocator);
