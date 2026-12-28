@@ -1,3 +1,8 @@
+## 2026-12-28 — Matrice d'enforcement des capabilities
+
+- Actualise la matrice TCP/TLS/UDP/filesystem et distingue les opérations vérifiées des limites de provenance restantes.
+- Documente les chemins fermés avec `NotSupported` et rappelle que l'acquisition self-service n'est pas une sandbox.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
