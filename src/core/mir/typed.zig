@@ -332,7 +332,8 @@ test "metadata table rejects overlap in trailing untyped registers" {
 }
 
 test "metadata table rejects remapping range overflow" {
-    const allocator = @import("std").testing.allocator;
+    const std = @import("std");
+    const allocator = std.testing.allocator;
     var source = ValueMetadataTable{};
     defer source.deinit(allocator);
     var target = ValueMetadataTable{};
