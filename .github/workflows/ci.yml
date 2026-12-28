@@ -229,6 +229,19 @@ jobs:
           HEAVEN_STRICT_QBE: "1"
         run: zig build -Dnetwork=false test
 
+      - name: Exercise Heaven-native diagnostic model
+        run: |
+          set -euo pipefail
+          ./zig-out/bin/heaven run tools/diagnostic_model.hvn | tee "$RUNNER_TEMP/heaven-diagnostic-model.txt"
+          probe_count="$(grep -Ec '^diagnostic probe [0-9]+' "$RUNNER_TEMP/heaven-diagnostic-model.txt" || true)"
+          ok_count="$(grep -Fxc "Heaven diagnostic model: ok" "$RUNNER_TEMP/heaven-diagnostic-model.txt" || true)"
+          if grep -F "Heaven diagnostic model: invalid" "$RUNNER_TEMP/heaven-diagnostic-model.txt"; then
+            echo "Diagnostic model invariant failed" >&2
+            exit 1
+          fi
+          test "$probe_count" -eq 28
+          test "$ok_count" -eq 28
+
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
         # passaient les tests Zig : seule cette suite les detecte. Bloquant.
