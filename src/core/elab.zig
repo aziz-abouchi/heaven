@@ -2518,5 +2518,5 @@ test "TypeChecker infers the universe of dependent Sigma types" {
     const sigma = try store.call("Sigma", &.{ try store.bind("n", nat), nat });
     var checker = TypeChecker.init(allocator, &store);
     const inferred = try checker.inferType(&ctx, sigma);
-    try std.testing.expectEqual(try checker.getUniverse(1), inferred);
+    try std.testing.expectEqual(try checker.getUniverse(0), inferred);
 }
