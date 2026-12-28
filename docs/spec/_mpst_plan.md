@@ -111,3 +111,15 @@ plutôt que de boucler ou de récursiver indéfiniment. Le nettoyage coupe
 itérative et reste idempotent. Ce garde-fou ne constitue pas un support
 de récursion MPST : les protocoles récursifs typés nécessitent une
 représentation explicite `mu/var` avec règles de garde et de dualité.
+
+
+### Nettoyage des continuations SessionType borné en pile
+
+Le nettoyage de `SessionType` est désormais itératif : une projection
+longue ne consomme plus une profondeur de pile proportionnelle au nombre
+d'étapes lors de sa libération. Un cycle malformé dans les pointeurs de
+continuation est détecté et coupé avant la destruction des nœuds possédés.
+La racine passée par valeur empruntée n'est jamais détruite. Des tests
+adversariaux couvrent une chaîne de 10 000 nœuds et un cycle construit
+manuellement. Cela durcit la libération ; la construction récursive de la
+projection et `isDual` restent à traiter séparément.
