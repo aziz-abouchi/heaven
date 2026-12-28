@@ -39,6 +39,19 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 
 L'adaptateur RDFS calcule actuellement la fermeture transitive `rdfs:subClassOf` sur tout le snapshot ; `Request.query` n'est pas encore interprétée par cet adaptateur. Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. L'adaptateur utilise solveChecked, qui propage les erreurs d'allocation ; l'API solve historique reste disponible pour compatibilité. L'adaptateur miniKanren reçoit un motif Core déjà construit : la construction/élaboration de requêtes depuis du texte reste à fournir. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
 
+## MiniKanren : garanties et limites du noyau d'unification
+
+Le noyau `src/logic/kanren_expr.zig` fournit une unification structurelle volontairement restreinte :
+
+- `walk` déréférence les substitutions de manière itérative et borne le nombre d'étapes par la taille de la substitution ;
+- l'occurs-check parcourt itérativement le graphe Core, y compris les têtes d'applications et les deux spans des relations/bindings ;
+- l'unification publique est transactionnelle : les liaisons intermédiaires sont préparées dans une substitution privée et ne sont publiées qu'en cas de succès ;
+- les bindings et relations comparent leurs contenus dans les deux spans, pas seulement leur étiquette ;
+- les expressions `lambda` et `evar` sont rejetées tant que l'équivalence alpha et la sémantique des variables existentielles ne sont pas définies ;
+- la profondeur structurelle est bornée à 256 niveaux et les inspections de l'unification comme de l'occurs-check à 100 000 par opération ; un dépassement produit `StepLimitExceeded`.
+
+Ce durcissement ne transforme pas le moteur en miniKanren complet : la recherche relationnelle demeure un balayage borné de faits préconstruits. Les combinateurs `fresh`, `conde`, la recherche récursive relationnelle et l'entrelacement équitable restent à implémenter.
+
 ## Frontière de confiance
 
 Les résultats restent des propositions ou des assertions externes. L'identité de moteur et les champs de confiance ne constituent pas une authentification cryptographique. Les données provenant du réseau ou d'un solveur doivent être validées et leurs prémisses résolues dans le snapshot local avant toute utilisation sensible.
