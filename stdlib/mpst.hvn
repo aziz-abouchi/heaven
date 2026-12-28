@@ -24,6 +24,7 @@ data ST = STEnd
 -- ─── Trace (ce qui s'est passe) ───
 data Trace = TNil
            | TCons Str Trace
+           | TComm Str Str Str Trace
 
 -- ─── Dualite binaire : send <-> recv, choice = dual des branches ───
 dual STEnd = STEnd
@@ -43,20 +44,34 @@ check (STSelect left right) tr =
   if (check left tr) true (check right tr)
 check (STOffer left right) tr =
   if (check left tr) true (check right tr)
-check (STSendTo from to label rest) (TCons t rest2) =
-  if (= label t) (check rest rest2) false
-check (STSendTo _ _ _ _) TNil = false
-check (STRecvFrom from to label rest) (TCons t rest2) =
-  if (= label t) (check rest rest2) false
-check (STRecvFrom _ _ _ _) TNil = false
+-- Les endpoints multipartites exigent une trace role-aware.
+-- TCons reste disponible pour l'ancien checker binaire, mais ne peut pas
+-- valider STSendTo/STRecvFrom car il ne contient aucune identité de pair.
+check (STSendTo from to label rest) (TComm event_from event_to event_label rest2) =
+  if (from == event_from)
+    (if (to == event_to)
+      (if (= label event_label) (check rest rest2) false)
+      false)
+    false
+check (STSendTo _ _ _ _) _ = false
+check (STRecvFrom from to label rest) (TComm event_from event_to event_label rest2) =
+  if (from == event_from)
+    (if (to == event_to)
+      (if (= label event_label) (check rest rest2) false)
+      false)
+    false
+check (STRecvFrom _ _ _ _) _ = false
 check STEnd TNil = true
 check STEnd (TCons _ _) = false
+check STEnd (TComm _ _ _ _) = false
 check (STSend l rest) TNil = false
 check (STSend l rest) (TCons t rest2) =
   (if (= l t) (check rest rest2) false)
+check (STSend _ _) (TComm _ _ _ _) = false
 check (STRecv l rest) TNil = false
 check (STRecv l rest) (TCons t rest2) =
   (if (= l t) (check rest rest2) false)
+check (STRecv _ _) (TComm _ _ _ _) = false
 check (STSeq a b) tr =
   -- existe un split ? V0 : premier match, sinon false
   (if (check a tr) (check b TNil) (check_split a b tr))
