@@ -125,17 +125,17 @@ pub const McpServer = struct {
     }
 
     fn processFrame(self: *McpServer, frame: []const u8) !void {
-        const line = std.mem.trim(u8, frame, " \\t\\r");
+        const line = std.mem.trim(u8, frame, " \t\r");
         if (line.len == 0) return;
 
         // notifications/initialized n'a pas de réponse.
-        if (std.mem.indexOf(u8, line, "\\\"method\\\":\\\"notifications/") != null) return;
+        if (std.mem.indexOf(u8, line, "\\"method\\":\\"notifications/") != null) return;
 
         const response = self.handleMessage(line) catch |err| {
             const err_msg = switch (err) {
-                error.InvalidJson => "{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"code\\\":-32700,\\\"message\\\":\\\"Parse error\\\"},\\\"id\\\":null}\\n",
-                error.UnknownMethod => "{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"code\\\":-32601,\\\"message\\\":\\\"Method not found\\\"},\\\"id\\\":null}\\n",
-                else => "{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"code\\\":-32603,\\\"message\\\":\\\"Internal error\\\"},\\\"id\\\":null}\\n",
+                error.InvalidJson => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32700,\\"message\\":\\"Parse error\\"},\\"id\\":null}\n",
+                error.UnknownMethod => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32601,\\"message\\":\\"Method not found\\"},\\"id\\":null}\n",
+                else => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32603,\\"message\\":\\"Internal error\\"},\\"id\\":null}\n",
             };
             try writeStdoutAll(err_msg);
             return;
@@ -144,7 +144,7 @@ pub const McpServer = struct {
         if (response.len > 0) {
             defer self.allocator.free(response);
             try writeStdoutAll(response);
-            try writeStdoutAll("\\n");
+            try writeStdoutAll("\n");
         }
     }
 
@@ -160,7 +160,7 @@ pub const McpServer = struct {
             if (bytes_read == 0) break;
 
             var remaining = buf[0..bytes_read];
-            while (std.mem.indexOfScalar(u8, remaining, '\\n')) |newline| {
+            while (std.mem.indexOfScalar(u8, remaining, '\n')) |newline| {
                 const fragment = remaining[0..newline];
                 if (fragment.len > MAX_FRAME_BYTES - pending.items.len) return error.MessageTooLarge;
                 try pending.appendSlice(self.allocator, fragment);
