@@ -53,6 +53,37 @@ La projection refuse plus de 100 000 assertions, plus de 64 MiB de termes encod�
 
 **Limite de confiance importante :** le pont permet aux moteurs de rechercher et unifier les triplets RDF, mais les solutions miniKanren/Prolog restent `untrusted`. Cette première version ne rattache pas encore chaque substitution aux indices exacts des assertions qui l'ont produite ; elle ne peut donc pas publier de provenance de prémisses ni alimenter automatiquement le KnowledgeStore. Aucun résultat logique n'est une preuve formelle. L'étape suivante est un moteur de requêtes qui transporte les références de prémisses à travers chaque branche de résolution.
 
+## Assistance au développement et type-driven development
+
+Le module bootstrap `src/knowledge/dev_assistant.zig` introduit un planificateur typé de requêtes d'assistance. Il ne modifie aucun fichier et ne prétend pas effectuer lui-même la synthèse : il sélectionne les moteurs et fixe les contrôles indépendants exigés avant qu'une proposition puisse être utilisée.
+
+Les tâches distinguées comprennent :
+- complétion d'un hole sous type attendu ;
+- inférence d'un type et diagnostic de contraintes ;
+- recherche d'instances et d'usages d'API ;
+- synthèse de motifs ;
+- génération de propriétés ;
+- recherche d'une preuve ;
+- explication de contraintes et planification de refactorisation.
+
+La sélection est déterministe : miniKanren et Prolog explorent les relations et les règles ; le typechecker Heaven doit valider toute complétion ou proposition de type ; les preuves passent par un vérificateur de confiance. La génération de propriétés et les refactorisations exigent à la fois le typechecking et les tests.
+
+### Contrat de sûreté
+
+Un résultat de moteur logique est un candidat, jamais une modification autorisée du programme. Le planificateur fixe `may_edit_source = false`. Les étapes futures devront ajouter une boucle explicite : extraire le contexte typé et les holes depuis le compilateur, construire les goals relationnels, obtenir plusieurs candidats bornés, les vérifier par typechecking, tests et éventuellement kernel, puis présenter un diff à l'utilisateur. Aucune application silencieuse n'est permise.
+
+### Type-driven development visé
+
+Le contexte transmis aux moteurs doit inclure au minimum :
+- type attendu du hole et variables de types libres ;
+- contexte local des variables et leurs multiplicités QTT (0/1/ω) ;
+- contraintes de classes/traits, effets et capacités ;
+- contraintes de ressources et de terminaison ;
+- hypothèses et obligations déjà prouvées ;
+- provenance des symboles et version du snapshot de workspace.
+
+miniKanren est particulièrement adapté à la recherche de substitutions et de structures de programmes satisfaisant plusieurs contraintes. Prolog convient à l'application de règles déclaratives et à la recherche de plans. Aucun des deux ne remplace le typechecker, l'évaluateur ou ProofCore.
+
 ## Frontière de confiance
 
 Les résultats restent des propositions ou des assertions externes. L'identité de moteur et les champs de confiance ne constituent pas une authentification cryptographique. Les données provenant du réseau ou d'un solveur doivent être validées et leurs prémisses résolues dans le snapshot local avant toute utilisation sensible.
