@@ -28,7 +28,6 @@ doctor =
     (doctor_file "Trust base" "docs/spec/_trust_base.md")
     (doctor_file "Trust consistency check" "tests/trust_check.sh")
     (doctor_file "Proof status implementation" "src/core/proof_status.zig")
-    (doctor_file "Kernel facade" "src/kernel/kernel.zig")
     (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))
 
 doctor
