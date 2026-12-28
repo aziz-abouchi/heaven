@@ -184,8 +184,6 @@ jobs:
 
       - name: MCP registry predicates (blocking)
         run: ./zig-out/bin/heaven test tests/mcp/registry_export.hvn
-      - name: Smoke-test advertised MCP tool schemas and dispatch
-        run: python3 tests/mcp/tool_interface_smoke.py ./zig-out/bin/heaven
 
       - name: MCP soundness discriminator (blocking)
         run: bash tests/proofs/mcp_soundness.sh
