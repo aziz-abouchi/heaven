@@ -105,54 +105,38 @@ def observed_output(sample):
 
 
 def run_measured(argv, timeout):
-    """Measure one executable. Procfs/RAPL are optional and explicitly nullable."""
-    out_file = tempfile.TemporaryFile()
-    err_file = tempfile.TemporaryFile()
+    """Measure a fresh child without a polling loop that perturbs short runs."""
+    import resource
+
+    before_usage = resource.getrusage(resource.RUSAGE_CHILDREN)
     before_energy = rapl_counter()
     started = time.perf_counter()
     try:
-        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file)
+        process = subprocess.Popen(argv, cwd=ROOT, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True)
     except OSError as exc:
-        out_file.close()
-        err_file.close()
         return {"status": "unavailable", "error": str(exc)}
-    peak_rss = None
-    cpu_seconds = None
-    deadline = started + timeout
     timed_out = False
-    while process.poll() is None:
-        cpu, rss = read_proc(process.pid)
-        if cpu is not None:
-            cpu_seconds = cpu
-        if rss is not None:
-            peak_rss = max(peak_rss or 0, rss)
-        if time.perf_counter() > deadline:
-            timed_out = True
-            process.kill()
-            process.wait()
-            break
-        time.sleep(0.001)
-    # A final sample catches workloads that outlive the first polling interval.
-    cpu, rss = read_proc(process.pid)
-    if cpu is not None:
-        cpu_seconds = cpu
-    if rss is not None:
-        peak_rss = max(peak_rss or 0, rss)
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        process.kill()
+        stdout, stderr = process.communicate()
     elapsed = time.perf_counter() - started
+    after_usage = resource.getrusage(resource.RUSAGE_CHILDREN)
     after_energy = rapl_counter()
-    out_file.seek(0)
-    err_file.seek(0)
-    stdout = out_file.read().decode("utf-8", "replace")
-    stderr = err_file.read().decode("utf-8", "replace")
-    out_file.close()
-    err_file.close()
+    cpu_seconds = ((after_usage.ru_utime - before_usage.ru_utime) +
+                   (after_usage.ru_stime - before_usage.ru_stime))
     status = "timeout" if timed_out else (
         "success" if process.returncode == 0 else "failed"
     )
     return {
         "status": status, "returncode": process.returncode,
         "wall_seconds": elapsed, "cpu_seconds": cpu_seconds,
-        "rss_peak_kib": peak_rss,
+        # RUSAGE_CHILDREN.ru_maxrss is cumulative across children, not per-run.
+        # Do not publish it as a per-process measurement.
+        "rss_peak_kib": None,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
         "stdout": stdout, "stderr": stderr,
@@ -230,13 +214,13 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
+            "rss_source": "unavailable per child in portable RUSAGE_CHILDREN; intentionally reported null",
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
+            "limitations": "package energy includes system noise; per-process RSS is omitted because the portable child API exposes a cumulative maximum; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
