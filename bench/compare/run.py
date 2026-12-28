@@ -399,6 +399,10 @@ def main():
         "build_seconds", "build_p95_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
+        "build_cpu_seconds", "build_peak_threads_sampled", "build_process_tree_rss_peak_sampled_kib",
+        "build_process_tree_io_read_bytes", "build_process_tree_io_write_bytes",
+        "build_host_network_rx_bytes_delta", "build_host_network_tx_bytes_delta",
+        "build_thermal_peak_millic", "build_energy_package_uj",
         "source_sha256",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
@@ -407,6 +411,7 @@ def main():
         for workload in report["workloads"]:
             for row in workload["implementations"]:
                 flat = dict(row); flat.update(row.get("resource_medians") or {})
+                flat.update({"build_" + k: v for k, v in (row.get("build_resource_medians") or {}).items()})
                 writer.writerow({"workload": workload["id"], **{key: flat.get(key) for key in columns if key != "workload"}})
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
