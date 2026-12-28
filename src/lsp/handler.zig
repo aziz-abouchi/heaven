@@ -62,6 +62,56 @@ fn lspCharacterFromByteColumn(source: []const u8, line: u32, byte_col: u32) u32 
     return utf16_units;
 }
 
+/// LSP positions count UTF-16 code units; Tree-sitter expects UTF-8 byte columns.
+fn treeSitterByteColumnFromLspUtf16(source: []const u8, line: u32, utf16_col: u32) u32 {
+    var line_start: usize = 0;
+    var current_line: u32 = 0;
+    while (current_line < line and line_start < source.len) {
+        if (source[line_start] == '\n') current_line += 1;
+        line_start += 1;
+    }
+
+    var line_end = line_start;
+    while (line_end < source.len and source[line_end] != '\n') : (line_end += 1) {}
+    if (line_end > line_start and source[line_end - 1] == '\r') line_end -= 1;
+
+    var byte_index: usize = 0;
+    var utf16_units: u32 = 0;
+    const line_len = line_end - line_start;
+    while (byte_index < line_len and utf16_units < utf16_col) {
+        const byte = source[line_start + byte_index];
+        const sequence_len: usize = if (byte < 0x80)
+            1
+        else if (byte >= 0xC2 and byte <= 0xDF)
+            2
+        else if (byte >= 0xE0 and byte <= 0xEF)
+            3
+        else if (byte >= 0xF0 and byte <= 0xF4)
+            4
+        else
+            1;
+
+        var valid = sequence_len <= line_len - byte_index;
+        if (valid) {
+            var continuation: usize = 1;
+            while (continuation < sequence_len) : (continuation += 1) {
+                if ((source[line_start + byte_index + continuation] & 0xC0) != 0x80) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+
+        const actual_len: usize = if (valid) sequence_len else 1;
+        const actual_units: u32 = if (valid and sequence_len == 4) 2 else 1;
+        if (utf16_units + actual_units > utf16_col) break;
+
+        byte_index += actual_len;
+        utf16_units += actual_units;
+    }
+    return @intCast(byte_index);
+}
+
 fn writeJsonString(allocator: std.mem.Allocator, writer: anytype, value: []const u8) !void {
     const encoded = try std.json.Stringify.valueAlloc(allocator, value, .{});
     defer allocator.free(encoded);
@@ -88,7 +138,8 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     defer ts.ts_tree_delete(tree.?);
 
     const root = ts.ts_tree_root_node(tree.?);
-    const point = ts.TSPoint{ .row = line, .column = col };
+    const byte_col = treeSitterByteColumnFromLspUtf16(text, line, col);
+    const point = ts.TSPoint{ .row = line, .column = byte_col };
     const node = ts.ts_node_descendant_for_point_range(root, point, point);
 
     if (ts.ts_node_is_null(node)) return handleHover(allocator, id);
@@ -312,6 +363,13 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     try w.writeAll("]");
 
     return protocol.formatDiagnostics(allocator, uri, diag_json.items);
+}
+
+test "LSP UTF-16 positions convert back to Tree-sitter byte columns" {
+    try std.testing.expectEqual(@as(u32, 7), treeSitterByteColumnFromLspUtf16("aé😀z", 0, 4));
+    try std.testing.expectEqual(@as(u32, 3), treeSitterByteColumnFromLspUtf16("aé😀z", 0, 3));
+    try std.testing.expectEqual(@as(u32, 2), treeSitterByteColumnFromLspUtf16("x\r\néz", 1, 1));
+    try std.testing.expectEqual(@as(u32, 3), treeSitterByteColumnFromLspUtf16("abc", 0, 99));
 }
 
 test "LSP columns convert UTF-8 byte offsets to UTF-16 units" {
