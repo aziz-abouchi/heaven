@@ -63,14 +63,11 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             continue;
         };
         defer if (id_json) |encoded_id| allocator.free(encoded_id);
-        const is_notification = std.mem.eql(u8, method, "initialized") or
-            std.mem.eql(u8, method, "exit") or
-            std.mem.eql(u8, method, "textDocument/didOpen") or
-            std.mem.eql(u8, method, "textDocument/didChange") or
-            std.mem.eql(u8, method, "textDocument/didClose");
-        // An absent id denotes a notification. An explicit null or an
-        // unsupported id type is invalid and must not be treated as one.
-        if (id_json == null and (!is_notification or id_field_present)) {
+        const is_notification = isNotificationMethod(method);
+        // JSON-RPC notifications have no id. A known notification method
+        // carrying an id is a malformed request, not a notification.
+        // Conversely, requests must carry a supported integer or string id.
+        if ((is_notification and id_field_present) or (id_json == null and !is_notification)) {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
             if (!writeMessage(error_response)) return;
@@ -166,6 +163,24 @@ fn jsonIdJson(allocator: std.mem.Allocator, value: std.json.Value) !?[]u8 {
         .string => |string| try std.json.Stringify.valueAlloc(allocator, string, .{}),
         else => null,
     };
+}
+
+fn isNotificationMethod(method: []const u8) bool {
+    return std.mem.eql(u8, method, "initialized") or
+        std.mem.eql(u8, method, "exit") or
+        std.mem.eql(u8, method, "textDocument/didOpen") or
+        std.mem.eql(u8, method, "textDocument/didChange") or
+        std.mem.eql(u8, method, "textDocument/didClose");
+}
+
+test "LSP notification methods are classified explicitly" {
+    try std.testing.expect(isNotificationMethod("initialized"));
+    try std.testing.expect(isNotificationMethod("exit"));
+    try std.testing.expect(isNotificationMethod("textDocument/didOpen"));
+    try std.testing.expect(isNotificationMethod("textDocument/didChange"));
+    try std.testing.expect(isNotificationMethod("textDocument/didClose"));
+    try std.testing.expect(!isNotificationMethod("initialize"));
+    try std.testing.expect(!isNotificationMethod("textDocument/hover"));
 }
 
 fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
