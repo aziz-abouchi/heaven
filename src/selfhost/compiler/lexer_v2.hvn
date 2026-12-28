@@ -1,0 +1,26 @@
+-- B3.3 : Lexer réel utilisant les primitives de bas niveau de Heaven
+-- Version simplifiée qui contourne les bugs documentés
+
+data Token = LParen | RParen | Sym String | Num Int
+data TokenList = TNil | TCons Token TokenList
+
+-- Helpers
+c2 a b = string_concat a b
+
+-- Fonction utilitaire pour vérifier si un caractère (code ASCII) est un chiffre
+is_digit code = (and (>= code 48) (<= code 57))
+
+-- Fonction simplifiée : teste uniquement lowercase et uppercase
+-- (contournement du bug de chaînage 'else if' au-delà de 2 niveaux)
+is_sym_char code = 
+  if (and (>= code 97) (<= code 122)) then true
+  else if (and (>= code 65) (<= code 90)) then true
+  else false
+
+-- Test des primitives de bas niveau
+test "peek_byte works": (peek_byte "add" 0) == 97
+test "string_length works": (string_length "add") == 3
+test "is_digit true": (is_digit 49) == true
+test "is_digit false": (is_digit 97) == false
+test "is_sym_char lower": (is_sym_char 97) == true
+test "is_sym_char upper": (is_sym_char 65) == true

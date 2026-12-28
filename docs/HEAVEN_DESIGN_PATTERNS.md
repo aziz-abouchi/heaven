@@ -78,3 +78,35 @@ Extracteur à un niveau :
 Composition directe :
 
     emit_jmp instr = c2 "jmp @" (get_label_name (get_label instr))
+
+## 6. Opérateurs Logiques et Conditions (NOUVEAU)
+
+### Bugs Découverts
+
+1. **`or` non-commutatif** : `(or false A)` échoue quand `A` est vrai, mais `(or A false)` fonctionne.
+2. **`if` avec fonctions** : `if (f x) then ... else ...` échoue quand `f` retourne un booléen.
+3. **Chaînage `else if`** : Au-delà de 2 niveaux, le chaînage `else if else if` casse.
+
+### Solutions de Contournement
+
+- **Limiter `else if` à 2 niveaux** maximum
+- **Inliner les comparaisons** directement dans les conditions `if`
+- **Éviter `or` avec `false` en premier argument**
+- **Utiliser des fonctions séparées** pour chaque cas de test
+
+### Exemple
+
+À ÉVITER — chaînage de 3+ niveaux :
+
+    is_sym_char code = 
+      if (is_lower code) then true
+      else if (is_upper code) then true
+      else if (is_underscore code) then true
+      else false
+
+À PRÉFÉRER — limiter à 2 niveaux :
+
+    is_sym_char code = 
+      if (and (>= code 97) (<= code 122)) then true
+      else if (and (>= code 65) (<= code 90)) then true
+      else false
