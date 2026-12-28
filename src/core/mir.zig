@@ -594,6 +594,18 @@ pub const MirFunction = struct {
         return self.typed_values.get(reg);
     }
 
+    /// Validate the MIR-level metadata index invariant and all attached logical
+    /// types. Representation/layout validation is intentionally deferred until
+    /// a target lowering pass selects a concrete machine representation.
+    pub fn validateTypedMetadata(self: *const MirFunction) !void {
+        if (self.typed_values.len() > self.next_value) return error.RegisterNotAllocated;
+        for (self.typed_values.entries.items) |entry| {
+            if (entry) |metadata| {
+                metadata.validateLogical() catch return error.InvalidTypedMetadata;
+            }
+        }
+    }
+
     pub fn newReg(self: *MirFunction) Reg {
         const r = self.next_value;
         self.next_value += 1;
@@ -1902,4 +1914,24 @@ test "mir — lowering et unlowering d'un lambda avec binding" {
 
     const result = try mir.execute(&globals);
     try std.testing.expectEqual(@as(i64, 7), result);
+}
+
+
+test "MIR typed metadata validator checks register bounds and logical completeness" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const reg = mir.newReg();
+    try mir.setValueMetadata(reg, .{
+        .logical_type = .{ .dependent_expr = 17 },
+        .quantity = .one,
+    });
+    try mir.validateTypedMetadata();
+
+    try mir.typed_values.set(allocator, reg + 2, .{
+        .logical_type = .{ .interned = 18 },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.RegisterNotAllocated, mir.validateTypedMetadata());
 }
