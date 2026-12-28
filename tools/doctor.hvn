@@ -29,7 +29,8 @@ doctor_contract_checks =
     (doctor_file "Self-hosting contract" "docs/spec/_self_hosted_toolchain.md")
     (doctor_file "Trust base" "docs/spec/_trust_base.md")
     (doctor_file "Trust consistency check" "tests/trust_check.sh")
-    (doctor_file "Proof status implementation" "src/core/proof_status.zig"))
+    (doctor_file "Proof status implementation" "src/core/proof_status.zig")
+    (doctor_file "Security methodology" "docs/spec/_security_methodology.md"))
 
 doctor =
   (seq
