@@ -1,3 +1,12 @@
+## 2026-12-28 — Sûreté de l'unification miniKanren
+
+- Ajoute un occurs-check itératif sur le graphe Core complet avant toute liaison de hole ; les termes infinis sont refusés.
+- Rend `walk()` itératif et borné par la taille de la substitution pour éviter les débordements de pile sur un état cyclique corrompu.
+- Rend `unify()` transactionnel : une unification échouée ne conserve aucune liaison partielle.
+- Corrige l'unification des `bind` pour comparer les expressions enfants plutôt que le seul nom du binder et un champ `aux` sans contenu.
+- Ajoute des tests pour les termes infinis directs/imbriqués, l'atomicité, les binders et les substitutions cycliques construites manuellement.
+- Les lambdas et evars restent explicitement refusés tant que l'alpha-équivalence et la sémantique des variables liées ne sont pas implémentées.
+
 ## 2026-12-28 — Sélection des moteurs et statut réel du typage
 
 - Ajoute un test couvrant les dix tâches de développement et garantissant qu'elles ne demandent que la capacité relationnelle effectivement fournie par les adaptateurs intégrés.
