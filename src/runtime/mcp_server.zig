@@ -30,6 +30,8 @@ pub const McpError = error{
     ToolExecutionFailed,
     OutOfMemory,
     IoError,
+    MessageTooLarge,
+    TruncatedFrame,
 };
 
 // ═══════════════════════════════════════════════════════════
@@ -111,45 +113,67 @@ pub const McpServer = struct {
         }
     }
 
-    /// Boucle principale MCP: lit JSON-RPC sur stdin, répond sur stdout
+    pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
+
+    fn writeStdoutAll(bytes: []const u8) !void {
+        var offset: usize = 0;
+        while (offset < bytes.len) {
+            const written = try platform.writeStdout(bytes[offset..]);
+            if (written == 0) return error.IoError;
+            offset += written;
+        }
+    }
+
+    fn processFrame(self: *McpServer, frame: []const u8) !void {
+        const line = std.mem.trim(u8, frame, " \\t\\r");
+        if (line.len == 0) return;
+
+        // notifications/initialized n'a pas de réponse.
+        if (std.mem.indexOf(u8, line, "\\\"method\\\":\\\"notifications/") != null) return;
+
+        const response = self.handleMessage(line) catch |err| {
+            const err_msg = switch (err) {
+                error.InvalidJson => "{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"code\\\":-32700,\\\"message\\\":\\\"Parse error\\\"},\\\"id\\\":null}\\n",
+                error.UnknownMethod => "{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"code\\\":-32601,\\\"message\\\":\\\"Method not found\\\"},\\\"id\\\":null}\\n",
+                else => "{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"error\\\":{\\\"code\\\":-32603,\\\"message\\\":\\\"Internal error\\\"},\\\"id\\\":null}\\n",
+            };
+            try writeStdoutAll(err_msg);
+            return;
+        };
+
+        if (response.len > 0) {
+            defer self.allocator.free(response);
+            try writeStdoutAll(response);
+            try writeStdoutAll("\\n");
+        }
+    }
+
+    /// Lit des trames JSON-RPC NDJSON sans perdre les fragments entre lectures.
+    /// Une trame trop grande ou tronquée ferme proprement le transport.
     pub fn run(self: *McpServer) !void {
         var buf: [65536]u8 = undefined;
+        var pending = std.ArrayListUnmanaged(u8){};
+        defer pending.deinit(self.allocator);
 
         while (true) {
-            const bytes_read = platform.readStdin(&buf) catch break;
+            const bytes_read = try platform.readStdin(&buf);
             if (bytes_read == 0) break;
-            const data = buf[0..bytes_read];
 
-            // Traiter chaque ligne JSON séparément (newline-delimited JSON-RPC)
-            var remaining = data;
-            while (remaining.len > 0) {
-                const newline_pos = std.mem.indexOfScalar(u8, remaining, '\n');
-                const line_end = newline_pos orelse remaining.len;
-                const line = std.mem.trim(u8, remaining[0..line_end], " \t\r");
-                remaining = if (newline_pos != null) remaining[line_end + 1 ..] else "";
-
-                if (line.len == 0) continue;
-
-                // notifications/initialized n'a pas de réponse
-                if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) continue;
-
-                const response = self.handleMessage(line) catch |err| {
-                    const err_msg = switch (err) {
-                        error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
-                        error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
-                        else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
-                    };
-                    _ = platform.writeStdout(err_msg) catch {};
-                    continue;
-                };
-
-                if (response.len > 0) {
-                    _ = platform.writeStdout(response) catch {};
-                    _ = platform.writeStdout("\n") catch {};
-                    self.allocator.free(response);
-                }
+            var remaining = buf[0..bytes_read];
+            while (std.mem.indexOfScalar(u8, remaining, '\\n')) |newline| {
+                const fragment = remaining[0..newline];
+                if (fragment.len > MAX_FRAME_BYTES - pending.items.len) return error.MessageTooLarge;
+                try pending.appendSlice(self.allocator, fragment);
+                try self.processFrame(pending.items);
+                pending.clearRetainingCapacity();
+                remaining = remaining[newline + 1 ..];
             }
+
+            if (remaining.len > MAX_FRAME_BYTES - pending.items.len) return error.MessageTooLarge;
+            try pending.appendSlice(self.allocator, remaining);
         }
+
+        if (pending.items.len != 0) return error.TruncatedFrame;
     }
 
     fn handleMessage(self: *McpServer, msg: []const u8) ![]const u8 {
