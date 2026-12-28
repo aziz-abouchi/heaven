@@ -510,3 +510,14 @@ test "typed metadata validator rejects unresolved logical types" {
     const fixture = .{ .next_value = @as(u32, 1), .typed_values = table };
     try std.testing.expectError(error.InvalidLogicalMetadata, validateTypedMetadata(fixture));
 }
+
+
+/// Compose the existing structural SSA checks with the independent logical
+/// metadata checks. This remains opt-in while legacy MIR producers are migrated.
+pub fn validateSsaWithTypedMetadata(
+    function: anytype,
+    parameter_regs: []const Reg,
+) (SsaValidationError || TypedMetadataValidationError)!void {
+    try validateSsa(function, parameter_regs);
+    try validateTypedMetadata(function);
+}
