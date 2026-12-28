@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -eo pipefail
 set -o pipefail
 
 export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
@@ -13,6 +13,13 @@ export HEAVEN_NO_LEAK_CHECK="${HEAVEN_NO_LEAK_CHECK:-1}"
 
 ROOT_DIR=$(pwd)
 VENDOR_DIR="$ROOT_DIR/vendor"
+
+# A CI/local profile must reuse one build configuration across build, tests
+# and differential checks. Default behavior remains network-enabled locally.
+BUILD_ARGS=()
+if [ "${HEAVEN_NETWORK:-true}" = "false" ]; then
+    BUILD_ARGS+=("-Dnetwork=false")
+fi
 
 #─── Pins vendor (A1 — build reproductible) ───
 # Voir vendor/manifest.lock. Ne jamais remplacer un pin par un clone
@@ -268,7 +275,7 @@ if [ "${HEAVEN_NO_WASM:-0}" = "1" ]; then
     echo "[FORGE] WASM desactive (HEAVEN_NO_WASM=1)."
 else
     echo "[FORGE] Building wasm (nécessaire pour @embedFile)..."
-    zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
+    zig build "${BUILD_ARGS[@]}" -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
     cp zig-out/bin/heaven-freestanding.wasm src/vessel/public/heaven.wasm
     mkdir -p site/repl
     cp zig-out/bin/heaven-freestanding.wasm site/repl/heaven.wasm
@@ -278,14 +285,14 @@ echo "[FORGE] Compilation native..."
 # D20 : ReleaseFast par defaut pour la recursion profonde.
 # Debug limitait f a ~130 niveaux (a cause des frames Debug non
 # optimisees). ReleaseFast monte a ~500-1000.
-zig build -Doptimize=ReleaseFast
+zig build "${BUILD_ARGS[@]}" -Doptimize=ReleaseFast
 
 if [ -n "${DOCGEN_ZIG_TEST_LOG:-}" ]; then
     echo "[FORGE] Tests (résultats capturés pour docgen)..."
-    zig build test --summary all 2>&1 | tee "$DOCGEN_ZIG_TEST_LOG"
+    zig build "${BUILD_ARGS[@]}" test --summary all 2>&1 | tee "$DOCGEN_ZIG_TEST_LOG"
 else
     echo "[FORGE] Tests..."
-    zig build test
+    zig build "${BUILD_ARGS[@]}" test
 fi
 
 #─── Documentation factuelle ───
