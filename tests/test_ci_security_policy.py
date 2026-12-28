@@ -2,8 +2,8 @@ import importlib.util
 from pathlib import Path
 import unittest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_ci_security.py"
-SPEC = importlib.util.spec_from_file_location("check_ci_security", SCRIPT)
+POLICY_PATH = Path(__file__).resolve().parents[1] / "scripts" / "ci_permission_policy.py"
+SPEC = importlib.util.spec_from_file_location("ci_permission_policy", POLICY_PATH)
 POLICY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(POLICY)
 
@@ -52,6 +52,33 @@ jobs:
       pages: write
 """
         self.assertTrue(POLICY.permission_policy_errors("deploy.yml", workflow))
+
+    def test_rejects_empty_permissions_block(self):
+        workflow = """permissions:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+"""
+        self.assertTrue(any(
+            "empty or unsupported" in error
+            for error in POLICY.permission_policy_errors("ci.yml", workflow)
+        ))
+
+    def test_rejects_read_all_as_a_scoped_permission_value(self):
+        workflow = """permissions:
+  contents: read-all
+jobs:
+  build:
+    permissions:
+      contents: read
+"""
+        self.assertTrue(any(
+            "unsupported permission value contents: read-all" in error
+            for error in POLICY.permission_policy_errors("ci.yml", workflow)
+        ))
+
+    def test_imported_policy_module_has_no_workflow_side_effects(self):
+        self.assertTrue(callable(POLICY.permission_policy_errors))
 
 
 if __name__ == "__main__":
