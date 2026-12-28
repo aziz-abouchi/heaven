@@ -57,7 +57,7 @@ pub const FrameBuffer = struct {
         const consumed = newline + 1;
         const remaining = self.pending.items.len - consumed;
         std.mem.copyForwards(u8, self.pending.items[0..remaining], self.pending.items[consumed..]);
-        self.pending.items.len = remaining;
+        self.pending.items = self.pending.items[0..remaining];
         return owned;
     }
 
