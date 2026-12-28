@@ -129,13 +129,13 @@ pub const McpServer = struct {
         if (line.len == 0) return;
 
         // notifications/initialized n'a pas de réponse.
-        if (std.mem.indexOf(u8, line, "\\"method\\":\\"notifications/") != null) return;
+        if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) return;
 
         const response = self.handleMessage(line) catch |err| {
             const err_msg = switch (err) {
-                error.InvalidJson => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32700,\\"message\\":\\"Parse error\\"},\\"id\\":null}\n",
-                error.UnknownMethod => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32601,\\"message\\":\\"Method not found\\"},\\"id\\":null}\n",
-                else => "{\\"jsonrpc\\":\\"2.0\\",\\"error\\":{\\"code\\":-32603,\\"message\\":\\"Internal error\\"},\\"id\\":null}\n",
+                error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
+                error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
+                else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
             };
             try writeStdoutAll(err_msg);
             return;
