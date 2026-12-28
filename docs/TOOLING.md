@@ -21,6 +21,10 @@ The diagnostic is intentionally read-only. It checks the repository layout, exac
 
 The shared JSON Schema is [`docs/spec/diagnostic.schema.json`](spec/diagnostic.schema.json), with semantics and LSP mapping in [`docs/spec/_diagnostic_contract.md`](spec/_diagnostic_contract.md). Proof status is explicit and orthogonal to diagnostic severity.
 
+## Self-hosting requirement
+
+The Python doctor and all current Zig/Python/shell tooling are transitional bootstrap implementations. The mandatory migration ledger, target module map, bootstrap stages and removal criteria are defined in [`docs/spec/_self_hosted_toolchain.md`](spec/_self_hosted_toolchain.md). No Heaven-specific tool is intended to remain implemented in a non-Heaven language. Host OS interfaces and external target toolchains remain integration boundaries; Heaven-owned orchestration and policy do not.
+
 ## Next implementation slices
 
 1. Make diagnostics a shared structured schema across CLI, LSP and CI.
