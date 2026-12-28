@@ -1,3 +1,9 @@
+## 2026-12-28 — Turtle : validation des labels de préfixe
+
+- Les labels de préfixe sont contrôlés avant enregistrement : premier caractère alphabétique, caractères ASCII autorisés ensuite, absence de point final ; le préfixe vide reste valide pour le namespace par défaut.
+- Les déclarations contenant des espaces, chiffres initiaux ou ponctuation invalide sont rejetées.
+- Tests positifs et négatifs ajoutés. Cette validation définit un sous-ensemble ASCII, pas la grammaire Unicode complète de Turtle.
+
 ## 2026-12-28 — Turtle : validation lexicale des tags de langue et blank nodes
 
 - Les tags de langue sont désormais validés : sous-tag initial alphabétique, sous-tags suivants alphanumériques et séparateurs tiret non vides.
