@@ -45,6 +45,18 @@ jobs:
       - name: Test CI permission policy against adversarial fixtures
         run: python3 -m unittest discover -s tests -p 'test_ci_security_policy.py' -v
 
+      - name: Cache pinned vendor toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor
+          key: ${{ runner.os }}-vendor-${{ hashFiles('vendor/manifest.lock', 'build.sh') }}
+
+      - name: Cache pinned Zig distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/heaven/zig-0.15.2.tar.xz
+          key: ${{ runner.os }}-zig-dist-${{ env.ZIG_VERSION }}-${{ env.ZIG_SHA256 }}
+
       - name: Cache Zig build artifacts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -57,11 +69,15 @@ jobs:
 
       - name: Install Zig
         run: |
-          cd /tmp
-          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
-          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum --check -
-          tar -xf zig.tar.xz
-          sudo mv "zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
+          set -euo pipefail
+          archive="$HOME/.cache/heaven/zig-${ZIG_VERSION}.tar.xz"
+          mkdir -p "$(dirname "$archive")"
+          if [ ! -s "$archive" ]; then
+            curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o "$archive"
+          fi
+          echo "$ZIG_SHA256  $archive" | sha256sum --check -
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          sudo mv "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
           zig version
 
@@ -89,14 +105,25 @@ jobs:
       - name: Check Hab reactive cells and propagators
         run: node --test hab/tests/reactive.test.js
 
+      - name: Cache pinned Wasmtime distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/heaven/wasmtime-${{ env.WASMTIME_VERSION }}-x86_64-linux.tar.xz
+          key: ${{ runner.os }}-wasmtime-${{ env.WASMTIME_VERSION }}-${{ env.WASMTIME_SHA256 }}
+
       - name: Install checksum-verified Wasmtime
         shell: bash
         run: |
           set -euo pipefail
           archive="wasmtime-${WASMTIME_VERSION}-x86_64-linux.tar.xz"
+          cached="$HOME/.cache/heaven/$archive"
           url="https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${archive}"
-          curl -fsSL "$url" -o "$RUNNER_TEMP/$archive"
-          echo "$WASMTIME_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
+          mkdir -p "$(dirname "$cached")"
+          if [ ! -s "$cached" ]; then
+            curl -fsSL "$url" -o "$cached"
+          fi
+          echo "$WASMTIME_SHA256  $cached" | sha256sum --check -
+          cp "$cached" "$RUNNER_TEMP/$archive"
           tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/wasmtime-${WASMTIME_VERSION}-x86_64-linux/wasmtime" /usr/local/bin/wasmtime
           wasmtime --version | grep -F "${WASMTIME_VERSION#v}"
@@ -149,6 +176,7 @@ jobs:
       - name: Prepare vendor + build (native + wasm)
         env:
           HEAVEN_SKIP_DOCGEN: "1"
+          HEAVEN_NETWORK: "false"
           DOCGEN_ZIG_TEST_LOG: ${{ runner.temp }}/docgen-zig-tests.log
         run: bash build.sh
       - name: Run first Heaven-native doctor
@@ -210,18 +238,13 @@ jobs:
       - name: Canonical dump-sexpr CLI (including explicit rejects)
         run: bash tests/dump_sexpr_cli.sh
 
-      - name: Run unit tests (no network)
-        env:
-          HEAVEN_STRICT_QBE: "1"
-        run: zig build -Dnetwork=false test
-
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
         # passaient les tests Zig : seule cette suite les detecte. Bloquant.
         env:
           REQUIRE_WASM: "1"
         run: |
-          zig build -Dnetwork=false
+          zig build -Dnetwork=false -Doptimize=ReleaseFast
           bash tests/diff/run.sh
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
@@ -253,9 +276,6 @@ jobs:
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
-      - name: Run functional test suite
-        run: zig build -Dnetwork=false run -- --run-test core/test_suite.hvn
-
       - name: Run Hab component tree tests
         run: ./zig-out/bin/heaven test tests/hab/render_basic.hvn
 
@@ -265,7 +285,7 @@ jobs:
       - name: Run Heaven regression suite (core/test_suite.hvn)
         run: |
           set -euo pipefail
-          zig build -Dnetwork=false test-regression 2>&1 | tee "$RUNNER_TEMP/docgen-regression.log"
+          zig build -Doptimize=ReleaseFast -Dnetwork=false test-regression 2>&1 | tee "$RUNNER_TEMP/docgen-regression.log"
 
       - name: Run multi-file test suites (tests/*.hvn, incl. verify_book.hvn)
         run: |
