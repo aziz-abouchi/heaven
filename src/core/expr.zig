@@ -343,6 +343,10 @@ pub const StringInterner = struct {
         return id;
     }
 
+    /// Returns bytes owned by a per-string allocation, not by the resizable
+    /// pointer table. The returned slice remains valid across later intern()
+    /// calls and map/list capacity growth, until this interner is deinitialized.
+    /// Callers must still not retain it beyond Store/StringInterner lifetime.
     pub fn resolve(self: *const StringInterner, id: Sym) []const u8 {
         return self.list.items[id];
     }
@@ -3293,6 +3297,47 @@ test "StringInterner — identité, déduplication et résolution" {
     try std.testing.expectEqualStrings("x", interner.resolve(x0));
     try std.testing.expectEqualStrings("y", interner.resolve(y));
     try std.testing.expectEqual(@as(usize, 2), interner.list.items.len);
+}
+
+test "StringInterner — resolved slices survive map and pointer-table growth" {
+    const allocator = std.testing.allocator;
+    var interner = StringInterner.init(allocator);
+    defer interner.deinit();
+
+    const stable_id = try interner.intern("stable-interned-payload");
+    const stable_slice = interner.resolve(stable_id);
+
+    var i: usize = 0;
+    while (i < 4096) : (i += 1) {
+        const value = try std.fmt.allocPrint(allocator, "growth-{d}", .{i});
+        defer allocator.free(value);
+        _ = try interner.intern(value);
+    }
+
+    try std.testing.expectEqualStrings("stable-interned-payload", stable_slice);
+    try std.testing.expectEqualStrings("stable-interned-payload", interner.resolve(stable_id));
+    try std.testing.expectEqual(@as(usize, 4097), interner.list.items.len);
+}
+
+test "StringInterner — interning a borrowed substring preserves its source" {
+    const allocator = std.testing.allocator;
+    var interner = StringInterner.init(allocator);
+    defer interner.deinit();
+
+    const source_id = try interner.intern("prefix:payload:suffix");
+    const source = interner.resolve(source_id);
+    const payload = source["prefix:".len .. source.len - ":suffix".len];
+    const payload_id = try interner.intern(payload);
+
+    var i: usize = 0;
+    while (i < 512) : (i += 1) {
+        const value = try std.fmt.allocPrint(allocator, "alias-growth-{d}", .{i});
+        defer allocator.free(value);
+        _ = try interner.intern(value);
+    }
+
+    try std.testing.expectEqualStrings("prefix:payload:suffix", source);
+    try std.testing.expectEqualStrings("payload", interner.resolve(payload_id));
 }
 
 test "Store.reserveSpan — refuse une longueur hors capacité sans mutation" {
