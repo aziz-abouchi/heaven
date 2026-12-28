@@ -1,3 +1,9 @@
+## 2026-12-28 — Test de frontière parser-level pour les lots LSP
+
+- Ajoute une fixture JSON réelle contenant 4 097 entrées `contentChanges` et vérifie son rejet par le parseur avant l'allocation du tableau de modifications.
+- Complète le test unitaire du prédicat de limite par un test du chemin d'entrée JSON effectivement utilisé en production.
+- La CI de la tête mise à jour doit encore confirmer compilation et exécution du test.
+
 ## 2026-12-28 — Correction des fixtures JSON du validateur LSP
 
 - Remplace les pseudo-chaînes multilignes Zig placées dans des arguments par des chaînes JSON ordinaires correctement échappées.
