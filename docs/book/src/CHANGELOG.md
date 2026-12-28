@@ -1,3 +1,9 @@
+## 2026-12-28 — Budgets mémoire du DocumentStore LSP
+
+- Borne les documents ouverts à 256, les URI à 4 096 octets, chaque document à 8 MiB et le texte cumulé à 32 MiB.
+- Comptabilise les remplacements, éditions incrémentales et fermetures ; rejette les dépassements avant mutation et conserve l'atomicité des lots.
+- Ajoute des tests de limites et de cohérence du compteur agrégé.
+
 ## 2026-12-28 — Transport LSP incrémental et cycle multi-documents
 
 - Parse les enveloppes JSON-RPC 2.0 et préserve les identifiants de requête entiers ou textuels.
