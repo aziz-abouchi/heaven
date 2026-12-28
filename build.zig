@@ -2341,6 +2341,16 @@ pub fn build(b: *std.Build) void {
     const mcp_server_test_step = b.step("test-mcp-server", "Run MCP server and transport tests");
     mcp_server_test_step.dependOn(&run_mcp_server.step);
     test_step.dependOn(&run_mcp_server.step);
+
+    const test_mcp_framing = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/runtime/mcp_framing.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    const run_mcp_framing = b.addRunArtifact(test_mcp_framing);
+    const mcp_framing_test_step = b.step("test-mcp-framing", "Run MCP stdio frame decoder tests");
+    mcp_framing_test_step.dependOn(&run_mcp_framing.step);
+    test_step.dependOn(&run_mcp_framing.step);
     const test_split_expr_var = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/runtime/shell/split_expr_var.zig"),
         .target = target,
