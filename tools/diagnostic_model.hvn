@@ -20,7 +20,7 @@ data ProofStatus =
 
 data Position = position Int Int
 data PositionPair = position_pair Position Position
-data SourceRange = source_range Position Position
+data SourceRange = source_range PositionPair
 
 data Related =
     related String (Option String) (Option SourceRange)
@@ -95,7 +95,7 @@ position_before_or_equal (position_pair (position l1 c1) (position l2 c2)) =
       (if (< c1 c2) true
         (if (= c1 c2) true false))))
 
-range_valid (source_range start finish) =
+range_valid (source_range (position_pair start finish)) =
   (if (position_valid start)
     (if (position_valid finish)
       (position_before_or_equal (position_pair start finish))
@@ -234,8 +234,8 @@ putsln (model_check (diagnostic_valid (diagnostic "HPR002" severity_warning "Tes
 putsln (model_check (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none related_nil proof_trusted none none)))
 putsln (model_check (position_valid (position 0 0)))
 putsln (model_check (position_before_or_equal (position_pair (position 0 0) (position 2 0))))
-putsln (model_check (range_valid (source_range (position 0 0) (position 2 0))))
-putsln (model_check_false (range_valid (source_range (position 2 1) (position 2 0))))
+putsln (model_check (range_valid (source_range (position_pair (position 0 0) (position 2 0)))))
+putsln (model_check_false (range_valid (source_range (position_pair (position 2 1) (position 2 0)))))
 putsln (model_check (diagnostic_code_valid "HPR001"))
 putsln (model_check_false (diagnostic_code_valid "HABCDEFGH001"))
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)))
