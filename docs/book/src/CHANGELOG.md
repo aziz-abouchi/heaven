@@ -11,6 +11,14 @@
 - Ajoute un smoke test natif couvrant les cas valides et les invariants invalides ; l'adoption par tous les producteurs CLI/LSP reste progressive.
 - Représente `SourceRange` par un seul `PositionPair` et teste séparément les prédicats de position et de plage.
 
+## 2026-12-28 — Télémétrie bornée du Runtime et du Store
+
+- Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
+- Exposition WASM via un buffer fixe de 1024 octets, sans mutation du Store à chaque rafraîchissement.
+- Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
+- Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
+- Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
