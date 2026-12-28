@@ -26,7 +26,7 @@ def permission_blocks(source):
     lines = source.splitlines()
     jobs_start = next((i for i, line in enumerate(lines) if line == "jobs:"), len(lines))
     for index, line in enumerate(lines):
-        match = re.match(r"^( *)permissions:\\s*(.*?)\\s*$", line)
+        match = re.match(r"^( *)permissions:\s*(.*?)\s*$", line)
         if not match:
             continue
         indent = len(match.group(1))
@@ -40,14 +40,14 @@ def permission_blocks(source):
             candidate = lines[end]
             if candidate.strip() and len(candidate) - len(candidate.lstrip(" ")) <= indent:
                 break
-            entry = re.match(r"^ +([A-Za-z0-9_-]+):\\s*([A-Za-z_-]+)\\s*$", candidate)
+            entry = re.match(r"^ +([A-Za-z0-9_-]+):\s*([A-Za-z_-]+)\s*$", candidate)
             if entry:
                 entries.append((entry.group(1), entry.group(2)))
             end += 1
         job_name = None
         if index > jobs_start:
             for prior in range(index - 1, jobs_start, -1):
-                job = re.match(r"^  ([A-Za-z0-9_-]+):\\s*$", lines[prior])
+                job = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", lines[prior])
                 if job:
                     job_name = job.group(1)
                     break
