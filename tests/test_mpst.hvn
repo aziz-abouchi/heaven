@@ -113,3 +113,15 @@ test "global_trace_rejects_unexpected_extra_event":
   M.check
     (M.STSendTo "A" "B" "Accept" M.STEnd)
     (M.TComm "A" "B" "Accept" (M.TComm "B" "A" "Ack" M.TNil)) == false
+
+
+-- MTStep is a continuation chain; MTSeq preserves an explicit sequence node.
+global_explicit_sequence _ = M.MTSeq
+  (M.MTStep "A" "B" "First" M.MTEnd)
+  (M.MTStep "A" "B" "Second" M.MTEnd)
+
+test "explicit_global_sequence_projects_to_STSeq":
+  M.project_mult "A" (global_explicit_sequence 0) ==
+    M.STSeq
+      (M.STSendTo "A" "B" "First" M.STEnd)
+      (M.STSendTo "A" "B" "Second" M.STEnd)
