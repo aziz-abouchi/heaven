@@ -410,9 +410,19 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     return buf;
 }
 
+fn writeAllStdout(bytes: []const u8) bool {
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        const written = platform.writeStdout(bytes[offset..]) catch return false;
+        if (written == 0 or written > bytes.len - offset) return false;
+        offset += written;
+    }
+    return true;
+}
+
 fn writeMessage(content: []const u8) void {
     var header_buf: [64]u8 = undefined;
-    const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\r\n\r\n", .{content.len}) catch return;
-    _ = platform.writeStdout(header) catch {};
-    _ = platform.writeStdout(content) catch {};
+    const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\\r\\n\\r\\n", .{content.len}) catch return;
+    if (!writeAllStdout(header)) return;
+    _ = writeAllStdout(content);
 }
