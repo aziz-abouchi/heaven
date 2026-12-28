@@ -71,100 +71,66 @@ Les fonctions auxiliaires `labels` et `project_side` de `stdlib/mpst.hvn` traver
 La projection multipartite conserve encore `MTChoice` non polarisé : sans identité explicite du rôle qui décide et sans merge des projections des autres rôles, elle ne peut pas produire un `STSelect`/`STOffer` globalement correct. Le support de choix globaux polarisés est donc explicitement hors de cette tranche.
 
 
-## MPST Core Zig — garde-fous de projection et ownership (2026-12-28)
+## Projection globale polarisée — incrément 2026-12-28
 
-Le module `src/core/mpst.zig` contient une représentation distincte
-`GlobalProtocol` / `SessionType`, plus limitée que l'algèbre .hvn : une
-chaîne linéaire de messages typés, sans choix ni récursion.
+La première projection multipartite conservait un défaut dangereux : `MTChoice`
+ne portait pas l'identité du décideur, les rôles absents étaient projetés en
+`STEnd`, et les messages projetés perdaient l'identité de leur pair. Ces
+comportements pouvaient faire passer une projection invalide pour une session
+vide ou une branche localement cohérente.
 
-Deux défauts de frontière sont corrigés dans l'incrément associé :
+L'incrément ajoute :
 
-- `GlobalProtocol.project` vérifie maintenant que le rôle apparaît dans le
-  protocole complet. Un rôle absent produit `RoleNotInProtocol`, au lieu
-  d'être silencieusement ramené à `SessionType.end`.
-- La projection parcourt la chaîne entière sans récursion et collecte
-  uniquement les interactions du rôle. Un rôle présent uniquement dans une
-  étape antérieure reste donc projetable lorsque les étapes suivantes ne le
-  concernent pas.
-- `SessionType.deinit` libère les nœuds alloués par projection de manière itérative et cycle-safe.
-- Si l'allocation d'un nœud de projection échoue après la construction de son
-  suffixe, le suffixe est libéré via `errdefer`.
+- `MTSelect chooser left right` : choix global avec rôle décideur explicite ;
+- `STSelect` / `STOffer` dans le type local `ST` ;
+- `STSendTo from to label rest` / `STRecvFrom from to label rest` : les deux
+  identités de rôle sont conservées, ce qui rend la dualité locale vérifiable ;
+- `STInvalid` : échec explicite de projection, distinct de `STEnd` ;
+- `role_in` : vérification d'appartenance du rôle ;
+- `select_local` : rejet si l'une des branches du décideur ne se projette pas ;
+- `merge_local` : merge conservateur ; projections identiques acceptées,
+  choix externes acceptés lorsque les branches commencent par une réception
+  du même pair, autres divergences rejetées ;
+- rejet de `MTChoice` non polarisé : aucun rôle décideur n'est disponible.
 
-Tests ajoutés : rejet d'un rôle absent et conservation de la projection d'un
-rôle qui n'apparaît pas dans les étapes suivantes.
+Les tests ajoutés couvrent la projection du décideur, l'offre du destinataire,
+le rejet d'un rôle absent, le rejet d'un choix non polarisé et la dualité des
+deux endpoints d'un protocole global simple.
 
-Cette tranche ne rend pas encore le GlobalProtocol Zig multiparti avec choix :
-il reste linéaire et sans branchement. Elle ne constitue pas un runtime MPST
-et ne prouve ni progression ni absence de deadlock. L'exécution des tests
-Zig doit être confirmée par CI.
+### Limites restantes
 
-### Nettoyage idempotent du protocole global
-
-`GlobalProtocol.deinit` coupe les cycles malformés, détache le suffixe et le libère itérativement. Un second appel ne peut donc pas suivre un pointeur déjà libéré. Un test avec `std.testing.allocator` appelle deux fois la libération et vérifie que le lien reste nul.
-
-
-### Refus des protocoles cycliques mal formés
-
-La chaîne `GlobalProtocol` doit être acyclique dans cette représentation
-linéaire. La projection détecte un cycle et retourne `CyclicProtocol`
-plutôt que de boucler ou de récursiver indéfiniment. Le nettoyage coupe
-également un cycle accidentel, libère le suffixe possédé de manière
-itérative et reste idempotent. Ce garde-fou ne constitue pas un support
-de récursion MPST : les protocoles récursifs typés nécessitent une
-représentation explicite `mu/var` avec règles de garde et de dualité.
+Ce merge est volontairement conservateur. Il ne couvre pas toute l'algèbre
+de merge MPST, les choix externes multi-branches généraux, les messages
+typés, la récursion, les sessions imbriquées, la délégation, la progression,
+ni les interactions runtime avec River. Le checker de traces reste un modèle
+post-hoc. Ces capacités ne doivent pas être annoncées comme livrées.
 
 
-### Nettoyage des continuations SessionType borné en pile
+### Traces multipartites role-aware
 
-Le nettoyage de `SessionType` est désormais itératif : une projection
-longue ne consomme plus une profondeur de pile proportionnelle au nombre
-d'étapes lors de sa libération. Un cycle malformé dans les pointeurs de
-continuation est détecté et coupé avant la destruction des nœuds possédés.
-La racine passée par valeur empruntée n'est jamais détruite. Des tests
-adversariaux couvrent une chaîne de 10 000 nœuds et un cycle construit
-manuellement. La projection est également bornée à 512 étapes ; la vérification de
-la dualité est itérative. La limite de profondeur est une protection de
-ressources, non une sémantique de récursion MPST.
+L'incrément ajoute `TComm from to label rest` aux traces. Le checker
+des endpoints `STSendTo` et `STRecvFrom` exige désormais une trace
+qui conserve l'émetteur, le destinataire et le label. Une trace historique
+`TCons label` ne peut pas valider un endpoint multipartite : elle ne
+contient pas assez d'information pour vérifier l'identité des pairs.
 
+Les traces `TCons` restent supportées pour le checker binaire historique.
+Les tests négatifs vérifient le rejet d'un émetteur erroné, d'un destinataire
+erroné, d'un label erroné, d'une trace legacy insuffisamment informative et
+d'un événement supplémentaire après la fin de session.
 
-### Budget explicite de projection
-
-La projection du prototype linéaire est désormais itérative. `project`
-applique un budget par défaut de 512 interactions ; `projectBounded` permet
-au demandeur de fixer un budget explicite plus élevé. Au-delà,
-`ProtocolTooDeep` est retournée avant une consommation de mémoire non bornée.
-Cette limite est une protection de ressources, pas une limite de la
-sémantique MPST. La vérification de dualité `isDual` est également itérative et rejette
-les continuations cycliques malformées. Elle ne reconnaît pas de récursion
-MPST explicite : celle-ci exige toujours une représentation `mu/var`.
+Cette extension ne transforme pas le checker post-hoc en instrumenteur runtime.
+La provenance des événements, leur ordre réel et leur atomicité devront être
+garantis par l'intégration River avant toute revendication de fidélité runtime.
 
 
-### Dualité sans récursion de pile
+### Forme canonique des séquences projetées
 
-`SessionType.isDual` parcourt maintenant les deux continuations de manière
-itérative et rejette les cycles malformés avant comparaison. Les tests
-couvrent 10 000 interactions et une paire de continuations cycliques.
-La fonction conserve son paramètre `Store` pour compatibilité d'API,
-mais la comparaison structurelle n'en dépend pas. Aucun raisonnement
-coinductif sur des protocoles récursifs n'est introduit.
+`MTStep` représente une action suivie de sa continuation : sa projection produit donc directement `STSendTo` ou `STRecvFrom` avec le reste du protocole dans le champ de continuation. `MTSeq` représente au contraire une composition séquentielle explicite et se projette en `STSeq`. Les tests distinguent désormais ces deux formes. Il ne faut pas normaliser toutes les chaînes `MTStep` en `STSeq`, car cela effacerait la distinction entre continuation d'une action et composition explicite.
 
 
-### Projection itérative et budget contrôlé par l'appelant
+### Merge récursif des préfixes de réception communs
 
-La projection ne consomme plus de pile proportionnelle à la longueur du
-protocole. Elle collecte les interactions pertinentes, puis construit la
-continuation en ordre inverse. `project` conserve un budget prudent de
-512 interactions ; `projectBounded` permet un budget explicite adapté au
-contexte. Un test projette un protocole de 10 001 interactions dans le
-budget choisi, sans récursion. Les allocations de sortie restent
-proportionnelles au nombre d'interactions concernant le rôle.
+Le merge externe accepte désormais deux projections qui commencent par une réception du même émetteur vers le même destinataire avec le même label. Il conserve cette réception commune et fusionne récursivement les continuations. Si la fusion d'une continuation échoue, l'ensemble est rejeté (`STInvalid`) au lieu de conserver un préfixe qui masquerait une divergence non mergeable. Lorsque les labels initiaux diffèrent mais que le pair est identique, le merge produit un `STOffer`.
 
-
-### Contrat de durée de vie des sessions projetées
-
-Une session projetée possède ses nœuds de continuation, libérés avec
-l'allocateur fourni à `project` ou `projectBounded`. En revanche, les
-slices des endpoints et labels sont empruntées au protocole global et les
-`Id` de types appartiennent au `Store` Core. Les chaînes sources et le
-`Store` doivent donc rester vivants tant que la session est utilisée.
-`SessionType.deinit` ne libère que les nœuds qu'elle possède.
+Cette règle améliore la couverture des choix externes imbriqués sans prétendre implémenter l'algorithme général de merge MPST. Les choix restent limités aux branches dont les premières actions observables permettent d'identifier le même pair ; les choix récursifs, payloads typés, contraintes de progression et sémantique d'échec distribuée restent distincts.

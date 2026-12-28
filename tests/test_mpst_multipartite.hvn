@@ -1,35 +1,57 @@
--- tests/test_mpst_multipartite.hvn — MPST V2a (2026-11-04)
--- Projection multipartite vers ST binaire + check (reutilise V0).
+-- tests/test_mpst_multipartite.hvn — MPST multipartite role-aware
+-- Les projections conservent les identités des pairs et les traces les valident.
 import "stdlib/mpst.hvn" as M
 
 p3 _ = M.proto_3 0
 
--- ─── Projections A / B / C ───
--- A voit : Send "Hello", Recv "Done"
--- B voit : Recv "Hello", Send "World"
--- C voit : Recv "World", Send "Done"
-test "proj_A": M.project_mult "A" (p3 0) == M.STSend "Hello" (M.STRecv "Done" M.STEnd)
-test "proj_B": M.project_mult "B" (p3 0) == M.STRecv "Hello" (M.STSend "World" M.STEnd)
-test "proj_C": M.project_mult "C" (p3 0) == M.STRecv "World" (M.STSend "Done" M.STEnd)
-test "proj_unknown": M.project_mult "D" (p3 0) == M.STEnd
+-- A : envoie à B, puis reçoit de C.
+test "proj_A":
+  M.project_mult "A" (p3 0) ==
+    M.STSendTo "A" "B" "Hello"
+      (M.STRecvFrom "C" "A" "Done" M.STEnd)
 
--- ─── Check : projection + trace conforme ? ───
-test "check_A": M.check (M.project_mult "A" (p3 0)) (M.TCons "Hello" (M.TCons "Done" M.TNil)) == true
-test "check_B": M.check (M.project_mult "B" (p3 0)) (M.TCons "Hello" (M.TCons "World" M.TNil)) == true
-test "check_C": M.check (M.project_mult "C" (p3 0)) (M.TCons "World" (M.TCons "Done" M.TNil)) == true
-test "check_A_bad": M.check (M.project_mult "A" (p3 0)) (M.TCons "World" (M.TCons "Hello" M.TNil)) == false
+-- B : reçoit de A, puis envoie à C.
+test "proj_B":
+  M.project_mult "B" (p3 0) ==
+    M.STRecvFrom "A" "B" "Hello"
+      (M.STSendTo "B" "C" "World" M.STEnd)
 
--- ─── Compat 2-party : projection = binary ST classique ───
-proto_2party _ = M.MTStep "A" "B" "Ping" (M.MTStep "B" "A" "Pong" M.MTEnd)
-test "proj_2_A": M.project_mult "A" (proto_2party 0) == M.STSend "Ping" (M.STRecv "Pong" M.STEnd)
-test "proj_2_B": M.project_mult "B" (proto_2party 0) == M.STRecv "Ping" (M.STSend "Pong" M.STEnd)
+-- C : reçoit de B, puis envoie à A.
+test "proj_C":
+  M.project_mult "C" (p3 0) ==
+    M.STRecvFrom "B" "C" "World"
+      (M.STSendTo "C" "A" "Done" M.STEnd)
 
--- ─── Sanity : projection ignore les etapes des autres ───
--- p3 pour A : seul "Hello" (send) et "Done" (recv) le concernent.
+test "proj_unknown": M.project_mult "D" (p3 0) == M.STInvalid
+
+-- Traces multipartites : chaque événement porte l'émetteur et le destinataire.
+test "check_A":
+  M.check (M.project_mult "A" (p3 0))
+    (M.TComm "A" "B" "Hello" (M.TComm "C" "A" "Done" M.TNil)) == true
+test "check_B":
+  M.check (M.project_mult "B" (p3 0))
+    (M.TComm "A" "B" "Hello" (M.TComm "B" "C" "World" M.TNil)) == true
+test "check_C":
+  M.check (M.project_mult "C" (p3 0))
+    (M.TComm "B" "C" "World" (M.TComm "C" "A" "Done" M.TNil)) == true
+test "check_A_bad":
+  M.check (M.project_mult "A" (p3 0))
+    (M.TComm "B" "A" "Hello" (M.TComm "C" "A" "Done" M.TNil)) == false
+
+-- Compatibilité binaire : les projections conservent aussi les pairs.
+proto_2party _ =
+  M.MTStep "A" "B" "Ping" (M.MTStep "B" "A" "Pong" M.MTEnd)
+test "proj_2_A":
+  M.project_mult "A" (proto_2party 0) ==
+    M.STSendTo "A" "B" "Ping"
+      (M.STRecvFrom "B" "A" "Pong" M.STEnd)
+test "proj_2_B":
+  M.project_mult "B" (proto_2party 0) ==
+    M.STRecvFrom "A" "B" "Ping"
+      (M.STSendTo "B" "A" "Pong" M.STEnd)
+
 test "len_A": length (M.labels (M.project_mult "A" (p3 0))) == 2
 
--- ─── Dualite des endpoints projetes sur une session binaire ───
--- Les deux projections d'une meme conversation doivent etre duelles.
 test "proj_2_endpoints_are_dual":
   M.dual (M.project_mult "A" (proto_2party 0)) ==
     M.project_mult "B" (proto_2party 0)
