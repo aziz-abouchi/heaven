@@ -124,3 +124,8 @@ Les composants de confiance (kernel, vérificateur de certificats, règles de si
 Un reçu de performance doit identifier la métrique mesurée, pas seulement transporter deux entiers. Le contrat distingue les métriques de performance (temps mural, temps CPU, latence p99, débit) des métriques de ressources (mémoire maximale, octets alloués, nombre d'allocations, énergie, octets réseau et E/S). Une transaction de performance ne peut pas être autorisée par une mesure mémoire isolée ; une transaction de ressources ne peut pas l'être par une mesure de temps isolée.
 
 Cette vérification de famille de métriques empêche une preuve portant sur une grandeur d'être réutilisée pour un autre objectif. Elle ne constitue pas encore une optimisation multiobjectif complète : chaque transaction porte actuellement une mesure scalaire. La suite doit introduire des vecteurs de métriques, des contraintes dures et une frontière de Pareto, avec des règles explicites pour les régressions secondaires. Les mesures devront aussi être liées au corpus, à l'environnement, au harness et à la dispersion statistique.
+
+
+### Validation défensive des mesures
+
+Le consommateur d'un reçu ne fait pas confiance au booléen `passed` fourni par le producteur. À l'admission, il recalcule lui-même la relation stricte entre baseline et candidat selon la direction déclarée et rejette toute mesure qui ne démontre pas une amélioration. Cette vérification protège aussi contre un reçu construit directement (sans passer par le constructeur de mesure). Elle ne remplace pas l'attestation du harness, la reproductibilité, ni la validation de la provenance de l'environnement.
