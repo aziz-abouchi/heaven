@@ -1,5 +1,5 @@
--- One 128 MiB allocation, full initialization, checksum and release.
--- Function declarations use explicit fn syntax; integer equality is explicit.
+-- One 8 MiB allocation, full initialization, checksum and release.
+-- The QBE raw arena currently has a 16 MiB bound; keep this fixture within it.
 fn fill_values(ptr, i, n) =
   (if (int_eq i n) 0
     (let ignored (poke_int64 ptr i i)
@@ -16,4 +16,4 @@ fn memory_work(n) =
         (let result (sum_values ptr 0 n 0)
           (let released (raw_free ptr bytes) result)))))
 
-(memory_work 16000000)
+(memory_work 1000000)

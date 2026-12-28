@@ -1,6 +1,6 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 fn main() {
-    let n: usize = 16_000_000;
+    let n: usize = 1_000_000;
     let layout = Layout::array::<i64>(n).expect("layout");
     let ptr = unsafe { System.alloc(layout) as *mut i64 };
     if ptr.is_null() { std::process::exit(2); }

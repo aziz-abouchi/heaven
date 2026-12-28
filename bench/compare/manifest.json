@@ -80,10 +80,10 @@
       ]
     },
     {
-      "id": "memory_touch_16m",
-      "description": "Allocate one 128 MiB i64 buffer, initialize every element, checksum it and release it using the system allocator. Heaven functions are declared explicitly and use typed integer equality.",
-      "expected_stdout": "127999992000000",
-      "unit": "128 MiB system allocation + 16,000,000 writes + reads + free",
+      "id": "memory_touch_1m",
+      "description": "Allocate one 8 MiB i64 buffer, initialize every element, checksum it and release it. Heaven uses the current 16 MiB QBE bump arena; C/Rust/Zig use their system allocators.",
+      "expected_stdout": "499999500000",
+      "unit": "8 MiB allocation + 1,000,000 writes + 1,000,000 reads + release",
       "implementations": [
         {
           "language": "Heaven",
