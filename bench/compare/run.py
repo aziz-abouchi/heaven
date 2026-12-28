@@ -95,6 +95,12 @@ def energy_delta(before, after):
     return delta if delta >= 0 else None
 
 
+def energy_availability(before, after):
+    if before is None or after is None:
+        return "unsupported"
+    return "measured" if energy_delta(before, after) is not None else "invalid"
+
+
 def command_version(command):
     try:
         proc = subprocess.run([command, "--version"], cwd=ROOT, capture_output=True, text=True, timeout=3)
@@ -174,11 +180,12 @@ def run_measured(argv, timeout):
             "wall_seconds": {"availability": "measured", "scope": "process_lifecycle",
                              "method": "perf_counter around child process"},
             "cpu_seconds": {"availability": "measured" if cpu_seconds is not None else "unsupported",
-                            "scope": "process", "method": "sampled /proc/<pid>/stat"},
+                            "scope": "process", "method": "sampled /proc/<pid>/stat",
+                            "limitation": "last observed cumulative value; may undercount after final sample"},
             "rss_peak_kib": {"availability": "measured" if peak_rss is not None else "unsupported",
                              "scope": "process", "method": "sampled VmHWM/VmRSS"},
             "energy_package_uj": {
-                "availability": "measured" if energy_delta(before_energy, after_energy) is not None else "unsupported",
+                "availability": energy_availability(before_energy, after_energy),
                 "scope": "device_domain", "domain": before_energy.get("domain") if before_energy else None,
                 "method": "Linux powercap counter; includes unrelated system activity",
             },

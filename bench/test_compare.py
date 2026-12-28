@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import energy_availability, energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -24,6 +24,12 @@ class GreenFastHarnessTests(unittest.TestCase):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
         after = {"value_uj": 15, "max_uj": 2000, "domain": "package"}
         self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_availability_distinguishes_invalid_from_unsupported(self):
+        self.assertEqual(energy_availability(None, {"value_uj": 1}), "unsupported")
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 15, "max_uj": 1000, "domain": "package-1"}
+        self.assertEqual(energy_availability(before, after), "invalid")
 
 
     def test_stdout_is_the_only_program_result(self):
