@@ -105,6 +105,7 @@ pub const CommitAuthorization = struct {
 
 pub const RepairError = error{
     InvalidProposal,
+    ScopeNotAuthorized,
     PatchBudgetExceeded,
     VerificationBudgetExceeded,
     WrongState,
