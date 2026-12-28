@@ -23,4 +23,4 @@ The Heaven-native model is deliberately data-only. Producers must validate value
 
 ## Resource bounds
 
-The Heaven-native model caps related information at 64 entries per diagnostic. Validation stops at the first excess entry; the count helper saturates at 65 rather than traversing an arbitrarily long list. Producers and transport adapters should enforce the same limit before allocating or serializing related entries.
+The Heaven-native model caps related information at 64 entries per diagnostic. The source-level model validates the already-counted number of related entries and clamps its bounded counter to the 65 sentinel; transport adapters remain responsible for validating concrete entries and enforcing the limit before allocating or serializing them. Enum-like severity and proof-status values are represented as strings because the current Heaven data parser does not yet support multi-constructor declarations.
