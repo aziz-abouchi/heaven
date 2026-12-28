@@ -85,7 +85,7 @@ pub const Validation = struct {
             .proposal_only => true,
             .require_typecheck => self.typechecked,
             .require_tests => self.typechecked and self.tests_passed,
-            .require_kernel_proof => self.kernel_checked,
+            .require_kernel_proof => self.typechecked and self.kernel_checked,
         };
     }
 };
@@ -105,7 +105,8 @@ test "proof search cannot be accepted without the trusted kernel" {
     const p = plan(.prove_obligation, "goal: theorem commutative_add");
     try std.testing.expectEqual(Acceptance.require_kernel_proof, p.acceptance);
     try std.testing.expect(! (Validation{ .typechecked = true, .tests_passed = true }).accepted(p.acceptance));
-    try std.testing.expect((Validation{ .kernel_checked = true }).accepted(p.acceptance));
+    try std.testing.expect(!(Validation{ .kernel_checked = true }).accepted(p.acceptance));
+    try std.testing.expect((Validation{ .typechecked = true, .kernel_checked = true }).accepted(p.acceptance));
 }
 
 test "test generation requires both typechecking and tests" {
