@@ -174,9 +174,9 @@ test "layout alignment and field bounds are checked" {
 
 
 /// Sparse metadata indexed by numeric MIR register id. Null entries are
-/// intentional holes, never implicit i64 or unknown values. This table is
-/// standalone until MirFunction producers and all remapping passes can
-/// maintain it transactionally.
+/// intentional holes, never implicit i64 or unknown values. MirFunction owns
+/// this table; signature lowering and register-remapping paths populate or
+/// propagate it. Instruction-result inference remains incremental.
 pub const ValueMetadataTable = struct {
     const RegisterRange = struct { start: u32, end_exclusive: u32 };
 
