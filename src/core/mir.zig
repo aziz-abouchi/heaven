@@ -1603,6 +1603,44 @@ test "mir — direct call result metadata is checked against its declared Core s
     try mir.validateTypedSsaMetadata();
 }
 
+test "mir — direct call argument metadata is checked against Core parameter contracts" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const argument_type = try store.sym("Nat");
+    const parameter_name = try store.interner.intern("n");
+    const params = [_]expr_mod.FunctionParamSignature{.{ .name = parameter_name, .quantity = .one, .ty = argument_type }};
+    try store.setFunctionSignatureWithReturnQuantity("consume", &params, null, null);
+    const function_sym = store.interner.lookup("consume") orelse return error.MissingSymbol;
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const argument = mir.newReg();
+    const destination = mir.newReg();
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type + 1 },
+        .quantity = .one,
+    });
+    try mir.blocks.append(allocator, .{
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .call_user = .{ .dest = destination, .name = function_sym, .args = &.{argument} } }}) },
+        .terminator = .fallthrough,
+    });
+    try std.testing.expectError(error.CallArgumentLogicalTypeMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.CallArgumentQuantityMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type },
+        .quantity = .one,
+    });
+    try mir.validateTypedSsaMetadata();
+}
+
 test "mir — typed metadata validation checks allocated register bounds" {
     const allocator = std.testing.allocator;
     var mir = MirFunction.init(allocator);
