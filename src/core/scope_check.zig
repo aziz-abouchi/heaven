@@ -7,8 +7,8 @@
 const std = @import("std");
 const expr = @import("expr");
 const engine_expr = @import("engine_expr");
-const DiagnosticList = @import("../compiler/diagnostics.zig").DiagnosticList;
-const Position = @import("../compiler/diagnostics.zig").Position;
+const DiagnosticList = @import("compiler_diagnostics").DiagnosticList;
+const Position = @import("compiler_diagnostics").Position;
 
 const builtin = @import("builtin");
 const platform = @import("platform");
