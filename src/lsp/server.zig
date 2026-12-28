@@ -99,6 +99,9 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 const opened = documents.get(uri) orelse break :blk null;
                 break :blk handler.handleDocumentSymbols(allocator, id, parser, opened.text) catch null;
             } else {
+                if (id_json) |request_id| {
+                    break :blk handler.handleMethodNotFound(allocator, request_id, method) catch null;
+                }
                 break :blk null;
             }
         };
