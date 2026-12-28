@@ -3397,7 +3397,6 @@ test "countSymUses fails closed on nested closure captures" {
     var store = Store.init(std.testing.allocator);
     defer store.deinit();
 
-    const x = try store.sym("x");
     const captured_body = try store.sym("x");
     const closure = try store.lambda(&.{"f"}, captured_body);
     try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, closure, "x"));
