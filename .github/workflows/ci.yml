@@ -13,14 +13,14 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - "README.md"
-      - "docs/spec/**"
+      # Keep README and docs/spec changes in CI: docgen and trust_check
+      # validate generated facts and the documented proof trust boundary.
       - "docs/book/src/CHANGELOG.md"
   pull_request:
     branches: [main]
     paths-ignore:
-      - "README.md"
-      - "docs/spec/**"
+      # Keep README and docs/spec changes in CI: docgen and trust_check
+      # validate generated facts and the documented proof trust boundary.
       - "docs/book/src/CHANGELOG.md"
   workflow_dispatch:    # manuel uniquement
 
