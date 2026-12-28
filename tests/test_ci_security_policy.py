@@ -53,6 +53,20 @@ jobs:
 """
         self.assertTrue(POLICY.permission_policy_errors("deploy.yml", workflow))
 
+    def test_rejects_write_all_even_for_allowed_deploy_scopes(self):
+        for scope in ("pages", "id-token"):
+            with self.subTest(scope=scope):
+                workflow = f"""permissions:
+  contents: read
+jobs:
+  deploy:
+    needs: build
+    permissions:
+      {scope}: write-all
+"""
+                errors = POLICY.permission_policy_errors("deploy.yml", workflow)
+                self.assertTrue(any("write-all" in error for error in errors))
+
     def test_rejects_empty_permissions_block(self):
         workflow = """permissions:
 jobs:
