@@ -21,12 +21,60 @@ expected_actions = {
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 }
 
+def permission_blocks(source):
+    """Yield every workflow/job permissions block without a YAML dependency."""
+    lines = source.splitlines()
+    jobs_start = next((i for i, line in enumerate(lines) if line == "jobs:"), len(lines))
+    for index, line in enumerate(lines):
+        match = re.match(r"^( *)permissions:\\s*(.*?)\\s*$", line)
+        if not match:
+            continue
+        indent = len(match.group(1))
+        inline = match.group(2)
+        if inline:
+            yield None, [("<inline>", inline)]
+            continue
+        entries = []
+        end = index + 1
+        while end < len(lines):
+            candidate = lines[end]
+            if candidate.strip() and len(candidate) - len(candidate.lstrip(" ")) <= indent:
+                break
+            entry = re.match(r"^ +([A-Za-z0-9_-]+):\\s*([A-Za-z_-]+)\\s*$", candidate)
+            if entry:
+                entries.append((entry.group(1), entry.group(2)))
+            end += 1
+        job_name = None
+        if index > jobs_start:
+            for prior in range(index - 1, jobs_start, -1):
+                job = re.match(r"^  ([A-Za-z0-9_-]+):\\s*$", lines[prior])
+                if job:
+                    job_name = job.group(1)
+                    break
+        yield job_name, entries
+
+
 all_text = ""
 for path in workflow_paths:
     text = path.read_text(encoding="utf-8")
     all_text += text + "\n"
     if not re.search(r"(?m)^permissions:\s*\n(?:.*\n){0,8}\s+contents:\s*read\s*$", text):
         errors.append(f"{path}: explicit contents: read permission required")
+    for job_name, entries in permission_blocks(text):
+        for scope, value in entries:
+            if value in ("write", "write-all"):
+                allowed_deploy_write = (
+                    path.name == "deploy.yml"
+                    and job_name == "deploy"
+                    and scope in ("pages", "id-token")
+                )
+                if not allowed_deploy_write:
+                    errors.append(f"{path}: unexpected write permission {scope}: {value}")
+            elif value not in ("read", "none", "read-all"):
+                errors.append(f"{path}: unsupported permission value {scope}: {value}")
+        if any(scope == "<inline>" for scope, _ in entries):
+            errors.append(f"{path}: inline permissions are forbidden; use an auditable block")
+
     if "pull_request_target:" in text:
         errors.append(f"{path}: pull_request_target is forbidden")
     if "runs-on: ubuntu-latest" in text:
