@@ -570,7 +570,9 @@ test "LSP JSON-RPC fields reject wrong types and negative positions" {
     defer parsed.deinit();
 
     try std.testing.expect(jsonStringField(parsed.value, "method") == null);
-    try std.testing.expect((try jsonIdJson(allocator, parsed.value)) == null);
+    const preserved_id = (try jsonIdJson(allocator, parsed.value)).?;
+    defer allocator.free(preserved_id);
+    try std.testing.expectEqualStrings("\\\"request\\\"", preserved_id);
     const string_id_source = "{\"id\":\"request-42\"}";
     const string_id_parsed = try std.json.parseFromSlice(std.json.Value, allocator, string_id_source, .{});
     defer string_id_parsed.deinit();
