@@ -49,6 +49,9 @@ Avant chaque jalon, relever les chemins de code et tests sur le commit concerné
 
 **Sortie :** client de test capable d'ouvrir plusieurs documents, les modifier indépendamment, demander diagnostics/hover/symboles/complétion, les fermer et récupérer après des requêtes invalides.
 
+ 
+**État du serveur LSP actuel (2026-12-28) :** le parseur accepte les enveloppes JSON-RPC 2.0, les identifiants entiers ou textuels, les notifications sans identifiant et des trames `Content-Length` bornées à 16 MiB. Les positions de hover sont converties de UTF-16 vers les colonnes UTF-8 attendues par Tree-sitter. Le serveur ne conserve encore qu'un seul buffer de document ; `didChange` utilise le texte complet du premier élément `contentChanges`. Les changements incrémentaux, plusieurs documents ouverts simultanément, `didClose` et l'annulation ne sont donc pas encore couverts. Ce jalon améliore la robustesse du transport mais ne satisfait pas encore la sortie H0.
+
 ### H1 — Première application Web IDE sur Hab
 
 - Construire le workspace explorer et l'éditeur comme application Hab.
