@@ -30,16 +30,19 @@ ascii_digit c = c >= 48 && c <= 57
 ascii_upper_or_digit c = ascii_upper c || ascii_digit c
 
 diagnostic_code_chars_valid code i =
-  if i >= string_length code then true
-  else ascii_upper_or_digit (peek_byte (string_ptr code) i) &&
-    diagnostic_code_chars_valid code (i + 1)
+  (if (i >= string_length code)
+    true
+    (ascii_upper_or_digit (peek_byte (string_ptr code) i) &&
+      diagnostic_code_chars_valid code (i + 1)))
 
 diagnostic_code_valid code =
-  if string_length code < 5 then false
-  else if string_length code > 13 then false
-  else if ascii_upper (peek_byte (string_ptr code) 0) then
-    diagnostic_code_chars_valid code 1
-  else false
+  (if (string_length code < 5)
+    false
+    (if (string_length code > 13)
+      false
+      (if (ascii_upper (peek_byte (string_ptr code) 0))
+        (diagnostic_code_chars_valid code 1)
+        false)))
 
 position_valid line character = line >= 0 && character >= 0
 
@@ -66,10 +69,11 @@ diagnostic_valid code severity message source status related_count =
   proof_status_valid status && nonempty_string message &&
   nonempty_string source && related_count_valid related_count
 
-model_check true = "Heaven diagnostic model: ok"
-model_check false = "Heaven diagnostic model: invalid"
-model_check_false false = "Heaven diagnostic model: ok"
-model_check_false true = "Heaven diagnostic model: invalid"
+model_check condition =
+  (if condition "Heaven diagnostic model: ok" "Heaven diagnostic model: invalid")
+
+model_check_false condition =
+  (if condition "Heaven diagnostic model: invalid" "Heaven diagnostic model: ok")
 
 putsln "diagnostic probe 1"
 putsln (model_check (diagnostic_valid "HPR001" severity_error "Proof available" "kernel" proof_proved 0))
