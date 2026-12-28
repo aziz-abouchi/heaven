@@ -82,13 +82,13 @@ Un résultat de moteur logique est un candidat, jamais une modification autoris�
 - les effets permis et les capacités disponibles ;
 - les obligations représentées par des références Core.
 
-`validateContext()` vérifie les références, la cohérence du couple hole ID/nœud, les noms locaux dupliqués et les limites de taille. Les limites par défaut sont 1 000 000 nœuds Core, 256 bindings, 64 effets/capacités, 128 octets par label et 256 obligations. La validation structurelle n'est ni un typechecking ni une preuve. Les tableaux et le Store sont empruntés : ils doivent rester vivants et immuables pendant toute l'exécution.
+`validateContext()` vérifie les références, la cohérence du couple hole ID/nœud, les noms locaux dupliqués et les limites de taille. Les limites par défaut sont 64 KiB par requête, 1 000 000 nœuds Core, 256 bindings, 64 effets/capacités, 128 octets par label et 256 obligations. Les requêtes vides ou trop longues sont refusées avant dispatch. La validation structurelle n'est ni un typechecking ni une preuve. Les tableaux et le Store sont empruntés : ils doivent rester vivants et immuables pendant toute l'exécution.
 
 Le planificateur ne déclare plus le typechecker, Lean ou Rocq comme moteurs de recherche disponibles par défaut : le typechecker est un **gate indépendant**, et les assistants externes ne sont sélectionnés que lorsqu'un adaptateur réellement enregistré les fournit. Cela évite de planifier silencieusement une capacité absente.
 
 Les requêtes du planificateur filtrent actuellement sur `relational_logic`, seule capacité déclarée par les adaptateurs miniKanren et Prolog intégrés. Les contraintes de typage et la preuve sont des étapes de validation indépendantes, pas des capacités exigées des adaptateurs relationnels ; les déclarer obligatoires aurait exclu ces deux moteurs du dispatch.
 
-Les reçus de validation sont liés à la fois à `source_snapshot_id` et à `candidate_digest`. Un typecheck, une suite de tests ou une preuve effectués sur un autre snapshot ou un autre candidat ne peuvent pas autoriser la proposition courante. Une preuve locale exige un reçu de typecheck et un reçu kernel portant exactement la même paire d'identifiants.
+Les reçus de validation sont liés à la fois à `source_snapshot_id` et à `candidate_digest`. La décision d'acceptation reçoit explicitement la paire cible attendue (`source_snapshot_id`, `candidate_digest`) et compare chaque reçu à cette cible. Un typecheck, une suite de tests ou une preuve effectués sur un autre snapshot ou un autre candidat ne peuvent pas autoriser la proposition courante. Une preuve locale exige un reçu de typecheck et un reçu kernel portant exactement la même paire d'identifiants.
 
 Ce contrat est un point d'intégration pour le compilateur, pas encore un extracteur automatique. La construction de ce contexte depuis les environnements d'élaboration, les signatures de fonctions et `HoleState` reste à connecter. Les annotations de quantité dans l'élaboration actuelle sont encore partiellement refusées ; leur présence dans le modèle de contexte ne signifie donc pas qu'elles sont déjà disponibles dans tous les programmes source.
 
