@@ -162,3 +162,19 @@ test "egraph_viz — export JSON" {
     try std.testing.expect(std.mem.indexOf(u8, json, "\"nodes\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, json, "\"merges\"") != null);
 }
+
+test "egraph_viz — JSON-escape symbol names" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var g = EGraph.init(&store, allocator);
+    defer g.deinit();
+
+    const unusual = try store.sym("quoted\"slash\\line\n\t\x01");
+    _ = try g.add(unusual);
+
+    const json = try egraph_viz.exportToJson(&g, allocator);
+    defer allocator.free(json);
+
+    try std.testing.expect(std.mem.indexOf(u8, json, "quoted\\\"slash\\\\line\\n\\t\\u0001") != null);
+}
