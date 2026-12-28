@@ -134,7 +134,7 @@ pub fn handleHover(allocator: std.mem.Allocator, id_json: []const u8) anyerror![
 
 pub fn handleHoverWithText(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8, line: u32, col: u32) anyerror![]u8 {
     const tree = ts.ts_parser_parse_string(parser, null, text.ptr, @intCast(text.len));
-    if (tree == null) return handleHover(allocator, id);
+    if (tree == null) return handleHover(allocator, id_json);
     defer ts.ts_tree_delete(tree.?);
 
     const root = ts.ts_tree_root_node(tree.?);
@@ -142,7 +142,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id_json: []const u8, pa
     const point = ts.TSPoint{ .row = line, .column = byte_col };
     const node = ts.ts_node_descendant_for_point_range(root, point, point);
 
-    if (ts.ts_node_is_null(node)) return handleHover(allocator, id);
+    if (ts.ts_node_is_null(node)) return handleHover(allocator, id_json);
 
     const ntype = std.mem.span(ts.ts_node_type(node));
     const sb = ts.ts_node_start_byte(node);
