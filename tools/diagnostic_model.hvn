@@ -244,28 +244,53 @@ model_check (false) = "Heaven diagnostic model: invalid"
 model_check_false (false) = "Heaven diagnostic model: ok"
 model_check_false (true) = "Heaven diagnostic model: invalid"
 
+putsln "diagnostic probe 1"
 putsln (model_check (diagnostic_valid (valid_proved_diagnostic 0)))
+putsln "diagnostic probe 2"
 putsln (model_check_false (diagnostic_valid (invalid_proved_diagnostic 0)))
+putsln "diagnostic probe 3"
 putsln (model_check (diagnostic_valid (diagnostic "HPR002" severity_warning "Tested" "tooling" none none related_nil proof_tested none none)))
+putsln "diagnostic probe 4"
 putsln (model_check (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none related_nil proof_trusted none none)))
+putsln "diagnostic probe 5"
 putsln (model_check (position_valid (position 0 0)))
+putsln "diagnostic probe 6"
 putsln (model_check (position_before_or_equal (position_pair (position 0 0) (position 2 0))))
+putsln "diagnostic probe 7"
 putsln (model_check (range_valid (source_range (position_pair (position 0 0) (position 2 0)))))
+putsln "diagnostic probe 8"
 putsln (model_check_false (range_valid (source_range (position_pair (position 2 1) (position 2 0)))))
+putsln "diagnostic probe 9"
 putsln (model_check (diagnostic_code_valid "HPR001"))
+putsln "diagnostic probe 10"
 putsln (model_check_false (diagnostic_code_valid "HABCDEFGH001"))
+putsln "diagnostic probe 11"
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)))
+putsln "diagnostic probe 12"
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none)))
+putsln "diagnostic probe 13"
 putsln (model_check (related_list_valid (related_repeat MAX_RELATED_INFORMATION)))
+putsln "diagnostic probe 14"
 putsln (model_check_false (related_list_valid (related_repeat (+ MAX_RELATED_INFORMATION 1))))
+putsln "diagnostic probe 15"
 putsln (model_check (= (related_count (related_repeat MAX_RELATED_INFORMATION)) MAX_RELATED_INFORMATION))
+putsln "diagnostic probe 16"
 putsln (model_check (= (related_count (related_repeat (+ MAX_RELATED_INFORMATION 1))) (+ MAX_RELATED_INFORMATION 1)))
+putsln "diagnostic probe 17"
 putsln (model_check_false (position_valid (position -1 0)))
+putsln "diagnostic probe 18"
 putsln (model_check_false (position_valid (position 0 -1)))
+putsln "diagnostic probe 19"
 putsln (model_check (range_valid (source_range (position_pair (position 3 4) (position 3 4)))))
+putsln "diagnostic probe 20"
 putsln (model_check_false (diagnostic_code_valid "hPR001"))
+putsln "diagnostic probe 21"
 putsln (model_check_false (diagnostic_code_valid "H-PR001"))
+putsln "diagnostic probe 22"
 putsln (model_check_false (diagnostic_code_valid "HPR01"))
+putsln "diagnostic probe 23"
 putsln (model_check_false (diagnostic_code_valid "HPR12345678901"))
+putsln "diagnostic probe 24"
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR007" severity_error "Invalid proof status" "kernel" none none related_nil proof_trusted none (some (diagnostic_data (some (proof_evidence "kernel" "0.1" "sha256:unexpected")))))))
+putsln "diagnostic probe 25"
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))))
