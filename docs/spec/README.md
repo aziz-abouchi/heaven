@@ -35,6 +35,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Conventions et style
 
 - [`_green_fast.md`](./_green_fast.md) — principes GREEN (sobriété ressources) et FAST (durée d'exécution), avec limites de mesure.
+- [`_green_fast_streaming.md`](./_green_fast_streaming.md) — protocole multidimensionnel CPU/mémoire/threads/énergie/thermique/réseau et architecture de compilation, chargement et exécution en flux ; étapes cibles et limites.
 - [`_green_fast_bidirectional_proof_contract.md`](./_green_fast_bidirectional_proof_contract.md) — contrat Green & Fast de bidirectionnalité, dualité, certificats incrémentaux et preuves de préservation ; architecture normative proposée, non chaîne complète implémentée.
 - [`_performance_charter.md`](./_performance_charter.md) — protocole reproductible, corpus et budgets pour les comparaisons de performance ; objectifs, pas résultats établis.
 - [`_bench.md`](./_bench.md) — benchmarks Heaven et harness natif inter-langages.
