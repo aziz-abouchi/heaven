@@ -1631,6 +1631,40 @@ test "mir — if with break in while" {
     try std.testing.expectEqual(3, result); // break(x) quand x=3
 }
 
+test "mir — named lambda attaches its declared typed signature" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x_id = try store.symId(x_sym);
+    const int_type = try store.sym("Int");
+    try store.setFunctionSignature("identity", &.{.{
+        .name = x_sym,
+        .quantity = .one,
+        .ty = int_type,
+    }}, null);
+
+    const lambda = try store.lambda(&.{"x"}, x_id);
+    const call = try store.call("identity", &.{try store.int(7)});
+    const expression = try store.bind("identity", lambda, call);
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const entry = try mir.newBlock();
+    var locals = std.AutoHashMap(u32, Reg).init(allocator);
+    defer locals.deinit();
+    var current = entry;
+    _ = try mir.compileExpr(&store, expression, &current, locals);
+
+    const identity_sym = store.interner.lookup("identity").?;
+    const definition = mir.fn_defs.get(identity_sym) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(SignatureBindingStatus.attached, definition.signature.status);
+    const metadata = definition.fn_mir.valueMetadata(definition.param_regs[0]) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(int_type, metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.one, metadata.quantity);
+}
+
 test "mir — user function definition and call" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
