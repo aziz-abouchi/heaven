@@ -448,6 +448,28 @@ test "type-driven hole completion selects relational engines and requires typech
     try std.testing.expectEqual(reasoning.Engine.prolog, p.request.preferred_engines[1]);
 }
 
+test "every development task selects only registered relational adapters" {
+    const tasks = [_]Task{
+        .complete_hole,
+        .infer_type,
+        .diagnose_type_error,
+        .discover_instance,
+        .derive_api_usage,
+        .synthesize_pattern,
+        .generate_property,
+        .prove_obligation,
+        .explain_constraint,
+        .plan_refactor,
+    };
+    for (tasks) |task| {
+        const p = plan(task, "bounded query");
+        try std.testing.expectEqual(@as(usize, 1), p.request.required.len);
+        try std.testing.expectEqual(orchestrator.Capability.relational_logic, p.request.required[0]);
+        try std.testing.expectEqual(@as(usize, 2), p.request.preferred_engines.len);
+        try std.testing.expect(!p.may_edit_source);
+    }
+}
+
 test "proof search cannot be accepted without the trusted kernel" {
     const p = plan(.prove_obligation, "goal: theorem commutative_add");
     try std.testing.expectEqual(Acceptance.require_kernel_proof, p.acceptance);
