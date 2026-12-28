@@ -420,10 +420,10 @@ test "document store accounts replacements edits and closes against global byte 
     try store.open("file:///d.hvn", full, 1);
     try std.testing.expectEqual(MAX_TOTAL_DOCUMENT_BYTES, store.total_bytes);
     try std.testing.expectError(error.TotalDocumentBudgetExceeded, store.open("file:///e.hvn", "x", 1));
-    try std.testing.expectError(error.TotalDocumentBudgetExceeded, store.change("file:///a.hvn", "xx", 2));
-
     try store.close("file:///b.hvn");
     try std.testing.expectEqual(3 * MAX_DOCUMENT_BYTES, store.total_bytes);
-    try store.change("file:///a.hvn", "updated", 2);
+    try store.change("file:///a.hvn", "xx", 2);
+    try std.testing.expectEqual(2 * MAX_DOCUMENT_BYTES + 2, store.total_bytes);
+    try store.change("file:///a.hvn", "updated", 3);
     try std.testing.expectEqual(2 * MAX_DOCUMENT_BYTES + 7, store.total_bytes);
 }
