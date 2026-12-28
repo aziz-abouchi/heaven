@@ -686,6 +686,34 @@ test "KnowledgeStore snapshot is projected identically into Prolog and miniKanre
     defer kanren_answers.deinit();
     try std.testing.expectEqual(@as(usize, 1), kanren_answers.len());
 
+    // The same snapshot is also usable through the orchestrator adapters.
+    const orchestrator_pattern = try snapshot.triplePattern(10, 11, 12);
+    var prolog_context = PrologContext{ .allocator = std.testing.allocator, .engine = &snapshot.prolog_engine };
+    var kanren_context = KanrenContext{ .engine = &snapshot.kanren, .pattern = orchestrator_pattern };
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registerProlog(&registry, &prolog_context);
+    try registerKanren(&registry, &kanren_context);
+    const orchestrator = Orchestrator.init(std.testing.allocator, &registry);
+
+    var prolog_report = try orchestrator.execute(.{
+        .query = "rdf_triple(S, P, O)",
+        .required = &.{.relational_logic},
+        .preferred_engines = &.{.prolog},
+    });
+    defer prolog_report.deinit();
+    try std.testing.expectEqual(@as(usize, 1), prolog_report.results.items.len);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, prolog_report.results.items[0].evidence.trust);
+
+    var kanren_report = try orchestrator.execute(.{
+        .query = "rdf_triple(?10, ?11, ?12)",
+        .required = &.{.relational_logic},
+        .preferred_engines = &.{.minikanren},
+    });
+    defer kanren_report.deinit();
+    try std.testing.expectEqual(@as(usize, 1), kanren_report.results.items.len);
+    try std.testing.expectEqual(reasoning.Trust.untrusted, kanren_report.results.items[0].evidence.trust);
+
     // Import is a read-only projection; no assertion or provenance is rewritten.
     try std.testing.expectEqual(@as(usize, 1), source.count());
     try std.testing.expectEqual(assertion.Status.imported, source.get(0).?.status);
