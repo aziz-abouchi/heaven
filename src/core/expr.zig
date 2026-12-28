@@ -2800,6 +2800,99 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
     }
 }
 
+test "QTT usage analysis treats conditional branches as alternatives" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const condition = try store.sym("condition");
+    const left = try store.sym("resource");
+    const right = try store.sym("resource");
+    const if_fn = try store.sym("if");
+    const conditional = try store.apply(if_fn, &.{ condition, left, right });
+    const usage = try analyzeSymbolUsage(&store, conditional, "resource");
+    try std.testing.expectEqual(@as(usize, 1), usage.min);
+    try std.testing.expectEqual(@as(usize, 1), usage.max);
+    _ = try validateSymbolQuantity(&store, conditional, "resource", .one);
+}
+
+test "QTT usage analysis rejects a use missing on one branch" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const condition = try store.sym("condition");
+    const left = try store.sym("resource");
+    const right = try store.sym("other");
+    const if_fn = try store.sym("if");
+    const conditional = try store.apply(if_fn, &.{ condition, left, right });
+    const usage = try analyzeSymbolUsage(&store, conditional, "resource");
+    try std.testing.expectEqual(@as(usize, 0), usage.min);
+    try std.testing.expectEqual(@as(usize, 1), usage.max);
+    try std.testing.expectError(error.QuantityViolation,
+        validateSymbolQuantity(&store, conditional, "resource", .one));
+}
+
+test "QTT usage analysis counts sequential application operands" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const fn_id = try store.sym("consume_pair");
+    const first = try store.sym("resource");
+    const second = try store.sym("resource");
+    const call = try store.apply(fn_id, &.{ first, second });
+    const usage = try analyzeSymbolUsage(&store, call, "resource");
+    try std.testing.expectEqual(@as(usize, 2), usage.min);
+    try std.testing.expectEqual(@as(usize, 2), usage.max);
+    try std.testing.expectError(error.QuantityViolation,
+        validateSymbolQuantity(&store, call, "resource", .one));
+}
+
+test "QTT usage analysis rejects dynamic closure captures" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const binder = try store.interner.intern("captured");
+    const body = try store.sym("resource");
+    const span = try store.pushSpan(&.{body});
+    const closure = try store.addNode(.{
+        .tag = .lambda, .payload = binder, .aux = 0,
+        .span_a = span, .span_b = Span.EMPTY,
+    });
+    try std.testing.expectError(error.UnsupportedClosureCapture,
+        analyzeSymbolUsage(&store, closure, "resource"));
+}
+
+test "QTT usage analysis respects lambda shadowing" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const binder = try store.interner.intern("resource");
+    const body = try store.sym("resource");
+    const span = try store.pushSpan(&.{body});
+    const closure = try store.addNode(.{
+        .tag = .lambda, .payload = binder, .aux = 0,
+        .span_a = span, .span_b = Span.EMPTY,
+    });
+    const usage = try analyzeSymbolUsage(&store, closure, "resource");
+    try std.testing.expectEqual(@as(usize, 0), usage.min);
+    try std.testing.expectEqual(@as(usize, 0), usage.max);
+}
+
+test "QTT usage analysis keeps linear and erased distinct" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const resource = try store.sym("resource");
+    try std.testing.expectError(error.UnsupportedQuantitySemantics,
+        validateSymbolQuantity(&store, resource, "resource", .linear));
+    try std.testing.expectError(error.UnsupportedQuantitySemantics,
+        validateSymbolQuantity(&store, resource, "resource", .erased));
+}
+
+test "QTT usage analysis rejects unsupported expression tags" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const hole = try store.addNode(.{
+        .tag = .hole, .payload = 0, .aux = 0,
+        .span_a = Span.EMPTY, .span_b = Span.EMPTY,
+    });
+    try std.testing.expectError(error.UnsupportedUsageForm,
+        analyzeSymbolUsage(&store, hole, "resource"));
+}
+
 test "native parser — precedence and associativity" {
     const cases = .{
         .{ "2 + 3 * x^2", "(+ 2 (* 3 (^ x 2)))" },
