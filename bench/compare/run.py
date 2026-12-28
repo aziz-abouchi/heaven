@@ -8,6 +8,7 @@ import json
 import math
 import os
 import platform
+import re
 import statistics
 import subprocess
 import sys
@@ -157,6 +158,13 @@ def run_measured(argv, timeout):
         "energy_domain": before_energy.get("domain") if before_energy else None,
         "stdout": stdout, "stderr": stderr,
     }
+
+
+def parse_compile_profile(stderr):
+    phases = {}
+    for name, value in re.findall(r"\\[COMPILE-QBE-PROFILE\\] ([a-z-]+)=(\\d+)us", stderr or ""):
+        phases[name] = int(value)
+    return phases
 
 
 def expand(argv, values):
