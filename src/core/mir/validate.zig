@@ -525,7 +525,7 @@ test "typed SSA metadata validator rejects a phi with missing incoming contract"
     try table.set(allocator, 2, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
     const incoming = [_]mir_types.PhiEntry{.{ .value = 1, .block = 0 }};
     const instructions = [_]Instr{.{ .phi = .{ .dest = 2, .incoming = &incoming } }};
-    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .fallthrough }};
     const fixture = .{ .next_value = @as(u32, 3), .typed_values = table, .blocks = .{ .items = @constCast(&blocks) } };
     try std.testing.expectError(error.MissingPhiInputMetadata, validateTypedSsaMetadata(fixture));
 }
