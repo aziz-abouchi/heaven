@@ -27,8 +27,7 @@ class ParseExtraStatsTests(unittest.TestCase):
         output = """[BENCH-WASM] extras
   rss pic       : 0 KB
   energy        : indisponible (RAPL inaccessible)
-  temp debut    : 0.0 C
-  temp fin      : 0.0 C  (delta 0.0 C)
+  temp          : indisponible
 """
         parse_extra_stats(output, record)
         self.assertIs(record["energy_available"], False)
