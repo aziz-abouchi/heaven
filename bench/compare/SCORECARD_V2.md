@@ -26,8 +26,11 @@ required because the report includes a bootstrap interval for the median.
   reduces systematic bias from always running the same language first or last.
 - Every sample must exit successfully and produce the exact expected stdout.
   Invalid samples are retained and make the benchmark fail.
-- Raw wall, CPU, RSS and package-energy observations are retained where the
-  existing process sampler can collect them.
+- Wall time uses a blocking child wait rather than 1 ms procfs polling, avoiding
+  polling-interval quantization for short programs.
+- CPU uses child wait accounting. RSS is currently reported as unavailable rather
+  than estimated with a polling sampler that can miss short-lived peaks.
+- Package energy is retained only when counter domain and range provenance agree.
 - The report stores the seed and exact measured order so a run is auditable.
 - The median, nearest-rank p95 and a deterministic percentile-bootstrap
   interval for the median are reported.
