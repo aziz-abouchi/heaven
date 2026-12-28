@@ -1,3 +1,9 @@
+## 2026-12-28 — Audit des continuations et conformité WASI
+
+- Clarification des garanties réellement offertes par le prototype symbolique de capture/restauration : ni one-shot sûr ni multi-shot sûr, et aucune preuve de transfert d'ownership QTT.
+- Ajout de gates explicites avant intégration au scheduler : consommation/invalidation ou clonage `ω` typé, tests de double reprise, abandon/libération et transfert d'ownership.
+- Distinction des niveaux de conformité WASI : WIT parsé, bindings générés, composant émis, composant exécuté et sémantique de frontière testée.
+
 ## 2026-12-28 — REPL type-driven et état réel de l'inférence
 
 - Ajout d'une spécification de première classe pour le REPL type-driven : exploration, contexte, holes, preuves, évaluation sûre et intégration HDE.
