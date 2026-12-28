@@ -17,7 +17,7 @@ fn logicalTypeRefEql(left: mir_typed.LogicalTypeRef, right: mir_typed.LogicalTyp
         .interned => |a| switch (right) { .interned => |b| a == b, else => false },
         .dependent_expr => |a| switch (right) { .dependent_expr => |b| a == b, else => false },
         .inference_var => |a| switch (right) { .inference_var => |b| a == b, else => false },
-        .unresolved => right == .unresolved,
+        .unresolved => switch (right) { .unresolved => true, else => false },
     };
 }
 pub const Id = mir_types.Id;
