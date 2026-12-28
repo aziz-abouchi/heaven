@@ -1046,10 +1046,11 @@ pub const TypeChecker = struct {
         while (i > 0) {
             i -= 1;
             const param = signature.params[i];
-            function_type = try self.store.pi(
+            function_type = try self.store.piWithQuantity(
                 self.store.interner.resolve(param.name),
                 param.ty.?,
                 function_type,
+                param.quantity,
             );
         }
         return function_type;
@@ -1208,6 +1209,8 @@ pub const TypeChecker = struct {
                     const binder1 = self.store.get(args1[0]);
                     const binder2 = self.store.get(args2[0]);
                     if (binder1.tag != .bind or binder2.tag != .bind) return false;
+                    if (self.store.binderQuantity(args1[0]) != self.store.binderQuantity(args2[0]))
+                        return false;
 
                     // Snapshot binder children before recursive equality checks:
                     // WHNF/substitution may grow Store.pool and invalidate borrowed spans.
@@ -1506,7 +1509,12 @@ pub const TypeChecker = struct {
                             }
                             codomain = try self.substVar(codomain, var_name, replacement);
                         }
-                        const new_binder = try self.store.bind(self.store.interner.resolve(binder), new_domain);
+                        const binder_quantity = self.store.binderQuantity(args[0]);
+                        const new_binder = try self.store.bindWithQuantity(
+                            self.store.interner.resolve(binder),
+                            new_domain,
+                            binder_quantity,
+                        );
                         return self.store.apply(node.payload, &.{ new_binder, codomain });
                     }
                 }
