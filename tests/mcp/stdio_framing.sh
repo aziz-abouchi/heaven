@@ -34,7 +34,7 @@ def run_chunks(chunks):
     stderr = proc.stderr.read()
     return code, stdout, stderr
 
-request = b'{"jsonrpc":"2.0","id":91,"method":"initialize","params":{}}\\n'
+request = b'{"jsonrpc":"2.0","id":91,"method":"initialize","params":{}}\n'
 code, stdout, stderr = run_chunks([request[:7], request[7:23], request[23:]])
 if code != 0:
     raise SystemExit(f"fragmented frame failed ({code}): {stderr[-2000:]!r}")
@@ -44,9 +44,9 @@ if len(frames) != 1 or frames[0].get("id") != 91:
 
 batch = b"".join(
     (json.dumps({"jsonrpc": "2.0", "id": n, "method": "initialize", "params": {}},
-                separators=(",", ":")) + "\\n").encode()
+                separators=(",", ":")) + "\n").encode()
     for n in (92, 93)
-) + b'{"jsonrpc":"2.0","method":"notifications/unknown"}\\n'
+) + b'{"jsonrpc":"2.0","method":"notifications/unknown"}\n'
 code, stdout, stderr = run_chunks([batch])
 if code != 0:
     raise SystemExit(f"multi-frame batch failed ({code}): {stderr[-2000:]!r}")
