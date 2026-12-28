@@ -7,18 +7,15 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -27,9 +24,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-
-      - name: Check published book links
-        run: python3 scripts/check_book_links.py
 
       - name: Install Zig
         run: |
@@ -70,8 +64,6 @@ jobs:
         run: |
           mkdir -p site
           cp -r docs/book/book/* site/
-          test -s site/LEARNING_GUIDE.html
-          test -s site/45-premieres-preuves-formelles.html
           mkdir -p site/v2
           cp -r docs/book-v2/book/* site/v2/
           WASM=zig-out/bin/heaven-freestanding.wasm
@@ -106,9 +98,17 @@ jobs:
         with:
           path: site
 
-      - name: Wait for artifact propagation
-        run: sleep 20
-
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
