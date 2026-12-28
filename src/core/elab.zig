@@ -1426,9 +1426,16 @@ pub const TypeChecker = struct {
             return self.checkType(&new_ctx, lambda_body, pi_args[1]);
         }
 
-        if (!std.mem.eql(u8, pi_name, "Pi")) return TypeError.TypeMismatch;
+        const is_qpi = std.mem.eql(u8, pi_name, "QPi");
+        if (!std.mem.eql(u8, pi_name, "Pi") and !is_qpi) return TypeError.TypeMismatch;
+        if ((is_qpi and pi_args.len != 3) or (!is_qpi and pi_args.len != 2))
+            return TypeError.TypeMismatch;
+        const binder_index: usize = if (is_qpi) 1 else 0;
+        const codomain_index: usize = if (is_qpi) 2 else 1;
+        if (is_qpi and self.quantityFromTypeTerm(pi_args[0]) == null)
+            return TypeError.TypeMismatch;
 
-        const binder = self.store.get(pi_args[0]);
+        const binder = self.store.get(pi_args[binder_index]);
         if (binder.tag != .bind) return TypeError.TypeMismatch;
 
         const binder_children = binder.span_a.slice(p);
@@ -1436,7 +1443,7 @@ pub const TypeChecker = struct {
 
         const pi_param = self.store.interner.resolve(binder.payload);
         const type_a = binder_children[0];
-        const type_b = pi_args[1];
+        const type_b = pi_args[codomain_index];
 
         var new_ctx = TypingContext.init(self.allocator);
         defer new_ctx.deinit();
