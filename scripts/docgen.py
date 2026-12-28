@@ -10,6 +10,7 @@ Marqueurs dans les .md :
     <!-- DOCGEN:key -->valeur<!-- /DOCGEN -->
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -30,11 +31,38 @@ def sh(*cmd):
     return r.stdout + r.stderr
 
 
+def command_output(env_key, *cmd):
+    """Reuse a CI-captured test log, or execute the command for local use."""
+    path = os.environ.get(env_key)
+    command = " ".join(cmd)
+    if not path:
+        return sh(*cmd)
+    try:
+        output = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        EXIT_CODES[command] = 1
+        print(f"Impossible de lire le log {env_key} ({path}): {exc}", file=sys.stderr)
+        return ""
+    EXIT_CODES[command] = 0
+    return output
+
+
 def extract_facts():
     f = {}
 
+    # En CI, les trois logs sont fournis par les étapes de test déjà exécutées.
+    # En local, docgen conserve son mode autonome et exécute les commandes.
+    log_keys = (
+        "DOCGEN_ZIG_TEST_LOG",
+        "DOCGEN_REGRESSION_LOG",
+        "DOCGEN_TEST_FILES_LOG",
+    )
+    supplied_logs = [bool(os.environ.get(key)) for key in log_keys]
+    if any(supplied_logs) and not all(supplied_logs):
+        EXIT_CODES["DOCGEN_LOG_INPUTS"] = 1
+
     # tests_zig : "N/M tests passed"
-    out = sh("zig", "build", "test", "--summary", "all")
+    out = command_output(log_keys[0], "zig", "build", "test", "--summary", "all")
     m = re.search(r"(\d+)/(\d+) tests passed", out)
     f["tests_zig"] = m.group(1) if m else "?"
     f["tests_zig_total"] = m.group(2) if m else "?"
@@ -45,13 +73,13 @@ def extract_facts():
     # resultats "N passed" effectifs (assert_eq comptent aussi).
     n_reg = 0
     n_reg_total = 0
-    out = sh("zig", "build", "-Dnetwork=false", "test-regression")
+    out = command_output(log_keys[1], "zig", "build", "-Dnetwork=false", "test-regression")
     for m in re.finditer(r"Total: (\d+) / (\d+)", out):
         n_reg, n_reg_total = int(m.group(1)), int(m.group(2))
     n_reg_leaks = out.count("MEMORY LEAK DETECTED")
     n_files = 0
     n_files_total = 0
-    out = sh("zig", "build", "-Dnetwork=false", "test-files")
+    out = command_output(log_keys[2], "zig", "build", "-Dnetwork=false", "test-files")
     n_files_leaks = out.count("MEMORY LEAK DETECTED")
     totals = re.findall(r"Total: (\d+) / (\d+)", out)
     if totals:
