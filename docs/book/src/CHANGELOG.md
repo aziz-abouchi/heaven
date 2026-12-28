@@ -1,3 +1,11 @@
+## 2026-12-28 — Auto-correction multi-origine
+
+- Étend explicitement le périmètre de réparation à Heaven lui-même, au code généré par Heaven et au code soumis/importé.
+- Ajoute `Proposal.scope` et une politique d'autorisation par origine ; les trois catégories utilisent les mêmes gates de vérification.
+- Distingue les droits d'inspection et de diagnostic des droits de mutation : interdire l'écriture sur un projet tiers ne bloque pas son analyse.
+- Ajoute des tests pour les trois origines et pour le refus d'une mutation non autorisée.
+- Documente la conservation de provenance, les politiques distinctes de modification/publication/déploiement et les contrôles de conformité des projets importés.
+
 ## 2026-12-28 — Première transaction d'auto-correction
 
 - Ajoute `src/knowledge/self_repair.zig`, machine d'état fail-closed pour préparer, vérifier, autoriser ou rejeter une proposition de correction.
