@@ -201,7 +201,7 @@ pub const Reasoner = struct {
             var cursor: usize = 0;
             while (cursor < nodes.items.len) : (cursor += 1) {
                 const current = nodes.items[cursor];
-                if (cursor != 0 and !hasDirectType(store, subject, current)) {
+                if (cursor != 0 and !(try hasDirectTypeBounded(store, subject, current, &work, max_work))) {
                     if (result.items.len >= max_results) return error.ResultLimitExceeded;
 
                     var reverse_path: std.ArrayListUnmanaged(usize) = .{};
@@ -366,8 +366,16 @@ fn isTypeAssertion(value: assertion.Assertion) bool {
     };
 }
 
-fn hasDirectType(store: *const store_mod.Store, subject: resource.Node, class: resource.Node) bool {
+fn hasDirectTypeBounded(
+    store: *const store_mod.Store,
+    subject: resource.Node,
+    class: resource.Node,
+    work: *usize,
+    max_work: usize,
+) error{WorkLimitExceeded}!bool {
     for (store.assertions.items) |item| {
+        if (work.* == max_work) return error.WorkLimitExceeded;
+        work.* += 1;
         if (isTypeAssertion(item) and item.triple.subject.eql(subject) and item.triple.object.eql(class)) return true;
     }
     return false;
