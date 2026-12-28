@@ -77,7 +77,8 @@ jobs:
           # The compiler still validates every cached artifact by its hash.
           key: ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}-${{ github.sha }}
           restore-keys: |
-            ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock') }}-
+            # Zig cache entries are content-addressed; compiler/build hashes
+            # validate reuse even when source or build configuration changed.
             ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-
 
       - name: Install Zig
