@@ -72,6 +72,7 @@ pub const ParseError = error{
     UnexpectedToken,
     UnsupportedDirective,
     RelativeIriUnsupported,
+    UnsupportedEscape,
     OutOfMemory,
 };
 
@@ -459,10 +460,7 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
         
         // Lire jusqu'au guillemet fermant (gérer les échappements simples)
         while (p < input.len) {
-            if (input[p] == '\\' and p + 1 < input.len) {
-                p += 2; // skip escaped char
-                continue;
-            }
+            if (input[p] == '\\') return ParseError.UnsupportedEscape;
             if (input[p] == '"') break;
             p += 1;
         }
@@ -486,7 +484,9 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
                 p += 1;
                 while (p < input.len and input[p] != '>') p += 1;
                 if (p >= input.len) return ParseError.UnterminatedIri;
-                datatype_iri = try self.allocator.dupe(u8, input[iri_start..p]);
+                const iri_text = input[iri_start..p];
+                if (!hasAbsoluteIriScheme(iri_text)) return ParseError.RelativeIriUnsupported;
+                datatype_iri = try self.allocator.dupe(u8, iri_text);
                 p += 1;
             } else {
                 while (p < input.len and !isWhitespace(input[p]) and input[p] != '.' and input[p] != ';' and input[p] != ',') p += 1;
@@ -497,7 +497,7 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
                     const base = self.prefixes.get(prefix) orelse return ParseError.MissingPrefix;
                     datatype_iri = try std.mem.concat(self.allocator, u8, &.{ base, local });
                 } else {
-                    datatype_iri = try self.allocator.dupe(u8, token);
+                    return ParseError.RelativeIriUnsupported;
                 }
             }
             datatype = detectDatatypeIri(datatype_iri.?);
@@ -506,6 +506,7 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
             p += 1;
             const lang_start = p;
             while (p < input.len and !isWhitespace(input[p]) and input[p] != '.') p += 1;
+            if (p == lang_start) return ParseError.InvalidTerm;
             lang = try self.allocator.dupe(u8, input[lang_start..p]);
         } else {
             // Détecter le type automatiquement
@@ -611,6 +612,27 @@ pub fn parseTurtle(allocator: std.mem.Allocator, input: []const u8) ParseError![
 }
 
 // ─── Tests unitaires ──────────────────────────────────────────────────────────
+
+test "Turtle parser rejects unsupported literal escapes instead of preserving encoded syntax" {
+    try std.testing.expectError(
+        ParseError.UnsupportedEscape,
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \\"line\\\\nnext\\" ."),
+    );
+}
+
+test "Turtle parser rejects relative datatype IRIs" {
+    try std.testing.expectError(
+        ParseError.RelativeIriUnsupported,
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \\"value\\"^^<relative> ."),
+    );
+}
+
+test "Turtle parser rejects empty language tags" {
+    try std.testing.expectError(
+        ParseError.InvalidTerm,
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \\"value\\"@ ."),
+    );
+}
 
 test "Turtle parser rejects relative IRIs without a document base" {
     const allocator = std.testing.allocator;
