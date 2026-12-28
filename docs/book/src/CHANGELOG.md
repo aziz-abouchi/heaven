@@ -1,3 +1,5 @@
+
+
 ## 2026-12-28 — Libération sûre des continuations River
 
 - Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
