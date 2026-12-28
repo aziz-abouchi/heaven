@@ -72,15 +72,30 @@ check (STRecv l rest) TNil = false
 check (STRecv l rest) (TCons t rest2) =
   (if (= l t) (check rest rest2) false)
 check (STRecv _ _) (TComm _ _ _ _) = false
-check (STSeq a b) tr =
-  -- existe un split ? V0 : premier match, sinon false
-  (if (check a tr) (check b TNil) (check_split a b tr))
-check_split a b TNil = (check a TNil)
-check_split a b (TCons t rest) =
-  (if (check a (TCons t rest)) (check b TNil) (check_split a b rest))
-check_split a b (TComm from to label rest) =
-  (if (check a (TComm from to label rest)) (check b TNil)
-    (check_split a b rest))
+check (STSeq a b) tr = check_seq_scan a b TNil tr
+
+-- Cherche une coupure exacte. prefix_rev est le préfixe consommé à l'envers ;
+-- suffix est le reste. Chaque côté est vérifié sur sa trace complète.
+trace_reverse TNil = TNil
+trace_reverse (TCons label rest) =
+  trace_append (trace_reverse rest) (TCons label TNil)
+trace_reverse (TComm from to label rest) =
+  trace_append (trace_reverse rest) (TComm from to label TNil)
+trace_append TNil right = right
+trace_append (TCons label rest) right =
+  TCons label (trace_append rest right)
+trace_append (TComm from to label rest) right =
+  TComm from to label (trace_append rest right)
+
+check_seq_scan a b prefix_rev suffix =
+  if (check a (trace_reverse prefix_rev))
+    (if (check b suffix) true (check_seq_advance a b prefix_rev suffix))
+    (check_seq_advance a b prefix_rev suffix)
+check_seq_advance a b prefix_rev TNil = false
+check_seq_advance a b prefix_rev (TCons label rest) =
+  check_seq_scan a b (TCons label prefix_rev) rest
+check_seq_advance a b prefix_rev (TComm from to label rest) =
+  check_seq_scan a b (TComm from to label prefix_rev) rest
 
 -- ─── Choix : trace conforme a l'une des branches ───
 check (STChoice a b) tr = (if (check a tr) true (check b tr))
