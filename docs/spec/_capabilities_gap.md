@@ -15,7 +15,7 @@
 - Les kinds sont désormais strictement typés : le kind universel `any`
   n'est plus accepté par `parseCapKind` et ne peut plus être créé via
   `cap_acquire`. Un handle ne peut autoriser qu'un seul kind.
-- `@net_set_timeout` exige désormais le kind distinct `net:set_timeout` (il ne réutilise plus `net:recvfrom`) et refuse les descripteurs négatifs, les secondes négatives et les conversions secondes→nanosecondes qui déborderaient `u64` ; le chemin est indisponible sur les cibles freestanding.
+- `@net_set_timeout` exige désormais le kind distinct `net:set_timeout` (il ne réutilise plus `net:recvfrom`) et refuse les descripteurs négatifs, les secondes négatives et les conversions secondes→nanosecondes qui déborderaient `u64` ; le chemin est indisponible sur les cibles freestanding. La capability n'est pas encore liée à un handle UDP opaque : sa portée reste globale et le descripteur brut n'est pas authentifié par Engine.
 - Les chemins `@net_socket`, `@net_socket_udp`, `@net_connect`,
   `@net_listen`, `@net_accept`, `@net_read`, `@net_write`,
   `@net_close`, les opérations UDP vérifiées, `@fs_read` et
