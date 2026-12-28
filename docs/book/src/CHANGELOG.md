@@ -1,3 +1,11 @@
+## 2026-12-28 — Pont KnowledgeStore ↔ miniKanren / Prolog
+
+- Ajoute `KnowledgeLogicSnapshot`, projection en lecture seule d'un snapshot RDF vers les deux moteurs relationnels.
+- Les deux moteurs reçoivent la même relation `rdf_triple/3`, avec encodage typé et hexadécimal des URI, blank nodes et littéraux ; les valeurs contenant espaces, virgules ou ponctuation ne corrompent pas les faits Prolog.
+- Limites explicites : 100 000 assertions, 64 MiB encodés, 1 MiB par champ de nœud.
+- Test d'intégration vérifiant que Prolog et miniKanren interrogent la même assertion et que le KnowledgeStore reste inchangé.
+- Les solutions restent `untrusted` : la propagation des références de prémisses et l'insertion transactionnelle des conclusions restent à implémenter.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
