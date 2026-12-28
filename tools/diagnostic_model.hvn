@@ -1,0 +1,76 @@
+-- tools/diagnostic_model.hvn
+-- Modele source typé commun aux consommateurs CLI, LSP, tests et CI.
+-- Le statut de preuve est indépendant de la sévérité.
+module DiagnosticModel
+
+data Severity =
+    severity_error
+  | severity_warning
+  | severity_info
+  | severity_hint
+
+data ProofStatus =
+    proof_not_applicable
+  | proof_tested
+  | proof_differentially_validated
+  | proof_trusted
+  | proof_proved
+
+data Position = position Int Int
+
+data SourceRange = source_range Position Position
+
+data Related =
+    related String (Option String) (Option SourceRange)
+
+data RelatedList =
+    related_nil
+  | related_cons Related RelatedList
+
+-- Evidence is mandatory when, and only when, the status is "proved".
+-- The kernel identity, version and certificate digest are kept distinct.
+data ProofEvidence = proof_evidence String String String
+
+data Diagnostic =
+    diagnostic
+      String
+      Severity
+      String
+      String
+      (Option String)
+      (Option SourceRange)
+      RelatedList
+      ProofStatus
+      (Option String)
+      (Option ProofEvidence)
+
+severity_name severity_error = "error"
+severity_name severity_warning = "warning"
+severity_name severity_info = "info"
+severity_name severity_hint = "hint"
+
+proof_status_name proof_not_applicable = "not_applicable"
+proof_status_name proof_tested = "tested"
+proof_status_name proof_differentially_validated = "differentially_validated"
+proof_status_name proof_trusted = "trusted"
+proof_status_name proof_proved = "proved"
+
+severity_lsp_code severity_error = 1
+severity_lsp_code severity_warning = 2
+severity_lsp_code severity_info = 3
+severity_lsp_code severity_hint = 4
+
+-- No constructor can label a diagnostic "proved" without evidence.
+proof_claim_valid proof_proved (some _) = true
+proof_claim_valid proof_proved none = false
+proof_claim_valid proof_not_applicable none = true
+proof_claim_valid proof_tested none = true
+proof_claim_valid proof_differentially_validated none = true
+proof_claim_valid proof_trusted none = true
+proof_claim_valid _ (some _) = false
+
+related_count related_nil = 0
+related_count (related_cons _ rest) = 1 + (related_count rest)
+
+-- Position coordinates are zero-based UTF-16 code units, as in LSP.
+position line character = position line character
