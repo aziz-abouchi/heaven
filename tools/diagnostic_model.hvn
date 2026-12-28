@@ -81,6 +81,8 @@ diagnostic_valid code severity message source status related_count =
 
 model_check true = "Heaven diagnostic model: ok"
 model_check false = "Heaven diagnostic model: invalid"
+model_check_false false = "Heaven diagnostic model: ok"
+model_check_false true = "Heaven diagnostic model: invalid"
 
 putsln "diagnostic probe 1"
 putsln (model_check (diagnostic_valid "HPR001" severity_error "Proof available" "kernel" proof_proved 0))
