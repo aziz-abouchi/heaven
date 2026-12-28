@@ -1645,3 +1645,28 @@ sont déjà intégrées dans les chapitres :
 - La documentation et les commentaires de type précisent que les nœuds de continuation sont possédés par la session projetée.
 - Les slices d'endpoints/labels et les identifiants Core restent empruntés au protocole source et au Store ; leurs durées de vie doivent couvrir celle de la session.
 - La libération utilise le même allocateur que la projection.
+
+## 2026-12-28 — Contrôle des permissions GitHub Actions par job
+
+- Le contrôle CI inspecte les permissions globales et celles de chaque job.
+- Les permissions d'écriture sont refusées hors du seul job Pages `deploy`, limité à `pages: write` et `id-token: write`.
+- Ajout de tests adversariaux pour `contents: write`, `write-all` et les permissions Pages déplacées.
+
+## 2026-12-28 — Parseur de permissions CI isolé et fail-closed
+
+- Extraction de la politique des permissions GitHub Actions dans un module importable sans exécuter le vérificateur global des workflows.
+- Les blocs vides et les valeurs `read-all` au niveau d'une permission nommée sont rejetés ; seuls `read` et `none` sont admis pour les permissions de portée.
+- Les tests couvrent les formes invalides et évitent tout effet de bord d'import du vérificateur.
+
+
+## 2026-12-28 — Refus des permissions CI `write-all` même dans le job de déploiement
+
+- Le contrôle n'autorise désormais que les valeurs exactes `pages: write` et `id-token: write` dans le job `deploy` de `deploy.yml`.
+- Ajout de tests adversariaux empêchant `pages: write-all` et `id-token: write-all` de bénéficier de l'exception réservée aux permissions minimales.
+
+
+## 2026-12-28 — Parseur de permissions strictement fermé
+
+- Les entrées non reconnues, mal indentées ou imbriquées dans un bloc `permissions` ne sont plus ignorées silencieusement : elles provoquent un rejet.
+- Les commentaires et lignes vides restent admis ; les permissions doivent respecter le mapping scalaire explicitement couvert par les tests.
+- Ajout de fixtures négatives pour une permission imbriquée et une entrée mal formée.
