@@ -26,9 +26,19 @@ def permission_blocks(source):
             candidate = lines[end]
             if candidate.strip() and len(candidate) - len(candidate.lstrip(" ")) <= indent:
                 break
-            entry = re.match(r"^ +([A-Za-z0-9_-]+):\s*([A-Za-z_-]+)\s*$", candidate)
+            if not candidate.strip() or candidate.lstrip().startswith("#"):
+                end += 1
+                continue
+            entry = re.match(
+                rf"^ {{{indent + 2}}}([A-Za-z0-9_-]+):[ \t]+([A-Za-z_-]+)[ \t]*$",
+                candidate,
+            )
             if entry:
                 entries.append((entry.group(1), entry.group(2)))
+            else:
+                # Any non-comment content outside the accepted scalar mapping
+                # is rejected instead of being silently skipped.
+                entries.append(("<unsupported>", candidate.strip()))
             end += 1
         job_name = None
         if index > jobs_start:
