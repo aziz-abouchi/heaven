@@ -158,6 +158,14 @@
     const metricsChannel = typeof BroadcastChannel === 'function'
       ? new BroadcastChannel('heaven-metrics') : null;
 
+    if (metricsChannel) {
+      metricsChannel.onmessage = (event) => {
+        const request = event.data;
+        if (request && typeof request === 'object' &&
+            request.type === 'request-runtime-stats') publishRuntimeStats();
+      };
+    }
+
     function publishRuntimeStats() {
       if (!wasm || !memory || !metricsChannel || !wasm.refreshRuntimeStats ||
           !wasm.getRuntimeStatsPtr || !wasm.getRuntimeStatsLen) return;
@@ -411,6 +419,7 @@
         window._heavenVfsImports = window.HeavenVFS.makeVfsImports(() => memory);
         await window.HeavenVFS.vfsInit('.');
         wasm.init();
+        publishRuntimeStats();
         if (wasm.set_debug_logging) {
     wasm.set_debug_logging(false);
 }
