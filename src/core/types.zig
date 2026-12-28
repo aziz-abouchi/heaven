@@ -701,7 +701,8 @@ pub const Infer = struct {
 
                 const val_t = try self.typeOf(children[0]);
                 const name = self.store.interner.resolve(node.payload);
-                const scheme = try self.generalize(val_t);
+                var scheme = try self.generalize(val_t);
+                errdefer self.deinitScheme(&scheme);
                 const previous = try self.replaceScheme(name, scheme);
                 defer self.restoreScheme(name, previous);
                 // HM let-polymorphism is scoped to this bind. Lambda parameters
