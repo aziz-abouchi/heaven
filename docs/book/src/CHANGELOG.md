@@ -1,3 +1,9 @@
+## 2026-12-28 — Sélection des moteurs et statut réel du typage
+
+- Ajoute un test couvrant les dix tâches de développement et garantissant qu'elles ne demandent que la capacité relationnelle effectivement fournie par les adaptateurs intégrés.
+- Documente l'assistance au développement dans `_logic.md` et distingue le contexte QTT représentable de son extraction encore non câblée.
+- Signale explicitement les stubs de `DependentChecker` et `TypeEnv.infer` : aucun typage dépendant complet n'est revendiqué.
+
 ## 2026-12-28 — Plafonds absolus des contextes d'assistance
 
 - Rend les plafonds de requête, snapshot, Core, bindings, labels et obligations non relevables par l'appelant ; les limites personnalisées peuvent seulement être plus strictes.
