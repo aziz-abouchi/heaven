@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check local Markdown links in the two published mdBook source trees."""
+"""Check local Markdown links in README, specs and both published mdBooks."""
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import re
