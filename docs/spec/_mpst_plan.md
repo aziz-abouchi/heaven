@@ -122,3 +122,8 @@ d'un événement supplémentaire après la fin de session.
 Cette extension ne transforme pas le checker post-hoc en instrumenteur runtime.
 La provenance des événements, leur ordre réel et leur atomicité devront être
 garantis par l'intégration River avant toute revendication de fidélité runtime.
+
+
+### Forme canonique des séquences projetées
+
+`MTStep` représente une action suivie de sa continuation : sa projection produit donc directement `STSendTo` ou `STRecvFrom` avec le reste du protocole dans le champ de continuation. `MTSeq` représente au contraire une composition séquentielle explicite et se projette en `STSeq`. Les tests distinguent désormais ces deux formes. Il ne faut pas normaliser toutes les chaînes `MTStep` en `STSeq`, car cela effacerait la distinction entre continuation d'une action et composition explicite.
