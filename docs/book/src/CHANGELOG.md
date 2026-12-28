@@ -1,3 +1,47 @@
+## 2026-12-28 — Assistant de développement : planification bornée
+
+- Ajoute le planificateur des tâches de développement sur les seuls moteurs relationnels enregistrés miniKanren/Prolog.
+- Valide le contexte Core d'un hole réel, le type attendu, les locaux/QTT, effets, capacités, obligations et budgets.
+- Lie les reçus de typecheck, tests et kernel au snapshot source et au candidat exact.
+- Intègre les tests au graphe `zig build test` ; aucune synthèse ni édition de source n'est encore effectuée.
+
+## 2026-12-28 — KnowledgeStore : projection bornée vers miniKanren et Prolog
+
+- Ajoute une projection possédée d'un snapshot source vers les deux moteurs via la relation canonique `rdf_triple/3`.
+- Encode les nœuds RDF de manière typée et sûre pour les atomes Prolog ; conserve l'identité de révision du snapshot.
+- Borne les assertions, les champs et les charges utiles textuelles dupliquées dans les deux moteurs ; précise que ce budget n'est pas une mesure RSS.
+- Ajoute des tests de projection commune, de non-mutation de la source, de budget et de détection d'une révision source devenue obsolète.
+- Branche les tests de l'orchestrateur au graphe `zig build test`.
+
+## 2026-12-28 — miniKanren : unification atomique et bornée
+
+- Rend le déréférencement des substitutions itératif et défensif face aux cycles construits manuellement.
+- Ajoute un occurs-check sur le graphe Core complet, avec budget d'inspection.
+- Rend l'unification transactionnelle : un échec ne publie aucune liaison partielle et préserve les bindings préexistants.
+- Compare les deux spans des bindings et relations ; rejette explicitement lambda/evar en attente de sémantique dédiée.
+- Borne la profondeur structurelle à 256 niveaux et les inspections de l'unification à 100 000 par opération.
+- Ajoute les tests de régression correspondants.
+
+## 2026-12-28 — Auto-correction : politique transactionnelle
+
+- Ajoute une machine d'état fail-closed pour les propositions de correction, optimisation et refactorisation sur les trois origines de code.
+- Lie chaque autorisation aux digests source/candidat, à la révision de base, aux reçus de validation et à une explication immuable.
+- Impose typage, tests unitaires, différentiel et sécurité ; exige une mesure indépendante pour les objectifs de performance/ressources, avec direction intrinsèque des métriques et bornes Pareto.
+- Intègre les tests à `zig build test`.
+- Limite explicitement la portée : le module autorise un futur applicateur, mais n'applique ni rollback de fichiers à ce stade.
+
+## 2026-12-28 — Architecture FFI multi-runtime
+
+- Définit un modèle sémantique FFI commun couvrant ABI, types, ownership/QTT, effets, erreurs, callbacks, capacités, provenance et fidélité.
+- Distingue appels natifs, composants, interpréteurs, RPC et protocoles de périphériques.
+- Établit une trajectoire FFI-0 à FFI-9 et précise l'écart entre génération de headers/WIT et appels étrangers réellement exécutables.
+
+## 2026-12-28 — Interop : mangling C injectif
+
+- Remplace le mapping ambigu `-` vers `_` par un encodage injectif compact (`z` vers `zz`, `-` vers `z2d`).
+- Préfixe les noms de paramètres C par `hvn_arg_` afin d'éviter les mots-clés du langage.
+- Ajoute des tests de non-collision qui comparent les symboles C générés, y compris un cas adversarial aux frontières des composants.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
