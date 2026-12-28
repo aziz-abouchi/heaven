@@ -104,3 +104,21 @@ de merge MPST, les choix externes multi-branches généraux, les messages
 typés, la récursion, les sessions imbriquées, la délégation, la progression,
 ni les interactions runtime avec River. Le checker de traces reste un modèle
 post-hoc. Ces capacités ne doivent pas être annoncées comme livrées.
+
+
+### Traces multipartites role-aware
+
+L'incrément ajoute `TComm from to label rest` aux traces. Le checker
+des endpoints `STSendTo` et `STRecvFrom` exige désormais une trace
+qui conserve l'émetteur, le destinataire et le label. Une trace historique
+`TCons label` ne peut pas valider un endpoint multipartite : elle ne
+contient pas assez d'information pour vérifier l'identité des pairs.
+
+Les traces `TCons` restent supportées pour le checker binaire historique.
+Les tests négatifs vérifient le rejet d'un émetteur erroné, d'un destinataire
+erroné, d'un label erroné, d'une trace legacy insuffisamment informative et
+d'un événement supplémentaire après la fin de session.
+
+Cette extension ne transforme pas le checker post-hoc en instrumenteur runtime.
+La provenance des événements, leur ordre réel et leur atomicité devront être
+garantis par l'intégration River avant toute revendication de fidélité runtime.
