@@ -136,6 +136,15 @@ test "LSP initialization advertises incremental document synchronization" {
     try std.testing.expectEqual(@as(i64, 2), sync.integer);
 }
 
+pub fn handleMethodNotFound(allocator: std.mem.Allocator, id_json: []const u8, method: []const u8) anyerror![]u8 {
+    var message: std.ArrayListUnmanaged(u8) = .{};
+    defer message.deinit(allocator);
+    const writer = message.writer(allocator);
+    try writer.writeAll("Method not found: ");
+    try writer.writeAll(method);
+    return protocol.formatErrorWithIdJson(allocator, id_json, -32601, message.items);
+}
+
 pub fn handleShutdown(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     return protocol.formatResponseWithIdJson(allocator, id_json, "null");
 }
