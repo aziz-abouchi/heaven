@@ -723,7 +723,9 @@ test "infer lambda restores its parameter binding" {
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 
     const outside = try infer.typeOf(x);
-    const outside_name = store.getSym(outside) orelse return error.TypeMismatch;
+    const outside_node = store.get(outside);
+    try std.testing.expectEqual(expr.Tag.sym, outside_node.tag);
+    const outside_name = store.interner.resolve(outside_node.payload);
     try std.testing.expectEqualStrings("?", outside_name);
 }
 
@@ -743,7 +745,9 @@ test "infer bind returns body type and restores shadowed binding" {
     const name = try store.interner.intern("x");
     const binding = try store.bindSymWithBody(name, value, body);
     const inferred = try infer.typeOf(binding);
-    const inferred_name = store.getSym(inferred) orelse return error.TypeMismatch;
+    const inferred_node = store.get(inferred);
+    try std.testing.expectEqual(expr.Tag.sym, inferred_node.tag);
+    const inferred_name = store.interner.resolve(inferred_node.payload);
     try std.testing.expectEqualStrings("Int", inferred_name);
 
     const after = try infer.typeOf(body);
