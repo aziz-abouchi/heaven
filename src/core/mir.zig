@@ -594,6 +594,25 @@ pub const MirFunction = struct {
         return self.typed_values.get(reg);
     }
 
+    /// Attach a declared function result contract to a call destination.
+    /// Both the logical type and QTT quantity are required; incomplete
+    /// declarations remain absent rather than acquiring an invented quantity.
+    pub fn attachDeclaredCallResultMetadata(
+        self: *MirFunction,
+        store: *const Store,
+        function_name: Sym,
+        result: Reg,
+    ) !bool {
+        const signature = store.functionSignature(function_name) orelse return false;
+        const return_type = signature.return_type orelse return false;
+        const return_quantity = signature.return_quantity orelse return false;
+        try self.setValueMetadata(result, .{
+            .logical_type = .{ .dependent_expr = return_type },
+            .quantity = return_quantity,
+        });
+        return true;
+    }
+
     /// Validate logical metadata against this function's allocated register
     /// range. This is deliberately separate from backend representation checks.
     pub fn validateTypedMetadata(self: *const MirFunction) mir_validate.TypedMetadataValidationError!void {
@@ -1485,6 +1504,31 @@ test "mir — typed metadata validation checks allocated register bounds" {
         .quantity = .omega,
     });
     try std.testing.expectError(error.TypedMetadataRegisterOutOfRange, mir.validateTypedMetadata());
+}
+
+test "mir — declared call result type and QTT attach only when complete" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const result_type = try store.sym("Result");
+    try store.setFunctionSignatureWithReturnQuantity("produce", &.{}, result_type, .linear);
+    const function_sym = store.interner.lookup("produce").?;
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const result_reg = mir.newReg();
+    try std.testing.expect(try mir.attachDeclaredCallResultMetadata(&store, function_sym, result_reg));
+
+    const metadata = mir.valueMetadata(result_reg) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(result_type, metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.linear, metadata.quantity);
+
+    try store.setFunctionSignature("unknown_quantity", &.{}, result_type);
+    const unknown_sym = store.interner.lookup("unknown_quantity").?;
+    const untyped_result = mir.newReg();
+    try std.testing.expect(!try mir.attachDeclaredCallResultMetadata(&store, unknown_sym, untyped_result));
+    try std.testing.expect(mir.valueMetadata(untyped_result) == null);
 }
 
 test "mir — typed metadata is explicitly attached to allocated registers" {
