@@ -657,6 +657,12 @@ pub const MirFunction = struct {
         try mir_validate.validateTypedMetadata(self);
     }
 
+    /// Validate typed contracts at SSA joins in addition to register bounds.
+    /// This does not replace dependent type checking or coercion validation.
+    pub fn validateTypedSsaMetadata(self: *const MirFunction) mir_validate.TypedSsaMetadataValidationError!void {
+        try mir_validate.validateTypedSsaMetadata(self);
+    }
+
     pub fn newReg(self: *MirFunction) Reg {
         const r = self.next_value;
         self.next_value += 1;
@@ -1529,6 +1535,25 @@ test "mir — typed metadata validation rejects unresolved logical types" {
         .quantity = .one,
     });
     try std.testing.expectError(error.InvalidLogicalMetadata, mir.validateTypedMetadata());
+}
+
+test "mir — function exposes typed SSA phi validation" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const source = mir.newReg();
+    const destination = mir.newReg();
+    try mir.setValueMetadata(destination, .{
+        .logical_type = .{ .dependent_expr = 12 },
+        .quantity = .one,
+    });
+    const incoming = try allocator.dupe(PhiEntry, &.{.{ .value = source, .block = 0 }});
+    try mir.blocks.append(allocator, .{
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .phi = .{ .dest = destination, .incoming = incoming } }}) },
+        .terminator = .fallthrough,
+    });
+    try std.testing.expectError(error.MissingPhiInputMetadata, mir.validateTypedSsaMetadata());
 }
 
 test "mir — typed metadata validation checks allocated register bounds" {
