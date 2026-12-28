@@ -425,10 +425,10 @@ pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id_json: []const u8, 
     return protocol.formatResponseWithIdJson(allocator, id_json, symbols.items);
 }
 
-pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: []const u8, text: []const u8) anyerror![]u8 {
+pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: []const u8, text: []const u8, version: ?i32) anyerror![]u8 {
     const tree = ts.ts_parser_parse_string(parser, null, text.ptr, @intCast(text.len));
     if (tree == null) {
-        return protocol.formatDiagnostics(allocator, uri, "[]");
+        return protocol.formatDiagnosticsWithVersion(allocator, uri, "[]", version);
     }
     defer ts.ts_tree_delete(tree.?);
 
@@ -494,7 +494,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     }
     try w.writeAll("]");
 
-    return protocol.formatDiagnostics(allocator, uri, diag_json.items);
+    return protocol.formatDiagnosticsWithVersion(allocator, uri, diag_json.items, version);
 }
 
 test "LSP UTF-16 positions convert back to Tree-sitter byte columns" {
