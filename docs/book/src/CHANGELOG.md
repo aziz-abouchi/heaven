@@ -12,6 +12,12 @@
 - Rend le compteur saturant à 65 pour éviter un parcours récursif non borné.
 - Ajoute des contrats smoke à la limite et au-delà, et synchronise la spécification.
 
+## 2026-12-28 — Compatibilité du modèle de diagnostics avec le parseur Heaven
+
+- Remplace les pseudo-énumérations multi-constructeurs par des valeurs textuelles, compatibles avec les capacités actuelles du parseur `data`.
+- Le modèle source vérifie un compteur borné d'informations liées ; les adaptateurs restent responsables de valider les entrées concrètes.
+- Maintient les 25 sondes CI sans assouplir les invariants de validation.
+
 ## 2026-12-28 — Modèle natif des diagnostics Heaven
 
 - Introduit un modèle typé pour sévérité, plages UTF-16, informations liées et statut de preuve.
