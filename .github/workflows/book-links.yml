@@ -15,6 +15,7 @@ on:
       - 'docs/book-v2/**'
       - 'scripts/check_book_links.py'
       - '.github/workflows/book-links.yml'
+      - '.github/workflows/deploy.yml'
 
 permissions:
   contents: read
