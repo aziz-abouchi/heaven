@@ -122,9 +122,20 @@ Tous les constructeurs sont couverts. \(\square\)
 
 Il n'existe pas d'autre règle de réduction dans ce fragment. \(\square\)
 
+## 45.5 Forme canonique des fonctions
+
+**Lemme 45.4 (Forme canonique).** Si
+\(\varnothing\vdash v:A\to B\) et \(v\) est une valeur,
+alors \(v=\lambda_C.t\) pour un type \(C\).
+
+**Preuve.** Par inversion du jugement de typage sur les formes de valeurs.
+Une abstraction est la seule valeur dont la règle de typage peut conclure
+un type flèche. Zéro conclut Nat ; un successeur conclut Nat. Ces deux
+dernières formes ne peuvent donc avoir un type flèche. \(\square\)
+
 ## 45.5 Théorème de progression
 
-**Théorème 45.4 [PROVED-MATH].** Si \(\varnothing\vdash t:A\),
+**Théorème 45.5 [PROVED-MATH].** Si \(\varnothing\vdash t:A\),
 alors \(t\) est une valeur ou il existe \(t'\) tel que
 \(t\to_\beta t'\).
 
@@ -133,7 +144,7 @@ Les valeurs sont les abstractions, zéro et les successeurs d'une valeur.
 contexte vide. Pour App, l'induction donne soit une réduction de la
 fonction, soit une fonction valeur ; dans ce dernier cas, l'induction
 sur l'argument donne une réduction, ou bien l'argument est une valeur.
-Si la fonction valeur est une abstraction, la β-règle s'applique.
+Le lemme 45.4 impose alors que la fonction valeur soit une abstraction ; la β-règle s'applique.
 Abs et Zero sont des valeurs ; Succ est une valeur si son argument
 l'est et se réduit sinon. \(\square\)
 
