@@ -4,6 +4,12 @@
 - Précise les obligations de fidélité, provenance, ownership, effets, erreurs et pertes.
 - Documente les limites des tests round-trip et les obligations de projection des protocoles.
 
+
+
+- Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
+- Précise les obligations de fidélité, provenance, ownership, effets, erreurs et pertes.
+- Documente les limites des tests round-trip et les obligations de projection des protocoles.
+
 ## 2026-12-28 — Gates de maturité HoTT, OTP et MPST
 
 - Ajout de critères H0–H4 pour le noyau HoTT/Cubical, R0–R2 pour River/OTP et P0–P3 pour MPST.
