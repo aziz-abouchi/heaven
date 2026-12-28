@@ -1775,3 +1775,10 @@ sont déjà intégrées dans les chapitres :
 - Les entrées non reconnues, mal indentées ou imbriquées dans un bloc `permissions` ne sont plus ignorées silencieusement : elles provoquent un rejet.
 - Les commentaires et lignes vides restent admis ; les permissions doivent respecter le mapping scalaire explicitement couvert par les tests.
 - Ajout de fixtures négatives pour une permission imbriquée et une entrée mal formée.
+
+
+## 2026-12-28 — Audit complémentaire des emprunts Store
+
+- Classe des consommateurs supplémentaires de slices Store selon leurs effets transitifs : parcours strictement en lecture, snapshots avant réécriture, ou copie d'IDs scalaires avant mutation.
+- Couvre notamment canonisation, égalité structurelle, règles, preuves Peano, diff AST, formatage, transformations et simplification.
+- Cette classification ciblée ne clôt pas l'audit S0 #38 ; les sites restants et les changements futurs de call graph exigent toujours une revue.
