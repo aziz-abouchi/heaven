@@ -1,3 +1,12 @@
+## 2026-12-28 — Unification correction / optimisation
+
+- Unifie correction de défaut, optimisation performance, optimisation ressources et refactorisation dans le même moteur de changement vérifié.
+- Ajoute `Objective` et lie l'objectif au candidat de transaction.
+- Ajoute un gate `performance`, requis pour les optimisations de performance et de ressources ; il complète les gates typage, tests, différentiel et sécurité.
+- Documente la différence entre correction (conformité à la spécification) et optimisation/refactorisation (préservation du comportement observable).
+- Exige des baselines reproductibles et des mesures comparables ; les gains sous le bruit expérimental ne justifient pas une promotion.
+- Précise les arbitrages Green & Fast : aucune économie locale ne doit masquer une régression de sécurité, de correction ou le déplacement du coût vers une autre ressource.
+
 ## 2026-12-28 — Auto-correction multi-origine
 
 - Étend explicitement le périmètre de réparation à Heaven lui-même, au code généré par Heaven et au code soumis/importé.
