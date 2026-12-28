@@ -65,8 +65,10 @@ jobs:
       - name: Check WASM host ABI inventory against Zig externs
         run: node tests/wasm_host_abi_contract.js
 
-      - name: Test RTC ingress bounds and peer identity
-        run: node tests/vessel_webrtc_message_security.js
+      - name: Test Vessel iframe and RTC security boundaries
+        run: |
+          node tests/vessel_postmessage_security.js
+          node tests/vessel_webrtc_message_security.js
       - name: Check Hab Web Components adapter contract
         run: node tests/hab_web_components_contract.js
 
