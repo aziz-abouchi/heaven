@@ -565,3 +565,35 @@ test "MPST isDual rejects cyclic malformed continuations" {
     defer store.deinit();
     try std.testing.expect(!left.isDual("A", right, "B", &store));
 }
+
+
+test "MPST bounded iterative projection handles long protocols within budget" {
+    const allocator = std.testing.allocator;
+    var root = GlobalProtocol{
+        .from = "A",
+        .to = "B",
+        .label = "Start",
+        .ty = 0,
+        .next = null,
+    };
+    var tail: *GlobalProtocol = &root;
+    for (0..10_000) |_| {
+        const node = try allocator.create(GlobalProtocol);
+        node.* = .{
+            .from = "B",
+            .to = "C",
+            .label = "Continue",
+            .ty = 0,
+            .next = null,
+        };
+        tail.next = node;
+        tail = node;
+    }
+    defer root.deinit(allocator);
+
+    var projected = try root.projectBounded("A", allocator, 10_001);
+    defer projected.deinit(allocator);
+    try std.testing.expect(projected == .send);
+    try std.testing.expectEqualStrings("Start", projected.send.label);
+    try std.testing.expect(projected.send.next.* == .end);
+}
