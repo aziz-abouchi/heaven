@@ -53,9 +53,16 @@ Conséquences immédiates :
 - traiter `Π`, `Σ`, univers, inductifs et conversion comme le socle
   nécessaire au calcul cubique, pas comme un objectif CIC séparé ;
 - n'introduire ni UIP/K ni univalence axiomatique dans le profil cubique ;
-- maintenir QTT comme axe de conception dès le départ, mais différer son
-  intégration normative au noyau jusqu'à ce que les règles cubiques de base
-  soient stables et mécanisées ;
+- intégrer QTT dans les jugements de typage et les règles de substitution
+  dès le premier prototype canonique : les quantités 0/1/ω ne sont pas une
+  passe décorative ajoutée après HoTT ;
+- définir conjointement l'interaction entre quantités, variables de dimension,
+  contraintes de faces, preuves, substitutions, transport, composition et
+  effacement ; aucune opération cubique ne doit dupliquer ou effacer une
+  ressource linéaire sans règle explicitement vérifiée ;
+- conserver la séparation entre quantité logique, usage computationnel et
+  représentation machine ; l'effacement n'est permis qu'après validation du
+  contrat QTT correspondant ;
 - ne qualifier aucune capacité de HoTT, cubique ou univalente avant
   l'existence de règles de calcul, d'un vérificateur raccordé et de tests
   positifs et négatifs.
@@ -267,18 +274,31 @@ et quantités, avec vérification par le kernel.
 
 **Sortie :** environnement HoTT utile au-delà des démonstrations du noyau.
 
-## QTT : axe orthogonal, intégration non triviale
+## QTT : axe orthogonal, intégré dès le premier noyau
 
-QTT et Cubical HoTT répondent à deux questions différentes :
+QTT et Cubical HoTT répondent à deux questions différentes, mais leur
+interaction appartient au calcul central de Heaven :
 
 - Cubical HoTT décrit les types, les chemins et leur comportement mathématique.
 - QTT décrit combien de fois une ressource ou une variable peut être utilisée.
 
-Les deux systèmes peuvent coexister, mais leur composition ne doit pas être
-supposée gratuite. Il faudra définir comment les dimensions, les preuves,
-les substitutions, les termes effacés et les ressources linéaires interagissent.
-Le noyau doit conserver la distinction entre preuve propositionnelle,
-ressource computationnelle et variable de dimension.
+Le premier noyau canonique doit donc porter les quantités dans ses jugements
+de typage, ses contextes et ses règles de substitution. Les quantités 0, 1
+et ω (avec les profils linéaire et effacé définis par Heaven) doivent être
+préservées par l'élaboration, la réduction, le transport et la composition.
+
+Les opérations cubiques ne peuvent ni copier, ni abandonner, ni capturer une
+ressource linéaire implicitement. Les variables de dimension ont leur propre
+discipline : elles ne sont pas des valeurs ordinaires et ne doivent pas être
+confondues avec les ressources QTT. Les preuves effaçables, les dimensions,
+les ressources computationnelles et les témoins nécessaires à l'exécution
+doivent rester distincts.
+
+Cette intégration initiale ne signifie pas que toutes les règles sont déjà
+spécifiées. Elle impose que chaque prototype cubique soit conçu avec les
+contraintes QTT présentes, puis validé par des règles et des tests propres
+à chaque constructeur. Aucun backend ne peut décider seul d'un effacement
+ou d'une duplication qui n'est pas autorisé par le jugement du noyau.
 
 ## Formalisation et stratégie de validation
 
