@@ -38,18 +38,16 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 const uri = jsonStringField(document, "uri") orelse break :blk null;
                 const text = jsonStringField(document, "text") orelse break :blk null;
 
-                if (doc_text) |previous| allocator.free(previous);
-                doc_text = allocator.dupe(u8, text) catch break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, doc_text.?) catch null;
+                const owned_text = replaceDocumentText(allocator, &doc_text, text) catch break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, owned_text) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didChange")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
                 const uri = jsonStringField(document, "uri") orelse break :blk null;
                 const text = jsonFirstChangeText(params) orelse break :blk null;
 
-                if (doc_text) |previous| allocator.free(previous);
-                doc_text = allocator.dupe(u8, text) catch break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, doc_text.?) catch null;
+                const owned_text = replaceDocumentText(allocator, &doc_text, text) catch break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, owned_text) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/hover")) {
                 if (doc_text) |text| {
                     const params = jsonObjectField(root, "params") orelse break :blk handler.handleHover(allocator, id) catch null;
@@ -76,6 +74,27 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             writeMessage(resp);
         }
     }
+}
+
+/// Replace the owned document buffer transactionally: allocation must succeed
+/// before the old buffer is released, so an OOM leaves the current document valid.
+fn replaceDocumentText(allocator: std.mem.Allocator, current: *?[]u8, text: []const u8) ![]u8 {
+    const replacement = try allocator.dupe(u8, text);
+    if (current.*) |previous| allocator.free(previous);
+    current.* = replacement;
+    return replacement;
+}
+
+test "LSP document text replacement preserves ownership across updates" {
+    const allocator = std.testing.allocator;
+    var current: ?[]u8 = null;
+    defer if (current) |owned| allocator.free(owned);
+
+    const first = try replaceDocumentText(allocator, &current, "first");
+    try std.testing.expectEqualStrings("first", first);
+    const second = try replaceDocumentText(allocator, &current, "second");
+    try std.testing.expectEqualStrings("second", second);
+    try std.testing.expectEqualStrings("second", current.?);
 }
 
 fn jsonObjectField(value: std.json.Value, key: []const u8) ?std.json.Value {
