@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Counterbalanced cross-language scorecard; stdlib only."""
+
+import argparse
+import csv
+import hashlib
+import json
+import platform
+import random
+import statistics
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).parent))
+from run import command_version, expand, observed_output, percentile, run_measured
+
+
+def bootstrap_median_ci(values, seed, samples=2000):
+    """Deterministic percentile bootstrap CI; descriptive, not a significance test."""
+    clean = [float(value) for value in values if isinstance(value, (int, float))]
+    if len(clean) < 5:
+        return None
+    rng = random.Random(seed)
+    estimates = []
+    for _ in range(samples):
+        estimates.append(statistics.median(rng.choices(clean, k=len(clean))))
+    estimates.sort()
+    return {"lower_95": estimates[int(0.025 * (samples - 1))],
+            "upper_95": estimates[int(0.975 * (samples - 1))],
+            "method": "percentile bootstrap of the median",
+            "resamples": samples}
+
+
+def shuffled_rounds(identifiers, rounds, seed):
+    """Return one deterministic randomized order per round."""
+    rng = random.Random(seed)
+    result = []
+    for _ in range(rounds):
+        order = list(identifiers)
+        rng.shuffle(order)
+        result.append(order)
+    return result
+
+
+def build_one(impl, timeout):
+    source = (ROOT / impl["source"]).resolve()
+    if not source.is_file():
+        return {"language": impl["language"], "status": "missing_source"}
+    source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    temp = tempfile.TemporaryDirectory(prefix="heaven-scorecard-v2-")
+    binary = str(Path(temp.name) / ("program.exe" if sys.platform == "win32" else "program"))
+    values = {"root": str(ROOT), "source": str(source), "binary": binary}
+    command = expand(impl["compile"], values)
+    started = time.perf_counter()
+    import subprocess
+    try:
+        proc = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError as exc:
+        temp.cleanup()
+        return {"language": impl["language"], "status": "unavailable", "error": str(exc)}
+    except subprocess.TimeoutExpired:
+        temp.cleanup()
+        return {"language": impl["language"], "status": "build_timeout",
+                "build_seconds": time.perf_counter() - started}
+    elapsed = time.perf_counter() - started
+    if proc.returncode:
+        temp.cleanup()
+        return {"language": impl["language"], "status": "build_failed",
+                "build_seconds": elapsed, "build_returncode": proc.returncode,
+                "build_stderr": proc.stderr[-4000:]}
+    return {
+        "language": impl["language"], "compiler": impl.get("compiler"),
+        "compiler_version": command_version(impl["compile"][0]),
+        "source_sha256": source_hash, "compile_command": command,
+        "run_command": expand(impl["run"], values),
+        "build_seconds": elapsed, "build_returncode": proc.returncode,
+        "status": "built", "_temp": temp,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path,
+                        default=Path(__file__).with_name("manifest.scorecard-v2.json"))
+    parser.add_argument("--runs", type=int, default=15)
+    parser.add_argument("--timeout", type=float, default=60)
+    parser.add_argument("--seed", type=int, default=20261229)
+    parser.add_argument("--require-all", action="store_true")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if args.runs < 5 or args.timeout <= 0:
+        parser.error("--runs must be at least 5 and --timeout must be positive")
+
+    manifest = json.loads(args.manifest.resolve().read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
+        parser.error("unsupported scorecard manifest")
+    report = {
+        "schema_version": 2, "suite": manifest["suite"],
+        "created_utc": datetime.now(timezone.utc).isoformat(),
+        "environment": {
+            "commit": __import__("subprocess").run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                capture_output=True, text=True).stdout.strip() or None,
+            "os": platform.platform(), "machine": platform.machine(),
+            "processor": platform.processor(), "python": platform.python_version(),
+            "cpu_count": __import__("os").cpu_count(),
+        },
+        "protocol": {
+            "runs": args.runs, "seed": args.seed, "warmups_per_implementation": 1,
+            "order": "build order randomized; warmups randomized; each measured round independently shuffled",
+            "timing": "fresh process wall time; includes process startup, execution, output capture and exit",
+            "statistics": "median, nearest-rank p95, deterministic 95% percentile bootstrap interval for median",
+            "correctness": "exact stdout match required for warmup and every measured sample",
+            "limits": [
+                "Only workloads present in the manifest are compared.",
+                "One compilation per implementation; build time is exploratory and affected by compiler cache state.",
+                "RSS and package energy are inherited from the process sampler and may be unavailable or noisy.",
+                "Package energy is system-domain energy, not process-attributed energy.",
+                "The scorecard does not establish universal language performance or semantic equivalence beyond each fixture."
+            ]
+        },
+        "workloads": []
+    }
+    missing = False
+    failed = False
+    for workload_index, workload in enumerate(manifest["workloads"]):
+        expected = workload["expected_stdout"].rstrip("\r\n")
+        implementations = workload["implementations"]
+        rng = random.Random(args.seed + workload_index)
+        build_order = list(range(len(implementations)))
+        rng.shuffle(build_order)
+        rows = [None] * len(implementations)
+        for index in build_order:
+            row = build_one(implementations[index], args.timeout)
+            rows[index] = row
+            if row["status"] == "unavailable":
+                missing = True
+            elif row["status"] != "built":
+                failed = True
+
+        ready = [row for row in rows if row["status"] == "built"]
+        if args.require_all and len(ready) != len(implementations):
+            failed = True
+
+        warmup_order = shuffled_rounds([row["language"] for row in ready], 1,
+                                       args.seed + 1000 + workload_index)[0]
+        by_language = {row["language"]: row for row in ready}
+        for language in warmup_order:
+            row = by_language[language]
+            sample = run_measured(row["run_command"], args.timeout)
+            if sample["status"] != "success" or observed_output(sample) != expected:
+                row["status"] = "invalid_warmup"
+                row["warmup"] = sample
+                failed = True
+            else:
+                row["warmup_status"] = "success"
+
+        rounds = shuffled_rounds([row["language"] for row in ready], args.runs,
+                                 args.seed + 2000 + workload_index)
+        order_log = []
+        for round_index, order in enumerate(rounds):
+            order_log.append({"round": round_index + 1, "order": order})
+            for language in order:
+                row = by_language[language]
+                if row["status"] != "built":
+                    continue
+                sample = run_measured(row["run_command"], args.timeout)
+                actual = observed_output(sample)
+                sample["output_matches"] = sample["status"] == "success" and actual == expected
+                if not sample["output_matches"]:
+                    row["status"] = "invalid_result"
+                    failed = True
+                row.setdefault("runs", []).append(sample)
+
+        for row in rows:
+            if row["status"] == "built":
+                valid = [sample for sample in row.get("runs", []) if sample.get("output_matches")]
+                walls = [sample["wall_seconds"] for sample in valid]
+                row.update({
+                    "status": "success" if len(valid) == args.runs else "invalid_result",
+                    "valid_samples": len(valid),
+                    "wall_median_seconds": statistics.median(walls) if walls else None,
+                    "wall_p95_seconds": percentile(walls, 0.95),
+                    "wall_median_ci95": bootstrap_median_ci(walls, args.seed + len(row["language"])),
+                    "cpu_median_seconds": statistics.median([s["cpu_seconds"] for s in valid
+                        if s.get("cpu_seconds") is not None]) if any(s.get("cpu_seconds") is not None for s in valid) else None,
+                    "rss_median_kib": statistics.median([s["rss_peak_kib"] for s in valid
+                        if s.get("rss_peak_kib") is not None]) if any(s.get("rss_peak_kib") is not None for s in valid) else None,
+                    "energy_package_median_uj": statistics.median([s["energy_package_uj"] for s in valid
+                        if s.get("energy_package_uj") is not None]) if any(s.get("energy_package_uj") is not None for s in valid) else None,
+                })
+            row.pop("_temp", None)
+        report["workloads"].append({
+            "id": workload["id"], "unit": workload.get("unit"),
+            "description": workload.get("description"), "expected_stdout": expected,
+            "build_order": [implementations[i]["language"] for i in build_order],
+            "measured_order": order_log, "implementations": rows,
+        })
+        for row in ready:
+            temp = row.get("_temp")
+            if temp:
+                temp.cleanup()
+
+    output = args.output or ROOT / "bench/results" / (
+        "scorecard-v2-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    csv_path = output.with_suffix(".csv")
+    fields = ["workload", "language", "compiler", "compiler_version", "status",
+              "build_seconds", "wall_median_seconds", "wall_p95_seconds",
+              "cpu_median_seconds", "rss_median_kib", "energy_package_median_uj",
+              "valid_samples", "source_sha256"]
+    with csv_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        for workload in report["workloads"]:
+            for row in workload["implementations"]:
+                writer.writerow({"workload": workload["id"],
+                    **{field: row.get(field) for field in fields if field != "workload"}})
+    print(f"JSON: {output}")
+    print(f"CSV:  {csv_path}")
+    for workload in report["workloads"]:
+        print(f"\n{workload['id']} ({workload.get('unit')})")
+        for row in workload["implementations"]:
+            value = row.get("wall_median_seconds")
+            print(f"{row['language']:>8}  {value * 1000:.3f} ms" if value is not None
+                  else f"{row['language']:>8}  {row['status']}")
+    return 1 if failed or (args.require_all and missing) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
