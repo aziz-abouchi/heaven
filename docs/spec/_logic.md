@@ -53,7 +53,7 @@ Le typechecker et ProofCore ne sont pas des moteurs de recherche présumés disp
 
 ### Sûreté de l'unification miniKanren
 
-L'unification Core de `src/logic/kanren_expr.zig` effectue désormais un occurs-check sur le graphe d'expressions complet avant de lier un hole. Le parcours est itératif, visite chaque nœud au plus une fois et suit notamment la tête d'une application, ses arguments et les enfants des spans. Il est plafonné à 100 000 inspections ; l'unification structurelle récursive est limitée à 256 niveaux et retourne `StepLimitExceeded` au-delà. Une substitution cyclique construite hors de l'API d'unification ne peut pas provoquer une récursion infinie dans `walk()`.
+L'unification Core de `src/logic/kanren_expr.zig` effectue désormais un occurs-check sur le graphe d'expressions complet avant de lier un hole. Le parcours est itératif, visite chaque nœud au plus une fois et suit notamment la tête d'une application, ses arguments et les enfants des spans. L'occurs-check et l'unification sont chacun plafonnés à 100 000 inspections ; l'unification structurelle récursive est limitée à 256 niveaux. Tout dépassement retourne `StepLimitExceeded`. Une substitution cyclique construite hors de l'API d'unification ne peut pas provoquer une récursion infinie dans `walk()`.
 
 Chaque appel public à `unify()` est transactionnel : il travaille sur une copie de la substitution et ne publie celle-ci qu'en cas de succès. Un échec sur un argument ultérieur ne laisse donc pas les liaisons partielles des arguments précédents. L'unification de `bind` compare maintenant ses enfants, au lieu de comparer seulement le nom du binder (son ancien champ `aux` ne représentait pas son contenu).
 
