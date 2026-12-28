@@ -1,3 +1,8 @@
+## 2026-12-28 — Rejet des ouvertures LSP dupliquées
+
+- Refuse `didOpen` pour un URI déjà présent au lieu de remplacer silencieusement le document et sa version.
+- Ajoute une régression vérifiant que le texte, la version et le budget mémoire restent inchangés.
+
 ## 2026-12-28 — Budgets mémoire du DocumentStore LSP
 
 - Borne les documents ouverts à 256, les URI à 4 096 octets, chaque document à 8 MiB et le texte cumulé à 32 MiB.
