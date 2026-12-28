@@ -4805,6 +4805,38 @@ const R1Continuation = struct {
     }
 };
 
+test "R1 continuation capture rejects terminal machines without changing ownership" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const plus = try store.sym("+");
+    const args = [_]Id{ one, two };
+    const root = try store.apply(plus, &args);
+    var machine = R1StepMachine.init(allocator, &store, root);
+    defer machine.deinit();
+
+    var state = R1StepState.running;
+    var fuel: usize = 0;
+    while (state == .running and fuel < 16) : (fuel += 1) {
+        state = try machine.step();
+    }
+    try std.testing.expectEqual(R1StepState.completed, state);
+    const owned_frames = machine.frames.items.ptr;
+    const owned_len = machine.frames.items.len;
+    const owned_root = machine.root_env;
+    const owned_result = machine.result;
+
+    try std.testing.expectError(error.InvalidContinuation, R1Continuation.capture(&machine));
+    try std.testing.expectEqual(R1StepState.completed, machine.state);
+    try std.testing.expectEqual(owned_result, machine.result);
+    try std.testing.expectEqual(owned_len, machine.frames.items.len);
+    try std.testing.expect(machine.frames.items.ptr == owned_frames);
+    try std.testing.expect(machine.root_env == owned_root);
+}
+
 test "R1 continuation transfers frames and resumes one-shot without replay" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
