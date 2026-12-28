@@ -186,6 +186,14 @@ test "LSP invalid envelope uses JSON-RPC invalid-request code and null id" {
     try std.testing.expect(parsed.value.object.get("id").? == .null);
     try std.testing.expectEqual(@as(i64, -32600), parsed.value.object.get("error").?.object.get("code").?.integer);
 }
+pub fn handleInvalidNotification(allocator: std.mem.Allocator, method: []const u8) anyerror![]u8 {
+    var message: std.ArrayListUnmanaged(u8) = .{};
+    defer message.deinit(allocator);
+    try message.appendSlice(allocator, "Ignored malformed notification: ");
+    try message.appendSlice(allocator, method);
+    return protocol.formatLogMessage(allocator, message.items);
+}
+
 pub fn handleInvalidParams(allocator: std.mem.Allocator, id_json: []const u8, method: []const u8) anyerror![]u8 {
     var message: std.ArrayListUnmanaged(u8) = .{};
     defer message.deinit(allocator);
