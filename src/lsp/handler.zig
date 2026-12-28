@@ -3,10 +3,10 @@ const expr = @import("expr");
 const protocol = @import("protocol");
 const platform = @import("platform");
 const ts = platform.ts;
-const Scope = @import("../compiler/scope.zig").Scope;
-const DiagnosticList = @import("../compiler/diagnostics.zig").DiagnosticList;
-const Bridge = @import("../compiler/ast_bridge.zig").Bridge;
-const Typer = @import("../compiler/typer.zig").Typer;
+const Scope = @import("compiler_scope").Scope;
+const DiagnosticList = @import("compiler_diagnostics").DiagnosticList;
+const Bridge = @import("compiler_ast_bridge").Bridge;
+const Typer = @import("compiler_typer").Typer;
 
 /// Tree-sitter columns are UTF-8 byte offsets; LSP positions use UTF-16 code units.
 fn lspCharacterFromByteColumn(source: []const u8, line: u32, byte_col: u32) u32 {
