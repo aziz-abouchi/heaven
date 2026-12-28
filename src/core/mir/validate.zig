@@ -454,3 +454,59 @@ pub fn validateSsa(function: anytype, parameter_regs: []const Reg) SsaValidation
         }
     }
 }
+
+
+/// Typed metadata is validated separately from structural SSA validity.
+/// This pass checks only invariants that the current additive migration can
+/// establish: metadata must refer to an allocated register and its logical
+/// type must be resolved. Representation/layout validation belongs to the
+/// target-lowering boundary and is intentionally not required here.
+pub const TypedMetadataValidationError = error{
+    TypedMetadataRegisterOutOfRange,
+    InvalidLogicalMetadata,
+};
+
+pub fn validateTypedMetadata(function: anytype) TypedMetadataValidationError!void {
+    const register_count: usize = function.next_value;
+    for (function.typed_values.entries.items, 0..) |maybe_metadata, index| {
+        const metadata = maybe_metadata orelse continue;
+        if (index >= register_count) return error.TypedMetadataRegisterOutOfRange;
+        metadata.validateLogical() catch return error.InvalidLogicalMetadata;
+    }
+}
+
+test "typed metadata validator accepts sparse complete logical contracts" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 1, .{
+        .logical_type = .{ .dependent_expr = 17 },
+        .quantity = .one,
+    });
+    const fixture = .{ .next_value = @as(u32, 3), .typed_values = table };
+    try validateTypedMetadata(fixture);
+}
+
+test "typed metadata validator rejects metadata outside allocated registers" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 2, .{
+        .logical_type = .{ .interned = 7 },
+        .quantity = .omega,
+    });
+    const fixture = .{ .next_value = @as(u32, 2), .typed_values = table };
+    try std.testing.expectError(error.TypedMetadataRegisterOutOfRange, validateTypedMetadata(fixture));
+}
+
+test "typed metadata validator rejects unresolved logical types" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{
+        .logical_type = .unresolved,
+        .quantity = .omega,
+    });
+    const fixture = .{ .next_value = @as(u32, 1), .typed_values = table };
+    try std.testing.expectError(error.InvalidLogicalMetadata, validateTypedMetadata(fixture));
+}
