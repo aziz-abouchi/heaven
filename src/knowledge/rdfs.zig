@@ -500,6 +500,26 @@ test "RDFS9 respects source, work and result budgets" {
     try std.testing.expectError(error.ResultLimitExceeded, reasoner.inferTypesBounded(&store, 0, 100, 10));
 }
 
+test "RDFS9 work budget includes visited-node membership comparisons" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    _ = try store.add(subclass("A", "B"));
+    _ = try store.add(subclass("B", "C"));
+    _ = try store.add(.{
+        .triple = .{ .subject = nodeUri("x"), .predicate = nodeUri(RDF_TYPE), .object = nodeUri("A") },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+
+    const reasoner = Reasoner.init(std.testing.allocator);
+    // Eight units cover the first edge walk and source scan. The next
+    // visited-node membership comparison must exhaust the budget.
+    try std.testing.expectError(
+        error.WorkLimitExceeded,
+        reasoner.inferTypesBounded(&store, 10, 8, 10),
+    );
+}
+
 test "RDFS bounded closure enforces source, work and result budgets" {
     var store = store_mod.Store.init(std.testing.allocator);
     defer store.deinit();
