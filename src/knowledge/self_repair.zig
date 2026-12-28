@@ -194,6 +194,7 @@ pub const MetricVectorBounds = struct {
         }
         return true;
     }
+};
 
 pub const Measurement = struct {
     metric: Metric,
