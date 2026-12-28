@@ -219,10 +219,15 @@ pub const ValueMetadataTable = struct {
         register_offset: u32,
     ) (@import("std").mem.Allocator.Error || Error)!void {
         const offset: usize = register_offset;
+        if (self == source or self.entries.items.len > offset) return error.OverlappingRegisterRange;
+        if (source.entries.items.len != 0 and
+            source.entries.items.len - 1 > @as(usize, @import("std").math.maxInt(u32) - register_offset))
+        {
+            return error.RegisterIndexOverflow;
+        }
         if (source.entries.items.len > @import("std").math.maxInt(usize) - offset) {
             return error.RegisterIndexOverflow;
         }
-        if (self.entries.items.len > offset) return error.OverlappingRegisterRange;
         const required = offset + source.entries.items.len;
         const previous_len = self.entries.items.len;
         if (required > previous_len) {
