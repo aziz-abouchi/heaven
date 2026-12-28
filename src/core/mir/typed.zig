@@ -345,3 +345,26 @@ test "metadata table rejects remapping range overflow" {
         target.copyRemappedRange(allocator, &source, std.math.maxInt(u32), 1),
     );
 }
+
+
+test "metadata table rejects collision inside a copied source hole" {
+    const std = @import("std");
+    const allocator = std.testing.allocator;
+    var source = ValueMetadataTable{};
+    defer source.deinit(allocator);
+    try source.set(allocator, 0, .{
+        .logical_type = .{ .interned = 10 },
+        .quantity = .one,
+    });
+
+    var target = ValueMetadataTable{};
+    defer target.deinit(allocator);
+    try target.set(allocator, 5, .{
+        .logical_type = .{ .interned = 99 },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(
+        error.OverlappingRegisterRange,
+        target.copyRemappedRange(allocator, &source, 4, 3),
+    );
+}
