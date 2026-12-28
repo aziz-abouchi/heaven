@@ -1,3 +1,8 @@
+## 2026-12-28 — Fixtures de position LSP corrigées
+
+- Corrige les tests du stockage documentaire qui utilisaient des antislashs littéraux à la place de véritables caractères LF et CRLF.
+- Les scénarios couvrent maintenant réellement le déplacement sur la deuxième ligne et le remplacement d'une plage dans un document CRLF.
+
 ## 2026-12-28 — Lecture LSP tamponnée
 
 - Remplace les lectures système octet par octet par un tampon de 4 Kio, réduisant les appels de lecture pour les en-têtes.
