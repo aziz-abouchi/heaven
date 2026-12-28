@@ -88,6 +88,23 @@ pub const Quantity = enum {
     }
 };
 
+test "typeSize counts only actual applied type arguments" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const list = try store.sym("List");
+    const string = try store.sym("String");
+    const list_string = try store.apply(list, &.{string});
+    try std.testing.expectEqual(@as(u32, 24), typeSize(allocator, &store, list_string));
+
+    const tuple = try store.sym("Tuple");
+    const int = try store.sym("Int");
+    const boolean = try store.sym("Bool");
+    const tuple_type = try store.apply(tuple, &.{ int, boolean });
+    try std.testing.expectEqual(@as(u32, 9), typeSize(allocator, &store, tuple_type));
+}
+
 pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32 {
     const node = store.get(ty);
     switch (node.tag) {
@@ -105,7 +122,7 @@ pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32
             const func_node = store.get(node.payload);
             if (func_node.tag != .sym) return 1;
             const func_name = store.interner.resolve(func_node.payload);
-            const args = node.span_a.slice(store.pool.items);
+            const args = store.applyArgs(node);
 
             // Liste : (List elem)
             if (std.mem.eql(u8, func_name, "List")) {
@@ -290,6 +307,9 @@ pub const Infer = struct {
     }
 
     pub fn deinit(self: *Infer) void {
+        var it = self.subst.iterator();
+        while (it.next()) |entry| self.env.allocator.free(entry.key_ptr.*);
+        self.subst.deinit(self.env.allocator);
         self.env.deinit();
     }
 
@@ -308,50 +328,131 @@ pub const Infer = struct {
 
     fn inferApply(self: *Infer, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
-        const func_type = try self.typeOf(apply_node.payload);
-        if (func_type >= self.store.len()) return self.unknown();
-        const func_node = self.store.get(func_type);
+        var current_type = try self.resolveType(try self.typeOf(apply_node.payload));
+        // Store.apply encodes span_a as [function, arg0, ...]. Use the
+        // canonical accessor so inference sees only actual operands.
+        const app_args = self.store.applyArgs(apply_node);
+        if (app_args.len == 0) return current_type;
 
-        if (func_node.tag != .apply) return self.unknown();
+        for (app_args) |arg| {
+            current_type = try self.resolveType(current_type);
+            if (current_type >= self.store.len()) return error.ExtensionNotLowered;
+            var func_node = self.store.get(current_type);
 
-        const arrow_node = self.store.get(func_node.payload);
-        if (arrow_node.tag != .sym) return self.unknown();
-        const arrow_name = self.store.interner.resolve(arrow_node.payload);
-        if (!std.mem.eql(u8, arrow_name, "->")) return self.unknown();
+            // An unknown function remains exploratory; it is not proof of callability.
+            if (func_node.tag == .sym) {
+                const name = self.store.interner.resolve(func_node.payload);
+                if (std.mem.eql(u8, name, "?")) return self.unknown();
 
-        const p = self.store.pool.items;
-
-        if (func_node.span_a.start >= p.len) return self.unknown();
-        if (func_node.span_a.start + func_node.span_a.len > p.len) return self.unknown();
-        const arrow_len = func_node.span_a.len;
-        if (arrow_len != 2 and arrow_len != 3) return self.unknown();
-
-        // Pour une flèche normale : [domaine, codomaine]
-        // Pour une flèche à 3 éléments : [paramètre de type, domaine, codomaine]
-        const domain = if (arrow_len == 2)
-            p[func_node.span_a.start]
-        else
-            p[func_node.span_a.start + 1];
-        const codomain = p[func_node.span_a.start + arrow_len - 1];
-
-        // Vérifier le span de l'application
-        if (apply_node.span_a.start >= p.len) return self.unknown();
-        if (apply_node.span_a.start + apply_node.span_a.len > p.len) return self.unknown();
-        const app_len = apply_node.span_a.len;
-        if (app_len == 0) return self.unknown();
-        const arg = p[apply_node.span_a.start + app_len - 1];
-        const arg_type = try self.typeOf(arg);
-
-        if (domain < self.store.len()) {
-            const domain_node = self.store.get(domain);
-            if (domain_node.tag == .sym) {
-                const domain_name = self.store.interner.resolve(domain_node.payload);
-                if (std.mem.startsWith(u8, domain_name, "_t")) {
-                    return try self.substInType(codomain, domain_name, arg_type);
+                // HM application constrains an unconstrained function variable
+                // to a fresh arrow rather than rejecting higher-order programs.
+                if (isTypeVariable(name)) {
+                    const domain_var = try self.freshTypeVar();
+                    const codomain_var = try self.freshTypeVar();
+                    const inferred_arrow = try self.func(domain_var, codomain_var);
+                    try self.unify(current_type, inferred_arrow);
+                    current_type = try self.resolveType(inferred_arrow);
+                    func_node = self.store.get(current_type);
                 }
             }
+            if (func_node.tag != .apply) return error.TypeMismatch;
+
+            const arrow_node = self.store.get(func_node.payload);
+            if (arrow_node.tag != .sym) return error.TypeMismatch;
+            const arrow_name = self.store.interner.resolve(arrow_node.payload);
+            if (!std.mem.eql(u8, arrow_name, "->")) return error.TypeMismatch;
+
+            const arrow_args = self.store.applyArgs(func_node);
+            if (arrow_args.len != 2 and arrow_args.len != 3) return error.ExtensionNotLowered;
+            const domain = if (arrow_args.len == 2) arrow_args[0] else arrow_args[1];
+            const codomain = arrow_args[arrow_args.len - 1];
+
+            const arg_type = try self.typeOf(arg);
+            try self.unify(domain, arg_type);
+            current_type = try self.resolveType(codomain);
         }
-        return codomain;
+        return current_type;
+    }
+
+    fn isTypeVariable(name: []const u8) bool {
+        return std.mem.startsWith(u8, name, "_t");
+    }
+
+    fn resolveType(self: *Infer, ty: Id) TypeError!Id {
+        if (ty >= self.store.len()) return error.ExtensionNotLowered;
+        const node = self.store.get(ty);
+        if (node.tag != .sym) return ty;
+        const name = self.store.interner.resolve(node.payload);
+        if (!isTypeVariable(name)) return ty;
+        if (self.subst.get(name)) |replacement| return try self.resolveType(replacement);
+        return ty;
+    }
+
+    fn occurs(self: *Infer, variable: []const u8, ty: Id) TypeError!bool {
+        const resolved = try self.resolveType(ty);
+        const node = self.store.get(resolved);
+        switch (node.tag) {
+            .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), variable),
+            .apply => {
+                if (try self.occurs(variable, node.payload)) return true;
+                for (self.store.applyArgs(node)) |arg| {
+                    if (try self.occurs(variable, arg)) return true;
+                }
+                return false;
+            },
+            // The partial REPL type language currently supports only
+            // symbols and applications. Do not silently conclude that an
+            // unknown Core extension cannot contain the variable.
+            else => return error.ExtensionNotLowered,
+        }
+    }
+
+    fn bindTypeVariable(self: *Infer, name: []const u8, ty: Id) TypeError!void {
+        const resolved = try self.resolveType(ty);
+        const node = self.store.get(resolved);
+        if (node.tag == .sym and std.mem.eql(u8, self.store.interner.resolve(node.payload), name))
+            return;
+        if (try self.occurs(name, resolved)) return error.TypeMismatch;
+
+        const key = try self.env.allocator.dupe(u8, name);
+        errdefer self.env.allocator.free(key);
+        try self.subst.put(self.env.allocator, key, resolved);
+    }
+
+    fn unify(self: *Infer, left: Id, right: Id) TypeError!void {
+        const a = try self.resolveType(left);
+        const b = try self.resolveType(right);
+        if (a == b) return;
+
+        const an = self.store.get(a);
+        const bn = self.store.get(b);
+        if (an.tag == .sym) {
+            const name = self.store.interner.resolve(an.payload);
+            if (std.mem.eql(u8, name, "?")) return;
+            if (isTypeVariable(name)) return self.bindTypeVariable(name, b);
+        }
+        if (bn.tag == .sym) {
+            const name = self.store.interner.resolve(bn.payload);
+            if (std.mem.eql(u8, name, "?")) return;
+            if (isTypeVariable(name)) return self.bindTypeVariable(name, a);
+        }
+
+        if (an.tag != bn.tag) return error.TypeMismatch;
+        if (an.tag == .sym) {
+            const left_name = self.store.interner.resolve(an.payload);
+            const right_name = self.store.interner.resolve(bn.payload);
+            if (!std.mem.eql(u8, left_name, right_name)) return error.TypeMismatch;
+            return;
+        }
+        if (an.tag == .apply) {
+            try self.unify(an.payload, bn.payload);
+            const aa = self.store.applyArgs(an);
+            const ba = self.store.applyArgs(bn);
+            if (aa.len != ba.len) return error.TypeMismatch;
+            for (aa, ba) |x, y| try self.unify(x, y);
+            return;
+        }
+        return error.TypeMismatch;
     }
 
     fn substInType(self: *Infer, t: Id, var_name: []const u8, replacement: Id) !Id {
@@ -364,8 +465,9 @@ pub const Infer = struct {
             },
             .apply => {
                 const new_func = try self.substInType(node.payload, var_name, replacement);
-                const p = self.store.pool.items;
-                const args = try self.store.snapshotArgs(self.env.allocator, node.span_a.slice(p));
+                // The raw span includes the callee header; substitutions
+                // must recurse only over actual type arguments.
+                const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
                 defer self.env.allocator.free(args);
                 var new_args = std.ArrayListUnmanaged(Id){};
                 defer new_args.deinit(self.env.allocator);
@@ -454,7 +556,14 @@ pub const Infer = struct {
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
                         std.mem.eql(u8, name, "^"))
                     {
-                        return self.int();
+                        const args = self.store.applyArgs(node);
+                        if (args.len != 2) return error.ArityMismatch;
+                        const integer_type = try self.int();
+                        const left_type = try self.typeOf(args[0]);
+                        const right_type = try self.typeOf(args[1]);
+                        try self.unify(integer_type, left_type);
+                        try self.unify(integer_type, right_type);
+                        return integer_type;
                     }
                 }
                 return try self.inferApply(id);
@@ -480,6 +589,8 @@ pub const Infer = struct {
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
         if (t >= self.store.len()) return try allocator.dupe(u8, "?");
+        const resolved = try self.resolveType(t);
+        if (resolved != t) return try self.typeStr(subst, resolved, allocator);
         const node = self.store.get(t);
         // platform.debug.print("typeStr: t={d}, tag={s}\n", .{ t, @tagName(node.tag) });
         switch (node.tag) {
@@ -693,6 +804,15 @@ test "substInType snapshots apply and bind spans across Store growth" {
     const apply_capacity = store.pool.capacity;
     const applied = try infer.substInType(root, "x", replacement);
     try std.testing.expectEqual(expr.Tag.apply, store.get(applied).tag);
+    const top_args = store.applyArgs(store.get(applied));
+    try std.testing.expectEqual(@as(usize, 2), top_args.len);
+    for (top_args) |nested| {
+        const nested_node = store.get(nested);
+        try std.testing.expectEqual(expr.Tag.apply, nested_node.tag);
+        const nested_args = store.applyArgs(nested_node);
+        try std.testing.expectEqual(@as(usize, 1), nested_args.len);
+        try std.testing.expectEqual(replacement, nested_args[0]);
+    }
     try std.testing.expect(store.pool.capacity > apply_capacity);
 
     const bind_name = try store.sym("y");
@@ -755,4 +875,107 @@ test "infer bind returns body type and restores shadowed binding" {
     try std.testing.expectEqual(expr.Tag.sym, after_node.tag);
     const after_name = store.interner.resolve(after_node.payload);
     try std.testing.expectEqualStrings("Bool", after_name);
+}
+
+
+test "infer application unifies a lambda parameter with its argument" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const lambda = try store.lambdaNative(&.{"x"}, x);
+    const argument = try store.int(42);
+    const application = try store.apply(lambda, &.{argument});
+    const lowered = try store.lowerRec(application);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+}
+
+test "infer multi-argument application consumes curried arrows left to right" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const y = try store.sym("y");
+    const lambda = try store.lambdaNative(&.{"x", "y"}, y);
+    const one = try store.int(1);
+    const truth = try store.boolean(true);
+    const application = try store.apply(lambda, &.{ one, truth });
+    const lowered = try store.lowerRec(application);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Bool", rendered);
+}
+
+test "infer higher-order application constrains an unknown function parameter" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const f = try store.sym("f");
+    const x = try store.sym("x");
+    const body = try store.apply(f, &.{x});
+    const higher_order = try store.lambdaNative(&.{"f", "x"}, body);
+    const y = try store.sym("y");
+    const identity = try store.lambdaNative(&.{"y"}, y);
+    const integer = try store.int(7);
+    const application = try store.apply(higher_order, &.{ identity, integer });
+    const lowered = try store.lowerRec(application);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+}
+
+test "infer arithmetic rejects incompatible operand types" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const integer = try store.int(1);
+    const boolean = try store.boolean(true);
+    const addition = try store.binop("+", integer, boolean);
+    const lowered = try store.lowerRec(addition);
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
+}
+
+test "infer occurs check rejects unsupported Core nodes conservatively" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const hole = try store.hole(0);
+    try std.testing.expectError(error.ExtensionNotLowered, infer.occurs("_t0", hole));
+
+    const constructor = try store.sym("Box");
+    const wrapped_hole = try store.apply(constructor, &.{hole});
+    try std.testing.expectError(error.ExtensionNotLowered, infer.occurs("_t0", wrapped_hole));
+}
+
+test "infer unification rejects infinite types with occurs check" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const integer = try infer.int();
+    const recursive = try infer.func(variable, integer);
+    try std.testing.expectError(error.TypeMismatch, infer.unify(variable, recursive));
 }
