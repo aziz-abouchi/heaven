@@ -3,10 +3,39 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from scorecard import bootstrap_median_ci, checked_energy_delta, shuffled_rounds, run_scorecard_sample, validate_manifest
+from scorecard import (bootstrap_median_ci, checked_energy_delta, shuffled_rounds,
+                       run_scorecard_sample, resolve_source_path, validate_manifest)
 
 
 class ScorecardTests(unittest.TestCase):
+    def test_manifest_validation_requires_suite_name(self):
+        manifest = {"schema_version": 1, "workloads": [{
+            "id": "w1", "expected_stdout": "42", "implementations": [{
+                "language": "C", "source": "bench/a.c",
+                "compile": ["cc", "a.c"], "run": ["./a"]
+            }]
+        }]}
+        self.assertTrue(any("suite name" in error for error in validate_manifest(manifest)))
+
+    def test_source_resolution_rejects_symlink_escape(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as outer:
+            root = Path(outer) / "repo"
+            outside = Path(outer) / "outside.c"
+            root.mkdir()
+            outside.write_text("int main(void) { return 0; }", encoding="utf-8")
+            (root / "escape.c").symlink_to(outside)
+            with self.assertRaisesRegex(ValueError, "outside the repository root"):
+                resolve_source_path(root, "escape.c")
+
+    def test_source_resolution_accepts_repository_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as outer:
+            root = Path(outer)
+            source = root / "inside.c"
+            source.write_text("int main(void) { return 0; }", encoding="utf-8")
+            self.assertEqual(resolve_source_path(root, "inside.c"), source.resolve())
+
     def test_manifest_validation_accepts_unique_workloads_and_languages(self):
         manifest = {"schema_version": 1, "workloads": [{
             "id": "w1", "expected_stdout": "42", "implementations": [{

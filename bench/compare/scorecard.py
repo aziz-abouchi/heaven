@@ -139,13 +139,28 @@ def run_scorecard_sample(argv, timeout):
         sample["cpu_scope"] = None
     return sample
 
+def resolve_source_path(root, source):
+    """Resolve a manifest source and reject symlink-based repository escapes."""
+    if not isinstance(source, str) or not source or Path(source).is_absolute():
+        raise ValueError("source must be a non-empty repository-relative path")
+    root = Path(root).resolve()
+    resolved = (root / source).resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("source resolves outside the repository root") from exc
+    return resolved
+
+
 def validate_manifest(manifest):
     """Reject ambiguous workload and implementation identities before compiling."""
     errors = []
     if not isinstance(manifest, dict):
         return ["manifest root must be an object"]
+    suite = manifest.get("suite")
     workloads = manifest.get("workloads")
-    if manifest.get("schema_version") != 1 or not isinstance(workloads, list) or not workloads:
+    if (manifest.get("schema_version") != 1 or not isinstance(suite, str)
+            or not suite.strip() or not isinstance(workloads, list) or not workloads):
         return ["expected schema_version=1 and a non-empty workloads list"]
     workload_ids = set()
     for workload in workloads:
@@ -174,7 +189,8 @@ def validate_manifest(manifest):
             if isinstance(language, str):
                 languages.add(language)
             source = impl.get("source")
-            if not isinstance(source, str) or Path(source).is_absolute() or ".." in Path(source).parts:
+            if (not isinstance(source, str) or not source.strip()
+                    or Path(source).is_absolute() or ".." in Path(source).parts):
                 errors.append(str(identifier) + "/" + str(language) + ": source must be a repository-relative path")
             for field in ("compile", "run"):
                 command = impl.get(field)
@@ -220,7 +236,11 @@ def host_profile():
 
 
 def build_one(impl, timeout):
-    source = (ROOT / impl["source"]).resolve()
+    try:
+        source = resolve_source_path(ROOT, impl["source"])
+    except (OSError, ValueError) as exc:
+        return {"language": impl["language"], "status": "invalid_source",
+                "error": str(exc)}
     if not source.is_file():
         return {"language": impl["language"], "status": "missing_source"}
     source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
