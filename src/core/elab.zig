@@ -1474,8 +1474,13 @@ pub const TypeChecker = struct {
         var serial: usize = self.store.interner.list.items.len;
         while (true) : (serial += 1) {
             const candidate = try std.fmt.allocPrint(self.allocator, "__heaven_subst_{d}", .{serial});
-            defer self.allocator.free(candidate);
-            if (self.store.interner.lookup(candidate) == null) return self.store.sym(candidate);
+            const exists = self.store.interner.lookup(candidate) != null;
+            self.allocator.free(candidate);
+            if (!exists) {
+                const fresh = try std.fmt.allocPrint(self.allocator, "__heaven_subst_{d}", .{serial});
+                defer self.allocator.free(fresh);
+                return self.store.sym(fresh);
+            }
         }
     }
 
@@ -2307,4 +2312,33 @@ test "TypeChecker inferApply checks every argument against its corresponding Pi 
     const application = try store.apply(function, &.{ truth, zero });
     var checker = TypeChecker.init(allocator, &store);
     try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, application));
+}
+
+
+test "TypeChecker substVar avoids capture under lambda binders" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const lambda = try store.lambda(&.{"y"}, pair);
+
+    // [x := y] (lambda y. Pair(x,y)) must alpha-rename the bound y.
+    const substituted = try checker.substVar(lambda, "x", y);
+    const lambda_node = store.get(substituted);
+    try std.testing.expectEqual(expr.Tag.lambda, lambda_node.tag);
+    const new_binder = store.interner.resolve(lambda_node.payload);
+    try std.testing.expect(!std.mem.eql(u8, new_binder, "y"));
+
+    const body = store.spanSliceConst(lambda_node.span_a)[0];
+    const body_node = store.get(body);
+    const args = store.applyArgs(body_node);
+    try std.testing.expectEqual(@as(usize, 2), args.len);
+    try std.testing.expectEqual(y, args[0]);
+    const renamed_bound = store.get(args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed_bound.tag);
+    try std.testing.expectEqualStrings(new_binder, store.interner.resolve(renamed_bound.payload));
 }
