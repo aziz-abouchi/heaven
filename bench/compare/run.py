@@ -8,6 +8,10 @@ import json
 import math
 import os
 import platform
+try:
+    import resource
+except ImportError:  # Windows
+    resource = None
 import statistics
 import subprocess
 import sys
@@ -106,9 +110,7 @@ def observed_output(sample):
 
 def run_measured(argv, timeout):
     """Measure a fresh child without a polling loop that perturbs short runs."""
-    import resource
-
-    before_usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    before_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
     before_energy = rapl_counter()
     started = time.perf_counter()
     try:
@@ -124,10 +126,11 @@ def run_measured(argv, timeout):
         process.kill()
         stdout, stderr = process.communicate()
     elapsed = time.perf_counter() - started
-    after_usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    after_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
     after_energy = rapl_counter()
-    cpu_seconds = ((after_usage.ru_utime - before_usage.ru_utime) +
-                   (after_usage.ru_stime - before_usage.ru_stime))
+    cpu_seconds = (((after_usage.ru_utime - before_usage.ru_utime) +
+                    (after_usage.ru_stime - before_usage.ru_stime))
+                   if before_usage and after_usage else None)
     status = "timeout" if timed_out else (
         "success" if process.returncode == 0 else "failed"
     )
@@ -188,14 +191,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--runs", type=int, default=7)
+    parser.add_argument("--build-runs", type=int, default=3, help="Compiler invocations per implementation")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--output", type=Path, help="JSON report path")
     args = parser.parse_args()
-    if args.runs < 1 or args.timeout <= 0:
-        parser.error("--runs and --timeout must be positive")
+    if args.runs < 1 or args.build_runs < 1 or args.timeout <= 0:
+        parser.error("--runs, --build-runs and --timeout must be positive")
 
     manifest_path = args.manifest.resolve()
     try:
@@ -217,7 +221,7 @@ def main():
             "rss_source": "unavailable per child in portable RUSAGE_CHILDREN; intentionally reported null",
         },
         "method": {
-            "build": "one optimized build per implementation; build wall time reported separately",
+            "build": "N independent optimized compiler invocations; median, p95 and raw samples reported",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
             "limitations": "package energy includes system noise; per-process RSS is omitted because the portable child API exposes a cumulative maximum; allocation counts and bytes copied are not inferred",
@@ -243,35 +247,55 @@ def main():
             with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
                 binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
                 values = {"root": str(ROOT), "source": str(source), "binary": binary}
-                build_started = time.perf_counter()
-                try:
-                    build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
-                                            capture_output=True, text=True, timeout=args.timeout)
-                    build_time = time.perf_counter() - build_started
-                except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
-                           "error": str(exc), "source_sha256": source_hash}
+                build_samples = []
+                build = None
+                build_error = None
+                for build_index in range(args.build_runs):
+                    build_started = time.perf_counter()
+                    try:
+                        build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
+                                               capture_output=True, text=True, timeout=args.timeout)
+                    except FileNotFoundError as exc:
+                        build_error = ("unavailable", str(exc))
+                        break
+                    except subprocess.TimeoutExpired:
+                        build_samples.append(time.perf_counter() - build_started)
+                        build_error = ("build_timeout", "compiler invocation timed out")
+                        break
+                    build_samples.append(time.perf_counter() - build_started)
+                    if build.returncode:
+                        build_error = ("build_failed", f"compiler exit {build.returncode}")
+                        break
+                if build_error:
+                    status, error = build_error
+                    row = {
+                        "language": language, "compiler": impl.get("compiler"),
+                        "compile_command": expand(impl["compile"], values),
+                        "source_sha256": source_hash, "build_seconds": median(build_samples),
+                        "build_samples_seconds": build_samples, "error": error,
+                        "build_stdout": build.stdout[-4000:] if build else "",
+                        "build_stderr": build.stderr[-4000:] if build else "",
+                        "compiler_version": command_version(impl["compile"][0]),
+                        "status": status, "runs": [],
+                    }
                     result["implementations"].append(row)
-                    missing_tool = True
-                    continue
-                except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
-                           "build_seconds": time.perf_counter() - build_started,
-                           "source_sha256": source_hash}
-                    result["implementations"].append(row)
-                    hard_failure = True
+                    if status == "unavailable":
+                        missing_tool = True
+                    else:
+                        hard_failure = True
                     continue
                 row = {
                     "language": language, "compiler": impl.get("compiler"),
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
-                    "source_sha256": source_hash, "build_seconds": build_time,
+                    "source_sha256": source_hash, "build_seconds": median(build_samples),
+                    "build_p95_seconds": percentile(build_samples, 0.95),
+                    "build_samples_seconds": build_samples,
                     "build_returncode": build.returncode,
                     "build_stdout": build.stdout[-4000:],
                     "build_stderr": build.stderr[-4000:],
                     "compiler_version": command_version(impl["compile"][0]),
-                    "status": "build_failed" if build.returncode else "built",
-                    "runs": [],
+                    "status": "built", "runs": [],
                 }
                 if build.returncode:
                     hard_failure = True
@@ -326,7 +350,7 @@ def main():
     csv_output = output.with_suffix(".csv")
     columns = [
         "workload", "language", "compiler", "compiler_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
+        "build_seconds", "build_p95_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
         "source_sha256",
@@ -343,7 +367,7 @@ def main():
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
         print(f"\n{workload['id']} — {workload.get('unit')}")
-        print("Langage | build s | exécution médiane ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
+        print("Langage | compilation médiane s | exécution médiane ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
         for row in workload["implementations"]:
             def fmt(key, scale=1):
                 value = row.get(key)
