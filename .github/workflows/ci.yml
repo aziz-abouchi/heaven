@@ -169,8 +169,8 @@ jobs:
             echo "Diagnostic model invariant failed" >&2
             exit 1
           fi
-          test "$probe_count" -eq 25
-          test "$ok_count" -eq 25
+          test "$probe_count" -eq 27
+          test "$ok_count" -eq 27
 
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
