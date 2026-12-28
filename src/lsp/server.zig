@@ -566,8 +566,8 @@ const TestWriter = struct {
 
 test "LSP transport write-all retries short writes until complete" {
     var writer = TestWriter{ .max_chunk = 2 };
-    try writeAllTo(&writer, "Content-Length: 4\\r\\n\\r\\nbody");
-    try std.testing.expectEqualStrings("Content-Length: 4\\r\\n\\r\\nbody", writer.storage[0..writer.len]);
+    try writeAllTo(&writer, "Content-Length: 4\r\n\r\nbody");
+    try std.testing.expectEqualStrings("Content-Length: 4\r\n\r\nbody", writer.storage[0..writer.len]);
 }
 
 test "LSP transport write-all rejects zero-progress writers" {
@@ -576,9 +576,9 @@ test "LSP transport write-all rejects zero-progress writers" {
 }
 
 test "LSP transport write-all propagates writer failures after partial output" {
-    var writer = TestWriter{ .max_chunk = 2, .fail_after = 3 };
+    var writer = TestWriter{ .max_chunk = 2, .fail_after = 4 };
     try std.testing.expectError(error.InjectedWriteFailure, writeAllTo(&writer, "abcdef"));
-    try std.testing.expectEqualStrings("abcd"[0..3], writer.storage[0..writer.len]);
+    try std.testing.expectEqualStrings("abcd", writer.storage[0..writer.len]);
 }
 
 fn writeMessage(content: []const u8) bool {
