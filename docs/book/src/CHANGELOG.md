@@ -9,6 +9,14 @@
 - Actualise la matrice TCP/TLS/UDP/filesystem et distingue les opérations vérifiées des limites de provenance restantes.
 - Documente les chemins fermés avec `NotSupported` et rappelle que l'acquisition self-service n'est pas une sandbox.
 
+## 2026-12-28 — Télémétrie bornée du Runtime et du Store
+
+- Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
+- Exposition WASM via un buffer fixe de 1024 octets, sans mutation du Store à chaque rafraîchissement.
+- Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
+- Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
+- Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
