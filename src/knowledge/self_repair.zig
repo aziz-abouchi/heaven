@@ -71,6 +71,14 @@ pub const Proposal = struct {
     max_verification_steps: u64 = 1_000_000,
 };
 
+pub const MetricDirection = enum { lower_is_better, higher_is_better };
+
+pub const Measurement = struct {
+    baseline_value: u64,
+    candidate_value: u64,
+    direction: MetricDirection,
+};
+
 pub const Receipt = struct {
     check: Check,
     source_digest: Digest,
@@ -78,6 +86,7 @@ pub const Receipt = struct {
     verifier_id: [64]u8,
     verifier_id_len: u8,
     passed: bool,
+    measurement: ?Measurement = null,
 
     pub fn init(
         check: Check,
@@ -96,6 +105,35 @@ pub const Receipt = struct {
             .verifier_id = id,
             .verifier_id_len = @intCast(verifier.len),
             .passed = passed,
+        };
+    }
+
+    pub fn initPerformance(
+        source_digest: Digest,
+        candidate_digest: Digest,
+        verifier: []const u8,
+        baseline_value: u64,
+        candidate_value: u64,
+        direction: MetricDirection,
+    ) error{InvalidVerifier}!Receipt {
+        if (verifier.len == 0 or verifier.len > 64) return error.InvalidVerifier;
+        var id = [_]u8{0} ** 64;
+        @memcpy(id[0..verifier.len], verifier);
+        return .{
+            .check = .performance,
+            .source_digest = source_digest,
+            .candidate_digest = candidate_digest,
+            .verifier_id = id,
+            .verifier_id_len = @intCast(verifier.len),
+            .passed = switch (direction) {
+                .lower_is_better => candidate_value < baseline_value,
+                .higher_is_better => candidate_value > baseline_value,
+            },
+            .measurement = .{
+                .baseline_value = baseline_value,
+                .candidate_value = candidate_value,
+                .direction = direction,
+            },
         };
     }
 
@@ -125,6 +163,7 @@ pub const RepairError = error{
     FailedVerification,
     MissingRequiredCheck,
     NonIndependentVerifiers,
+    MissingPerformanceMeasurement,
 };
 
 pub const Transaction = struct {
@@ -158,6 +197,8 @@ pub const Transaction = struct {
         if (!std.mem.eql(u8, receipt.source_digest[0..], self.proposal.source_digest[0..]) or
             !std.mem.eql(u8, receipt.candidate_digest[0..], self.proposal.candidate_digest[0..]))
             return error.ReceiptForDifferentCandidate;
+        if (receipt.check == .performance and receipt.measurement == null)
+            return error.MissingPerformanceMeasurement;
         const index: usize = @intFromEnum(receipt.check);
         if (self.receipts[index] != null) return error.DuplicateReceipt;
         if (!receipt.passed) {
@@ -359,7 +400,7 @@ test "self-repair policy can deny mutation by code origin without denying analys
 
 fn completeOptimization(tx: *Transaction) !void {
     try complete(tx);
-    try tx.record(try Receipt.init(.performance, tx.proposal.source_digest, tx.proposal.candidate_digest, "benchmark-harness", true));
+    try tx.record(try Receipt.initPerformance(tx.proposal.source_digest, tx.proposal.candidate_digest, "benchmark-harness", 100, 90, .lower_is_better));
 }
 
 test "optimization uses the same transaction but requires independent performance evidence" {
@@ -388,4 +429,20 @@ test "resource optimization requires measured resource evidence" {
     }, .{});
     try completeOptimization(&tx);
     try tx.verify();
+}
+
+test "performance receipt rejects missing or regressing measurements" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .performance_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    try std.testing.expectError(error.MissingPerformanceMeasurement, tx.record(
+        try Receipt.init(.performance, digest(1), digest(2), "benchmark-harness", true),
+    ));
+    const regression = try Receipt.initPerformance(digest(1), digest(2), "benchmark-harness", 100, 105, .lower_is_better);
+    try std.testing.expectError(error.FailedVerification, tx.record(regression));
+    try std.testing.expectEqual(State.rejected, tx.state);
 }
