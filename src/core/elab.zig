@@ -2154,6 +2154,17 @@ test "QTT function signature survives HIR to Core and informs TypeChecker" {
     var checker = TypeChecker.init(allocator, &store);
 
     const identity = try store.sym("identity");
+    const identity_type = try checker.inferType(&ctx, identity);
+    const identity_type_node = store.get(identity_type);
+    try std.testing.expectEqual(expr.Tag.apply, identity_type_node.tag);
+    const identity_type_args = store.applyArgs(identity_type_node);
+    try std.testing.expectEqual(@as(usize, 2), identity_type_args.len);
+    try std.testing.expectEqual(expr.Quantity.one, store.binderQuantity(identity_type_args[0]).?);
+
+    // QTT is part of dependent function type equality, not side metadata.
+    const omega_pi = try store.piWithQuantity("x", param_type, return_type, .omega);
+    try std.testing.expect(!checker.typesEqual(identity_type, omega_pi));
+
     const forty_two = try store.int(42);
     const call = try store.apply(identity, &.{forty_two});
     const inferred = try checker.inferType(&ctx, call);
