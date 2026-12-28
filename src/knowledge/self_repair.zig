@@ -124,6 +124,7 @@ pub const Transaction = struct {
     verification_steps: u64 = 0,
 
     pub fn init(proposal: Proposal, policy: Policy) RepairError!Transaction {
+        if (!policy.allows(proposal.scope)) return error.ScopeNotAuthorized;
         if (proposal.max_patch_bytes == 0 or
             proposal.max_verification_steps == 0)
             return error.InvalidProposal;
