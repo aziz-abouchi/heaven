@@ -1,6 +1,10 @@
 const std = @import("std");
 const handler = @import("handler.zig");
-const DocumentStore = @import("document_store.zig").DocumentStore;
+const document_store = @import("document_store.zig");
+const DocumentStore = document_store.DocumentStore;
+const ContentChange = document_store.ContentChange;
+const Position = document_store.Position;
+const Range = document_store.Range;
 const platform = @import("platform");
 const ts = platform.ts;
 
@@ -62,10 +66,12 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
                 const uri = jsonStringField(document, "uri") orelse break :blk null;
-                const text = jsonFirstChangeText(params) orelse break :blk null;
                 const version = jsonI32Field(document, "version") orelse break :blk null;
+                const changes = parseContentChanges(allocator, params) catch break :blk null;
+                const parsed_changes = changes orelse break :blk null;
+                defer allocator.free(parsed_changes);
 
-                documents.change(uri, text, version) catch break :blk null;
+                documents.changeMany(uri, parsed_changes, version) catch break :blk null;
                 const changed = documents.get(uri) orelse break :blk null;
                 break :blk handler.runDiagnostics(allocator, parser, uri, changed.text) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didClose")) {
@@ -134,6 +140,34 @@ fn jsonI32Field(value: std.json.Value, key: []const u8) ?i32 {
     const field = jsonObjectField(value, key) orelse return null;
     if (field != .integer or field.integer < std.math.minInt(i32) or field.integer > std.math.maxInt(i32)) return null;
     return @intCast(field.integer);
+}
+
+fn jsonPosition(value: std.json.Value) ?Position {
+    const line = jsonU32Field(value, "line") orelse return null;
+    const character = jsonU32Field(value, "character") orelse return null;
+    return .{ .line = line, .character = character };
+}
+
+fn jsonRange(value: std.json.Value) ?Range {
+    const start_value = jsonObjectField(value, "start") orelse return null;
+    const end_value = jsonObjectField(value, "end") orelse return null;
+    const start = jsonPosition(start_value) orelse return null;
+    const end = jsonPosition(end_value) orelse return null;
+    return .{ .start = start, .end = end };
+}
+
+fn parseContentChanges(allocator: std.mem.Allocator, params: std.json.Value) !?[]ContentChange {
+    const changes_value = jsonObjectField(params, "contentChanges") orelse return null;
+    if (changes_value != .array or changes_value.array.items.len == 0) return null;
+    const changes = try allocator.alloc(ContentChange, changes_value.array.items.len);
+    errdefer allocator.free(changes);
+    for (changes_value.array.items, 0..) |item, index| {
+        const text = jsonStringField(item, "text") orelse return null;
+        const range_value = jsonObjectField(item, "range");
+        const range: ?Range = if (range_value) |value| jsonRange(value) orelse return null else null;
+        changes[index] = .{ .range = range, .text = text };
+    }
+    return changes;
 }
 
 fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
