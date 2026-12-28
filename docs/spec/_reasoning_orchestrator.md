@@ -66,7 +66,7 @@ Les tâches distinguées comprennent :
 - recherche d'une preuve ;
 - explication de contraintes et planification de refactorisation.
 
-La sélection est déterministe : miniKanren et Prolog explorent les relations et les règles ; le typechecker Heaven doit valider toute complétion ou proposition de type ; les preuves passent par un vérificateur de confiance. La génération de propriétés et les refactorisations exigent à la fois le typechecking et les tests.
+La sélection est déterministe : miniKanren et Prolog explorent les relations et les règles ; le typechecker Heaven doit valider toute complétion ou proposition de type ; les preuves exigent à la fois le typechecking du programme et une vérification par le kernel local de confiance. La génération de propriétés et les refactorisations exigent à la fois le typechecking et les tests.
 
 ### Contrat de sûreté
 
