@@ -23,6 +23,7 @@ doctor =
     (doctor_file "Core test suite" "core/test_suite.hvn")
     (doctor_file "Kernel source" "src/kernel/kernel.zig")
     (doctor_file "Diagnostic schema" "docs/spec/diagnostic.schema.json")
+    (doctor_file "Heaven diagnostic model" "tools/diagnostic_model.hvn")
     (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))
 
 doctor
