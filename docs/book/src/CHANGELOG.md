@@ -1,3 +1,9 @@
+## 2026-12-28 — Modèle de diagnostics : validation des champs
+
+- Remplace le pseudo-enregistrement agrégé, non supporté de manière fiable par le frontend actuel, par des prédicats Heaven natifs sur les groupes de champs.
+- Conserve 25 sondes CI sur les vocabulaires fermés, les plages UTF-16, les bornes, les codes et les preuves.
+- La spécification sépare les validations livrées du futur type agrégé et de la migration des producteurs CLI/LSP/runtime.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
