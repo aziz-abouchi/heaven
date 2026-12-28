@@ -35,17 +35,21 @@ def run_chunks(chunks):
     return code, stdout, stderr
 
 request = b'{"jsonrpc":"2.0","id":91,"method":"initialize","params":{}}\n'
-code, stdout, stderr = run_chunks([request[:7], request[7:23], request[23:]])
+tools_list = b'{"jsonrpc":"2.0","id":92,"method":"tools/list","params":{}}\\n'
+code, stdout, stderr = run_chunks([request[:7], request[7:23], request[23:], tools_list])
 if code != 0:
     raise SystemExit(f"fragmented frame failed ({code}): {stderr[-2000:]!r}")
 frames = [json.loads(line) for line in stdout.splitlines() if line.strip()]
-if len(frames) != 1 or frames[0].get("id") != 91:
-    raise SystemExit(f"fragmented frame was lost or corrupted: {stdout!r}")
+if [frame.get("id") for frame in frames] != [91, 92]:
+    raise SystemExit(f"fragmented frame or tools/list response was lost: {stdout!r}")
+tools = frames[1].get("result", {}).get("tools", [])
+if not any(tool.get("name") == "heaven_eval" for tool in tools):
+    raise SystemExit(f"authoritative registry omitted heaven_eval: {frames[1]!r}")
 
 batch = b"".join(
     (json.dumps({"jsonrpc": "2.0", "id": n, "method": "initialize", "params": {}},
                 separators=(",", ":")) + "\n").encode()
-    for n in (92, 93)
+    for n in (93, 94)
 ) + b'{"jsonrpc":"2.0","method":"notifications/unknown"}\n'
 code, stdout, stderr = run_chunks([batch])
 if code != 0:
