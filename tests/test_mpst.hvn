@@ -83,6 +83,19 @@ test "global_projection_rejects_ambiguous_external_label" :
     == M.STInvalid
 
 
+-- External choices may share a common receive prefix. The projection
+-- keeps that prefix and merges the continuations rather than rejecting them.
+global_nested_external_choice _ = M.MTSelect "A"
+  (M.MTStep "A" "B" "Begin" (M.MTStep "A" "B" "Left" M.MTEnd))
+  (M.MTStep "A" "B" "Begin" (M.MTStep "A" "B" "Right" M.MTEnd))
+
+test "global_projection_merges_common_receive_prefix":
+  M.project_mult "B" (global_nested_external_choice 0) ==
+    M.STRecvFrom "A" "B" "Begin"
+      (M.STOffer
+        (M.STRecvFrom "A" "B" "Left" M.STEnd)
+        (M.STRecvFrom "A" "B" "Right" M.STEnd))
+
 -- ─── Traces multipartites role-aware ───
 test "global_trace_accepts_exact_sender_receiver_label":
   M.check
