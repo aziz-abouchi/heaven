@@ -336,7 +336,19 @@
     const parent = activeScope, current = { disposers: [], disposed: false, value: undefined };
     activeScope = current;
     try { current.value = fn(); }
-    catch (error) { activeScope = parent; disposeScope(current); throw error; }
+    catch (error) {
+      activeScope = parent;
+      try { disposeScope(current); }
+      catch (cleanupError) {
+        // Preserve the initializer failure as the primary cause instead of
+        // replacing it with a secondary resource-disposal failure.
+        const combined = new Error("[hab] scope initialization failed and cleanup also failed");
+        combined.cause = error;
+        combined.cleanupError = cleanupError;
+        throw combined;
+      }
+      throw error;
+    }
     activeScope = parent;
     const handle = Object.freeze({
       value: current.value,
