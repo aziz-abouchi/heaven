@@ -19,15 +19,22 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         defer parsed.deinit();
         const root = parsed.value;
         if (root != .object) continue;
+        // LSP uses JSON-RPC 2.0. Reject malformed envelopes instead of
+        // silently interpreting them as notifications or requests.
+        const version = jsonStringField(root, "jsonrpc") orelse continue;
+        if (!std.mem.eql(u8, version, "2.0")) continue;
 
         const method = jsonStringField(root, "method") orelse continue;
+        const id_field_present = jsonObjectField(root, "id") != null;
         const id_json = jsonIdJson(allocator, root) catch continue;
         defer if (id_json) |encoded_id| allocator.free(encoded_id);
         const is_notification = std.mem.eql(u8, method, "initialized") or
             std.mem.eql(u8, method, "exit") or
             std.mem.eql(u8, method, "textDocument/didOpen") or
             std.mem.eql(u8, method, "textDocument/didChange");
-        if (id_json == null and !is_notification) continue;
+        // An absent id denotes a notification. An explicit null or an
+        // unsupported id type is invalid and must not be treated as one.
+        if (id_json == null and (!is_notification or id_field_present)) continue;
         const id = id_json orelse "null";
 
         const response: ?[]u8 = blk: {
@@ -135,6 +142,21 @@ fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
     const changes = jsonObjectField(params, "contentChanges") orelse return null;
     if (changes != .array or changes.array.items.len == 0) return null;
     return jsonStringField(changes.array.items[0], "text");
+}
+
+test "LSP JSON-RPC envelope requires version 2.0 and distinguishes null ids" {
+    const allocator = std.testing.allocator;
+    const valid = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\"}";
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, valid, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("2.0", jsonStringField(parsed.value, "jsonrpc").?);
+    try std.testing.expect(jsonObjectField(parsed.value, "id") == null);
+
+    const explicit_null = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\",\\"id\\":null}";
+    const null_parsed = try std.json.parseFromSlice(std.json.Value, allocator, explicit_null, .{});
+    defer null_parsed.deinit();
+    try std.testing.expect(jsonObjectField(null_parsed.value, "id") != null);
+    try std.testing.expect((try jsonIdJson(allocator, null_parsed.value)) == null);
 }
 
 test "LSP JSON-RPC parser decodes document text escapes" {
