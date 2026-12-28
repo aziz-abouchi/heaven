@@ -145,6 +145,27 @@ pub fn handleMethodNotFound(allocator: std.mem.Allocator, id_json: []const u8, m
     return protocol.formatErrorWithIdJson(allocator, id_json, -32601, message.items);
 }
 
+pub fn handleInvalidParams(allocator: std.mem.Allocator, id_json: []const u8, method: []const u8) anyerror![]u8 {
+    var message: std.ArrayListUnmanaged(u8) = .{};
+    defer message.deinit(allocator);
+    const writer = message.writer(allocator);
+    try writer.writeAll("Invalid parameters for ");
+    try writer.writeAll(method);
+    return protocol.formatErrorWithIdJson(allocator, id_json, -32602, message.items);
+}
+
+test "LSP invalid request parameters return JSON-RPC invalid-params error" {
+    const allocator = std.testing.allocator;
+    const response = try handleInvalidParams(allocator, "9", "textDocument/hover");
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(i64, 9), parsed.value.object.get("id").?.integer);
+    const err = parsed.value.object.get("error") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(i64, -32602), err.object.get("code").?.integer);
+    try std.testing.expectEqualStrings("Invalid parameters for textDocument/hover", err.object.get("message").?.string);
+}
+
 test "LSP unknown method returns JSON-RPC method-not-found error" {
     const allocator = std.testing.allocator;
     const response = try handleMethodNotFound(allocator, "\"request-7\"", "textDocument/unknown");
