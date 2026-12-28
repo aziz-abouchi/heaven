@@ -419,6 +419,7 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
         
         const token = input[start..p];
         if (token.len == 0) return ParseError.InvalidTerm;
+        if (token[0] == '@') return ParseError.UnexpectedToken;
         
         // Raccourci 'a' = rdf:type
         if (std.mem.eql(u8, token, "a")) {
@@ -634,7 +635,7 @@ test "unsupported Turtle base directive is rejected instead of silently skipped"
 test "Turtle directive names require a token boundary" {
     const allocator = std.testing.allocator;
     try std.testing.expectError(
-        ParseError.InvalidTerm,
+        ParseError.UnexpectedToken,
         parseTurtle(allocator, "@prefixish"),
     );
 }
