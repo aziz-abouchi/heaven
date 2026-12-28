@@ -243,6 +243,12 @@ pub const TypeEnv = struct {
     }
 
     pub fn put(self: *TypeEnv, name: []const u8, t: Id) !void {
+        // Updating an existing lexical binding must not allocate a second key
+        // or leak the previous key when StringHashMap replaces its entry.
+        if (self.bindings.getPtr(name)) |existing| {
+            existing.* = t;
+            return;
+        }
         const key = try self.allocator.dupe(u8, name);
         errdefer self.allocator.free(key);
         try self.bindings.put(key, t);
@@ -250,6 +256,12 @@ pub const TypeEnv = struct {
 
     pub fn get(self: *const TypeEnv, name: []const u8) ?Id {
         return self.bindings.get(name);
+    }
+
+    pub fn remove(self: *TypeEnv, name: []const u8) void {
+        if (self.bindings.fetchRemove(name)) |removed| {
+            self.allocator.free(removed.key);
+        }
     }
 
     /// Infère le type d'une expression identifiée par `id` dans `store`.
@@ -279,6 +291,19 @@ pub const Infer = struct {
 
     pub fn deinit(self: *Infer) void {
         self.env.deinit();
+    }
+
+    /// Restore the lexical binding that existed before entering a binder.
+    /// The current binding is updated in place or removed, so this path does
+    /// not allocate and remains safe on error unwinding.
+    fn restoreBinding(self: *Infer, name: []const u8, previous: ?Id) void {
+        if (previous) |old_type| {
+            if (self.env.bindings.getPtr(name)) |slot| {
+                slot.* = old_type;
+            }
+        } else {
+            self.env.remove(name);
+        }
     }
 
     fn inferApply(self: *Infer, apply_id: Id) !Id {
@@ -414,7 +439,9 @@ pub const Infer = struct {
                 const param_sym = node.payload;
                 const param_name = self.store.interner.resolve(param_sym);
                 const param_type = try self.freshTypeVar();
+                const previous = self.env.get(param_name);
                 try self.env.put(param_name, param_type);
+                defer self.restoreBinding(param_name, previous);
                 const body_type = try self.typeOf(body);
                 return try self.func(param_type, body_type);
             },
@@ -440,8 +467,12 @@ pub const Infer = struct {
 
                 const val_t = try self.typeOf(children[0]);
                 const name = self.store.interner.resolve(node.payload);
+                const previous = self.env.get(name);
                 try self.env.put(name, val_t);
-                return val_t;
+                defer self.restoreBinding(name, previous);
+                // A bind is lexical: its type is the body's type, not the
+                // initializer's type. The binding is restored on every exit.
+                return try self.typeOf(children[1]);
             },
             .relation => self.relation(),
         };
@@ -673,4 +704,48 @@ test "substInType snapshots apply and bind spans across Store growth" {
     const bound = try infer.substInType(bind_root, "x", replacement);
     try std.testing.expectEqual(expr.Tag.bind, store.get(bound).tag);
     try std.testing.expect(store.pool.capacity > bind_capacity);
+}
+
+
+test "infer lambda restores its parameter binding" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const lambda = try store.lambdaNative(&.{"x"}, x);
+    const lowered = try store.lowerRec(lambda);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
+
+    const outside = try infer.typeOf(x);
+    const outside_name = store.getSym(outside) orelse return error.TypeMismatch;
+    try std.testing.expectEqualStrings("?", outside_name);
+}
+
+test "infer bind returns body type and restores shadowed binding" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const old_type = try store.sym("Bool");
+    try infer.env.put("x", old_type);
+
+    const value = try store.int(7);
+    const body = try store.sym("x");
+    const name = try store.interner.intern("x");
+    const binding = try store.bindSymWithBody(name, value, body);
+    const inferred = try infer.typeOf(binding);
+    const inferred_name = store.getSym(inferred) orelse return error.TypeMismatch;
+    try std.testing.expectEqualStrings("Int", inferred_name);
+
+    const after = try infer.typeOf(body);
+    const after_name = store.getSym(after) orelse return error.TypeMismatch;
+    try std.testing.expectEqualStrings("Bool", after_name);
 }
