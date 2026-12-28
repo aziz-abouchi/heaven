@@ -22,37 +22,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
-TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else None
-
-
 def git(*args):
     try:
         return subprocess.run(["git", *args], cwd=ROOT, text=True,
                               capture_output=True, check=True, timeout=3).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
-
-
-def read_proc(pid):
-    """Return (cpu_seconds, resident_kib) for one Linux process, if available."""
-    try:
-        raw = Path(f"/proc/{pid}/stat").read_text()
-        fields = raw[raw.rfind(")") + 2:].split()  # starts at proc field 3
-        cpu = (int(fields[11]) + int(fields[12])) / TICKS if TICKS else None
-        status = Path(f"/proc/{pid}/status").read_text()
-        rss = None
-        for line in status.splitlines():
-            if line.startswith("VmHWM:"):
-                rss = int(line.split()[1])
-                break
-        if rss is None:
-            for line in status.splitlines():
-                if line.startswith("VmRSS:"):
-                    rss = int(line.split()[1])
-                    break
-        return cpu, rss
-    except (OSError, ValueError, IndexError, ZeroDivisionError):
-        return None, None
 
 
 def rapl_counter():
