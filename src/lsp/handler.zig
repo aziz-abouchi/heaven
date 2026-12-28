@@ -145,6 +145,18 @@ pub fn handleMethodNotFound(allocator: std.mem.Allocator, id_json: []const u8, m
     return protocol.formatErrorWithIdJson(allocator, id_json, -32601, message.items);
 }
 
+test "LSP unknown method returns JSON-RPC method-not-found error" {
+    const allocator = std.testing.allocator;
+    const response = try handleMethodNotFound(allocator, "\"request-7\"", "textDocument/unknown");
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("request-7", parsed.value.object.get("id").?.string);
+    const err = parsed.value.object.get("error") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(i64, -32601), err.object.get("code").?.integer);
+    try std.testing.expectEqualStrings("Method not found: textDocument/unknown", err.object.get("message").?.string);
+}
+
 pub fn handleShutdown(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     return protocol.formatResponseWithIdJson(allocator, id_json, "null");
 }
