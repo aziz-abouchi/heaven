@@ -460,8 +460,8 @@ const BenchStats = struct {
 /// Stats supplementaires : energie, temperature, RSS pic.
 const ExtraStats = struct {
     energy_uj: u64 = 0,
-    temp_start_mc: i64 = 0,
-    temp_end_mc: i64 = 0,
+    temp_start_mc: ?i64 = null,
+    temp_end_mc: ?i64 = null,
     rss_peak_kb: u64 = 0,
 };
 
@@ -546,7 +546,7 @@ pub fn runBenchQbe(
 
 
     var extra: ExtraStats = .{};
-    extra.temp_start_mc = platform.profiler.readTempMc(0) orelse 0;
+    extra.temp_start_mc = platform.profiler.readTempMc(0);
     const energy_before = platform.profiler.readEnergyUj();
 
     var i: u32 = 0;
@@ -579,7 +579,7 @@ pub fn runBenchQbe(
         if (rss > extra.rss_peak_kb) extra.rss_peak_kb = rss;
     }
 
-    extra.temp_end_mc = platform.profiler.readTempMc(0) orelse 0;
+    extra.temp_end_mc = platform.profiler.readTempMc(0);
     if (energy_before) |e0| {
         if (platform.profiler.readEnergyUj()) |e1| {
             if (e1 > e0) extra.energy_uj = e1 - e0;
@@ -620,13 +620,21 @@ fn printExtra(e: ExtraStats, n: u32, energy_available: bool) void {
             .{},
         );
     }
-    platform.debug.print(
-        "  temp debut    : {d:.1} C\n" ++
-            "  temp fin      : {d:.1} C  (delta {d:.1} C)\n",
-        .{
-            @as(f64, @floatFromInt(e.temp_start_mc)) / 1000.0,
-            @as(f64, @floatFromInt(e.temp_end_mc)) / 1000.0,
-            @as(f64, @floatFromInt(e.temp_end_mc - e.temp_start_mc)) / 1000.0,
-        },
-    );
+    if (e.temp_start_mc) |start| {
+        if (e.temp_end_mc) |end| {
+            platform.debug.print(
+                "  temp debut    : {d:.1} C\n" ++
+                    "  temp fin      : {d:.1} C  (delta {d:.1} C)\n",
+                .{
+                    @as(f64, @floatFromInt(start)) / 1000.0,
+                    @as(f64, @floatFromInt(end)) / 1000.0,
+                    @as(f64, @floatFromInt(end - start)) / 1000.0,
+                },
+            );
+        } else {
+            platform.debug.print("  temp : indisponible\n", .{});
+        }
+    } else {
+        platform.debug.print("  temp : indisponible\n", .{});
+    }
 }
