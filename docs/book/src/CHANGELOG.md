@@ -1778,3 +1778,10 @@ sont déjà intégrées dans les chapitres :
 
 - Remplace les deux écritures stdout supposées complètes par une boucle qui avance jusqu'à transmission de tous les octets.
 - Une erreur d'E/S ou une écriture de zéro octet interrompt la trame ; le corps n'est pas envoyé si l'en-tête n'a pas été intégralement écrit.
+
+
+## 2026-12-28 — Respect du cycle de vie LSP après shutdown
+
+- Le serveur mémorise la réception de `shutdown` et n'accepte ensuite que la notification `exit`.
+- Les requêtes reçues après `shutdown` renvoient `InvalidRequest` (-32600) en conservant leur identifiant ; les notifications restent sans réponse.
+- Ajout de tests ciblés sur la transition d'état et la sérialisation de l'erreur avec identifiant.
