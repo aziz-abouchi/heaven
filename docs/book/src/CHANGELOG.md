@@ -3,7 +3,7 @@
 - Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.
 - Les offsets corrompus et les longueurs hostiles sont rejetés avant tout accès mémoire ; tests de régression avec `maxInt(usize)`.
 
-## 2026-12-28 — Durcissement de l'entrée WebRTC et Vessel
+## 2026-12-28 — Durcissement des frontières WebRTC et Vessel
 
 - Rejet des trames WebRTC trop courtes, inconnues ou supérieures à 1 MiB.
 - Vérification de cohérence entre le peer_id de l'enveloppe et l'identifiant de session fourni localement ; cette comparaison ne constitue pas une authentification cryptographique.
