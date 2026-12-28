@@ -1,0 +1,18 @@
+-- Modélisation des types dépendants (Sigma) en Heaven
+-- Un type Sigma (x:A) × B(x) est une paire où le type du second 
+-- élément dépend conceptuellement de la valeur du premier.
+
+data Nat = Zero | Succ Nat
+
+-- Modélisation conceptuelle d'une paire dépendante
+-- (Dans un système de types complet, le type de 'b' dépendrait de la valeur de 'a')
+data Sigma a b = MkSigma a b
+
+-- Projection fst et snd
+fst (MkSigma a _) = a
+snd (MkSigma _ b) = b
+
+-- Test : construction et projection
+test "sigma construction": (MkSigma 42 "hello") == (MkSigma 42 "hello")
+test "sigma fst": (fst (MkSigma 42 "hello")) == 42
+test "sigma snd": (snd (MkSigma 42 "hello")) == "hello"

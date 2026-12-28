@@ -1,0 +1,7 @@
+-- Modélisation conceptuelle HoTT en Heaven (corrigé)
+
+data Quotient a r = MkQuotient a
+data Proof p = Trivial
+
+-- Test sans let imbriqué : comparaison directe
+test "proof irrelevance concept": Trivial == Trivial

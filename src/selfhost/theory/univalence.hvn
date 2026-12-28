@@ -1,0 +1,21 @@
+-- Univalence conceptuelle en Heaven
+-- Principe : (A ≃ B) ≃ (A = B)
+-- Une équivalence entre types implique leur égalité
+
+data Equiv a b = MkEquiv (a -> b) (b -> a)
+data Id a x y = Refl
+
+-- Exemple : Bool ≃ Bool via l'identité
+id_bool x = x
+not_bool true = false
+not_bool false = true
+
+-- Équivalence triviale : identité
+bool_equiv_bool = MkEquiv id_bool id_bool
+
+-- Test conceptuel : l'équivalence est bien formée
+test "equiv reflexivity": (bool_equiv_bool) == (MkEquiv id_bool id_bool)
+
+-- Transport : si A = B, on peut transporter des valeurs de A vers B
+-- (modélisé conceptuellement)
+transport p x = x

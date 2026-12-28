@@ -1,0 +1,48 @@
+-- B3.2 : Compilateur MIR avec types séparés
+
+c2 a b = string_concat a b
+
+data Reg = Reg String
+data Label = Label String
+data BinOp = Add | Sub | Mul | Div
+
+-- Types séparés pour éviter les conflits de pattern matching
+data ConstInstr = ConstInstr Reg Int
+data BinopInstr = BinopInstr BinOp Reg Reg Reg
+data JumpInstr = JmpInstr Label
+data RetInstr = RetInstr Reg
+
+-- Extracteurs
+get_reg_name (Reg name) = name
+get_label_name (Label name) = name
+
+get_const_dst (ConstInstr dst _) = dst
+get_const_val (ConstInstr _ n) = n
+
+get_binop_op (BinopInstr op _ _ _) = op
+get_binop_dst (BinopInstr _ dst _ _) = dst
+get_binop_a (BinopInstr _ _ a _) = a
+get_binop_b (BinopInstr _ _ _ b) = b
+
+get_jmp_label (JmpInstr lbl) = lbl
+get_ret_reg (RetInstr reg) = reg
+
+fmt_binop Add = "add"
+fmt_binop Sub = "sub"
+fmt_binop Mul = "mul"
+fmt_binop Div = "div"
+
+-- Émission
+emit_const instr = c2 (c2 (c2 "%" (get_reg_name (get_const_dst instr))) " = copy ") (int_to_string (get_const_val instr))
+
+emit_binop instr = c2 (c2 (c2 (c2 "%" (get_reg_name (get_binop_dst instr))) " = ") (c2 (fmt_binop (get_binop_op instr)) " w ")) (c2 (c2 "%" (get_reg_name (get_binop_a instr))) (c2 ", %" (get_reg_name (get_binop_b instr))))
+
+emit_jmp instr = c2 "jmp @" (get_label_name (get_jmp_label instr))
+
+emit_ret instr = c2 "ret w %" (get_reg_name (get_ret_reg instr))
+
+-- Tests
+test "emit const": (emit_const (ConstInstr (Reg "x") 42)) == "%x = copy 42"
+test "emit add": (emit_binop (BinopInstr Add (Reg "r") (Reg "a") (Reg "b"))) == "%r = add w %a, %b"
+test "emit jmp": (emit_jmp (JmpInstr (Label "end"))) == "jmp @end"
+test "emit ret": (emit_ret (RetInstr (Reg "x"))) == "ret w %x"

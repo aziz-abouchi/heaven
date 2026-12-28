@@ -1,0 +1,8 @@
+-- B4 : Bootstrap identity check (syntaxe explicite)
+
+identity x = x
+equal x y = x == y
+
+test "identity int": (identity 42) == 42
+test "identity string": (identity "hello") == "hello"
+test "equal strings": (equal "foo" "foo") == true

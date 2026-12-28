@@ -1,0 +1,15 @@
+-- B3.1-d : Support des appels de fonction dans l'émetteur QBE (corrigé)
+
+c2 a b = string_concat a b
+c3 a b c = string_concat (string_concat a b) c
+get_sp = @char_string 32
+
+data Reg = Reg String
+data Instr = Ret Reg | Call String Reg Reg
+
+fmt_reg (Reg name) = c2 "%" name
+fmt_call fn a1 a2 = c3 "call " fn (c3 get_sp (fmt_reg a1) (c2 "," (c2 get_sp (fmt_reg a2))))
+fmt_ret r = c2 "ret w " (fmt_reg r)
+
+test "fmt_call simple": (fmt_call "$add" (Reg "a") (Reg "b")) == "call $add %a, %b"
+test "fmt_ret simple": (fmt_ret (Reg "res")) == "ret w %res"

@@ -1,0 +1,17 @@
+-- B3.1-f : Micro-parser fonctionnel (sans let imbriqués)
+
+data Token = LParen | RParen | Sym String | Num Int
+data TokenList = TNil | TCons Token TokenList
+data MirInstr = AddMir String String | RetMir String | ErrorMir
+
+-- Pattern matching direct (fonctionne parfaitement)
+parse_instr (TCons LParen (TCons (Sym "add") (TCons (Sym a1) (TCons (Sym a2) (TCons RParen TNil))))) = AddMir a1 a2
+parse_instr (TCons LParen (TCons (Sym "ret") (TCons (Sym r) (TCons RParen TNil)))) = RetMir r
+parse_instr _ = ErrorMir
+
+-- Tests SANS let imbriqués : constructions inline directes
+test "parser add": (parse_instr (TCons LParen (TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") (TCons RParen TNil)))))) == (AddMir "%a" "%b")
+
+test "parser ret": (parse_instr (TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil))))) == (RetMir "%x")
+
+test "parser error": (parse_instr TNil) == ErrorMir

@@ -1,0 +1,29 @@
+-- B3.1-e : Instructions QBE supplémentaires (syntaxe robuste)
+
+c2 a b = string_concat a b
+c3 a b c = string_concat (string_concat a b) c
+c4 a b c d = string_concat (string_concat (string_concat a b) c) d
+
+get_sp = @char_string 32
+get_nl = @char_string 10
+get_comma = @char_string 44
+
+data Reg = Reg String
+data Label = Label String
+
+fmt_reg (Reg name) = c2 "%" name
+fmt_label (Label name) = c2 "@" name
+
+-- jmp @label
+fmt_jmp (Label name) = c2 "jmp " (fmt_label (Label name))
+
+-- jnz %cond, @then, @else
+fmt_jnz cond t e = c4 "jnz " (fmt_reg cond) (c2 get_comma get_sp) (c2 (fmt_label t) (c2 get_comma (c2 get_sp (fmt_label e))))
+
+-- %dst = alloc4 4
+fmt_alloc dst = c4 (fmt_reg dst) " = " "alloc4" " 4"
+
+-- Tests
+test "jmp": (fmt_jmp (Label "end")) == "jmp @end"
+test "jnz": (fmt_jnz (Reg "c") (Label "then") (Label "else")) == "jnz %c, @then, @else"
+test "alloc": (fmt_alloc (Reg "x")) == "%x = alloc4 4"
