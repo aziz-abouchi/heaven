@@ -1,5 +1,10 @@
 ## 2026-12-28 — Correction du statut réel des capacités
 
+## 2026-12-28 — Sémantique bidirectionnelle et dualité
+
+- Port propre de la spécification sur les transformations aller-retour et la dualité des rôles ; séparation des lois d'inversion, de round-trip et des protocoles session-typés.
+
+
 - Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
 - La limite de sécurité restante est l'acquisition self-service sans politique de grants fournie par l'hôte ; ce mécanisme ne constitue donc pas un sandbox.
 - Les contrats sur les effets et capacités restent hors périmètre tant que l'autorité d'acquisition n'est pas imposée par l'hôte.
