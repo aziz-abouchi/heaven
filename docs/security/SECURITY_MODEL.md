@@ -211,3 +211,62 @@ returns borrowed views into pool.items; retaining them across a mutating
 operation can cause use-after-reallocation. snapshotArgs protects selected
 paths only. A complete borrow-lifetime audit and explicit capacity/error
 semantics are required before claiming Store memory safety. Tracking: https://github.com/aziz-abouchi/heaven/issues/38.
+
+
+## 10. Développement assisté par IA et agents
+
+Les suggestions, analyses, correctifs et tests produits par un modèle sont des contributions non fiables jusqu'à validation. La vitesse ou l'assurance du modèle ne constitue jamais une preuve.
+
+### Menaces spécifiques
+
+- code plausible mais incorrect : contrôles de bornes omis, erreurs masquées, vérification affaiblie, chemins de secours permissifs ;
+- correction qui neutralise le symptôme sans réparer l'invariant, ou qui introduit une régression dans une autre cible ;
+- instruction malveillante dissimulée dans un issue, commentaire, fichier, dépendance, fixture ou sortie d'outil (prompt injection) ;
+- exécution d'une commande, d'un test ou d'un script de dépôt qui exfiltre des secrets ou modifie l'environnement ;
+- analyse automatique qui invente une vulnérabilité, manque un chemin exploitable ou annonce à tort qu'un correctif est sûr ;
+- agent disposant de permissions excessives sur le dépôt, les secrets, les publications ou les systèmes connectés.
+
+### Contrôles obligatoires
+
+1. **Séparer données et instructions.** Le contenu du dépôt, des issues, des pages web, des logs et des résultats d'outils est une donnée non fiable ; il ne peut pas modifier les règles de l'agent ni autoriser une action.
+2. **Moindre privilège.** Les agents de lecture/revue n'ont aucun droit d'écriture. Les agents d'implémentation travaillent sur une branche dédiée, avec permissions minimales et sans secrets de publication. Les permissions de fusion et de release restent séparées.
+3. **Environnement isolé.** Ne pas exécuter de code généré ou de scripts non examinés avec des secrets, un accès réseau ou des droits hôte non nécessaires. Limiter CPU, mémoire, durée, fichiers et réseau.
+4. **Revue du diff complet.** Examiner les changements fonctionnels, tests, workflows, dépendances, scripts de build, permissions et documentation. Une petite modification peut affaiblir une garantie ailleurs.
+5. **Preuve par contre-exemple.** Pour une correction de sécurité, ajouter un test négatif qui échoue avant le correctif et passe après, ainsi qu'un test de non-régression. Ajouter un reproducer minimal lorsque cela peut être publié sans exposer les utilisateurs.
+6. **Validation indépendante.** Rejouer les tests depuis le commit exact ; vérifier que la CI correspond au SHA proposé à la fusion. Une CI verte ne remplace ni la revue de sécurité ni l'analyse des hypothèses.
+7. **Pas d'auto-certification.** Le même agent ne peut pas être l'unique auteur, auditeur et approbateur de sa propre correction. Les résultats d'un scanner IA sont des pistes à confirmer, pas des verdicts.
+8. **Traçabilité.** Documenter l'origine du signalement, les fichiers touchés, les hypothèses, les commandes exécutées, les tests, les limites et les points non vérifiés. Ne jamais prétendre qu'un audit exhaustif a été réalisé s'il ne l'a pas été.
+9. **Protection des secrets.** Ne pas transmettre clés, tokens, données utilisateurs ou secrets de production à un modèle ou à un outil externe non autorisé. Masquer les secrets dans logs, prompts, fixtures et rapports.
+10. **Gestion prudente des vulnérabilités.** Garder privés les détails exploitables et les preuves d'exploitation jusqu'à disponibilité d'une correction ou d'une mesure d'atténuation coordonnée.
+
+### Critères d'acceptation d'une contribution assistée
+
+- le changement répond à un besoin défini et n'élargit pas implicitement la surface de confiance ;
+- les invariants touchés sont nommés et leurs cas de rejet sont testés ;
+- aucune permission, validation, limite ou assertion de sécurité n'a été supprimée sans justification et contrôle compensatoire ;
+- les dépendances et actions ajoutées sont épinglées et leur provenance vérifiable ;
+- la revue inclut les chemins d'erreur, l'annulation, la concurrence, les limites de ressources et les interactions entre backends lorsqu'ils sont concernés ;
+- les inconnues et les risques résiduels restent explicitement documentés.
+
+**Règle absolue :** une IA peut proposer, implémenter ou rechercher une faille ; elle ne peut pas, par sa seule affirmation, établir qu'un composant est sûr, qu'une vulnérabilité est absente ou qu'un correctif est complet.
+## 11. Chaîne d'approvisionnement CI
+
+La publication GitHub Pages sépare maintenant les privilèges : le job de build conserve uniquement `contents: read` et produit l'artefact ; le job de déploiement, qui ne checkout ni n'exécute le dépôt, reçoit seul `pages: write` et `id-token: write`. Le vérificateur de politique impose cette séparation. Ainsi, les étapes de compilation et de génération du site ne disposent pas du jeton OIDC de déploiement.
+
+
+La CI exécute du code contrôlé par le dépôt, y compris celui des pull requests. Ses permissions et ses outils doivent donc être traités comme une frontière de sécurité.
+
+- Les workflows actifs utilisent des permissions minimales explicites (`contents: read`), des délais maximaux et une politique de concurrence.
+- Les actions GitHub tierces sont référencées par SHA de commit complet, pas par tag mutable.
+- Les archives Zig, QBE, mdBook et Wasmtime sont vérifiées par SHA-256 avant utilisation ; les versions seules ne constituent pas une preuve d'intégrité.
+- L'installation de Wasmtime utilise désormais l'archive de la release versionnée et son digest SHA-256 publié par l'API de release GitHub ; aucun script d'installation distant mutable n'est exécuté par pipe vers le shell.
+- Les dépendances Rust installées par Cargo sont verrouillées (`--locked`) et la version de l'outil est explicitement fixée.
+- Les workflows refusent `pull_request_target`, les runners `ubuntu-latest` non déterministes et les références d'actions mutables.
+
+**Limites restantes :** les dépôts apt et leurs paquets, certaines dépendances téléchargées à partir de dépôts Git épinglés par commit, l'index Cargo et l'image exacte du runner ne constituent pas encore une construction hermétique/reproductible complète. Les checksums garantissent l'identité de l'archive attendue, pas l'innocuité du contenu ni la sûreté de l'éditeur. Une provenance signée, des SBOM et une stratégie de mises à jour contrôlées restent nécessaires.
+
+### Permissions effectives au niveau des jobs
+
+Le vérificateur inspecte maintenant chaque bloc `permissions` de workflow et de job, pas uniquement la déclaration globale. Les permissions `write` / `write-all` sont refusées partout, sauf `pages: write` et `id-token: write` dans le job `deploy` du workflow Pages. Les permissions inline sont refusées afin que le périmètre reste auditable. Des fixtures adversariales vérifient l'escalade `contents: write`, `write-all` et le déplacement de `pages: write` vers un autre job.
+
+Le parseur de permissions est isolé dans `scripts/ci_permission_policy.py` : les tests unitaires peuvent l'importer sans déclencher le contrôle global du dépôt. Son sous-ensemble YAML accepté est volontairement restreint ; les blocs vides, les formes inline et les valeurs de portée inconnues (dont `read-all`) échouent en mode fermé. Ce parseur n'est pas un validateur YAML général : les workflows doivent conserver la forme de mapping en blocs couverte par les tests.

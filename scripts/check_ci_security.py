@@ -4,6 +4,8 @@ from pathlib import Path
 import re
 import sys
 
+from ci_permission_policy import permission_policy_errors
+
 workflow_paths = sorted(Path(".github/workflows").glob("*.yml"))
 if not Path(".github/dependabot.yml").exists():
     errors = ["GitHub Actions dependency updates must be scheduled"]
@@ -21,12 +23,15 @@ expected_actions = {
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 }
 
+
 all_text = ""
 for path in workflow_paths:
     text = path.read_text(encoding="utf-8")
     all_text += text + "\n"
     if not re.search(r"(?m)^permissions:\s*\n(?:.*\n){0,8}\s+contents:\s*read\s*$", text):
         errors.append(f"{path}: explicit contents: read permission required")
+    errors.extend(f"{path}: {error}" for error in permission_policy_errors(path, text))
+
     if "pull_request_target:" in text:
         errors.append(f"{path}: pull_request_target is forbidden")
     if "runs-on: ubuntu-latest" in text:
@@ -72,6 +77,16 @@ zig_sha = "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239"
 if zig_sha not in ci or "sha256sum --check -" not in ci:
     errors.append("CI: Zig toolchain archive must be SHA256-verified")
 deploy = Path(".github/workflows/deploy.yml").read_text(encoding="utf-8")
+deploy_global = deploy.split("jobs:", 1)[0]
+if "pages: write" in deploy_global or "id-token: write" in deploy_global:
+    errors.append("Deploy: Pages write and OIDC permissions must not be granted workflow-wide")
+if not re.search(r"(?ms)^  build:\n(?:(?!^  deploy:).)*?^    permissions:\n      contents: read\n", deploy):
+    errors.append("Deploy: build job must have an explicit read-only contents permission")
+if not re.search(r"(?ms)^  deploy:\n(?:(?!^  [A-Za-z0-9_-]+:).)*?^    needs: build\n", deploy):
+    errors.append("Deploy: privileged deployment job must depend on the build job")
+deploy_job = deploy.split("  deploy:", 1)[1] if "  deploy:" in deploy else ""
+if "pages: write" not in deploy_job or "id-token: write" not in deploy_job:
+    errors.append("Deploy: only the isolated deployment job may receive Pages and OIDC write permissions")
 if zig_sha not in deploy or "sha256sum --check -" not in deploy:
     errors.append("Deploy: Zig toolchain archive must be SHA256-verified")
 if "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b" not in deploy:
