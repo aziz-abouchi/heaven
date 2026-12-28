@@ -84,6 +84,25 @@ pub const ExplanationText = struct {
     }
 };
 
+pub const EvidenceKind = enum(u8) {
+    observed_fact,
+    inference_support,
+    hypothesis_support,
+    formal_certificate,
+    test_result,
+    differential_result,
+    benchmark_result,
+    source_reference,
+    alternative_analysis,
+    risk_analysis,
+};
+
+pub const ExplanationEvidence = struct {
+    kind: EvidenceKind,
+    claim_digest: Digest,
+    artifact_digest: Digest,
+};
+
 /// Explanation is part of the change proposal and is copied into the
 /// transaction. Claims are separated by epistemic status.
 pub const Explanation = struct {
@@ -98,6 +117,8 @@ pub const Explanation = struct {
     risks: ExplanationText = .{},
     validation_plan: ExplanationText = .{},
     evidence_digest: Digest = [_]u8{0} ** 32,
+    evidence_links: [16]?ExplanationEvidence = [_]?ExplanationEvidence{null} ** 16,
+    evidence_count: u8 = 0,
     decision_digest: Digest = [_]u8{0} ** 32,
 
     pub fn computeDecisionDigest(self: Explanation) Digest {
@@ -124,6 +145,14 @@ pub const Explanation = struct {
             hasher.update(field.slice());
         }
         hasher.update(&self.evidence_digest);
+        hasher.update(&[_]u8{self.evidence_count});
+        for (self.evidence_links, 0..) |link_opt, i| {
+            if (i >= self.evidence_count) break;
+            const link = link_opt.?;
+            hasher.update(&[_]u8{@intFromEnum(link.kind)});
+            hasher.update(&link.claim_digest);
+            hasher.update(&link.artifact_digest);
+        }
         var result: Digest = undefined;
         hasher.final(&result);
         return result;
@@ -131,6 +160,20 @@ pub const Explanation = struct {
 
     pub fn seal(self: *Explanation) void {
         self.decision_digest = self.computeDecisionDigest();
+    }
+
+    fn hasValidEvidenceLinks(self: Explanation) bool {
+        for (self.evidence_links, 0..) |link_opt, i| {
+            if (i < self.evidence_count) {
+                const link = link_opt orelse return false;
+                if (std.mem.eql(u8, &link.claim_digest, &([_]u8{0} ** 32)) or
+                    std.mem.eql(u8, &link.artifact_digest, &([_]u8{0} ** 32)))
+                    return false;
+            } else if (link_opt != null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     pub fn isComplete(self: Explanation) bool {
@@ -144,6 +187,9 @@ pub const Explanation = struct {
             self.expected_effects.valid() and
             self.risks.valid() and
             self.validation_plan.valid() and
+            self.evidence_count > 0 and
+            self.evidence_count <= self.evidence_links.len and
+            self.hasValidEvidenceLinks() and
             !std.mem.eql(u8, &self.evidence_digest, &([_]u8{0} ** 32)) and
             digestEqual(self.decision_digest, self.computeDecisionDigest());
     }
@@ -518,6 +564,10 @@ fn testExplanation() Explanation {
         .risks = ExplanationText.init("Uncovered behavior may still regress.").catch unreachable,
         .validation_plan = ExplanationText.init("Run typecheck, unit, differential and security gates.").catch unreachable,
         .evidence_digest = digest(3),
+        .evidence_links = .{
+            .{ .kind = .test_result, .claim_digest = digest(5), .artifact_digest = digest(6) },
+        } ++ ([_]?ExplanationEvidence{null} ** 15),
+        .evidence_count = 1,
     };
     explanation.seal();
     return explanation;
@@ -553,6 +603,26 @@ test "explanation text is bounded and non-empty" {
     try std.testing.expectError(error.ExplanationFieldTooLong, ExplanationText.init(&too_long));
     const valid = try ExplanationText.init("Observed fact.");
     try std.testing.expectEqualStrings("Observed fact.", valid.slice());
+}
+
+test "explanation requires explicit evidence links" {
+    var explanation = testExplanation();
+    explanation.evidence_count = 0;
+    explanation.seal();
+    try std.testing.expect(!explanation.isComplete());
+    explanation.evidence_count = 1;
+    explanation.evidence_links[0] = null;
+    explanation.seal();
+    try std.testing.expect(!explanation.isComplete());
+}
+
+test "explanation digest binds evidence link identity and artifact" {
+    var explanation = testExplanation();
+    try std.testing.expect(explanation.isComplete());
+    explanation.evidence_links[0].?.artifact_digest = digest(7);
+    try std.testing.expect(!explanation.isComplete());
+    explanation.seal();
+    try std.testing.expect(explanation.isComplete());
 }
 
 test "explanation digest binds every explanatory field and evidence digest" {
