@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -eo pipefail
 
 export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
@@ -12,6 +12,13 @@ export HEAVEN_NO_LEAK_CHECK="${HEAVEN_NO_LEAK_CHECK:-1}"
 
 ROOT_DIR=$(pwd)
 VENDOR_DIR="$ROOT_DIR/vendor"
+
+# A CI/local profile must reuse one build configuration across build, tests
+# and differential checks. Default behavior remains network-enabled locally.
+BUILD_ARGS=()
+if [ "${HEAVEN_NETWORK:-true}" = "false" ]; then
+    BUILD_ARGS+=("-Dnetwork=false")
+fi
 
 #─── Pins vendor (A1 — build reproductible) ───
 # Voir vendor/manifest.lock. Ne jamais remplacer un pin par un clone
@@ -202,11 +209,15 @@ if [ ! -d "$QBE_DIR" ]; then
         rm -f "$QBE_TARBALL_CACHE"
         exit 1
     fi
-    if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
-        echo "[FORGE] ERROR: QBE archive has unexpected contents"
-        rm -f "$QBE_TARBALL_CACHE"
-        exit 1
-    fi
+    qbe_first_entry=$(tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | awk 'NR == 1 { first = $0 } END { print first }')
+    case "$qbe_first_entry" in
+        "qbe-$QBE_VERSION/"*) ;;
+        *)
+            echo "[FORGE] ERROR: QBE archive has unexpected contents: $qbe_first_entry"
+            rm -f "$QBE_TARBALL_CACHE"
+            exit 1
+            ;;
+    esac
     # Verifier que c'est bien un tarball (et pas une page d'erreur).
     if ! file "$QBE_TARBALL_CACHE" | grep -q "XZ compressed"; then
         echo "[FORGE] ERREUR : $QBE_TARBALL_CACHE n'est pas une archive xz."
@@ -224,16 +235,36 @@ fi
 # Smoke test local : qbe → asm → cc → run. `export function` est
 # requis pour l'export (sinon symbole local → link error).
 cat > /tmp/qbe_smoke.ssa <<'SMOKE'
-export function $main() {
+export function w $main() {
 @start
     %r =l call $printf(l $fmt, l 42)
-    ret
+    %zero =w copy 0
+    ret %zero
 }
 data $fmt = { b "smoke %ld\n", b 0 }
 SMOKE
-"$QBE_DIR/qbe" -o /tmp/qbe_smoke.s /tmp/qbe_smoke.ssa
-cc /tmp/qbe_smoke.s -o /tmp/qbe_smoke
-/tmp/qbe_smoke | grep -q "smoke 42"
+if ! "$QBE_DIR/qbe" -o /tmp/qbe_smoke.s /tmp/qbe_smoke.ssa; then
+    echo "[FORGE] ERROR: QBE failed to emit the smoke assembly" >&2
+    exit 1
+fi
+if ! cc /tmp/qbe_smoke.s -o /tmp/qbe_smoke; then
+    echo "[FORGE] ERROR: system linker failed on QBE smoke assembly" >&2
+    exit 1
+fi
+if qbe_smoke_output=$(/tmp/qbe_smoke); then
+    :
+else
+    smoke_status=$?
+    echo "[FORGE] ERROR: QBE smoke binary exited with status $smoke_status; output: $qbe_smoke_output" >&2
+    exit "$smoke_status"
+fi
+case "$qbe_smoke_output" in
+    *"smoke 42"*) ;;
+    *)
+        echo "[FORGE] ERROR: QBE smoke output mismatch: $qbe_smoke_output" >&2
+        exit 1
+        ;;
+esac
 echo "[FORGE] QBE OK $QBE_VERSION ($(uname -s)/$(uname -m))."
 
 # Epinglage T3 : verification bruyante des revs des clones vendors presents.
@@ -267,7 +298,7 @@ if [ "${HEAVEN_NO_WASM:-0}" = "1" ]; then
     echo "[FORGE] WASM desactive (HEAVEN_NO_WASM=1)."
 else
     echo "[FORGE] Building wasm (nécessaire pour @embedFile)..."
-    zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
+    zig build "${BUILD_ARGS[@]}" -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
     cp zig-out/bin/heaven-freestanding.wasm src/vessel/public/heaven.wasm
     mkdir -p site/repl
     cp zig-out/bin/heaven-freestanding.wasm site/repl/heaven.wasm
@@ -277,15 +308,23 @@ echo "[FORGE] Compilation native..."
 # D20 : ReleaseFast par defaut pour la recursion profonde.
 # Debug limitait f a ~130 niveaux (a cause des frames Debug non
 # optimisees). ReleaseFast monte a ~500-1000.
-zig build -Doptimize=ReleaseFast
+zig build "${BUILD_ARGS[@]}" -Doptimize=ReleaseFast
 
-echo "[FORGE] Tests..."
-zig build test
+if [ -n "${DOCGEN_ZIG_TEST_LOG:-}" ]; then
+    echo "[FORGE] Tests (résultats capturés pour docgen)..."
+    zig build "${BUILD_ARGS[@]}" test --summary all 2>&1 | tee "$DOCGEN_ZIG_TEST_LOG"
+else
+    echo "[FORGE] Tests..."
+    zig build "${BUILD_ARGS[@]}" test
+fi
 
 #─── Documentation factuelle ───
-# Regenere les chiffres du README (tests, dates) pour eviter que le
-# CI (docgen --check) echoue sur un push. Non bloquant.
-if command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
+# En CI, la génération est remplacée par une vérification finale qui
+# consomme les logs des suites déjà exécutées. Hors CI, le comportement
+# historique de génération reste inchangé.
+if [ "${HEAVEN_SKIP_DOCGEN:-0}" = "1" ]; then
+    echo "[FORGE] Génération doc différée au contrôle CI."
+elif command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
     echo "[FORGE] Mise a jour doc (docgen)..."
     python3 scripts/docgen.py || echo "[FORGE] docgen echoue (non bloquant)"
     python3 scripts/status_gen.py || echo "[FORGE] status_gen echoue (non bloquant)"

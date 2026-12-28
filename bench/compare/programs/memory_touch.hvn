@@ -1,19 +1,19 @@
--- Allocate, initialize, read and free 1,000,000 i64 values (8 MiB).
--- The same one-buffer/two-pass workload is implemented in C, Rust and Zig.
-fill_values ptr i n =
-  (if (= i n) 0
+-- One 8 MiB allocation, full initialization, checksum and release.
+-- The QBE raw arena currently has a 16 MiB bound; keep this fixture within it.
+fn fill_values(ptr, i, n) =
+  (if (int_eq i n) 0
     (let ignored (poke_int64 ptr i i)
       (fill_values ptr (+ i 1) n)))
 
-sum_values ptr i n acc =
-  (if (= i n) acc
+fn sum_values(ptr, i, n, acc) =
+  (if (int_eq i n) acc
     (sum_values ptr (+ i 1) n (+ acc (peek_int64 ptr i))))
 
-memory_work n =
-  (let arr (array_new n)
-    (let ptr (array_ptr arr)
+fn memory_work(n) =
+  (let bytes (* n 8)
+    (let ptr (raw_alloc bytes)
       (let ignored (fill_values ptr 0 n)
         (let result (sum_values ptr 0 n 0)
-          (let released (array_free arr) result)))))
+          (let released (raw_free ptr bytes) result)))))
 
 (memory_work 1000000)

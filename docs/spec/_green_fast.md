@@ -140,3 +140,27 @@ structures de données, chaînes, parsing, I/O et concurrence. L'ambition est de
 dépasser C, Rust et Zig sur des workloads publiés et reproductibles, sans
 revendiquer de gain avant mesure.
 
+
+## Benchmark multidimensionnel et streaming — 2026-12-28
+
+Le protocole exécutable de `bench/compare/` étend la comparaison au-delà du temps
+et du RSS : CPU, énergie package RAPL, nombre maximal de threads observé, RSS
+du groupe de processus échantillonné, lectures/écritures disque, trafic réseau
+hôte RX/TX et températures des zones thermiques Linux. Les mesures de
+compilation et d'exécution sont séparées. Les compteurs réseau et thermiques
+sont explicitement host-wide et ne sont pas attribués au processus. Le nombre
+d'allocations et les octets copiés restent indisponibles tant qu'un compteur
+fiable n'est pas branché. Les échantillons procfs sont best-effort et peuvent
+manquer les pics très courts.
+
+Le chemin `compile-qbe` lit désormais le source par chunks fixes de 16 KiB,
+reconstitue seulement la ligne/instruction courante, puis l'envoie au parser
+et au lowering. Le fichier source complet n'est plus conservé en mémoire.
+Le parseur d'expressions et le texte SSA QBE restent toutefois matérialisés ;
+le streaming de ces étapes, le chargement paresseux du code, les flux runtime
+et les mesures de latence au premier résultat restent des chantiers distincts.
+Le contrat complet est dans [`_green_fast_streaming.md`](./_green_fast_streaming.md).
+
+Cette première instrumentation ne constitue pas encore une mesure thermique
+ou réseau isolée au niveau processus. Les comparaisons de ces axes doivent
+être réalisées sur runner dédié ou avec compteurs cgroup/perf/hardware adaptés.

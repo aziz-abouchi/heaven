@@ -12,8 +12,16 @@ concurrency:
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "docs/spec/**"
+      - "docs/book/src/CHANGELOG.md"
   pull_request:
-     branches: [main]
+    branches: [main]
+    paths-ignore:
+      - "README.md"
+      - "docs/spec/**"
+      - "docs/book/src/CHANGELOG.md"
   workflow_dispatch:    # manuel uniquement
 
 env:
@@ -37,6 +45,18 @@ jobs:
       - name: Test CI permission policy against adversarial fixtures
         run: python3 -m unittest discover -s tests -p 'test_ci_security_policy.py' -v
 
+      - name: Cache pinned vendor toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor
+          key: ${{ runner.os }}-vendor-${{ hashFiles('vendor/manifest.lock', 'build.sh') }}
+
+      - name: Cache pinned Zig distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/heaven/zig-0.15.2.tar.xz
+          key: ${{ runner.os }}-zig-dist-${{ env.ZIG_VERSION }}-${{ env.ZIG_SHA256 }}
+
       - name: Cache Zig build artifacts
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -44,14 +64,20 @@ jobs:
             .zig-cache
             ~/.cache/zig
           key: ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}
+          restore-keys: |
+            ${{ runner.os }}-zig-
 
       - name: Install Zig
         run: |
-          cd /tmp
-          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
-          echo "$ZIG_SHA256  zig.tar.xz" | sha256sum --check -
-          tar -xf zig.tar.xz
-          sudo mv "zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
+          set -euo pipefail
+          archive="$HOME/.cache/heaven/zig-${ZIG_VERSION}.tar.xz"
+          mkdir -p "$(dirname "$archive")"
+          if [ ! -s "$archive" ]; then
+            curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o "$archive"
+          fi
+          echo "$ZIG_SHA256  $archive" | sha256sum --check -
+          tar -xf "$archive" -C "$RUNNER_TEMP"
+          sudo mv "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" /opt/zig
           sudo ln -sf /opt/zig/zig /usr/local/bin/zig
           zig version
 
@@ -79,22 +105,80 @@ jobs:
       - name: Check Hab reactive cells and propagators
         run: node --test hab/tests/reactive.test.js
 
+      - name: Cache pinned Wasmtime distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/heaven/wasmtime-${{ env.WASMTIME_VERSION }}-x86_64-linux.tar.xz
+          key: ${{ runner.os }}-wasmtime-${{ env.WASMTIME_VERSION }}-${{ env.WASMTIME_SHA256 }}
+
       - name: Install checksum-verified Wasmtime
         shell: bash
         run: |
           set -euo pipefail
           archive="wasmtime-${WASMTIME_VERSION}-x86_64-linux.tar.xz"
+          cached="$HOME/.cache/heaven/$archive"
           url="https://github.com/bytecodealliance/wasmtime/releases/download/${WASMTIME_VERSION}/${archive}"
-          curl -fsSL "$url" -o "$RUNNER_TEMP/$archive"
-          echo "$WASMTIME_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
+          mkdir -p "$(dirname "$cached")"
+          if [ ! -s "$cached" ]; then
+            curl -fsSL "$url" -o "$cached"
+          fi
+          echo "$WASMTIME_SHA256  $cached" | sha256sum --check -
+          cp "$cached" "$RUNNER_TEMP/$archive"
           tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/wasmtime-${WASMTIME_VERSION}-x86_64-linux/wasmtime" /usr/local/bin/wasmtime
           wasmtime --version | grep -F "${WASMTIME_VERSION#v}"
 
+      - name: Detect Canonical ABI binding changes
+        id: wit_changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"; then
+            echo "Cannot inspect changed paths; run Canonical ABI validation fail-closed."
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -E '^(src/interop/|examples/interop/|tests/wit_bindgen_c\.sh$|tests/interop_codegen\.sh$)' >/dev/null; then
+            echo "Canonical ABI inputs changed; validation required."
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Canonical ABI inputs unchanged; skip the Rust CLI installation."
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache pinned wit-bindgen CLI
+        if: steps.wit_changes.outputs.required == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/wit-bindgen
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-wit-bindgen-${{ env.WIT_BINDGEN_VERSION }}
+
       - name: Install pinned wit-bindgen CLI
-        run: cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
+        if: steps.wit_changes.outputs.required == 'true'
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v wit-bindgen >/dev/null 2>&1; then
+            cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
+          fi
+          wit-bindgen --version | tee "$RUNNER_TEMP/wit-bindgen-version.txt"
+          grep -F "$WIT_BINDGEN_VERSION" "$RUNNER_TEMP/wit-bindgen-version.txt"
 
       - name: Prepare vendor + build (native + wasm)
+        env:
+          HEAVEN_SKIP_DOCGEN: "1"
+          HEAVEN_NETWORK: "false"
+          HEAVEN_STRICT_QBE: "1"
+          DOCGEN_ZIG_TEST_LOG: ${{ runner.temp }}/docgen-zig-tests.log
         run: bash build.sh
       - name: Run first Heaven-native doctor
         run: |
@@ -149,15 +233,11 @@ jobs:
         run: bash tests/interop_codegen.sh
 
       - name: Validate WIT with upstream Canonical ABI bindings
+        if: steps.wit_changes.outputs.required == 'true'
         run: bash tests/wit_bindgen_c.sh
 
       - name: Canonical dump-sexpr CLI (including explicit rejects)
         run: bash tests/dump_sexpr_cli.sh
-
-      - name: Run unit tests (no network)
-        env:
-          HEAVEN_STRICT_QBE: "1"
-        run: zig build -Dnetwork=false test
 
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
@@ -165,7 +245,7 @@ jobs:
         env:
           REQUIRE_WASM: "1"
         run: |
-          zig build -Dnetwork=false
+          # build.sh already produced this exact ReleaseFast/native binary.
           bash tests/diff/run.sh
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
@@ -180,9 +260,21 @@ jobs:
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
       # Executes the manifest workloads on optimized native binaries; results go to the job summary.
       - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
+        env:
+          HEAVEN_PROFILE_COMPILE: "1"
         run: |
-          python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
+          set -euo pipefail
+          python3 bench/compare/run.py --runs 5 --build-runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload GREEN & FAST measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/heaven-green-fast.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Differential fuzz smoke (50 fixed seeds)
         env:
@@ -196,9 +288,6 @@ jobs:
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
-      - name: Run functional test suite
-        run: zig build -Dnetwork=false run -- --run-test core/test_suite.hvn
-
       - name: Run Hab component tree tests
         run: ./zig-out/bin/heaven test tests/hab/render_basic.hvn
 
@@ -206,13 +295,21 @@ jobs:
         run: ./zig-out/bin/heaven test tests/test_knowledge_propagator.hvn
 
       - name: Run Heaven regression suite (core/test_suite.hvn)
-        run: zig build -Dnetwork=false test-regression
+        run: |
+          set -euo pipefail
+          zig build -Doptimize=ReleaseFast -Dnetwork=false test-regression 2>&1 | tee "$RUNNER_TEMP/docgen-regression.log"
 
       - name: Run multi-file test suites (tests/*.hvn, incl. verify_book.hvn)
-        run: zig build -Doptimize=ReleaseFast -Dnetwork=false test-files
+        run: |
+          set -euo pipefail
+          zig build -Doptimize=ReleaseFast -Dnetwork=false test-files 2>&1 | tee "$RUNNER_TEMP/docgen-test-files.log"
 
       - name: Check doc freshness (docgen --check)
-        run: python3 scripts/docgen.py --check  # equivalent: zig build docgen-check
+        env:
+          DOCGEN_ZIG_TEST_LOG: ${{ runner.temp }}/docgen-zig-tests.log
+          DOCGEN_REGRESSION_LOG: ${{ runner.temp }}/docgen-regression.log
+          DOCGEN_TEST_FILES_LOG: ${{ runner.temp }}/docgen-test-files.log
+        run: python3 scripts/docgen.py --check  # Consomme les résultats CI sans relancer les suites.
 
       - name: Doctest book (0 known failures, see docs/spec/_doctest_known_failures.md)
         run: python3 scripts/doctest.py --check

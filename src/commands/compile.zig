@@ -14,13 +14,10 @@ pub fn span(ptr: [*c]const u8) []const u8 {
 pub fn runCompile(allocator: std.mem.Allocator, file_path: []const u8) !void {
     platform.debug.print("[COMPILER] Compilation de {s}...\n", .{file_path});
 
-    // Lecture (pattern test_runner.zig — éprouvé sous Zig 0.15)
+    // Lecture en flux : la taille totale du source ne détermine plus le pic mémoire.
+    // Seule la ligne courante est matérialisée; le buffer de lecture reste fixe.
     const file = try std.fs.cwd().openFile(file_path, .{});
     defer file.close();
-    const stat = try file.stat();
-    const source = try allocator.alloc(u8, stat.size);
-    defer allocator.free(source);
-    _ = try file.readAll(source);
 
     // Pipeline canonique : Heaven (store+engine+env) → Parser → S-expr → Core
     var heaven = heaven_expr.Heaven.init(allocator) catch return error.HeavenInit;
@@ -37,16 +34,41 @@ pub fn runCompile(allocator: std.mem.Allocator, file_path: []const u8) !void {
 
     var emitter = codegen.CodeGenerator.init(heaven.store);
 
-    // Chaque ligne non-vide = une expression compilée
-    // (même règle de skip que test_runner.zig)
-    var lines = std.mem.splitScalar(u8, source, '\n');
-    while (lines.next()) |line| {
-        const trimmed = std.mem.trim(u8, line, " \t\r");
-        if (trimmed.len == 0 or trimmed[0] == '#' or trimmed[0] == '/') continue;
+    // Parser et émettre chaque ligne dès qu'elle est complète.
+    // La lecture est bornée en chunks; une ligne longue grandit à la demande.
+    var chunk: [16 * 1024]u8 = undefined;
+    var line_buffer: std.ArrayListUnmanaged(u8) = .{};
+    defer line_buffer.deinit(allocator);
 
-        const root_id = try parser.parseSExpr(trimmed);
-        try emitter.emitC(out_file, root_id);
-        try out_file.writeAll(";\n");
+    while (true) {
+        const count = try file.read(&chunk);
+        if (count == 0) break;
+
+        var start: usize = 0;
+        for (chunk[0..count], 0..) |byte, index| {
+            if (byte != '\n') continue;
+            try line_buffer.appendSlice(allocator, chunk[start..index]);
+            const line = line_buffer.items;
+            const trimmed = std.mem.trim(u8, line, " \t\r");
+            if (trimmed.len != 0 and trimmed[0] != '#' and trimmed[0] != '/') {
+                const root_id = try parser.parseSExpr(trimmed);
+                try emitter.emitC(out_file, root_id);
+                try out_file.writeAll(";\n");
+            }
+            line_buffer.clearRetainingCapacity();
+            start = index + 1;
+        }
+        if (start < count) try line_buffer.appendSlice(allocator, chunk[start..count]);
+    }
+
+    // Traiter la dernière ligne si le fichier ne se termine pas par '\n'.
+    if (line_buffer.items.len != 0) {
+        const trimmed = std.mem.trim(u8, line_buffer.items, " \t\r");
+        if (trimmed.len != 0 and trimmed[0] != '#' and trimmed[0] != '/') {
+            const root_id = try parser.parseSExpr(trimmed);
+            try emitter.emitC(out_file, root_id);
+            try out_file.writeAll(";\n");
+        }
     }
 
     platform.debug.print("[COMPILER] Succès : output.c généré.\n", .{});

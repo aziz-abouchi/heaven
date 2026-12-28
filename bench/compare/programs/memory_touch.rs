@@ -1,12 +1,14 @@
+use std::alloc::{GlobalAlloc, Layout, System};
 fn main() {
     let n: usize = 1_000_000;
-    let mut values: Vec<i64> = Vec::with_capacity(n);
-    for i in 0..n { values.push(i as i64); }
-    std::hint::black_box(values.as_mut_ptr());
-    let mut sum: i64 = 0;
+    let layout = Layout::array::<i64>(n).expect("layout");
+    let ptr = unsafe { System.alloc(layout) as *mut i64 };
+    if ptr.is_null() { std::process::exit(2); }
+    for i in 0..n { unsafe { std::ptr::write_volatile(ptr.add(i), i as i64); } }
+    let mut sum = 0_i64;
     for i in 0..n {
-        let value = unsafe { std::ptr::read_volatile(values.as_ptr().add(i)) };
-        sum += value;
+        sum += unsafe { std::ptr::read_volatile(ptr.add(i)) };
     }
+    unsafe { System.dealloc(ptr as *mut u8, layout); }
     println!("{}", std::hint::black_box(sum));
 }
