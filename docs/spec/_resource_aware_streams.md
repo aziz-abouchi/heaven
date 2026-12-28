@@ -41,7 +41,7 @@ Les noms similaires dans le dépôt ne désignent pas encore un même protocole 
 |---|---|---|
 | `core/stream.hvn` | `Stream a = Cons a (Stream a) | End`, avec `delay/force`, générateurs infinis et map/filter/take/drop | Flux purement fonctionnel et paresseux ; pas de demande asynchrone, annulation ni backpressure runtime |
 | `lib/std/stream.hvn` | `SNil/SCons` strict, map/filter/take sur une séquence finie | Utilitaire de séquence strict ; ne doit pas devenir un second noyau Stream |
-| `lib/std/channel.hvn` | File persistante bornée à deux listes (`front`/`rear`), réception `Result ChannelItem`, projections explicites de la valeur et du nouvel état | FIFO séquentiel testé ; inversion différée de `rear`, coût amorti O(1). Pas encore un canal asynchrone : pas de suspension, backpressure runtime, fermeture ni annulation |
+| `lib/std/channel.hvn` | File persistante bornée à deux listes (`front`/`rear`), réception `Result ChannelItem`, projections explicites de la valeur et du nouvel état | FIFO séquentiel implémenté ; tests d'ordre ajoutés, validation CI en attente. Inversion différée de `rear`, coût amorti O(1) sur une séquence linéaire d'opérations. Pas encore un canal asynchrone : pas de suspension, backpressure runtime, fermeture ni annulation |
 | `src/runtime/actor/mailbox.zig` | FIFO de payloads octets possédés, bornes en nombre et en octets, copie à l'envoi et transfert au receive | Mailbox runtime utile, mais séparée des processus Core et de la sémantique Heaven-native |
 
 Conséquences :
