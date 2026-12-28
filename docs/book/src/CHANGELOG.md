@@ -1,3 +1,9 @@
+## 2026-12-28 — Extraction sûre de l'identité des holes
+
+- Ajoute `contextForHole()` et `prepareHole()` : l'identifiant du hole est dérivé du nœud Core réel, et non fourni séparément par l'appelant.
+- Refuse les références hors Store et les nœuds qui ne sont pas des holes avant de préparer une requête d'assistance.
+- Ajoute des tests pour l'identité dérivée et le rejet d'un nœud Core ordinaire.
+
 ## 2026-12-28 — Contexte Core structuré pour l'assistance logique
 
 - Ajoute `DevelopmentContext`, `LocalBinding`, `ContextLimits`, `validateContext()` et `prepare()` au planificateur d'assistance.
