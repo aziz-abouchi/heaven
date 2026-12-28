@@ -4805,6 +4805,32 @@ const R1Continuation = struct {
     }
 };
 
+test "R1 continuation capture rejects terminal machines without changing ownership" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const value = try store.int(42);
+    var machine = R1StepMachine.init(allocator, &store, value);
+    defer machine.deinit();
+
+    try std.testing.expectEqual(R1StepState.running, try machine.step());
+    try std.testing.expectEqual(R1StepState.running, machine.state);
+    try std.testing.expectEqual(@as(?Id, value), machine.result);
+
+    try std.testing.expectEqual(R1StepState.completed, try machine.step());
+    const owned_frames = machine.frames.items.ptr;
+    const owned_len = machine.frames.items.len;
+    const owned_root = machine.root_env;
+
+    try std.testing.expectError(error.InvalidContinuation, R1Continuation.capture(&machine));
+    try std.testing.expectEqual(R1StepState.completed, machine.state);
+    try std.testing.expectEqual(@as(?Id, value), machine.result);
+    try std.testing.expectEqual(owned_len, machine.frames.items.len);
+    try std.testing.expect(machine.frames.items.ptr == owned_frames);
+    try std.testing.expect(machine.root_env == owned_root);
+}
+
 test "R1 continuation transfers frames and resumes one-shot without replay" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
