@@ -89,24 +89,29 @@ pub const McpServer = struct {
         };
     }
 
-    pub fn ensureHeaven(self: *McpServer) void {
-        if (self.heaven == null) {
-            self.heaven = heaven_expr_mod.Heaven.init(self.allocator) catch @panic("Failed to init Heaven");
-            // Charger le registre + les tools Heaven une fois (Session 46,
-            // B2/B3). Si un import échoue, on log et on continue : les
-            // appels concernés retourneront une erreur propre.
-            const h = self.heaven.?;
-            if (h.eval("import \"lib/tool_registry.hvn\" as TR")) |res| {
-                self.allocator.free(res);
-            } else |_| {
-                platform.debug.print("[mcp] warning: import tool_registry failed\n", .{});
-            }
-            if (h.eval("import \"lib/mcp/tools.hvn\" as TT")) |res| {
-                self.allocator.free(res);
-            } else |_| {
-                platform.debug.print("[mcp] warning: import mcp/tools failed\n", .{});
-            }
-        }
+    pub fn ensureHeaven(self: *McpServer) !void {
+        if (self.heaven != null) return;
+
+        const h = heaven_expr_mod.Heaven.init(self.allocator) catch |err| {
+            platform.debug.print("[mcp] error: Heaven initialization failed: {s}\\n", .{@errorName(err)});
+            return error.RegistryUnavailable;
+        };
+        // Registry bootstrap is authoritative: do not publish a partially
+        // initialized evaluator or silently continue with missing tools.
+        const registry_import = h.eval("import \\"lib/tool_registry.hvn\\" as TR") catch |err| {
+            platform.debug.print("[mcp] error: tool_registry import failed: {s}\\n", .{@errorName(err)});
+            h.deinit();
+            return error.RegistryUnavailable;
+        };
+        self.allocator.free(registry_import);
+
+        const tools_import = h.eval("import \\"lib/mcp/tools.hvn\\" as TT") catch |err| {
+            platform.debug.print("[mcp] error: mcp/tools import failed: {s}\\n", .{@errorName(err)});
+            h.deinit();
+            return error.RegistryUnavailable;
+        };
+        self.allocator.free(tools_import);
+        self.heaven = h;
     }
 
     /// Libère l'état Heaven (store, e-graph, interner).
@@ -264,12 +269,22 @@ pub const McpServer = struct {
             return error.RegistryUnavailable;
         };
         defer self.allocator.free(raw);
-        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch |err| {
-            platform.debug.print("[mcp] error: authoritative registry JSON is invalid: {s}\\n", .{@errorName(err)});
-            return error.InvalidJson;
-        };
-        defer decoded.deinit();
-        const body = if (decoded.value == .string) decoded.value.string else raw;
+        // Prefer normal JSON decoding. Some evaluator paths return a quoted
+        // string with unescaped embedded JSON quotes; support that legacy
+        // representation by removing only the outer wrapper.
+        var body = raw;
+        var decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch null;
+        if (decoded) |*parsed| {
+            defer parsed.deinit();
+            if (parsed.value == .string) body = parsed.value.string;
+        } else {
+            const trimmed = std.mem.trim(u8, raw, " \\t\\r\\n");
+            if (trimmed.len < 2 or trimmed[0] != '"' or trimmed[trimmed.len - 1] != '"') {
+                platform.debug.print("[mcp] error: authoritative registry export is not valid JSON\\n", .{});
+                return error.InvalidJson;
+            }
+            body = trimmed[1 .. trimmed.len - 1];
+        }
         const validated = std.json.parseFromSlice(std.json.Value, self.allocator, body, .{}) catch |err| {
             platform.debug.print("[mcp] error: decoded registry payload is invalid: {s}\\n", .{@errorName(err)});
             return error.InvalidJson;
@@ -284,7 +299,7 @@ pub const McpServer = struct {
     }
 
     fn formatToolsList(self: *McpServer, id: ?std.json.Value) ![]const u8 {
-        self.ensureHeaven();
+        try self.ensureHeaven();
         const json = try self.loadRegistryJson();
         return self.formatResponse(id, json);
     }
@@ -397,7 +412,7 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
     }
 
     fn callTool(self: *McpServer, id: ?std.json.Value, name: []const u8, args: ?std.json.Value) ![]const u8 {
-        self.ensureHeaven();
+        try self.ensureHeaven();
         var h = self.heaven.?;
 
         // Registry-driven admission. Validate the identifier alphabet before
@@ -811,7 +826,7 @@ test "MCP JSON schema primitive type matching is strict" {
 test "MCP registry schema accepts valid string arguments and rejects missing or mistyped values" {
     var server = McpServer.init(std.testing.allocator);
     defer server.deinit();
-    server.ensureHeaven();
+    try server.ensureHeaven();
 
     // Exercise the same authoritative registry path used by tools/list in
     // this process; never accept an empty fallback as a successful bootstrap.
