@@ -1557,6 +1557,43 @@ test "mir — function exposes typed SSA phi validation" {
     try std.testing.expectError(error.MissingPhiInputMetadata, mir.validateTypedSsaMetadata());
 }
 
+test "mir — direct call result metadata is checked against its declared Core signature" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const result_type = try store.sym("Nat");
+    try store.setFunctionSignatureWithReturnQuantity("produce", &.{}, result_type, .linear);
+    const function_sym = store.interner.lookup("produce") orelse return error.MissingSymbol;
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const result = mir.newReg();
+    try mir.blocks.append(allocator, .{
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .call_user = .{ .dest = result, .name = function_sym, .args = &.{} } }}) },
+        .terminator = .fallthrough,
+    });
+
+    try std.testing.expectError(error.MissingCallResultMetadata, mir.validateTypedSsaMetadata());
+    try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type + 1 },
+        .quantity = .linear,
+    });
+    try std.testing.expectError(error.CallResultLogicalTypeMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.CallResultQuantityMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type },
+        .quantity = .linear,
+    });
+    try mir.validateTypedSsaMetadata();
+}
+
 test "mir — typed metadata validation checks allocated register bounds" {
     const allocator = std.testing.allocator;
     var mir = MirFunction.init(allocator);
