@@ -183,6 +183,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
 
 - [`_heaven_web_ide.md`](./_heaven_web_ide.md) — feuille de route H0–H4 de l'application Heaven Web IDE construite avec Hab ; Hab reste un framework web généraliste indépendant.
+- [`_hde_control_plane.md`](./_hde_control_plane.md) — contrat commun HDE pour identités, événements, métriques, commandes, capacités, permissions et isolation ; architecture proposée, pas un service unifié déjà implémenté.
+- [`_repl_type_driven_development.md`](./_repl_type_driven_development.md) — REPL de première classe du Web IDE, développement piloté par les types, holes, contraintes, preuves et séparation exploration/vérification/exécution ; spécification cible, pas une implémentation complète.
 - [`_heaven_development_environment.md`](./_heaven_development_environment.md) — architecture de la suite d'outils distincts : Debugger, Process Manager, Resources Manager, Profiler, Quality & Verification, E-Graph Studio et REPL.
 - [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
 - [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
