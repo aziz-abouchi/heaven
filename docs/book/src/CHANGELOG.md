@@ -1,3 +1,11 @@
+## 2026-12-28 — Assistance au développement pilotée par les moteurs logiques
+
+- Ajoute `src/knowledge/dev_assistant.zig` : planificateur typé de tâches de développement (complétion de holes, inférence et diagnostic de types, découverte d'instances/API, motifs, propriétés, preuves, explication de contraintes, refactorisation).
+- Sélectionne miniKanren, Prolog et les moteurs de vérification appropriés via l'orchestrateur existant.
+- Sépare proposition, validation par typechecker, validation par tests et vérification par kernel ; les moteurs ne peuvent jamais autoriser une modification du source.
+- Ajoute le module au build et trois tests de politique d'acceptation.
+- Documente le contexte QTT, effets, capacités, provenance et snapshot requis pour le type-driven development.
+
 ## 2026-12-28 — Correctif de durée de vie du pont logique
 
 - Alloue `KnowledgeLogicSnapshot` à une adresse stable, car le moteur miniKanren conserve un pointeur vers son `expr.Store`.
