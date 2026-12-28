@@ -761,7 +761,7 @@ test "KnowledgeStore logic projection accounts for both engine copies" {
     });
     try std.testing.expectError(
         error.LogicImportByteLimitExceeded,
-        KnowledgeLogicSnapshot.initBounded(std.testing.allocator, &source, 1, 1),
+        KnowledgeLogicSnapshot.initBounded(std.testing.allocator, &source, 1, 100),
     );
 }
 
