@@ -197,7 +197,7 @@ pub fn runBenchWasm(
 
     // Snapshot energie / temperature avant
     const energy_before = platform.profiler.readEnergyUj();
-    const temp_start = platform.profiler.readTempMc(0) orelse 0;
+    const temp_start = platform.profiler.readTempMc(0);
 
     var i: u32 = 0;
     while (i < n) : (i += 1) {
@@ -233,7 +233,7 @@ pub fn runBenchWasm(
         cpu_samples[i] = if (delta_ns > 0) @intCast(delta_ns) else 0;
     }
 
-    const temp_end = platform.profiler.readTempMc(0) orelse 0;
+    const temp_end = platform.profiler.readTempMc(0);
 
     platform.debug.print(
         "[BENCH-WASM] {s} : {d} spawns x {d} iterations internes = {d} total\n",
@@ -261,12 +261,20 @@ pub fn runBenchWasm(
             .{},
         );
     }
-    platform.debug.print(
-        "[BENCH-WASM] temp debut : {d:.1} C, fin : {d:.1} C (delta {d:.1} C)\n",
-        .{
-            @as(f64, @floatFromInt(temp_start)) / 1000.0,
-            @as(f64, @floatFromInt(temp_end)) / 1000.0,
-            @as(f64, @floatFromInt(temp_end - temp_start)) / 1000.0,
-        },
-    );
+    if (temp_start) |start| {
+        if (temp_end) |end| {
+            platform.debug.print(
+                "[BENCH-WASM] temp debut : {d:.1} C, fin : {d:.1} C (delta {d:.1} C)\n",
+                .{
+                    @as(f64, @floatFromInt(start)) / 1000.0,
+                    @as(f64, @floatFromInt(end)) / 1000.0,
+                    @as(f64, @floatFromInt(end - start)) / 1000.0,
+                },
+            );
+        } else {
+            platform.debug.print("[BENCH-WASM] temp : indisponible\n", .{});
+        }
+    } else {
+        platform.debug.print("[BENCH-WASM] temp : indisponible\n", .{});
+    }
 }
