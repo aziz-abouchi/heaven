@@ -66,6 +66,8 @@ def extract_facts():
     m = re.search(r"(\d+)/(\d+) tests passed", out)
     f["tests_zig"] = m.group(1) if m else "?"
     f["tests_zig_total"] = m.group(2) if m else "?"
+    if all(supplied_logs) and not m:
+        EXIT_CODES["parse Zig unit-test log"] = 1
 
     # tests_heaven : total des tests Heaven reellement executes par le CI
     # = test-regression (core/test_suite.hvn) + test-files (tests/*.hvn)
@@ -74,14 +76,19 @@ def extract_facts():
     n_reg = 0
     n_reg_total = 0
     out = command_output(log_keys[1], "zig", "build", "-Dnetwork=false", "test-regression")
-    for m in re.finditer(r"Total: (\d+) / (\d+)", out):
+    regression_totals = list(re.finditer(r"Total: (\d+) / (\d+)", out))
+    for m in regression_totals:
         n_reg, n_reg_total = int(m.group(1)), int(m.group(2))
+    if all(supplied_logs) and not regression_totals:
+        EXIT_CODES["parse regression-test log"] = 1
     n_reg_leaks = out.count("MEMORY LEAK DETECTED")
     n_files = 0
     n_files_total = 0
     out = command_output(log_keys[2], "zig", "build", "-Dnetwork=false", "test-files")
     n_files_leaks = out.count("MEMORY LEAK DETECTED")
     totals = re.findall(r"Total: (\d+) / (\d+)", out)
+    if all(supplied_logs) and not totals:
+        EXIT_CODES["parse multi-file test log"] = 1
     if totals:
         # Somme de tous les "Total: X / Y" (une par fichier de tests)
         n_files = sum(int(t[0]) for t in totals)
