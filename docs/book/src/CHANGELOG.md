@@ -1631,3 +1631,10 @@ sont déjà intégrées dans les chapitres :
 - Remplacement de la projection récursive par une collecte et construction itératives.
 - `project` conserve un budget par défaut de 512 interactions ; `projectBounded` expose un budget explicite.
 - Test sur un protocole de 10 001 interactions avec projection d'un rôle qui n'intervient que dans la première étape.
+
+
+## 2026-12-28 — MPST : contrat de durée de vie des sessions
+
+- La documentation et les commentaires de type précisent que les nœuds de continuation sont possédés par la session projetée.
+- Les slices d'endpoints/labels et les identifiants Core restent empruntés au protocole source et au Store ; leurs durées de vie doivent couvrir celle de la session.
+- La libération utilise le même allocateur que la projection.
