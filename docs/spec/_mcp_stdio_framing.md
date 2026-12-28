@@ -17,8 +17,8 @@ Resource and failure contract:
   Complete frames before EOF are processed normally.
 - Empty lines are ignored; CR/LF and surrounding horizontal whitespace are
   trimmed before JSON parsing.
-- Every response is written until all bytes are accepted. A zero-byte write
-  or I/O error terminates the transport instead of silently emitting a
+- Every response is written until all bytes are accepted. Interrupted system calls are retried; a zero-byte write
+  or other I/O error terminates the transport instead of silently emitting a
   truncated JSON-RPC response.
 - Notifications do not receive responses, including unknown methods without
   an `id`.
