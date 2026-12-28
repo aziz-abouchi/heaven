@@ -12,6 +12,13 @@
 - Met à jour le wrapper DNS pour acquérir les deux capabilities distinctes.
 - Ajoute des tests négatifs de séparation des kinds et documente que les sockets UDP exposent encore des descripteurs OS bruts.
 
+## 2026-12-28 — Emprunts Store dans l'inférence HM
+
+- Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType`, `substInType` et `inferApply`, y compris le callee imbriqué.
+- Copie les IDs des opérandes arithmétiques, les enfants et le symbole du `bind` avant les opérations d'inférence susceptibles de faire croître `Store.pool` ou `Store.nodes`.
+- Ajoute des régressions qui réduisent la capacité et forcent la croissance dans les chemins HM imbriqués.
+- Maintient l'audit S0 #38 ouvert jusqu'à classification complète des emprunts.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
@@ -24,6 +31,7 @@
 - Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
 - Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
 - Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
+- Regroupe les erreurs de validation du lease sous `ContinuationLeaseError`, distinctes des erreurs du destructeur runtime. L'ancien nom public reste un alias de compatibilité.
 
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
