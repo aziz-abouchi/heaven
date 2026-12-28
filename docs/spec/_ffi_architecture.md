@@ -209,10 +209,16 @@ The first deliverable should be a small, auditable C ABI subset. Do not attempt 
 
 The repository already contains:
 - a partial `extern fn` surface described in the book, with C ABI completeness explicitly marked as roadmap;
+- `src/backend/interop_codegen.zig` and the `heaven interop` commands, which validate a neutral JSON contract and generate scalar WIT and C headers, plus a bounded WIT importer;
+- CI fixtures that validate generated WIT with the pinned upstream `wit-bindgen` tool and compile the generated C bindings/header syntax;
 - direct Zig extern declarations for some native bridges, including WebRTC;
 - a WebAssembly host ABI manifest and artifact import inspection tests;
 - target-native compilation and backend capability-equalization specifications;
 - JVM, BEAM, WASI and bidirectional target-interoperability design material.
+
+The interop code generator is a contract/code-generation slice, not a callable FFI: it does not resolve or invoke foreign symbols, generate a complete native binding layer, or establish that a provider implementation obeys the generated header. Its current scalar subset and WIT round-trip are specified in [`_interop_codegen.md`](./_interop_codegen.md).
+
+The MIR also contains a legacy `extern_call` instruction represented only by destination register, symbol name and argument registers. That representation does not yet carry a verified foreign signature, ABI profile, ownership, effects, failure mapping or capability contract. It must not be mistaken for the typed `ForeignInterface` model proposed here.
 
 These are useful foundations, not a complete Heaven-native FFI implementation. In particular, the WebAssembly host ABI document records unresolved fallback/no-op risks and future ownership/capability/cancellation milestones. The general FFI descriptor, safe ownership model, full C layout mapping, callback lifetime system, dynamic loader, and bidirectional header importer remain work items.
 
