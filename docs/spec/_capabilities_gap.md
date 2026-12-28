@@ -9,7 +9,7 @@
 | TCP `@net_socket`, `@net_connect`, `@net_listen` | Kinds dédiés, handles OS opaques détenus par Engine | IP:port pour client ; port d'écoute pour listener |
 | TCP `@net_accept`, `@net_read`, `@net_write`, `@net_close` | Kind vérifié avant effet ; handles inconnus, mauvais rôle ou attachés à TLS rejetés | Ressource héritée du socket TCP dans la table Engine |
 | TLS `@tls_connect/read/write/close` | Kind distinct par opération ; handle TLS détenu par Engine | Hostname lié au handle TCP ; NUL dans le hostname rejeté ; validation certificat/hostname par le backend |
-| UDP `@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout` | Kinds vérifiés sur les chemins raccordés | `sendto` contrôle IP:port ; provenance/source attendue de `recvfrom` et liaison socket/handle restent à auditer |
+| UDP `@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout` | Kinds vérifiés ; `@net_set_timeout` réutilise encore `net:recvfrom` (séparation dédiée proposée dans #392) | `sendto` contrôle IP:port ; `recvfrom` reste global et les sockets UDP exposent des descripteurs OS bruts, sans table de handles Engine |
 | Filesystem `@fs_read` | Handle `fs_read`, kind et scope contrôlés ; NUL et segments `..` rejetés | Canonicalisation réelle, symlinks et TOCTOU non résolus |
 | E-Graph `@egraph_snapshot` | Handle `egraph_snapshot` vérifié | Échoue fermé avec `NotSupported` tant que le snapshot réel n'est pas implémenté |
 | HTTP agrégé `@net_http_respond` | Échoue fermé avec `NotSupported` | Ne contourne pas les capabilities TCP |
@@ -61,8 +61,7 @@ non fiable, par l'OS ou un runtime réellement isolé.
 - Capacités transférables par dérivation restrictive, avec révocation et
   durée de vie explicites.
 - Étendre l'ownership opaque aux handles UDP, fichiers et ressources
-  natives ; auditer les scopes TLS et leur liaison à l'autorité du handle
-  TCP sous-jacent.
+  natives ; auditer la provenance de `recvfrom` et les chemins d'accès indirects.
 - Auditer toutes les magics, FFI, syscalls et opérations indirectes.
 - Tests négatifs par kind, ressource, dérivation, révocation et expiration.
 
