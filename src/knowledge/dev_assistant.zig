@@ -37,8 +37,10 @@ const relational: []const reasoning.Engine = &.{ .minikanren, .prolog };
 const type_driven: []const reasoning.Engine = &.{ .minikanren, .prolog };
 // External proof assistants are not silently assumed to be installed adapters.
 const proof_search: []const reasoning.Engine = &.{ .minikanren, .prolog };
-const constraints: []const orchestrator.Capability = &.{ .relational_logic, .constraints };
-const theorem: []const orchestrator.Capability = &.{ .relational_logic, .theorem_proving };
+// The registered miniKanren and Prolog adapters advertise relational_logic only.
+// Constraint solving and proof checking are validation stages, not adapter filters.
+const constraints: []const orchestrator.Capability = &.{.relational_logic};
+const theorem: []const orchestrator.Capability = &.{.relational_logic};
 
 /// Build a deterministic engine-selection plan from a typed development task.
 /// The query must already be elaborated and bounded by the caller.
@@ -398,6 +400,8 @@ test "type-driven hole completion selects relational engines and requires typech
     const p = plan(.complete_hole, "hole ?h : Vec Nat");
     try std.testing.expectEqualStrings("hole ?h : Vec Nat", p.request.query);
     try std.testing.expectEqual(Acceptance.require_typecheck, p.acceptance);
+    try std.testing.expectEqual(@as(usize, 1), p.request.required.len);
+    try std.testing.expectEqual(orchestrator.Capability.relational_logic, p.request.required[0]);
     try std.testing.expect(!p.may_edit_source);
     try std.testing.expectEqual(@as(usize, 2), p.request.preferred_engines.len);
     try std.testing.expectEqual(reasoning.Engine.minikanren, p.request.preferred_engines[0]);
