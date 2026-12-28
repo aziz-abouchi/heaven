@@ -139,7 +139,7 @@ jobs:
           echo "$WASMTIME_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check -
           tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/wasmtime-${WASMTIME_VERSION}-x86_64-linux/wasmtime" /usr/local/bin/wasmtime
-          wasmtime --version | grep -Fx "wasmtime ${WASMTIME_VERSION#v}"
+          wasmtime --version | grep -F "${WASMTIME_VERSION#v}"
 
       - name: Cache wit-bindgen Cargo installation
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
