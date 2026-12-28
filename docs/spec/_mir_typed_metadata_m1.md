@@ -64,3 +64,7 @@ Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI
 ### Lambdas nommées
 
 Les lambdas liées à un nom passent désormais par le même contrôle de signature Core que les fonctions utilisateur : la liaison nommée est résolue, l'arité et les noms de paramètres sont vérifiés, puis les contrats complets (type logique et quantité QTT) sont attachés aux registres de paramètres. Les lambdas anonymes ou les signatures absentes/incomplètes ne reçoivent pas de métadonnées inventées. Un test dédié couvre le cas d'une lambda nommée `identity` avec quantité `1` et type dépendant `Int`.
+
+### Remappage de plage vide
+
+`copyRemappedRange` traite désormais une plage de zéro registre comme un no-op : aucun agrandissement de la table sparse, aucune entrée de ledger et aucune allocation proportionnelle à un offset arbitrairement élevé. Un test couvre `maxInt(u32)` avec une source vide. Cette règle évite qu'un remappage vide transforme un offset en consommation mémoire inutile.
