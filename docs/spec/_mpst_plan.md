@@ -121,8 +121,9 @@ d'étapes lors de sa libération. Un cycle malformé dans les pointeurs de
 continuation est détecté et coupé avant la destruction des nœuds possédés.
 La racine passée par valeur empruntée n'est jamais détruite. Des tests
 adversariaux couvrent une chaîne de 10 000 nœuds et un cycle construit
-manuellement. Cela durcit la libération ; la construction récursive de la
-projection et `isDual` restent à traiter séparément.
+manuellement. La projection est également bornée à 512 étapes ; la vérification de
+la dualité est itérative. La limite de profondeur est une protection de
+ressources, non une sémantique de récursion MPST.
 
 
 ### Budget explicite de projection
