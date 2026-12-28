@@ -5,6 +5,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import platform
 import random
 try:
@@ -119,6 +120,42 @@ def run_scorecard_sample(argv, timeout):
     return sample
 
 
+def host_profile():
+    """Capture host limits that materially affect cross-language measurements."""
+    profile = {
+        "kernel": platform.release(),
+        "loadavg_1_5_15": None,
+        "cpu_model": None,
+        "cpu_governor": None,
+        "cgroup_cpu_max": None,
+        "cgroup_memory_max": None,
+        "cgroup_cpuset": None,
+    }
+    try:
+        profile["loadavg_1_5_15"] = list(os.getloadavg())
+    except (AttributeError, OSError):
+        pass
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                profile["cpu_model"] = line.split(":", 1)[1].strip()
+                break
+    except OSError:
+        pass
+    for key, path in (
+        ("cpu_governor", "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+        ("cgroup_cpu_max", "/sys/fs/cgroup/cpu.max"),
+        ("cgroup_memory_max", "/sys/fs/cgroup/memory.max"),
+        ("cgroup_cpuset", "/sys/fs/cgroup/cpuset.cpus.effective"),
+    ):
+        try:
+            value = Path(path).read_text(encoding="utf-8").strip()
+            profile[key] = value or None
+        except OSError:
+            pass
+    return profile
+
+
 def build_one(impl, timeout):
     source = (ROOT / impl["source"]).resolve()
     if not source.is_file():
@@ -180,7 +217,8 @@ def main():
                 capture_output=True, text=True).stdout.strip() or None,
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": platform.python_version(),
-            "cpu_count": __import__("os").cpu_count(),
+            "cpu_count": os.cpu_count(),
+            "host_profile": host_profile(),
         },
         "protocol": {
             "runs": args.runs, "seed": args.seed, "warmups_per_implementation": 1,
