@@ -1,8 +1,8 @@
 ## 2026-12-28 — Interop : mangling C injectif
 
 - **Défaut observé :** le générateur remplaçait chaque tiret WIT par `_`. Deux packages distincts, `foo-bar:baz` et `foo:bar-baz`, produisaient alors le même préfixe C `foo_bar_baz`, donc des symboles et gardes d'en-tête susceptibles d'entrer en collision.
-- **Correction :** le tiret est encodé par `_x2d_`. Comme le sous-ensemble WIT accepté interdit déjà `_` dans les identifiants, cet échappement est injectif et ne peut pas être confondu avec un caractère source.
-- **Validation ajoutée :** test unitaire du codage et test de non-collision des en-têtes générés pour les deux packages.
+- **Correction :** le tiret est encodé par `_x2d_`. Comme le sous-ensemble WIT accepté interdit déjà `_` dans les identifiants, cet échappement est injectif et ne peut pas être confondu avec un caractère source. Les paramètres C reçoivent systématiquement le préfixe `hvn_arg_`, car leurs noms ne font pas partie de l'ABI et ne doivent pas devenir des mots-clés C.
+- **Validation ajoutée :** test unitaire du codage, test de non-collision des en-têtes générés pour les deux packages et test de paramètres nommés `int`/`bool`.
 - **Portée :** correction limitée au nommage des symboles C et des gardes d'en-tête. Elle ne revendique ni appel FFI dynamique ni ABI C complète.
 
 ## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
