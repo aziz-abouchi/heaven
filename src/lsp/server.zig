@@ -520,14 +520,65 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     return buf;
 }
 
-fn writeAllStdout(bytes: []const u8) bool {
+/// Write every byte through a small writer interface. Keeping this loop
+/// independent from stdout makes short writes and transport failures testable.
+fn writeAllTo(writer: anytype, bytes: []const u8) !void {
     var offset: usize = 0;
     while (offset < bytes.len) {
-        const written = platform.writeStdout(bytes[offset..]) catch return false;
-        if (written == 0 or written > bytes.len - offset) return false;
+        const remaining = bytes.len - offset;
+        const written = try writer.write(bytes[offset..]);
+        if (written == 0) return error.WriteZero;
+        if (written > remaining) return error.InvalidWriteCount;
         offset += written;
     }
+}
+
+const StdoutWriter = struct {
+    fn write(_: *StdoutWriter, bytes: []const u8) anyerror!usize {
+        return platform.writeStdout(bytes);
+    }
+};
+
+fn writeAllStdout(bytes: []const u8) bool {
+    var writer = StdoutWriter{};
+    writeAllTo(&writer, bytes) catch return false;
     return true;
+}
+
+const TestWriter = struct {
+    storage: [64]u8 = undefined,
+    len: usize = 0,
+    max_chunk: usize = 64,
+    fail_after: ?usize = null,
+
+    fn write(self: *TestWriter, bytes: []const u8) anyerror!usize {
+        if (self.fail_after) |limit| {
+            if (self.len >= limit) return error.InjectedWriteFailure;
+        }
+        const count = @min(bytes.len, self.max_chunk);
+        if (count == 0) return 0;
+        if (count > self.storage.len - self.len) return error.TestBufferFull;
+        @memcpy(self.storage[self.len .. self.len + count], bytes[0..count]);
+        self.len += count;
+        return count;
+    }
+};
+
+test "LSP transport write-all retries short writes until complete" {
+    var writer = TestWriter{ .max_chunk = 2 };
+    try writeAllTo(&writer, "Content-Length: 4\\r\\n\\r\\nbody");
+    try std.testing.expectEqualStrings("Content-Length: 4\\r\\n\\r\\nbody", writer.storage[0..writer.len]);
+}
+
+test "LSP transport write-all rejects zero-progress writers" {
+    var writer = TestWriter{ .max_chunk = 0 };
+    try std.testing.expectError(error.WriteZero, writeAllTo(&writer, "x"));
+}
+
+test "LSP transport write-all propagates writer failures after partial output" {
+    var writer = TestWriter{ .max_chunk = 2, .fail_after = 3 };
+    try std.testing.expectError(error.InjectedWriteFailure, writeAllTo(&writer, "abcdef"));
+    try std.testing.expectEqualStrings("abcd"[0..3], writer.storage[0..writer.len]);
 }
 
 fn writeMessage(content: []const u8) bool {
