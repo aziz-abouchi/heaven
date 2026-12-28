@@ -97,6 +97,34 @@ pub const DevelopmentContext = struct {
     obligations: []const expr.Id = &.{},
 };
 
+/// Derive the hole identity from the actual Core node instead of accepting
+/// a caller-supplied numeric ID that could refer to a different metavariable.
+pub fn contextForHole(
+    source_snapshot_id: []const u8,
+    store: *const expr.Store,
+    hole_expr: expr.Id,
+    expected_type: expr.Id,
+    locals: []const LocalBinding,
+    allowed_effects: []const []const u8,
+    capabilities: []const []const u8,
+    obligations: []const expr.Id,
+) ContextError!DevelopmentContext {
+    if (hole_expr >= store.len()) return error.InvalidHoleReference;
+    const node = store.get(hole_expr);
+    if (node.tag != .hole) return error.InvalidHoleReference;
+    return .{
+        .source_snapshot_id = source_snapshot_id,
+        .store = store,
+        .hole_id = node.payload,
+        .hole_expr = hole_expr,
+        .expected_type = expected_type,
+        .locals = locals,
+        .allowed_effects = allowed_effects,
+        .capabilities = capabilities,
+        .obligations = obligations,
+    };
+}
+
 pub const ContextLimits = struct {
     max_snapshot_id_bytes: usize = 128,
     max_store_nodes: usize = 1_000_000,
@@ -205,6 +233,44 @@ test "prepared development plan validates its source-bound Core context" {
     try std.testing.expectEqual(Acceptance.require_typecheck, prepared.plan.acceptance);
 }
 
+test "prepareHole derives the hole identity from Core" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+    const hole = try store.hole(19);
+    const nat = try store.sym("Nat");
+    const prepared = try prepareHole(
+        .complete_hole,
+        "fill the hole",
+        "workspace:revision-19",
+        &store,
+        hole,
+        nat,
+        &.{},
+        &.{},
+        &.{},
+        &.{},
+        .{},
+    );
+    try std.testing.expectEqual(@as(u32, 19), prepared.context.hole_id);
+    try std.testing.expectEqual(hole, prepared.context.hole_expr);
+}
+
+test "contextForHole rejects non-hole Core expressions" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+    const nat = try store.sym("Nat");
+    try std.testing.expectError(error.InvalidHoleReference, contextForHole(
+        "workspace:revision-1",
+        &store,
+        nat,
+        nat,
+        &.{},
+        &.{},
+        &.{},
+        &.{},
+    ));
+}
+
 test "development context rejects a hole from another Core identity" {
     var store = expr.Store.init(std.testing.allocator);
     defer store.deinit();
@@ -244,6 +310,33 @@ pub const PreparedPlan = struct {
     plan: Plan,
     context: DevelopmentContext,
 };
+
+pub fn prepareHole(
+    task: Task,
+    query: []const u8,
+    source_snapshot_id: []const u8,
+    store: *const expr.Store,
+    hole_expr: expr.Id,
+    expected_type: expr.Id,
+    locals: []const LocalBinding,
+    allowed_effects: []const []const u8,
+    capabilities: []const []const u8,
+    obligations: []const expr.Id,
+    limits: ContextLimits,
+) ContextError!PreparedPlan {
+    const context = try contextForHole(
+        source_snapshot_id,
+        store,
+        hole_expr,
+        expected_type,
+        locals,
+        allowed_effects,
+        capabilities,
+        obligations,
+    );
+    try validateContext(context, limits);
+    return .{ .plan = plan(task, query), .context = context };
+}
 
 /// Validate a real Core context before creating a solver request. The context
 /// remains borrowed and must not be mutated while the plan is executing.
