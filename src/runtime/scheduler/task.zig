@@ -1,4 +1,5 @@
 pub const TaskId = u64;
+pub const ContinuationId = u64;
 pub const ActorId = u64;
 pub const Time = u64;
 
@@ -64,4 +65,9 @@ pub const Task = struct {
     current_state: ?u64 = null,
     /// Etat capture par `yield` (consomme par le scheduler).
     pending_state: ?u64 = null,
+    /// Opaque handle of a continuation captured by the execution runtime.
+    /// The scheduler stores identity only; it does not own or serialize it.
+    continuation_id: ?ContinuationId = null,
+    /// Monotone per-task generation, preventing replay of stale continuation tokens.
+    continuation_generation: u64 = 0,
 };

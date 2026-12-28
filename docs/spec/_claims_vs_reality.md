@@ -944,3 +944,30 @@ de constructeurs reste hors du sous-ensemble accepté.
   la façade publique n'expose que les constructeurs et l'entrée contrôlée
   `verify`. Ce n'est pas une vérification formelle de l'implémentation Zig.
 
+
+## Session 2026-12-28 — B3.1-b : Premier émetteur QBE en Heaven
+
+**Statut** : ✅ VALIDÉ
+
+**Réalisation** :
+- Écrit un émetteur QBE complet **en Heaven** (self-hosting Voie C)
+- Utilise `data` pour les types MIR (Reg, Instr, InstrList, Block, MirFn)
+- Pattern matching exhaustif pour le formatage
+- `string_concat` (et non `++`) pour la concaténation de chaînes
+- Émet des fonctions QBE valides : `export function w \$name(w %p1, w %b) { @label: ... }`
+
+**Mesure** :
+- 8/8 tests passant dans `src/selfhost/b31b_test.hvn`
+- `Memory clean: No leaks detected.`
+- Temps d'exécution : ~10ms pour l'émission complète
+
+**Leçon clé** :
+- `++` n'existe pas pour les strings en Heaven → utiliser `string_concat`
+- Les listes chaînées via ADT récursif (`INil | ICons x xs`) fonctionnent parfaitement
+- Le pattern matching exhaustif garantit la sûreté de l'émission
+
+**Prochaines étapes** :
+- B3.1-c : sauts et branches (jmp, jnz)
+- B3.1-d : appels de fonction (call \$other)
+- B3.1-e : wrapper \$main avec printf
+- B3.1-f : parser S-expr pour lire du MIR

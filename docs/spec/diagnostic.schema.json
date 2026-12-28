@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aziz-abouchi.github.io/heaven/spec/diagnostic.schema.json",
+  "title": "Heaven diagnostic",
+  "description": "Stable machine-readable diagnostic shared by CLI, LSP, tests and tooling.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "severity", "message", "source"],
+  "properties": {
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{1,7}[0-9]{3,5}$" },
+    "severity": { "enum": ["error", "warning", "info", "hint"] },
+    "message": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "uri": { "type": "string", "format": "uri-reference" },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/position" },
+        "end": { "$ref": "#/$defs/position" }
+      }
+    },
+    "related": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message"],
+        "properties": {
+          "message": { "type": "string" },
+          "uri": { "type": "string", "format": "uri-reference" },
+          "range": { "$ref": "#/$defs/range" }
+        }
+      }
+    },
+    "proof_status": { "enum": ["not_applicable", "tested", "differentially_validated", "trusted", "proved"] },
+    "help": { "type": "string" },
+    "data": { "type": "object" }
+  },
+  "$defs": {
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "character"],
+      "properties": {
+        "line": { "type": "integer", "minimum": 0 },
+        "character": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/position" },
+        "end": { "$ref": "#/$defs/position" }
+      }
+    }
+  }
+}

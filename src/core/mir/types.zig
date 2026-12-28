@@ -25,6 +25,9 @@ pub const MirError = error{
     TerminatorInInstrs,
     StoreCapacityExceeded,
     UnresolvedFallthrough,
+    RegisterNotAllocated,
+    RegisterIndexOverflow,
+    OverlappingRegisterRange,
 };
 
 pub const PhiEntry = struct { value: Reg, block: BlockId };
@@ -129,6 +132,25 @@ pub fn FnDef(comptime MirFnType: type) type {
                 .quantity = parameter.quantity,
                 .type_expr = parameter.ty,
             };
+        }
+
+        /// Attach only complete declared parameter contracts to the canonical
+        /// parameter registers. Missing type or QTT information remains absent;
+        /// this routine never invents an unrestricted quantity or a type.
+        pub fn attachTypedSignatureParameters(
+            self: *@This(),
+            store: *const expr_mod.Store,
+        ) !void {
+            if (self.signature.status != .attached) return;
+            for (self.param_regs, 0..) |reg, index| {
+                const binding = self.signatureParameter(store, index) orelse continue;
+                const quantity = binding.quantity orelse continue;
+                const type_expr = binding.type_expr orelse continue;
+                try self.fn_mir.setValueMetadata(reg, .{
+                    .logical_type = .{ .dependent_expr = type_expr },
+                    .quantity = quantity,
+                });
+            }
         }
     };
 }

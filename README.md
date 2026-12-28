@@ -70,6 +70,10 @@ Résultat attendu : `75025`.
 > paramétrées. Dans le langage et les exemples interprétés, préférer les
 > équations multi-clauses et les gardes lorsque les cas s'y prêtent.
 
+L'outillage développeur et ses contrats sont décrits dans
+[`docs/TOOLING.md`](docs/TOOLING.md). Le diagnostic initial s'exécute avec
+`python3 tools/heaven-doctor.py`.
+
 Le parcours complet, les prérequis, les commandes de mesure et les limites
 du backend sont décrits dans le [guide de démarrage](docs/GETTING_STARTED.md).
 **Le backend MIR/QBE ne prend pas encore en charge tout le langage Heaven** :
@@ -162,6 +166,7 @@ les fixtures et le script `tests/diff/run.sh`.
   [Sommaire source](docs/book/src-v2/SUMMARY.md).
 - [Guide de démarrage](docs/GETTING_STARTED.md) : installation, premier
   programme, exécution, compilation et limites.
+- [Guide pédagogique et lignées](https://aziz-abouchi.github.io/heaven/LEARNING_GUIDE.html) : parcours Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda.
 
 ### Documents de référence
 

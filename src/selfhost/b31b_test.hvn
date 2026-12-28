@@ -1,0 +1,34 @@
+-- B3.1-b : Émission d'une fonction QBE complète
+
+data Reg = Reg String
+data Instr = Add Reg Reg | Ret Reg
+data InstrList = INil | ICons Instr InstrList
+data Block = Block String InstrList
+data MirFn = MirFn String String String Block
+
+fmt_reg (Reg name) = string_concat "%" name
+fmt_instr (Add r1 r2) = string_concat (string_concat "  %res = add w " (fmt_reg r1)) (string_concat ", " (fmt_reg r2))
+fmt_instr (Ret r) = string_concat "  ret w " (fmt_reg r)
+
+fmt_instrs INil = ""
+fmt_instrs (ICons i INil) = fmt_instr i
+fmt_instrs (ICons i rest) = string_concat (string_concat (fmt_instr i) "\n") (fmt_instrs rest)
+
+fmt_block (Block label instrs) = string_concat (string_concat (string_concat "@" label) ":\n") (fmt_instrs instrs)
+
+fmt_fn (MirFn name p1 p2 blk) = 
+  string_concat 
+    (string_concat 
+      (string_concat 
+        (string_concat "export function w $" (string_concat name "(w ")) 
+        (string_concat (string_concat p1 ", w ") (string_concat p2 ") {\n"))) 
+      (fmt_block blk)) 
+    "\n}\n"
+
+test "emit_fn add":
+  let body = Block "start" (ICons (Add (Reg "a") (Reg "b")) (ICons (Ret (Reg "res")) INil)) in
+  let fn = MirFn "add" "%a" "%b" body in
+  (fmt_fn fn) == "export function w $add(w %a, w %b) {\n@start:\n  %res = add w %a, %b\n  ret w %res\n}\n"
+
+test "fmt_instrs vide": (fmt_instrs INil) == ""
+test "fmt_instrs single": (fmt_instrs (ICons (Ret (Reg "x")) INil)) == "  ret w %x"

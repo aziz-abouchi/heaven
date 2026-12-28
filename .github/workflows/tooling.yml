@@ -1,0 +1,40 @@
+name: Developer tooling
+
+on:
+  pull_request:
+    paths:
+      - 'tools/**'
+      - 'tests/tooling/**'
+      - 'docs/TOOLING.md'
+      - 'docs/spec/diagnostic.schema.json'
+      - 'docs/spec/_diagnostic_contract.md'
+      - 'docs/spec/_self_hosted_toolchain.md'
+      - '.github/workflows/tooling.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/**'
+      - 'tests/tooling/**'
+      - 'docs/TOOLING.md'
+      - 'docs/spec/diagnostic.schema.json'
+      - 'docs/spec/_diagnostic_contract.md'
+      - 'docs/spec/_self_hosted_toolchain.md'
+      - '.github/workflows/tooling.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: developer-tooling-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tooling-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test developer tooling
+        run: python3 -m unittest discover -s tests/tooling -v
+      - name: Validate doctor JSON output
+        run: python3 -c "import json, subprocess; p = subprocess.run(['python3', 'tools/heaven-doctor.py', '--json'], capture_output=True, text=True); json.loads(p.stdout)"

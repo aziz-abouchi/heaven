@@ -37,3 +37,111 @@ test "project_side_select_send":
   length (M.project_side "send" (select_proto 0)) == 2
 test "project_side_offer_recv":
   length (M.project_side "recv" (offer_proto 0)) == 2
+
+
+-- ─── Projection globale multipartite avec choix polarise ───
+global_choice _ = M.MTSelect "A"
+  (M.MTStep "A" "B" "Accept" M.MTEnd)
+  (M.MTStep "A" "B" "Reject" M.MTEnd)
+
+test "global_select_projects_to_selector" :
+  M.project_mult "A" (global_choice 0) ==
+    M.STSelect
+      (M.STSendTo "A" "B" "Accept" M.STEnd)
+      (M.STSendTo "A" "B" "Reject" M.STEnd)
+
+test "global_select_projects_to_receiver_offer" :
+  M.project_mult "B" (global_choice 0) ==
+    M.STOffer
+      (M.STRecvFrom "A" "B" "Accept" M.STEnd)
+      (M.STRecvFrom "A" "B" "Reject" M.STEnd)
+
+test "global_projection_rejects_unknown_role" :
+  M.project_mult "C" (global_choice 0) == M.STInvalid
+
+test "global_projection_rejects_unpolarized_choice" :
+  M.project_mult "A"
+    (M.MTChoice
+      (M.MTStep "A" "B" "Left" M.MTEnd)
+      (M.MTStep "A" "B" "Right" M.MTEnd)) == M.STInvalid
+
+test "global_select_duality_of_local_endpoints" :
+  M.dual (M.project_mult "A" (global_choice 0)) ==
+    M.project_mult "B" (global_choice 0)
+
+
+test "global_projection_preserves_peer_order_for_middle_role" :
+  M.project_mult "B" (M.proto_3 0) ==
+    M.STRecvFrom "A" "B" "Hello"
+      (M.STSendTo "B" "C" "World" M.STEnd)
+
+test "global_projection_rejects_ambiguous_external_label" :
+  M.project_mult "B"
+    (M.MTSelect "A"
+      (M.MTStep "A" "B" "Choice" (M.MTStep "B" "A" "Left" M.MTEnd))
+      (M.MTStep "A" "B" "Choice" (M.MTStep "B" "A" "Right" M.MTEnd)))
+    == M.STInvalid
+
+
+-- External choices may share a common receive prefix. The projection
+-- keeps that prefix and merges the continuations rather than rejecting them.
+global_nested_external_choice _ = M.MTSelect "A"
+  (M.MTStep "A" "B" "Begin" (M.MTStep "A" "B" "Left" M.MTEnd))
+  (M.MTStep "A" "B" "Begin" (M.MTStep "A" "B" "Right" M.MTEnd))
+
+global_nested_external_choice_incompatible _ = M.MTSelect "A"
+  (M.MTStep "A" "B" "Begin" (M.MTStep "A" "B" "Left" M.MTEnd))
+  (M.MTStep "A" "B" "Begin" (M.MTStep "B" "C" "Right" M.MTEnd))
+
+test "global_projection_rejects_common_prefix_with_incompatible_continuations":
+  M.project_mult "B" (global_nested_external_choice_incompatible 0) == M.STInvalid
+
+test "global_projection_merges_common_receive_prefix":
+  M.project_mult "B" (global_nested_external_choice 0) ==
+    M.STRecvFrom "A" "B" "Begin"
+      (M.STOffer
+        (M.STRecvFrom "A" "B" "Left" M.STEnd)
+        (M.STRecvFrom "A" "B" "Right" M.STEnd))
+
+-- ─── Traces multipartites role-aware ───
+test "global_trace_accepts_exact_sender_receiver_label":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "B" "Accept" M.TNil) == true
+
+test "global_trace_rejects_wrong_sender":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "C" "B" "Accept" M.TNil) == false
+
+test "global_trace_rejects_wrong_receiver":
+  M.check
+    (M.STRecvFrom "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "C" "Accept" M.TNil) == false
+
+test "global_trace_rejects_wrong_label":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "B" "Reject" M.TNil) == false
+
+test "global_trace_rejects_legacy_label_only_event":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TCons "Accept" M.TNil) == false
+
+test "global_trace_rejects_unexpected_extra_event":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "B" "Accept" (M.TComm "B" "A" "Ack" M.TNil)) == false
+
+
+-- MTStep is a continuation chain; MTSeq preserves an explicit sequence node.
+global_explicit_sequence _ = M.MTSeq
+  (M.MTStep "A" "B" "First" M.MTEnd)
+  (M.MTStep "A" "B" "Second" M.MTEnd)
+
+test "explicit_global_sequence_projects_to_STSeq":
+  M.project_mult "A" (global_explicit_sequence 0) ==
+    M.STSeq
+      (M.STSendTo "A" "B" "First" M.STEnd)
+      (M.STSendTo "A" "B" "Second" M.STEnd)
