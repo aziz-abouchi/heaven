@@ -215,3 +215,49 @@ Utiliser des statuts séparés et attachés à un périmètre exact :
 - **EXPERIMENTAL** : prototype dont les garanties sont limitées.
 
 Un statut s'applique à une propriété, un commit et un périmètre, pas à un nom de composant entier.
+
+
+## 13. Heaven Host et compilateur WASI auto-hébergé
+
+### Objectif
+
+Distribuer le compilateur Heaven sous forme d'un artefact WebAssembly/WASI portable, puis permettre à cet artefact de produire des programmes et compilateurs natifs pour des cibles explicitement supportées. Le format WASI est celui du compilateur distribué, pas une contrainte imposée aux artefacts produits.
+
+### Séparation des responsabilités
+
+- **Heaven WASI Compiler** : compilateur Heaven auto-hébergé, compilé pour une cible WASI.
+- **Heaven Host** : hôte de capacités qui exécute les modules WASI, contrôle les accès fichiers, les ressources et les services de compilation. Wasmtime constitue un premier hôte de référence possible ; il n'est pas une dépendance architecturale obligatoire.
+- **Backends natifs** : génération d'objets, assemblage et édition de liens selon les capacités disponibles. Le backend peut intégrer un linker, utiliser un service explicitement fourni par l'hôte ou produire un format intermédiaire confié à une toolchain déclarée.
+- **River** : runtime applicatif pour processus, continuations, supervision et distribution. Heaven Host ne crée pas un second runtime d'acteurs.
+- **HVM/HBC** : machine virtuelle et format bytecode distincts du MIR interpréteur ; leur éventuelle intégration à l'hôte ne fusionne pas leurs contrats.
+
+### Compilation croisée
+
+L'exécution du compilateur en WASI ne confère pas automatiquement les moyens de produire un exécutable natif. Chaque cible doit déclarer et vérifier : architecture, système, ABI, sysroot, runtime, bibliothèques, format objet, linker, options et capacités hôte requises.
+
+Les sorties initiales visées sont :
+- WASI/WebAssembly ;
+- Linux ELF pour les architectures et ABI effectivement disponibles ;
+- Windows PE et macOS Mach-O lorsque les toolchains, sysroots et linkers correspondants sont présents ou embarqués.
+
+Un backend ne déclare une cible supportée qu'après validation de la chaîne complète et exécution de tests sur la cible ou dans un environnement d'émulation approprié. Une simple génération d'objet n'est pas une compilation native complète.
+
+### Bootstrap et confiance
+
+1. Le bootstrap Zig existant produit un premier compilateur Heaven WASI.
+2. Le compilateur WASI compile les sources Heaven du compilateur pour produire un nouveau compilateur WASI.
+3. Le compilateur WASI produit ensuite des compilateurs natifs pour les cibles dont la toolchain est disponible.
+4. Les sorties sont comparées par tests différentiels, tests sémantiques et, lorsque pertinent, comparaison des MIR canoniques.
+5. Les builds reproductibles sont évalués séparément de l'équivalence sémantique : les métadonnées variables et l'environnement de linkage peuvent empêcher une égalité binaire sans impliquer une divergence de comportement.
+
+La chaîne de confiance publie les sources, révisions, options, dépendances, sysroots, toolchains, digests et signatures. Les certificats de compilation sont vérifiés par un vérificateur indépendant ; le compilateur ne peut pas s'auto-attribuer une preuve de correction.
+
+### Distribution et compilation distante
+
+Un artefact de compilateur distribué contient un manifeste de capacités et de compatibilité : version du compilateur, ABI WASI, cibles disponibles, versions des backends, dépendances, droits requis et digests. Un service de compilation distante doit authentifier le demandeur, autoriser chaque capacité, borner CPU/mémoire/temps/espace disque, isoler les entrées et sorties, et retourner provenance et logs structurés.
+
+Le résultat distant est un artefact non fiable jusqu'à vérification de son digest, de sa signature, de sa provenance et des certificats annoncés. Les caches sont adressés par contenu et leur clé inclut tous les paramètres sémantiquement pertinents, y compris cible, ABI, options, versions d'outils et dépendances.
+
+### Statut et critères de sortie
+
+Cette section est une décision d'architecture et une trajectoire, pas une déclaration d'implémentation. La première tranche publique doit fournir un compilateur WASI exécutable, un hôte documenté, au moins une cible de sortie réellement validée, des tests de bootstrap et un manifeste de distribution. La compilation native multi-plateforme, le linker embarqué et la compilation distante restent des capacités distinctes jusqu'à validation de leurs chaînes complètes.
