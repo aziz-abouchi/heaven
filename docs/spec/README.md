@@ -60,8 +60,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Outils de validation
 
-- [`_doctor_json.md`](./_doctor_json.md) — contrat du rapport JSON du doctor natif, limites explicites et inventaire de 12 entrées.
-
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
 ## Bugs actifs (documentés, non corrigés)
@@ -141,6 +139,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_packages_deployment_node_lifecycle.md`](./_packages_deployment_node_lifecycle.md) — contrat cible pour packages, registre, lockfile, supply chain, déploiements versionnés, hot reload, rollback et cycle de vie/drainage des nœuds ; architecture proposée, non implémentée.
 
 ## Runtime, continuations et mémoire
+
+- [`_runtime_telemetry.md`](./_runtime_telemetry.md) — métriques bornées Engine/Store, buffer WASM sans allocation et contrat de publication HDE ; les valeurs de mémoire processus restent des estimations, pas du RSS.
 
 - [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.

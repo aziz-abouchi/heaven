@@ -155,6 +155,47 @@
     }
 
     const swarmChannel = new BroadcastChannel('heaven-swarm');
+    const metricsChannel = typeof BroadcastChannel === 'function'
+      ? new BroadcastChannel('heaven-metrics') : null;
+
+    if (metricsChannel) {
+      metricsChannel.onmessage = (event) => {
+        const request = event.data;
+        if (request && typeof request === 'object' &&
+            request.type === 'request-runtime-stats') publishRuntimeStats();
+      };
+    }
+
+    function publishRuntimeStats() {
+      if (!wasm || !memory || !metricsChannel || !wasm.refreshRuntimeStats ||
+          !wasm.getRuntimeStatsPtr || !wasm.getRuntimeStatsLen) return;
+      try {
+        const len = wasm.refreshRuntimeStats();
+        const ptr = wasm.getRuntimeStatsPtr();
+        if (!len || len > 1024 || len !== wasm.getRuntimeStatsLen() ||
+            ptr + len > memory.buffer.byteLength) return;
+        const stats = JSON.parse(new TextDecoder().decode(
+          new Uint8Array(memory.buffer, ptr, len)
+        ));
+        const fields = [
+          'processes', 'process_mem', 'store_nodes', 'store_nodes_capacity',
+          'store_literals', 'store_literals_capacity', 'store_pool',
+          'store_pool_capacity', 'store_symbols', 'store_symbols_capacity',
+          'store_interner_map', 'store_interner_map_capacity',
+          'store_used_buffer_bytes', 'store_reserved_buffer_bytes',
+          'store_interned_string_bytes'
+        ];
+        if (!stats || typeof stats !== 'object' ||
+            !fields.every(key => Number.isSafeInteger(stats[key]) && stats[key] >= 0)) return;
+        metricsChannel.postMessage({
+          ...stats,
+          source: 'browser-wasm',
+          timestamp_ms: Date.now()
+        });
+      } catch (_) {
+        // Observability must never interrupt user evaluation.
+      }
+    }
     swarmChannel.onmessage = (event) => {
       const data = event.data;
       if (!data || !data.type) return;
@@ -378,6 +419,7 @@
         window._heavenVfsImports = window.HeavenVFS.makeVfsImports(() => memory);
         await window.HeavenVFS.vfsInit('.');
         wasm.init();
+        publishRuntimeStats();
         if (wasm.set_debug_logging) {
     wasm.set_debug_logging(false);
 }
@@ -466,6 +508,7 @@
         const ptr = wasm.getInputPtr();
         new Uint8Array(memory.buffer).set(bytes, ptr);
         const outLen = wasm.dispatch(bytes.length, 0);
+        publishRuntimeStats();
         if (outLen > 0) {
           const outPtr = wasm.getOutputPtr();
           const raw = new TextDecoder().decode(new Uint8Array(memory.buffer, outPtr, outLen));
