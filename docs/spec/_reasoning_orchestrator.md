@@ -74,7 +74,7 @@ Un résultat de moteur logique est un candidat, jamais une modification autoris�
 
 ### Contexte Core structuré : premier contrat exécutable
 
-`src/knowledge/dev_assistant.zig` expose désormais `DevelopmentContext` et `prepare()`. Le contexte emprunte un unique `expr.Store` immuable et transporte :
+`src/knowledge/dev_assistant.zig` expose désormais `DevelopmentContext`, `contextForHole()`, `prepare()` et `prepareHole()`. `contextForHole()` dérive l'identifiant du hole depuis le nœud Core lui-même, au lieu de faire confiance à un ID fourni séparément. Le contexte emprunte un unique `expr.Store` immuable et transporte :
 - l'identifiant du snapshot source ;
 - l'identifiant et le nœud Core du hole ;
 - le type attendu (référence dans le même Store) ;
