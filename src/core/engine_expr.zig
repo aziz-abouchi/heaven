@@ -891,7 +891,7 @@ pub const Engine = struct {
     /// Formate une vue bornée des conteneurs Engine.Process et du Store.
     /// process_mem est une estimation de capacité, pas un RSS de l'hôte.
     /// Le helper n'alloue pas et ne modifie pas le Store.
-    pub fn formatRuntimeStats(self: *Engine, out: []u8) ![]const u8 {
+    pub fn formatRuntimeStats(self: *Engine, out: []u8) EvalError![]const u8 {
         const process_count = self.processes.count();
         var total_bytes: usize = 0;
         var it = self.processes.valueIterator();
