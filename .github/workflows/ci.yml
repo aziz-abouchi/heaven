@@ -113,6 +113,9 @@ jobs:
           grep -F "$WIT_BINDGEN_VERSION" "$RUNNER_TEMP/wit-bindgen-version.txt"
 
       - name: Prepare vendor + build (native + wasm)
+        env:
+          HEAVEN_SKIP_DOCGEN: "1"
+          DOCGEN_ZIG_TEST_LOG: ${{ runner.temp }}/docgen-zig-tests.log
         run: bash build.sh
       - name: Run first Heaven-native doctor
         run: |
@@ -224,13 +227,19 @@ jobs:
         run: ./zig-out/bin/heaven test tests/test_knowledge_propagator.hvn
 
       - name: Run Heaven regression suite (core/test_suite.hvn)
-        run: zig build -Dnetwork=false test-regression
+        run: |
+          zig build -Dnetwork=false test-regression 2>&1 | tee "$RUNNER_TEMP/docgen-regression.log"
 
       - name: Run multi-file test suites (tests/*.hvn, incl. verify_book.hvn)
-        run: zig build -Doptimize=ReleaseFast -Dnetwork=false test-files
+        run: |
+          zig build -Doptimize=ReleaseFast -Dnetwork=false test-files 2>&1 | tee "$RUNNER_TEMP/docgen-test-files.log"
 
       - name: Check doc freshness (docgen --check)
-        run: python3 scripts/docgen.py --check  # equivalent: zig build docgen-check
+        env:
+          DOCGEN_ZIG_TEST_LOG: ${{ runner.temp }}/docgen-zig-tests.log
+          DOCGEN_REGRESSION_LOG: ${{ runner.temp }}/docgen-regression.log
+          DOCGEN_TEST_FILES_LOG: ${{ runner.temp }}/docgen-test-files.log
+        run: python3 scripts/docgen.py --check  # Consomme les résultats CI sans relancer les suites.
 
       - name: Doctest book (0 known failures, see docs/spec/_doctest_known_failures.md)
         run: python3 scripts/doctest.py --check
