@@ -1,3 +1,11 @@
+## 2026-12-28 — Sémantique des notifications JSON-RPC et tests LSP enregistrés
+
+- Traite toute enveloppe sans champ `id` comme une notification JSON-RPC, y compris pour une méthode inconnue ; rejette séparément les identifiants explicitement présents mais non pris en charge.
+- Supprime les réponses JSON-RPC aux appels sans identifiant tout en conservant les notifications serveur émises par les événements documentaires, notamment les diagnostics.
+- Ne valide l'état `shutdown` qu'après émission complète de la réponse correspondante.
+- Enregistre les suites de tests du DocumentStore et du serveur LSP dans `zig build test`, avec des étapes ciblées `test-lsp-document-store` et `test-lsp-server`.
+- Les tests CI sont déclenchés sur le commit du PR ; aucun résultat n'est présumé avant leur achèvement.
+
 ## 2026-12-28 — Rejet des ouvertures LSP dupliquées
 
 - Refuse `didOpen` pour un URI déjà présent au lieu de remplacer silencieusement le document et sa version.
