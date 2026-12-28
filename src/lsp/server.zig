@@ -338,10 +338,14 @@ const TextDocumentPositionParams = struct {
 
 /// Shared structural validation for LSP requests that address a document
 /// position. Reject empty/oversized URIs and non-unsigned UTF-16 coordinates.
+fn validDocumentUri(uri: []const u8) bool {
+    return uri.len > 0 and uri.len <= document_store.MAX_DOCUMENT_URI_BYTES;
+}
+
 fn parseTextDocumentPositionParams(params: std.json.Value) ?TextDocumentPositionParams {
     const document = jsonObjectField(params, "textDocument") orelse return null;
     const uri = jsonStringField(document, "uri") orelse return null;
-    if (uri.len == 0 or uri.len > document_store.MAX_DOCUMENT_URI_BYTES) return null;
+    if (!validDocumentUri(uri)) return null;
     const position_value = jsonObjectField(params, "position") orelse return null;
     const position = jsonPosition(position_value) orelse return null;
     return .{ .uri = uri, .position = position };
@@ -380,11 +384,9 @@ test "LSP text document position params enforce URI byte limit" {
     const uri = try allocator.alloc(u8, document_store.MAX_DOCUMENT_URI_BYTES + 1);
     defer allocator.free(uri);
     @memset(uri, 'a');
-    const params = TextDocumentPositionParams{
-        .uri = uri,
-        .position = .{ .line = 0, .character = 0 },
-    };
-    try std.testing.expect(params.uri.len > document_store.MAX_DOCUMENT_URI_BYTES);
+    try std.testing.expect(!validDocumentUri(uri));
+    try std.testing.expect(validDocumentUri("file:///a.hvn"));
+    try std.testing.expect(!validDocumentUri(""));
 }
 
 pub const MAX_CONTENT_CHANGES: usize = 4096;
