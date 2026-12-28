@@ -99,6 +99,12 @@ jobs:
           grep -F "Core test suite : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Kernel source : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Diagnostic schema : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Diagnostic contract : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Self-hosting contract : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Trust base : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Trust consistency check : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Proof status implementation : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Security methodology : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           if grep -F " : absent" "$RUNNER_TEMP/heaven-doctor-native.txt"; then
             echo "Heaven-native doctor reported a missing required input" >&2
             exit 1
