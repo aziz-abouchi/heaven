@@ -242,11 +242,14 @@ pub const McpServer = struct {
             return try self.allocator.dupe(u8, "error: heaven tool call failed");
         defer self.allocator.free(res);
 
-        var body = res;
-        if (body.len >= 2 and body[0] == '"' and body[body.len - 1] == '"') {
-            body = body[1 .. body.len - 1];
+        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, res, .{}) catch {
+            return try self.allocator.dupe(u8, res);
+        };
+        defer decoded.deinit();
+        if (decoded.value == .string) {
+            return try self.allocator.dupe(u8, decoded.value.string);
         }
-        return try self.allocator.dupe(u8, body);
+        return try self.allocator.dupe(u8, res);
     }
 
     /// Charge (ou récupère du cache) le JSON du registre 16 tools.
@@ -262,10 +265,13 @@ pub const McpServer = struct {
             return empty;
         };
         defer self.allocator.free(raw);
-        var body = raw;
-        if (body.len >= 2 and body[0] == '"' and body[body.len - 1] == '"') {
-            body = body[1 .. body.len - 1];
-        }
+        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch {
+            const fallback = try self.allocator.dupe(u8, "{\"tools\":[]}");
+            self.registry_json_cache = fallback;
+            return fallback;
+        };
+        defer decoded.deinit();
+        const body = if (decoded.value == .string) decoded.value.string else raw;
         const owned = try self.allocator.dupe(u8, body);
         self.registry_json_cache = owned;
         return owned;
@@ -801,3 +807,27 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     try std.testing.expect(scalar != null);
     std.testing.allocator.free(scalar.?);
 }
+
+test "MCP formatResponse preserves string and integer request ids" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    const string_id = try server.formatResponse(.{ .string = "req-\"1" }, "null");
+    defer allocator.free(string_id);
+    const parsed_string = try std.json.parseFromSlice(std.json.Value, allocator, string_id, .{});
+    defer parsed_string.deinit();
+    try std.testing.expectEqualStrings("req-\"1", parsed_string.value.object.get("id").?.string);
+
+    const integer_id = try server.formatResponse(.{ .integer = 42 }, "[]");
+    defer allocator.free(integer_id);
+    const parsed_integer = try std.json.parseFromSlice(std.json.Value, allocator, integer_id, .{});
+    defer parsed_integer.deinit();
+    try std.testing.expectEqual(@as(i64, 42), parsed_integer.value.object.get("id").?.integer);
+}
+
+test "MCP notifications never produce a response" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    const response = try server.handleMessage("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{}}");
+    try std.testing.expectEqual(@as(usize, 0), response.len);
+}
+
