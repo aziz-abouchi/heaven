@@ -96,8 +96,8 @@ Le chemin actuel de `:type` ne constitue pas encore le checker complet visé par
 
 - `src/core/commands/meta.zig::typeOf` reconnaît certains littéraux directement, puis construit une expression et appelle `types.Infer.typeOf`.
 - `Infer.typeOf` couvre un sous-ensemble des primitives abaissées : littéraux, symboles présents dans son environnement local, lambdas, applications, bind et relations. Les extensions non abaissées sont refusées avec `ExtensionNotLowered`.
-- L'application est encore approximative : `inferApply` retourne `?` pour plusieurs formes inconnues, ne réalise pas une unification générale domaine/argument et ne doit pas être présentée comme une preuve de compatibilité de type. Les opérateurs arithmétiques sont actuellement classés `Int` sans validation complète des opérandes.
-- L'environnement de lambda est mutable et local à l'instance d'inférence ; la gestion de portée, la restauration de bindings et la généralisation HM doivent être spécifiées et testées avant de revendiquer le polymorphisme.
+- La branche de travail `feat/repl-hm-unification-2026-12-28` (PR #310, validation CI en cours) ajoute une unification récursive des symboles et applications, un occurs-check, la résolution des substitutions, l'unification du domaine avec l'argument pour les applications lambda à un argument et la validation des deux opérandes des opérateurs arithmétiques (`Int`, arité 2). Cette tranche ne couvre pas encore les fonctions inconnues, les signatures complètes des primitives ni les applications multi-arguments ; `?` reste un résultat exploratoire, jamais une preuve de compatibilité.
+- Les bindings lambda sont restaurés lexicalement, mais l'environnement reste monomorphe. La généralisation HM des `bind` et l'instanciation fraîche à chaque lecture d'un identifiant ne sont pas encore implémentées ; le polymorphisme ne doit donc pas être revendiqué.
 - L'API distincte `TypeEnv.infer` dans `src/core/types.zig` reste un stub qui retourne `Int`. Elle ne doit pas être confondue avec `Infer.typeOf`.
 - `DependentChecker` dans ce même fichier reste un stub pour les opérations Pi/Sigma/Vec. Les capacités du TypeChecker dépendant dans `elab.zig` sont un autre chemin et ne rendent pas automatiquement ce stub opérationnel.
 
@@ -108,8 +108,9 @@ Conséquence produit : l'interface doit qualifier les résultats actuels comme *
 | Sous-jalon | Travail | Tests de sortie |
 |---|---|---|
 | T0 | Inventorier et séparer les chemins `TypeEnv.infer`, `Infer.typeOf`, `TypeChecker.inferType` | tests d'API et documentation indiquant quel moteur est appelé |
-| T1 | Ajouter une unification avec occurs-check, application des substitutions et propagation des contraintes | identité polymorphe, composition, applications valides/invalides, variables fraîches indépendantes |
-| T2 | Rendre la portée lexicale transactionnelle pour lambda/bind et restaurer l'environnement après chaque branche | shadowing, variables non liées, deux lambdas successives, branches isolées |
+| T1 | Unification avec occurs-check, substitutions et contraintes locales (tranche PR #310) | identité appliquée à un argument, arithmétique incompatible, occurs-check ; CI complète requise |
+| T2 | Schémas HM : généralisation des variables libres après résolution, puis instanciation fraîche par occurrence ; paramètres lambda monomorphes | `let id = \\x.x` utilisé avec `Int` et `Bool`, composition, shadowing, capture évitée, auto-application refusée |
+| T3 | Portée lexicale transactionnelle pour lambda/bind et restauration de l'environnement après chaque branche | shadowing, variables non liées, deux lambdas successives, branches isolées |
 | T3 | Valider les opérandes et résultats des primitives selon leurs signatures | opérateurs numériques, booléens, chaînes, arité et erreurs négatives |
 | T4 | Connecter l'élaboration dépendante sans contourner ses obligations | Pi/Sigma, application dépendante multi-argument, substitution et contre-exemples |
 | T5 | Exposer les diagnostics structurés au REPL/IDE | type attendu/reçu, emplacement, cause, correction, statut exact |
