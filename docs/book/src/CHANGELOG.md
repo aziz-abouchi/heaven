@@ -1,3 +1,10 @@
+## 2026-12-28 — Télémétrie bornée du Runtime et du Store
+
+- Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
+- Exposition WASM via un buffer fixe de 1024 octets, sans mutation du Store à chaque rafraîchissement.
+- Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
+- Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
+
 ## 2026-12-28 — Contrat du Hab Web Target
 
 - Ajout du manifeste versionné Hab Web Target, de son schéma JSON Schema et d'un exemple.
