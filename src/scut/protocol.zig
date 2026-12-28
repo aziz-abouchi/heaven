@@ -62,10 +62,65 @@ pub const Range = struct {
     end: Position = .{},
 };
 
-pub fn formatDiagnostics(allocator: std.mem.Allocator, uri: []const u8, diag_items: []const u8) anyerror![]u8 {
-    return std.fmt.allocPrint(allocator, "{s}\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{s}\"uri\":\"{s}\",\"diagnostics\":{s}{s}{s}", .{ "{", "{", uri, diag_items, "}", "}" });
+/// Format a JSON-RPC response. id_json must already be a validated JSON
+/// scalar (integer or encoded string), never untrusted raw input.
+pub fn formatResponseWithIdJson(allocator: std.mem.Allocator, id_json: []const u8, result: []const u8) ![]u8 {
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{s}}}", .{ id_json, result });
 }
 
-pub fn formatResponse(allocator: std.mem.Allocator, id: i64, result: []const u8) anyerror![]u8 {
-    return std.fmt.allocPrint(allocator, "{s}\"jsonrpc\":\"2.0\",\"id\":{d},\"result\":{s}{s}", .{ "{", id, result, "}" });
+pub fn formatErrorWithIdJson(allocator: std.mem.Allocator, id_json: []const u8, code: i32, message: []const u8) ![]u8 {
+    const encoded = try std.json.Stringify.valueAlloc(allocator, message, .{});
+    defer allocator.free(encoded);
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"error\":{{\"code\":{d},\"message\":{s}}}}}", .{ id_json, code, encoded });
+}
+
+pub fn formatDiagnosticsWithVersion(allocator: std.mem.Allocator, uri: []const u8, diag_items: []const u8, version: ?i32) ![]u8 {
+    const encoded_uri = try std.json.Stringify.valueAlloc(allocator, uri, .{});
+    defer allocator.free(encoded_uri);
+    if (version) |v| {
+        return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{s},\"version\":{d},\"diagnostics\":{s}}}}}", .{ encoded_uri, v, diag_items });
+    }
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{s},\"diagnostics\":{s}}}}}", .{ encoded_uri, diag_items });
+}
+
+pub fn formatDiagnostics(allocator: std.mem.Allocator, uri: []const u8, diag_items: []const u8) ![]u8 {
+    return formatDiagnosticsWithVersion(allocator, uri, diag_items, null);
+}
+
+/// Compatibility wrapper for older integer-id call sites.
+pub fn formatResponse(allocator: std.mem.Allocator, id: i64, result: []const u8) ![]u8 {
+    const id_json = try std.fmt.allocPrint(allocator, "{d}", .{id});
+    defer allocator.free(id_json);
+    return formatResponseWithIdJson(allocator, id_json, result);
+}
+
+test "JSON-RPC response preserves validated string and integer ids" {
+    const allocator = std.testing.allocator;
+    const integer = try formatResponseWithIdJson(allocator, "42", "null");
+    defer allocator.free(integer);
+    try std.testing.expectEqualStrings("{\"jsonrpc\":\"2.0\",\"id\":42,\"result\":null}", integer);
+    const string_id = try formatResponseWithIdJson(allocator, "\"req-1\"", "[]");
+    defer allocator.free(string_id);
+    try std.testing.expectEqualStrings("{\"jsonrpc\":\"2.0\",\"id\":\"req-1\",\"result\":[]}", string_id);
+}
+
+test "JSON-RPC errors escape messages and preserve ids" {
+    const allocator = std.testing.allocator;
+    const output = try formatErrorWithIdJson(allocator, "\"x\"", -32602, "bad \"value\"\\n");
+    defer allocator.free(output);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, output, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("x", parsed.value.object.get("id").?.string);
+    try std.testing.expectEqualStrings("bad \"value\"\\n", parsed.value.object.get("error").?.object.get("message").?.string);
+}
+
+test "publish diagnostics escapes URI and includes optional document version" {
+    const allocator = std.testing.allocator;
+    const output = try formatDiagnosticsWithVersion(allocator, "file:///a\\\"b.hvn", "[]", 7);
+    defer allocator.free(output);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, output, .{});
+    defer parsed.deinit();
+    const params = parsed.value.object.get("params").?.object;
+    try std.testing.expectEqualStrings("file:///a\\\"b.hvn", params.get("uri").?.string);
+    try std.testing.expectEqual(@as(i64, 7), params.get("version").?.integer);
 }
