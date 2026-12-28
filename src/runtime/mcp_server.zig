@@ -259,19 +259,25 @@ pub const McpServer = struct {
     fn loadRegistryJson(self: *McpServer) ![]const u8 {
         if (self.registry_json_cache) |c| return c;
         var h = self.heaven.?;
-        const raw = h.eval("(TR.registry_to_json 0)") catch {
-            const empty = try self.allocator.dupe(u8, "{\"tools\":[]}");
-            self.registry_json_cache = empty;
-            return empty;
+        const raw = h.eval("(TR.registry_to_json 0)") catch |err| {
+            platform.debug.print("[mcp] error: authoritative registry export failed: {s}\\n", .{@errorName(err)});
+            return error.RegistryUnavailable;
         };
         defer self.allocator.free(raw);
-        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch {
-            const fallback = try self.allocator.dupe(u8, "{\"tools\":[]}");
-            self.registry_json_cache = fallback;
-            return fallback;
+        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch |err| {
+            platform.debug.print("[mcp] error: authoritative registry JSON is invalid: {s}\\n", .{@errorName(err)});
+            return error.InvalidJson;
         };
         defer decoded.deinit();
         const body = if (decoded.value == .string) decoded.value.string else raw;
+        const validated = std.json.parseFromSlice(std.json.Value, self.allocator, body, .{}) catch |err| {
+            platform.debug.print("[mcp] error: decoded registry payload is invalid: {s}\\n", .{@errorName(err)});
+            return error.InvalidJson;
+        };
+        defer validated.deinit();
+        if (validated.value != .object) return error.InvalidJson;
+        const tools = validated.value.object.get("tools") orelse return error.InvalidJson;
+        if (tools != .array or tools.array.items.len == 0) return error.InvalidJson;
         const owned = try self.allocator.dupe(u8, body);
         self.registry_json_cache = owned;
         return owned;
