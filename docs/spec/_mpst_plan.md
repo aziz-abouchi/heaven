@@ -158,3 +158,13 @@ continuation en ordre inverse. `project` conserve un budget prudent de
 contexte. Un test projette un protocole de 10 001 interactions dans le
 budget choisi, sans récursion. Les allocations de sortie restent
 proportionnelles au nombre d'interactions concernant le rôle.
+
+
+### Contrat de durée de vie des sessions projetées
+
+Une session projetée possède ses nœuds de continuation, libérés avec
+l'allocateur fourni à `project` ou `projectBounded`. En revanche, les
+slices des endpoints et labels sont empruntées au protocole global et les
+`Id` de types appartiennent au `Store` Core. Les chaînes sources et le
+`Store` doivent donc rester vivants tant que la session est utilisée.
+`SessionType.deinit` ne libère que les nœuds qu'elle possède.
