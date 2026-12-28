@@ -888,6 +888,43 @@ pub const Engine = struct {
         return init(allocator, store, env, @ptrCast(&test_ctx_dummy), &testHeavenVTable);
     }
 
+    /// Formate une vue bornée des conteneurs Engine.Process et du Store.
+    /// process_mem est une estimation de capacité, pas un RSS de l'hôte.
+    /// Le helper n'alloue pas et ne modifie pas le Store.
+    pub fn formatRuntimeStats(self: *Engine, out: []u8) EvalError![]const u8 {
+        const process_count = self.processes.count();
+        var total_bytes: usize = 0;
+        var it = self.processes.valueIterator();
+        while (it.next()) |process| {
+            total_bytes +|= @sizeOf(Process);
+            total_bytes +|= process.mailbox.capacity *| @sizeOf(expr.Id);
+            total_bytes +|= process.trace.capacity *| @sizeOf(expr.Sym);
+            total_bytes +|= process.links.capacity *| @sizeOf(u32);
+        }
+        const store_stats = self.store.stats();
+        return std.fmt.bufPrint(
+            out,
+            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}, " ++
+                "\"store_nodes\": {d}, \"store_nodes_capacity\": {d}, " ++
+                "\"store_literals\": {d}, \"store_literals_capacity\": {d}, " ++
+                "\"store_pool\": {d}, \"store_pool_capacity\": {d}, " ++
+                "\"store_symbols\": {d}, \"store_symbols_capacity\": {d}, " ++
+                "\"store_interner_map\": {d}, \"store_interner_map_capacity\": {d}, " ++
+                "\"store_used_buffer_bytes\": {d}, \"store_reserved_buffer_bytes\": {d}, " ++
+                "\"store_interned_string_bytes\": {d}}}",
+            .{
+                total_bytes / 1024, process_count, total_bytes,
+                store_stats.nodes_len, store_stats.nodes_capacity,
+                store_stats.lits_len, store_stats.lits_capacity,
+                store_stats.pool_len, store_stats.pool_capacity,
+                store_stats.symbols_len, store_stats.symbols_capacity,
+                store_stats.interner_map_len, store_stats.interner_map_capacity,
+                store_stats.used_buffer_bytes, store_stats.reserved_buffer_bytes,
+                store_stats.interned_string_bytes,
+            },
+        ) catch error.StoreCapacityExceeded;
+    }
+
     pub fn eval(self: *Engine, id: Id) EvalError!Id {
         const store = self.store;
         const env = self.env;
@@ -4212,23 +4249,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     if (std.mem.eql(u8, op, "@runtime_stats")) {
         if (args_snap.len != 1) return error.ArityMismatch;
         _ = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        // 2026-10-30 : remplace le stub par une vraie introspect.
-        const proc_count: i64 = @intCast(engine.processes.count());
-        var total_bytes: i64 = 0;
-        var it = engine.processes.valueIterator();
-        while (it.next()) |p| {
-            total_bytes += @intCast(@sizeOf(Process));
-            total_bytes += @intCast(p.mailbox.capacity * @sizeOf(expr.Id));
-            total_bytes += @intCast(p.trace.capacity * @sizeOf(expr.Sym));
-            total_bytes += @intCast(p.links.capacity * @sizeOf(u32));
-        }
-        const stats = try std.fmt.allocPrint(
-            engine.allocator,
-            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}}}",
-            .{ @divTrunc(total_bytes, 1024), proc_count, total_bytes },
-        );
+        var stats_buf: [1024]u8 = undefined;
+        const stats = try engine.formatRuntimeStats(&stats_buf);
         const sym = try store.interner.intern(stats);
-        engine.allocator.free(stats);
         return try store.lit(.{ .str = sym });
     }
 
@@ -6569,4 +6592,32 @@ test "network timeout conversion rejects negative and overflowing seconds" {
     try std.testing.expectEqual(@as(u64, 1_000_000_000), try timeoutSecondsToNs(1));
     try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(-1));
     try std.testing.expectError(error.InvalidInput, timeoutSecondsToNs(std.math.maxInt(i64)));
+}
+
+
+test "runtime stats formatter is bounded and does not mutate the Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const nodes_before = store.nodes.items.len;
+    var buffer: [1024]u8 = undefined;
+    const json = try engine.formatRuntimeStats(&buffer);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"processes\": 0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"store_nodes\": 0") != null);
+    std.debug.print("runtime stats JSON: {s}\n", .{json});
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, json, .{});
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value == .object);
+    try std.testing.expectEqual(nodes_before, store.nodes.items.len);
+
+    try engine.processes.put(allocator, 1, .{});
+    const populated = try engine.formatRuntimeStats(&buffer);
+    try std.testing.expect(std.mem.indexOf(u8, populated, "\"processes\": 1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, populated, "\"process_mem\": 0") == null);
+    try std.testing.expectEqual(nodes_before, store.nodes.items.len);
 }
