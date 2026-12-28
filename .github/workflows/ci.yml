@@ -46,7 +46,7 @@ jobs:
           # Zig's cache is content-addressed. Keep a configuration/dependency
           # key and restore the newest compatible cache across source commits.
           # The compiler still validates every cached artifact by its hash.
-          key: ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock') }}-${{ github.sha }}
+          key: ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock') }}-
             ${{ runner.os }}-zig-${{ env.ZIG_VERSION }}-
