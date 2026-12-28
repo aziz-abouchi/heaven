@@ -2,18 +2,25 @@ package main
 
 import (
     "fmt"
-    "os"
-    "strconv"
+    "runtime"
 )
 
-func main() {
-    n := 1000000
-    if len(os.Args) > 1 {
-        if parsed, err := strconv.Atoi(os.Args[1]); err == nil && parsed > 0 { n = parsed }
-    }
-    values := make([]uint64, n)
+//go:noinline
+func fill(values []uint64) {
     for i := range values { values[i] = uint64(i) }
+}
+
+//go:noinline
+func checksum(values []uint64) uint64 {
     var sum uint64
     for _, value := range values { sum += value }
+    return sum
+}
+
+func main() {
+    values := make([]uint64, 1000000)
+    fill(values)
+    sum := checksum(values)
+    runtime.KeepAlive(values)
     fmt.Println(sum)
 }
