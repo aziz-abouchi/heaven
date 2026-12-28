@@ -15,7 +15,7 @@ mem_kb is retained for compatibility and is derived from the same process-capaci
 
 - Engine.formatRuntimeStats writes into a caller-provided slice and does not allocate or mutate the Store.
 - The WASM host exposes one fixed 1024-byte telemetry buffer and a length; a refresh overwrites that buffer. Consumers must read the pointer and length together and must not retain the pointer across refreshes or memory growth.
-- The REPL publishes metrics over the same-origin heaven-metrics BroadcastChannel only after a WASM dispatch. The process panel treats messages as untrusted data and accepts only finite, non-negative counters.
+- The REPL publishes metrics after WASM initialization and dispatch, and answers an explicit same-origin `request-runtime-stats` message so a panel opened later can obtain a fresh snapshot. The process panel treats messages as untrusted data and accepts only finite, non-negative counters.
 - Telemetry is best-effort and must never fail or interrupt user evaluation. Missing fields remain unavailable; they are not fabricated as zero.
 - The legacy @runtime_stats magic still returns a Heaven string for explicit callers. It uses a bounded 1024-byte stack buffer before interning the returned value.
 
