@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 HEAVEN = ROOT / "zig-out" / "bin" / "heaven"
 RESULTS = ROOT / "bench" / "results"
 BACKENDS = ("interp", "qbe", "wasm")
+DECIMAL = r"(?:\d+(?:\.\d*)?|\.\d+)"
+SIGNED_DECIMAL = rf"-?{DECIMAL}"
 
 
 def command_version(command):
@@ -28,6 +30,11 @@ def command_version(command):
         return (p.stdout or p.stderr).strip().splitlines()[0]
     except (OSError, subprocess.SubprocessError, IndexError):
         return None
+
+
+def git_dirty_value(status):
+    """Preserve unknown Git state instead of reporting it as a clean tree."""
+    return None if status is None else bool(status)
 
 
 def git_value(*args):
@@ -68,7 +75,7 @@ def parse_extra_stats(output, record):
         record["rss_peak_kb"] = int(rss.group(1))
 
     energy = re.search(
-        r"energy total\s*:\s*([\d.]+)\s*uJ\s*\(([\d.]+)\s*uJ/run\)",
+        rf"energy total\s*:\s*({DECIMAL})\s*uJ\s*\(({DECIMAL})\s*uJ/run\)",
         output, re.I
     )
     if energy:
@@ -78,16 +85,16 @@ def parse_extra_stats(output, record):
     elif re.search(r"energy\s*:\s*indisponible", output, re.I):
         record["energy_available"] = False
 
-    temp_start = re.search(r"temp debut\s*:\s*([-\d.]+)\s*C", output, re.I)
+    temp_start = re.search(rf"temp debut\s*:\s*({SIGNED_DECIMAL})\s*C", output, re.I)
     temp_end = re.search(
-        r"temp fin\s*:\s*([-\d.]+)\s*C\s*\(delta\s*([-\d.]+)\s*C\)",
+        rf"temp fin\s*:\s*({SIGNED_DECIMAL})\s*C\s*\(delta\s*({SIGNED_DECIMAL})\s*C\)",
         output, re.I
     )
     if temp_start and temp_end:
         start = float(temp_start.group(1))
         end = float(temp_end.group(1))
         delta = float(temp_end.group(2))
-        record["temperature_available"] = bool(start or end)
+        record["temperature_available"] = True
         if record["temperature_available"]:
             record["temp_start_c"] = start
             record["temp_end_c"] = end
@@ -183,7 +190,7 @@ def main():
         metadata = {
             "timestamp_utc": timestamp,
             "git_commit": git_value("rev-parse", "HEAD"),
-            "git_dirty": bool(git_value("status", "--porcelain")),
+            "git_dirty": git_dirty_value(git_value("status", "--porcelain")),
             "python": sys.version.split()[0],
             "zig": command_version(["zig", "version"]),
             "wasmtime": command_version(["wasmtime", "--version"]),
