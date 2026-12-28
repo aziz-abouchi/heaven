@@ -7,6 +7,10 @@ import hashlib
 import json
 import platform
 import random
+try:
+    import resource
+except ImportError:  # pragma: no cover - non-POSIX host
+    resource = None
 import statistics
 import sys
 import tempfile
@@ -56,6 +60,33 @@ def compiler_version(command):
         return output[0] if output else None
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def run_scorecard_sample(argv, timeout):
+    """Use child wait accounting for CPU so sub-millisecond jobs are not reported as zero."""
+    before = None
+    if resource is not None:
+        try:
+            before = resource.getrusage(resource.RUSAGE_CHILDREN)
+        except (OSError, ValueError):
+            before = None
+    sample = run_measured(argv, timeout)
+    after = None
+    if resource is not None:
+        try:
+            after = resource.getrusage(resource.RUSAGE_CHILDREN)
+        except (OSError, ValueError):
+            after = None
+    if before is not None and after is not None:
+        cpu = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
+        sample["cpu_seconds"] = max(0.0, cpu)
+        sample["cpu_method"] = "getrusage(RUSAGE_CHILDREN) before/after delta"
+        sample["cpu_scope"] = "child_process_and_waited_descendants"
+    else:
+        sample["cpu_seconds"] = None
+        sample["cpu_method"] = "unsupported"
+        sample["cpu_scope"] = None
+    return sample
 
 
 def build_one(impl, timeout):
@@ -124,6 +155,7 @@ def main():
             "runs": args.runs, "seed": args.seed, "warmups_per_implementation": 1,
             "order": "build order randomized; warmups randomized; each measured round independently shuffled",
             "timing": "fresh process wall time; includes process startup, execution, output capture and exit",
+            "cpu": "resource.getrusage(RUSAGE_CHILDREN) before/after delta; child plus waited descendants; null when unsupported",
             "statistics": "median, nearest-rank p95, deterministic 95% percentile bootstrap interval for median",
             "correctness": "exact stdout match required for warmup and every measured sample",
             "limits": [
@@ -162,7 +194,7 @@ def main():
         by_language = {row["language"]: row for row in ready}
         for language in warmup_order:
             row = by_language[language]
-            sample = run_measured(row["run_command"], args.timeout)
+            sample = run_scorecard_sample(row["run_command"], args.timeout)
             if sample["status"] != "success" or observed_output(sample) != expected:
                 row["status"] = "invalid_warmup"
                 row["warmup"] = sample
