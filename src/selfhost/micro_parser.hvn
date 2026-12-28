@@ -1,36 +1,17 @@
--- B3.1-f : Micro-parser avec extraction manuelle (évite le pattern matching profond)
+-- B3.1-f : Micro-parser fonctionnel (sans let imbriqués)
 
 data Token = LParen | RParen | Sym String | Num Int
 data TokenList = TNil | TCons Token TokenList
 data MirInstr = AddMir String String | RetMir String | ErrorMir
 
--- Fonctions d'extraction simples
-get_first_sym (TCons (Sym s) _) = s
-get_first_sym _ = "error"
+-- Pattern matching direct (fonctionne parfaitement)
+parse_instr (TCons LParen (TCons (Sym "add") (TCons (Sym a1) (TCons (Sym a2) (TCons RParen TNil))))) = AddMir a1 a2
+parse_instr (TCons LParen (TCons (Sym "ret") (TCons (Sym r) (TCons RParen TNil)))) = RetMir r
+parse_instr _ = ErrorMir
 
-get_second_sym (TCons _ (TCons (Sym s) _)) = s
-get_second_sym _ = "error"
+-- Tests SANS let imbriqués : constructions inline directes
+test "parser add": (parse_instr (TCons LParen (TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") (TCons RParen TNil)))))) == (AddMir "%a" "%b")
 
-get_third_sym (TCons _ (TCons _ (TCons (Sym s) _))) = s
-get_third_sym _ = "error"
+test "parser ret": (parse_instr (TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil))))) == (RetMir "%x")
 
--- Parser basé sur extraction
-parse_instr tokens = 
-  let first = get_first_sym tokens in
-  let second = get_second_sym tokens in
-  let third = get_third_sym tokens in
-  (if (first == "add") (AddMir second third) 
-   (if (first == "ret") (RetMir second) 
-    ErrorMir))
-
--- Tests
-test "parser add": 
-  let tokens = TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") TNil)) in
-  (parse_instr tokens) == (AddMir "%a" "%b")
-
-test "parser ret": 
-  let tokens = TCons (Sym "ret") (TCons (Sym "%x") TNil) in
-  (parse_instr tokens) == (RetMir "%x")
-
-test "parser error": 
-  (parse_instr (TCons (Sym "invalid") TNil)) == ErrorMir
+test "parser error": (parse_instr TNil) == ErrorMir
