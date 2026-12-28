@@ -179,11 +179,17 @@ merge_external (STRecvFrom left_from left_to left_label left_rest)
                (STRecvFrom right_from right_to right_label right_rest) =
   if (= left_from right_from) then
     if (= left_to right_to) then
-      if (= left_label right_label) then STInvalid
+      if (= left_label right_label) then
+        merge_common_receive left_from left_to left_label left_rest right_rest
       else STOffer (STRecvFrom left_from left_to left_label left_rest)
                    (STRecvFrom right_from right_to right_label right_rest)
     else STInvalid
   else STInvalid
+merge_common_receive from to label left_rest right_rest =
+  let merged_rest = merge_local left_rest right_rest
+  in if merged_rest == STInvalid then STInvalid
+     else STRecvFrom from to label merged_rest
+
 merge_external _ _ = STInvalid
 
 project_mult role protocol =
