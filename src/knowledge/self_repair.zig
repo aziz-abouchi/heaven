@@ -55,6 +55,7 @@ pub const Proposal = struct {
     source_digest: Digest,
     candidate_digest: Digest,
     base_revision: u64,
+    scope: Scope = .heaven_self,
     patch_bytes: usize,
     max_patch_bytes: usize = 1024 * 1024,
     max_verification_steps: u64 = 1_000_000,
