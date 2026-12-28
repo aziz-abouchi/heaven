@@ -1,9 +1,8 @@
--- B4 : Bootstrap identity check (version simple)
+-- B4 : Bootstrap identity check (syntaxe explicite)
 
 identity x = x
 equal x y = x == y
 
--- Tests simples sans ADT complexes
 test "identity int": (identity 42) == 42
 test "identity string": (identity "hello") == "hello"
-test "equal strings": (equal "foo" "foo")
+test "equal strings": (equal "foo" "foo") == true
