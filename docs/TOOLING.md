@@ -17,6 +17,10 @@ python3 tools/heaven-doctor.py --strict
 
 The diagnostic is intentionally read-only. It checks the repository layout, exact Zig bootstrap version, Python and Git availability, QBE, and pinned vendor directories. It does not claim that a successful diagnosis proves the compiler, type checker, proof kernel, or runtime correct.
 
+## Structured diagnostics
+
+The shared JSON Schema is [`docs/spec/diagnostic.schema.json`](spec/diagnostic.schema.json), with semantics and LSP mapping in [`docs/spec/_diagnostic_contract.md`](spec/_diagnostic_contract.md). Proof status is explicit and orthogonal to diagnostic severity.
+
 ## Next implementation slices
 
 1. Make diagnostics a shared structured schema across CLI, LSP and CI.
