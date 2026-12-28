@@ -102,6 +102,7 @@ pub const Explanation = struct {
 
     pub fn computeDecisionDigest(self: Explanation) Digest {
         var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+        hasher.update("heaven.change-explanation.v1\x00");
         const fields = [_]ExplanationText{
             self.problem_or_goal,
             self.observed_facts,
@@ -544,6 +545,14 @@ test "self-repair rejects a missing explanation" {
         .base_revision = 7,
         .patch_bytes = 64,
     }, .{}));
+}
+
+test "explanation text is bounded and non-empty" {
+    try std.testing.expectError(error.EmptyExplanation, ExplanationText.init(""));
+    const too_long = [_]u8{'x'} ** 513;
+    try std.testing.expectError(error.ExplanationFieldTooLong, ExplanationText.init(&too_long));
+    const valid = try ExplanationText.init("Observed fact.");
+    try std.testing.expectEqualStrings("Observed fact.", valid.slice());
 }
 
 test "explanation digest binds every explanatory field and evidence digest" {
