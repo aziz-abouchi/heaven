@@ -69,6 +69,10 @@ jobs:
         run: node tests/hab_web_components_contract.js
       - name: Check Hab Web Target manifest contract
         run: node --test tests/hab_web_manifest_contract.js
+      - name: Check Vessel postMessage security
+        run: node tests/vessel_postmessage_security.js
+      - name: Check WebRTC message security
+        run: node tests/vessel_webrtc_message_security.js
 
       - name: Check Hab reactive cells and propagators
         run: node --test hab/tests/reactive.test.js

@@ -9,6 +9,8 @@ extern "C" {
 #endif
 
 // API historique — conservée pendant la migration.
+// Legacy ABI: remote_peer_id is a NUL-terminated 32-character hex PeerId.
+// The versioned HeavenRtcMessageCallback below uses 16 raw binary bytes.
 typedef void (*RTCMessageCallback)(
     const char* remote_peer_id,
     const char* msg,
