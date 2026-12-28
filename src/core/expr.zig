@@ -2630,10 +2630,20 @@ pub fn nativeToSExpr(input: []const u8, allocator: std.mem.Allocator) NativeErro
     return allocator.dupe(u8, result); // copie hors de l'arène
 }
 
-/// Compte les occurrences d'un symbole `name` dans l'arbre d'AST `id`.
-/// Gère le shadowing : un `lambda` ou un `bind` qui rebinde `name`
-/// masque les occurrences dans son corps.
+/// Saturating addition for usage counts. maxInt is the conservative
+/// "unknown/unsupported shape" sentinel and must never wrap to zero.
+fn addUsageCounts(a: usize, b: usize) usize {
+    const unknown = std.math.maxInt(usize);
+    if (a == unknown or b == unknown or b > unknown - a) return unknown;
+    return a + b;
+}
+
+/// Counts free occurrences of `name` in the primitive Core subset.
+/// Unsupported/unlowered tags return maxInt(usize), a fail-closed sentinel:
+/// QTT callers comparing the count with 0 or 1 will reject instead of
+/// silently accepting a term whose usages were not traversed.
 pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
+    if (id >= store.len()) return std.math.maxInt(usize);
     const node = store.get(id);
     switch (node.tag) {
         .sym => {
@@ -2642,47 +2652,94 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
         },
         .lit => return 0,
         .apply => {
+            const head = store.get(node.payload);
+            if (head.tag == .sym) {
+                const constructor = store.interner.resolve(head.payload);
+                const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                const is_dependent_binder = is_qpi or
+                    std.mem.eql(u8, constructor, "Pi") or
+                    std.mem.eql(u8, constructor, "Sigma");
+                if (is_dependent_binder) {
+                    // Apply nodes store the callee in span_a[0]; use the
+                    // canonical accessor so binder arity excludes that header.
+                    const args = store.applyArgs(node);
+                    if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                        return std.math.maxInt(usize);
+                    const binder_index: usize = if (is_qpi) 1 else 0;
+                    const codomain_index: usize = if (is_qpi) 2 else 1;
+                    if (is_qpi) {
+                        const quantity_node = store.get(args[0]);
+                        if (quantity_node.tag != .sym) return std.math.maxInt(usize);
+                        const quantity_name = store.interner.resolve(quantity_node.payload);
+                        const valid_quantity = std.mem.eql(u8, quantity_name, "Q0") or
+                            std.mem.eql(u8, quantity_name, "Q1") or
+                            std.mem.eql(u8, quantity_name, "Qomega") or
+                            std.mem.eql(u8, quantity_name, "Qlinear") or
+                            std.mem.eql(u8, quantity_name, "Qerased");
+                        if (!valid_quantity) return std.math.maxInt(usize);
+                    }
+                    const binder = store.get(args[binder_index]);
+                    if (binder.tag != .bind) return std.math.maxInt(usize);
+                    const binder_children = store.spanSliceConst(binder.span_a);
+                    if (binder_children.len != 2) return std.math.maxInt(usize);
+
+                    // The binder's domain is outside its scope; its name
+                    // shadows only the codomain. QPi's quantity is metadata.
+                    var total = countSymUses(store, binder_children[0], name);
+                    const bound = store.interner.resolve(binder.payload);
+                    if (!std.mem.eql(u8, bound, name)) {
+                        total = addUsageCounts(
+                            total,
+                            countSymUses(store, args[codomain_index], name),
+                        );
+                    }
+                    return total;
+                }
+            }
             var total = countSymUses(store, node.payload, name);
             for (store.spanSliceConst(node.span_a)) |child| {
-                total += countSymUses(store, child, name);
+                total = addUsageCounts(total, countSymUses(store, child, name));
             }
             return total;
         },
         .lambda => {
-            // Un paramètre de lambda masque le nom extérieur — comportement
-            // correct pour le shadowing.
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len != 1) return std.math.maxInt(usize);
             const bound = store.interner.resolve(node.payload);
             if (std.mem.eql(u8, bound, name)) return 0;
             var total: usize = 0;
-            for (store.spanSliceConst(node.span_a)) |child| {
-                total += countSymUses(store, child, name);
+            for (children) |child| {
+                total = addUsageCounts(total, countSymUses(store, child, name));
             }
-            return total;
+            // A free occurrence inside a nested closure is a capture. Its
+            // dynamic use count depends on closure multiplicity and invocation,
+            // which this syntax-local traversal cannot establish. Reject it
+            // instead of treating one captured occurrence as one resource use.
+            return if (total == 0) 0 else std.math.maxInt(usize);
         },
         .bind => {
-            // La valeur est évaluée dans la portée extérieure : elle doit
-            // donc toujours être parcourue, même si le binding masque name.
             const children = store.spanSliceConst(node.span_a);
-            if (children.len == 0) return 0;
-
+            if (children.len != 2) return std.math.maxInt(usize);
             var total = countSymUses(store, children[0], name);
-
-            // Seul le corps est dans la portée du nouveau binding.
             const bound = store.interner.resolve(node.payload);
             if (!std.mem.eql(u8, bound, name)) {
                 for (children[1..]) |child| {
-                    total += countSymUses(store, child, name);
+                    total = addUsageCounts(total, countSymUses(store, child, name));
                 }
             }
             return total;
         },
         .relation => {
             var total: usize = 0;
-            for (store.spanSliceConst(node.span_a)) |child| total += countSymUses(store, child, name);
-            for (store.spanSliceConst(node.span_b)) |child| total += countSymUses(store, child, name);
+            for (store.spanSliceConst(node.span_a)) |child| {
+                total = addUsageCounts(total, countSymUses(store, child, name));
+            }
+            for (store.spanSliceConst(node.span_b)) |child| {
+                total = addUsageCounts(total, countSymUses(store, child, name));
+            }
             return total;
         },
-        else => return 0,
+        else => return std.math.maxInt(usize),
     }
 }
 
@@ -3285,6 +3342,125 @@ test "countSymUses — bind n'affecte pas les autres noms" {
 
     try std.testing.expectEqual(@as(usize, 2), countSymUses(&store, b, "y"));
     try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, b, "x"));
+}
+
+test "countSymUses respects dependent QPi binder scope" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const nat = try store.sym("Nat");
+    const free_y = try store.sym("y");
+    const binder = try store.bind("x", nat);
+    const type_term = try store.apply(qpi, &.{ qone, binder, free_y });
+
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, type_term, "x"));
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, type_term, "y"));
+
+    const pi = try store.sym("Pi");
+    const sigma = try store.sym("Sigma");
+    const pi_type = try store.apply(pi, &.{ binder, free_y });
+    const sigma_type = try store.apply(sigma, &.{ binder, free_y });
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, pi_type, "x"));
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, pi_type, "y"));
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, sigma_type, "x"));
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, sigma_type, "y"));
+
+    const vec = try store.sym("Vec");
+    const domain_y = try store.apply(vec, &.{free_y});
+    const binder_with_y = try store.bind("x", domain_y);
+    const dependent_y = try store.apply(qpi, &.{ qone, binder_with_y, free_y });
+    try std.testing.expectEqual(@as(usize, 2), countSymUses(&store, dependent_y, "y"));
+}
+
+test "countSymUses rejects malformed dependent binders" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const bogus_quantity = try store.sym("unrestricted-ish");
+    const nat = try store.sym("Nat");
+    const binder = try store.bind("x", nat);
+    const codomain = try store.sym("x");
+    const malformed_quantity = try store.apply(qpi, &.{ bogus_quantity, binder, codomain });
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, malformed_quantity, "x"));
+
+    const malformed_arity = try store.apply(qpi, &.{ bogus_quantity, binder });
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, malformed_arity, "x"));
+}
+
+test "countSymUses fails closed on unsupported Core tags" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const unknown = try store.hole(0);
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, unknown, "x"));
+    try std.testing.expectEqual(
+        std.math.maxInt(usize),
+        countSymUses(&store, @intCast(store.len()), "x"),
+    );
+
+    const x = try store.sym("x");
+    const wrapped = try store.apply(x, &.{unknown});
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, wrapped, "x"));
+}
+
+test "countSymUses fails closed on malformed bind and lambda scopes" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const x = try store.interner.intern("x");
+    const value = try store.int(1);
+    const only_value = try store.singleSpan(value);
+    const malformed_bind = try store.addNode(.{
+        .tag = .bind,
+        .payload = x,
+        .aux = 0,
+        .span_a = only_value,
+        .span_b = Span.EMPTY,
+    });
+    try std.testing.expectEqual(
+        std.math.maxInt(usize),
+        countSymUses(&store, malformed_bind, "x"),
+    );
+
+    const malformed_lambda = try store.addNode(.{
+        .tag = .lambda,
+        .payload = x,
+        .aux = 0,
+        .span_a = Span.EMPTY,
+        .span_b = Span.EMPTY,
+    });
+    try std.testing.expectEqual(
+        std.math.maxInt(usize),
+        countSymUses(&store, malformed_lambda, "x"),
+    );
+}
+
+test "countSymUses fails closed on nested closure captures" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const captured_body = try store.sym("x");
+    const closure = try store.lambda(&.{"f"}, captured_body);
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, closure, "x"));
+
+    const noncapturing = try store.lambda(&.{"f"}, try store.int(1));
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, noncapturing, "x"));
+
+    const shadowed = try store.lambda(&.{"x"}, try store.sym("x"));
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, shadowed, "x"));
+}
+
+test "countSymUses saturates instead of wrapping unsupported usage to zero" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const unknown = try store.hole(0);
+    const x = try store.sym("x");
+    const wrapped = try store.apply(x, &.{ unknown, unknown });
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, wrapped, "x"));
 }
 
 test "evar — mkEvar crée des payloads uniques" {
