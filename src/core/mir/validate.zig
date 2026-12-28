@@ -489,7 +489,50 @@ pub const TypedSsaMetadataValidationError = TypedMetadataValidationError || erro
     MissingPhiInputMetadata,
     PhiLogicalTypeMismatch,
     PhiQuantityMismatch,
+    MissingCallResultMetadata,
+    CallResultLogicalTypeMismatch,
+    CallResultQuantityMismatch,
 };
+
+fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared: u32) bool {
+    return switch (reference) {
+        .dependent_expr => |expr_id| expr_id == declared,
+        .interned, .inference_var, .unresolved => false,
+    };
+}
+
+/// Check every direct call against the declared result contract when one is
+/// available. A complete declaration requires metadata; partial declarations
+/// constrain only the field they actually specify. This is contract checking,
+/// not inference of arbitrary indirect-call signatures.
+pub fn validateTypedCallResults(function: anytype, store: anytype) TypedSsaMetadataValidationError!void {
+    for (function.blocks.items) |block| {
+        for (block.instrs.items) |instruction| {
+            switch (instruction) {
+                .call_user => |call| {
+                    const signature = store.functionSignature(call.name) orelse continue;
+                    const declared_type = signature.return_type;
+                    const declared_quantity = signature.return_quantity;
+                    if (declared_type == null and declared_quantity == null) continue;
+                    const metadata = function.typed_values.get(call.dest) orelse {
+                        if (declared_type != null and declared_quantity != null)
+                            return error.MissingCallResultMetadata;
+                        continue;
+                    };
+                    if (declared_type) |type_id| {
+                        if (!logicalTypeMatchesDeclaredExpr(metadata.logical_type, type_id))
+                            return error.CallResultLogicalTypeMismatch;
+                    }
+                    if (declared_quantity) |quantity| {
+                        if (metadata.quantity != quantity)
+                            return error.CallResultQuantityMismatch;
+                    }
+                },
+                else => {},
+            }
+        }
+    }
+}
 
 /// Validate metadata transport across SSA phi nodes. This is intentionally
 /// conservative: when a destination carries a contract, every incoming edge
