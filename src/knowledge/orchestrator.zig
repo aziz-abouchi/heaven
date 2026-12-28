@@ -556,7 +556,8 @@ pub const KnowledgeLogicSnapshot = struct {
 
             // Both engines own a copy of every encoded node. Account for
             // both string payload copies, not just the temporary encoding.
-            for (.{ subject, predicate, object }) |encoded| {
+            const encoded_nodes = [_][]const u8{ subject, predicate, object };
+            for (encoded_nodes) |encoded| {
                 if (imported_bytes > max_bytes or encoded.len > (max_bytes - imported_bytes) / 2)
                     return error.LogicImportByteLimitExceeded;
                 imported_bytes += encoded.len * 2;
