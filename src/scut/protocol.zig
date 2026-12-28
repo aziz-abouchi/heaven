@@ -63,9 +63,45 @@ pub const Range = struct {
 };
 
 pub fn formatDiagnostics(allocator: std.mem.Allocator, uri: []const u8, diag_items: []const u8) anyerror![]u8 {
+    return formatDiagnosticsWithVersion(allocator, uri, diag_items, null);
+}
+
+/// Format publishDiagnostics with the document version when it is available.
+/// Versioned notifications let clients discard diagnostics computed for stale text.
+pub fn formatDiagnosticsWithVersion(
+    allocator: std.mem.Allocator,
+    uri: []const u8,
+    diag_items: []const u8,
+    version: ?i32,
+) anyerror![]u8 {
     const encoded_uri = try std.json.Stringify.valueAlloc(allocator, uri, .{});
     defer allocator.free(encoded_uri);
-    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{s},\"diagnostics\":{s}}}}}", .{ encoded_uri, diag_items });
+    if (version) |document_version| {
+        return std.fmt.allocPrint(
+            allocator,
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{s},\"version\":{d},\"diagnostics\":{s}}}}}",
+            .{ encoded_uri, document_version, diag_items },
+        );
+    }
+    return std.fmt.allocPrint(
+        allocator,
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{s},\"diagnostics\":{s}}}}}",
+        .{ encoded_uri, diag_items },
+    );
+}
+
+test "diagnostic notification includes the document version when supplied" {
+    const allocator = std.testing.allocator;
+    const message = try formatDiagnosticsWithVersion(allocator, "file:///tmp/versioned.hvn", "[]", 42);
+    defer allocator.free(message);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, message, .{});
+    defer parsed.deinit();
+    const params = parsed.value.object.get("params") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(i64, 42), params.object.get("version").?.integer);
+    const diagnostics = params.object.get("diagnostics") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(diagnostics == .array);
+    try std.testing.expectEqual(@as(usize, 0), diagnostics.array.items.len);
 }
 
 test "diagnostic notification JSON-escapes document URIs" {
