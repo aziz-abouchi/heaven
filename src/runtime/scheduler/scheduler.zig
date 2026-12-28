@@ -118,6 +118,99 @@ pub const Scheduler = struct {
         return selected;
     }
 
+    pub const StartError = error{ InvalidTaskIndex, NotReady };
+
+    /// Transition a selected ready task to running before invoking its body.
+    pub fn start(self: *Scheduler, task_index: usize) StartError!void {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        if (task.state != .ready) return error.NotReady;
+        task.state = .running;
+    }
+
+    pub const ContinuationToken = struct {
+        task_id: TaskId,
+        continuation_id: scheduler_task.ContinuationId,
+        generation: u64,
+    };
+
+    pub const CaptureContinuationError = error{
+        InvalidTaskIndex,
+        InvalidContinuationId,
+        TaskNotRunning,
+        TaskAlreadyHasContinuation,
+        GenerationOverflow,
+    };
+
+    /// Register a continuation already captured by the evaluator. This binds
+    /// scheduler identity to a runtime-owned handle; it does not capture state.
+    pub fn registerCapturedContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        continuation_id: scheduler_task.ContinuationId,
+    ) CaptureContinuationError!ContinuationToken {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        if (continuation_id == 0) return error.InvalidContinuationId;
+        if (task.state != .running) return error.TaskNotRunning;
+        if (task.continuation_id != null) return error.TaskAlreadyHasContinuation;
+        const generation = std.math.add(u64, task.continuation_generation, 1) catch
+            return error.GenerationOverflow;
+        task.continuation_generation = generation;
+        task.continuation_id = continuation_id;
+        task.state = .preempted;
+        return .{ .task_id = task.id, .continuation_id = continuation_id, .generation = generation };
+    }
+
+    pub const RequeueContinuationError = error{
+        InvalidTaskIndex,
+        TaskNotPreempted,
+        StaleContinuation,
+    };
+
+    pub const RestoreContinuationFn = *const fn (
+        context: *anyopaque,
+        continuation_id: scheduler_task.ContinuationId,
+    ) anyerror!void;
+
+    /// Restore the runtime-owned continuation before making its task runnable.
+    /// A failed restoration preserves the preempted state and lease identity.
+    /// The runtime coordinator must serialize this operation with task events.
+    pub fn restoreAndRequeueContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        token: ContinuationToken,
+        context: *anyopaque,
+        restore: RestoreContinuationFn,
+    ) anyerror!void {
+        const task = self.taskAt(task_index) orelse return RequeueContinuationError.InvalidTaskIndex;
+        if (task.state != .preempted) return RequeueContinuationError.TaskNotPreempted;
+        if (task.id != token.task_id or task.continuation_id == null or
+            task.continuation_id.? != token.continuation_id or
+            task.continuation_generation != token.generation)
+            return RequeueContinuationError.StaleContinuation;
+
+        try restore(context, token.continuation_id);
+        task.continuation_id = null;
+        task.state = .ready;
+    }
+
+    /// Lower-level assertion boundary for callers that restored the context
+    /// before entering the scheduler. Runtime integrations should prefer the
+    /// callback-based restoreAndRequeueContinuation method.
+    pub fn requeueRestoredContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        token: ContinuationToken,
+    ) RequeueContinuationError!void {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        if (task.state != .preempted) return error.TaskNotPreempted;
+        if (task.id != token.task_id or task.continuation_id == null or
+            task.continuation_id.? != token.continuation_id or
+            task.continuation_generation != token.generation)
+            return error.StaleContinuation;
+        task.continuation_id = null;
+        task.state = .ready;
+    }
+
     pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted };
 
     /// Register a wait and block the task in one scheduler-owned transition.
