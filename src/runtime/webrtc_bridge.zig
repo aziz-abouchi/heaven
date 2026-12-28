@@ -206,9 +206,9 @@ test "legacy RTC peer ID parser validates bounded hexadecimal C strings" {
 
 test "native RTC peer ID comparison requires exactly sixteen binary bytes" {
     const expected = [_]u8{0xAB} ** 16;
-    try std.testing.expect(peerIdMatchesBinary(&expected, expected));
-    try std.testing.expect(!peerIdMatchesBinary(&expected[0..15], expected));
+    try std.testing.expect(peerIdMatchesBinary(expected[0..], expected));
+    try std.testing.expect(!peerIdMatchesBinary(expected[0..15], expected));
     var other = expected;
     other[15] = 0xCD;
-    try std.testing.expect(!peerIdMatchesBinary(&other, expected));
+    try std.testing.expect(!peerIdMatchesBinary(other[0..], expected));
 }
