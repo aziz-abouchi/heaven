@@ -26,10 +26,18 @@ proof_status_valid status =
   status == proof_proved
 
 ascii_upper c = c >= 65 && c <= 90
+ascii_digit c = c >= 48 && c <= 57
+ascii_upper_or_digit c = ascii_upper c || ascii_digit c
+
+diagnostic_code_chars_valid code i =
+  if i >= string_length code then true
+  else ascii_upper_or_digit (peek_byte (string_ptr code) i) &&
+    diagnostic_code_chars_valid code (i + 1)
 
 diagnostic_code_valid code =
   string_length code >= 5 && string_length code <= 13 &&
-  ascii_upper (peek_byte (string_ptr code) 0)
+  ascii_upper (peek_byte (string_ptr code) 0) &&
+  diagnostic_code_chars_valid code 1
 
 position_valid line character = line >= 0 && character >= 0
 
@@ -111,3 +119,7 @@ putsln "diagnostic probe 24"
 putsln (model_check_false (diagnostic_valid "HPR006" severity_error "Bad status" "kernel" "unrecognized" 0))
 putsln "diagnostic probe 25"
 putsln (model_check (proof_evidence_valid "kernel" "0.1" "sha256:fixture"))
+putsln "diagnostic probe 26"
+putsln (model_check_false (diagnostic_code_valid "HPR-01"))
+putsln "diagnostic probe 27"
+putsln (model_check_false (diagnostic_code_valid "HPR_01"))
