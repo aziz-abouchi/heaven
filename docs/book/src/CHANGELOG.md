@@ -1,3 +1,9 @@
+## 2026-12-28 — Correction du filtrage des adaptateurs logiques
+
+- Corrige le planificateur : miniKanren et Prolog n'annoncent actuellement que `relational_logic` ; exiger `constraints` ou `theorem_proving` les excluait du dispatch.
+- Les contraintes de typage et la vérification de preuve restent des gates indépendants, non des capacités obligatoires des adaptateurs de recherche.
+- Ajoute une assertion de test sur la capacité réellement requise.
+
 ## 2026-12-28 — Extraction sûre de l'identité des holes
 
 - Ajoute `contextForHole()` et `prepareHole()` : l'identifiant du hole est dérivé du nœud Core réel, et non fourni séparément par l'appelant.
