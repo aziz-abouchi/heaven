@@ -16,9 +16,10 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     var documents = DocumentStore.init(allocator);
     defer documents.deinit();
     var lifecycle: LifecycleState = .uninitialized;
+    var input = LspInput{ .reader = .{} };
 
     while (true) {
-        const content = readMessage(allocator) orelse break;
+        const content = input.readMessage(allocator) orelse break;
         defer allocator.free(content);
 
         const parsed = std.json.parseFromSlice(std.json.Value, allocator, content, .{}) catch {
@@ -468,56 +469,143 @@ test "LSP Content-Length header parsing distinguishes unrelated and invalid head
     try std.testing.expect(parseContentLengthHeader("X-Content-Length: 42") == .other);
 }
 
-fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
-    var content_len: ?usize = null;
-    var header_buf: [256]u8 = undefined;
-    var hi: usize = 0;
-    var header_overflow = false;
-    var header_total: usize = 0;
+const StdinReader = struct {
+    fn read(_: *StdinReader, buffer: []u8) anyerror!usize {
+        return platform.readStdin(buffer);
+    }
+};
 
-    while (true) {
-        var byte: [1]u8 = undefined;
-        const n = platform.readStdin(&byte) catch return null;
-        if (n == 0) return null;
-        header_total += 1;
-        if (header_total > maxLspHeaderBytes) return null;
-        if (byte[0] == '\n') {
-            const trimmed = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', '\n', ' ' });
-            if (trimmed.len == 0) break;
-            if (header_overflow) return null;
-            switch (parseContentLengthHeader(trimmed)) {
-                .other => {},
-                .invalid => return null,
-                .value => |length| {
-                    if (content_len != null) return null;
-                    content_len = length;
-                },
+/// Buffered framing reader. It reads from the OS in blocks and retains bytes
+/// beyond the current message, including the beginning of the next frame.
+fn BufferedReader(comptime Reader: type) type {
+    return struct {
+        reader: Reader,
+        buffer: [4096]u8 = undefined,
+        start: usize = 0,
+        end: usize = 0,
+
+        fn refill(self: *@This()) bool {
+            const count = self.reader.read(&self.buffer) catch return false;
+            if (count == 0 or count > self.buffer.len) return false;
+            self.start = 0;
+            self.end = count;
+            return true;
+        }
+
+        fn readByte(self: *@This()) ?u8 {
+            if (self.start == self.end and !self.refill()) return null;
+            const byte = self.buffer[self.start];
+            self.start += 1;
+            return byte;
+        }
+
+        fn readExact(self: *@This(), destination: []u8) bool {
+            var offset: usize = 0;
+            while (offset < destination.len) {
+                if (self.start == self.end and !self.refill()) return false;
+                const count = @min(destination.len - offset, self.end - self.start);
+                @memcpy(destination[offset .. offset + count], self.buffer[self.start .. self.start + count]);
+                self.start += count;
+                offset += count;
             }
-            hi = 0;
-            header_overflow = false;
-        } else if (hi < header_buf.len) {
-            header_buf[hi] = byte[0];
-            hi += 1;
-        } else {
-            header_overflow = true;
+            return true;
         }
-    }
 
-    const message_len = content_len orelse return null;
-    const buf = allocator.alloc(u8, message_len) catch return null;
-    var total: usize = 0;
-    while (total < message_len) {
-        const n = platform.readStdin(buf[total..]) catch {
-            allocator.free(buf);
-            return null;
-        };
-        if (n == 0) {
-            allocator.free(buf);
-            return null;
+        fn readMessage(self: *@This(), allocator: std.mem.Allocator) ?[]u8 {
+            var content_len: ?usize = null;
+            var header_buf: [256]u8 = undefined;
+            var header_len: usize = 0;
+            var header_overflow = false;
+            var header_total: usize = 0;
+
+            while (true) {
+                const byte = self.readByte() orelse return null;
+                header_total += 1;
+                if (header_total > maxLspHeaderBytes) return null;
+                if (byte == '\\n') {
+                    const trimmed = std.mem.trim(u8, header_buf[0..header_len], &.{ '\\r', '\\n', ' ' });
+                    if (trimmed.len == 0) break;
+                    if (header_overflow) return null;
+                    switch (parseContentLengthHeader(trimmed)) {
+                        .other => {},
+                        .invalid => return null,
+                        .value => |length| {
+                            if (content_len != null) return null;
+                            content_len = length;
+                        },
+                    }
+                    header_len = 0;
+                    header_overflow = false;
+                } else if (header_len < header_buf.len) {
+                    header_buf[header_len] = byte;
+                    header_len += 1;
+                } else {
+                    header_overflow = true;
+                }
+            }
+
+            const message_len = content_len orelse return null;
+            const message = allocator.alloc(u8, message_len) catch return null;
+            if (!self.readExact(message)) {
+                allocator.free(message);
+                return null;
+            }
+            return message;
         }
-        total += n;
+    };
+}
+
+const LspInput = BufferedReader(StdinReader);
+
+const TestInputReader = struct {
+    data: []const u8,
+    offset: usize = 0,
+    max_chunk: usize = 4096,
+
+    fn read(self: *TestInputReader, destination: []u8) anyerror!usize {
+        if (self.offset >= self.data.len) return 0;
+        const count = @min(@min(destination.len, self.max_chunk), self.data.len - self.offset);
+        @memcpy(destination[0..count], self.data[self.offset .. self.offset + count]);
+        self.offset += count;
+        return count;
     }
-    return buf;
+};
+
+test "LSP buffered input preserves coalesced frames without losing bytes" {
+    const allocator = std.testing.allocator;
+    const source = "Content-Length: 3\\r\\n\\r\\nabcContent-Length: 2\\r\\n\\r\\nde";
+    var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
+
+    const first = input.readMessage(allocator) orelse return error.TestUnexpectedResult;
+    defer allocator.free(first);
+    const second = input.readMessage(allocator) orelse return error.TestUnexpectedResult;
+    defer allocator.free(second);
+    try std.testing.expectEqualStrings("abc", first);
+    try std.testing.expectEqualStrings("de", second);
+    try std.testing.expect(input.readMessage(allocator) == null);
+}
+
+test "LSP buffered input handles fragmented headers and bodies" {
+    const allocator = std.testing.allocator;
+    const source = "Content-Length: 5\\r\\n\\r\\nhello";
+    var input = BufferedReader(TestInputReader){ .reader = .{ .data = source, .max_chunk = 1 } };
+    const message = input.readMessage(allocator) orelse return error.TestUnexpectedResult;
+    defer allocator.free(message);
+    try std.testing.expectEqualStrings("hello", message);
+}
+
+test "LSP buffered input rejects duplicate content length headers" {
+    const allocator = std.testing.allocator;
+    const source = "Content-Length: 1\\r\\nContent-Length: 1\\r\\n\\r\\nx";
+    var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
+    try std.testing.expect(input.readMessage(allocator) == null);
+}
+
+test "LSP buffered input releases truncated message bodies" {
+    const allocator = std.testing.allocator;
+    const source = "Content-Length: 5\\r\\n\\r\\nabc";
+    var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
+    try std.testing.expect(input.readMessage(allocator) == null);
 }
 
 /// Write every byte through a small writer interface. Keeping this loop
