@@ -173,6 +173,8 @@ pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id: i64, parser: *ts.
         const name = text[sb..eb];
         const start = ts.ts_node_start_point(child);
         const end = ts.ts_node_end_point(child);
+        const name_start = ts.ts_node_start_point(name_node);
+        const name_end = ts.ts_node_end_point(name_node);
 
         const kind: u8 = if (std.mem.eql(u8, ntype, "fn_decl") or std.mem.eql(u8, ntype, "dist_fn")) 12 else if (std.mem.eql(u8, ntype, "struct_decl")) 23 else if (std.mem.eql(u8, ntype, "enum_decl")) 10 else if (std.mem.eql(u8, ntype, "class_decl")) 5 else if (std.mem.eql(u8, ntype, "effect_decl")) 11 else if (std.mem.eql(u8, ntype, "actor_decl")) 5 else if (std.mem.eql(u8, ntype, "test_decl")) 12 else 13;
 
