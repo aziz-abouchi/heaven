@@ -952,7 +952,7 @@ test "releaseContinuation reports lease validation errors before destroying a ha
     var context_byte: u8 = 0;
     const context: *anyopaque = @ptrCast(&context_byte);
 
-    const token = ContinuationToken{
+    const token = Scheduler.ContinuationToken{
         .task_id = 1,
         .continuation_id = 7,
         .generation = 1,
@@ -963,7 +963,7 @@ test "releaseContinuation reports lease validation errors before destroying a ha
     try std.testing.expectError(error.TaskNotPreempted, scheduler.releaseContinuation(0, token, context, destroyContinuationForTest));
     try scheduler.start(0);
     const live_token = try scheduler.registerCapturedContinuation(0, 7);
-    const stale_token = ContinuationToken{
+    const stale_token = Scheduler.ContinuationToken{
         .task_id = live_token.task_id,
         .continuation_id = live_token.continuation_id,
         .generation = live_token.generation + 1,
