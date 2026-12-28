@@ -69,7 +69,7 @@ def main() -> int:
         print(f'Heaven doctor | {root}')
         for item in checks:
             mark = {'ok': 'OK', 'warning': 'WARN', 'error': 'FAIL'}[item['status']]
-            print(f'[{mark:4}] {item[\"name\"]}: {item[\"detail\"]}')
+            print('[{:<4}] {}: {}'.format(mark, item['name'], item['detail']))
         print(f'\n{errors} error(s), {warnings} warning(s).')
         if errors:
             print('Next step: install Zig 0.15.2 and run: bash build.sh')
