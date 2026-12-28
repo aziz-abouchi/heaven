@@ -371,7 +371,7 @@ pub const RecCtx = struct {
 
 // HEAVEN:CAPS_V0
 pub const CapKind = enum {
-    net_sendto, net_recvfrom, net_socket_udp, net_socket_tcp,
+    net_sendto, net_recvfrom, net_set_timeout, net_socket_udp, net_socket_tcp,
     net_connect, net_listen, net_accept, net_read, net_write, net_close,
     tls_connect, tls_read, tls_write, tls_close,
     fs_read, egraph_snapshot,
@@ -381,6 +381,7 @@ fn parseCapKind(s: []const u8) ?CapKind {
     const map = .{
         .{"net:sendto", CapKind.net_sendto},
         .{"net:recvfrom", CapKind.net_recvfrom},
+        .{"net:set_timeout", CapKind.net_set_timeout},
         .{"net:socket_udp", CapKind.net_socket_udp},
         .{"net:socket", CapKind.net_socket_tcp},
         .{"net:socket_tcp", CapKind.net_socket_tcp},
@@ -3821,7 +3822,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (cn.tag != .lit) return error.TypeError;
         const cap_lit = store.lits.items[cn.aux];
         if (cap_lit != .int or cap_lit.int <= 0 or cap_lit.int > std.math.maxInt(u32)) return error.TypeError;
-        try checkCap(engine, @intCast(cap_lit.int), .net_recvfrom, "");
+        try checkCap(engine, @intCast(cap_lit.int), .net_set_timeout, "");
         const fd_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
         const sec_val = try evaluate(store, env, engine, args_snap[2], depth + 1);
         const fd_node = store.get(fd_val);
@@ -6555,7 +6556,31 @@ test "TLS operation capabilities gate connect read write and close on opaque TCP
     try std.testing.expectEqual(@as(usize, 0), engine.tls_connections.count());
 }
 
-test "TLS capability names are parsed independently" {
+test "UDP timeout capability is distinct from receive capability" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try engine.capabilities.put(allocator, 1, .{
+        .kind = .net_recvfrom,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try engine.capabilities.put(allocator, 2, .{
+        .kind = .net_set_timeout,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 1, .net_set_timeout, ""));
+    try checkCap(&engine, 2, .net_set_timeout, "");
+    try std.testing.expectError(error.CapabilityDenied, checkCap(&engine, 2, .net_recvfrom, ""));
+}
+
+test "TLS and UDP capability names are parsed independently" {
+    try std.testing.expectEqual(CapKind.net_set_timeout, parseCapKind("net:set_timeout").?);
+    try std.testing.expect(parseCapKind("net:timeout") == null);
     try std.testing.expectEqual(CapKind.tls_connect, parseCapKind("tls:connect").?);
     try std.testing.expectEqual(CapKind.tls_read, parseCapKind("tls:read").?);
     try std.testing.expectEqual(CapKind.tls_write, parseCapKind("tls:write").?);
