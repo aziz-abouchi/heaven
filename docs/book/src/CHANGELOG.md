@@ -1,3 +1,10 @@
+## 2026-12-28 — Budget de travail des modifications LSP
+
+- Borne à 64 MiB le volume cumulé des instantanés et résultats intermédiaires copiés pendant un lot `didChange`.
+- Calcule la taille de chaque résultat avant allocation et rejette les lots trop coûteux avec `ChangeBatchWorkBudgetExceeded`.
+- Préserve la transaction : texte, version et comptabilité globale restent inchangés si le budget est dépassé.
+- Ajoute un test de dépassement avec vérification de l'état inchangé.
+
 ## 2026-12-28 — Durcissement des notifications LSP
 
 - N'exécute plus les méthodes LSP définies comme requêtes lorsqu'elles arrivent sans identifiant JSON-RPC ; en particulier, une notification `initialize` ne déclenche aucun traitement d'initialisation.
