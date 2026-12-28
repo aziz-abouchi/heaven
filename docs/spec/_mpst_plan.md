@@ -82,9 +82,10 @@ Deux défauts de frontière sont corrigés dans l'incrément associé :
 - `GlobalProtocol.project` vérifie maintenant que le rôle apparaît dans le
   protocole complet. Un rôle absent produit `RoleNotInProtocol`, au lieu
   d'être silencieusement ramené à `SessionType.end`.
-- La récursion utilise un helper interne qui ne répète pas ce contrôle sur
-  chaque suffixe. Un rôle présent uniquement dans une étape antérieure reste
-  donc projetable lorsque les étapes suivantes ne le concernent pas.
+- La projection parcourt la chaîne entière sans récursion et collecte
+  uniquement les interactions du rôle. Un rôle présent uniquement dans une
+  étape antérieure reste donc projetable lorsque les étapes suivantes ne le
+  concernent pas.
 - `SessionType.deinit` libère les nœuds alloués par projection de manière itérative et cycle-safe.
 - Si l'allocation d'un nœud de projection échoue après la construction de son
   suffixe, le suffixe est libéré via `errdefer`.
@@ -99,7 +100,7 @@ Zig doit être confirmée par CI.
 
 ### Nettoyage idempotent du protocole global
 
-`GlobalProtocol.deinit` détache maintenant son suffixe avant de le détruire récursivement. Un second appel ne peut donc pas suivre un pointeur déjà libéré. Un test avec `std.testing.allocator` appelle deux fois la libération et vérifie que le lien reste nul.
+`GlobalProtocol.deinit` coupe les cycles malformés, détache le suffixe et le libère itérativement. Un second appel ne peut donc pas suivre un pointeur déjà libéré. Un test avec `std.testing.allocator` appelle deux fois la libération et vérifie que le lien reste nul.
 
 
 ### Refus des protocoles cycliques mal formés
