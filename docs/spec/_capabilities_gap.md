@@ -1,32 +1,23 @@
 # Capabilities : état réel et dette restante (C5)
 
-**État vérifié** : 2026-12-27
+**État vérifié** : 2026-12-28
 
 ## Implémentation présente
 
-- `cap_acquire(scope)` accepte un kind explicite (par ex. `fs:read`,
-  `net:connect`, `tls:read`) et une ressource facultative séparée par un
-  `:` supplémentaire (par ex. `net:connect:example.org`). Il crée un
-  identifiant dans `Engine.capabilities` et met en cache le couple
-  kind/ressource ; une acquisition identique dans le même Engine renvoie
-  le même ID.
-- `checkCap(engine, id, kind, resource)` rejette les ID inconnus, les
-  types incompatibles et les ressources hors du scope autorisé.
-- Les kinds sont désormais strictement typés : le kind universel `any`
-  n'est plus accepté par `parseCapKind` et ne peut plus être créé via
-  `cap_acquire`. Un handle ne peut autoriser qu'un seul kind.
-- `@net_set_timeout` refuse les descripteurs négatifs, les secondes négatives et les conversions secondes→nanosecondes qui déborderaient `u64` ; le chemin est indisponible sur les cibles freestanding.
-- Les chemins `@net_socket`, `@net_socket_udp`, `@net_connect`,
-  `@net_listen`, `@net_accept`, `@net_read`, `@net_write`,
-  `@net_close`, les opérations UDP vérifiées, `@fs_read` et
-  `@egraph_snapshot` appellent `checkCap` avant l'effet. La primitive
-  agrégée `@net_http_respond`, qui contournait les contrôles TCP, échoue
-  désormais fermé avec `NotSupported`. Le snapshot E-Graph valide son
-  handle puis retourne `NotSupported` tant que le snapshot réel n'est
-  pas raccordé.
-- Les scopes de ressource exacts sont privilégiés ; le wildcard explicite
-  `*` autorise un préfixe. Le cas historique IP:port reste limité au
-  séparateur `:`.
+| Primitive / famille | Contrôle runtime vérifié | Ressource et limites restantes |
+|---|---|---|
+| TCP `@net_socket`, `@net_connect`, `@net_listen` | Kinds dédiés, handles OS opaques détenus par Engine | IP:port pour client ; port d'écoute pour listener |
+| TCP `@net_accept`, `@net_read`, `@net_write`, `@net_close` | Kind vérifié avant effet ; handles inconnus, mauvais rôle ou attachés à TLS rejetés | Ressource héritée du socket TCP dans la table Engine |
+| TLS `@tls_connect/read/write/close` | Kind distinct par opération ; handle TLS détenu par Engine | Hostname lié au handle TCP ; NUL dans le hostname rejeté ; validation certificat/hostname par le backend |
+| UDP `@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout` | Kinds vérifiés sur les chemins raccordés | `sendto` contrôle IP:port ; provenance/source attendue de `recvfrom` et liaison socket/handle restent à auditer |
+| Filesystem `@fs_read` | Handle `fs_read`, kind et scope contrôlés ; NUL et segments `..` rejetés | Canonicalisation réelle, symlinks et TOCTOU non résolus |
+| E-Graph `@egraph_snapshot` | Handle `egraph_snapshot` vérifié | Échoue fermé avec `NotSupported` tant que le snapshot réel n'est pas implémenté |
+| HTTP agrégé `@net_http_respond` | Échoue fermé avec `NotSupported` | Ne contourne pas les capabilities TCP |
+
+- `cap_acquire(scope)` crée ou réutilise un identifiant dans `Engine.capabilities` ; l'acquisition reste self-service.
+- `checkCap(engine, id, kind, resource)` rejette les ID inconnus, les kinds incompatibles et les ressources hors scope.
+- Le kind universel `any` n'est pas accepté. Les scopes sont exacts par défaut ; le suffixe explicite `*` demande un préfixe. Le matching réseau tient compte du séparateur IP:port.
+- `@net_set_timeout` rejette les descripteurs/secondes négatifs et les conversions secondes→nanosecondes qui déborderaient `u64` ; il est indisponible sur les cibles freestanding.
 
 ## Limites de sécurité restantes
 
@@ -39,7 +30,7 @@ frontière d'autorisation/sandbox :
 2. **Pas de linéarité** : les handles ne sont pas consommés après usage.
 3. **Pas de révocation/expiration** : les entrées vivent avec l'Engine.
 4. **Couverture à auditer** : chaque primitive d'effet doit être reliée à
-   une capability, notamment TLS, les syscalls bruts et les chemins d'accès indirects.
+   une capability, notamment les opérations UDP, les syscalls bruts et les chemins d'accès indirects ; TCP/TLS ont déjà des contrôles dédiés sur les opérations répertoriées ci-dessus.
 5. **Portée de l'autorité** : les handles TCP sont désormais opaques,
    Engine-owned et associés à une ressource (IP:port pour un client,
    port d'écoute pour un serveur). Les opérations accept/read/write/close
