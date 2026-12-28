@@ -23,7 +23,7 @@ The shared JSON Schema is [`docs/spec/diagnostic.schema.json`](spec/diagnostic.s
 
 ## Self-hosting requirement
 
-The Python doctor and all current Zig/Python/shell tooling are transitional bootstrap implementations. The mandatory migration ledger, target module map, bootstrap stages and removal criteria are defined in [`docs/spec/_self_hosted_toolchain.md`](spec/_self_hosted_toolchain.md). No Heaven-specific tool is intended to remain implemented in a non-Heaven language. Host OS interfaces and external target toolchains remain integration boundaries; Heaven-owned orchestration and policy do not.
+The Python doctor and all current Zig/Python/shell tooling are transitional bootstrap implementations. The first Heaven-native slice now exists at `tools/doctor.hvn`: it checks the presence of core repository inputs, but it does not yet inspect host tool versions or process environment. Its execution has not yet been validated in CI, so it is not a replacement for the bootstrap doctor. The mandatory migration ledger, target module map, bootstrap stages and removal criteria are defined in [`docs/spec/_self_hosted_toolchain.md`](spec/_self_hosted_toolchain.md). No Heaven-specific tool is intended to remain implemented in a non-Heaven language. Host OS interfaces and external target toolchains remain integration boundaries; Heaven-owned orchestration and policy do not.
 
 ## Next implementation slices
 
