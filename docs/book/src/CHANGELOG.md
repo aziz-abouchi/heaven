@@ -1,3 +1,11 @@
+## 2026-12-28 — Mesures obligatoires pour les optimisations
+
+- Ajoute `Measurement` avec baseline, valeur candidate et direction d'amélioration (`lower_is_better` / `higher_is_better`).
+- Ajoute `Receipt.initPerformance` ; un reçu de performance sans mesure est rejeté.
+- Une optimisation mesurée en régression rejette la transaction ; une amélioration stricte est nécessaire.
+- Ajoute des tests pour absence de mesure et régression.
+- Précise la limite actuelle : le contrat ne transporte pas encore corpus, paramètres, environnement, répétitions ni dispersion statistique.
+
 ## 2026-12-28 — Unification correction / optimisation
 
 - Unifie correction de défaut, optimisation performance, optimisation ressources et refactorisation dans le même moteur de changement vérifié.
