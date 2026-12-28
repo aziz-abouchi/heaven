@@ -1,0 +1,62 @@
+# Fondations des métadonnées MIR typées
+
+**Date :** 2026-12-28  
+**Statut :** premier incrément de vocabulaire de types et de validation implémenté dans `src/core/mir/typed.zig`. Non intégré encore à chaque registre/instruction MIR. Non validé par exécution locale Zig dans cette livraison.
+
+## Décision
+
+Le MIR ne doit pas faire de `i64` son modèle universel de valeurs. Cette fondation formalise quatre couches distinctes :
+
+1. identité du type logique ;
+2. quantité QTT ;
+3. classe de représentation ;
+4. layout physique cible.
+
+Aucune couche ne peut être déduite silencieusement d'une autre. En particulier, une classe `integer(bits=64)` n'est pas le type logique `Int`, et un pointeur n'est pas un entier source.
+
+## API initiale
+
+`src/core/mir/typed.zig` expose :
+
+- `LogicalTypeRef` : type interné, expression dépendante, variable d'inférence ou absence explicite ;
+- `Quantity` : zéro, un, oméga, linéaire et effacé ;
+- `RepresentationClass` : booléen, entier signé/non signé de largeur explicite, flottant, pointeur, référence, agrégat, fonction, opaque ou unité ;
+- `Layout` : taille, alignement, offsets de champs et taille du tag, sans identité de type logique ;
+- `ValueMetadata` : assemblage de ces informations avec provenance facultative.
+
+Les références dépendantes sont conservées comme identités d'expressions. Elles ne sont pas aplaties dans un type machine. Les variables d'inférence non résolues sont rejetées avant lowering.
+
+## Contrats de validation
+
+- `validateLogical` exige une identité logique résolue, mais n'exige aucune représentation ni aucun layout.
+- `validateForLowering` exige en plus une classe de représentation et vérifie les largeurs entières ainsi que le layout lorsqu'il est fourni.
+- Le layout reste facultatif tant que la passe de cible n'a pas à le matérialiser.
+- Les erreurs sont explicites ; aucun fallback vers i64, pointeur ou type inconnu n'est autorisé.
+
+## Portée réelle de cet incrément
+
+Cet ajout est une fondation additive. Il n'a pas encore :
+- ajouté une table `Reg -> ValueMetadata` à `MirFunction` ;
+- typé les définitions, paramètres de blocs, phi, appels ou instructions mémoire ;
+- migré l'interpréteur, QBE ou WASM ;
+- changé la sémantique du MIR historique.
+
+Ces opérations doivent être faites dans des incréments séparés, avec remappage des métadonnées lors du lifting de closures, de la fusion SCC, des transformations SSA et de toute copie de blocs. L'intégration doit échouer explicitement si une transformation oublie de copier ou remapper les métadonnées.
+
+## Tests ajoutés
+
+Le module contient des tests couvrant :
+- indépendance entre type logique et représentation ;
+- conservation d'une référence de type dépendant ;
+- rejet d'une représentation entière de largeur nulle ;
+- alignement non puissance de deux et offsets hors objet.
+
+Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI.
+
+## Suite
+
+1. Introduire une table compacte indexée par `Reg`, avec trous explicites et aucune valeur par défaut implicite.
+2. Ajouter des opérations d'insertion/remappage transactionnelles pour les copies et fusions MIR.
+3. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
+4. Typer les constantes, résultats d'opérations et entrées phi.
+5. Construire V2 types et V3 QTT avant toute activation de lowering typé.
