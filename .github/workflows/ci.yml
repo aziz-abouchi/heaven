@@ -260,6 +260,8 @@ jobs:
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
       # Executes the manifest workloads on optimized native binaries; results go to the job summary.
       - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
+        env:
+          HEAVEN_PROFILE_COMPILE: "1"
         run: |
           set -euo pipefail
           python3 bench/compare/run.py --runs 5 --build-runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
