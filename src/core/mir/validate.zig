@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const mir_types = @import("types.zig");
+const mir_typed = @import("typed.zig");
 
 const Reg = mir_types.Reg;
 const Instr = mir_types.Instr;
@@ -453,4 +454,217 @@ pub fn validateSsa(function: anytype, parameter_regs: []const Reg) SsaValidation
             .fallthrough => return error.UnresolvedFallthrough,
         }
     }
+}
+
+
+/// Typed metadata is validated separately from structural SSA validity.
+/// This pass checks only invariants that the current additive migration can
+/// establish: metadata must refer to an allocated register and its logical
+/// type must be resolved. Representation/layout validation belongs to the
+/// target-lowering boundary and is intentionally not required here.
+pub const TypedMetadataValidationError = error{
+    TypedMetadataRegisterOutOfRange,
+    InvalidLogicalMetadata,
+};
+
+pub fn validateTypedMetadata(function: anytype) TypedMetadataValidationError!void {
+    const register_count: usize = function.next_value;
+    for (function.typed_values.entries.items, 0..) |maybe_metadata, index| {
+        const metadata = maybe_metadata orelse continue;
+        if (index >= register_count) return error.TypedMetadataRegisterOutOfRange;
+        metadata.validateLogical() catch return error.InvalidLogicalMetadata;
+    }
+}
+
+fn logicalTypeRefEql(left: mir_typed.LogicalTypeRef, right: mir_typed.LogicalTypeRef) bool {
+    return switch (left) {
+        .interned => |a| switch (right) { .interned => |b| a == b, else => false },
+        .dependent_expr => |a| switch (right) { .dependent_expr => |b| a == b, else => false },
+        .inference_var => |a| switch (right) { .inference_var => |b| a == b, else => false },
+        .unresolved => switch (right) { .unresolved => true, else => false },
+    };
+}
+
+pub const TypedSsaMetadataValidationError = TypedMetadataValidationError || error{
+    MissingPhiInputMetadata,
+    PhiLogicalTypeMismatch,
+    PhiQuantityMismatch,
+    MissingCallResultMetadata,
+    CallResultLogicalTypeMismatch,
+    CallResultQuantityMismatch,
+    CallArgumentLogicalTypeMismatch,
+    CallArgumentQuantityMismatch,
+};
+
+fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared: u32) bool {
+    return switch (reference) {
+        .dependent_expr => |expr_id| expr_id == declared,
+        .interned, .inference_var, .unresolved => false,
+    };
+}
+
+/// Validate one direct call against available parameter and result contracts.
+fn validateOneTypedDirectCall(function: anytype, store: anytype, call: anytype) TypedSsaMetadataValidationError!void {
+    const signature = store.functionSignature(call.name) orelse return;
+    // Check every argument for which both sides already expose metadata.
+    // Missing legacy argument metadata is tolerated during migration; it is
+    // never fabricated here.
+    const checked_args = @min(call.args.len, signature.params.len);
+    for (call.args[0..checked_args], signature.params[0..checked_args]) |argument, parameter| {
+        if (function.typed_values.get(argument)) |argument_metadata| {
+            if (parameter.ty) |parameter_type| {
+                if (!logicalTypeMatchesDeclaredExpr(argument_metadata.logical_type, parameter_type))
+                    return error.CallArgumentLogicalTypeMismatch;
+            }
+            if (parameter.quantity) |parameter_quantity| {
+                if (argument_metadata.quantity != parameter_quantity)
+                    return error.CallArgumentQuantityMismatch;
+            }
+        }
+    }
+
+    const declared_type = signature.return_type;
+    const declared_quantity = signature.return_quantity;
+    if (declared_type == null and declared_quantity == null) return;
+    const metadata = function.typed_values.get(call.dest) orelse {
+        if (declared_type != null and declared_quantity != null)
+            return error.MissingCallResultMetadata;
+        return;
+    };
+    if (declared_type) |type_id| {
+        if (!logicalTypeMatchesDeclaredExpr(metadata.logical_type, type_id))
+            return error.CallResultLogicalTypeMismatch;
+    }
+    if (declared_quantity) |quantity| {
+        if (metadata.quantity != quantity)
+            return error.CallResultQuantityMismatch;
+    }
+}
+
+/// Check direct user and external calls against their declared Core contracts.
+/// Indirect calls need an independently resolved function-type contract.
+pub fn validateTypedCallResults(function: anytype, store: anytype) TypedSsaMetadataValidationError!void {
+    for (function.blocks.items) |block| {
+        for (block.instrs.items) |instruction| {
+            switch (instruction) {
+                .call_user => |call| try validateOneTypedDirectCall(function, store, call),
+                .extern_call => |call| try validateOneTypedDirectCall(function, store, call),
+                else => {},
+            }
+        }
+    }
+}
+
+/// Validate metadata transport across SSA phi nodes. This is intentionally
+/// conservative: when a destination carries a contract, every incoming edge
+/// must carry the exact same resolved logical type and QTT quantity. More
+/// expressive subtyping/coercion rules belong to the dependent Core checker.
+pub fn validateTypedSsaMetadata(function: anytype) TypedSsaMetadataValidationError!void {
+    try validateTypedMetadata(function);
+    for (function.blocks.items) |block| {
+        for (block.instrs.items) |instruction| {
+            switch (instruction) {
+                .phi => |phi| {
+                    const expected = function.typed_values.get(phi.dest) orelse continue;
+                    for (phi.incoming) |incoming| {
+                        const actual = function.typed_values.get(incoming.value) orelse
+                            return error.MissingPhiInputMetadata;
+                        if (!logicalTypeRefEql(expected.logical_type, actual.logical_type))
+                            return error.PhiLogicalTypeMismatch;
+                        if (expected.quantity != actual.quantity)
+                            return error.PhiQuantityMismatch;
+                    }
+                },
+                else => {},
+            }
+        }
+    }
+}
+
+test "typed SSA metadata validator rejects a phi with missing incoming contract" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    try table.set(allocator, 2, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    const incoming = [_]mir_types.PhiEntry{.{ .value = 1, .block = 0 }};
+    const instructions = [_]Instr{.{ .phi = .{ .dest = 2, .incoming = &incoming } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .fallthrough }};
+    const fixture = .{ .next_value = @as(u32, 3), .typed_values = table, .blocks = .{ .items = @constCast(&blocks) } };
+    try std.testing.expectError(error.MissingPhiInputMetadata, validateTypedSsaMetadata(fixture));
+}
+
+test "typed SSA metadata validator rejects a phi logical type mismatch" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    try table.set(allocator, 1, .{ .logical_type = .{ .dependent_expr = 18 }, .quantity = .one });
+    try table.set(allocator, 2, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    const incoming = [_]mir_types.PhiEntry{.{ .value = 1, .block = 0 }};
+    const instructions = [_]Instr{.{ .phi = .{ .dest = 2, .incoming = &incoming } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .fallthrough }};
+    const fixture = .{ .next_value = @as(u32, 3), .typed_values = table, .blocks = .{ .items = @constCast(&blocks) } };
+    try std.testing.expectError(error.PhiLogicalTypeMismatch, validateTypedSsaMetadata(fixture));
+}
+
+test "typed SSA metadata validator rejects a phi quantity mismatch" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    try table.set(allocator, 1, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .omega });
+    try table.set(allocator, 2, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    const incoming = [_]mir_types.PhiEntry{.{ .value = 1, .block = 0 }};
+    const instructions = [_]Instr{.{ .phi = .{ .dest = 2, .incoming = &incoming } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .fallthrough }};
+    const fixture = .{ .next_value = @as(u32, 3), .typed_values = table, .blocks = .{ .items = @constCast(&blocks) } };
+    try std.testing.expectError(error.PhiQuantityMismatch, validateTypedSsaMetadata(fixture));
+}
+
+test "typed metadata validator accepts sparse complete logical contracts" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 1, .{
+        .logical_type = .{ .dependent_expr = 17 },
+        .quantity = .one,
+    });
+    const fixture = .{ .next_value = @as(u32, 3), .typed_values = table };
+    try validateTypedMetadata(fixture);
+}
+
+test "typed metadata validator rejects metadata outside allocated registers" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 2, .{
+        .logical_type = .{ .interned = 7 },
+        .quantity = .omega,
+    });
+    const fixture = .{ .next_value = @as(u32, 2), .typed_values = table };
+    try std.testing.expectError(error.TypedMetadataRegisterOutOfRange, validateTypedMetadata(fixture));
+}
+
+test "typed metadata validator rejects unresolved logical types" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{
+        .logical_type = .unresolved,
+        .quantity = .omega,
+    });
+    const fixture = .{ .next_value = @as(u32, 1), .typed_values = table };
+    try std.testing.expectError(error.InvalidLogicalMetadata, validateTypedMetadata(fixture));
+}
+
+
+/// Compose the existing structural SSA checks with the independent logical
+/// metadata checks. This remains opt-in while legacy MIR producers are migrated.
+pub fn validateSsaWithTypedMetadata(
+    function: anytype,
+    parameter_regs: []const Reg,
+) (SsaValidationError || TypedMetadataValidationError)!void {
+    try validateSsa(function, parameter_regs);
+    try validateTypedMetadata(function);
 }
