@@ -58,6 +58,12 @@ pub const Task = struct {
     /// Optional energy allowance; consumption is not yet measured here.
     energy_budget_pj: ?u64 = null,
 
+    /// Opaque handle of a continuation captured by the execution runtime.
+    /// The scheduler stores identity only; it does not own or serialize it.
+    continuation_id: ?ContinuationId = null,
+    /// Monotone per-task generation, preventing replay of stale continuation tokens.
+    continuation_generation: u64 = 0,
+
     // ─── D8 3a-3-c : corps executables ───
     /// Fonction `state -> valeur | (perform "yield")`.
     body_fn: ?u64 = null,
@@ -65,9 +71,4 @@ pub const Task = struct {
     current_state: ?u64 = null,
     /// Etat capture par `yield` (consomme par le scheduler).
     pending_state: ?u64 = null,
-    /// Opaque handle of a continuation captured by the execution runtime.
-    /// The scheduler stores identity only; it does not own or serialize it.
-    continuation_id: ?ContinuationId = null,
-    /// Monotone per-task generation, preventing replay of stale continuation tokens.
-    continuation_generation: u64 = 0,
 };
