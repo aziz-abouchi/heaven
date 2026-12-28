@@ -169,12 +169,40 @@ pub fn emitWit(allocator: Allocator, source: []const u8) ![]u8 {
     return out.toOwnedSlice(allocator);
 }
 
+/// Injective encoding from the accepted WIT kebab-case alphabet to C identifiers.
+///
+/// The escape marker 'z' is itself escaped as "zz"; '-' becomes "z2d".
+/// Therefore the encoded component never contains '_', which remains an
+/// unambiguous separator between package/interface/function components.
+/// Escaping '-' alone is insufficient because it can collide at boundaries.
 fn cIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
-    const result = try allocator.dupe(u8, name);
-    for (result) |*ch| {
-        if (ch.* == '-') ch.* = '_';
+    var result: std.ArrayList(u8) = .empty;
+    errdefer result.deinit(allocator);
+    for (name) |ch| {
+        switch (ch) {
+            'z' => try result.appendSlice(allocator, "zz"),
+            '-' => try result.appendSlice(allocator, "z2d"),
+            else => try result.append(allocator, ch),
+        }
     }
-    return result;
+    return result.toOwnedSlice(allocator);
+}
+
+fn cParameterIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
+    const encoded = try cIdentifier(allocator, name);
+    defer allocator.free(encoded);
+    // Parameter names are not part of the C ABI. Prefixing every parameter
+    // avoids C/C23 keywords and implementation-reserved identifiers without
+    // maintaining a fragile keyword table.
+    return std.fmt.allocPrint(allocator, "hvn_arg_{s}", .{encoded});
+}
+
+fn firstCFunctionSymbol(header: []const u8) ?[]const u8 {
+    const marker = " hvn_";
+    const marker_start = std.mem.indexOf(u8, header, marker) orelse return null;
+    const start = marker_start + 1;
+    const end = std.mem.indexOfScalarPos(u8, header, start, '(') orelse return null;
+    return header[start..end];
 }
 
 pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
@@ -220,7 +248,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
             for (params, 0..) |param, index| {
                 if (index != 0) try append(allocator, &out, ", ");
                 const param_name = try fieldString(param, "name");
-                const c_param = try cIdentifier(allocator, param_name);
+                const c_param = try cParameterIdentifier(allocator, param_name);
                 defer allocator.free(c_param);
                 const param_type = try fieldString(param, "type");
                 try appendFmt(allocator, &out, "{s} {s}", .{ try cType(param_type), c_param });
@@ -467,9 +495,70 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t hvn_heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_heaven_calculator_api_negate(int32_t value);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t hvn_heaven_calculator_api_add(int64_t hvn_arg_lhs, int64_t hvn_arg_rhs);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_heaven_calculator_api_negate(int32_t hvn_arg_value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float hvn_arg_value);") != null);
+}
+
+test "C identifier mangling is injective across package component boundaries" {
+    const allocator = std.testing.allocator;
+    const first = try cIdentifier(allocator, "foo-bar");
+    defer allocator.free(first);
+    const second = try cIdentifier(allocator, "foo");
+    defer allocator.free(second);
+    const third = try cIdentifier(allocator, "bar-baz");
+    defer allocator.free(third);
+    const fourth = try cIdentifier(allocator, "baz");
+    defer allocator.free(fourth);
+
+    try std.testing.expectEqualStrings("fooz2dbar", first);
+    const escape_marker = try cIdentifier(allocator, "z2d");
+    defer allocator.free(escape_marker);
+    const encoded_dash = try cIdentifier(allocator, "a-b");
+    defer allocator.free(encoded_dash);
+    try std.testing.expectEqualStrings("zz2d", escape_marker);
+    try std.testing.expectEqualStrings("az2db", encoded_dash);
+    try std.testing.expect(!std.mem.eql(u8, escape_marker, encoded_dash));
+    try std.testing.expect(!std.mem.eql(u8, first, second));
+    try std.testing.expect(!std.mem.eql(u8, third, fourth));
+
+    const a =
+        \\{"package":"foo-bar:baz","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const b =
+        \\{"package":"foo:bar-baz","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const header_a = try emitCHeader(allocator, a);
+    defer allocator.free(header_a);
+    const header_b = try emitCHeader(allocator, b);
+    defer allocator.free(header_b);
+
+    const symbol_a = firstCFunctionSymbol(header_a) orelse return error.MissingGeneratedSymbol;
+    const symbol_b = firstCFunctionSymbol(header_b) orelse return error.MissingGeneratedSymbol;
+    try std.testing.expect(!std.mem.eql(u8, symbol_a, symbol_b));
+
+    const ambiguous_a =
+        \\{"package":"a:x2d-b","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const ambiguous_b =
+        \\{"package":"a-x2d:b","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const header_ambiguous_a = try emitCHeader(allocator, ambiguous_a);
+    defer allocator.free(header_ambiguous_a);
+    const header_ambiguous_b = try emitCHeader(allocator, ambiguous_b);
+    defer allocator.free(header_ambiguous_b);
+    const symbol_ambiguous_a = firstCFunctionSymbol(header_ambiguous_a) orelse return error.MissingGeneratedSymbol;
+    const symbol_ambiguous_b = firstCFunctionSymbol(header_ambiguous_b) orelse return error.MissingGeneratedSymbol;
+    try std.testing.expect(!std.mem.eql(u8, symbol_ambiguous_a, symbol_ambiguous_b));
+}
+
+test "C header parameter names cannot collide with C keywords" {
+    const source =
+        \\{"package":"heaven:demo","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[{"name":"int","type":"s32"},{"name":"bool","type":"bool"}],"result":"s32"}]}
+    ;
+    const header = try emitCHeader(std.testing.allocator, source);
+    defer std.testing.allocator.free(header);
+    try std.testing.expect(std.mem.indexOf(u8, header, "hvn_heaven_demo_api_f(int32_t hvn_arg_int, uint32_t hvn_arg_bool);") != null);
 }
 
 test "unsupported ABI types are rejected, never approximated" {
