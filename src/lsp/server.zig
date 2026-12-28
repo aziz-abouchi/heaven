@@ -205,6 +205,12 @@ test "LSP JSON-RPC fields reject wrong types and negative positions" {
     const encoded_id = (try jsonIdJson(allocator, string_id_parsed.value)).?;
     defer allocator.free(encoded_id);
     try std.testing.expectEqualStrings("\"request-42\"", encoded_id);
+    const integer_id_source = "{\"id\":42}";
+    const integer_id_parsed = try std.json.parseFromSlice(std.json.Value, allocator, integer_id_source, .{});
+    defer integer_id_parsed.deinit();
+    const encoded_integer_id = (try jsonIdJson(allocator, integer_id_parsed.value)).?;
+    defer allocator.free(encoded_integer_id);
+    try std.testing.expectEqualStrings("42", encoded_integer_id);
     const position = jsonObjectField(parsed.value, "position") orelse return error.TestUnexpectedResult;
     try std.testing.expect(jsonU32Field(position, "line") == null);
     try std.testing.expectEqual(@as(u32, 2), jsonU32Field(position, "character").?);
