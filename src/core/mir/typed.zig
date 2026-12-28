@@ -148,7 +148,7 @@ test "lowering rejects zero-width integer representations" {
         .quantity = .omega,
         .representation = .{ .integer = .{ .bits = 0, .signed = true } },
     };
-    try @import("std").testing.expectError(error.InvalidRepresentationWidth, value.validateForLowering);
+    try @import("std").testing.expectError(error.InvalidRepresentationWidth, value.validateForLowering());
 }
 
 test "layout alignment and field bounds are checked" {
