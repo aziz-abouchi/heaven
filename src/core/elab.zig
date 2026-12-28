@@ -2189,6 +2189,29 @@ test "typed equation annotations are rejected instead of discarded" {
 }
 
 
+test "TypeChecker Pi substitution preserves binder QTT quantity" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const nat = try store.sym("Nat");
+    const f_sym = try store.sym("F");
+    const y = try store.sym("y");
+    const z = try store.sym("z");
+    const codomain = try store.apply(f_sym, &.{y});
+    const pi = try store.piWithQuantity("x", nat, codomain, .linear);
+
+    var checker = TypeChecker.init(allocator, &store);
+    const substituted = try checker.substVar(pi, "y", z);
+    const args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 2), args.len);
+    try std.testing.expectEqual(expr.Quantity.linear, store.binderQuantity(args[0]).?);
+
+    const substituted_codomain = store.get(args[1]);
+    try std.testing.expectEqual(expr.Tag.apply, substituted_codomain.tag);
+    try std.testing.expectEqual(z, store.applyArgs(substituted_codomain)[0]);
+}
+
 test "TypeChecker substitutions snapshot apply siblings across Store growth" {
     const allocator = std.testing.allocator;
     var store = expr.Store.init(allocator);
