@@ -869,7 +869,8 @@ pub const TypeChecker = struct {
         const node = self.store.get(id);
         if (node.tag != .sym) return null;
         const name = self.store.interner.resolve(node.payload);
-        inline for (.{ .zero, .one, .omega, .linear, .erased }) |quantity| {
+        const quantities = [_]expr.Quantity{ .zero, .one, .omega, .linear, .erased };
+        for (quantities) |quantity| {
             if (std.mem.eql(u8, name, quantityTypeName(quantity))) return quantity;
         }
         return null;
