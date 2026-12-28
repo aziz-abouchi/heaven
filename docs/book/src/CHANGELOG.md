@@ -1,3 +1,9 @@
+## 2026-12-28 — Diagnostics LSP versionnés
+
+- Les notifications `textDocument/publishDiagnostics` émises après `didOpen` et `didChange` incluent la version du document analysé.
+- Le client peut ainsi écarter des diagnostics calculés sur un texte devenu obsolète ; le vidage après `didClose` reste sans version.
+- Ajoute un test de sérialisation vérifiant la présence de la version et la forme du tableau de diagnostics.
+
 ## 2026-12-28 — Borne des lots d'éditions LSP
 
 - Limite chaque notification `didChange` à 4 096 entrées `contentChanges`, en complément des budgets de documents et de texte, pour borner le coût CPU/allocation.
