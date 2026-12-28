@@ -150,7 +150,7 @@ test "decodePacket rejects packets above the transport bound" {
     try std.testing.expectError(error.PacketTooLarge, decodePacket(packet));
 }
 
-test "peerIdMatches binds envelope identity to authenticated DataChannel peer" {
+test "peerIdMatches checks envelope identity against the session peer identifier" {
     const expected = [_]u8{0xAB} ** 16;
     try std.testing.expect(peerIdMatches(&expected, expected));
     var other = expected;
