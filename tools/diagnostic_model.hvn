@@ -71,6 +71,10 @@ proof_claim_valid proof_differentially_validated none = true
 proof_claim_valid proof_trusted none = true
 proof_claim_valid _ (some _) = false
 
+-- Validate the proof-status/evidence pair on a complete diagnostic value.
+diagnostic_proof_valid (diagnostic code severity message source uri range related status help evidence) =
+  (proof_claim_valid status evidence)
+
 related_count related_nil = 0
 related_count (related_cons _ rest) = 1 + (related_count rest)
 
