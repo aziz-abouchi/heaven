@@ -522,8 +522,8 @@ fn BufferedReader(comptime Reader: type) type {
                 const byte = self.readByte() orelse return null;
                 header_total += 1;
                 if (header_total > maxLspHeaderBytes) return null;
-                if (byte == '\\n') {
-                    const trimmed = std.mem.trim(u8, header_buf[0..header_len], &.{ '\\r', '\\n', ' ' });
+                if (byte == '\n') {
+                    const trimmed = std.mem.trim(u8, header_buf[0..header_len], &.{ '\r', '\n', ' ' });
                     if (trimmed.len == 0) break;
                     if (header_overflow) return null;
                     switch (parseContentLengthHeader(trimmed)) {
@@ -573,7 +573,7 @@ const TestInputReader = struct {
 
 test "LSP buffered input preserves coalesced frames without losing bytes" {
     const allocator = std.testing.allocator;
-    const source = "Content-Length: 3\\r\\n\\r\\nabcContent-Length: 2\\r\\n\\r\\nde";
+    const source = "Content-Length: 3\r\n\r\nabcContent-Length: 2\r\n\r\nde";
     var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
 
     const first = input.readMessage(allocator) orelse return error.TestUnexpectedResult;
@@ -587,7 +587,7 @@ test "LSP buffered input preserves coalesced frames without losing bytes" {
 
 test "LSP buffered input handles fragmented headers and bodies" {
     const allocator = std.testing.allocator;
-    const source = "Content-Length: 5\\r\\n\\r\\nhello";
+    const source = "Content-Length: 5\r\n\r\nhello";
     var input = BufferedReader(TestInputReader){ .reader = .{ .data = source, .max_chunk = 1 } };
     const message = input.readMessage(allocator) orelse return error.TestUnexpectedResult;
     defer allocator.free(message);
@@ -596,14 +596,14 @@ test "LSP buffered input handles fragmented headers and bodies" {
 
 test "LSP buffered input rejects duplicate content length headers" {
     const allocator = std.testing.allocator;
-    const source = "Content-Length: 1\\r\\nContent-Length: 1\\r\\n\\r\\nx";
+    const source = "Content-Length: 1\r\nContent-Length: 1\r\n\r\nx";
     var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
     try std.testing.expect(input.readMessage(allocator) == null);
 }
 
 test "LSP buffered input releases truncated message bodies" {
     const allocator = std.testing.allocator;
-    const source = "Content-Length: 5\\r\\n\\r\\nabc";
+    const source = "Content-Length: 5\r\n\r\nabc";
     var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
     try std.testing.expect(input.readMessage(allocator) == null);
 }
