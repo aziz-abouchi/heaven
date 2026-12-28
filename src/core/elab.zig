@@ -2403,3 +2403,31 @@ test "TypeChecker substVar respects the scope of dependent Pi binders" {
     const codomain_args = store.applyArgs(store.get(pi_args[1]));
     try std.testing.expectEqual(x, codomain_args[0]);
 }
+
+
+test "TypeChecker substVar alpha-renames a dependent Pi binder to avoid capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const z = try store.sym("z");
+    const nat = try store.sym("Nat");
+    const codomain = try store.call("F", &.{ x, z });
+    const pi = try store.pi("z", nat, codomain);
+
+    // Replacing x by z must not turn the free z into the Pi-bound variable.
+    const substituted = try checker.substVar(pi, "x", z);
+    const pi_args = store.applyArgs(store.get(substituted));
+    const binder = store.get(pi_args[0]);
+    const fresh_name = store.interner.resolve(binder.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "z"));
+
+    const body_args = store.applyArgs(store.get(pi_args[1]));
+    try std.testing.expectEqual(@as(usize, 2), body_args.len);
+    try std.testing.expectEqual(z, body_args[0]);
+    const renamed_occurrence = store.get(body_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed_occurrence.tag);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed_occurrence.payload));
+}
