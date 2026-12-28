@@ -7,9 +7,19 @@ const mir_types = @import("mir/types.zig");
 const mir_compile = @import("mir/compile.zig");
 pub const mir_interp = @import("mir/interp.zig");
 pub const mir_validate = @import("mir/validate.zig");
+pub const mir_typed = @import("mir/typed.zig");
 
 const Sym = expr_mod.Sym;
 const Store = expr_mod.Store;
+
+fn logicalTypeRefEql(left: mir_typed.LogicalTypeRef, right: mir_typed.LogicalTypeRef) bool {
+    return switch (left) {
+        .interned => |a| switch (right) { .interned => |b| a == b, else => false },
+        .dependent_expr => |a| switch (right) { .dependent_expr => |b| a == b, else => false },
+        .inference_var => |a| switch (right) { .inference_var => |b| a == b, else => false },
+        .unresolved => switch (right) { .unresolved => true, else => false },
+    };
+}
 pub const Id = mir_types.Id;
 pub const Reg = mir_types.Reg;
 pub const BlockId = mir_types.BlockId;
@@ -87,6 +97,9 @@ pub const MirFunction = struct {
     /// Nature statique des registres issus d'un champ de constructeur type
     /// (registres uniques par fonction : pas de confusion par ombrage).
     reg_kinds: std.AutoHashMapUnmanaged(Reg, engine_mod.FieldKind) = .{},
+    /// Optional logical/QTT metadata keyed by the stable MIR register id.
+    /// Missing entries are explicit: legacy MIR values are not silently typed.
+    typed_values: mir_typed.ValueMetadataTable = .{},
     /// Lambdas lifted en attente : versees dans fn_defs a des points sur (flushLifted),
     /// car une ecriture dans fn_defs invaliderait les getPtr tenus par precompileUserFns.
     pending: std.ArrayListUnmanaged(struct { sym: Sym, def: FnDef }) = .{},
@@ -256,6 +269,15 @@ pub const MirFunction = struct {
         } });
         wrapper.blocks.items[0].terminator = .{ .ret = dest_r };
 
+        // Preserve the typed contract of the stable parameter registers.
+        // The wrapper has a different body, so local non-parameter values
+        // from the replaced implementation must not leak into it.
+        for (def.param_regs) |param_reg| {
+            if (def.fn_mir.valueMetadata(param_reg)) |metadata| {
+                try wrapper.setValueMetadata(param_reg, metadata);
+            }
+        }
+
         // Liberer l'ancien corps (blocs + slices des instrs), puis
         // remplacer. param_regs et param_names restent ceux d'origine.
         def.fn_mir.deinit();
@@ -340,6 +362,8 @@ pub const MirFunction = struct {
 
             try copyBlocksForFusion(&fused, &def_a.fn_mir, allocator, 0, 1, a_sym, b_sym, scc_sym);
             try copyBlocksForFusion(&fused, &def_b.fn_mir, allocator, a_next, 1 + a_blocks, a_sym, b_sym, scc_sym);
+            try fused.typed_values.copyRemappedRange(allocator, &def_a.fn_mir.typed_values, 0, a_next);
+            try fused.typed_values.copyRemappedRange(allocator, &def_b.fn_mir.typed_values, a_next, b_next);
 
             try self.fn_defs.put(scc_sym, .{
                 .fn_mir = fused,
@@ -479,6 +503,7 @@ pub const MirFunction = struct {
                 const d = self.fn_defs.get(m) orelse continue;
                 const reg_off_mi: u32 = REG_BASE + reg_start[mi];
                 try copyBlocksForFusionN(&fused, &d.fn_mir, allocator, reg_off_mi, region_start[mi], scc, scc_sym);
+                try fused.typed_values.copyRemappedRange(allocator, &d.fn_mir.typed_values, reg_off_mi, d.fn_mir.next_value);
             }
 
             try self.fn_defs.put(scc_sym, .{
@@ -546,6 +571,7 @@ pub const MirFunction = struct {
         self.clos.deinit(self.allocator);
         self.clos_vals.deinit(self.allocator);
         self.reg_kinds.deinit(self.allocator);
+        self.typed_values.deinit(self.allocator);
         for (self.pending.items) |*p| {
             p.def.fn_mir.deinit();
             self.allocator.free(p.def.param_names);
@@ -563,6 +589,79 @@ pub const MirFunction = struct {
     pub fn findClos(self: *const MirFunction, reg: Reg) ?ClosInfo {
         for (self.clos.items) |c| if (c.marker == reg) return c;
         return null;
+    }
+
+    /// Attach explicit logical type, QTT and representation metadata to a register.
+    /// This does not infer a type or change legacy execution semantics.
+    pub fn setValueMetadata(self: *MirFunction, reg: Reg, metadata: mir_typed.ValueMetadata) !void {
+        if (reg >= self.next_value) return error.RegisterNotAllocated;
+        try self.typed_values.set(self.allocator, reg, metadata);
+    }
+
+    /// Returns null when the register has no explicit typed metadata.
+    pub fn valueMetadata(self: *const MirFunction, reg: Reg) ?mir_typed.ValueMetadata {
+        return self.typed_values.get(reg);
+    }
+
+    /// Attach a declared function result contract to a call destination.
+    /// Both the logical type and QTT quantity are required; incomplete
+    /// declarations remain absent rather than acquiring an invented quantity.
+    pub fn attachDeclaredCallResultMetadata(
+        self: *MirFunction,
+        store: *const Store,
+        function_name: Sym,
+        result: Reg,
+    ) !bool {
+        const signature = store.functionSignature(function_name) orelse return false;
+        const return_type = signature.return_type orelse return false;
+        const return_quantity = signature.return_quantity orelse return false;
+        try self.setValueMetadata(result, .{
+            .logical_type = .{ .dependent_expr = return_type },
+            .quantity = return_quantity,
+        });
+        return true;
+    }
+
+    /// Conservatively propagate a logical/QTT contract through a phi only
+    /// when every incoming value carries the same resolved contract. This is
+    /// metadata transport, not a substitute for dependent branch typing.
+    pub fn propagatePhiMetadata(
+        self: *MirFunction,
+        destination: Reg,
+        incoming: []const PhiEntry,
+    ) !bool {
+        if (incoming.len == 0 or self.valueMetadata(destination) != null) return false;
+        var common: ?mir_typed.ValueMetadata = null;
+        for (incoming) |entry| {
+            const metadata = self.valueMetadata(entry.value) orelse return false;
+            metadata.validateLogical() catch return false;
+            if (common) |previous| {
+                if (previous.quantity != metadata.quantity or
+                    !logicalTypeRefEql(previous.logical_type, metadata.logical_type))
+                    return false;
+            } else {
+                common = metadata;
+            }
+        }
+        const agreed = common orelse return false;
+        try self.setValueMetadata(destination, .{
+            .logical_type = agreed.logical_type,
+            .quantity = agreed.quantity,
+        });
+        return true;
+    }
+
+    /// Validate logical metadata against this function's allocated register
+    /// range. This is deliberately separate from backend representation checks.
+    pub fn validateTypedMetadata(self: *const MirFunction) mir_validate.TypedMetadataValidationError!void {
+        try mir_validate.validateTypedMetadata(self);
+    }
+
+    /// Validate typed contracts at SSA joins in addition to register bounds.
+    /// This does not replace dependent type checking or coercion validation.
+    pub fn validateTypedSsaMetadata(self: *const MirFunction) mir_validate.TypedSsaMetadataValidationError!void {
+        try mir_validate.validateTypedSsaMetadata(self);
+        if (self.store) |store| try mir_validate.validateTypedCallResults(self, store);
     }
 
     pub fn newReg(self: *MirFunction) Reg {
@@ -1365,6 +1464,13 @@ pub const MirFunction = struct {
         new_mir.fn_defs = self.fn_defs;
         new_mir.owns_fn_defs = false;
         new_mir.values = .{};
+        try new_mir.typed_values.copyRemappedRange(
+            self.allocator,
+            &fn_def.fn_mir.typed_values,
+            0,
+            fn_def.fn_mir.next_value,
+        );
+        new_mir.next_value = fn_def.fn_mir.next_value;
         return new_mir;
     }
 
@@ -1418,6 +1524,251 @@ pub const MirFunction = struct {
 // ═══════════════════════════════════════════════════
 // Tests
 // ═══════════════════════════════════════════════════
+
+test "mir — typed metadata validation rejects unresolved logical types" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const reg = mir.newReg();
+    try mir.setValueMetadata(reg, .{
+        .logical_type = .unresolved,
+        .quantity = .one,
+    });
+    try std.testing.expectError(error.InvalidLogicalMetadata, mir.validateTypedMetadata());
+}
+
+test "mir — function exposes typed SSA phi validation" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const source = mir.newReg();
+    const destination = mir.newReg();
+    try mir.setValueMetadata(destination, .{
+        .logical_type = .{ .dependent_expr = 12 },
+        .quantity = .one,
+    });
+    const incoming = try allocator.dupe(PhiEntry, &.{.{ .value = source, .block = 0 }});
+    try mir.blocks.append(allocator, .{
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .phi = .{ .dest = destination, .incoming = incoming } }}) },
+        .terminator = .fallthrough,
+    });
+    try std.testing.expectError(error.MissingPhiInputMetadata, mir.validateTypedSsaMetadata());
+}
+
+test "mir — direct call result metadata is checked against its declared Core signature" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const result_type = try store.sym("Nat");
+    try store.setFunctionSignatureWithReturnQuantity("produce", &.{}, result_type, .linear);
+    const function_sym = store.interner.lookup("produce") orelse return error.MissingSymbol;
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const result = mir.newReg();
+    const external_result = mir.newReg();
+    try mir.blocks.append(allocator, .{
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{
+            .{ .call_user = .{ .dest = result, .name = function_sym, .args = &.{} } },
+            .{ .extern_call = .{ .dest = external_result, .name = function_sym, .args = &.{} } },
+        }) },
+        .terminator = .fallthrough,
+    });
+
+    try std.testing.expectError(error.MissingCallResultMetadata, mir.validateTypedSsaMetadata());
+    try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type + 1 },
+        .quantity = .linear,
+    });
+    try std.testing.expectError(error.CallResultLogicalTypeMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.CallResultQuantityMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type },
+        .quantity = .linear,
+    });
+    try std.testing.expectError(error.MissingCallResultMetadata, mir.validateTypedSsaMetadata());
+    try mir.setValueMetadata(external_result, .{
+        .logical_type = .{ .dependent_expr = result_type },
+        .quantity = .linear,
+    });
+    try mir.validateTypedSsaMetadata();
+}
+
+test "mir — direct call argument metadata is checked against Core parameter contracts" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const argument_type = try store.sym("Nat");
+    const parameter_name = try store.interner.intern("n");
+    const params = [_]expr_mod.FunctionParamSignature{.{ .name = parameter_name, .quantity = .one, .ty = argument_type }};
+    try store.setFunctionSignatureWithReturnQuantity("consume", &params, null, null);
+    const function_sym = store.interner.lookup("consume") orelse return error.MissingSymbol;
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const argument = mir.newReg();
+    const destination = mir.newReg();
+    try mir.blocks.append(allocator, .{
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .call_user = .{ .dest = destination, .name = function_sym, .args = &.{argument} } }}) },
+        .terminator = .fallthrough,
+    });
+    // Legacy producers may not yet attach argument metadata; validation must
+    // tolerate absence rather than inventing a type or quantity.
+    try mir.validateTypedSsaMetadata();
+
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type + 1 },
+        .quantity = .one,
+    });
+    try std.testing.expectError(error.CallArgumentLogicalTypeMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.CallArgumentQuantityMismatch, mir.validateTypedSsaMetadata());
+
+    try mir.setValueMetadata(argument, .{
+        .logical_type = .{ .dependent_expr = argument_type },
+        .quantity = .one,
+    });
+    try mir.validateTypedSsaMetadata();
+}
+
+test "mir — typed metadata validation checks allocated register bounds" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    _ = mir.newReg();
+    try mir.typed_values.set(allocator, 1, .{
+        .logical_type = .{ .interned = 7 },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.TypedMetadataRegisterOutOfRange, mir.validateTypedMetadata());
+}
+
+test "mir — declared call result type and QTT attach only when complete" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const result_type = try store.sym("Result");
+    try store.setFunctionSignatureWithReturnQuantity("produce", &.{}, result_type, .linear);
+    const function_sym = store.interner.lookup("produce").?;
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const result_reg = mir.newReg();
+    try std.testing.expect(try mir.attachDeclaredCallResultMetadata(&store, function_sym, result_reg));
+
+    const metadata = mir.valueMetadata(result_reg) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(result_type, metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.linear, metadata.quantity);
+
+    try store.setFunctionSignature("unknown_quantity", &.{}, result_type);
+    const unknown_sym = store.interner.lookup("unknown_quantity").?;
+    const untyped_result = mir.newReg();
+    try std.testing.expect(!try mir.attachDeclaredCallResultMetadata(&store, unknown_sym, untyped_result));
+    try std.testing.expect(mir.valueMetadata(untyped_result) == null);
+}
+
+test "mir — phi metadata propagates only across identical logical QTT contracts" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const left = mir.newReg();
+    const right = mir.newReg();
+    const merged = mir.newReg();
+    const logical_type = mir_typed.LogicalTypeRef{ .dependent_expr = 73 };
+    try mir.setValueMetadata(left, .{ .logical_type = logical_type, .quantity = .one });
+    try mir.setValueMetadata(right, .{ .logical_type = logical_type, .quantity = .one });
+
+    const same = [_]PhiEntry{
+        .{ .value = left, .block = 0 },
+        .{ .value = right, .block = 1 },
+    };
+    try std.testing.expect(try mir.propagatePhiMetadata(merged, &same));
+    const merged_metadata = mir.valueMetadata(merged) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 73), merged_metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.one, merged_metadata.quantity);
+
+    const incompatible = mir.newReg();
+    try mir.setValueMetadata(incompatible, .{ .logical_type = logical_type, .quantity = .omega });
+    const rejected_destination = mir.newReg();
+    const mixed = [_]PhiEntry{
+        .{ .value = left, .block = 0 },
+        .{ .value = incompatible, .block = 1 },
+    };
+    try std.testing.expect(!try mir.propagatePhiMetadata(rejected_destination, &mixed));
+    try std.testing.expect(mir.valueMetadata(rejected_destination) == null);
+}
+
+test "mir — compileIf carries matching branch metadata into its phi" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+
+    const left_reg = mir.newReg();
+    const right_reg = mir.newReg();
+    const left_expr = try store.sym("left_value");
+    const right_expr = try store.sym("right_value");
+    const left_sym = store.get(left_expr).payload;
+    const right_sym = store.get(right_expr).payload;
+
+    var locals = std.AutoHashMap(u32, Reg).init(allocator);
+    defer locals.deinit();
+    try locals.put(left_sym, left_reg);
+    try locals.put(right_sym, right_reg);
+
+    const logical_type = mir_typed.LogicalTypeRef{ .dependent_expr = 91 };
+    try mir.setValueMetadata(left_reg, .{ .logical_type = logical_type, .quantity = .linear });
+    try mir.setValueMetadata(right_reg, .{ .logical_type = logical_type, .quantity = .linear });
+
+    const entry = try mir.newBlock();
+    var current = entry;
+    const result = try mir.compileIf(&store, try store.int(1), left_expr, right_expr, entry, &current, locals);
+    const result_metadata = mir.valueMetadata(result) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 91), result_metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.linear, result_metadata.quantity);
+    try mir.validateTypedSsaMetadata();
+}
+
+test "mir — typed metadata is explicitly attached to allocated registers" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const reg = mir.newReg();
+    try mir.setValueMetadata(reg, .{
+        .logical_type = .{ .interned = 42 },
+        .quantity = .linear,
+        .representation = .{ .integer = .{ .bits = 32, .signed = true } },
+    });
+
+    const metadata = mir.valueMetadata(reg) orelse return error.TestUnexpectedResult;
+    try metadata.validateLogical();
+    try metadata.validateForLowering();
+    try std.testing.expectEqual(@as(u32, 42), metadata.logical_type.interned);
+    try std.testing.expectError(error.RegisterNotAllocated, mir.setValueMetadata(reg + 1, .{
+        .logical_type = .{ .interned = 43 },
+        .quantity = .omega,
+    }));
+}
 
 test "mir — uppercase pattern without engine is a variable" {
     const allocator = std.testing.allocator;
@@ -1571,6 +1922,40 @@ test "mir — if with break in while" {
     defer globals.deinit();
     const result = try mir.execute(&globals);
     try std.testing.expectEqual(3, result); // break(x) quand x=3
+}
+
+test "mir — named lambda attaches its declared typed signature" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const x_sym = try store.interner.intern("x");
+    const x_id = try store.symId(x_sym);
+    const int_type = try store.sym("Int");
+    try store.setFunctionSignature("identity", &.{.{
+        .name = x_sym,
+        .quantity = .one,
+        .ty = int_type,
+    }}, null);
+
+    const lambda = try store.lambda(&.{"x"}, x_id);
+    const call = try store.call("identity", &.{try store.int(7)});
+    const expression = try store.bind("identity", lambda, call);
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+    const entry = try mir.newBlock();
+    var locals = std.AutoHashMap(u32, Reg).init(allocator);
+    defer locals.deinit();
+    var current = entry;
+    _ = try mir.compileExpr(&store, expression, &current, locals);
+
+    const identity_sym = store.interner.lookup("identity").?;
+    const definition = mir.fn_defs.get(identity_sym) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(SignatureBindingStatus.attached, definition.signature.status);
+    const metadata = definition.fn_mir.valueMetadata(definition.param_regs[0]) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(int_type, metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.one, metadata.quantity);
 }
 
 test "mir — user function definition and call" {
