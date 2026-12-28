@@ -252,8 +252,14 @@
       peerConnections[peerId] = { pc, dc };
     }
     function rtcSendImpl(peerId, data) {
-      if (peerConnections[peerId] && peerConnections[peerId].dc.readyState === 'open') {
-        peerConnections[peerId].dc.send(data);
+      const connection = peerConnections[peerId];
+      const channel = connection && connection.dc;
+      if (!channel || channel.readyState !== 'open') return;
+      if (channel.bufferedAmount > MAX_PENDING_RTC_BYTES - data.byteLength) return;
+      try {
+        channel.send(data);
+      } catch (_) {
+        // Closing channels and transport backpressure are non-fatal drops.
       }
     }
 
