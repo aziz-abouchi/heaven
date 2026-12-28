@@ -1,5 +1,8 @@
--- Eight paired differences, each requiring two 3,000,000-term tail-recursive sums.
--- Pairing keeps the final checksum inside signed i64 while extending useful
--- execution time beyond process-startup noise.
+-- Eight paired differences, 48 million tail-recursive terms.
+-- The input is loaded from runtime memory to prevent compile-time specialization.
 fn sum_squares(n, acc) = (if (= n 0) acc (sum_squares (- n 1) (+ acc (* n n))))
-(+ (+ (+ (- (sum_squares 3000000 0) (sum_squares 2999999 0)) (- (sum_squares 2999998 0) (sum_squares 2999997 0))) (+ (- (sum_squares 2999996 0) (sum_squares 2999995 0)) (- (sum_squares 2999994 0) (sum_squares 2999993 0)))) (+ (+ (- (sum_squares 2999992 0) (sum_squares 2999991 0)) (- (sum_squares 2999990 0) (sum_squares 2999989 0))) (+ (- (sum_squares 2999988 0) (sum_squares 2999987 0)) (- (sum_squares 2999986 0) (sum_squares 2999985 0)))))
+(let ptr (raw_alloc 8)
+  (let stored (poke_int64 ptr 0 3000000)
+    (let n (peek_int64 ptr 0)
+      (let result (+ (+ (+ (- (sum_squares n 0) (sum_squares (- n 1) 0)) (- (sum_squares (- n 2) 0) (sum_squares (- n 3) 0))) (+ (- (sum_squares (- n 4) 0) (sum_squares (- n 5) 0)) (- (sum_squares (- n 6) 0) (sum_squares (- n 7) 0)))) (+ (+ (- (sum_squares (- n 8) 0) (sum_squares (- n 9) 0)) (- (sum_squares (- n 10) 0) (sum_squares (- n 11) 0))) (+ (- (sum_squares (- n 12) 0) (sum_squares (- n 13) 0)) (- (sum_squares (- n 14) 0) (sum_squares (- n 15) 0)))))
+        (let released (raw_free ptr 8) result))))

@@ -5,7 +5,7 @@
   "workloads": [
     {
       "id": "sum_squares_48m",
-      "description": "Eight paired differences of tail-recursive Heaven and iterative C, Rust and Zig sum-of-squares workloads; 48 million terms total.",
+      "description": "Eight paired differences of tail-recursive Heaven and non-inlined C, Rust and Zig sum-of-squares functions; 48 million terms total. The input is read at runtime to prevent constant folding.",
       "expected_stdout": "71999664000560",
       "unit": "48,000,000 integer terms across eight paired sums",
       "implementations": [
@@ -81,7 +81,7 @@
     },
     {
       "id": "memory_touch_16m",
-      "description": "Allocate one 128 MiB i64 buffer, initialize every element, checksum it and release it using the system allocator.",
+      "description": "Allocate one 128 MiB i64 buffer, initialize every element, checksum it and release it using the system allocator. Heaven functions are declared explicitly and use typed integer equality.",
       "expected_stdout": "127999992000000",
       "unit": "128 MiB system allocation + 16,000,000 writes + reads + free",
       "implementations": [

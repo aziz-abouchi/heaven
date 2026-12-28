@@ -388,6 +388,10 @@ def main():
             print(f"{row['language']} | {fmt('build_seconds')} | {fmt('wall_median_seconds',1000)} | "
                   f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
+            phases = row.get("compile_phase_medians_us") or {}
+            if phases:
+                phase_text = ", ".join(f"{name}={value:.0f}" for name, value in phases.items())
+                print("  Heaven compile phases (median µs): " + phase_text)
             if row.get("status") == "build_failed":
                 print("  build stdout:\n" + (row.get("build_stdout") or "(empty)"))
                 print("  build stderr:\n" + (row.get("build_stderr") or "(empty)"))
