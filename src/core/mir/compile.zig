@@ -1063,6 +1063,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                             self.allocator,
                             .{ .call_user = .{ .dest = dest, .name = sym, .args = args } },
                         );
+                        _ = try self.attachDeclaredCallResultMetadata(store, sym, dest);
                         return dest;
                     }
                     // C1 : fonction top-level utilisee comme valeur => closure a 0 capture.
@@ -1567,6 +1568,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                         .call_user = .{ .dest = dest, .name = name_sym, .args = arg_slice },
                     });
+                    _ = try self.attachDeclaredCallResultMetadata(store, name_sym, dest);
                     return dest;
                 }
             }
