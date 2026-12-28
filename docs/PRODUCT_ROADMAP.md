@@ -248,3 +248,12 @@ La décision et les critères de fidélité sont définis dans `docs/spec/_backe
 ## Validation WIT par le générateur amont (2026-12-26)
 
 La projection ABI neutre vers WIT est accompagnée d'un contrôle CI par `wit-bindgen-cli` épinglé : le WIT généré est parsé par l'outil de référence, les bindings C et les métadonnées du world sont produits, puis le C est vérifié syntaxiquement. Le composant WASM exécutable, le runtime binding et les interfaces async/future/stream restent à construire. Cette validation amont ne doit pas être présentée comme une génération de composant.
+
+
+## Compilateur WASI auto-hébergé et distribution native (2026-12-28)
+
+La distribution du compilateur vise un artefact Heaven compilé en WASI, exécutable par un hôte compatible. Cet artefact doit pouvoir compiler Heaven vers WASI et vers des cibles natives, sous réserve de disposer des sysroots, ABI, runtimes et linkers nécessaires. L'exécution du compilateur sous WASI ne garantit pas à elle seule la disponibilité d'une chaîne native complète.
+
+Le bootstrap est progressif : Zig produit le premier compilateur WASI ; Heaven WASI recompile ensuite les sources du compilateur ; Heaven WASI peut enfin produire des compilateurs natifs pour les cibles validées. Wasmtime est un hôte de référence possible, tandis que Heaven Host désigne notre futur hôte de capacités. River demeure le runtime applicatif et HVM/HBC reste une couche distincte.
+
+Critères de sortie : compilation WASI reproductible, test de bootstrap, au moins une chaîne native validée de bout en bout, manifeste versionné avec digests/provenance/signatures, et exécution sous capacités minimales. La compilation distante et le support natif multi-plateforme complet sont des jalons séparés. Voir la section 13 de `docs/spec/_converged_kernel_protocol_runtime_architecture.md`.
