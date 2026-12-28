@@ -367,7 +367,9 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
             return self.formatToolError(id, message);
         }
 
-        const result_text = blk: {
+        // Every dispatch branch returns an allocator-owned buffer; the mutable
+        // slice type makes accidental static-string returns a compile error.
+        const result_text: []u8 = blk: {
             // 5 tools Heaven (kind=0 dans le registre) : dispatch via
             // TT.run_tool (Session 46, B3). Liste fermée = 5 noms, cf.
             // lib/tool_registry.hvn (kind=0).
