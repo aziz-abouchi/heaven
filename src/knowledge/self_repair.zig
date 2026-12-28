@@ -495,6 +495,7 @@ test "self-repair requires all independent mandatory gates" {
 test "self-repair rejects stale source after verification" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 128,
@@ -508,6 +509,7 @@ test "self-repair rejects stale source after verification" {
 test "self-repair rejects receipts bound to another candidate" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 128,
@@ -519,6 +521,7 @@ test "self-repair rejects receipts bound to another candidate" {
 test "self-repair rejects failed checks and cannot resume" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 128,
@@ -532,6 +535,7 @@ test "self-repair rejects failed checks and cannot resume" {
 test "self-repair rejects duplicate and non-independent verifier receipts" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 128,
@@ -546,6 +550,7 @@ test "self-repair rejects duplicate and non-independent verifier receipts" {
 test "self-repair enforces patch and verification budgets" {
     try std.testing.expectError(error.PatchBudgetExceeded, Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 129,
@@ -553,6 +558,7 @@ test "self-repair enforces patch and verification budgets" {
     }, .{}));
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 64,
@@ -565,6 +571,7 @@ test "self-repair enforces patch and verification budgets" {
 test "self-repair requires proof receipt only when policy requests it" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 64,
@@ -578,6 +585,7 @@ test "self-repair requires proof receipt only when policy requests it" {
 test "self-repair abort is terminal and authorized transactions cannot abort" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 64,
@@ -592,6 +600,7 @@ test "self-repair applies one verification protocol to all code origins" {
     for (scopes) |scope| {
         var tx = try Transaction.init(.{
             .source_digest = digest(1),
+            .explanation = testExplanation(),
             .candidate_digest = digest(2),
             .base_revision = 7,
             .scope = scope,
@@ -607,6 +616,7 @@ test "self-repair applies one verification protocol to all code origins" {
 test "self-repair policy can deny mutation by code origin without denying analysis" {
     const proposal = Proposal{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .scope = .submitted_code,
@@ -627,6 +637,7 @@ fn completeOptimization(tx: *Transaction) !void {
 test "optimization uses the same transaction but requires independent performance evidence" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .performance_optimization,
@@ -643,6 +654,7 @@ test "optimization uses the same transaction but requires independent performanc
 test "resource optimization requires measured resource evidence" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .resource_optimization,
@@ -655,6 +667,7 @@ test "resource optimization requires measured resource evidence" {
 test "optimization rejects forged passing receipt with regressing values" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .performance_optimization,
@@ -671,6 +684,7 @@ test "optimization rejects forged passing receipt with regressing values" {
 test "optimization rejects caller-forged direction for an intrinsically lower metric" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .resource_optimization,
@@ -687,6 +701,7 @@ test "optimization rejects caller-forged direction for an intrinsically lower me
 test "throughput is intrinsically higher-is-better" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .performance_optimization,
@@ -703,6 +718,7 @@ test "throughput is intrinsically higher-is-better" {
 test "optimization rejects evidence for the wrong metric family" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .resource_optimization,
@@ -718,6 +734,7 @@ test "optimization rejects evidence for the wrong metric family" {
 test "performance receipt rejects missing or regressing measurements" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .objective = .performance_optimization,
