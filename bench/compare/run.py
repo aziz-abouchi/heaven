@@ -235,7 +235,7 @@ def main():
             "build": "N independent optimized compiler invocations; median, p95 and raw samples reported",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; GNU time supplies per-child RSS on Linux; allocation counts and bytes copied are not inferred",
+            "limitations": "RAPL package energy is host/package scoped; network and thermal counters are host-wide; procfs process-tree counters are sampled and may miss short-lived peaks; allocation counts and copied bytes are not inferred",
         },
         "workloads": [],
     }
@@ -397,9 +397,9 @@ def main():
     columns = [
         "workload", "language", "compiler", "compiler_version", "status",
         "build_seconds", "build_p95_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
-        "cpu_median_seconds", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic",
+        "cpu_median_seconds", "cpu_utilization_percent", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "build_cpu_seconds", "build_peak_threads_sampled", "build_process_tree_rss_peak_sampled_kib",
+        "build_process_tree_cpu_sampled_seconds", "build_peak_threads_sampled", "build_process_tree_rss_peak_sampled_kib",
         "build_process_tree_io_read_bytes", "build_process_tree_io_write_bytes",
         "build_host_network_rx_bytes_delta", "build_host_network_tx_bytes_delta",
         "build_thermal_peak_millic", "build_energy_package_uj",
