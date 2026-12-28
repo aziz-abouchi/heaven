@@ -15,7 +15,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
     var documents = DocumentStore.init(allocator);
     defer documents.deinit();
-    var shutdown_requested = false;
+    var lifecycle: LifecycleState = .uninitialized;
 
     while (true) {
         const content = readMessage(allocator) orelse break;
@@ -77,9 +77,9 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const is_notification = !id_field_present;
         const id = id_json orelse "null";
 
-        // After shutdown, only the exit notification is accepted.
-        // Requests receive InvalidRequest; notifications remain silent.
-        if (shutdown_requested and !isAllowedAfterShutdown(method)) {
+        // Enforce the LSP lifecycle before dispatch. Invalid notifications
+        // are ignored; invalid requests receive InvalidRequest with their id.
+        if (!lifecycleAllows(lifecycle, method)) {
             if (id_json) |request_id| {
                 const error_response = handler.handleInvalidRequestWithId(allocator, request_id) catch break;
                 defer allocator.free(error_response);
@@ -96,6 +96,8 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             } else if (std.mem.eql(u8, method, "shutdown")) {
                 break :blk handler.handleShutdown(allocator, id) catch null;
             } else if (std.mem.eql(u8, method, "exit")) {
+                if (lifecycle != .shutdown) return error.ServerExitedWithoutShutdown;
+                lifecycle = .exited;
                 return;
             } else if (std.mem.eql(u8, method, "textDocument/didOpen")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
@@ -157,9 +159,12 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             // request-oriented handler was reused to execute their method.
             if (!shouldEmitResponse(id_field_present, known_notification)) continue;
             if (!writeMessage(resp)) return;
-            // Commit the lifecycle transition only after the shutdown
-            // response has been completely emitted.
-            if (std.mem.eql(u8, method, "shutdown")) shutdown_requested = true;
+            // Commit request-driven transitions only after the complete
+            // response has been emitted. initialized is a notification.
+            if (std.mem.eql(u8, method, "initialize")) lifecycle = .awaiting_initialized;
+            if (std.mem.eql(u8, method, "shutdown")) lifecycle = .shutdown;
+        } else if (std.mem.eql(u8, method, "initialized")) {
+            lifecycle = .initialized;
         }
     }
 }
@@ -215,15 +220,45 @@ test "LSP notification methods are classified explicitly" {
     try std.testing.expect(!isNotificationMethod("textDocument/hover"));
 }
 
-fn isAllowedAfterShutdown(method: []const u8) bool {
-    return std.mem.eql(u8, method, "exit");
+pub const LifecycleState = enum {
+    uninitialized,
+    awaiting_initialized,
+    initialized,
+    shutdown,
+    exited,
+};
+
+/// Methods accepted in each protocol lifecycle state. Unknown methods are
+/// rejected here and subsequently reported as MethodNotFound only once the
+/// server is initialized.
+pub fn lifecycleAllows(state: LifecycleState, method: []const u8) bool {
+    if (std.mem.eql(u8, method, "initialize")) return state == .uninitialized;
+    if (std.mem.eql(u8, method, "initialized")) return state == .awaiting_initialized;
+    if (std.mem.eql(u8, method, "shutdown")) return state == .initialized;
+    if (std.mem.eql(u8, method, "exit")) return state == .shutdown;
+    if (isNotificationMethod(method) or
+        std.mem.eql(u8, method, "textDocument/hover") or
+        std.mem.eql(u8, method, "textDocument/completion") or
+        std.mem.eql(u8, method, "textDocument/documentSymbol"))
+    {
+        return state == .initialized;
+    }
+    return state == .initialized;
 }
 
-test "LSP lifecycle allows only exit after shutdown" {
-    try std.testing.expect(isAllowedAfterShutdown("exit"));
-    try std.testing.expect(!isAllowedAfterShutdown("shutdown"));
-    try std.testing.expect(!isAllowedAfterShutdown("textDocument/hover"));
-    try std.testing.expect(!isAllowedAfterShutdown("initialized"));
+test "LSP lifecycle enforces initialize initialized shutdown exit order" {
+    try std.testing.expect(lifecycleAllows(.uninitialized, "initialize"));
+    try std.testing.expect(!lifecycleAllows(.uninitialized, "initialized"));
+    try std.testing.expect(!lifecycleAllows(.uninitialized, "textDocument/didOpen"));
+    try std.testing.expect(lifecycleAllows(.awaiting_initialized, "initialized"));
+    try std.testing.expect(!lifecycleAllows(.awaiting_initialized, "shutdown"));
+    try std.testing.expect(lifecycleAllows(.initialized, "textDocument/didOpen"));
+    try std.testing.expect(lifecycleAllows(.initialized, "textDocument/hover"));
+    try std.testing.expect(!lifecycleAllows(.initialized, "initialize"));
+    try std.testing.expect(lifecycleAllows(.initialized, "shutdown"));
+    try std.testing.expect(!lifecycleAllows(.shutdown, "textDocument/hover"));
+    try std.testing.expect(lifecycleAllows(.shutdown, "exit"));
+    try std.testing.expect(!lifecycleAllows(.exited, "exit"));
 }
 
 fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
