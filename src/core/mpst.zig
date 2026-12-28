@@ -401,7 +401,7 @@ test "MPST SessionType deinit handles deep continuations without recursion" {
         }
         tail = node;
     }
-    tail.* = .end;
+    tail.?.* = .end;
     root.deinit(allocator);
     try std.testing.expect(root == .end);
     root.deinit(allocator);
