@@ -30,6 +30,19 @@ data Diagnostic =
 
 nonempty_string value = (> (string_length value) 0)
 
+severity_valid severity =
+  (if (= severity severity_error) true
+    (if (= severity severity_warning) true
+      (if (= severity severity_info) true
+        (= severity severity_hint))))
+
+proof_status_valid status =
+  (if (= status proof_not_applicable) true
+    (if (= status proof_tested) true
+      (if (= status proof_differentially_validated) true
+        (if (= status proof_trusted) true
+          (= status proof_proved)))))
+
 proof_evidence_valid none = false
 proof_evidence_valid (some (proof_evidence kernel version digest)) =
   (if (nonempty_string kernel)
@@ -126,13 +139,17 @@ diagnostic_code_valid_suffixes code n =
 
 diagnostic_valid (diagnostic code severity message source uri range related_count status help data) =
   (if (diagnostic_code_valid code)
-    (if (nonempty_string message)
-      (if (nonempty_string source)
-        (if (optional_string_valid uri)
-          (if (optional_range_valid range)
-            (if (related_count_valid related_count)
-              (if (optional_string_valid help)
-                (diagnostic_proof_valid (diagnostic code severity message source uri range related_count status help data))
+    (if (severity_valid severity)
+      (if (proof_status_valid status)
+        (if (nonempty_string message)
+          (if (nonempty_string source)
+            (if (optional_string_valid uri)
+              (if (optional_range_valid range)
+                (if (related_count_valid related_count)
+                  (if (optional_string_valid help)
+                    (diagnostic_proof_valid (diagnostic code severity message source uri range related_count status help data))
+                    false)
+                  false)
                 false)
               false)
             false)
@@ -173,7 +190,7 @@ putsln (model_check (diagnostic_code_valid "HPR001"))
 putsln "diagnostic probe 10"
 putsln (model_check_false (diagnostic_code_valid "HABCDEFGH001"))
 putsln "diagnostic probe 11"
-putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none 0 proof_not_applicable none none)))
+putsln (model_check_false (severity_valid "critical"))
 putsln "diagnostic probe 12"
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none 65 proof_not_applicable none none)))
 putsln "diagnostic probe 13"
@@ -199,6 +216,6 @@ putsln (model_check_false (diagnostic_code_valid "HPR01"))
 putsln "diagnostic probe 23"
 putsln (model_check_false (diagnostic_code_valid "HPR12345678901"))
 putsln "diagnostic probe 24"
-putsln (model_check_false (diagnostic_valid (diagnostic "HPR007" severity_error "Invalid proof status" "kernel" none none 0 proof_trusted none (some (diagnostic_data (some (proof_evidence "kernel" "0.1" "sha256:unexpected")))))))
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR007" severity_error "Invalid proof status" "kernel" none none 0 "unrecognized" none none)))
 putsln "diagnostic probe 25"
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none 0 proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))))
