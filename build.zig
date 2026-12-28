@@ -2337,6 +2337,8 @@ pub fn build(b: *std.Build) void {
 
     // MCP stdio framing, JSON-RPC validation and tool dispatch tests.
     const test_mcp_server = b.addTest(.{ .root_module = mcp_server_mod });
+    if (tree_sitter_lib) |lib| test_mcp_server.linkLibrary(lib);
+    if (tcc_lib) |lib| test_mcp_server.linkLibrary(lib);
     const run_mcp_server = b.addRunArtifact(test_mcp_server);
     const mcp_server_test_step = b.step("test-mcp-server", "Run MCP server and transport tests");
     mcp_server_test_step.dependOn(&run_mcp_server.step);
