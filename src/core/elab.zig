@@ -983,7 +983,9 @@ pub const TypeChecker = struct {
                 std.mem.eql(u8, func_name, "QPi"))
             {
                 const args = self.store.applyArgs(apply_node);
-                if (args.len != 2) return TypeError.NotAFunction;
+                const is_qpi = std.mem.eql(u8, func_name, "QPi");
+                if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                    return TypeError.NotAFunction;
                 return try self.getUniverse(
                     (try self.inferDependentTypeSortOrNull(ctx, apply_id)) orelse return TypeError.NotAFunction,
                 );
@@ -1415,9 +1417,9 @@ pub const TypeChecker = struct {
         const pi_name = self.store.interner.resolve(pi_fn.payload);
 
         const pi_args = self.store.applyArgs(pi_node);
-        if (pi_args.len != 2) return TypeError.TypeMismatch;
 
         if (std.mem.eql(u8, pi_name, "->")) {
+            if (pi_args.len != 2) return TypeError.TypeMismatch;
             var new_ctx = TypingContext.init(self.allocator);
             defer new_ctx.deinit();
             for (ctx.bindings.items) |b| {
@@ -1470,17 +1472,25 @@ pub const TypeChecker = struct {
                 const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
                 defer self.allocator.free(args);
                 const func = self.store.get(node.payload);
-                if (func.tag == .sym and args.len == 2) {
+                if (func.tag == .sym) {
                     const constructor = self.store.interner.resolve(func.payload);
-                    if (std.mem.eql(u8, constructor, "Pi") or std.mem.eql(u8, constructor, "Sigma")) {
-                        const binder = self.store.get(args[0]);
+                    const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                    const is_dependent_binder = is_qpi or
+                        std.mem.eql(u8, constructor, "Pi") or
+                        std.mem.eql(u8, constructor, "Sigma");
+                    if (is_dependent_binder) {
+                        if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                            return error.ExtensionNotLowered;
+                        const binder_index: usize = if (is_qpi) 1 else 0;
+                        const codomain_index: usize = if (is_qpi) 2 else 1;
+                        const binder = self.store.get(args[binder_index]);
                         if (binder.tag != .bind) return error.ExtensionNotLowered;
                         const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(binder.span_a));
                         defer self.allocator.free(children);
                         if (children.len != 2) return error.ExtensionNotLowered;
                         if (try self.hasFreeSymbol(children[0], name)) return true;
                         if (std.mem.eql(u8, self.store.interner.resolve(binder.payload), name)) return false;
-                        return self.hasFreeSymbol(args[1], name);
+                        return self.hasFreeSymbol(args[codomain_index], name);
                     }
                 }
                 if (try self.hasFreeSymbol(node.payload, name)) return true;
