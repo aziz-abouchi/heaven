@@ -147,7 +147,7 @@
     function postTo(frameId, msg) {
       const frame = document.getElementById(frameId);
       if (frame && frame.contentWindow) {
-        frame.contentWindow.postMessage(msg, '*');
+        frame.contentWindow.postMessage(msg, window.location.origin);
       }
     }
 
@@ -164,22 +164,23 @@
     // ÉCOUTE DES MESSAGES (pour le statut, etc.)
     // ═══════════════════════════════════════════
     window.addEventListener('message', (e) => {
-      if (e.data && e.data.text) console.log('[IDE MSG] ' + e.data.text);
-      
-        if (e.data && e.data.type === 'log') {
-          console.log('[REPL] ' + e.data.text);
-        } else if (e.data && e.data.type === 'repl-ready') {
-          console.log('REPL is ready');
-          // HEAVEN:SB_WASM_GUARD - #sb-wasm peut ne pas exister
-          var sbw = document.getElementById('sb-wasm');
-          if (sbw) sbw.textContent = 'wasm: REPL ready';
-        }
-        if (e.data && e.data.type === 'status') {
-          console.log('REPL status is', e.data.text);
-          var sbw2 = document.getElementById('sb-wasm');
-          if (sbw2) sbw2.textContent = e.data.text;
-        }
-      });
+      const replFrame = document.getElementById('repl-frame');
+      if (e.origin !== window.location.origin || !replFrame ||
+          e.source !== replFrame.contentWindow) return;
+      const data = e.data;
+      if (!data || typeof data !== 'object') return;
+
+      if (data.type === 'log' && typeof data.text === 'string' && data.text.length <= 8192) {
+        console.log('[REPL] ' + data.text);
+      } else if (data.type === 'repl-ready') {
+        console.log('REPL is ready');
+        const status = document.getElementById('sb-wasm');
+        if (status) status.textContent = 'wasm: REPL ready';
+      } else if (data.type === 'status' && typeof data.text === 'string' && data.text.length <= 256) {
+        const status = document.getElementById('sb-wasm');
+        if (status) status.textContent = data.text;
+      }
+    });
 
     // ═══════════════════════════════════════════
     // INITIALISATION
