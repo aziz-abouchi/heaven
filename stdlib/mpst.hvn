@@ -15,6 +15,9 @@ data ST = STEnd
         | STRecv Str ST
         | STSeq ST ST
         | STChoice ST ST
+        | STSelect ST ST
+        | STOffer ST ST
+        | STInvalid
 
 -- ─── Trace (ce qui s'est passe) ───
 data Trace = TNil
@@ -26,8 +29,16 @@ dual (STSend l rest) = (STRecv l (dual rest))
 dual (STRecv l rest) = (STSend l (dual rest))
 dual (STSeq a b) = (STSeq (dual a) (dual b))
 dual (STChoice a b) = (STChoice (dual a) (dual b))
+dual (STSelect a b) = STOffer (dual a) (dual b)
+dual (STOffer a b) = STSelect (dual a) (dual b)
+dual STInvalid = STInvalid
 
 -- ─── Check : trace conforme au protocole ? ───
+check STInvalid _ = false
+check STSelect left right tr =
+  if (check left tr) true (check right tr)
+check STOffer left right tr =
+  if (check left tr) true (check right tr)
 check STEnd TNil = true
 check STEnd (TCons _ _) = false
 check (STSend l rest) TNil = false
@@ -67,12 +78,18 @@ trace_from_parts (cons x rest) = (TCons x (trace_from_parts rest))
 -- "recv" (ce que A recoit). Utile pour verifier qu'un acteur ne voit
 -- que les labels qui le concernent.
 
+labels STInvalid = nil
+labels (STSelect left right) = append (labels left) (labels right)
+labels (STOffer left right) = append (labels left) (labels right)
 labels STEnd = nil
 labels (STSend l rest) = (cons l (labels rest))
 labels (STRecv l rest) = (cons l (labels rest))
 labels (STSeq a b) = (append (labels a) (labels b))
 labels (STChoice a b) = (labels a)
 
+project_side side STInvalid = nil
+project_side side (STSelect left right) = append (project_side side left) (project_side side right)
+project_side side (STOffer left right) = append (project_side side left) (project_side side right)
 project_side side STEnd = nil
 project_side side (STSend l rest) =
   if side == "send" then cons l (project_side side rest) else project_side side rest
@@ -92,18 +109,41 @@ data STMulti = MTEnd
              | MTSeq STMulti STMulti
              | MTChoice STMulti STMulti
 
--- Projection : etat local d'un role dans un protocole multipartite.
--- Etapes qui ne concernent pas le role = skip (projection MPST classique).
--- Role inconnu -> STEnd (tolerance, pas de crash).
-project_mult role MTEnd = STEnd
-project_mult role (MTStep from to label rest) =
-  if from == role then STSend label (project_mult role rest)
-  else if to == role then STRecv label (project_mult role rest)
-  else project_mult role rest
-project_mult role (MTSeq a b) =
-  STSeq (project_mult role a) (project_mult role b)
-project_mult role (MTChoice a b) =
-  STChoice (project_mult role a) (project_mult role b)
+-- Projection MPST conservatrice.
+-- Un role absent du protocole est invalide, et non assimilé à une session vide.
+-- Un choix global doit nommer son selecteur. Pour les autres roles, les deux
+-- projections doivent être identiques (merge conservateur) ; sinon rejet.
+role_in role MTEnd = false
+role_in role (MTStep from to label rest) =
+  (from == role) || (to == role) || role_in role rest
+role_in role (MTSeq a b) = role_in role a || role_in role b
+role_in role (MTChoice a b) = role_in role a || role_in role b
+role_in role (MTSelect chooser a b) =
+  (chooser == role) || role_in role a || role_in role b
+
+merge_local left right =
+  if left == right then left else STInvalid
+
+project_mult role protocol =
+  if (role_in role protocol) then (project_mult_known role protocol) else STInvalid
+
+project_mult_known role MTEnd = STEnd
+project_mult_known role (MTStep from to label rest) =
+  if from == role then STSend label (project_mult_known role rest)
+  else if to == role then STRecv label (project_mult_known role rest)
+  else project_mult_known role rest
+project_mult_known role (MTSeq a b) =
+  let left = project_mult_known role a in
+  let right = project_mult_known role b in
+  if left == STInvalid then STInvalid
+  else if right == STInvalid then STInvalid
+  else STSeq left right
+project_mult_known role (MTChoice a b) = STInvalid
+project_mult_known role (MTSelect chooser a b) =
+  if chooser == role then
+    STSelect (project_mult_known role a) (project_mult_known role b)
+  else
+    merge_local (project_mult_known role a) (project_mult_known role b)
 
 -- Exemple canonique 3-party : A -> B "Hello". B -> C "World". C -> A "Done".
 proto_3 _ = MTStep "A" "B" "Hello"
@@ -112,28 +152,5 @@ proto_3 _ = MTStep "A" "B" "Hello"
                   MTEnd))
 
 
--- ─── Choix polarises (algèbre distincte, compatibilite ST preservee) ───
--- Les branches sont des sous-protocoles ST historiques ; le role du choix
--- est porte par le constructeur externe STSelect / STOffer.
-data STPolarized = STSelect ST ST
-                 | STOffer ST ST
-
-dual (STSelect left right) =
-  STOffer (dual left) (dual right)
-dual (STOffer left right) =
-  STSelect (dual left) (dual right)
-
-check (STSelect left right) trace =
-  if (check left trace) true (check right trace)
-check (STOffer left right) trace =
-  if (check left trace) true (check right trace)
-
-labels (STSelect left right) =
-  append (labels left) (labels right)
-labels (STOffer left right) =
-  append (labels left) (labels right)
-
-project_side side (STSelect left right) =
-  append (project_side side left) (project_side side right)
-project_side side (STOffer left right) =
-  append (project_side side left) (project_side side right)
+-- STSelect / STOffer appartiennent maintenant à ST afin que la projection
+-- globale produise directement un endpoint local polarisé.
