@@ -1261,17 +1261,27 @@ pub const TypeChecker = struct {
                 const name2 = self.store.interner.resolve(f2.payload);
                 if (!std.mem.eql(u8, name1, name2)) return false;
 
-                if (std.mem.eql(u8, name1, "Pi") or std.mem.eql(u8, name1, "Sigma")) {
+                const is_qpi = std.mem.eql(u8, name1, "QPi");
+                if (std.mem.eql(u8, name1, "Pi") or std.mem.eql(u8, name1, "Sigma") or is_qpi) {
                     const args1 = self.store.snapshotArgs(self.allocator, self.store.applyArgs(node1)) catch return false;
                     defer self.allocator.free(args1);
                     const args2 = self.store.snapshotArgs(self.allocator, self.store.applyArgs(node2)) catch return false;
                     defer self.allocator.free(args2);
-                    if (args1.len != 2 or args2.len != 2) return false;
-                    const codomain1 = args1[1];
-                    const codomain2 = args2[1];
+                    const expected_len: usize = if (is_qpi) 3 else 2;
+                    if (args1.len != expected_len or args2.len != expected_len) return false;
+                    const binder_index: usize = if (is_qpi) 1 else 0;
+                    const codomain_index: usize = if (is_qpi) 2 else 1;
+                    if (is_qpi) {
+                        if (self.quantityFromTypeTerm(args1[0]) == null or
+                            self.quantityFromTypeTerm(args2[0]) == null or
+                            !self.typesEqual(args1[0], args2[0]))
+                            return false;
+                    }
+                    const codomain1 = args1[codomain_index];
+                    const codomain2 = args2[codomain_index];
 
-                    const binder1 = self.store.get(args1[0]);
-                    const binder2 = self.store.get(args2[0]);
+                    const binder1 = self.store.get(args1[binder_index]);
+                    const binder2 = self.store.get(args2[binder_index]);
                     if (binder1.tag != .bind or binder2.tag != .bind) return false;
 
                     // Snapshot binder children before recursive equality checks:
