@@ -536,6 +536,7 @@ fn emitExternCall(
     try mir_fn.blocks.items[target_block].instrs.append(mir_fn.allocator, .{
         .extern_call = .{ .dest = dest, .name = sym, .args = arg_slice },
     });
+    _ = try mir_fn.attachDeclaredCallResultMetadata(store_ref, sym, dest);
     return dest;
 }
 
@@ -1613,6 +1614,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                     .extern_call = .{ .dest = dest, .name = name_sym, .args = arg_slice },
                 });
+                _ = try self.attachDeclaredCallResultMetadata(store, name_sym, dest);
                 return dest;
             }
 
