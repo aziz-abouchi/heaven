@@ -64,6 +64,6 @@ doctor_json =
                                               (doctor_json_entry "Proof status implementation" "src/core/proof_status.zig")
                                               (string_concat
                                                 ","
-                                                (doctor_json_entry "Kernel facade" "src/kernel/kernel.zig")))))))))))))))))))))))
+                                                (doctor_json_entry "Security methodology" "docs/spec/_security_methodology.md"))))))))))))))))))))))))
 
 putsln (string_concat doctor_json "]}")
