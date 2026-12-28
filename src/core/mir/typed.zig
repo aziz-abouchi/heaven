@@ -394,8 +394,5 @@ test "metadata table treats empty remapped ranges as allocation-free no-ops" {
     try target.copyRemappedRange(allocator, &source, std.math.maxInt(u32), 0);
     try std.testing.expectEqual(previous_len, target.len());
     try std.testing.expectEqual(@as(usize, 0), target.copied_ranges.items.len);
-    try std.testing.expectEqual(@as(?TypeId, 7), switch (target.get(1).?.logical_type) {
-        .interned => |id| id,
-        else => null,
-    });
+    try std.testing.expectEqual(@as(TypeId, 7), target.get(1).?.logical_type.interned);
 }
