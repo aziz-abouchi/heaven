@@ -261,3 +261,14 @@ test "metadata table preserves explicit holes and remaps register ranges" {
     try std.testing.expect(target.get(6) != null);
     try std.testing.expectError(error.OverlappingRegisterRange, target.copyRemapped(allocator, &source, 5));
 }
+
+test "metadata table rejects self-remapping" {
+    const allocator = @import("std").testing.allocator;
+    var table = ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{
+        .logical_type = .{ .interned = 1 },
+        .quantity = .one,
+    });
+    try @import("std").testing.expectError(error.OverlappingRegisterRange, table.copyRemapped(allocator, &table, 2));
+}
