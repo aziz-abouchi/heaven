@@ -57,24 +57,59 @@ pub const SessionType = union(enum) {
         }
     }
 
-    pub fn isDual(self: SessionType, self_role: []const u8, other: SessionType, other_role: []const u8, store: *Store) bool {
-        return switch (self) {
-            .send => |s| if (other == .receive) {
-                return std.mem.eql(u8, s.dest, other_role) and
-                       std.mem.eql(u8, other.receive.src, self_role) and
-                       std.mem.eql(u8, s.label, other.receive.label) and
-                       s.ty == other.receive.ty and
-                       s.next.isDual(self_role, other.receive.next.*, other_role, store);
-            } else false,
-            .receive => |r| if (other == .send) {
-                return std.mem.eql(u8, r.src, other_role) and
-                       std.mem.eql(u8, other.send.dest, self_role) and
-                       std.mem.eql(u8, r.label, other.send.label) and
-                       r.ty == other.send.ty and
-                       r.next.isDual(self_role, other.send.next.*, other_role, store);
-            } else false,
-            .end => other == .end,
+    fn hasCycle(start: ?*SessionType) bool {
+        var slow = start;
+        var fast = start;
+        while (fast) |node| {
+            const one = nextNode(node) orelse return false;
+            const two = nextNode(one) orelse return false;
+            slow = nextNode(slow.?);
+            fast = two;
+            if (slow.? == fast) return true;
+        }
+        return false;
+    }
+
+    fn firstNext(value: SessionType) ?*SessionType {
+        return switch (value) {
+            .send => |message| message.next,
+            .receive => |message| message.next,
+            .end => null,
         };
+    }
+
+    /// Checks duality iteratively. Malformed cyclic continuations are rejected;
+    /// explicit recursive session types require a future mu/var representation.
+    pub fn isDual(self: SessionType, self_role: []const u8, other: SessionType, other_role: []const u8, _store: *Store) bool {
+        if (hasCycle(firstNext(self)) or hasCycle(firstNext(other))) return false;
+
+        var left = self;
+        var right = other;
+        while (true) {
+            switch (left) {
+                .send => |send| {
+                    if (right != .receive) return false;
+                    const receive = right.receive;
+                    if (!std.mem.eql(u8, send.dest, other_role) or
+                        !std.mem.eql(u8, receive.src, self_role) or
+                        !std.mem.eql(u8, send.label, receive.label) or
+                        send.ty != receive.ty) return false;
+                    left = send.next.*;
+                    right = receive.next.*;
+                },
+                .receive => |receive| {
+                    if (right != .send) return false;
+                    const send = right.send;
+                    if (!std.mem.eql(u8, receive.src, other_role) or
+                        !std.mem.eql(u8, send.dest, self_role) or
+                        !std.mem.eql(u8, receive.label, send.label) or
+                        receive.ty != send.ty) return false;
+                    left = receive.next.*;
+                    right = send.next.*;
+                },
+                .end => return right == .end,
+            }
+        }
     }
 };
 
@@ -428,4 +463,80 @@ test "MPST projection rejects excessive linear protocol depth explicitly" {
         GlobalProtocol.ProjectError.ProtocolTooDeep,
         root.project("A", allocator),
     );
+}
+
+
+test "MPST isDual handles deep continuations iteratively" {
+    const allocator = std.testing.allocator;
+    var left = SessionType.end;
+    var right = SessionType.end;
+    var left_tail: ?*SessionType = null;
+    var right_tail: ?*SessionType = null;
+
+    for (0..10_000) |_| {
+        const left_node = try allocator.create(SessionType);
+        left_node.* = .{ .send = .{
+            .dest = "B",
+            .label = "Next",
+            .ty = 0,
+            .next = undefined,
+        } };
+        const right_node = try allocator.create(SessionType);
+        right_node.* = .{ .receive = .{
+            .src = "A",
+            .label = "Next",
+            .ty = 0,
+            .next = undefined,
+        } };
+
+        if (left == .end) {
+            left = .{ .send = .{
+                .dest = "B",
+                .label = "Next",
+                .ty = 0,
+                .next = left_node,
+            } };
+            right = .{ .receive = .{
+                .src = "A",
+                .label = "Next",
+                .ty = 0,
+                .next = right_node,
+            } };
+        } else {
+            left_tail.?.send.next = left_node;
+            right_tail.?.receive.next = right_node;
+        }
+        left_tail = left_node;
+        right_tail = right_node;
+    }
+    left_tail.?.* = .end;
+    right_tail.?.* = .end;
+    defer left.deinit(allocator);
+    defer right.deinit(allocator);
+
+    var store = Store.init(allocator);
+    defer store.deinit();
+    try std.testing.expect(left.isDual("A", right, "B", &store));
+}
+
+test "MPST isDual rejects cyclic malformed continuations" {
+    const allocator = std.testing.allocator;
+    const left_a = try allocator.create(SessionType);
+    const left_b = try allocator.create(SessionType);
+    left_a.* = .{ .send = .{ .dest = "B", .label = "Loop", .ty = 0, .next = left_b } };
+    left_b.* = .{ .send = .{ .dest = "B", .label = "Loop", .ty = 0, .next = left_a } };
+
+    const right_a = try allocator.create(SessionType);
+    const right_b = try allocator.create(SessionType);
+    right_a.* = .{ .receive = .{ .src = "A", .label = "Loop", .ty = 0, .next = right_b } };
+    right_b.* = .{ .receive = .{ .src = "A", .label = "Loop", .ty = 0, .next = right_a } };
+
+    var left = SessionType{ .send = .{ .dest = "B", .label = "Root", .ty = 0, .next = left_a } };
+    var right = SessionType{ .receive = .{ .src = "A", .label = "Root", .ty = 0, .next = right_a } };
+    defer left.deinit(allocator);
+    defer right.deinit(allocator);
+
+    var store = Store.init(allocator);
+    defer store.deinit();
+    try std.testing.expect(!left.isDual("A", right, "B", &store));
 }
