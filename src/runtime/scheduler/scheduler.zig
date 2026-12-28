@@ -165,6 +165,9 @@ pub const Scheduler = struct {
         TaskNotPreempted,
         StaleContinuation,
     };
+    /// Compatibility alias for callers using the original requeue-specific name.
+    /// New code should use ContinuationLeaseError, which also covers release validation.
+    pub const RequeueContinuationError = ContinuationLeaseError;
 
     pub const RestoreContinuationFn = *const fn (
         context: *anyopaque,
