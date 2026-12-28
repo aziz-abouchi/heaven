@@ -1,3 +1,9 @@
+## 2026-12-28 — Intégrité des rapports FAST/GREEN
+
+- Préserve l'état Git inconnu au lieu de le présenter comme un arbre propre lorsque la commande Git échoue.
+- Traite 0 °C comme une mesure disponible, pas comme une absence de capteur.
+- Durcit l'analyse des décimaux et ajoute des tests de non-régression exécutés en CI.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
