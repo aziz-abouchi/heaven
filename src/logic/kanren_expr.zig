@@ -352,13 +352,16 @@ test "unify bounds total structural inspections" {
     defer subst.deinit();
 
     const f = try store.sym("f");
-    const child = try store.int(1);
-    const args = try allocator.alloc(Id, MAX_UNIFY_INSPECTIONS + 1);
-    defer allocator.free(args);
-    @memset(args, child);
+    var left = try store.int(0);
+    var right = try store.int(1);
 
-    const left = try store.apply(f, args);
-    const right = try store.apply(f, args);
+    // A shared binary DAG creates more than 100,000 structural comparisons
+    // while every individual Core span remains tiny and within its u16 limit.
+    // The depth is logarithmic in the expanded comparison count.
+    for (0..17) |_| {
+        left = try store.apply(f, &.{ left, left });
+        right = try store.apply(f, &.{ right, right });
+    }
     try std.testing.expectError(error.StepLimitExceeded, unify(&store, &subst, left, right));
     try std.testing.expectEqual(@as(usize, 0), subst.map.count());
 }
