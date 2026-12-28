@@ -160,7 +160,7 @@ pub const Scheduler = struct {
         return .{ .task_id = task.id, .continuation_id = continuation_id, .generation = generation };
     }
 
-    pub const RequeueContinuationError = error{
+    pub const ContinuationLeaseError = error{
         InvalidTaskIndex,
         TaskNotPreempted,
         StaleContinuation,
@@ -181,12 +181,12 @@ pub const Scheduler = struct {
         context: *anyopaque,
         restore: RestoreContinuationFn,
     ) anyerror!void {
-        const task = self.taskAt(task_index) orelse return RequeueContinuationError.InvalidTaskIndex;
-        if (task.state != .preempted) return RequeueContinuationError.TaskNotPreempted;
+        const task = self.taskAt(task_index) orelse return ContinuationLeaseError.InvalidTaskIndex;
+        if (task.state != .preempted) return ContinuationLeaseError.TaskNotPreempted;
         if (task.id != token.task_id or task.continuation_id == null or
             task.continuation_id.? != token.continuation_id or
             task.continuation_generation != token.generation)
-            return RequeueContinuationError.StaleContinuation;
+            return ContinuationLeaseError.StaleContinuation;
 
         try restore(context, token.continuation_id);
         task.continuation_id = null;
@@ -200,7 +200,7 @@ pub const Scheduler = struct {
         self: *Scheduler,
         task_index: usize,
         token: ContinuationToken,
-    ) RequeueContinuationError!void {
+    ) ContinuationLeaseError!void {
         const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
         if (task.state != .preempted) return error.TaskNotPreempted;
         if (task.id != token.task_id or task.continuation_id == null or
@@ -225,12 +225,12 @@ pub const Scheduler = struct {
         context: *anyopaque,
         destroy: DestroyContinuationFn,
     ) anyerror!void {
-        const task = self.taskAt(task_index) orelse return RequeueContinuationError.InvalidTaskIndex;
-        if (task.state != .preempted) return RequeueContinuationError.TaskNotPreempted;
+        const task = self.taskAt(task_index) orelse return ContinuationLeaseError.InvalidTaskIndex;
+        if (task.state != .preempted) return ContinuationLeaseError.TaskNotPreempted;
         if (task.id != token.task_id or task.continuation_id == null or
             task.continuation_id.? != token.continuation_id or
             task.continuation_generation != token.generation)
-            return RequeueContinuationError.StaleContinuation;
+            return ContinuationLeaseError.StaleContinuation;
 
         try destroy(context, token.continuation_id);
         task.continuation_id = null;
@@ -818,7 +818,7 @@ test "scheduler preemption requires a captured continuation and requeues it once
     try scheduler.requeueRestoredContinuation(0, token);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
-    try std.testing.expectError(Scheduler.RequeueContinuationError.TaskNotPreempted,
+    try std.testing.expectError(Scheduler.ContinuationLeaseError.TaskNotPreempted,
         scheduler.requeueRestoredContinuation(0, token));
 }
 
@@ -873,7 +873,7 @@ test "restoreAndRequeue consumes the lease only after successful restoration" {
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 8999), probe.restored_id);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
-    try std.testing.expectError(Scheduler.RequeueContinuationError.TaskNotPreempted,
+    try std.testing.expectError(Scheduler.ContinuationLeaseError.TaskNotPreempted,
         scheduler.restoreAndRequeueContinuation(0, token, @ptrCast(&probe), RestoreProbe.restore));
     try std.testing.expectEqual(@as(u32, 1), probe.calls);
 }
@@ -887,11 +887,11 @@ test "scheduler rejects stale or cross-task continuation tokens" {
     const token = try scheduler.registerCapturedContinuation(0, 7001);
     try scheduler.start(1);
     _ = try scheduler.registerCapturedContinuation(1, 7002);
-    try std.testing.expectError(Scheduler.RequeueContinuationError.StaleContinuation,
+    try std.testing.expectError(Scheduler.ContinuationLeaseError.StaleContinuation,
         scheduler.requeueRestoredContinuation(1, token));
     var forged = token;
     forged.generation += 1;
-    try std.testing.expectError(Scheduler.RequeueContinuationError.StaleContinuation,
+    try std.testing.expectError(Scheduler.ContinuationLeaseError.StaleContinuation,
         scheduler.requeueRestoredContinuation(0, forged));
     try scheduler.requeueRestoredContinuation(0, token);
 }
@@ -944,6 +944,33 @@ test "continuation release destroys the handle before allowing terminal transiti
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
     try scheduler.cancelTask(0);
     try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
+}
+
+test "releaseContinuation reports lease validation errors before destroying a handle" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    var context_byte: u8 = 0;
+    const context: *anyopaque = @ptrCast(&context_byte);
+
+    const token = ContinuationToken{
+        .task_id = 1,
+        .continuation_id = 7,
+        .generation = 1,
+    };
+    try std.testing.expectError(error.InvalidTaskIndex, scheduler.releaseContinuation(0, token, context, destroyContinuationForTest));
+
+    try scheduler.add(.{ .id = 1 });
+    try std.testing.expectError(error.TaskNotPreempted, scheduler.releaseContinuation(0, token, context, destroyContinuationForTest));
+    try scheduler.start(0);
+    const live_token = try scheduler.registerCapturedContinuation(0, 7);
+    const stale_token = ContinuationToken{
+        .task_id = live_token.task_id,
+        .continuation_id = live_token.continuation_id,
+        .generation = live_token.generation + 1,
+    };
+    try std.testing.expectError(error.StaleContinuation, scheduler.releaseContinuation(0, stale_token, context, destroyContinuationForTest));
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 7), scheduler.taskAt(0).?.continuation_id);
 }
 
 test "task terminal transitions preserve an outstanding runtime continuation lease" {
