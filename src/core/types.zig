@@ -329,20 +329,18 @@ pub const Infer = struct {
         const arrow_name = self.store.interner.resolve(arrow_node.payload);
         if (!std.mem.eql(u8, arrow_name, "->")) return error.TypeMismatch;
 
-        const p = self.store.pool.items;
-        if (func_node.span_a.start > p.len or func_node.span_a.start + func_node.span_a.len > p.len)
-            return error.ExtensionNotLowered;
-        const arrow_len = func_node.span_a.len;
+        // Store.apply encodes span_a as [function, arg0, ...]. Use the
+        // canonical accessor so inference sees only actual operands.
+        const arrow_args = self.store.applyArgs(func_node);
+        const arrow_len = arrow_args.len;
         if (arrow_len != 2 and arrow_len != 3) return error.ExtensionNotLowered;
 
-        const domain = if (arrow_len == 2) p[func_node.span_a.start] else p[func_node.span_a.start + 1];
-        const codomain = p[func_node.span_a.start + arrow_len - 1];
+        const domain = if (arrow_len == 2) arrow_args[0] else arrow_args[1];
+        const codomain = arrow_args[arrow_len - 1];
 
-        if (apply_node.span_a.start > p.len or apply_node.span_a.start + apply_node.span_a.len > p.len)
-            return error.ExtensionNotLowered;
-        const app_len = apply_node.span_a.len;
-        if (app_len != 1) return error.ArityMismatch;
-        const arg_type = try self.typeOf(p[apply_node.span_a.start]);
+        const app_args = self.store.applyArgs(apply_node);
+        if (app_args.len != 1) return error.ArityMismatch;
+        const arg_type = try self.typeOf(app_args[0]);
 
         try self.unify(domain, arg_type);
         return try self.resolveType(codomain);
@@ -527,7 +525,7 @@ pub const Infer = struct {
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
                         std.mem.eql(u8, name, "^"))
                     {
-                        const args = node.span_a.slice(self.store.pool.items);
+                        const args = self.store.applyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;
                         const integer_type = try self.int();
                         const left_type = try self.typeOf(args[0]);
