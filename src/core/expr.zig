@@ -2819,6 +2819,36 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
     }
 }
 
+test "QTT usage analysis rejects interval arithmetic overflow" {
+    const max = std.math.maxInt(usize);
+    try std.testing.expectError(
+        error.UsageCountOverflow,
+        UsageRange.sequential(
+            .{ .min = max, .max = max },
+            .{ .min = 1, .max = 1 },
+        ),
+    );
+}
+
+test "QTT usage analysis validates zero and unrestricted omega quantities" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const resource = try store.sym("resource");
+    const other = try store.sym("other");
+
+    try std.testing.expectError(
+        error.QuantityViolation,
+        validateSymbolQuantity(&store, resource, "resource", .zero),
+    );
+    const absent = try validateSymbolQuantity(&store, other, "resource", .zero);
+    try std.testing.expectEqual(@as(usize, 0), absent.min);
+    try std.testing.expectEqual(@as(usize, 0), absent.max);
+
+    const unrestricted = try validateSymbolQuantity(&store, resource, "resource", .omega);
+    try std.testing.expectEqual(@as(usize, 1), unrestricted.min);
+    try std.testing.expectEqual(@as(usize, 1), unrestricted.max);
+}
+
 test "QTT usage analysis treats conditional branches as alternatives" {
     var store = Store.init(std.testing.allocator);
     defer store.deinit();
