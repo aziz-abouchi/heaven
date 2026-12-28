@@ -1196,7 +1196,7 @@ pub const TypeChecker = struct {
                 const name2 = self.store.interner.resolve(f2.payload);
                 if (!std.mem.eql(u8, name1, name2)) return false;
 
-                if (std.mem.eql(u8, name1, "Pi")) {
+                if (std.mem.eql(u8, name1, "Pi") or std.mem.eql(u8, name1, "Sigma")) {
                     const args1 = self.store.snapshotArgs(self.allocator, self.store.applyArgs(node1)) catch return false;
                     defer self.allocator.free(args1);
                     const args2 = self.store.snapshotArgs(self.allocator, self.store.applyArgs(node2)) catch return false;
@@ -2482,4 +2482,22 @@ test "TypeChecker whnf preserves arguments when the head is not reducible" {
     try std.testing.expectEqual(@as(usize, 2), args.len);
     try std.testing.expectEqual(a, args[0]);
     try std.testing.expectEqual(b, args[1]);
+}
+
+
+test "TypeChecker typesEqual compares Sigma binders up to alpha equivalence" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const nat = try store.sym("Nat");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const fx = try store.call("F", &.{x});
+    const fy = try store.call("F", &.{y});
+    const sigma_x = try store.call("Sigma", &.{ try store.bind("x", nat), fx });
+    const sigma_y = try store.call("Sigma", &.{ try store.bind("y", nat), fy });
+
+    try std.testing.expect(checker.typesEqual(sigma_x, sigma_y));
 }
