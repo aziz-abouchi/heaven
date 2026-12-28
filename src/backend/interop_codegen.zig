@@ -197,6 +197,14 @@ fn cParameterIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(allocator, "hvn_arg_{s}", .{encoded});
 }
 
+fn firstCFunctionSymbol(header: []const u8) ?[]const u8 {
+    const marker = " hvn_";
+    const marker_start = std.mem.indexOf(u8, header, marker) orelse return null;
+    const start = marker_start + 1;
+    const end = std.mem.indexOfScalarPos(u8, header, start, '(') orelse return null;
+    return header[start..end];
+}
+
 pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
     var parsed = try parseManifest(allocator, source);
     defer parsed.deinit();
@@ -525,9 +533,9 @@ test "C identifier mangling is injective across package component boundaries" {
     const header_b = try emitCHeader(allocator, b);
     defer allocator.free(header_b);
 
-    try std.testing.expect(std.mem.indexOf(u8, header_a, "hvn_") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header_b, "hvn_") != null);
-    try std.testing.expect(!std.mem.eql(u8, header_a, header_b));
+    const symbol_a = firstCFunctionSymbol(header_a) orelse return error.MissingGeneratedSymbol;
+    const symbol_b = firstCFunctionSymbol(header_b) orelse return error.MissingGeneratedSymbol;
+    try std.testing.expect(!std.mem.eql(u8, symbol_a, symbol_b));
 
     const ambiguous_a =
         \\{"package":"a:x2d-b","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
@@ -539,7 +547,9 @@ test "C identifier mangling is injective across package component boundaries" {
     defer allocator.free(header_ambiguous_a);
     const header_ambiguous_b = try emitCHeader(allocator, ambiguous_b);
     defer allocator.free(header_ambiguous_b);
-    try std.testing.expect(!std.mem.eql(u8, header_ambiguous_a, header_ambiguous_b));
+    const symbol_ambiguous_a = firstCFunctionSymbol(header_ambiguous_a) orelse return error.MissingGeneratedSymbol;
+    const symbol_ambiguous_b = firstCFunctionSymbol(header_ambiguous_b) orelse return error.MissingGeneratedSymbol;
+    try std.testing.expect(!std.mem.eql(u8, symbol_ambiguous_a, symbol_ambiguous_b));
 }
 
 test "C header parameter names cannot collide with C keywords" {
