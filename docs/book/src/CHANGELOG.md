@@ -10,7 +10,7 @@
 - Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
 - Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
 - Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
-- Regroupe les erreurs de validation du lease sous `ContinuationLeaseError`, distinctes des erreurs du destructeur runtime.
+- Regroupe les erreurs de validation du lease sous `ContinuationLeaseError`, distinctes des erreurs du destructeur runtime. L'ancien nom public reste un alias de compatibilité.
 
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
