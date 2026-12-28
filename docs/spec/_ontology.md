@@ -198,7 +198,7 @@ Le parseur ne doit jamais ignorer une directive qu'il ne sait pas interpréter. 
 
 Les noms de directives sont reconnus comme des tokens complets. Les entrées tronquées (`@prefix ex:`, sujet sans prédicat en fin de fichier) retournent une erreur structurée au lieu de lire hors limites.
 
-Ce durcissement ne transforme pas le parseur en implémentation complète de Turtle : `@base` et les IRI relatives restent hors périmètre, et le sous-ensemble pris en charge doit continuer à être annoncé explicitement.
+Ce durcissement ne transforme pas le parseur en implémentation complète de Turtle : `@base` et les IRI relatives sont explicitement rejetées tant qu'aucune base de document n'est fournie et résolue. Les IRI absolues sont reconnues par leur schéma ; un token nu sans préfixe déclaré n'est jamais promu silencieusement en identifiant global. Les littéraux non cités et la conformité lexicale complète restent hors périmètre.
 
 ## 9. sameAs et fusion
 
