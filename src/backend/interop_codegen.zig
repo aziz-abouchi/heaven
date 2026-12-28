@@ -171,18 +171,19 @@ pub fn emitWit(allocator: Allocator, source: []const u8) ![]u8 {
 
 /// Injective encoding from the accepted WIT kebab-case alphabet to C identifiers.
 ///
-/// A plain '-' -> '_' replacement is not injective across concatenated package
-/// components: "foo-bar:baz" and "foo:bar-baz" both become "foo_bar_baz".
-/// Since '_' is forbidden by validKebab, "_x2d_" is an unambiguous escape.
+/// Each ASCII byte becomes two hexadecimal digits. The encoded component
+/// contains no underscore, so the underscores between package/interface/name
+/// components remain unambiguous separators. Escaping '-' alone is not enough:
+/// a separator followed by a source component beginning with the escape marker
+/// can otherwise be confused with an escaped byte.
 fn cIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
+    const hex = "0123456789abcdef";
     var result: std.ArrayList(u8) = .empty;
     errdefer result.deinit(allocator);
+    try result.append(allocator, 'x');
     for (name) |ch| {
-        if (ch == '-') {
-            try result.appendSlice(allocator, "_x2d_");
-        } else {
-            try result.append(allocator, ch);
-        }
+        try result.append(allocator, hex[ch >> 4]);
+        try result.append(allocator, hex[ch & 0x0f]);
     }
     return result.toOwnedSlice(allocator);
 }
@@ -503,7 +504,7 @@ test "C identifier mangling is injective across package component boundaries" {
     const fourth = try cIdentifier(allocator, "baz");
     defer allocator.free(fourth);
 
-    try std.testing.expectEqualStrings("foo_x2d_bar", first);
+    try std.testing.expectEqualStrings("x666f6f2d626172", first);
     try std.testing.expect(!std.mem.eql(u8, first, second));
     try std.testing.expect(!std.mem.eql(u8, third, fourth));
 
@@ -518,9 +519,21 @@ test "C identifier mangling is injective across package component boundaries" {
     const header_b = try emitCHeader(allocator, b);
     defer allocator.free(header_b);
 
-    try std.testing.expect(std.mem.indexOf(u8, header_a, "hvn_foo_x2d_bar_baz_api_f") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header_b, "hvn_foo_bar_x2d_baz_api_f") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header_a, "hvn_x666f6f2d626172_x62617a_x617069_x66") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header_b, "hvn_x666f6f_x6261722d62617a_x617069_x66") != null);
     try std.testing.expect(!std.mem.eql(u8, header_a, header_b));
+
+    const ambiguous_a =
+        \\{"package":"a:x2d-b","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const ambiguous_b =
+        \\{"package":"a-x2d:b","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const header_ambiguous_a = try emitCHeader(allocator, ambiguous_a);
+    defer allocator.free(header_ambiguous_a);
+    const header_ambiguous_b = try emitCHeader(allocator, ambiguous_b);
+    defer allocator.free(header_ambiguous_b);
+    try std.testing.expect(!std.mem.eql(u8, header_ambiguous_a, header_ambiguous_b));
 }
 
 test "C header parameter names cannot collide with C keywords" {
