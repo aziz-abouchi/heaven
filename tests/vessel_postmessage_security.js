@@ -9,6 +9,7 @@ const editor = read('src/vessel/public/editor-frame.html');
 
 assert.match(repl, /e\.origin !== window\.location\.origin/);
 assert.match(repl, /e\.source !== window\.parent/);
+assert.match(repl, /line\.length > 4096/);
 assert.match(repl, /bytes\.length > 4096/);
 assert.match(ide, /e\.origin !== window\.location\.origin/);
 assert.match(ide, /e\.source !== replFrame\.contentWindow/);
