@@ -5,20 +5,51 @@
   "description": "Stable machine-readable diagnostic shared by CLI, LSP, tests and tooling.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["code", "severity", "message", "source"],
+  "required": [
+    "code",
+    "severity",
+    "message",
+    "source"
+  ],
   "properties": {
-    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{1,7}[0-9]{3,5}$" },
-    "severity": { "enum": ["error", "warning", "info", "hint"] },
-    "message": { "type": "string", "minLength": 1 },
-    "source": { "type": "string", "minLength": 1 },
-    "uri": { "type": "string", "format": "uri-reference" },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,7}[0-9]{3,5}$"
+    },
+    "severity": {
+      "enum": [
+        "error",
+        "warning",
+        "info",
+        "hint"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "uri": {
+      "type": "string",
+      "format": "uri-reference"
+    },
     "range": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["start", "end"],
+      "required": [
+        "start",
+        "end"
+      ],
       "properties": {
-        "start": { "$ref": "#/$defs/position" },
-        "end": { "$ref": "#/$defs/position" }
+        "start": {
+          "$ref": "#/$defs/position"
+        },
+        "end": {
+          "$ref": "#/$defs/position"
+        }
       }
     },
     "related": {
@@ -26,36 +57,116 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["message"],
+        "required": [
+          "message"
+        ],
         "properties": {
-          "message": { "type": "string" },
-          "uri": { "type": "string", "format": "uri-reference" },
-          "range": { "$ref": "#/$defs/range" }
+          "message": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "range": {
+            "$ref": "#/$defs/range"
+          }
         }
       }
     },
-    "proof_status": { "enum": ["not_applicable", "tested", "differentially_validated", "trusted", "proved"] },
-    "help": { "type": "string" },
-    "data": { "type": "object" }
+    "proof_status": {
+      "enum": [
+        "not_applicable",
+        "tested",
+        "differentially_validated",
+        "trusted",
+        "proved"
+      ]
+    },
+    "help": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    }
   },
   "$defs": {
     "position": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["line", "character"],
+      "required": [
+        "line",
+        "character"
+      ],
       "properties": {
-        "line": { "type": "integer", "minimum": 0 },
-        "character": { "type": "integer", "minimum": 0 }
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "character": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
     "range": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["start", "end"],
+      "required": [
+        "start",
+        "end"
+      ],
       "properties": {
-        "start": { "$ref": "#/$defs/position" },
-        "end": { "$ref": "#/$defs/position" }
+        "start": {
+          "$ref": "#/$defs/position"
+        },
+        "end": {
+          "$ref": "#/$defs/position"
+        }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "proof_status": {
+            "const": "proved"
+          }
+        },
+        "required": [
+          "proof_status"
+        ]
+      },
+      "then": {
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "kernel_id",
+              "kernel_version",
+              "certificate_digest"
+            ],
+            "properties": {
+              "kernel_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kernel_version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "certificate_digest": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
