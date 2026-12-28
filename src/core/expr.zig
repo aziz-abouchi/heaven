@@ -2707,7 +2707,11 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
             for (store.spanSliceConst(node.span_a)) |child| {
                 total = addUsageCounts(total, countSymUses(store, child, name));
             }
-            return total;
+            // A free occurrence inside a nested closure is a capture. Its
+            // dynamic use count depends on closure multiplicity and invocation,
+            // which this syntax-local traversal cannot establish. Reject it
+            // instead of treating one captured occurrence as one resource use.
+            return if (total == 0) 0 else std.math.maxInt(usize);
         },
         .bind => {
             const children = store.spanSliceConst(node.span_a);
@@ -3367,6 +3371,22 @@ test "countSymUses fails closed on unsupported Core tags" {
     const x = try store.sym("x");
     const wrapped = try store.apply(x, &.{unknown});
     try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, wrapped, "x"));
+}
+
+test "countSymUses fails closed on nested closure captures" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const x = try store.sym("x");
+    const captured_body = try store.sym("x");
+    const closure = try store.lambda("f", captured_body);
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, closure, "x"));
+
+    const noncapturing = try store.lambda("f", try store.int(1));
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, noncapturing, "x"));
+
+    const shadowed = try store.lambda("x", try store.sym("x"));
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, shadowed, "x"));
 }
 
 test "countSymUses saturates instead of wrapping unsupported usage to zero" {
