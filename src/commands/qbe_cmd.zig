@@ -303,26 +303,85 @@ fn parseLastExpr(
         str_consts.deinit();
     }
 
+fn appendSourceLine(
+    alloc: std.mem.Allocator,
+    heaven: *heaven_expr.Heaven,
+    parser: *parse.Parser,
+    line: []const u8,
+    last: *?expr.Id,
+    str_consts: *std.StringHashMap([]const u8),
+    stmt_buf: *std.ArrayListUnmanaged(u8),
+) !void {
+    if (isSkippable(line)) return;
+    const trimmed = std.mem.trim(u8, line, " \t\r");
+    const is_indented = line.len > 0 and (line[0] == ' ' or line[0] == '\t');
+
+    if (stmt_buf.items.len > 0 and !is_indented) {
+        try processAccumulatedStmt(alloc, heaven, parser, stmt_buf.items, last, str_consts);
+        stmt_buf.clearRetainingCapacity();
+    }
+    if (stmt_buf.items.len > 0) try stmt_buf.append(alloc, ' ');
+    try stmt_buf.appendSlice(alloc, trimmed);
+}
+
     var stmt_buf: std.ArrayListUnmanaged(u8) = .{};
     defer stmt_buf.deinit(alloc);
 
     var lines = std.mem.splitScalar(u8, source, '\n');
     while (lines.next()) |line| {
-        if (isSkippable(line)) continue;
-        const trimmed = std.mem.trim(u8, line, " \t\r");
-        const is_indented = line.len > 0 and (line[0] == ' ' or line[0] == '\t');
-
-        if (stmt_buf.items.len > 0 and !is_indented) {
-            try processAccumulatedStmt(alloc, heaven, &parser, stmt_buf.items, &last, &str_consts);
-            stmt_buf.clearRetainingCapacity();
-        }
-
-        if (stmt_buf.items.len > 0) {
-            try stmt_buf.append(alloc, ' ');
-        }
-        try stmt_buf.appendSlice(alloc, trimmed);
+        try appendSourceLine(alloc, heaven, &parser, line, &last, &str_consts, &stmt_buf);
     }
 
+    if (stmt_buf.items.len > 0) {
+        try processAccumulatedStmt(alloc, heaven, &parser, stmt_buf.items, &last, &str_consts);
+    }
+    return last orelse error.NoExpression;
+}
+
+/// Parse un fichier sans le matérialiser entièrement en mémoire.
+/// Le buffer d'entrée est fixe; seule la ligne et l'instruction courantes grandissent.
+fn parseLastExprFile(
+    alloc: std.mem.Allocator,
+    heaven: *heaven_expr.Heaven,
+    file: std.fs.File,
+) !expr.Id {
+    var parser = parse.Parser.init(heaven.store, &heaven.engine, heaven.env, alloc);
+    defer parser.deinit();
+
+    var last: ?expr.Id = null;
+    var str_consts = std.StringHashMap([]const u8).init(alloc);
+    defer {
+        var it = str_consts.iterator();
+        while (it.next()) |entry| {
+            alloc.free(entry.key_ptr.*);
+            alloc.free(entry.value_ptr.*);
+        }
+        str_consts.deinit();
+    }
+
+    var stmt_buf: std.ArrayListUnmanaged(u8) = .{};
+    defer stmt_buf.deinit(alloc);
+    var line_buf: std.ArrayListUnmanaged(u8) = .{};
+    defer line_buf.deinit(alloc);
+    var chunk: [16 * 1024]u8 = undefined;
+
+    while (true) {
+        const count = try file.read(&chunk);
+        if (count == 0) break;
+        var start: usize = 0;
+        for (chunk[0..count], 0..) |byte, index| {
+            if (byte != '\n') continue;
+            try line_buf.appendSlice(alloc, chunk[start..index]);
+            try appendSourceLine(alloc, heaven, &parser, line_buf.items, &last, &str_consts, &stmt_buf);
+            line_buf.clearRetainingCapacity();
+            start = index + 1;
+        }
+        if (start < count) try line_buf.appendSlice(alloc, chunk[start..count]);
+    }
+
+    if (line_buf.items.len > 0) {
+        try appendSourceLine(alloc, heaven, &parser, line_buf.items, &last, &str_consts, &stmt_buf);
+    }
     if (stmt_buf.items.len > 0) {
         try processAccumulatedStmt(alloc, heaven, &parser, stmt_buf.items, &last, &str_consts);
     }
@@ -339,16 +398,18 @@ pub fn runCompileQbe(
     const profile = platform.getenv("HEAVEN_PROFILE_COMPILE") != null;
     var phase_started: i128 = if (profile) std.time.nanoTimestamp() else 0;
 
-    // 1. Lire le source
-    const source = try std.fs.cwd().readFileAlloc(alloc, src_path, 16 * 1024 * 1024);
-    defer alloc.free(source);
-    phase_started = profileCompilePhase(profile, "source-read", phase_started);
+    // 1. Ouvrir et sonder le source sans le charger en mémoire.
+    const source_file = try std.fs.cwd().openFile(src_path, .{});
+    defer source_file.close();
+    const source_stat = try source_file.stat();
+    const source_size: usize = @intCast(source_stat.size);
+    phase_started = profileCompilePhase(profile, "source-open", phase_started);
 
-    // 2. Init Heaven avec des réservations proportionnelles au fichier.
-    // Les buffers grandissent à la demande : ces capacités ne sont pas des limites.
-    const initial_nodes = sourceSizedCapacity(source.len, 4, 1_024, 200_000);
-    const initial_pool = sourceSizedCapacity(source.len, 8, 256, 50_000);
-    const initial_lits = sourceSizedCapacity(source.len, 16, 256, 100_000);
+    // 2. Init Heaven avec des réservations proportionnelles à la taille connue.
+    // Les octets du source seront lus plus tard par chunks de 16 KiB.
+    const initial_nodes = sourceSizedCapacity(source_size, 4, 1_024, 200_000);
+    const initial_pool = sourceSizedCapacity(source_size, 8, 256, 50_000);
+    const initial_lits = sourceSizedCapacity(source_size, 16, 256, 100_000);
     var heaven = heaven_expr.Heaven.initWithCapacity(
         alloc, initial_nodes, initial_pool, initial_lits,
     ) catch return error.HeavenInit;
@@ -357,7 +418,8 @@ pub fn runCompileQbe(
     }
     phase_started = profileCompilePhase(profile, "heaven-init", phase_started);
 
-    const body = try parseLastExpr(alloc, heaven, source);
+    const body = try parseLastExprFile(alloc, heaven, source_file);
+    phase_started = profileCompilePhase(profile, "stream-parse", phase_started);
     phase_started = profileCompilePhase(profile, "parse", phase_started);
 
     // 3. MIR
