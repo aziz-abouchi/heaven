@@ -1,3 +1,9 @@
+## 2026-12-28 — MCP : validation du registre via le processus stdio
+
+- Ajoute un test de processus séparés pour les trames fragmentées et groupées, les notifications, EOF tronqué et dépassement de 1 MiB.
+- Vérifie que `tools/list` expose bien `heaven_eval` après initialisation, au travers du bootstrap réel du registre.
+- Les erreurs de bootstrap et de transport sont propagées par `main` afin de produire un code de sortie non nul ; le test d'écho exact reste à compléter.
+
 ## 2026-12-28 — Transport MCP stdio borné
 
 - Assemble les trames JSON-RPC fragmentées entre lectures stdin et traite plusieurs trames par lecture.
