@@ -1,3 +1,9 @@
+## 2026-12-28 — Diagnostics LSP versionnés
+
+- Les notifications `textDocument/publishDiagnostics` émises après `didOpen` et `didChange` incluent la version du document analysé.
+- Le client peut ainsi écarter des diagnostics calculés sur un texte devenu obsolète ; le vidage après `didClose` reste sans version.
+- Ajoute un test de sérialisation vérifiant la présence de la version et la forme du tableau de diagnostics.
+
 ## 2026-12-28 — Machine à états du cycle de vie LSP
 
 - Remplace le booléen de fermeture par les états explicites `uninitialized`, `awaiting_initialized`, `initialized`, `shutdown` et `exited`.
