@@ -8,6 +8,7 @@ import json
 import math
 import os
 import platform
+import re
 try:
     import resource
 except ImportError:  # Windows
@@ -143,6 +144,13 @@ def run_measured(argv, timeout):
     }
 
 
+def parse_compile_profile(stderr):
+    phases = {}
+    for name, value in re.findall(r"\[COMPILE-QBE-PROFILE\] ([a-z-]+)=(\d+)us", stderr or ""):
+        phases[name] = int(value)
+    return phases
+
+
 def expand(argv, values):
     return [part.format(**values) for part in argv]
 
@@ -245,6 +253,7 @@ def main():
                 binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
                 values = {"root": str(ROOT), "source": str(source), "binary": binary}
                 build_samples = []
+                build_profile_samples = []
                 build = None
                 build_error = None
                 for build_index in range(args.build_runs):
@@ -260,6 +269,7 @@ def main():
                         build_error = ("build_timeout", "compiler invocation timed out")
                         break
                     build_samples.append(time.perf_counter() - build_started)
+                    build_profile_samples.append(parse_compile_profile(build.stderr))
                     if build.returncode:
                         build_error = ("build_failed", f"compiler exit {build.returncode}")
                         break
@@ -269,7 +279,8 @@ def main():
                         "language": language, "compiler": impl.get("compiler"),
                         "compile_command": expand(impl["compile"], values),
                         "source_sha256": source_hash, "build_seconds": median(build_samples),
-                        "build_samples_seconds": build_samples, "error": error,
+                        "build_samples_seconds": build_samples,
+                        "compile_phase_samples_us": build_profile_samples, "error": error,
                         "build_stdout": build.stdout[-4000:] if build else "",
                         "build_stderr": build.stderr[-4000:] if build else "",
                         "compiler_version": command_version(impl["compile"][0]),
@@ -288,6 +299,11 @@ def main():
                     "source_sha256": source_hash, "build_seconds": median(build_samples),
                     "build_p95_seconds": percentile(build_samples, 0.95),
                     "build_samples_seconds": build_samples,
+                    "compile_phase_samples_us": build_profile_samples,
+                    "compile_phase_medians_us": {
+                        phase: median([sample[phase] for sample in build_profile_samples if phase in sample])
+                        for phase in sorted({phase for sample in build_profile_samples for phase in sample})
+                    },
                     "build_returncode": build.returncode,
                     "build_stdout": build.stdout[-4000:],
                     "build_stderr": build.stderr[-4000:],
