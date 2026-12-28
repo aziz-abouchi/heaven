@@ -172,8 +172,9 @@ doit dépasser celle du callback.
 
 La frontière d'entrée impose désormais une enveloppe de 25 octets minimum
 et de 1 MiB maximum. Le type doit appartenir à l'ensemble 1–6 et le
-peer_id de l'enveloppe doit correspondre aux 16 octets du pair authentifié
-par le DataChannel. La file native conserve au plus 1024 messages et
+peer_id de l'enveloppe doit correspondre à l'identifiant de pair fourni par
+la couche de session locale. Cette comparaison détecte les incohérences ; elle
+ne prouve pas à elle seule l'authenticité cryptographique de cette identité. La file native conserve au plus 1024 messages et
 16 MiB de payload ; sous pression, elle évince les plus anciens messages.
 Le chemin navigateur applique les mêmes bornes de trame et un budget de
 16 MiB / 1024 messages en attente ou en cours de traitement.
