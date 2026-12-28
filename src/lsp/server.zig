@@ -292,9 +292,15 @@ fn jsonRange(value: std.json.Value) ?Range {
     return .{ .start = start, .end = end };
 }
 
+pub const MAX_CONTENT_CHANGES: usize = 4096;
+
+fn contentChangesWithinLimit(count: usize) bool {
+    return count > 0 and count <= MAX_CONTENT_CHANGES;
+}
+
 fn parseContentChanges(allocator: std.mem.Allocator, params: std.json.Value) !?[]ContentChange {
     const changes_value = jsonObjectField(params, "contentChanges") orelse return null;
-    if (changes_value != .array or changes_value.array.items.len == 0) return null;
+    if (changes_value != .array or !contentChangesWithinLimit(changes_value.array.items.len)) return null;
     const changes = try allocator.alloc(ContentChange, changes_value.array.items.len);
     errdefer allocator.free(changes);
     for (changes_value.array.items, 0..) |item, index| {
@@ -316,6 +322,13 @@ fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
     const changes = jsonObjectField(params, "contentChanges") orelse return null;
     if (changes != .array or changes.array.items.len == 0) return null;
     return jsonStringField(changes.array.items[0], "text");
+}
+
+test "LSP contentChanges count is explicitly bounded" {
+    try std.testing.expect(!contentChangesWithinLimit(0));
+    try std.testing.expect(contentChangesWithinLimit(1));
+    try std.testing.expect(contentChangesWithinLimit(MAX_CONTENT_CHANGES));
+    try std.testing.expect(!contentChangesWithinLimit(MAX_CONTENT_CHANGES + 1));
 }
 
 test "LSP contentChanges parser preserves ordered ranged and full-text edits" {
