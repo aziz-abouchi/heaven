@@ -118,6 +118,30 @@ jobs:
             exit 1
           fi
 
+      - name: Validate Heaven-native JSON doctor report
+        run: |
+          set -euo pipefail
+          ./zig-out/bin/heaven run tools/doctor-json.hvn > "$RUNNER_TEMP/heaven-doctor.raw"
+          awk '/^\{"checks":\[/ { print; count++ } END { if (count != 1) exit 1 }' \
+            "$RUNNER_TEMP/heaven-doctor.raw" > "$RUNNER_TEMP/heaven-doctor.json"
+          python3 - "$RUNNER_TEMP/heaven-doctor.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          checks = report.get("checks")
+          assert isinstance(checks, list), "checks must be an array"
+          assert len(checks) == 12, f"expected 12 checks, got {len(checks)}"
+          names = [item.get("name") for item in checks]
+          assert len(names) == len(set(names)), "duplicate check names"
+          for item in checks:
+              assert set(item) == {"name", "status", "path"}, item
+              assert item["status"] in {"ok", "error"}, item
+              assert isinstance(item["path"], str) and item["path"], item
+              assert item["status"] == "ok", item
+          print(f"OK: {len(checks)} Heaven-native JSON doctor checks")
+          PY
+
       - name: Inspect final WASM imports against host ABI inventory
         run: node tests/wasm_host_abi_artifact.js
 
