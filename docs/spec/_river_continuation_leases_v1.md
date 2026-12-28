@@ -34,7 +34,7 @@ préempté ; seule une destruction réussie efface le handle et autorise ensuite
 une transition terminale. Cette règle évite d'abandonner silencieusement une
 continuation opaque.
 
-Les erreurs de validation du lease sont regroupées dans `ContinuationLeaseError` (`InvalidTaskIndex`, `TaskNotPreempted`, `StaleContinuation`). Les erreurs du callback destructeur restent propagées séparément afin de préserver leur cause runtime.
+Les erreurs de validation du lease sont regroupées dans `ContinuationLeaseError` (`InvalidTaskIndex`, `TaskNotPreempted`, `StaleContinuation`). Les erreurs du callback destructeur restent propagées séparément afin de préserver leur cause runtime. L'ancien nom public `RequeueContinuationError` reste disponible comme alias de compatibilité.
 
 ## Limites
 
