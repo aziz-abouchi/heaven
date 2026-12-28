@@ -70,6 +70,10 @@ Résultat attendu : `75025`.
 > paramétrées. Dans le langage et les exemples interprétés, préférer les
 > équations multi-clauses et les gardes lorsque les cas s'y prêtent.
 
+L'outillage développeur et ses contrats sont décrits dans
+[`docs/TOOLING.md`](docs/TOOLING.md). Le diagnostic initial s'exécute avec
+`python3 tools/heaven-doctor.py`.
+
 Le parcours complet, les prérequis, les commandes de mesure et les limites
 du backend sont décrits dans le [guide de démarrage](docs/GETTING_STARTED.md).
 **Le backend MIR/QBE ne prend pas encore en charge tout le langage Heaven** :
