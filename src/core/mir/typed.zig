@@ -243,6 +243,9 @@ pub const ValueMetadataTable = struct {
         const offset: usize = register_offset;
         const required: usize = end_exclusive;
         const previous_len = self.entries.items.len;
+        // Reserve the interval-ledger slot before mutating entries so an
+        // allocation failure cannot leave a copied range untracked.
+        try self.copied_ranges.ensureUnusedCapacity(allocator, 1);
         if (offset < previous_len) {
             const overlap_end = @min(required, previous_len);
             for (self.entries.items[offset..overlap_end]) |entry| {
@@ -254,7 +257,7 @@ pub const ValueMetadataTable = struct {
             @memset(self.entries.items[previous_len..], null);
         }
         @memcpy(self.entries.items[offset .. offset + source.entries.items.len], source.entries.items);
-        try self.copied_ranges.append(allocator, .{
+        self.copied_ranges.appendAssumeCapacity(.{
             .start = register_offset,
             .end_exclusive = end_exclusive,
         });
