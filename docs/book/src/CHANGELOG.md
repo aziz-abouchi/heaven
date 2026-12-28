@@ -1,12 +1,3 @@
-## 2026-12-28 — miniKanren : unification atomique et bornée
-
-- Rend le déréférencement des substitutions itératif et défensif face aux cycles construits manuellement.
-- Ajoute un occurs-check sur le graphe Core complet, avec budget d'inspection.
-- Rend l'unification transactionnelle : un échec ne publie aucune liaison partielle et préserve les bindings préexistants.
-- Compare les deux spans des bindings et relations ; rejette explicitement lambda/evar en attente de sémantique dédiée.
-- Borne la profondeur de l'unification structurelle pour éviter les débordements de pile sur des termes hostiles.
-- Ajoute les tests de régression correspondants ; le module est déjà intégré à zig build test.
-
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
