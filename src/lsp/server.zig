@@ -218,25 +218,31 @@ test "LSP JSON-RPC fields reject wrong types and negative positions" {
 const maxLspMessageBytes: usize = 16 * 1024 * 1024;
 const maxLspHeaderBytes: usize = 8 * 1024;
 
-fn parseContentLengthHeader(header: []const u8) ?usize {
-    const colon = std.mem.indexOfScalar(u8, header, ':') orelse return null;
+const ContentLengthHeader = union(enum) {
+    other,
+    invalid,
+    value: usize,
+};
+
+fn parseContentLengthHeader(header: []const u8) ContentLengthHeader {
+    const colon = std.mem.indexOfScalar(u8, header, ':') orelse return .invalid;
     const name = std.mem.trim(u8, header[0..colon], " \t");
-    if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return null;
+    if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return .other;
     const value = std.mem.trim(u8, header[colon + 1 ..], " \t");
-    if (value.len == 0) return null;
-    const length = std.fmt.parseInt(usize, value, 10) catch return null;
-    if (length == 0 or length > maxLspMessageBytes) return null;
-    return length;
+    if (value.len == 0) return .invalid;
+    const length = std.fmt.parseInt(usize, value, 10) catch return .invalid;
+    if (length == 0 or length > maxLspMessageBytes) return .invalid;
+    return .{ .value = length };
 }
 
-test "LSP Content-Length header parsing is case-insensitive and bounded" {
-    try std.testing.expectEqual(@as(?usize, 42), parseContentLengthHeader("Content-Length: 42"));
-    try std.testing.expectEqual(@as(?usize, 42), parseContentLengthHeader("content-length: 42"));
-    try std.testing.expectEqual(@as(?usize, 42), parseContentLengthHeader(" CONTENT-LENGTH : 42 "));
-    try std.testing.expect(parseContentLengthHeader("Content-Length: 0") == null);
-    try std.testing.expect(parseContentLengthHeader("Content-Length: nope") == null);
-    try std.testing.expect(parseContentLengthHeader("Content-Length: 16777217") == null);
-    try std.testing.expect(parseContentLengthHeader("X-Content-Length: 42") == null);
+test "LSP Content-Length header parsing distinguishes unrelated and invalid headers" {
+    try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader("Content-Length: 42").value);
+    try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader("content-length: 42").value);
+    try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader(" CONTENT-LENGTH : 42 ").value);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: 0") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: nope") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: 16777217") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("X-Content-Length: 42") == .other);
 }
 
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
@@ -256,9 +262,13 @@ fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
             const trimmed = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', '\n', ' ' });
             if (trimmed.len == 0) break;
             if (header_overflow) return null;
-            if (parseContentLengthHeader(trimmed)) |length| {
-                if (content_len != null) return null;
-                content_len = length;
+            switch (parseContentLengthHeader(trimmed)) {
+                .other => {},
+                .invalid => return null,
+                .value => |length| {
+                    if (content_len != null) return null;
+                    content_len = length;
+                },
             }
             hi = 0;
             header_overflow = false;
