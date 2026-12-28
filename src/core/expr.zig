@@ -307,6 +307,9 @@ pub const FunctionSignature = struct {
     name: Sym,
     params: []FunctionParamSignature,
     return_type: ?Id = null,
+    /// Quantity contract for the produced result. Null means unspecified;
+    /// it is never silently interpreted as unrestricted.
+    return_quantity: ?Quantity = null,
 };
 
 pub const StringInterner = struct {
@@ -1003,10 +1006,23 @@ pub const Store = struct {
         params: []const FunctionParamSignature,
         return_type: ?Id,
     ) !void {
+        return self.setFunctionSignatureWithReturnQuantity(name, params, return_type, null);
+    }
+
+    /// Registers parameter and result quantity contracts without inventing
+    /// defaults. Redeclarations must agree on every declared field.
+    pub fn setFunctionSignatureWithReturnQuantity(
+        self: *Store,
+        name: []const u8,
+        params: []const FunctionParamSignature,
+        return_type: ?Id,
+        return_quantity: ?Quantity,
+    ) !void {
         const name_sym = try self.interner.intern(name);
         for (self.function_signatures.items) |*existing| {
             if (existing.name != name_sym) continue;
             if (existing.params.len != params.len or
+                existing.return_quantity != return_quantity or
                 !optionalTypeEql(self, existing.return_type, return_type))
                 return error.SignatureConflict;
             for (existing.params, params) |a, b| {
@@ -1023,6 +1039,7 @@ pub const Store = struct {
             .name = name_sym,
             .params = owned_params,
             .return_type = return_type,
+            .return_quantity = return_quantity,
         });
     }
 
