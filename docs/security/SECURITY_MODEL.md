@@ -204,13 +204,19 @@ La maturité de sécurité sera mesurée par les invariants effectivement testé
 
 ## S0: Store slice lifetime
 
-The Core Store currently uses reallocating ArrayListUnmanaged backing storage.
-Store.init attempts large preallocations but swallows allocation failures, so
-this is a mitigation rather than a memory-stability guarantee. spanSliceConst
-returns borrowed views into pool.items; retaining them across a mutating
-operation can cause use-after-reallocation. snapshotArgs protects selected
-paths only. A complete borrow-lifetime audit and explicit capacity/error
-semantics are required before claiming Store memory safety. Tracking: https://github.com/aziz-abouchi/heaven/issues/38.
+The Core Store uses reallocating ArrayListUnmanaged backing storage.
+Store.init now creates an empty Store without hidden best-effort preallocation;
+initWithCapacity reserves nodes, pool and lits explicitly, propagates failures,
+and cleans up partial reservations. The previous swallowed-preallocation-error
+risk is fixed, but this does not stabilize buffer addresses.
+
+spanSliceConst and applyArgs still return borrowed views into pool.items.
+Several recursive evaluation, derivation, lowering, substitution, TypeChecker
+and E-graph paths now snapshot children before mutation and have forced-growth
+regressions. The S0 borrow-lifetime audit remains open: not every borrow and
+transitive effect has been exhaustively classified. Do not claim global Store
+memory safety until issue #38 acceptance criteria are met:
+https://github.com/aziz-abouchi/heaven/issues/38.
 
 ## 10. Développement assisté par IA et agents
 
