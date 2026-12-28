@@ -1,3 +1,8 @@
+## 2026-12-28 — Dépendances explicites des tests LSP
+
+- Le module de test du serveur LSP déclare explicitement ses imports `expr`, `protocol`, `types` et `platform`.
+- Évite que le test compile avec un graphe de modules incomplet par rapport aux dépendances de son handler et du vérificateur de types.
+
 ## 2026-12-28 — Diagnostics LSP versionnés
 
 - Les notifications `textDocument/publishDiagnostics` émises après `didOpen` et `didChange` incluent la version du document analysé.
