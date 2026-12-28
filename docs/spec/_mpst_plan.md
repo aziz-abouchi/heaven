@@ -100,3 +100,14 @@ Zig doit être confirmée par CI.
 ### Nettoyage idempotent du protocole global
 
 `GlobalProtocol.deinit` détache maintenant son suffixe avant de le détruire récursivement. Un second appel ne peut donc pas suivre un pointeur déjà libéré. Un test avec `std.testing.allocator` appelle deux fois la libération et vérifie que le lien reste nul.
+
+
+### Refus des protocoles cycliques mal formés
+
+La chaîne `GlobalProtocol` doit être acyclique dans cette représentation
+linéaire. La projection détecte un cycle et retourne `CyclicProtocol`
+plutôt que de boucler ou de récursiver indéfiniment. Le nettoyage coupe
+également un cycle accidentel, libère le suffixe possédé de manière
+itérative et reste idempotent. Ce garde-fou ne constitue pas un support
+de récursion MPST : les protocoles récursifs typés nécessitent une
+représentation explicite `mu/var` avec règles de garde et de dualité.
