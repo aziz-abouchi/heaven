@@ -3,6 +3,12 @@
 - Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.
 - Les offsets corrompus et les longueurs hostiles sont rejetés avant tout accès mémoire ; tests de régression avec `maxInt(usize)`.
 
+## 2026-12-28 — Gates de maturité HoTT, OTP et MPST
+
+- Ajout de critères H0–H4 pour le noyau HoTT/Cubical, R0–R2 pour River/OTP et P0–P3 pour MPST.
+- Distinction explicite entre jalons techniques, versions de l'écosystème et garanties réellement démontrées.
+- Précision des exigences de preuve, de supervision, de projection des sessions et de comportement sous panne.
+
 ## 2026-12-28 — Correction du statut réel des capacités
 
 - Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
