@@ -458,13 +458,13 @@ test "LSP contentChanges parser rejects malformed ranges" {
 
 test "LSP JSON-RPC envelope requires version 2.0 and distinguishes null ids" {
     const allocator = std.testing.allocator;
-    const valid = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\"}";
+    const valid = "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\"}";
     const parsed = try std.json.parseFromSlice(std.json.Value, allocator, valid, .{});
     defer parsed.deinit();
     try std.testing.expectEqualStrings("2.0", jsonStringField(parsed.value, "jsonrpc").?);
     try std.testing.expect(jsonObjectField(parsed.value, "id") == null);
 
-    const explicit_null = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\",\\"id\\":null}";
+    const explicit_null = "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"id\":null}";
     const null_parsed = try std.json.parseFromSlice(std.json.Value, allocator, explicit_null, .{});
     defer null_parsed.deinit();
     try std.testing.expect(jsonObjectField(null_parsed.value, "id") != null);
