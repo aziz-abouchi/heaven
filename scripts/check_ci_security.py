@@ -4,6 +4,8 @@ from pathlib import Path
 import re
 import sys
 
+from ci_permission_policy import permission_policy_errors
+
 workflow_paths = sorted(Path(".github/workflows").glob("*.yml"))
 if not Path(".github/dependabot.yml").exists():
     errors = ["GitHub Actions dependency updates must be scheduled"]
@@ -20,8 +22,6 @@ expected_actions = {
     "mlugg/setup-zig": "d1434d08867e3ee9daa34448df10607b98908d29",
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 }
-
-from ci_permission_policy import permission_policy_errors
 
 
 all_text = ""
