@@ -300,6 +300,7 @@ Le lot M1 est désormais partiellement implémenté dans la branche de travail :
 - Les jonctions `if` et les sorties de boucle tentent une propagation conservatrice vers le registre `phi`. Elle ne réussit que si chaque entrée possède le même type logique résolu et la même quantité QTT.
 - `validateTypedMetadata` contrôle les registres alloués et les types logiques résolus.
 - `validateTypedSsaMetadata` ajoute le contrôle des contrats attachés aux destinations de `phi` : chaque entrée doit porter le même type logique et la même quantité.
+- La validation store-aware contrôle aussi les résultats des `call_user` contre la signature Core résolue : type de retour et quantité déclarés sont comparés aux métadonnées du registre destination ; une signature complète sans métadonnées est rejetée. Les signatures partielles ne créent pas artificiellement un contrat complet.
 - Les frontières `mir_lower`, `commands/mir_lower` et `compile_c_cmd` exécutent maintenant cette validation avant d'exposer le MIR aux consommateurs/backends.
 
 ### Limites encore ouvertes
