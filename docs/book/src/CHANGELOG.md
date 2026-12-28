@@ -1,3 +1,12 @@
+## 2026-12-28 — Contexte Core structuré pour l'assistance logique
+
+- Ajoute `DevelopmentContext`, `LocalBinding`, `ContextLimits`, `validateContext()` et `prepare()` au planificateur d'assistance.
+- Le contexte référence un Core Store unique et immuable : hole réel, type attendu, variables locales, quantités QTT, effets, capacités et obligations.
+- Ajoute des contrôles de références, cohérence hole/nœud, doublons et budgets de contexte ; les tableaux et le Store restent empruntés.
+- Retire le typechecker, Lean et Rocq de la sélection implicite des moteurs : le typechecker est un gate indépendant, les assistants externes nécessitent un adaptateur enregistré.
+- Lie les reçus de typecheck, tests et kernel au même snapshot source et au même digest candidat pour empêcher la réutilisation de validations périmées.
+- Ajoute des tests pour le contexte Core, les quantités QTT, les identifiants invalides, les doublons, les budgets et les reçus liés aux candidats.
+
 ## 2026-12-28 — Assistance au développement pilotée par les moteurs logiques
 
 - Ajoute `src/knowledge/dev_assistant.zig` : planificateur typé de tâches de développement (complétion de holes, inférence et diagnostic de types, découverte d'instances/API, motifs, propriétés, preuves, explication de contraintes, refactorisation).
