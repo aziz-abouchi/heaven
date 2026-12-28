@@ -64,16 +64,17 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             continue;
         };
         defer if (id_json) |encoded_id| allocator.free(encoded_id);
-        const is_notification = isNotificationMethod(method);
-        // JSON-RPC notifications have no id. A known notification method
-        // carrying an id is a malformed request, not a notification.
-        // Conversely, requests must carry a supported integer or string id.
-        if ((is_notification and id_field_present) or (id_json == null and !is_notification)) {
+        const known_notification = isNotificationMethod(method);
+        // In JSON-RPC, absence of an id defines a notification, including
+        // notifications for methods unknown to this server. Explicit null,
+        // boolean, array and object ids are invalid for the LSP profile.
+        if ((known_notification and id_field_present) or (id_field_present and id_json == null)) {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
             if (!writeMessage(error_response)) return;
             continue;
         }
+        const is_notification = !id_field_present;
         const id = id_json orelse "null";
 
         // After shutdown, only the exit notification is accepted.
@@ -86,7 +87,6 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             }
             continue;
         }
-        if (std.mem.eql(u8, method, "shutdown")) shutdown_requested = true;
 
         const response: ?[]u8 = blk: {
             if (std.mem.eql(u8, method, "initialize")) {
@@ -153,7 +153,13 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
         if (response) |resp| {
             defer allocator.free(resp);
+            // Notifications never receive JSON-RPC responses, even when a
+            // request-oriented handler was reused to execute their method.
+            if (is_notification) continue;
             if (!writeMessage(resp)) return;
+            // Commit the lifecycle transition only after the shutdown
+            // response has been completely emitted.
+            if (std.mem.eql(u8, method, "shutdown")) shutdown_requested = true;
         }
     }
 }
