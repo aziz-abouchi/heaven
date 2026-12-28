@@ -165,11 +165,13 @@ data STMulti = MTEnd
 -- projections doivent être identiques (merge conservateur) ; sinon rejet.
 role_in role MTEnd = false
 role_in role (MTStep from to label rest) =
-  (from == role) || (to == role) || role_in role rest
-role_in role (MTSeq a b) = role_in role a || role_in role b
-role_in role (MTChoice a b) = role_in role a || role_in role b
+  if (from == role) true (if (to == role) true (role_in role rest))
+role_in role (MTSeq a b) =
+  if (role_in role a) true (role_in role b)
+role_in role (MTChoice a b) =
+  if (role_in role a) true (role_in role b)
 role_in role (MTSelect chooser a b) =
-  (chooser == role) || role_in role a || role_in role b
+  if (chooser == role) true (if (role_in role a) true (role_in role b))
 
 merge_local left right =
   if left == right then left else merge_external left right
