@@ -21,6 +21,25 @@ expected_actions = {
     "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 }
 
+def permission_policy_errors(path, source):
+    errors = []
+    for job_name, entries in permission_blocks(source):
+        for scope, value in entries:
+            if value in ("write", "write-all"):
+                allowed = (
+                    Path(path).name == "deploy.yml"
+                    and job_name == "deploy"
+                    and scope in ("pages", "id-token")
+                )
+                if not allowed:
+                    errors.append(f"unexpected write permission {scope}: {value}")
+            elif value not in ("read", "none", "read-all"):
+                errors.append(f"unsupported permission value {scope}: {value}")
+        if any(scope == "<inline>" for scope, _ in entries):
+            errors.append("inline permissions are forbidden; use an auditable block")
+    return errors
+
+
 def permission_blocks(source):
     """Yield every workflow/job permissions block without a YAML dependency."""
     lines = source.splitlines()
@@ -60,20 +79,7 @@ for path in workflow_paths:
     all_text += text + "\n"
     if not re.search(r"(?m)^permissions:\s*\n(?:.*\n){0,8}\s+contents:\s*read\s*$", text):
         errors.append(f"{path}: explicit contents: read permission required")
-    for job_name, entries in permission_blocks(text):
-        for scope, value in entries:
-            if value in ("write", "write-all"):
-                allowed_deploy_write = (
-                    path.name == "deploy.yml"
-                    and job_name == "deploy"
-                    and scope in ("pages", "id-token")
-                )
-                if not allowed_deploy_write:
-                    errors.append(f"{path}: unexpected write permission {scope}: {value}")
-            elif value not in ("read", "none", "read-all"):
-                errors.append(f"{path}: unsupported permission value {scope}: {value}")
-        if any(scope == "<inline>" for scope, _ in entries):
-            errors.append(f"{path}: inline permissions are forbidden; use an auditable block")
+    errors.extend(f"{path}: {error}" for error in permission_policy_errors(path, text))
 
     if "pull_request_target:" in text:
         errors.append(f"{path}: pull_request_target is forbidden")
