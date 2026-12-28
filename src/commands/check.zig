@@ -3,10 +3,10 @@ const expr = @import("expr");
 const platform = @import("platform");
 const ts = platform.ts;
 
-const Scope = @import("../compiler/scope.zig").Scope;
-const DiagnosticList = @import("../compiler/diagnostics.zig").DiagnosticList;
-const Bridge = @import("../compiler/ast_bridge.zig").Bridge;
-const Typer = @import("../compiler/typer.zig").Typer;
+const Scope = @import("compiler_scope").Scope;
+const DiagnosticList = @import("compiler_diagnostics").DiagnosticList;
+const Bridge = @import("compiler_ast_bridge").Bridge;
+const Typer = @import("compiler_typer").Typer;
 const scope_check = @import("../core/scope_check.zig");
 
 pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
