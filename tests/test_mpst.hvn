@@ -37,3 +37,34 @@ test "project_side_select_send":
   length (M.project_side "send" (select_proto 0)) == 2
 test "project_side_offer_recv":
   length (M.project_side "recv" (offer_proto 0)) == 2
+
+
+-- ─── Projection globale multipartite avec choix polarise ───
+global_choice _ = M.MTSelect "A"
+  (M.MTStep "A" "B" "Accept" M.MTEnd)
+  (M.MTStep "A" "B" "Reject" M.MTEnd)
+
+test "global_select_projects_to_selector" :
+  M.project_mult "A" (global_choice 0) ==
+    M.STSelect
+      (M.STSendTo "B" "Accept" M.STEnd)
+      (M.STSendTo "B" "Reject" M.STEnd)
+
+test "global_select_projects_to_receiver_offer" :
+  M.project_mult "B" (global_choice 0) ==
+    M.STOffer
+      (M.STRecvFrom "A" "Accept" M.STEnd)
+      (M.STRecvFrom "A" "Reject" M.STEnd)
+
+test "global_projection_rejects_unknown_role" :
+  M.project_mult "C" (global_choice 0) == M.STInvalid
+
+test "global_projection_rejects_unpolarized_choice" :
+  M.project_mult "A"
+    (M.MTChoice
+      (M.MTStep "A" "B" "Left" M.MTEnd)
+      (M.MTStep "A" "B" "Right" M.MTEnd)) == M.STInvalid
+
+test "global_select_duality_of_local_endpoints" :
+  M.dual (M.project_mult "A" (global_choice 0)) ==
+    M.project_mult "B" (global_choice 0)
