@@ -1,10 +1,14 @@
 const std = @import("std");
+extern "c" fn puts(s: [*:0]const u8) c_int;
+
 pub fn main() void {
-    var n: i64 = 3_000_000;
-    const n_ptr: *volatile i64 = &n;
-    const count = n_ptr.*;
+    const n: i64 = 3_000_000;
     var acc: i64 = 0;
-    var i = count;
+    var i = n;
     while (i > 0) : (i -= 1) acc += i * i;
-    std.debug.print("{d}\n", .{acc});
+
+    var buffer: [64]u8 = undefined;
+    const formatted = std.fmt.bufPrint(&buffer, "{d}", .{acc}) catch @panic("format failed");
+    buffer[formatted.len] = 0;
+    _ = puts(@ptrCast(&buffer));
 }
