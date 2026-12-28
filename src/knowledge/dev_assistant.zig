@@ -32,33 +32,17 @@ pub const Plan = struct {
     requires_source_snapshot: bool = true,
 };
 
-const relational: []const reasoning.Engine = &.{ .minikanren, .prolog };
-// Typechecking is a mandatory validation gate, not a speculative search adapter.
-const type_driven: []const reasoning.Engine = &.{ .minikanren, .prolog };
-// External proof assistants are not silently assumed to be installed adapters.
-const proof_search: []const reasoning.Engine = &.{ .minikanren, .prolog };
-// The registered miniKanren and Prolog adapters advertise relational_logic only.
-// Constraint solving and proof checking are validation stages, not adapter filters.
-const constraints: []const orchestrator.Capability = &.{.relational_logic};
-const theorem: []const orchestrator.Capability = &.{.relational_logic};
+// Only currently registered built-in search adapters are selected.
+const logic_engines: []const reasoning.Engine = &.{ .minikanren, .prolog };
+// Both registered adapters advertise relational_logic. Typechecking and kernel
+// checking remain independent validation gates.
+const logic_capabilities: []const orchestrator.Capability = &.{.relational_logic};
 
 /// Build a deterministic engine-selection plan from a typed development task.
 /// The query must already be elaborated and bounded by the caller.
 pub fn plan(task: Task, query: []const u8) Plan {
-    const required: []const orchestrator.Capability = switch (task) {
-        .complete_hole, .infer_type, .diagnose_type_error, .discover_instance,
-        .derive_api_usage, .synthesize_pattern, .explain_constraint, .plan_refactor,
-        => constraints,
-        .generate_property => constraints,
-        .prove_obligation => theorem,
-    };
-    const preferred: []const reasoning.Engine = switch (task) {
-        .complete_hole, .infer_type, .diagnose_type_error, .discover_instance,
-        .derive_api_usage, .synthesize_pattern, .explain_constraint,
-        => type_driven,
-        .generate_property, .plan_refactor => relational,
-        .prove_obligation => proof_search,
-    };
+    const preferred = logic_engines;
+    const required = logic_capabilities;
     const acceptance: Acceptance = switch (task) {
         .prove_obligation => .require_kernel_proof,
         .generate_property, .synthesize_pattern, .plan_refactor => .require_tests,
@@ -99,6 +83,11 @@ pub const DevelopmentContext = struct {
     obligations: []const expr.Id = &.{},
 };
 
+fn validateQuery(query: []const u8, limits: ContextLimits) ContextError!void {
+    if (query.len == 0) return error.EmptyQuery;
+    if (query.len > limits.max_query_bytes) return error.QueryTooLarge;
+}
+
 /// Derive the hole identity from the actual Core node instead of accepting
 /// a caller-supplied numeric ID that could refer to a different metavariable.
 pub fn contextForHole(
@@ -129,6 +118,7 @@ pub fn contextForHole(
 
 pub const ContextLimits = struct {
     max_snapshot_id_bytes: usize = 128,
+    max_query_bytes: usize = orchestrator.MAX_QUERY_BYTES,
     max_store_nodes: usize = 1_000_000,
     max_locals: usize = 256,
     max_label_count: usize = 64,
@@ -137,6 +127,8 @@ pub const ContextLimits = struct {
 };
 
 pub const ContextError = error{
+    EmptyQuery,
+    QueryTooLarge,
     MissingSnapshotIdentity,
     SnapshotIdentityTooLong,
     StoreNodeLimitExceeded,
@@ -190,6 +182,22 @@ pub fn validateContext(context: DevelopmentContext, limits: ContextLimits) Conte
     for (context.obligations) |obligation| {
         if (obligation >= context.store.len()) return error.InvalidObligation;
     }
+}
+
+test "prepared plans reject empty and oversized queries before dispatch" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+    const hole = try store.hole(0);
+    const nat = try store.sym("Nat");
+    const context = DevelopmentContext{
+        .source_snapshot_id = "workspace:revision-1",
+        .store = &store,
+        .hole_id = 0,
+        .hole_expr = hole,
+        .expected_type = nat,
+    };
+    try std.testing.expectError(error.EmptyQuery, prepare(.complete_hole, "", context, .{}));
+    try std.testing.expectError(error.QueryTooLarge, prepare(.complete_hole, "long query", context, .{ .max_query_bytes = 4 }));
 }
 
 test "development context preserves QTT quantities and validates a real Core hole" {
@@ -326,6 +334,7 @@ pub fn prepareHole(
     obligations: []const expr.Id,
     limits: ContextLimits,
 ) ContextError!PreparedPlan {
+    try validateQuery(query, limits);
     const context = try contextForHole(
         source_snapshot_id,
         store,
@@ -348,6 +357,7 @@ pub fn prepare(
     context: DevelopmentContext,
     limits: ContextLimits,
 ) ContextError!PreparedPlan {
+    try validateQuery(query, limits);
     try validateContext(context, limits);
     return .{
         .plan = plan(task, query),
