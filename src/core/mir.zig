@@ -260,6 +260,15 @@ pub const MirFunction = struct {
         } });
         wrapper.blocks.items[0].terminator = .{ .ret = dest_r };
 
+        // Preserve the typed contract of the stable parameter registers.
+        // The wrapper has a different body, so local non-parameter values
+        // from the replaced implementation must not leak into it.
+        for (def.param_regs) |param_reg| {
+            if (def.fn_mir.valueMetadata(param_reg)) |metadata| {
+                try wrapper.setValueMetadata(param_reg, metadata);
+            }
+        }
+
         // Liberer l'ancien corps (blocs + slices des instrs), puis
         // remplacer. param_regs et param_names restent ceux d'origine.
         def.fn_mir.deinit();
@@ -344,6 +353,8 @@ pub const MirFunction = struct {
 
             try copyBlocksForFusion(&fused, &def_a.fn_mir, allocator, 0, 1, a_sym, b_sym, scc_sym);
             try copyBlocksForFusion(&fused, &def_b.fn_mir, allocator, a_next, 1 + a_blocks, a_sym, b_sym, scc_sym);
+            try fused.typed_values.copyRemappedRange(allocator, &def_a.fn_mir.typed_values, 0, a_next);
+            try fused.typed_values.copyRemappedRange(allocator, &def_b.fn_mir.typed_values, a_next, b_next);
 
             try self.fn_defs.put(scc_sym, .{
                 .fn_mir = fused,
@@ -483,6 +494,7 @@ pub const MirFunction = struct {
                 const d = self.fn_defs.get(m) orelse continue;
                 const reg_off_mi: u32 = REG_BASE + reg_start[mi];
                 try copyBlocksForFusionN(&fused, &d.fn_mir, allocator, reg_off_mi, region_start[mi], scc, scc_sym);
+                try fused.typed_values.copyRemappedRange(allocator, &d.fn_mir.typed_values, reg_off_mi, d.fn_mir.next_value);
             }
 
             try self.fn_defs.put(scc_sym, .{
@@ -1382,10 +1394,11 @@ pub const MirFunction = struct {
         new_mir.fn_defs = self.fn_defs;
         new_mir.owns_fn_defs = false;
         new_mir.values = .{};
-        try new_mir.typed_values.copyRemapped(
+        try new_mir.typed_values.copyRemappedRange(
             self.allocator,
             &fn_def.fn_mir.typed_values,
             0,
+            fn_def.fn_mir.next_value,
         );
         new_mir.next_value = fn_def.fn_mir.next_value;
         return new_mir;
