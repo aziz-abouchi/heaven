@@ -307,6 +307,9 @@ pub const FunctionSignature = struct {
     name: Sym,
     params: []FunctionParamSignature,
     return_type: ?Id = null,
+    /// Quantity contract for the produced result. Null means unspecified;
+    /// it is never silently interpreted as unrestricted.
+    return_quantity: ?Quantity = null,
 };
 
 pub const StringInterner = struct {
@@ -1003,10 +1006,23 @@ pub const Store = struct {
         params: []const FunctionParamSignature,
         return_type: ?Id,
     ) !void {
+        return self.setFunctionSignatureWithReturnQuantity(name, params, return_type, null);
+    }
+
+    /// Registers parameter and result quantity contracts without inventing
+    /// defaults. Redeclarations must agree on every declared field.
+    pub fn setFunctionSignatureWithReturnQuantity(
+        self: *Store,
+        name: []const u8,
+        params: []const FunctionParamSignature,
+        return_type: ?Id,
+        return_quantity: ?Quantity,
+    ) !void {
         const name_sym = try self.interner.intern(name);
         for (self.function_signatures.items) |*existing| {
             if (existing.name != name_sym) continue;
             if (existing.params.len != params.len or
+                existing.return_quantity != return_quantity or
                 !optionalTypeEql(self, existing.return_type, return_type))
                 return error.SignatureConflict;
             for (existing.params, params) |a, b| {
@@ -1023,6 +1039,7 @@ pub const Store = struct {
             .name = name_sym,
             .params = owned_params,
             .return_type = return_type,
+            .return_quantity = return_quantity,
         });
     }
 
@@ -3388,6 +3405,33 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
     try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
 }
 
+
+test "Store function signatures preserve optional result quantities" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const result_ty = try store.sym("Result");
+    const x_sym = try store.interner.intern("x");
+    const params = [_]FunctionParamSignature{.{
+        .name = x_sym,
+        .quantity = .one,
+        .ty = result_ty,
+    }};
+
+    try store.setFunctionSignatureWithReturnQuantity("produce", &params, result_ty, .linear);
+    const name = store.interner.lookup("produce") orelse return error.MissingSymbol;
+    const signature = store.functionSignature(name) orelse return error.MissingSignature;
+    try std.testing.expectEqual(Quantity.linear, signature.return_quantity.?);
+
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignature("produce", &params, result_ty),
+    );
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignatureWithReturnQuantity("produce", &params, result_ty, .omega),
+    );
+}
 
 test "Store function signatures own parameter metadata and reject conflicts" {
     var store = Store.init(std.testing.allocator);

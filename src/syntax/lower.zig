@@ -661,6 +661,11 @@ pub const Lowerer = struct {
             if (return_type) |*ty| ty.deinit(self.allocator);
         }
 
+        const return_quantity: ?ast.Quantity = if (field(node, "return_quantity")) |quantity_node|
+            try self.lowerQuantity(quantity_node)
+        else
+            null;
+
         var body = try self.lowerLastNamedChild(node);
         errdefer body.deinit(self.allocator);
 
@@ -671,6 +676,7 @@ pub const Lowerer = struct {
             .params = owned_params,
             .body = body,
             .return_type = return_type,
+            .return_quantity = return_quantity,
             .span = self.span(node),
         };
     }

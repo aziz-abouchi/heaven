@@ -854,6 +854,42 @@ pub const TypeChecker = struct {
         return null;
     }
 
+    fn quantityTypeName(quantity: expr.Quantity) []const u8 {
+        return switch (quantity) {
+            .zero => "Q0",
+            .one => "Q1",
+            .omega => "Qomega",
+            .linear => "Qlinear",
+            .erased => "Qerased",
+        };
+    }
+
+    fn quantityFromTypeTerm(self: *TypeChecker, id: Id) ?expr.Quantity {
+        if (id >= self.store.len()) return null;
+        const node = self.store.get(id);
+        if (node.tag != .sym) return null;
+        const name = self.store.interner.resolve(node.payload);
+        const quantities = [_]expr.Quantity{ .zero, .one, .omega, .linear, .erased };
+        for (quantities) |quantity| {
+            if (std.mem.eql(u8, name, quantityTypeName(quantity))) return quantity;
+        }
+        return null;
+    }
+
+    fn makeSignaturePi(
+        self: *TypeChecker,
+        name: []const u8,
+        domain: Id,
+        codomain: Id,
+        quantity: ?expr.Quantity,
+    ) !Id {
+        if (quantity == null) return self.store.pi(name, domain, codomain);
+        const qpi = try self.store.sym("QPi");
+        const qterm = try self.store.sym(quantityTypeName(quantity.?));
+        const binder = try self.store.bind(name, domain);
+        return self.store.apply(qpi, &.{ qterm, binder, codomain });
+    }
+
     fn inferSortOrNull(self: *TypeChecker, ctx: *const TypingContext, id: Id) anyerror!?u32 {
         if (id >= self.store.len()) return null;
         const node = self.store.get(id);
@@ -872,8 +908,10 @@ pub const TypeChecker = struct {
             const fnode = self.store.get(node.payload);
             if (fnode.tag == .sym) {
                 const fname = self.store.interner.resolve(fnode.payload);
-                if (std.mem.eql(u8, fname, "Pi")) {
-                    return try self.inferPiSortOrNull(ctx, id);
+                if (std.mem.eql(u8, fname, "Pi") or std.mem.eql(u8, fname, "Sigma") or
+                    std.mem.eql(u8, fname, "QPi"))
+                {
+                    return try self.inferDependentTypeSortOrNull(ctx, id);
                 }
                 if (std.mem.eql(u8, fname, "->")) {
                     // inferSortOrNull is read-only over Store; its recursion
@@ -893,27 +931,31 @@ pub const TypeChecker = struct {
         return null;
     }
 
-    fn inferPiSortOrNull(self: *TypeChecker, ctx: *const TypingContext, pi_id: Id) anyerror!?u32 {
+    fn inferDependentTypeSortOrNull(self: *TypeChecker, ctx: *const TypingContext, pi_id: Id) anyerror!?u32 {
         const node = self.store.get(pi_id);
         if (node.tag != .apply) return null;
 
         const fnode = self.store.get(node.payload);
         if (fnode.tag != .sym) return null;
         const fname = self.store.interner.resolve(fnode.payload);
-        if (!std.mem.eql(u8, fname, "Pi")) return null;
+        const is_qpi = std.mem.eql(u8, fname, "QPi");
+        if (!is_qpi and !std.mem.eql(u8, fname, "Pi") and !std.mem.eql(u8, fname, "Sigma")) return null;
 
         // This path only inspects the Store: inferSortOrNull is read-only.
         const args = self.store.applyArgs(node);
-        if (args.len != 2) return null;
+        if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2)) return null;
+        const binder_index: usize = if (is_qpi) 1 else 0;
+        const codomain_index: usize = if (is_qpi) 2 else 1;
+        if (is_qpi and self.quantityFromTypeTerm(args[0]) == null) return null;
 
-        const binder = self.store.get(args[0]);
+        const binder = self.store.get(args[binder_index]);
         if (binder.tag != .bind) return null;
 
         const binder_children = self.store.spanSliceConst(binder.span_a);
         if (binder_children.len != 2) return null;
 
         const domain = binder_children[0];
-        const codomain = args[1];
+        const codomain = args[codomain_index];
 
         const i = (try self.inferSortOrNull(ctx, domain)) orelse return null;
         const param_name = self.store.interner.resolve(binder.payload);
@@ -932,16 +974,20 @@ pub const TypeChecker = struct {
         const apply_node = self.store.get(apply_id);
         if (apply_node.tag != .apply) return TypeError.NotAFunction;
 
-        // Pi(binder, codomain) est un constructeur de type,
+        // Pi/Sigma(binder, codomain) est un constructeur de type,
         // pas une application de fonction ordinaire.
         const func_node = self.store.get(apply_node.payload);
         if (func_node.tag == .sym) {
             const func_name = self.store.interner.resolve(func_node.payload);
-            if (std.mem.eql(u8, func_name, "Pi")) {
+            if (std.mem.eql(u8, func_name, "Pi") or std.mem.eql(u8, func_name, "Sigma") or
+                std.mem.eql(u8, func_name, "QPi"))
+            {
                 const args = self.store.applyArgs(apply_node);
-                if (args.len != 2) return TypeError.NotAFunction;
+                const is_qpi = std.mem.eql(u8, func_name, "QPi");
+                if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                    return TypeError.NotAFunction;
                 return try self.getUniverse(
-                    (try self.inferPiSortOrNull(ctx, apply_id)) orelse return TypeError.NotAFunction,
+                    (try self.inferDependentTypeSortOrNull(ctx, apply_id)) orelse return TypeError.NotAFunction,
                 );
             }
             if (std.mem.eql(u8, func_name, "->")) {
@@ -971,56 +1017,86 @@ pub const TypeChecker = struct {
 
         const func_type = try self.inferType(ctx, apply_node.payload);
 
-        // Type-dép v1b : si la fonction est un univers (type-constructeur),
-        // l'application reste dans le même univers.
+        // Type constructors inhabit a universe. Keep the existing constructor
+        // convention, but do not confuse it with ordinary function application.
         if (self.universeLevel(func_type)) |lvl| {
             return try self.getUniverse(lvl);
         }
 
-        const func_type_node = self.store.get(func_type);
-        if (func_type_node.tag != .apply) return TypeError.NotAFunction;
+        // Store.apply is n-ary. A curried dependent function must consume every
+        // argument in order, substituting each one into the next codomain.
+        // Snapshot the argument span because checking may grow the Store.
+        const application_args = try self.store.snapshotArgs(
+            self.allocator,
+            self.store.applyArgs(apply_node),
+        );
+        defer self.allocator.free(application_args);
+        if (application_args.len == 0) return TypeError.NotAFunction;
 
-        const pi_fn = self.store.get(func_type_node.payload);
-        if (pi_fn.tag != .sym) return TypeError.NotAFunction;
-        const pi_name = self.store.interner.resolve(pi_fn.payload);
+        var current_type = func_type;
+        for (application_args) |argument_id| {
+            const current_node = self.store.get(current_type);
+            if (current_node.tag != .apply) return TypeError.NotAFunction;
 
-        const pi_args = self.store.applyArgs(func_type_node);
-        if (pi_args.len != 2) return TypeError.NotAFunction;
+            const head = self.store.get(current_node.payload);
+            if (head.tag != .sym) return TypeError.NotAFunction;
+            const head_name = self.store.interner.resolve(head.payload);
 
-        if (std.mem.eql(u8, pi_name, "->")) {
-            const arg = self.store.applyArgs(apply_node);
-            if (arg.len != 1) return TypeError.NotAFunction;
-            // checkType/inferType may allocate in Store and relocate pool.
-            // Copy both IDs before entering that potentially mutating path.
-            const argument_id = arg[0];
-            const domain_type = pi_args[0];
-            const codomain_type = pi_args[1];
+            const type_args = try self.store.snapshotArgs(
+                self.allocator,
+                self.store.applyArgs(current_node),
+            );
+            defer self.allocator.free(type_args);
+            if (std.mem.eql(u8, head_name, "QPi")) {
+                if (type_args.len != 3 or self.quantityFromTypeTerm(type_args[0]) == null)
+                    return TypeError.NotAFunction;
+                const binder = self.store.get(type_args[1]);
+                if (binder.tag != .bind) return TypeError.NotAFunction;
+                const binder_children = try self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.spanSliceConst(binder.span_a),
+                );
+                defer self.allocator.free(binder_children);
+                if (binder_children.len != 2) return TypeError.NotAFunction;
+                const domain_type = binder_children[0];
+                try self.checkType(ctx, argument_id, domain_type);
+                current_type = try self.substVar(
+                    type_args[2],
+                    self.store.interner.resolve(binder.payload),
+                    argument_id,
+                );
+                continue;
+            }
+
+            if (type_args.len != 2) return TypeError.NotAFunction;
+
+            if (std.mem.eql(u8, head_name, "->")) {
+                const domain_type = type_args[0];
+                const codomain_type = type_args[1];
+                try self.checkType(ctx, argument_id, domain_type);
+                current_type = codomain_type;
+                continue;
+            }
+
+            if (!std.mem.eql(u8, head_name, "Pi")) return TypeError.NotAFunction;
+
+            const binder = self.store.get(type_args[0]);
+            if (binder.tag != .bind) return TypeError.NotAFunction;
+            const binder_children = try self.store.snapshotArgs(
+                self.allocator,
+                self.store.spanSliceConst(binder.span_a),
+            );
+            defer self.allocator.free(binder_children);
+            if (binder_children.len != 2) return TypeError.NotAFunction;
+
+            const param_name = self.store.interner.resolve(binder.payload);
+            const domain_type = binder_children[0];
+            const codomain_type = type_args[1];
             try self.checkType(ctx, argument_id, domain_type);
-            return codomain_type;
+            current_type = try self.substVar(codomain_type, param_name, argument_id);
         }
 
-        if (!std.mem.eql(u8, pi_name, "Pi")) return TypeError.NotAFunction;
-
-        const binder = self.store.get(pi_args[0]);
-        if (binder.tag != .bind) return TypeError.NotAFunction;
-
-        // inferType() may grow the Store pool while synthesizing a signature.
-        // Read the current pool only after inference, never a stale slice.
-        const binder_children = binder.span_a.slice(self.store.pool.items);
-        if (binder_children.len != 2) return TypeError.NotAFunction;
-
-        const param_name = self.store.interner.resolve(binder.payload);
-        const type_a = binder_children[0];
-        const type_b = pi_args[1];
-
-        // ⚠️ Prendre le dernier enfant comme argument
-        const apply_args = self.store.applyArgs(apply_node);
-        if (apply_args.len == 0) return TypeError.NotAFunction;
-        const arg = apply_args[apply_args.len - 1];
-
-        try self.checkType(ctx, arg, type_a);
-
-        return self.substVar(type_b, param_name, arg);
+        return current_type;
     }
 
     fn inferFunctionSignatureType(
@@ -1037,10 +1113,11 @@ pub const TypeChecker = struct {
         while (i > 0) {
             i -= 1;
             const param = signature.params[i];
-            function_type = try self.store.pi(
+            function_type = try self.makeSignaturePi(
                 self.store.interner.resolve(param.name),
                 param.ty.?,
                 function_type,
+                param.quantity,
             );
         }
         return function_type;
@@ -1187,24 +1264,46 @@ pub const TypeChecker = struct {
                 const name2 = self.store.interner.resolve(f2.payload);
                 if (!std.mem.eql(u8, name1, name2)) return false;
 
-                if (std.mem.eql(u8, name1, "Pi")) {
+                const is_qpi = std.mem.eql(u8, name1, "QPi");
+                if (std.mem.eql(u8, name1, "Pi") or std.mem.eql(u8, name1, "Sigma") or is_qpi) {
                     const args1 = self.store.snapshotArgs(self.allocator, self.store.applyArgs(node1)) catch return false;
                     defer self.allocator.free(args1);
                     const args2 = self.store.snapshotArgs(self.allocator, self.store.applyArgs(node2)) catch return false;
                     defer self.allocator.free(args2);
-                    if (args1.len != 2 or args2.len != 2) return false;
-                    const codomain1 = args1[1];
-                    const codomain2 = args2[1];
+                    const expected_len: usize = if (is_qpi) 3 else 2;
+                    if (args1.len != expected_len or args2.len != expected_len) return false;
+                    const binder_index: usize = if (is_qpi) 1 else 0;
+                    const codomain_index: usize = if (is_qpi) 2 else 1;
+                    if (is_qpi) {
+                        if (self.quantityFromTypeTerm(args1[0]) == null or
+                            self.quantityFromTypeTerm(args2[0]) == null or
+                            !self.typesEqual(args1[0], args2[0]))
+                            return false;
+                    }
+                    const codomain1 = args1[codomain_index];
+                    const codomain2 = args2[codomain_index];
 
-                    const binder1 = self.store.get(args1[0]);
-                    const binder2 = self.store.get(args2[0]);
+                    const binder1 = self.store.get(args1[binder_index]);
+                    const binder2 = self.store.get(args2[binder_index]);
                     if (binder1.tag != .bind or binder2.tag != .bind) return false;
 
-                    const children1 = binder1.span_a.slice(self.store.pool.items);
-                    const children2 = binder2.span_a.slice(self.store.pool.items);
+                    // Snapshot binder children before recursive equality checks:
+                    // WHNF/substitution may grow Store.pool and invalidate borrowed spans.
+                    const children1 = self.store.snapshotArgs(
+                        self.allocator,
+                        self.store.spanSliceConst(binder1.span_a),
+                    ) catch return false;
+                    defer self.allocator.free(children1);
+                    const children2 = self.store.snapshotArgs(
+                        self.allocator,
+                        self.store.spanSliceConst(binder2.span_a),
+                    ) catch return false;
+                    defer self.allocator.free(children2);
                     if (children1.len != 2 or children2.len != 2) return false;
 
-                    if (!self.typesEqual(children1[0], children2[0])) return false;
+                    const domain1 = children1[0];
+                    const domain2 = children2[0];
+                    if (!self.typesEqual(domain1, domain2)) return false;
 
                     // Alpha-equivalence : ramener les deux codomaines
                     // sous le même nom de variable avant comparaison.
@@ -1235,16 +1334,23 @@ pub const TypeChecker = struct {
                 return true;
             },
             .bind => {
-                const p = self.store.pool.items;
-                const dom_span1 = node1.span_a.slice(p);
-                const dom_span2 = node2.span_a.slice(p);
-                if (dom_span1.len == 0 or dom_span2.len == 0) return false;
-                const dom1 = dom_span1[0];
-                const dom2 = dom_span2[0];
-                const dom1_nf = self.whnf(dom1) catch return false;
-                const dom2_nf = self.whnf(dom2) catch return false;
+                // A recursive WHNF may grow Store.pool. Never retain a borrowed
+                // span across that call: copy the child IDs first.
+                const children1 = self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.spanSliceConst(node1.span_a),
+                ) catch return false;
+                defer self.allocator.free(children1);
+                const children2 = self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.spanSliceConst(node2.span_a),
+                ) catch return false;
+                defer self.allocator.free(children2);
+                if (children1.len == 0 or children2.len == 0) return false;
+                const dom1_nf = self.whnf(children1[0]) catch return false;
+                const dom2_nf = self.whnf(children2[0]) catch return false;
                 if (!self.typesEqual(dom1_nf, dom2_nf)) return false;
-                // Ne pas comparer les noms (pour l'équivalence alpha)
+                // Ne pas comparer les noms (pour l'équivalence alpha).
                 return self.typesEqual(node1.aux, node2.aux);
             },
             else => n1 == n2,
@@ -1253,109 +1359,45 @@ pub const TypeChecker = struct {
 
     /// Reduce expression to Weak Head Normal Form (WHNF)
     /// WHNF reduces only the outermost redex, not under lambdas
+    /// Weak-head reduction for the primitive Core fragment.
+    /// Applications are consumed left-to-right because Store.lambda curries
+    /// multi-parameter lambdas into unary binders.
     pub fn whnf(self: *TypeChecker, id: Id) !Id {
         const node = self.store.get(id);
         switch (node.tag) {
             .sym, .lit, .lambda, .bind => return id,
             .apply => {
-                const fn_id = node.payload;
-                const fn_whnf = try self.whnf(fn_id);
-                const fn_node = self.store.get(fn_whnf);
-                if (fn_node.tag == .lambda) {
-                    const param_name = self.store.interner.resolve(fn_node.payload);
-                    const p = self.store.pool.items;
-                    const app_children = self.store.applyArgs(node);
-                    if (app_children.len == 0) return error.NotImplemented;
-                    const arg = app_children[app_children.len - 1];
-                    const lambda_children = fn_node.span_a.slice(p);
-                    if (lambda_children.len == 0) return error.NotImplemented;
-                    const body = lambda_children[lambda_children.len - 1];
+                const arguments = try self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.applyArgs(node),
+                );
+                defer self.allocator.free(arguments);
+                if (arguments.len == 0) return error.NotImplemented;
 
-                    // β-réduction générale : body[param := arg]
-                    const reduced = try self.substituteVariable(body, param_name, arg);
-                    return try self.whnf(reduced);
+                var current = try self.whnf(node.payload);
+                for (arguments, 0..) |argument, index| {
+                    current = try self.whnf(current);
+                    const current_node = self.store.get(current);
+                    if (current_node.tag != .lambda) {
+                        return try self.store.apply(current, arguments[index..]);
+                    }
+
+                    const body_children = try self.store.snapshotArgs(
+                        self.allocator,
+                        self.store.spanSliceConst(current_node.span_a),
+                    );
+                    defer self.allocator.free(body_children);
+                    if (body_children.len != 1) return error.ExtensionNotLowered;
+
+                    const parameter_name = self.store.interner.resolve(current_node.payload);
+                    current = try self.substVar(body_children[0], parameter_name, argument);
                 }
-                return id;
+                return try self.whnf(current);
             },
             else => return id,
         }
     }
 
-    /// Substitue toutes les occurrences libres de `var_name` par `replacement` dans `e`
-    /// Cette version ne traverse pas sous les lieurs qui ombragent la variable.
-    fn substituteVariable(self: *TypeChecker, e: Id, var_name: []const u8, replacement: Id) !Id {
-        const node = self.store.get(e);
-        switch (node.tag) {
-            .sym => {
-                const name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, name, var_name)) return replacement;
-                return e;
-            },
-            .lit => return e,
-            .lambda => {
-                const bound_name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, bound_name, var_name)) return e; // ombrage
-                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
-                defer self.allocator.free(children);
-                var new_children = std.ArrayListUnmanaged(Id){};
-                defer new_children.deinit(self.allocator);
-                for (children) |child| {
-                    try new_children.append(self.allocator, try self.substituteVariable(child, var_name, replacement));
-                }
-                const sa = try self.store.pushSpan(new_children.items);
-                return self.store.addNode(.{
-                    .tag = .lambda,
-                    .payload = node.payload,
-                    .aux = node.aux,
-                    .span_a = sa,
-                    .span_b = node.span_b,
-                });
-            },
-            .bind => {
-                const bound_name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, bound_name, var_name)) return e; // ombrage
-
-                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
-                defer self.allocator.free(children);
-                if (children.len != 2) return error.ExtensionNotLowered;
-
-                var new_children = std.ArrayListUnmanaged(Id){};
-                defer new_children.deinit(self.allocator);
-
-                for (children) |child| {
-                    try new_children.append(
-                        self.allocator,
-                        try self.substituteVariable(child, var_name, replacement),
-                    );
-                }
-
-                const sa = try self.store.pushSpan(new_children.items);
-
-                return self.store.addNode(.{
-                    .tag = .bind,
-                    .payload = node.payload,
-                    .aux = 0,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
-                });
-            },
-            .apply => {
-                const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
-                defer self.allocator.free(args);
-                const new_fn = try self.substituteVariable(node.payload, var_name, replacement);
-                var new_args = std.ArrayListUnmanaged(Id){};
-                defer new_args.deinit(self.allocator);
-                for (args) |arg| {
-                    try new_args.append(self.allocator, try self.substituteVariable(arg, var_name, replacement));
-                }
-                return try self.store.apply(new_fn, new_args.items);
-            },
-            else => return e,
-        }
-    }
-
-    /// Capture-avoiding substitution: substitute variable x with term a in expression e
-    /// Returns new expression with all free occurrences of x replaced by a
     /// Check a lambda against a Pi-type: λx.e ⇐ Π(x:A).B
     fn checkLambda(self: *TypeChecker, ctx: *const TypingContext, lambda_id: Id, pi_id: Id) !void {
         const lambda_node = self.store.get(lambda_id);
@@ -1375,9 +1417,9 @@ pub const TypeChecker = struct {
         const pi_name = self.store.interner.resolve(pi_fn.payload);
 
         const pi_args = self.store.applyArgs(pi_node);
-        if (pi_args.len != 2) return TypeError.TypeMismatch;
 
         if (std.mem.eql(u8, pi_name, "->")) {
+            if (pi_args.len != 2) return TypeError.TypeMismatch;
             var new_ctx = TypingContext.init(self.allocator);
             defer new_ctx.deinit();
             for (ctx.bindings.items) |b| {
@@ -1387,9 +1429,16 @@ pub const TypeChecker = struct {
             return self.checkType(&new_ctx, lambda_body, pi_args[1]);
         }
 
-        if (!std.mem.eql(u8, pi_name, "Pi")) return TypeError.TypeMismatch;
+        const is_qpi = std.mem.eql(u8, pi_name, "QPi");
+        if (!std.mem.eql(u8, pi_name, "Pi") and !is_qpi) return TypeError.TypeMismatch;
+        if ((is_qpi and pi_args.len != 3) or (!is_qpi and pi_args.len != 2))
+            return TypeError.TypeMismatch;
+        const binder_index: usize = if (is_qpi) 1 else 0;
+        const codomain_index: usize = if (is_qpi) 2 else 1;
+        if (is_qpi and self.quantityFromTypeTerm(pi_args[0]) == null)
+            return TypeError.TypeMismatch;
 
-        const binder = self.store.get(pi_args[0]);
+        const binder = self.store.get(pi_args[binder_index]);
         if (binder.tag != .bind) return TypeError.TypeMismatch;
 
         const binder_children = binder.span_a.slice(p);
@@ -1397,7 +1446,7 @@ pub const TypeChecker = struct {
 
         const pi_param = self.store.interner.resolve(binder.payload);
         const type_a = binder_children[0];
-        const type_b = pi_args[1];
+        const type_b = pi_args[codomain_index];
 
         var new_ctx = TypingContext.init(self.allocator);
         defer new_ctx.deinit();
@@ -1414,110 +1463,251 @@ pub const TypeChecker = struct {
         return self.checkType(&new_ctx, body_to_check, type_b);
     }
 
-    pub fn substVar(self: *TypeChecker, expr_id: Id, var_name: []const u8, replacement: Id) !Id {
+    fn hasFreeSymbol(self: *TypeChecker, expr_id: Id, name: []const u8) !bool {
         const node = self.store.get(expr_id);
-
         switch (node.tag) {
-            .sym => {
-                const name = self.store.interner.resolve(node.payload);
-                // platform.debug.print("substVar: comparing {s} with {s}\n", .{ name, var_name });
-                if (std.mem.eql(u8, name, var_name)) {
-                    // platform.debug.print("substVar: replacing {s} with {}\n", .{ name, replacement });
-                    return replacement;
-                }
-                return expr_id;
-            },
-            .lit => return expr_id, // Literals and universes have no variables
-
+            .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), name),
+            .lit => return false,
             .apply => {
-                // Snapshot sibling arguments before substituting the callee or any child.
                 const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
                 defer self.allocator.free(args);
-                const new_func = try self.substVar(node.payload, var_name, replacement);
-                var new_args: std.ArrayListUnmanaged(Id) = .{};
-                defer new_args.deinit(self.allocator);
+                const func = self.store.get(node.payload);
+                if (func.tag == .sym) {
+                    const constructor = self.store.interner.resolve(func.payload);
+                    const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                    const is_dependent_binder = is_qpi or
+                        std.mem.eql(u8, constructor, "Pi") or
+                        std.mem.eql(u8, constructor, "Sigma");
+                    if (is_dependent_binder) {
+                        if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                            return error.ExtensionNotLowered;
+                        const binder_index: usize = if (is_qpi) 1 else 0;
+                        const codomain_index: usize = if (is_qpi) 2 else 1;
+                        const binder = self.store.get(args[binder_index]);
+                        if (binder.tag != .bind) return error.ExtensionNotLowered;
+                        const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(binder.span_a));
+                        defer self.allocator.free(children);
+                        if (children.len != 2) return error.ExtensionNotLowered;
+                        if (try self.hasFreeSymbol(children[0], name)) return true;
+                        if (std.mem.eql(u8, self.store.interner.resolve(binder.payload), name)) return false;
+                        return self.hasFreeSymbol(args[codomain_index], name);
+                    }
+                }
+                if (try self.hasFreeSymbol(node.payload, name)) return true;
                 for (args) |arg| {
-                    try new_args.append(self.allocator, try self.substVar(arg, var_name, replacement));
+                    if (try self.hasFreeSymbol(arg, name)) return true;
                 }
-                return self.store.apply(new_func, new_args.items);
+                return false;
             },
-
-            .bind => {
-                // bind(x, value, body): substitute in both children,
-                // while respecting shadowing.
-                const bound_name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, bound_name, var_name)) {
-                    // Variable is shadowed.
-                    return expr_id;
+            .lambda => {
+                const bound = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound, name)) return false;
+                const body = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(body);
+                for (body) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
                 }
-
+                return false;
+            },
+            .bind, .let => {
                 const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
                 defer self.allocator.free(children);
                 if (children.len != 2) return error.ExtensionNotLowered;
-
-                var new_children: std.ArrayListUnmanaged(Id) = .{};
-                defer new_children.deinit(self.allocator);
-
-                for (children) |child| {
-                    try new_children.append(
-                        self.allocator,
-                        try self.substVar(child, var_name, replacement),
-                    );
-                }
-
-                const sa = try self.store.pushSpan(new_children.items);
-
-                return self.store.addNode(.{
-                    .tag = .bind,
-                    .payload = node.payload,
-                    .aux = 0,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
-                });
+                if (try self.hasFreeSymbol(children[0], name)) return true;
+                const bound = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound, name)) return false;
+                return self.hasFreeSymbol(children[1], name);
             },
-
-            .lambda => {
-                // λx.body or let x = val in body
-                const bound_name = self.store.interner.resolve(node.payload);
-
-                // Substitute in value (for let_in, node.aux is the value)
-                const new_aux = if (node.tag == .bind)
-                    try self.substVar(node.aux, var_name, replacement)
-                else
-                    node.aux; // lambda has no value part
-
-                // Check for shadowing in body
-                if (std.mem.eql(u8, bound_name, var_name)) {
-                    // Variable is shadowed, no substitution in body
-                    const sa = node.span_a;
-                    return self.store.addNode(.{
-                        .tag = node.tag,
-                        .payload = node.payload,
-                        .aux = new_aux,
-                        .span_a = sa,
-                        .span_b = expr.Span.EMPTY,
-                    });
-                }
-
-                // Substitute in body
+            .letrec => {
+                const bound = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound, name)) return false;
                 const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
                 defer self.allocator.free(children);
-                var new_body: std.ArrayListUnmanaged(Id) = .{};
-                defer new_body.deinit(self.allocator);
                 for (children) |child| {
-                    try new_body.append(self.allocator, try self.substVar(child, var_name, replacement));
+                    if (try self.hasFreeSymbol(child, name)) return true;
                 }
-                const sa = try self.store.pushSpan(new_body.items);
+                return false;
+            },
+            .relation => {
+                const left = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(left);
+                for (left) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
+                }
+                const right = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_b));
+                defer self.allocator.free(right);
+                for (right) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
+                }
+                return false;
+            },
+            else => return error.ExtensionNotLowered,
+        }
+    }
+
+    fn freshSubstitutionSymbol(self: *TypeChecker) !Id {
+        var serial: usize = self.store.interner.list.items.len;
+        while (true) : (serial += 1) {
+            const candidate = try std.fmt.allocPrint(self.allocator, "__heaven_subst_{d}", .{serial});
+            if (self.store.interner.lookup(candidate) == null) {
+                const fresh_id = try self.store.sym(candidate);
+                self.allocator.free(candidate);
+                return fresh_id;
+            }
+            self.allocator.free(candidate);
+        }
+    }
+
+    /// Substitution capture-avoiding : une variable libre du remplacement
+    /// ne doit jamais devenir liée par un lambda/let traversé.
+    pub fn substVar(self: *TypeChecker, expr_id: Id, var_name: []const u8, replacement: Id) !Id {
+        const node = self.store.get(expr_id);
+        switch (node.tag) {
+            .sym => {
+                const name = self.store.interner.resolve(node.payload);
+                return if (std.mem.eql(u8, name, var_name)) replacement else expr_id;
+            },
+            .lit => return expr_id,
+            .apply => {
+                const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
+                defer self.allocator.free(args);
+
+                // Pi, Sigma and QPi bind the variable only in their codomain.
+                // QPi carries its quantity as a separate first argument.
+                const func_node = self.store.get(node.payload);
+                if (func_node.tag == .sym) {
+                    const constructor = self.store.interner.resolve(func_node.payload);
+                    const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                    const is_dependent_binder = is_qpi or
+                        std.mem.eql(u8, constructor, "Pi") or
+                        std.mem.eql(u8, constructor, "Sigma");
+                    if (is_dependent_binder) {
+                        if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                            return error.ExtensionNotLowered;
+                        const binder_index: usize = if (is_qpi) 1 else 0;
+                        const codomain_index: usize = if (is_qpi) 2 else 1;
+                        if (is_qpi and self.quantityFromTypeTerm(args[0]) == null)
+                            return error.ExtensionNotLowered;
+                        const binder_node = self.store.get(args[binder_index]);
+                        if (binder_node.tag != .bind) return error.ExtensionNotLowered;
+                        const binder_children = try self.store.snapshotArgs(
+                            self.allocator,
+                            self.store.spanSliceConst(binder_node.span_a),
+                        );
+                        defer self.allocator.free(binder_children);
+                        if (binder_children.len != 2) return error.ExtensionNotLowered;
+
+                        const bound_name = self.store.interner.resolve(binder_node.payload);
+                        const new_domain = try self.substVar(binder_children[0], var_name, replacement);
+                        var codomain = args[codomain_index];
+                        var binder = binder_node.payload;
+                        if (!std.mem.eql(u8, bound_name, var_name)) {
+                            if (try self.hasFreeSymbol(replacement, bound_name)) {
+                                const fresh_id = try self.freshSubstitutionSymbol();
+                                codomain = try self.substVar(codomain, bound_name, fresh_id);
+                                binder = self.store.get(fresh_id).payload;
+                            }
+                            codomain = try self.substVar(codomain, var_name, replacement);
+                        }
+                        const new_binder = try self.store.bind(self.store.interner.resolve(binder), new_domain);
+                        if (is_qpi) return self.store.apply(node.payload, &.{ args[0], new_binder, codomain });
+                        return self.store.apply(node.payload, &.{ new_binder, codomain });
+                    }
+                }
+
+                const new_func = try self.substVar(node.payload, var_name, replacement);
+                var new_args: std.ArrayListUnmanaged(Id) = .{};
+                defer new_args.deinit(self.allocator);
+                for (args) |arg| try new_args.append(self.allocator, try self.substVar(arg, var_name, replacement));
+                return self.store.apply(new_func, new_args.items);
+            },
+            .lambda => {
+                const bound_name = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound_name, var_name)) return expr_id;
+                const body = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(body);
+                var binder = node.payload;
+                var source_body = body;
+                var renamed_body: ?[]Id = null;
+                defer if (renamed_body) |items| self.allocator.free(items);
+                if (try self.hasFreeSymbol(replacement, bound_name)) {
+                    const fresh_id = try self.freshSubstitutionSymbol();
+                    var renamed = std.ArrayListUnmanaged(Id){};
+                    defer renamed.deinit(self.allocator);
+                    for (body) |child| try renamed.append(self.allocator, try self.substVar(child, bound_name, fresh_id));
+                    renamed_body = try self.allocator.dupe(Id, renamed.items);
+                    source_body = renamed_body.?;
+                    binder = self.store.get(fresh_id).payload;
+                }
+                var new_body = std.ArrayListUnmanaged(Id){};
+                defer new_body.deinit(self.allocator);
+                for (source_body) |child| try new_body.append(self.allocator, try self.substVar(child, var_name, replacement));
+                const span = try self.store.pushSpan(new_body.items);
+                return self.store.addNode(.{ .tag = .lambda, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
+            },
+            .bind, .let => {
+                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(children);
+                if (children.len != 2) return error.ExtensionNotLowered;
+                const bound_name = self.store.interner.resolve(node.payload);
+                const new_value = try self.substVar(children[0], var_name, replacement);
+                if (std.mem.eql(u8, bound_name, var_name)) {
+                    const span = try self.store.pushSpan(&.{ new_value, children[1] });
+                    return self.store.addNode(.{ .tag = node.tag, .payload = node.payload, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
+                }
+                var binder = node.payload;
+                var body = children[1];
+                if (try self.hasFreeSymbol(replacement, bound_name)) {
+                    const fresh_id = try self.freshSubstitutionSymbol();
+                    body = try self.substVar(body, bound_name, fresh_id);
+                    binder = self.store.get(fresh_id).payload;
+                }
+                const new_body = try self.substVar(body, var_name, replacement);
+                const span = try self.store.pushSpan(&.{ new_value, new_body });
+                return self.store.addNode(.{ .tag = node.tag, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
+            },
+            .letrec => {
+                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(children);
+                if (children.len != 2) return error.ExtensionNotLowered;
+                const bound_name = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound_name, var_name)) return expr_id;
+                var binder = node.payload;
+                var value = children[0];
+                var body = children[1];
+                if (try self.hasFreeSymbol(replacement, bound_name)) {
+                    const fresh_id = try self.freshSubstitutionSymbol();
+                    value = try self.substVar(value, bound_name, fresh_id);
+                    body = try self.substVar(body, bound_name, fresh_id);
+                    binder = self.store.get(fresh_id).payload;
+                }
+                const new_value = try self.substVar(value, var_name, replacement);
+                const new_body = try self.substVar(body, var_name, replacement);
+                const span = try self.store.pushSpan(&.{ new_value, new_body });
+                return self.store.addNode(.{ .tag = .letrec, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
+            },
+            .relation => {
+                const left = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(left);
+                const right = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_b));
+                defer self.allocator.free(right);
+                var new_left = std.ArrayListUnmanaged(Id){};
+                defer new_left.deinit(self.allocator);
+                var new_right = std.ArrayListUnmanaged(Id){};
+                defer new_right.deinit(self.allocator);
+                for (left) |child| try new_left.append(self.allocator, try self.substVar(child, var_name, replacement));
+                for (right) |child| try new_right.append(self.allocator, try self.substVar(child, var_name, replacement));
+                const left_span = try self.store.pushSpan(new_left.items);
+                const right_span = try self.store.pushSpan(new_right.items);
                 return self.store.addNode(.{
-                    .tag = node.tag,
+                    .tag = .relation,
                     .payload = node.payload,
-                    .aux = new_aux,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
+                    .aux = node.aux,
+                    .span_a = left_span,
+                    .span_b = right_span,
                 });
             },
-
-            else => return expr_id, // Unknown tags: return as-is
+            else => return error.ExtensionNotLowered,
         }
     }
 };
@@ -2060,6 +2250,21 @@ test "QTT function signature survives HIR to Core and informs TypeChecker" {
     var checker = TypeChecker.init(allocator, &store);
 
     const identity = try store.sym("identity");
+    const identity_type = try checker.inferType(&ctx, identity);
+    const identity_type_node = store.get(identity_type);
+    try std.testing.expectEqual(expr.Tag.apply, identity_type_node.tag);
+    const identity_head = store.get(identity_type_node.payload);
+    try std.testing.expectEqualStrings("QPi", store.interner.resolve(identity_head.payload));
+    const identity_type_args = store.applyArgs(identity_type_node);
+    try std.testing.expectEqual(@as(usize, 3), identity_type_args.len);
+    try std.testing.expectEqual(expr.Quantity.one, checker.quantityFromTypeTerm(identity_type_args[0]).?);
+
+    const qpi = try store.sym("QPi");
+    const qomega = try store.sym("Qomega");
+    const other_binder = try store.bind("x", param_type);
+    const omega_type = try store.apply(qpi, &.{ qomega, other_binder, return_type });
+    try std.testing.expect(!checker.typesEqual(identity_type, omega_type));
+
     const forty_two = try store.int(42);
     const call = try store.apply(identity, &.{forty_two});
     const inferred = try checker.inferType(&ctx, call);
@@ -2084,6 +2289,85 @@ test "typed equation annotations are rejected instead of discarded" {
 }
 
 
+test "TypeChecker checks lambdas against QPi function types" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const int_type = try store.sym("Int");
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const binder = try store.bind("x", int_type);
+    const expected = try store.apply(qpi, &.{ qone, binder, int_type });
+    const x = try store.sym("x");
+    const lambda = try store.lambda(&.{"x"}, x);
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+    try checker.checkType(&ctx, lambda, expected);
+}
+
+test "TypeChecker QPi substitution alpha-renames to avoid capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const nat = try store.sym("Nat");
+    const f_sym = try store.sym("F");
+    const x = try store.sym("x");
+    const binder = try store.bind("x", nat);
+    const codomain = try store.apply(f_sym, &.{x});
+    const type_term = try store.apply(qpi, &.{ qone, binder, codomain });
+
+    var checker = TypeChecker.init(allocator, &store);
+    // Replace a free y by x. The binder x must be renamed, while the
+    // replacement x remains free in the resulting codomain.
+    const y = try store.sym("y");
+    const free_codomain = try store.apply(f_sym, &.{ y, x });
+    const free_type = try store.apply(qpi, &.{ qone, binder, free_codomain });
+    const substituted = try checker.substVar(free_type, "y", x);
+    const args = store.applyArgs(store.get(substituted));
+    const new_binder = store.get(args[1]);
+    const fresh_name = store.interner.resolve(new_binder.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "x"));
+
+    const result_args = store.applyArgs(store.get(args[2]));
+    try std.testing.expectEqual(@as(usize, 2), result_args.len);
+    try std.testing.expectEqual(x, result_args[0]);
+    const bound_occurrence = store.get(result_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, bound_occurrence.tag);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(bound_occurrence.payload));
+    _ = type_term;
+}
+
+test "TypeChecker QPi substitution preserves its quantity and avoids capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const nat = try store.sym("Nat");
+    const f_sym = try store.sym("F");
+    const y = try store.sym("y");
+    const z = try store.sym("z");
+    const binder = try store.bind("x", nat);
+    const codomain = try store.apply(f_sym, &.{y});
+    const type_term = try store.apply(qpi, &.{ qone, binder, codomain });
+
+    var checker = TypeChecker.init(allocator, &store);
+    const substituted = try checker.substVar(type_term, "y", z);
+    const args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 3), args.len);
+    try std.testing.expectEqualStrings("Q1", store.interner.resolve(store.get(args[0]).payload));
+    const substituted_codomain = store.get(args[2]);
+    try std.testing.expectEqual(expr.Tag.apply, substituted_codomain.tag);
+    try std.testing.expectEqual(z, store.applyArgs(substituted_codomain)[0]);
+}
+
 test "TypeChecker substitutions snapshot apply siblings across Store growth" {
     const allocator = std.testing.allocator;
     var store = expr.Store.init(allocator);
@@ -2099,7 +2383,7 @@ test "TypeChecker substitutions snapshot apply siblings across Store growth" {
 
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
     const before_substitute = store.pool.capacity;
-    const substituted = try checker.substituteVariable(outer, "x", replacement);
+    const substituted = try checker.substVar(outer, "x", replacement);
     try std.testing.expect(store.pool.capacity > before_substitute);
     const substituted_args = store.applyArgs(store.get(substituted));
     try std.testing.expectEqual(@as(usize, 2), substituted_args.len);
@@ -2138,7 +2422,7 @@ test "TypeChecker substitutions snapshot bind children across Store growth" {
     const bind_id = try store.bindSymWithBody(binder, inner, sibling);
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
     const before_substitute = store.pool.capacity;
-    const substituted = try checker.substituteVariable(bind_id, "x", replacement);
+    const substituted = try checker.substVar(bind_id, "x", replacement);
     try std.testing.expect(store.pool.capacity > before_substitute);
     const substituted_children = store.spanSliceConst(store.get(substituted).span_a);
     try std.testing.expectEqual(replacement, store.applyArgs(store.get(substituted_children[0]))[0]);
@@ -2180,6 +2464,27 @@ test "TypeChecker typesEqual snapshots dependent application siblings" {
 }
 
 
+test "TypeChecker typesEqual snapshots Pi binder domains across Store growth" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const type_sym = try store.sym("Type");
+    const domain = try store.call("Domain", &.{type_sym});
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const fx = try store.call("F", &.{x});
+    const fy = try store.call("F", &.{y});
+    const left = try store.pi("x", domain, fx);
+    const right = try store.pi("y", domain, fy);
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const before = store.pool.capacity;
+    try std.testing.expect(checker.typesEqual(left, right));
+    try std.testing.expect(store.pool.capacity > before);
+}
+
 test "inferApply preserves arrow codomain across Store growth in checkType" {
     const allocator = std.testing.allocator;
     var store = expr.Store.init(allocator);
@@ -2202,4 +2507,362 @@ test "inferApply preserves arrow codomain across Store growth in checkType" {
 
     try std.testing.expect(store.pool.capacity > capacity_before);
     try std.testing.expectEqual(type_sym, inferred);
+}
+
+
+test "TypeChecker inferApply consumes every argument of a curried dependent Pi" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    const function = try store.sym("f");
+    const zero = try store.sym("zero");
+    try ctx.extend("Nat", type_sym);
+    try ctx.extend("zero", nat);
+
+    // f : Π(x:Nat). Π(y:Nat). Nat
+    const second = try store.pi("y", nat, nat);
+    const function_type = try store.pi("x", nat, second);
+    try ctx.extend("f", function_type);
+
+    const application = try store.apply(function, &.{ zero, zero });
+    var checker = TypeChecker.init(allocator, &store);
+    const inferred = try checker.inferType(&ctx, application);
+
+    try std.testing.expect(checker.typesEqual(inferred, nat));
+}
+
+
+test "TypeChecker inferApply checks every argument against its corresponding Pi domain" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    const bool_ty = try store.sym("Bool");
+    const function = try store.sym("f");
+    const truth = try store.sym("truth");
+    const zero = try store.sym("zero");
+    try ctx.extend("Nat", type_sym);
+    try ctx.extend("Bool", type_sym);
+    try ctx.extend("truth", bool_ty);
+    try ctx.extend("zero", nat);
+
+    // f : Π(x:Nat). Π(y:Bool). Nat
+    const second = try store.pi("y", bool_ty, nat);
+    const function_type = try store.pi("x", nat, second);
+    try ctx.extend("f", function_type);
+
+    // The last argument matches the first domain, but the first argument is invalid.
+    const application = try store.apply(function, &.{ truth, zero });
+    var checker = TypeChecker.init(allocator, &store);
+    try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, application));
+}
+
+
+test "TypeChecker substVar avoids capture under lambda binders" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const lambda = try store.lambda(&.{"y"}, pair);
+
+    // [x := y] (lambda y. Pair(x,y)) must alpha-rename the bound y.
+    const substituted = try checker.substVar(lambda, "x", y);
+    const lambda_node = store.get(substituted);
+    try std.testing.expectEqual(expr.Tag.lambda, lambda_node.tag);
+    const new_binder = store.interner.resolve(lambda_node.payload);
+    try std.testing.expect(!std.mem.eql(u8, new_binder, "y"));
+
+    const body = store.spanSliceConst(lambda_node.span_a)[0];
+    const body_node = store.get(body);
+    const args = store.applyArgs(body_node);
+    try std.testing.expectEqual(@as(usize, 2), args.len);
+    try std.testing.expectEqual(y, args[0]);
+    const renamed_bound = store.get(args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed_bound.tag);
+    try std.testing.expectEqualStrings(new_binder, store.interner.resolve(renamed_bound.payload));
+}
+
+
+test "TypeChecker substVar respects the scope of dependent Pi binders" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const domain = try store.call("F", &.{x});
+    const codomain = try store.call("G", &.{x});
+    const pi = try store.pi("x", domain, codomain);
+
+    const substituted = try checker.substVar(pi, "x", y);
+    const pi_args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 2), pi_args.len);
+
+    const binder = store.get(pi_args[0]);
+    try std.testing.expectEqual(expr.Tag.bind, binder.tag);
+    const binder_children = store.spanSliceConst(binder.span_a);
+    const domain_args = store.applyArgs(store.get(binder_children[0]));
+    try std.testing.expectEqual(y, domain_args[0]);
+
+    // x is bound in the codomain and must not be replaced there.
+    const codomain_args = store.applyArgs(store.get(pi_args[1]));
+    try std.testing.expectEqual(x, codomain_args[0]);
+}
+
+
+test "TypeChecker substVar alpha-renames a dependent Pi binder to avoid capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const z = try store.sym("z");
+    const nat = try store.sym("Nat");
+    const codomain = try store.call("F", &.{ x, z });
+    const pi = try store.pi("z", nat, codomain);
+
+    // Replacing x by z must not turn the free z into the Pi-bound variable.
+    const substituted = try checker.substVar(pi, "x", z);
+    const pi_args = store.applyArgs(store.get(substituted));
+    const binder = store.get(pi_args[0]);
+    const fresh_name = store.interner.resolve(binder.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "z"));
+
+    const body_args = store.applyArgs(store.get(pi_args[1]));
+    try std.testing.expectEqual(@as(usize, 2), body_args.len);
+    try std.testing.expectEqual(z, body_args[0]);
+    const renamed_occurrence = store.get(body_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed_occurrence.tag);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed_occurrence.payload));
+}
+
+
+test "TypeChecker inferApply checks the later dependent Pi domain" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    const bool_ty = try store.sym("Bool");
+    const function = try store.sym("f");
+    const zero = try store.sym("zero");
+    try ctx.extend("Nat", type_sym);
+    try ctx.extend("Bool", type_sym);
+    try ctx.extend("zero", nat);
+
+    // f : Π(x:Nat). Π(y:Bool). Nat. The first argument is valid,
+    // but the second must be checked against Bool, not reused against Nat.
+    const second = try store.pi("y", bool_ty, nat);
+    const function_type = try store.pi("x", nat, second);
+    try ctx.extend("f", function_type);
+
+    const application = try store.apply(function, &.{ zero, zero });
+    var checker = TypeChecker.init(allocator, &store);
+    try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, application));
+}
+
+
+test "TypeChecker whnf beta-reduces curried arguments left to right" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const a = try store.sym("a");
+    const b = try store.sym("b");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const lambda = try store.lambda(&.{ "x", "y" }, pair);
+    const application = try store.apply(lambda, &.{ a, b });
+
+    const reduced = try checker.whnf(application);
+    const reduced_node = store.get(reduced);
+    try std.testing.expectEqual(expr.Tag.apply, reduced_node.tag);
+    const reduced_args = store.applyArgs(reduced_node);
+    try std.testing.expectEqual(@as(usize, 2), reduced_args.len);
+    try std.testing.expectEqual(a, reduced_args[0]);
+    try std.testing.expectEqual(b, reduced_args[1]);
+}
+
+test "TypeChecker whnf uses capture-avoiding beta substitution" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const inner = try store.lambda(&.{"y"}, pair);
+    const outer = try store.lambda(&.{"x"}, inner);
+    const application = try store.apply(outer, &.{y});
+
+    const reduced = try checker.whnf(application);
+    const reduced_node = store.get(reduced);
+    try std.testing.expectEqual(expr.Tag.lambda, reduced_node.tag);
+    const binder_name = store.interner.resolve(reduced_node.payload);
+    try std.testing.expect(!std.mem.eql(u8, binder_name, "y"));
+
+    const body = store.spanSliceConst(reduced_node.span_a)[0];
+    const body_args = store.applyArgs(store.get(body));
+    try std.testing.expectEqual(y, body_args[0]);
+    const renamed = store.get(body_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed.tag);
+    try std.testing.expectEqualStrings(binder_name, store.interner.resolve(renamed.payload));
+}
+
+test "TypeChecker whnf preserves arguments when the head is not reducible" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const f = try store.sym("f");
+    const a = try store.sym("a");
+    const b = try store.sym("b");
+    const application = try store.apply(f, &.{ a, b });
+    const reduced = try checker.whnf(application);
+
+    const reduced_node = store.get(reduced);
+    try std.testing.expectEqual(expr.Tag.apply, reduced_node.tag);
+    try std.testing.expectEqual(f, reduced_node.payload);
+    const args = store.applyArgs(reduced_node);
+    try std.testing.expectEqual(@as(usize, 2), args.len);
+    try std.testing.expectEqual(a, args[0]);
+    try std.testing.expectEqual(b, args[1]);
+}
+
+
+test "TypeChecker typesEqual compares Sigma binders up to alpha equivalence" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const nat = try store.sym("Nat");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const fx = try store.call("F", &.{x});
+    const fy = try store.call("F", &.{y});
+    const sigma_x = try store.call("Sigma", &.{ try store.bind("x", nat), fx });
+    const sigma_y = try store.call("Sigma", &.{ try store.bind("y", nat), fy });
+
+    try std.testing.expect(checker.typesEqual(sigma_x, sigma_y));
+}
+
+
+test "TypeChecker infers the universe of dependent Sigma types" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    try ctx.extend("Nat", type_sym);
+
+    const sigma = try store.call("Sigma", &.{ try store.bind("n", nat), nat });
+    var checker = TypeChecker.init(allocator, &store);
+    const inferred = try checker.inferType(&ctx, sigma);
+    // Store IDs are allocation identities, not structural type equality.
+    try std.testing.expectEqual(@as(?u32, 0), checker.universeLevel(inferred));
+}
+
+
+test "TypeChecker substitution traverses both sides of Core relations" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const z = try store.sym("z");
+    const relation = try store.relation("R", &.{x}, &.{y});
+    const substituted = try checker.substVar(relation, "x", z);
+
+    const result = store.get(substituted);
+    try std.testing.expectEqual(expr.Tag.relation, result.tag);
+    try std.testing.expectEqualStrings("R", store.interner.resolve(result.payload));
+    const lhs = store.spanSliceConst(result.span_a);
+    const rhs = store.spanSliceConst(result.span_b);
+    try std.testing.expectEqual(z, lhs[0]);
+    try std.testing.expectEqual(y, rhs[0]);
+}
+
+
+test "TypeChecker substVar avoids capture in let values and bodies" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const let_expr = try store.letIn("y", x, pair);
+
+    const substituted = try checker.substVar(let_expr, "x", y);
+    const let_node = store.get(substituted);
+    try std.testing.expectEqual(expr.Tag.let, let_node.tag);
+    const fresh_name = store.interner.resolve(let_node.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "y"));
+
+    const children = store.spanSliceConst(let_node.span_a);
+    try std.testing.expectEqual(y, children[0]);
+    const body_args = store.applyArgs(store.get(children[1]));
+    try std.testing.expectEqual(y, body_args[0]);
+    const renamed = store.get(body_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed.tag);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed.payload));
+}
+
+test "TypeChecker substVar respects Sigma binder scope and alpha-renames to avoid capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const z = try store.sym("z");
+    const nat = try store.sym("Nat");
+    const codomain = try store.call("F", &.{ x, z });
+    const sigma = try store.call("Sigma", &.{ try store.bind("z", nat), codomain });
+
+    const substituted = try checker.substVar(sigma, "x", z);
+    const sigma_args = store.applyArgs(store.get(substituted));
+    const binder = store.get(sigma_args[0]);
+    const fresh_name = store.interner.resolve(binder.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "z"));
+
+    const binder_children = store.spanSliceConst(binder.span_a);
+    try std.testing.expectEqual(nat, binder_children[0]);
+    const codomain_args = store.applyArgs(store.get(sigma_args[1]));
+    try std.testing.expectEqual(z, codomain_args[0]);
+    const renamed = store.get(codomain_args[1]);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed.payload));
 }

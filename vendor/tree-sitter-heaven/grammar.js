@@ -214,7 +214,11 @@ fn_decl: ($) =>
     field("name", $.identifier),
     optional($.tparams),
     field("params", $.params),
-    optional(seq("->", field("return_type", $._type))),
+    optional(seq(
+      "->",
+      optional(field("return_quantity", $.quantity)),
+      field("return_type", $._type)
+    )),
     optional($.effect_row),
     optional($.contract_clause),
     optional(seq("with", sep1($.identifier, ","))),

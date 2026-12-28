@@ -1,6 +1,6 @@
 # QTT fn/params — décision et état d'implémentation
 
-Dernière mise à jour : 2026-12-08.
+Dernière mise à jour : 2026-12-28.
 
 ## Décision de conception (2026-11-10)
 
@@ -33,7 +33,7 @@ Le commit `c61cc4b` a livré :
 
 La tranche M0a de cette PR ajoute :
 
-- `expr.Store.FunctionSignature`, avec paramètres, quantités, types et type de retour ;
+- `expr.Store.FunctionSignature`, avec paramètres, quantités, type de retour et quantité de résultat optionnelle ;
 - l'enregistrement de ces signatures par `CoreLowerer` dans le même Store que le Core ;
 - l'inférence d'un type Π à partir d'une signature complètement typée ;
 - la vérification effective du type des arguments lors d'une application de fonction ;
@@ -77,3 +77,18 @@ historiques de la proposition.
 
 Voir aussi `_qtt_bindings_bugs.md` pour les limites du pipeline des
 bindings `let`.
+
+
+## Quantité du résultat et représentation QPi (2026-12-28)
+
+La déclaration de fonction peut désormais porter une quantité de résultat distincte de la quantité de ses paramètres. La forme source visée est :
+
+    fn consume(1 resource: Resource) -> linear Result = ...
+
+La grammaire source expose `return_quantity` après `->`, l'AST la conserve, et `CoreLowerer` l'enregistre via `setFunctionSignatureWithReturnQuantity`. L'ancienne API `setFunctionSignature` reste disponible et laisse explicitement la quantité du résultat non spécifiée. Une redéclaration qui omet ou modifie une quantité déjà déclarée est rejetée.
+
+Les types de fonctions dépendants encodent séparément la quantité de liaison du paramètre avec `QPi(quantity, binder, codomain)`. `QPi` est pris en charge par l'application dépendante, la formation des univers, l'égalité des types, la vérification des lambdas et la substitution sans capture.
+
+**Limite de génération syntaxique :** `grammar.js` est mis à jour, mais le parseur Tree-sitter généré (`vendor/tree-sitter-heaven/src/parser.c` et ses métadonnées) doit encore être régénéré et les corpus Tree-sitter exécutés. La nouvelle forme source ne doit donc pas être annoncée comme disponible dans les binaires actuels.
+
+La quantité du résultat est un contrat transporté dans la signature. Elle ne prouve pas encore que le corps respecte ce contrat. Le contrôle des usages zéro/un/ω, linéaire et effacé, ainsi que sa vérification par le noyau indépendant, restent à implémenter.
