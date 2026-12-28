@@ -1,3 +1,9 @@
+## 2026-12-28 — Architecture de l'auto-optimisation Heaven
+
+- Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
+- Sépare correctness, FAST et GREEN ; exige contrats de passes, traçabilité, dry-run, budgets et rollback.
+- Ajoute un interlude technique au livre v2 et relie les chantiers #407, #408, #411 et #412.
+
 ## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
 
 - Documente que `StringInterner.resolve` retourne une tranche adossée à une allocation par chaîne, stable à travers les croissances de la table de pointeurs et de la map.
