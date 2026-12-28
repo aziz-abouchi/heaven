@@ -124,6 +124,25 @@ test("scope disposal releases cells and effects", () => {
   assert.throws(() => source.set(3), /disposed cell/);
 });
 
+test("scope initialization preserves the primary error when cleanup also fails", () => {
+  const initializationError = new Error("initializer failed");
+  let thrown;
+  try {
+    R.scope(() => {
+      const child = R.scope(() => "child");
+      child.own(() => { throw new Error("child cleanup failed"); });
+      throw initializationError;
+    });
+  } catch (error) {
+    thrown = error;
+  }
+  assert.ok(thrown);
+  assert.match(thrown.message, /scope initialization failed/);
+  assert.equal(thrown.cause, initializationError);
+  assert.match(thrown.cleanupError.message, /scope disposal failed/);
+  assert.match(thrown.cleanupError.message, /child cleanup failed/);
+});
+
 test("events preserve order and unsubscribe", () => {
   const clicks = R.event(), seen = [];
   const stop = clicks.subscribe(value => seen.push(value));
