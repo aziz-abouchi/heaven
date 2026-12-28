@@ -1,8 +1,8 @@
 # Heaven — Store P2P et marketplace de packages
 
-**Statut :** RFC d'architecture proposée ; aucune distribution P2P de packages n'est revendiquée comme implémentée.
-**Date :** 2026-12-27
-**Portée :** découverte, publication, résolution, vérification et distribution pair-à-pair des packages Heaven, avec intégration future dans Hab et River.
+**Statut :** RFC d'architecture proposée ; CIDv1 HCF est implémenté dans un sous-ensemble borné, mais ContentStore persistant, résolution et distribution P2P ne sont pas implémentés.
+**Date :** 2026-12-28
+**Portée :** découverte, publication, résolution, vérification et distribution pair-à-pair des packages Heaven. L'intégration à Hab concerne la marketplace ; toute intégration River attend la confirmation de ses responsabilités et contrats.
 
 ## 1. Décision d'architecture
 
@@ -11,7 +11,7 @@ Construire un store décentralisé et fédéré, utilisable comme package manage
 Le produit comprend deux expériences sur le même socle :
 
 - **Package manager** : déclarer, résoudre, verrouiller, télécharger, vérifier, installer, construire et mettre à jour des dépendances.
-- **Marketplace** : explorer des packages, bibliothèques, applications, outils Hab, composants River, modèles, extensions et artefacts publiés ; consulter leurs licences, compatibilités, provenance, contrats, tests, preuves et historiques.
+- **Marketplace** : explorer des packages, bibliothèques, applications, outils et composants Hab, modèles, extensions et artefacts publiés ; consulter leurs licences, compatibilités, provenance, contrats, tests, preuves et historiques. Toute catégorie ou intégration River reste conditionnée à ses contrats établis.
 
 La marketplace est d'abord un catalogue ouvert de logiciels libres, gratuits ou propriétaires. Paiements, commissions et licences commerciales sont hors du premier protocole et ne doivent pas conditionner la résolution ou la distribution. Aucun token, blockchain ou consensus global n'est requis.
 
@@ -19,11 +19,11 @@ La marketplace est d'abord un catalogue ouvert de logiciels libres, gratuits ou 
 
 Ce chantier prolonge `src/core/package.zig` et `docs/spec/_packages_deployment_node_lifecycle.md`. Il ne crée ni second package manager, ni second Artifact, ni second ContentStore.
 
-- `package.zig` fournit déjà des structures Manifest/Lockfile, une canonisation contrôlée et des digests BLAKE3. Le format réseau doit rester versionné et agnostique du transport.
+- `package.zig` fournit déjà des structures Manifest/Lockfile, une canonisation contrôlée et des digests BLAKE3. Le format réseau doit rester versionné et agnostique du transport. HCF-CID v1 existe désormais comme primitive distincte ; son intégration au package format n'est pas automatique.
 - `Artifact` reste une enveloppe d'échange sémantique. Son `ContentId` actuel basé sur Wyhash est explicitement non cryptographique : il ne doit jamais authentifier un package, un blob ou une provenance.
 - Un unique ContentStore partagé devra servir le cache local, les artefacts de build, les transferts P2P et les références d'Artifact. Son API/propriété devront être définies après audit ; ne pas créer un magasin parallèle.
 - Le store de packages doit utiliser des digests cryptographiques explicitement identifiés par algorithme et version. V1 peut utiliser BLAKE3, déjà présent dans le module package, avec séparation de domaine et encodage canonique. L'agilité cryptographique doit permettre une migration future sans confondre deux espaces d'identifiants.
-- Le chargeur `import` reste un mécanisme de chargement de sources, pas le résolveur de dépendances.
+- Le chargeur `import` reste un mécanisme de chargement de sources, pas le résolveur de dépendances. Le rôle exact de River ne doit pas être déduit de ce RFC ; une intégration éventuelle sera définie dans une spécification séparée après audit de son implémentation.
 
 ### Audit initial des fondations (lecture de `main`, 2026-12-27)
 
@@ -37,7 +37,9 @@ Les fichiers actuels confirment une base utile, mais pas encore un store :
 
 **Conséquence de conception :** conserver `Manifest.digest` et `Lockfile.digest` comme identités internes versionnées, conserver `Artifact.ContentId` pour son usage local actuel, et introduire séparément un type de référence de contenu adressé cryptographiquement (par exemple `HcfContentRef`) portant algorithme, codec, version et digest. Un pont vers CID/IPLD doit être une conversion explicite, testée par vecteurs croisés ; aucune API ne doit accepter indifféremment ces trois identifiants.
 
-Le premier incrément de code devra être une bibliothèque pure de parsing/formatage CID et de vérification de blocs, sans réseau ni signature. Il devra figer les codecs et multihash effectivement pris en charge, refuser les valeurs inconnues, tester les limites et fournir des vecteurs partagés avec Helia/Kubo. Le support réseau et le ContentStore ne viendront qu'après ces invariants.
+**Livré :** le premier incrément est présent dans `src/core/hcf_cid.zig` et décrit par `_hcf_cid.md` : parsing/formatage CIDv1 strict (base32 minuscule), codecs `raw`/`dag-cbor`, multihash SHA2-256/BLAKE3-256, varints canoniques et `verifyBounded` avec contrôle de taille avant hachage. Ce module n'implémente ni réseau, ni signature, ni persistance, ni décodage IPLD/CAR. `fromBytes` et `verify` restent des primitives bas niveau non bornées ; les frontières externes doivent utiliser l'API bornée.
+
+**Prochaines étapes :** vecteurs croisés Helia/Kubo, intégration du CID au manifeste/lockfile après décision de format, ContentStore atomique unique, lecteur CAR borné, puis résolveurs et transports. Chaque incrément doit conserver une validation indépendante et des budgets explicites.
 
 ## 3. Modèle logique
 
