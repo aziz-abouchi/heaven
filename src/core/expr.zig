@@ -2638,6 +2638,137 @@ fn addUsageCounts(a: usize, b: usize) usize {
     return a + b;
 }
 
+pub const UsageRange = struct {
+    min: usize = 0,
+    max: usize = 0,
+
+    pub const ZERO: UsageRange = .{ .min = 0, .max = 0 };
+
+    fn sequential(a: UsageRange, b: UsageRange) error{UsageCountOverflow}!UsageRange {
+        const min_sum = @addWithOverflow(a.min, b.min);
+        const max_sum = @addWithOverflow(a.max, b.max);
+        if (min_sum[1] != 0 or max_sum[1] != 0) return error.UsageCountOverflow;
+        return .{ .min = min_sum[0], .max = max_sum[0] };
+    }
+
+    fn alternative(a: UsageRange, b: UsageRange) UsageRange {
+        return .{ .min = @min(a.min, b.min), .max = @max(a.max, b.max) };
+    }
+};
+
+/// Analyze a variable's syntactic use count without silently undercounting
+/// unsupported Core forms. Branches of the primitive `if` are alternatives,
+/// while function/argument evaluation is sequential.
+///
+/// Nested closures that capture the variable and recursive bindings that may
+/// capture it are rejected: their dynamic invocation count is not determined
+/// by a local syntax walk. This is an analysis primitive, not yet a complete
+/// QTT checker.
+pub fn analyzeSymbolUsage(store: *const Store, id: Id, name: []const u8) anyerror!UsageRange {
+    const node = store.get(id);
+    switch (node.tag) {
+        .sym => {
+            const symbol = store.interner.resolve(node.payload);
+            return if (std.mem.eql(u8, symbol, name))
+                .{ .min = 1, .max = 1 }
+            else
+                UsageRange.ZERO;
+        },
+        .lit, .true, .false, .int, .float, .string, .unit_lit, .bool_lit, .str_legacy => return UsageRange.ZERO,
+        .apply => {
+            const args = store.applyArgs(node);
+            const fn_node = store.get(node.payload);
+            if (fn_node.tag == .sym) {
+                const constructor = store.interner.resolve(fn_node.payload);
+                if (std.mem.eql(u8, constructor, "if")) {
+                    if (args.len != 3) return error.MalformedConditional;
+                    const condition = try analyzeSymbolUsage(store, args[0], name);
+                    const left = try analyzeSymbolUsage(store, args[1], name);
+                    const right = try analyzeSymbolUsage(store, args[2], name);
+                    return try UsageRange.sequential(condition, UsageRange.alternative(left, right));
+                }
+                if (std.mem.eql(u8, constructor, "match") or
+                    std.mem.eql(u8, constructor, "case") or
+                    std.mem.eql(u8, constructor, "and") or
+                    std.mem.eql(u8, constructor, "or") or
+                    std.mem.eql(u8, constructor, "&&") or
+                    std.mem.eql(u8, constructor, "||"))
+                    return error.UnsupportedControlFlow;
+
+                const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                const is_dependent_binder = is_qpi or
+                    std.mem.eql(u8, constructor, "Pi") or
+                    std.mem.eql(u8, constructor, "Sigma");
+                if (is_dependent_binder) {
+                    if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                        return error.MalformedDependentBinder;
+                    const binder_index: usize = if (is_qpi) 1 else 0;
+                    const codomain_index: usize = if (is_qpi) 2 else 1;
+                    const binder = store.get(args[binder_index]);
+                    if (binder.tag != .bind) return error.MalformedDependentBinder;
+                    const binder_children = store.spanSliceConst(binder.span_a);
+                    if (binder_children.len != 2) return error.MalformedDependentBinder;
+                    const domain_usage = try analyzeSymbolUsage(store, binder_children[0], name);
+                    const binder_name = store.interner.resolve(binder.payload);
+                    if (std.mem.eql(u8, binder_name, name)) return domain_usage;
+                    const codomain_usage = try analyzeSymbolUsage(store, args[codomain_index], name);
+                    return try UsageRange.sequential(domain_usage, codomain_usage);
+                }
+            }
+
+            var total = try analyzeSymbolUsage(store, node.payload, name);
+            for (args) |arg| {
+                total = try UsageRange.sequential(total, try analyzeSymbolUsage(store, arg, name));
+            }
+            return total;
+        },
+        .lambda => {
+            const binder = store.interner.resolve(node.payload);
+            if (std.mem.eql(u8, binder, name)) return UsageRange.ZERO;
+            var body_usage = UsageRange.ZERO;
+            for (store.spanSliceConst(node.span_a)) |child| {
+                body_usage = try UsageRange.sequential(body_usage, try analyzeSymbolUsage(store, child, name));
+            }
+            if (body_usage.max == 0) return UsageRange.ZERO;
+            return error.UnsupportedClosureCapture;
+        },
+        .bind, .let => {
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len != 2) return error.MalformedBinding;
+            const value_usage = try analyzeSymbolUsage(store, children[0], name);
+            const binder = store.interner.resolve(node.payload);
+            if (std.mem.eql(u8, binder, name)) return value_usage;
+            return try UsageRange.sequential(value_usage, try analyzeSymbolUsage(store, children[1], name));
+        },
+        .letrec => {
+            const binder = store.interner.resolve(node.payload);
+            if (std.mem.eql(u8, binder, name)) return UsageRange.ZERO;
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len != 2) return error.MalformedBinding;
+            const value_usage = try analyzeSymbolUsage(store, children[0], name);
+            const body_usage = try analyzeSymbolUsage(store, children[1], name);
+            if (value_usage.max == 0 and body_usage.max == 0) return UsageRange.ZERO;
+            return error.UnsupportedRecursiveCapture;
+        },
+        .relation => return error.UnsupportedUsageForm,
+        else => return error.UnsupportedUsageForm,
+    }
+}
+
+/// Check only the quantities whose usage semantics are currently explicit.
+/// The distinct `linear` and `erased` tags are intentionally not identified
+/// with `one` and `zero` until their separate rules are specified.
+pub fn validateSymbolQuantity(store: *const Store, id: Id, name: []const u8, quantity: Quantity) anyerror!UsageRange {
+    const usage = try analyzeSymbolUsage(store, id, name);
+    switch (quantity) {
+        .zero => if (usage.max != 0) return error.QuantityViolation,
+        .one => if (usage.min != 1 or usage.max != 1) return error.QuantityViolation,
+        .omega => {},
+        .linear, .erased => return error.UnsupportedQuantitySemantics,
+    }
+    return usage;
+}
+
 /// Counts free occurrences of `name` in the primitive Core subset.
 /// Unsupported/unlowered tags return maxInt(usize), a fail-closed sentinel:
 /// QTT callers comparing the count with 0 or 1 will reject instead of
@@ -3716,4 +3847,168 @@ test "lowerRec updates apply payload when a non-primitive callee is lowered" {
     const args = store.applyArgs(node);
     try std.testing.expectEqual(@as(usize, 1), args.len);
     try std.testing.expectEqual(arg, args[0]);
+}
+
+
+test "QTT usage analysis rejects interval arithmetic overflow" {
+    const max = std.math.maxInt(usize);
+    try std.testing.expectError(
+        error.UsageCountOverflow,
+        UsageRange.sequential(
+            .{ .min = max, .max = max },
+            .{ .min = 1, .max = 1 },
+        ),
+    );
+}
+
+test "QTT usage analysis validates zero and unrestricted omega quantities" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const resource = try store.sym("resource");
+    const other = try store.sym("other");
+
+    try std.testing.expectError(
+        error.QuantityViolation,
+        validateSymbolQuantity(&store, resource, "resource", .zero),
+    );
+    const absent = try validateSymbolQuantity(&store, other, "resource", .zero);
+    try std.testing.expectEqual(@as(usize, 0), absent.min);
+    try std.testing.expectEqual(@as(usize, 0), absent.max);
+
+    const unrestricted = try validateSymbolQuantity(&store, resource, "resource", .omega);
+    try std.testing.expectEqual(@as(usize, 1), unrestricted.min);
+    try std.testing.expectEqual(@as(usize, 1), unrestricted.max);
+}
+
+test "QTT usage analysis treats conditional branches as alternatives" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const condition = try store.sym("condition");
+    const left = try store.sym("resource");
+    const right = try store.sym("resource");
+    const if_fn = try store.sym("if");
+    const conditional = try store.apply(if_fn, &.{ condition, left, right });
+    const usage = try analyzeSymbolUsage(&store, conditional, "resource");
+    try std.testing.expectEqual(@as(usize, 1), usage.min);
+    try std.testing.expectEqual(@as(usize, 1), usage.max);
+    _ = try validateSymbolQuantity(&store, conditional, "resource", .one);
+}
+
+test "QTT usage analysis rejects a use missing on one branch" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const condition = try store.sym("condition");
+    const left = try store.sym("resource");
+    const right = try store.sym("other");
+    const if_fn = try store.sym("if");
+    const conditional = try store.apply(if_fn, &.{ condition, left, right });
+    const usage = try analyzeSymbolUsage(&store, conditional, "resource");
+    try std.testing.expectEqual(@as(usize, 0), usage.min);
+    try std.testing.expectEqual(@as(usize, 1), usage.max);
+    try std.testing.expectError(error.QuantityViolation,
+        validateSymbolQuantity(&store, conditional, "resource", .one));
+}
+
+test "QTT usage analysis counts sequential application operands" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const fn_id = try store.sym("consume_pair");
+    const first = try store.sym("resource");
+    const second = try store.sym("resource");
+    const call = try store.apply(fn_id, &.{ first, second });
+    const usage = try analyzeSymbolUsage(&store, call, "resource");
+    try std.testing.expectEqual(@as(usize, 2), usage.min);
+    try std.testing.expectEqual(@as(usize, 2), usage.max);
+    try std.testing.expectError(error.QuantityViolation,
+        validateSymbolQuantity(&store, call, "resource", .one));
+}
+
+test "QTT usage analysis respects QPi binder scope and domain use" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const binder_name = try store.interner.intern("resource");
+    const domain = try store.sym("resource");
+    const binder_body = try store.sym("resource");
+    const binder = try store.bindSymWithBody(binder_name, domain, binder_body);
+    const q1 = try store.sym("Q1");
+    const codomain = try store.sym("resource");
+    const qpi_fn = try store.sym("QPi");
+    const qpi = try store.apply(qpi_fn, &.{ q1, binder, codomain });
+
+    const usage = try analyzeSymbolUsage(&store, qpi, "resource");
+    // The binder scopes the codomain but not its own domain.
+    try std.testing.expectEqual(@as(usize, 1), usage.min);
+    try std.testing.expectEqual(@as(usize, 1), usage.max);
+}
+
+test "QTT usage analysis rejects dynamic closure captures" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const binder = try store.interner.intern("captured");
+    const body = try store.sym("resource");
+    const span = try store.pushSpan(&.{body});
+    const closure = try store.addNode(.{
+        .tag = .lambda, .payload = binder, .aux = 0,
+        .span_a = span, .span_b = Span.EMPTY,
+    });
+    try std.testing.expectError(error.UnsupportedClosureCapture,
+        analyzeSymbolUsage(&store, closure, "resource"));
+}
+
+test "QTT usage analysis respects lambda shadowing" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const binder = try store.interner.intern("resource");
+    const body = try store.sym("resource");
+    const span = try store.pushSpan(&.{body});
+    const closure = try store.addNode(.{
+        .tag = .lambda, .payload = binder, .aux = 0,
+        .span_a = span, .span_b = Span.EMPTY,
+    });
+    const usage = try analyzeSymbolUsage(&store, closure, "resource");
+    try std.testing.expectEqual(@as(usize, 0), usage.min);
+    try std.testing.expectEqual(@as(usize, 0), usage.max);
+}
+
+test "QTT usage analysis keeps linear and erased distinct" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const resource = try store.sym("resource");
+    try std.testing.expectError(error.UnsupportedQuantitySemantics,
+        validateSymbolQuantity(&store, resource, "resource", .linear));
+    try std.testing.expectError(error.UnsupportedQuantitySemantics,
+        validateSymbolQuantity(&store, resource, "resource", .erased));
+}
+
+test "QTT usage analysis rejects unmodeled pattern and short-circuit control flow" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const match_fn = try store.sym("match");
+    const resource = try store.sym("resource");
+    const other = try store.sym("other");
+    const match_expr = try store.apply(match_fn, &.{ resource, other });
+    try std.testing.expectError(error.UnsupportedControlFlow,
+        analyzeSymbolUsage(&store, match_expr, "resource"));
+}
+
+test "QTT usage analysis rejects proposition relations pending proof-use rules" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const left = try store.sym("resource");
+    const right = try store.sym("resource");
+    const relation = try store.relation("Eq", &.{left}, &.{right});
+    try std.testing.expectError(error.UnsupportedUsageForm,
+        analyzeSymbolUsage(&store, relation, "resource"));
+}
+
+test "QTT usage analysis rejects unsupported expression tags" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const hole = try store.addNode(.{
+        .tag = .hole, .payload = 0, .aux = 0,
+        .span_a = Span.EMPTY, .span_b = Span.EMPTY,
+    });
+    try std.testing.expectError(error.UnsupportedUsageForm,
+        analyzeSymbolUsage(&store, hole, "resource"));
 }
