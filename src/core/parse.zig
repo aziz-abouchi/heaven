@@ -334,6 +334,17 @@ pub const Parser = struct {
                     if (eq_pos + 1 >= after_let.len or after_let[eq_pos + 1] != '=') {
                         const before_eq = std.mem.trim(u8, after_let[0..eq_pos], " ");
                         const after_eq = std.mem.trim(u8, after_let[eq_pos + 1 ..], " ");
+                        if (std.mem.indexOf(u8, after_eq, " in ")) |in_pos| {
+                            const bound_expr = std.mem.trim(u8, after_eq[0..in_pos], " \t");
+                            const body_str = std.mem.trim(u8, after_eq[in_pos + " in ".len ..], " \t");
+                            const lam_str = std.fmt.allocPrint(self.allocator, "(λ {s} {s})", .{ before_eq, body_str }) catch {
+                                return self.store.sym(trimmed);
+                            };
+                            defer self.allocator.free(lam_str);
+                            const lam_id = try self.parseSExpr(lam_str);
+                            const bound_id = try self.parseSExpr(bound_expr);
+                            return self.store.apply(lam_id, &.{ bound_id });
+                        }
                         const needs_wrap = after_eq.len > 0 and after_eq[0] != '(' and std.mem.indexOfScalar(u8, after_eq, ' ') != null;
                         const converted = if (needs_wrap)
                             std.fmt.allocPrint(self.allocator, "(let {s} ({s}))", .{ before_eq, after_eq }) catch {
