@@ -1,3 +1,12 @@
+## 2026-12-28 — Machine à états du cycle de vie LSP
+
+- Remplace le booléen de fermeture par les états explicites `uninitialized`, `awaiting_initialized`, `initialized`, `shutdown` et `exited`.
+- Impose l'ordre `initialize` → `initialized` → opérations de document → `shutdown` → `exit`.
+- Rejette les opérations avant initialisation, les initialisations répétées et les requêtes hors séquence ; ignore les notifications invalides sans leur envoyer de réponse.
+- Accepte `exit` dans tout état vivant et signale une terminaison sans `shutdown` par `ServerExitedWithoutShutdown`.
+- Conserve la validation transactionnelle de `shutdown` après émission complète de la réponse.
+- Ajoute des tests unitaires des transitions ; la validation d'intégration et CI sur la tête finale reste nécessaire.
+
 ## 2026-12-28 — Sémantique des notifications JSON-RPC et tests LSP enregistrés
 
 - Traite toute enveloppe sans champ `id` comme une notification JSON-RPC, y compris pour une méthode inconnue ; rejette séparément les identifiants explicitement présents mais non pris en charge.
