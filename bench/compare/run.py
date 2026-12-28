@@ -162,7 +162,7 @@ def run_measured(argv, timeout):
 
 def parse_compile_profile(stderr):
     phases = {}
-    for name, value in re.findall(r"\\[COMPILE-QBE-PROFILE\\] ([a-z-]+)=(\\d+)us", stderr or ""):
+    for name, value in re.findall(r"\[COMPILE-QBE-PROFILE\] ([a-z-]+)=(\d+)us", stderr or ""):
         phases[name] = int(value)
     return phases
 
