@@ -1595,3 +1595,11 @@ sont déjà intégrées dans les chapitres :
 - `GlobalProtocol.deinit` coupe les cycles éventuels et libère le suffixe possédé de manière itérative, sans récursion non bornée ni double destruction de la racine.
 - Test adversarial d'un cycle construit par pointeurs, suivi d'un nettoyage idempotent.
 - Les cycles ne sont pas interprétés comme une récursion MPST ; `mu/var` reste une extension explicite future.
+
+
+## 2026-12-28 — MPST : libération itérative des SessionType
+
+- `SessionType.deinit` libère maintenant les continuations de manière itérative, sans récursion proportionnelle à la profondeur du protocole.
+- Les cycles de pointeurs malformés sont coupés avant destruction ; la racine empruntée n'est jamais libérée.
+- Tests adversariaux sur 10 000 étapes et sur une continuation cyclique.
+- La projection récursive et `isDual` restent des limites distinctes ; aucun support de récursion MPST n'est revendiqué.
