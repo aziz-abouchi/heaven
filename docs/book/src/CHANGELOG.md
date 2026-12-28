@@ -1,3 +1,10 @@
+## 2026-12-28 — Références d'évidence typées dans les explications
+
+- Ajoute jusqu'à seize liens d'évidence bornés par explication.
+- Distingue faits observés, supports d'inférence/hypothèse, certificats, tests, différentiels, benchmarks, sources, alternatives et risques.
+- Lie chaque affirmation à un digest d'affirmation et à un digest d'artefact ; intègre les liens au SHA-256 de décision.
+- Refuse les liens manquants, incomplets ou non référencés ; documente que la résolution et la vérification des artefacts restent à construire.
+
 ## 2026-12-28 — Scellement et immutabilité de l'explication
 
 - Lie chaque transaction au digest SHA-256 de son explication, avec séparation de domaine et encodage déterministe des champs.
