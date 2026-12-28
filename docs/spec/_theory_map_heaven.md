@@ -239,3 +239,99 @@ Avant toute intégration :
 7. décision de placement : noyau, bibliothèque, analyse, outil ou recherche différée.
 
 **Conclusion.** Heaven n'a pas besoin d'accumuler des théories comme des dépendances. Il doit les faire coopérer autour de contrats stables : termes et preuves, ressources, effets et continuations, protocoles, sémantique distribuée et transformations certifiables. C'est cette articulation qui peut produire un écosystème puissant sans sacrifier Green & Fast.
+
+
+## 7. Deuxième vague : théories complémentaires
+
+### T11. Sémantique des jeux et modèles interactionnels
+
+**Apport.** La sémantique des jeux interprète les programmes comme des stratégies d'interaction avec un environnement. Elle rend explicites les questions d'ordre des appels, de réponses, de visibilité, de contrôle et de composition.
+
+**Intégration Heaven.**
+- Sémantique opérationnelle des fonctions à effets, handlers, continuations et appels FFI.
+- Modèles d'interaction pour acteurs, RPC, composants Hab et sessions MPST.
+- Définition des observations contextuelles : quelles différences un programme client peut-il réellement distinguer ?
+- Preuves de correction des compilations bidirectionnelles et des adaptateurs interopérables par préservation des interactions observables.
+- Analyse des comportements non déterministes et des traces concurrentes, en distinguant équivalence de traces et équivalence contextuelle.
+
+**Garde-fou.** Une sémantique de jeux n'est pas automatiquement le meilleur modèle d'exécution concret. Le modèle doit rester proportionné au fragment étudié ; les modèles séquentiels ne prouvent pas à eux seuls les propriétés du runtime concurrent distribué.
+
+Références :
+- Abramsky, Jagadeesan, Malacaria, *Full Abstraction for PCF*: https://doi.org/10.1007/3-540-57880-3_25
+- Hyland et Ong, *On Full Abstraction for PCF*: https://doi.org/10.1007/3-540-57880-3_26
+- *Game Semantics*: https://plato.stanford.edu/entries/game-semantics/
+
+### T12. Théorie des catégories, foncteurs, monades, applicatifs et opérades
+
+**Apport.** Fournir un langage mathématique pour la composition des transformations, des effets et des structures. Les catégories décrivent objets et morphismes ; les foncteurs préservent les structures ; les monades modélisent certaines compositions de calculs avec effets ; les opérades décrivent des opérations à plusieurs entrées et leur composition.
+
+**Intégration Heaven.**
+- Formaliser les transformations de compilation comme morphismes avec préconditions, postconditions et provenance.
+- Exprimer les interprétations de backends comme foncteurs partiels ou relations sémantiques lorsque la traduction n'est pas exacte.
+- Utiliser les opérades pour spécifier la composition des handlers, protocoles, composants Hab et transformations multi-entrées.
+- Décrire les abstractions HKT/HIT par leurs lois et morphismes, plutôt que par une simple syntaxe de type constructeur.
+- Formaliser les lois de composition de pipeline : identité, associativité lorsque valide, conservation des annotations et compatibilité des frontières.
+- Étudier les catégories enrichies par les coûts pour représenter le coût des transformations et l'extraction d'optimisations.
+
+**Garde-fou.** Le vocabulaire catégorique ne constitue pas une preuve par lui-même. Une abstraction ne doit être retenue que si ses objets, morphismes, lois et conditions de validité sont définis et testables. Les monades ne doivent pas être imposées comme modèle universel de tous les effets : handlers, comonades, flèches et structures paramétriques peuvent être plus adaptées selon le cas.
+
+Références :
+- Moggi, *Notions of Computation and Monads*: https://doi.org/10.1007/3-540-19020-1_1
+- Leinster, *Higher Operads, Higher Categories*: https://arxiv.org/abs/math/0305049
+- nLab, *Operad*: https://ncatlab.org/nlab/show/operad
+
+### T13. Domaines de Scott, théorie des domaines et sémantique dénotationnelle
+
+**Apport.** Modéliser récursion, calcul partiel, divergence et approximation par des ordres partiels dirigés et des fonctions continues. C'est un fondement utile pour donner un sens mathématique à la paresse et aux définitions récursives.
+
+**Intégration Heaven.**
+- Sémantique des valeurs partielles, de l'évaluation paresseuse explicite et des calculs qui divergent.
+- Définition des points fixes des définitions récursives et des opérateurs de programme.
+- Modèles de domaines pour les types récursifs, les flux et certaines structures de connaissance partielles.
+- Justification de transformations entre évaluation stricte, paresseuse et spécialisée.
+- Analyse de la relation entre approximation, productivité des flux et consommation QTT.
+
+**Garde-fou.** Les domaines ne remplacent pas la sémantique opérationnelle du runtime. Il faut relier les deux par des résultats de correction. La productivité d'un flux et sa consommation bornée sont des propriétés distinctes.
+
+Références :
+- Scott, *Domains for Denotational Semantics*: https://doi.org/10.1007/3-540-08579-1_4
+- Abramsky et Jung, *Domain Theory*: https://www.cs.bham.ac.uk/~axj/pub/papers/handy1.pdf
+
+### T14. Théorie de la réécriture, confluence et terminaison
+
+**Apport.** Comprendre quand les règles de réduction et de réécriture donnent un résultat indépendant de l'ordre d'application. La confluence et la terminaison sont cruciales pour la conversion des types, le calcul du noyau et les optimisations.
+
+**Intégration Heaven.**
+- Séparer la réduction computationnelle du noyau, les règles de conversion typée et les réécritures d'optimisation.
+- Définir les stratégies de réduction et leurs propriétés.
+- Étudier local confluence, confluence, forte normalisation et propriétés de canonicité par fragment.
+- Exiger des conditions de terminaison ou des budgets pour les moteurs de réécriture non fiables.
+- Produire des certificats de réécriture vérifiables et conserver la provenance de chaque étape.
+
+**Garde-fou.** Confluence seule n'implique pas terminaison ; terminaison seule n'implique pas confluence. Les deux propriétés doivent être établies séparément et pour le système de règles réellement exécuté.
+
+Références :
+- Terese, *Term Rewriting Systems*: https://doi.org/10.1017/CBO9780511542847
+- Baader et Nipkow, *Term Rewriting and All That*: https://doi.org/10.1017/CBO9781139172752
+
+## 8. Nouvelles convergences
+
+| Convergence | Résultat visé |
+|---|---|
+| Sémantique des jeux + MPST | spécifications d'interaction et observations de protocoles |
+| Sémantique des jeux + compilation bidirectionnelle | préservation du comportement observable, pas seulement des valeurs finales |
+| Catégories + HKT/HIT | lois de composition vérifiables pour les abstractions |
+| Opérades + handlers | composition structurée de handlers et opérations multi-entrées |
+| Domaines + paresse explicite | sémantique de divergence, approximation et productivité |
+| Réécriture + HoTT | contrôle de la conversion et des règles computationnelles du noyau |
+| Réécriture + e-graphs | distinguer réduction orientée et saturation d'équivalence |
+| Catégories enrichies par les coûts + QTT | transformations et programmes avec coût explicite |
+
+## 9. Décisions de placement supplémentaires
+
+- **Noyau :** seulement les règles de réduction, conversion et formation nécessaires à la théorie des types choisie ; la confluence/normalisation sont des propriétés à démontrer, pas des options configurables.
+- **Bibliothèques :** abstractions catégoriques, opérades, structures algébriques et preuves de leurs lois.
+- **Runtime :** sémantique opérationnelle des continuations, effets, communications et interactions.
+- **Analyses :** domaines abstraits, analyse de monotonie, coût et productivité.
+- **Optimiseur :** réécriture orientée, saturation d'égalité, extraction et validation des certificats.
+- **Interopérabilité :** sémantique des jeux et équivalences observationnelles pour les contrats de traduction.
