@@ -1656,6 +1656,7 @@ test "mir — compileIf carries matching branch metadata into its phi" {
     const result_metadata = mir.valueMetadata(result) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(u32, 91), result_metadata.logical_type.dependent_expr);
     try std.testing.expectEqual(expr_mod.Quantity.linear, result_metadata.quantity);
+    try mir.validateTypedSsaMetadata();
 }
 
 test "mir — typed metadata is explicitly attached to allocated registers" {
