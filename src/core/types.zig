@@ -400,10 +400,15 @@ pub const Infer = struct {
         const node = self.store.get(resolved);
         if (node.tag != .apply) return resolved;
 
+        // resolveDeep recursively rebuilds nested applications in this same
+        // Store. Own the child IDs before descending so sibling reads cannot
+        // outlive a pool reallocation performed by an earlier child.
+        const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
+        defer self.env.allocator.free(args);
         const new_func = try self.resolveDeep(node.payload);
         var new_args = std.ArrayListUnmanaged(Id){};
         defer new_args.deinit(self.env.allocator);
-        for (self.store.applyArgs(node)) |arg|
+        for (args) |arg|
             try new_args.append(self.env.allocator, try self.resolveDeep(arg));
         return @constCast(self.store).apply(new_func, new_args.items) catch |err| return err;
     }
@@ -447,10 +452,14 @@ pub const Infer = struct {
                 return resolved;
             },
             .apply => {
+                // Recursive substitution may append to the Store. Snapshot
+                // siblings before descending into the callee or first operand.
+                const source_args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
+                defer self.env.allocator.free(source_args);
                 const new_func = try self.substituteSchemeType(node.payload, replacements);
                 var args = std.ArrayListUnmanaged(Id){};
                 defer args.deinit(self.env.allocator);
-                for (self.store.applyArgs(node)) |arg|
+                for (source_args) |arg|
                     try args.append(self.env.allocator, try self.substituteSchemeType(arg, replacements));
                 return @constCast(self.store).apply(new_func, args.items) catch |err| return err;
             },
@@ -481,10 +490,12 @@ pub const Infer = struct {
 
     fn inferApply(self: *Infer, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
+        // typeOf/unify may construct fresh type variables and arrows in the
+        // Store. Snapshot before even inferring the callee so all operands
+        // remain valid across recursive inference.
+        const app_args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(apply_node));
+        defer self.env.allocator.free(app_args);
         var current_type = try self.resolveType(try self.typeOf(apply_node.payload));
-        // Store.apply encodes span_a as [function, arg0, ...]. Use the
-        // canonical accessor so inference sees only actual operands.
-        const app_args = self.store.applyArgs(apply_node);
         if (app_args.len == 0) return current_type;
 
         for (app_args) |arg| {
@@ -721,9 +732,11 @@ pub const Infer = struct {
                     {
                         const args = self.store.applyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;
+                        const left_arg = args[0];
+                        const right_arg = args[1];
                         const integer_type = try self.int();
-                        const left_type = try self.typeOf(args[0]);
-                        const right_type = try self.typeOf(args[1]);
+                        const left_type = try self.typeOf(left_arg);
+                        const right_type = try self.typeOf(right_arg);
                         try self.unify(integer_type, left_type);
                         try self.unify(integer_type, right_type);
                         return integer_type;
@@ -736,8 +749,12 @@ pub const Infer = struct {
                 const children = node.span_a.slice(p);
 
                 if (children.len != 2) return error.ExtensionNotLowered;
+                // The value's inference/generalization may grow Store.pool.
+                // Keep the body ID as a scalar before entering that recursion.
+                const value_id = children[0];
+                const body_id = children[1];
 
-                const val_t = try self.typeOf(children[0]);
+                const val_t = try self.typeOf(value_id);
                 const name = self.store.interner.resolve(node.payload);
                 var scheme = try self.generalize(val_t);
                 var scheme_owned = true;
@@ -748,7 +765,7 @@ pub const Infer = struct {
                 // HM let-polymorphism is scoped to this bind. Lambda parameters
                 // use monomorphic schemes; each identifier occurrence gets a
                 // fresh instance of this generalized scheme.
-                return try self.typeOf(children[1]);
+                return try self.typeOf(body_id);
             },
             .relation => self.relation(),
         };
