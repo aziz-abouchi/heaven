@@ -1,3 +1,7 @@
+## 2026-12-28 — Vérification des occurrences sous lambda
+
+- Ajoute un test garantissant que l'occurs-check traverse le corps des lambdas : un hole ne peut pas être lié à une abstraction qui le contient.
+
 ## 2026-12-28 — Complétude des motifs relationnels miniKanren
 
 - Corrige `queryPatternBounded()` : la comparaison porte sur `span_a` et `span_b`, pas seulement sur le premier groupe d'arguments.
