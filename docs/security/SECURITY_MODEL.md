@@ -20,7 +20,7 @@ Nous poursuivons cinq objectifs :
 
 **Règle fail-closed :** entrée invalide, certificat absent, profil sémantique inconnu, budget épuisé ou dépendance non vérifiée ne doivent jamais être interprétés comme une autorisation implicite.
 
-L'état concret des autorisations est suivi dans la matrice des capabilities (`docs/spec/_capability_enforcement.md`) ; les garanties et limites mémoire du Store sont suivies dans le trust base (`docs/spec/_trust_base.md`). Ces documents décrivent l'état observé du code et ne remplacent pas une revue de sécurité indépendante.
+L'état concret des autorisations est suivi dans la matrice des capabilities (`docs/spec/_capabilities_gap.md`) ; les garanties et limites mémoire du Store sont suivies dans le trust base (`docs/spec/_trust_base.md`). Ces documents décrivent l'état observé du code et ne remplacent pas une revue de sécurité indépendante.
 
 ## 2. Modèle de menace
 
