@@ -279,8 +279,12 @@ echo "[FORGE] Compilation native..."
 # optimisees). ReleaseFast monte a ~500-1000.
 zig build -Doptimize=ReleaseFast
 
-echo "[FORGE] Tests..."
-zig build test
+if [ "${HEAVEN_SKIP_TESTS:-0}" = "1" ]; then
+    echo "[FORGE] Tests différés au workflow appelant (HEAVEN_SKIP_TESTS=1)."
+else
+    echo "[FORGE] Tests..."
+    zig build test
+fi
 
 #─── Documentation factuelle ───
 # Regenere les chiffres du README (tests, dates) pour eviter que le
