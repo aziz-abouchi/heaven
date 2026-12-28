@@ -35,9 +35,9 @@ dual STInvalid = STInvalid
 
 -- ─── Check : trace conforme au protocole ? ───
 check STInvalid _ = false
-check STSelect left right tr =
+check (STSelect left right) tr =
   if (check left tr) true (check right tr)
-check STOffer left right tr =
+check (STOffer left right) tr =
   if (check left tr) true (check right tr)
 check STEnd TNil = true
 check STEnd (TCons _ _) = false
@@ -108,6 +108,7 @@ data STMulti = MTEnd
              | MTStep Str Str Str STMulti
              | MTSeq STMulti STMulti
              | MTChoice STMulti STMulti
+             | MTSelect Str STMulti STMulti
 
 -- Projection MPST conservatrice.
 -- Un role absent du protocole est invalide, et non assimilé à une session vide.
@@ -133,11 +134,10 @@ project_mult_known role (MTStep from to label rest) =
   else if to == role then STRecv label (project_mult_known role rest)
   else project_mult_known role rest
 project_mult_known role (MTSeq a b) =
-  let left = project_mult_known role a in
-  let right = project_mult_known role b in
-  if left == STInvalid then STInvalid
-  else if right == STInvalid then STInvalid
-  else STSeq left right
+  project_seq_local (project_mult_known role a) (project_mult_known role b)
+project_seq_local STInvalid _ = STInvalid
+project_seq_local _ STInvalid = STInvalid
+project_seq_local left right = STSeq left right
 project_mult_known role (MTChoice a b) = STInvalid
 project_mult_known role (MTSelect chooser a b) =
   if chooser == role then
