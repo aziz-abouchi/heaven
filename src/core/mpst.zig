@@ -52,16 +52,58 @@ pub const GlobalProtocol = struct {
     ty: Id,
     next: ?*GlobalProtocol,
 
+    /// Releases the owned suffix iteratively. A malformed cycle is cut first,
+    /// so cleanup remains finite and never attempts to destroy the root node.
     pub fn deinit(self: *GlobalProtocol, allocator: Allocator) void {
-        const next = self.next orelse return;
-        // Clear ownership before recursing so repeated deinit is harmless and
-        // a nested cleanup cannot leave this node pointing at freed storage.
+        var slow: ?*GlobalProtocol = self;
+        var fast: ?*GlobalProtocol = self;
+        var meeting: ?*GlobalProtocol = null;
+        while (fast) |node| {
+            const one = node.next orelse break;
+            const two = one.next orelse break;
+            slow = slow.?.next;
+            fast = two;
+            if (slow.? == fast) {
+                meeting = fast;
+                break;
+            }
+        }
+
+        if (meeting) |collision| {
+            var entry = self;
+            var cycle_node = collision;
+            while (entry != cycle_node) {
+                entry = entry.next.?;
+                cycle_node = cycle_node.next.?;
+            }
+            var tail = entry;
+            while (tail.next.? != entry) tail = tail.next.?;
+            tail.next = null;
+        }
+
+        var current = self.next;
         self.next = null;
-        next.deinit(allocator);
-        allocator.destroy(next);
+        while (current) |owned_node| {
+            const next = owned_node.next;
+            owned_node.next = null;
+            allocator.destroy(owned_node);
+            current = next;
+        }
     }
 
-    pub const ProjectError = error{RoleNotInProtocol};
+    pub const ProjectError = error{RoleNotInProtocol, CyclicProtocol};
+
+    fn validateAcyclic(self: *const GlobalProtocol) ProjectError!void {
+        var slow: ?*const GlobalProtocol = self;
+        var fast: ?*const GlobalProtocol = self;
+        while (fast) |node| {
+            const one = node.next orelse return;
+            const two = one.next orelse return;
+            slow = slow.?.next;
+            fast = two;
+            if (slow.? == fast) return error.CyclicProtocol;
+        }
+    }
 
     fn containsRole(self: *const GlobalProtocol, role: []const u8) bool {
         var current: ?*const GlobalProtocol = self;
@@ -76,6 +118,7 @@ pub const GlobalProtocol = struct {
     /// Project only a role that occurs somewhere in the complete protocol.
     /// Absence is an error, never silently interpreted as an empty session.
     pub fn project(self: *const GlobalProtocol, role: []const u8, allocator: Allocator) (ProjectError || Allocator.Error)!SessionType {
+        try self.validateAcyclic();
         if (!self.containsRole(role)) return ProjectError.RoleNotInProtocol;
         return self.projectKnownRole(role, allocator);
     }
@@ -222,6 +265,37 @@ test "MPST global protocol deinit is idempotent for owned suffixes" {
         .ty = 0,
         .next = second,
     };
+
+    first.deinit(allocator);
+    try std.testing.expect(first.next == null);
+    first.deinit(allocator);
+    try std.testing.expect(first.next == null);
+}
+
+
+test "MPST projection rejects cyclic global protocols and deinit cuts the cycle" {
+    const allocator = std.testing.allocator;
+    var first = GlobalProtocol{
+        .from = "A",
+        .to = "B",
+        .label = "Start",
+        .ty = 0,
+        .next = null,
+    };
+    const second = try allocator.create(GlobalProtocol);
+    second.* = .{
+        .from = "B",
+        .to = "C",
+        .label = "Next",
+        .ty = 0,
+        .next = &first,
+    };
+    first.next = second;
+
+    try std.testing.expectError(
+        GlobalProtocol.ProjectError.CyclicProtocol,
+        first.project("A", allocator),
+    );
 
     first.deinit(allocator);
     try std.testing.expect(first.next == null);
