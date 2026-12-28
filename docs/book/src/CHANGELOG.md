@@ -1,3 +1,9 @@
+## 2026-12-28 — Correctif de durée de vie du pont logique
+
+- Alloue `KnowledgeLogicSnapshot` à une adresse stable, car le moteur miniKanren conserve un pointeur vers son `expr.Store`.
+- Évite le piège d'un agrégat retourné par valeur contenant un pointeur interne vers son ancienne adresse de pile.
+- La destruction libère les deux moteurs, le Core Store puis l'objet snapshot.
+
 ## 2026-12-28 — Pont KnowledgeStore ↔ miniKanren / Prolog
 
 - Ajoute `KnowledgeLogicSnapshot`, projection en lecture seule d'un snapshot RDF vers les deux moteurs relationnels.
