@@ -177,6 +177,7 @@ jobs:
         env:
           HEAVEN_SKIP_DOCGEN: "1"
           HEAVEN_NETWORK: "false"
+          HEAVEN_STRICT_QBE: "1"
           DOCGEN_ZIG_TEST_LOG: ${{ runner.temp }}/docgen-zig-tests.log
         run: bash build.sh
       - name: Run first Heaven-native doctor
