@@ -142,7 +142,11 @@ diagnostic_model_smoke =
       (if (diagnostic_valid (diagnostic "HPR002" severity_warning "Tested" "tooling" none none related_nil proof_tested none none))
         (if (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none related_nil proof_trusted none none))
           (if (range_valid (source_range (position 0 0) (position 2 0)))
-            (if (range_valid (source_range (position 2 1) (position 2 0))) false true)
+            (if (range_valid (source_range (position 2 1) (position 2 0))) false
+              (if (diagnostic_code_valid "HPR001")
+                (if (diagnostic_code_valid "bad001") false
+                  (if (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)) false true))
+                false))
             false)
           false)
         false))
