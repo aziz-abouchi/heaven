@@ -1,13 +1,9 @@
--- Modélisation conceptuelle π-calcul en Heaven
--- Messages et Canaux
+-- Modélisation conceptuelle π-calcul en Heaven (corrigé)
+
 data Channel = Chan String
 data Msg = Send Channel String
 
--- Extraction du canal par pattern matching (style ML validé)
 get_channel (Send c _) = c
 
--- Test conceptuel : routage de message
-test "pi calculus message routing":
-  let c = Chan "inbox" in
-  let m = Send c "hello" in
-  get_channel m == c
+-- Test direct sans let imbriqué
+test "pi calculus message routing": get_channel (Send (Chan "inbox") "hello") == (Chan "inbox")

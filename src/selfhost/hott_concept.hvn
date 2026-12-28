@@ -1,13 +1,7 @@
--- Modélisation conceptuelle HoTT en Heaven
--- Quotient : un type A modulo une relation d'équivalence R
-data Quotient a r = MkQuotient a
+-- Modélisation conceptuelle HoTT en Heaven (corrigé)
 
--- Proof Irrelevance : deux preuves du même Prop sont égales
--- En Heaven, on modélise cela via un type singleton pour les preuves
+data Quotient a r = MkQuotient a
 data Proof p = Trivial
 
--- Test conceptuel : l'unicité de la preuve
-test "proof irrelevance concept":
-  let p1 = Trivial in
-  let p2 = Trivial in
-  p1 == p2
+-- Test sans let imbriqué : comparaison directe
+test "proof irrelevance concept": Trivial == Trivial
