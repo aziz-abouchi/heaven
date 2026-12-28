@@ -68,3 +68,7 @@ Les lambdas liées à un nom passent désormais par le même contrôle de signat
 ### Remappage de plage vide
 
 `copyRemappedRange` traite désormais une plage de zéro registre comme un no-op : aucun agrandissement de la table sparse, aucune entrée de ledger et aucune allocation proportionnelle à un offset arbitrairement élevé. Un test couvre `maxInt(u32)` avec une source vide. Cette règle évite qu'un remappage vide transforme un offset en consommation mémoire inutile.
+
+### Cas particulier : auto-remappage vide
+
+Une plage de zéro registre est maintenant un no-op avant le contrôle d'alias source/destination. Un appel `copyRemappedRange(&table, &table, offset, 0)` ne crée aucune plage, n'alloue pas et ne modifie pas la table. Le contrôle de self-remapping reste strict pour toute plage non vide.
