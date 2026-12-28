@@ -261,7 +261,7 @@ jobs:
       - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
         run: |
           set -euo pipefail
-          python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
+          python3 bench/compare/run.py --runs 5 --build-runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Differential fuzz smoke (50 fixed seeds)
