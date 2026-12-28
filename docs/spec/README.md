@@ -61,6 +61,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Outils de validation
 
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
+- [`_diagnostic_model.md`](./_diagnostic_model.md) — modèle typé des diagnostics, coordonnées UTF-16 et invariants des preuves.
 
 ## Bugs actifs (documentés, non corrigés)
 - `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
