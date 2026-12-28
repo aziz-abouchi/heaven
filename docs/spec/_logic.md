@@ -57,6 +57,8 @@ L'unification Core de `src/logic/kanren_expr.zig` effectue désormais un occurs-
 
 Chaque appel public à `unify()` est transactionnel : il travaille sur une copie de la substitution et ne publie celle-ci qu'en cas de succès. Un échec sur un argument ultérieur ne laisse donc pas les liaisons partielles des arguments précédents. L'unification de `bind` compare maintenant ses enfants, au lieu de comparer seulement le nom du binder (son ancien champ `aux` ne représentait pas son contenu).
 
+Les requêtes relationnelles comparent désormais les deux spans d'arguments du nœud `relation` (`span_a` et `span_b`). L'ancien chemin ne comparait que le premier : une relation à deux groupes d'arguments pouvait donc produire une réponse faussement positive.
+
 Les lambdas et evars restent refusés par l'unification structurelle : les accepter exige une sémantique de liaison, d'alpha-équivalence et de variables propres. L'API `Subst.bind()` reste une primitive bas niveau ; elle ne réalise pas elle-même l'occurs-check. Les appels applicatifs doivent passer par `unify()`.
 
 ### Limites actuelles du typage
