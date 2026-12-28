@@ -294,6 +294,7 @@
           const peerId = readWasmString(peerIdPtr, peerIdLen);
           if (!/^[0-9a-f]{32}$/i.test(peerId)) return;
           const view = new Uint8Array(memory.buffer, dataPtr, dataLen);
+          if (view[16] < 1 || view[16] > 6) return;
           for (let i = 0; i < 16; i++) {
             const expected = Number.parseInt(peerId.slice(i * 2, i * 2 + 2), 16);
             if (view[i] !== expected) return;
