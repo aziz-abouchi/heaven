@@ -139,7 +139,7 @@
           'store_interned_string_bytes'
         ];
         if (!stats || typeof stats !== 'object' ||
-            !fields.every(key => Number.isFinite(stats[key]) && stats[key] >= 0)) return;
+            !fields.every(key => Number.isSafeInteger(stats[key]) && stats[key] >= 0)) return;
         metricsChannel.postMessage({
           ...stats,
           source: 'browser-wasm',
