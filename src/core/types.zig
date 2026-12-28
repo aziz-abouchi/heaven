@@ -400,10 +400,15 @@ pub const Infer = struct {
         const node = self.store.get(resolved);
         if (node.tag != .apply) return resolved;
 
+        // resolveDeep recursively rebuilds nested applications in this same
+        // Store. Own the child IDs before descending so sibling reads cannot
+        // outlive a pool reallocation performed by an earlier child.
+        const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
+        defer self.env.allocator.free(args);
         const new_func = try self.resolveDeep(node.payload);
         var new_args = std.ArrayListUnmanaged(Id){};
         defer new_args.deinit(self.env.allocator);
-        for (self.store.applyArgs(node)) |arg|
+        for (args) |arg|
             try new_args.append(self.env.allocator, try self.resolveDeep(arg));
         return @constCast(self.store).apply(new_func, new_args.items) catch |err| return err;
     }
@@ -447,10 +452,14 @@ pub const Infer = struct {
                 return resolved;
             },
             .apply => {
+                // Recursive substitution may append to the Store. Snapshot
+                // siblings before descending into the callee or first operand.
+                const source_args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
+                defer self.env.allocator.free(source_args);
                 const new_func = try self.substituteSchemeType(node.payload, replacements);
                 var args = std.ArrayListUnmanaged(Id){};
                 defer args.deinit(self.env.allocator);
-                for (self.store.applyArgs(node)) |arg|
+                for (source_args) |arg|
                     try args.append(self.env.allocator, try self.substituteSchemeType(arg, replacements));
                 return @constCast(self.store).apply(new_func, args.items) catch |err| return err;
             },
@@ -481,10 +490,12 @@ pub const Infer = struct {
 
     fn inferApply(self: *Infer, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
+        // typeOf/unify may construct fresh type variables and arrows in the
+        // Store. Snapshot before even inferring the callee so all operands
+        // remain valid across recursive inference.
+        const app_args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(apply_node));
+        defer self.env.allocator.free(app_args);
         var current_type = try self.resolveType(try self.typeOf(apply_node.payload));
-        // Store.apply encodes span_a as [function, arg0, ...]. Use the
-        // canonical accessor so inference sees only actual operands.
-        const app_args = self.store.applyArgs(apply_node);
         if (app_args.len == 0) return current_type;
 
         for (app_args) |arg| {
@@ -622,11 +633,12 @@ pub const Infer = struct {
                 return t;
             },
             .apply => {
-                const new_func = try self.substInType(node.payload, var_name, replacement);
-                // The raw span includes the callee header; substitutions
-                // must recurse only over actual type arguments.
+                // Both the callee and its arguments may recursively append
+                // nodes/pool entries. Snapshot all source data before descent.
+                const func_id = node.payload;
                 const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
                 defer self.env.allocator.free(args);
+                const new_func = try self.substInType(func_id, var_name, replacement);
                 var new_args = std.ArrayListUnmanaged(Id){};
                 defer new_args.deinit(self.env.allocator);
                 for (args) |arg| {
@@ -638,6 +650,7 @@ pub const Infer = struct {
                 const p = self.store.pool.items;
                 const children = try self.store.snapshotArgs(self.env.allocator, node.span_a.slice(p));
                 defer self.env.allocator.free(children);
+                const binding_sym = node.payload;
 
                 if (children.len != 2) return error.ExtensionNotLowered;
 
@@ -655,7 +668,7 @@ pub const Infer = struct {
 
                 return @constCast(self.store).addNode(.{
                     .tag = .bind,
-                    .payload = node.payload,
+                    .payload = binding_sym,
                     .aux = 0,
                     .span_a = sa,
                     .span_b = expr.Span.EMPTY,
@@ -721,9 +734,11 @@ pub const Infer = struct {
                     {
                         const args = self.store.applyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;
+                        const left_arg = args[0];
+                        const right_arg = args[1];
                         const integer_type = try self.int();
-                        const left_type = try self.typeOf(args[0]);
-                        const right_type = try self.typeOf(args[1]);
+                        const left_type = try self.typeOf(left_arg);
+                        const right_type = try self.typeOf(right_arg);
                         try self.unify(integer_type, left_type);
                         try self.unify(integer_type, right_type);
                         return integer_type;
@@ -736,9 +751,16 @@ pub const Infer = struct {
                 const children = node.span_a.slice(p);
 
                 if (children.len != 2) return error.ExtensionNotLowered;
+                // The value's inference/generalization may grow Store.pool.
+                // Keep the body ID as a scalar before entering that recursion.
+                const value_id = children[0];
+                const body_id = children[1];
+                // typeOf(value_id) may append nodes and reallocate Store.nodes;
+                // copy the binding symbol before that recursive mutation too.
+                const name_sym = node.payload;
 
-                const val_t = try self.typeOf(children[0]);
-                const name = self.store.interner.resolve(node.payload);
+                const val_t = try self.typeOf(value_id);
+                const name = self.store.interner.resolve(name_sym);
                 var scheme = try self.generalize(val_t);
                 var scheme_owned = true;
                 errdefer if (scheme_owned) self.deinitScheme(&scheme);
@@ -748,7 +770,7 @@ pub const Infer = struct {
                 // HM let-polymorphism is scoped to this bind. Lambda parameters
                 // use monomorphic schemes; each identifier occurrence gets a
                 // fresh instance of this generalized scheme.
-                return try self.typeOf(children[1]);
+                return try self.typeOf(body_id);
             },
             .relation => self.relation(),
         };
@@ -960,37 +982,45 @@ test "substInType snapshots apply and bind spans across Store growth" {
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
-    const func = try store.sym("f");
+    const func_head = try store.sym("f");
     const x = try store.sym("x");
     const replacement = try store.int(1);
-    const left = try store.apply(func, &.{x});
-    const right = try store.apply(func, &.{x});
-    const root = try store.apply(func, &.{ left, right });
+    // A nested callee forces substInType to recurse before rebuilding the
+    // parent application; the parent's borrowed node must already be copied.
+    const func = try store.apply(func_head, &.{x});
+    const right = try store.apply(func_head, &.{x});
+    const root = try store.apply(func, &.{right});
 
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
-    const apply_capacity = store.pool.capacity;
+    store.nodes.shrinkAndFree(allocator, store.nodes.items.len);
+    const apply_pool_capacity = store.pool.capacity;
+    const apply_nodes_capacity = store.nodes.capacity;
     const applied = try infer.substInType(root, "x", replacement);
     try std.testing.expectEqual(expr.Tag.apply, store.get(applied).tag);
     const top_args = store.applyArgs(store.get(applied));
-    try std.testing.expectEqual(@as(usize, 2), top_args.len);
-    for (top_args) |nested| {
-        const nested_node = store.get(nested);
-        try std.testing.expectEqual(expr.Tag.apply, nested_node.tag);
-        const nested_args = store.applyArgs(nested_node);
-        try std.testing.expectEqual(@as(usize, 1), nested_args.len);
-        try std.testing.expectEqual(replacement, nested_args[0]);
-    }
-    try std.testing.expect(store.pool.capacity > apply_capacity);
+    try std.testing.expectEqual(@as(usize, 1), top_args.len);
+    const substituted_callee = store.get(store.get(applied).payload);
+    try std.testing.expectEqual(expr.Tag.apply, substituted_callee.tag);
+    const callee_args = store.applyArgs(substituted_callee);
+    try std.testing.expectEqual(replacement, callee_args[0]);
+    const nested_args = store.applyArgs(store.get(top_args[0]));
+    try std.testing.expectEqual(replacement, nested_args[0]);
+    try std.testing.expect(store.pool.capacity > apply_pool_capacity);
+    try std.testing.expect(store.nodes.capacity > apply_nodes_capacity);
 
     const bind_name = try store.sym("y");
-    const bind_value = try store.apply(func, &.{x});
-    const bind_body = try store.apply(func, &.{x});
+    const bind_value = try store.apply(func_head, &.{x});
+    const bind_body = try store.apply(func_head, &.{x});
     const bind_root = try store.bindSymWithBody(store.get(bind_name).payload, bind_value, bind_body);
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
-    const bind_capacity = store.pool.capacity;
+    store.nodes.shrinkAndFree(allocator, store.nodes.items.len);
+    const bind_pool_capacity = store.pool.capacity;
+    const bind_nodes_capacity = store.nodes.capacity;
     const bound = try infer.substInType(bind_root, "x", replacement);
     try std.testing.expectEqual(expr.Tag.bind, store.get(bound).tag);
-    try std.testing.expect(store.pool.capacity > bind_capacity);
+    try std.testing.expectEqual(store.get(bind_name).payload, store.get(bound).payload);
+    try std.testing.expect(store.pool.capacity > bind_pool_capacity);
+    try std.testing.expect(store.nodes.capacity > bind_nodes_capacity);
 }
 
 
@@ -1098,7 +1128,10 @@ test "infer higher-order application constrains an unknown function parameter" {
     const integer = try store.int(7);
     const application = try store.apply(higher_order, &.{ identity, integer });
     const lowered = try store.lowerRec(application);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
     const inferred = try infer.typeOf(lowered);
+    try std.testing.expect(store.pool.capacity > capacity_before);
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Int", rendered);
@@ -1255,4 +1288,91 @@ test "HM restores an outer polymorphic scheme after lexical shadowing" {
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Bool", rendered);
+}
+
+
+test "HM resolveDeep and scheme substitution snapshot sibling arguments across Store growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const f = try store.sym("f");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const replacement = try store.int(9);
+    const left = try store.apply(f, &.{x});
+    const right = try store.apply(f, &.{y});
+    const root = try store.apply(f, &.{ left, right });
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const resolve_capacity = store.pool.capacity;
+    const resolved = try infer.resolveDeep(root);
+    try std.testing.expect(store.pool.capacity > resolve_capacity);
+    const resolved_args = store.applyArgs(store.get(resolved));
+    try std.testing.expectEqual(@as(usize, 2), resolved_args.len);
+    const resolved_left = store.applyArgs(store.get(resolved_args[0]));
+    const resolved_right = store.applyArgs(store.get(resolved_args[1]));
+    try std.testing.expectEqual(x, resolved_left[0]);
+    try std.testing.expectEqual(y, resolved_right[0]);
+
+    var replacements = std.StringHashMap(Id).init(allocator);
+    defer replacements.deinit();
+    try replacements.put("x", replacement);
+    try replacements.put("y", replacement);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const substitute_capacity = store.pool.capacity;
+    const substituted = try infer.substituteSchemeType(root, &replacements);
+    try std.testing.expect(store.pool.capacity > substitute_capacity);
+    const substituted_args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 2), substituted_args.len);
+    const substituted_left = store.applyArgs(store.get(substituted_args[0]));
+    const substituted_right = store.applyArgs(store.get(substituted_args[1]));
+    try std.testing.expectEqual(replacement, substituted_left[0]);
+    try std.testing.expectEqual(replacement, substituted_right[0]);
+}
+
+test "HM arithmetic copies operand IDs before recursive inference grows Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const plus = try store.sym("+");
+    const x = try store.sym("x");
+    const lambda = try store.lambdaNative(&.{"x"}, x);
+    const integer = try store.int(4);
+    const root = try store.apply(plus, &.{ lambda, integer });
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(root));
+    try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+test "HM bind preserves body ID when value inference grows Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const value = try store.lambdaNative(&.{"x"}, x);
+    const body = try store.sym("f");
+    const name = try store.interner.intern("f");
+    const binding = try store.bindSymWithBody(name, value, body);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    store.nodes.shrinkAndFree(allocator, store.nodes.items.len);
+    const pool_capacity_before = store.pool.capacity;
+    const nodes_capacity_before = store.nodes.capacity;
+
+    const inferred = try infer.typeOf(binding);
+    try std.testing.expect(store.pool.capacity > pool_capacity_before);
+    try std.testing.expect(store.nodes.capacity > nodes_capacity_before);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 }
