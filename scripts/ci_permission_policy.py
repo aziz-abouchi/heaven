@@ -1,0 +1,82 @@
+"""Fail-closed parsing and policy checks for GitHub Actions permissions.
+
+This deliberately accepts only the small block-mapping subset used by the
+repository workflows. Unknown/empty forms fail closed; this is not a YAML parser.
+"""
+from pathlib import Path
+import re
+
+
+def permission_blocks(source):
+    """Yield every workflow/job permissions block without a YAML dependency."""
+    lines = source.splitlines()
+    jobs_start = next((i for i, line in enumerate(lines) if line == "jobs:"), len(lines))
+    for index, line in enumerate(lines):
+        match = re.match(r"^( *)permissions:\s*(.*?)\s*$", line)
+        if not match:
+            continue
+        indent = len(match.group(1))
+        inline = match.group(2)
+        if inline:
+            yield None, [("<inline>", inline)]
+            continue
+        entries = []
+        end = index + 1
+        while end < len(lines):
+            candidate = lines[end]
+            if candidate.strip() and len(candidate) - len(candidate.lstrip(" ")) <= indent:
+                break
+            if not candidate.strip() or candidate.lstrip().startswith("#"):
+                end += 1
+                continue
+            entry = re.match(
+                rf"^ {{{indent + 2}}}([A-Za-z0-9_-]+):[ \t]+([A-Za-z_-]+)[ \t]*$",
+                candidate,
+            )
+            if entry:
+                entries.append((entry.group(1), entry.group(2)))
+            else:
+                # Any non-comment content outside the accepted scalar mapping
+                # is rejected instead of being silently skipped.
+                entries.append(("<unsupported>", candidate.strip()))
+            end += 1
+        job_name = None
+        if index > jobs_start:
+            for prior in range(index - 1, jobs_start, -1):
+                job = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", lines[prior])
+                if job:
+                    job_name = job.group(1)
+                    break
+        yield job_name, entries
+
+
+def permission_policy_errors(path, source):
+    errors = []
+    seen_blocks = set()
+    for job_name, entries in permission_blocks(source):
+        if job_name in seen_blocks:
+            errors.append(f"duplicate permissions block: {job_name or 'workflow'}")
+        seen_blocks.add(job_name)
+        if not entries:
+            errors.append("empty or unsupported permissions block")
+        seen_scopes = set()
+        for scope, value in entries:
+            if scope not in ("<unsupported>", "<inline>"):
+                if scope in seen_scopes:
+                    errors.append(f"duplicate permission scope: {scope}")
+                seen_scopes.add(scope)
+            if value == "write":
+                allowed = (
+                    Path(path).name == "deploy.yml"
+                    and job_name == "deploy"
+                    and scope in ("pages", "id-token")
+                )
+                if not allowed:
+                    errors.append(f"unexpected write permission {scope}: {value}")
+            elif value == "write-all":
+                errors.append(f"unexpected write permission {scope}: {value}")
+            elif value not in ("read", "none"):
+                errors.append(f"unsupported permission value {scope}: {value}")
+        if any(scope == "<inline>" for scope, _ in entries):
+            errors.append("inline permissions are forbidden; use an auditable block")
+    return errors
