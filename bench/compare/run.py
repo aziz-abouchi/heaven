@@ -94,8 +94,10 @@ def run_measured(argv, timeout):
                if time_tool else argv)
     started = time.perf_counter()
     try:
-        process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, text=True)
+        process = subprocess.Popen(
+            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, start_new_session=(os.name == "posix"),
+        )
     except OSError as exc:
         return {"status": "unavailable", "error": str(exc)}
     timed_out = False
