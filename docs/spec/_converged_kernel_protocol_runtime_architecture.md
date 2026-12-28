@@ -1,0 +1,217 @@
+# Architecture convergente : HoTT, QTT, MPST, River et OTP
+
+**Date :** 2026-12-28  
+**Statut :** décision d'architecture proposée et plan d'intégration. Ce document consolide des travaux existants ; il ne revendique pas l'implémentation complète des composants décrits.
+
+## 1. Décision
+
+Heaven traite les fondements mathématiques, les ressources, les protocoles et l'exécution concurrente comme des couches distinctes mais composables :
+
+1. **CIC / HoTT / Cubical** : langage des types, chemins, équivalences et preuves computationnelles.
+2. **QTT** : multiplicité, propriété, transfert et effacement des ressources.
+3. **MPST** : protocoles globaux, projections locales et conformité des conversations.
+4. **River** : processus, mailboxes, continuations, ordonnanceur et transport.
+5. **OTP Heaven** : comportements de processus, supervision, redémarrage, applications et observabilité.
+6. **HVM / HBC** : exécution portable et format de module, sans confondre l'interpréteur MIR actuel avec une future VM portable.
+7. **Hab** : composition d'applications réactives et distribuées sur ces contrats.
+
+Ces couches ne sont pas un empilement de dépendances obligatoires à l'exécution. Un programme séquentiel sans acteurs, protocoles ni preuves doit pouvoir effacer ces abstractions et ne payer aucun coût correspondant.
+
+## 2. Contrats de frontière
+
+| Frontière | Contrat à préserver | Échec explicite |
+|---|---|---|
+| HoTT → Core | formation, conversion, réduction et statut des preuves | terme non formé, univers incohérent, preuve rejetée |
+| QTT → Core/MIR | quantité 0/1/ω, propriété et transferts | usage multiple/interdit, ressource perdue |
+| MPST global → local | projection correcte et choix cohérents | projection non définie, branche non mergeable |
+| MPST → River | chaque opération d'endpoint suit son état de session | message hors protocole, session expirée |
+| OTP → River | cycle de vie, liens, monitors et stratégie de redémarrage | enfant non redémarrable, budget épuisé |
+| River → réseau | identité, capacité, version, livraison et limites | refus d'autorisation, version incompatible, timeout |
+| Core/MIR → HVM/HBC | sémantique et garanties runtime pertinentes | module invalide, capability absente, preuve invalide |
+| Hab → OTP/MPST | handlers, sessions et composants supervisés | dépendance indisponible, protocole interrompu |
+
+Un contrat ne traverse pas une frontière par simple annotation. Chaque transformation doit produire une validation, une preuve vérifiable ou un statut de fidélité explicite.
+
+## 3. Noyau HoTT/Cubical et QTT
+
+### 3.1 Noyau de confiance
+
+Le noyau doit rester petit, déterministe, indépendant des tactiques et des solveurs. Il vérifie les termes, les types et les certificats. Les tactiques, l'automatisation, les bibliothèques et l'interface interactive restent hors TCB.
+
+Le fragment Peano actuellement décrit dans `_peano_kernel_semantics.md` ne constitue pas un noyau CIC/HoTT complet. Il faut conserver cette distinction dans les diagnostics, la documentation et les annonces de maturité.
+
+### 3.2 Ordre de construction
+
+- **K0** : syntaxe canonique, De Bruijn, substitution/renommage, univers et Π.
+- **K1** : Σ, inductifs dépendants, élimination, récursion et conversion contrôlée.
+- **K2** : identité, J, transport et propriétés d'égalité.
+- **K3** : interval cubique, composition/filling et calcul de chemins.
+- **K4** : équivalences, univalence computationnelle et Glue.
+- **K5** : HIT, quotients et niveaux de troncature.
+- **K6** : QTT intégré aux contextes, aux binders, aux captures et à l'effacement.
+- **K7** : vérificateur indépendant, certificats versionnés et corpus de conformité.
+
+La normalisation, la canonicité, la cohérence et la soundness ne sont déclarées prouvées que pour le calcul exact couvert par les preuves. Une implémentation qui passe des tests ne reçoit pas le statut `PROVED`.
+
+### 3.3 QTT
+
+Les quantités 0, 1 et ω sont centralisées dans une définition normative unique. Le checker doit contrôler les contextes et les règles de consommation. Le MIR conserve les métadonnées nécessaires jusqu'au point d'effacement prouvé. Les preuves de quantité zéro sont effaçables ; les valeurs linéaires ne le sont pas avant consommation ou transfert justifié.
+
+## 4. MPST : du protocole global à l'endpoint
+
+### 4.1 Modèle
+
+Un global type décrit les rôles et les interactions. La projection produit un local type pour chaque rôle. Les endpoints ne peuvent effectuer que les actions permises par leur état local.
+
+Le modèle doit distinguer :
+- communication et choix internes/externes ;
+- rôles, labels, payloads typés et canaux ;
+- récursion et variables de protocole ;
+- projection et merge des branches ;
+- sessions imbriquées, délégation et création dynamique ;
+- profils synchrones et asynchrones ;
+- terminaison, abandon, timeout et annulation.
+
+La projection d'un choix est rejetée lorsque les rôles qui ne décident pas ne peuvent pas fusionner les continuations des branches. Un choix binaire historique non polarisé ne suffit pas pour exprimer toute cette sémantique.
+
+### 4.2 État existant et écart
+
+Le dépôt contient `stdlib/mpst.hvn`, des tests de dualité et de conformité, des traces runtime `mpst_trace`, `check_dual` et `check_protocol`. Les documents historiques décrivent une algèbre surtout binaire et un contrôle de trace. Cela ne démontre pas une projection multipartite complète, une conformité statique des endpoints, ni une prévention générale des deadlocks.
+
+La tranche suivante doit :
+1. conserver la compatibilité des constructeurs historiques ;
+2. introduire des global types nommés et des rôles explicites ;
+3. définir le calcul de projection et le merge ;
+4. prendre en charge récursion contractive ;
+5. générer des endpoints typés ;
+6. raccorder send/receive à une transition d'état de session ;
+7. rejeter à la compilation les actions hors protocole ;
+8. conserver un moniteur runtime pour les frontières dynamiques et les messages externes.
+
+### 4.3 Garanties et hypothèses
+
+La sûreté des sessions signifie qu'aucune action acceptée statiquement ne viole le protocole local sous les hypothèses du système de types et de la projection. La progression exige des hypothèses supplémentaires sur la communication, l'équité, les participants et les pannes. MPST ne prouve pas automatiquement la terminaison d'un système distribué arbitraire.
+
+Les profils asynchrones doivent spécifier l'ordre des messages, la capacité des files, la politique de dépassement, la livraison et la backpressure. Les files non bornées ne sont pas un choix implicite acceptable pour GREEN.
+
+## 5. OTP Heaven : comportements et supervision
+
+### 5.1 API de comportements
+
+Les comportements cibles comprennent :
+- GenServer : init, call, cast, info, terminate, code_change ;
+- GenStateMachine : états typés, transitions et événements ;
+- Supervisor et DynamicSupervisor ;
+- Application et dépendances de démarrage/arrêt ;
+- Task et tâches supervisées ;
+- Registry, monitors, links et process flags ;
+- Logger, Telemetry et diagnostics de crash.
+
+Les comportements doivent être des contrats de bibliothèque et de runtime clairement séparés. Une implémentation en Heaven pur reste possible, mais les opérations de cycle de vie doivent être garanties par River.
+
+### 5.2 Supervision
+
+Les stratégies one_for_one, one_for_all et rest_for_one doivent avoir des sémantiques déterministes. Chaque enfant a une spécification de redémarrage, une identité, un ordre, une politique d'arrêt et des limites. Les budgets de redémarrage utilisent une fenêtre temporelle définie et un comportement explicite en cas de dépassement.
+
+Les liens et monitors ne sont pas interchangeables. Les signaux EXIT, trap_exit, l'ordre de notification et les courses de terminaison doivent être spécifiés et testés.
+
+La structured concurrency et OTP sont composables mais distinctes :
+- structured concurrency gouverne la durée de vie et la propagation des erreurs dans une portée ;
+- OTP gouverne la supervision durable et la stratégie de reprise d'un arbre de processus.
+Le runtime doit définir la frontière entre les deux, sans double annulation ni redémarrage contradictoire.
+
+### 5.3 Redémarrage et état
+
+Un redémarrage n'est pas une reprise transparente. Par défaut, le processus redémarre avec son état initial. La restauration d'état, la reprise d'une continuation ou la reprise d'une session MPST exigent un contrat distinct, une version de schéma, des garanties d'ownership QTT et un reçu de restauration émis par le propriétaire runtime. Un token d'identité seul ne prouve pas qu'une continuation a été restaurée.
+
+## 6. River : modèle d'exécution unifié
+
+River doit converger vers une seule identité de processus et un seul cycle de vie, avec :
+- identifiant de processus et génération ;
+- mailbox, politique de sélection et ordre documentés ;
+- état ready/running/waiting/suspended/terminated ;
+- continuation réellement reprenable pour la préemption ;
+- attente événementielle annulable et sans réveil obsolète ;
+- liens, monitors et supervision ;
+- quotas CPU, mémoire, messages, réseau et énergie lorsque mesurable ;
+- ownership et transfert de payload ;
+- capacités explicites pour chaque effet externe.
+
+Le chemin actuel `handle_rec`/yield et le scheduler prototype ne doivent pas être décrits comme une préemption générale reprenable. Les PR River existantes doivent converger vers les invariants de l'audit d'exécution plutôt que créer un deuxième runtime.
+
+## 7. Pannes distribuées et sessions
+
+Une session MPST traverse une frontière réseau uniquement si son protocole, ses messages, ses rôles, ses capacités et ses versions sont sérialisables et autorisés. Un endpoint distant n'est jamais un pointeur ni un PID local.
+
+Une panne peut laisser l'émetteur dans l'incertitude sur le traitement distant. Le protocole doit distinguer :
+- message émis ;
+- message transporté ;
+- message admis dans la mailbox ;
+- message traité ;
+- effet métier durable ;
+- accusé de réception.
+
+Aucune sémantique exactly-once n'est annoncée sans protocole transactionnel et persistance couvrant les défaillances. Les stratégies de reprise de session doivent définir si l'on reprend, annule, compense ou réconcilie. Une supervision ne doit jamais transformer une incertitude en succès.
+
+## 8. Hab
+
+Hab consomme ces primitives au lieu de réimplémenter une supervision concurrente :
+- serveur et workers comme processus River ;
+- composants et services supervisés selon leurs besoins ;
+- WebSocket/WebRTC et flux réseau associés à des protocoles de session ;
+- sessions utilisateur, tâches et dépendances avec durée de vie explicite ;
+- mise à jour et arrêt ordonnés ;
+- télémétrie issue de compteurs réels.
+
+Un composant Hab purement local et synchrone ne doit pas être forcé dans un processus isolé. Le choix process/inline est déterminé par le contrat, le coût et le profil d'exécution.
+
+## 9. Plan d'implémentation parallèle
+
+| Rail | Tranche immédiate | Dépendance critique | Validation de sortie |
+|---|---|---|---|
+| A. Kernel | inventaire du checker, univers/Π/Σ et tests de substitution | TCB et syntaxe Core | checker indépendant sur corpus de formation |
+| B. QTT/MIR | quantité canonique et métadonnées sur les fonctions/valeurs | MIR lifecycle | tests négatifs de multiplicité et effacement |
+| C. MPST | global type, rôles, projection et merge | types Core et endpoint | projection vérifiée et contre-exemples rejetés |
+| D. River | unification processus/mailbox/continuation | cycle de vie runtime | tests de course, reprise et ownership |
+| E. OTP | GenServer + Supervisor raccordés au cycle de vie River | D et politique de panne | tests fault-injection reproductibles |
+| F. Distribution | enveloppe, codecs, identité et capacités | C, D, E | tests multi-nœuds et partitions |
+| G. Hab | intégration de services et sessions | E et F | tests de redémarrage et de compatibilité |
+
+Les rails peuvent avancer en parallèle sur les spécifications, les tests de conformité et les prototypes isolés. Les fusions d'exécution respectent les dépendances : aucun endpoint MPST ne prétend être sûr avant le checker ; aucun OTP de production ne prétend être fiable avant le cycle de vie River ; aucune reprise distribuée ne prétend être transparente avant les contrats de restauration.
+
+## 10. Séquence de convergence
+
+- **T0 — baseline** : synchroniser les PR existantes, l'inventaire code/tests et les statuts de CI.
+- **T1 — contrats** : figer identités, états, erreurs, ownership, messages et versions.
+- **T2 — vertical slices locales** : un protocole MPST binaire/multipartite minimal, un GenServer, un superviseur et un scénario de panne exécutés sur le même River.
+- **T3 — vérification statique** : projection et endpoints typés, règles QTT et preuves locales.
+- **T4 — distribution** : sessions versionnées, capabilities, backpressure et reprise explicitement non transparente.
+- **T5 — preuve et optimisation** : certificats de préservation, tests différentiels, benchmarks GREEN & FAST et réduction du TCB.
+
+Chaque tranche est livrée avec tests positifs, négatifs, tests de panne, documentation et mesures. Les chantiers n'attendent pas que tous les autres soient terminés pour progresser.
+
+## 11. Versionnement et critères de stabilité
+
+HoTT/Cubical, QTT, MPST et OTP sont des sous-systèmes de Heaven/River, pas nécessairement quatre paquets SemVer indépendants. Ils reçoivent des versions indépendantes seulement lorsqu'ils exposent un artefact, une API ou un protocole distribuable avec une compatibilité propre. Sinon, leurs profils de maturité sont épinglés dans le manifeste de release Heaven/River.
+
+Une stabilité 1.0 exige notamment :
+- noyau et calcul cubique précisément spécifiés, TCB documenté et propriétés prouvées dans le périmètre revendiqué ;
+- projection MPST et génération d'endpoints conformes à un corpus ;
+- cycle de vie River unifié, continuation et attente événementielle correctes ;
+- sémantique OTP complète pour le sous-ensemble déclaré, tests de panne et budgets de redémarrage ;
+- protocoles distribués versionnés, sécurisés et testés sous partitions ;
+- intégration Hab sans divergence de cycle de vie ;
+- compatibilité, migration et benchmarks reproductibles.
+
+## 12. Statuts de preuve
+
+Utiliser des statuts séparés et attachés à un périmètre exact :
+- **SPECIFIED** : contrat écrit ;
+- **IMPLEMENTED** : code présent ;
+- **TESTED** : tests nommés exécutés ;
+- **DIFFERENTIALLY_VALIDATED** : comparaison de chemins indépendants ;
+- **KERNEL_CHECKED** : certificat accepté par le checker indiqué ;
+- **PROVED** : théorème démontré dans le système formel identifié ;
+- **EXPERIMENTAL** : prototype dont les garanties sont limitées.
+
+Un statut s'applique à une propriété, un commit et un périmètre, pas à un nom de composant entier.
