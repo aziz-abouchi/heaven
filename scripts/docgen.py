@@ -67,9 +67,11 @@ def parse_heaven_test_totals(output):
     if not matches:
         return None
     totals = [(int(passed), int(total)) for passed, total in matches]
-    if any(total <= 0 or passed > total for passed, total in totals):
+    if any(passed > total for passed, total in totals):
         return None
-    return sum(passed for passed, _ in totals), sum(total for _, total in totals)
+    passed_total = sum(passed for passed, _ in totals)
+    test_total = sum(total for _, total in totals)
+    return (passed_total, test_total) if test_total > 0 else None
 
 
 def extract_facts():
