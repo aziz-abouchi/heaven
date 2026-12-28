@@ -166,6 +166,7 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
         if (p >= input.len) return ParseError.InvalidSyntax;
         
         const prefix = input[prefix_start..p];
+        if (!isValidPrefixLabel(prefix)) return ParseError.InvalidSyntax;
         p += 1; // skip ':'
         
         // Skip whitespace
@@ -556,6 +557,17 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
 
 // ─── Fonctions globales ────────────────────────────────────────────────────────
 
+fn isValidPrefixLabel(prefix: []const u8) bool {
+    // ASCII subset of Turtle PN_PREFIX. The empty label is the default prefix.
+    if (prefix.len == 0) return true;
+    if (!std.ascii.isAlphabetic(prefix[0])) return false;
+    if (prefix[prefix.len - 1] == '.') return false;
+    for (prefix[1..]) |byte| {
+        if (!std.ascii.isAlphanumeric(byte) and byte != '_' and byte != '-' and byte != '.') return false;
+    }
+    return true;
+}
+
 fn isValidLanguageTag(tag: []const u8) bool {
     // Turtle LANGTAG: one or more ASCII letters, followed by zero or more
     // hyphen-separated non-empty ASCII alphanumeric subtags.
@@ -662,6 +674,26 @@ test "Turtle parser rejects relative datatype IRIs" {
         ParseError.RelativeIriUnsupported,
         parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"^^<relative> ."),
     );
+}
+
+test "Turtle parser validates prefix labels" {
+    const allocator = std.testing.allocator;
+    const valid = try parseTurtle(allocator, "@prefix : <https://example.test/> . @prefix ex-2.test: <https://example.test/ns/> . ex-2.test:s :p ex-2.test:o .");
+    defer {
+        for (valid) |item| item.deinit(allocator);
+        allocator.free(valid);
+    }
+    try std.testing.expectEqual(@as(usize, 1), valid.len);
+
+    const invalid = [_][]const u8{
+        "@prefix 2ex: <https://example.test/> .",
+        "@prefix ex name: <https://example.test/> .",
+        "@prefix ex.: <https://example.test/> .",
+        "@prefix ex@: <https://example.test/> .",
+    };
+    for (invalid) |input| {
+        try std.testing.expectError(ParseError.InvalidSyntax, parseTurtle(allocator, input));
+    }
 }
 
 test "Turtle parser validates language tag syntax" {
