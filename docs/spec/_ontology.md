@@ -179,7 +179,7 @@ Le POC couvre actuellement :
 
 Les deux chemins possèdent des limites de source, de travail et de résultats. Le budget de travail des parcours RDFS inclut les inspections d'arêtes, les comparaisons de recherche des nœuds déjà visités et les scans d'arêtes/assertions utilisés pour détecter les doublons explicites. La construction initiale de l'ensemble des arêtes reste bornée par `max_source_assertions`. RDFS9 conserve l'ordre des prémisses, leur snapshot et l'identifiant versionné de règle. Ces références de provenance ne sont pas des certificats acceptés par le noyau de preuve.
 
-Le parseur Turtle MVP et le pont `rdf_bridge.importTurtle` sont présents : ils couvrent un sous-ensemble documenté (préfixes `@prefix`, IRI, blank nodes à portée de document, littéraux simples/typés/linguistiques, listes RDF, raccourcis `a`, séparateurs `;` et `,`). Ce n'est pas une implémentation complète de la grammaire Turtle : `@base` et la résolution des IRI relatives sont explicitement refusées ; les échappements Unicode et l'ensemble des règles lexicales Turtle restent à qualifier.
+Le parseur Turtle MVP et le pont `rdf_bridge.importTurtle` sont présents : ils couvrent un sous-ensemble documenté (préfixes `@prefix`, IRI, blank nodes à portée de document, littéraux simples/typés/linguistiques, listes RDF, raccourcis `a`, séparateurs `;` et `,`). Ce n'est pas une implémentation complète de la grammaire Turtle : `@base` et la résolution des IRI relatives sont explicitement refusées ; les échappements de littéraux sont explicitement refusés (`UnsupportedEscape`) tant que leur décodage Turtle n'est pas implémenté ; les IRI de datatype relatives et les tags de langue vides sont également rejetés. L'ensemble des règles lexicales Turtle reste à qualifier.
 
 Ne sont pas encore implementes dans le raisonneur :
 
@@ -236,7 +236,7 @@ Ordre restant :
 
 1. formaliser et stabiliser l'API `Closure`, notamment les budgets, les cycles et les justifications alternatives ;
 2. compléter les requêtes indexées sur le KnowledgeStore sans introduire un second store ;
-3. qualifier la conformité du parseur Turtle, ses échappements, ses limites et ses diagnostics ;
+3. qualifier la conformité du parseur Turtle, l'implémentation des échappements, ses limites et ses diagnostics ;
 4. ajouter `rdfs:domain`, `rdfs:range` et `rdfs:subPropertyOf` par règles versionnées et tests de non-régression ;
 5. décider du périmètre OWL seulement après avoir spécifié sa sémantique et ses coûts ;
 6. définir explicitement les lowerings `Knowledge -> Expr` lorsqu'un cas d'usage computationnel le justifiera.
