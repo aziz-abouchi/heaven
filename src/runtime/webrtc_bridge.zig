@@ -92,7 +92,7 @@ pub export fn on_rtc_message(
     };
 
     if (!peerIdMatches(remote_peer_id[0..16], decoded.peer_id)) {
-        platform.dbg("[RTC] Peer ID envelope mismatch\\n", .{});
+        platform.dbg("[RTC] Peer ID envelope mismatch\n", .{});
         return;
     }
 
