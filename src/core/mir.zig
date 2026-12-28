@@ -88,6 +88,9 @@ pub const MirFunction = struct {
     /// Nature statique des registres issus d'un champ de constructeur type
     /// (registres uniques par fonction : pas de confusion par ombrage).
     reg_kinds: std.AutoHashMapUnmanaged(Reg, engine_mod.FieldKind) = .{},
+    /// Optional logical/QTT metadata keyed by the stable MIR register id.
+    /// Missing entries are explicit: legacy MIR values are not silently typed.
+    typed_values: mir_typed.ValueMetadataTable = .{},
     /// Lambdas lifted en attente : versees dans fn_defs a des points sur (flushLifted),
     /// car une ecriture dans fn_defs invaliderait les getPtr tenus par precompileUserFns.
     pending: std.ArrayListUnmanaged(struct { sym: Sym, def: FnDef }) = .{},
@@ -547,6 +550,7 @@ pub const MirFunction = struct {
         self.clos.deinit(self.allocator);
         self.clos_vals.deinit(self.allocator);
         self.reg_kinds.deinit(self.allocator);
+        self.typed_values.deinit(self.allocator);
         for (self.pending.items) |*p| {
             p.def.fn_mir.deinit();
             self.allocator.free(p.def.param_names);
@@ -564,6 +568,18 @@ pub const MirFunction = struct {
     pub fn findClos(self: *const MirFunction, reg: Reg) ?ClosInfo {
         for (self.clos.items) |c| if (c.marker == reg) return c;
         return null;
+    }
+
+    /// Attach explicit logical type, QTT and representation metadata to a register.
+    /// This does not infer a type or change legacy execution semantics.
+    pub fn setValueMetadata(self: *MirFunction, reg: Reg, metadata: mir_typed.ValueMetadata) !void {
+        if (reg >= self.next_value) return error.RegisterNotAllocated;
+        try self.typed_values.set(self.allocator, reg, metadata);
+    }
+
+    /// Returns null when the register has no explicit typed metadata.
+    pub fn valueMetadata(self: *const MirFunction, reg: Reg) ?mir_typed.ValueMetadata {
+        return self.typed_values.get(reg);
     }
 
     pub fn newReg(self: *MirFunction) Reg {
@@ -1366,6 +1382,12 @@ pub const MirFunction = struct {
         new_mir.fn_defs = self.fn_defs;
         new_mir.owns_fn_defs = false;
         new_mir.values = .{};
+        try new_mir.typed_values.copyRemapped(
+            self.allocator,
+            &fn_def.fn_mir.typed_values,
+            0,
+        );
+        new_mir.next_value = fn_def.fn_mir.next_value;
         return new_mir;
     }
 
