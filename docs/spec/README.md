@@ -111,6 +111,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_target_ir_host_profiles.md`](./_target_ir_host_profiles.md) — séparation entre MIR typée commune, IR de lowering par cible (JSIR/WasmIR/JVMIR/BEAMIR), backends et profils d'hôte (JS standalone/browser, WASM freestanding/WASI, JVM/OTP). Décision d'architecture ; lowerings complets à réaliser.
 
 - [`_wasm_host_abi.md`](./_wasm_host_abi.md) — inventaire versionné de l'ABI hôte wasm32-freestanding, dérive des imports, capabilities, sécurité mémoire et retrait des fallbacks Proxy.
+- [`_ffi_architecture.md`](./_ffi_architecture.md) — architecture FFI multi-ABI : types, ownership/QTT, effets, callbacks, sécurité, import/export bidirectionnel et feuille de route.
 - [`_mpst_plan.md`](./_mpst_plan.md) — algèbre MPST historique, choix binaires polarisés `STSelect` / `STOffer`, dualité et limites de projection.
 
 - [`_mir_ssa_v1.md`](./_mir_ssa_v1.md) — validateur SSA V1 : dominance, disponibilité des registres et entrées phi, avec coûts et limites explicites.
