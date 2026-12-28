@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).parent))
-from run import command_version, expand, observed_output, percentile, run_measured
+from run import command_version, expand, observed_output, percentile, rapl_counter, run_measured
 
 
 def bootstrap_median_ci(values, seed, samples=2000):
@@ -62,8 +62,31 @@ def compiler_version(command):
         return None
 
 
+def checked_energy_delta(before, after):
+    """Return a package-counter delta only when domain and range provenance agree."""
+    if before is None or after is None:
+        return None, "unsupported"
+    domain = before.get("domain")
+    if not domain or domain != after.get("domain"):
+        return None, "invalid"
+    maximum = before.get("max_uj")
+    if maximum != after.get("max_uj"):
+        return None, "invalid"
+    first, last = before.get("value_uj"), after.get("value_uj")
+    if not isinstance(first, int) or not isinstance(last, int) or first < 0 or last < 0:
+        return None, "invalid"
+    if maximum is not None and (not isinstance(maximum, int) or maximum <= 0 or first >= maximum or last >= maximum):
+        return None, "invalid"
+    if last >= first:
+        return last - first, "measured"
+    if maximum is None:
+        return None, "invalid"
+    return maximum - first + last, "measured"
+
+
 def run_scorecard_sample(argv, timeout):
     """Use child wait accounting for CPU so sub-millisecond jobs are not reported as zero."""
+    energy_before = rapl_counter()
     before = None
     if resource is not None:
         try:
@@ -77,6 +100,13 @@ def run_scorecard_sample(argv, timeout):
             after = resource.getrusage(resource.RUSAGE_CHILDREN)
         except (OSError, ValueError):
             after = None
+    energy_after = rapl_counter()
+    energy_delta, energy_availability = checked_energy_delta(energy_before, energy_after)
+    sample["energy_package_uj"] = energy_delta
+    sample["energy_domain"] = energy_before.get("domain") if energy_availability == "measured" else None
+    sample["energy_availability"] = energy_availability
+    sample["energy_method"] = "validated Linux powercap package counter delta"
+    sample["energy_scope"] = "hardware package domain; includes unrelated system activity"
     if before is not None and after is not None:
         cpu = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
         sample["cpu_seconds"] = max(0.0, cpu)
@@ -238,6 +268,10 @@ def main():
                         if s.get("rss_peak_kib") is not None]) if any(s.get("rss_peak_kib") is not None for s in valid) else None,
                     "energy_package_median_uj": statistics.median([s["energy_package_uj"] for s in valid
                         if s.get("energy_package_uj") is not None]) if any(s.get("energy_package_uj") is not None for s in valid) else None,
+                    "energy_valid_samples": sum(s.get("energy_package_uj") is not None for s in valid),
+                    "energy_availability": ("measured" if any(s.get("energy_availability") == "measured" for s in valid)
+                        else "invalid" if any(s.get("energy_availability") == "invalid" for s in valid)
+                        else "unsupported"),
                 })
             temp = row.pop("_temp", None)
             if temp is not None:
@@ -257,7 +291,7 @@ def main():
     fields = ["workload", "language", "compiler", "compiler_version", "status",
               "build_seconds", "binary_size_bytes", "warmup_wall_seconds",
               "wall_median_seconds", "wall_p95_seconds", "cpu_median_seconds",
-              "rss_median_kib", "energy_package_median_uj", "valid_samples",
+              "rss_median_kib", "energy_package_median_uj", "energy_valid_samples", "energy_availability", "valid_samples",
               "source_sha256"]
     with csv_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
