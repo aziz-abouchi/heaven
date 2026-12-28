@@ -5,6 +5,12 @@
 - Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
 - Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
 
+## 2026-12-28 — Dualité et transformations bidirectionnelles
+
+- Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
+- Précise les obligations de fidélité, provenance, ownership, effets, erreurs et pertes.
+- Documente les limites des tests round-trip et les obligations de projection des protocoles.
+
 ## 2026-12-28 — Contrat du Hab Web Target
 
 - Ajout du manifeste versionné Hab Web Target, de son schéma JSON Schema et d'un exemple.
