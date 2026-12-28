@@ -1,3 +1,125 @@
+## 2026-12-28 — Ontologie des changements et de leurs preuves
+
+- Étend `_reasoning_evidence.md` pour distinguer défaut observé, hypothèse causale, correction candidate, optimisation candidate, vérification, résultat accepté et régression.
+- Définit les liens causaux entre snapshots, candidats, vérificateurs, artefacts reproductibles et rollbacks.
+- Sépare explicitement mesure de performance, conformité à la spécification, validation différentielle et preuve formelle.
+- Interdit la promotion automatique d'une hypothèse LLM/Prolog/miniKanren en fait fiable ou preuve.
+
+## 2026-12-28 — Mesures obligatoires pour les optimisations
+
+- Ajoute `Measurement` avec baseline, valeur candidate et direction d'amélioration (`lower_is_better` / `higher_is_better`).
+- Ajoute `Receipt.initPerformance` ; un reçu de performance sans mesure est rejeté.
+- Une optimisation mesurée en régression rejette la transaction ; une amélioration stricte est nécessaire.
+- Ajoute des tests pour absence de mesure et régression.
+- Précise la limite actuelle : le contrat ne transporte pas encore corpus, paramètres, environnement, répétitions ni dispersion statistique.
+
+## 2026-12-28 — Unification correction / optimisation
+
+- Unifie correction de défaut, optimisation performance, optimisation ressources et refactorisation dans le même moteur de changement vérifié.
+- Ajoute `Objective` et lie l'objectif au candidat de transaction.
+- Ajoute un gate `performance`, requis pour les optimisations de performance et de ressources ; il complète les gates typage, tests, différentiel et sécurité.
+- Documente la différence entre correction (conformité à la spécification) et optimisation/refactorisation (préservation du comportement observable).
+- Exige des baselines reproductibles et des mesures comparables ; les gains sous le bruit expérimental ne justifient pas une promotion.
+- Précise les arbitrages Green & Fast : aucune économie locale ne doit masquer une régression de sécurité, de correction ou le déplacement du coût vers une autre ressource.
+
+## 2026-12-28 — Auto-correction multi-origine
+
+- Étend explicitement le périmètre de réparation à Heaven lui-même, au code généré par Heaven et au code soumis/importé.
+- Ajoute `Proposal.scope` et une politique d'autorisation par origine ; les trois catégories utilisent les mêmes gates de vérification.
+- Distingue les droits d'inspection et de diagnostic des droits de mutation : interdire l'écriture sur un projet tiers ne bloque pas son analyse.
+- Ajoute des tests pour les trois origines et pour le refus d'une mutation non autorisée.
+- Documente la conservation de provenance, les politiques distinctes de modification/publication/déploiement et les contrôles de conformité des projets importés.
+
+## 2026-12-28 — Première transaction d'auto-correction
+
+- Ajoute `src/knowledge/self_repair.zig`, machine d'état fail-closed pour préparer, vérifier, autoriser ou rejeter une proposition de correction.
+- Lie chaque reçu au digest source et au digest candidat ; rejette les reçus périmés, étrangers ou négatifs.
+- Rend obligatoires les gates de typage, tests unitaires, validation différentielle et sécurité ; la preuve kernel s'ajoute lorsqu'une preuve formelle est revendiquée.
+- Refuse les révisions source périmées, les dépassements de budget et les vérificateurs réutilisés sous plusieurs identités de contrôle dans une même transaction.
+- Distingue explicitement l'autorisation de commit de l'application effective : aucun fichier n'est modifié par ce module.
+- Ajoute des tests pour les transitions, les budgets, les échecs, les reçus incohérents, les vérificateurs et le contrôle de révision.
+- Documente l'architecture cible, les niveaux d'autonomie, le rollback, la sandbox et les limites de confiance dans `_self_repair.md`.
+
+## 2026-12-28 — Vérification des occurrences sous lambda
+
+- Ajoute un test garantissant que l'occurs-check traverse le corps des lambdas : un hole ne peut pas être lié à une abstraction qui le contient.
+
+## 2026-12-28 — Complétude des motifs relationnels miniKanren
+
+- Corrige `queryPatternBounded()` : la comparaison porte sur `span_a` et `span_b`, pas seulement sur le premier groupe d'arguments.
+- Ajoute un test à deux groupes d'arguments vérifiant les deux substitutions obtenues.
+- Rend `walk()` défensif face à une référence Core invalide introduite via l'API bas niveau `Subst.bind()`.
+
+## 2026-12-28 — Sûreté de l'unification miniKanren
+
+- Ajoute un occurs-check itératif sur le graphe Core complet avant toute liaison de hole ; les termes infinis sont refusés.
+- Rend `walk()` itératif et borné par la taille de la substitution pour éviter les débordements de pile sur un état cyclique corrompu.
+- Rend `unify()` transactionnel : une unification échouée ne conserve aucune liaison partielle.
+- Corrige l'unification des `bind` pour comparer les expressions enfants plutôt que le seul nom du binder et un champ `aux` sans contenu.
+- Ajoute des tests pour les termes infinis directs/imbriqués, l'atomicité, les binders et les substitutions cycliques construites manuellement.
+- Les lambdas et evars restent explicitement refusés tant que l'alpha-équivalence et la sémantique des variables liées ne sont pas implémentées.
+
+## 2026-12-28 — Sélection des moteurs et statut réel du typage
+
+- Ajoute un test couvrant les dix tâches de développement et garantissant qu'elles ne demandent que la capacité relationnelle effectivement fournie par les adaptateurs intégrés.
+- Documente l'assistance au développement dans `_logic.md` et distingue le contexte QTT représentable de son extraction encore non câblée.
+- Signale explicitement les stubs de `DependentChecker` et `TypeEnv.infer` : aucun typage dépendant complet n'est revendiqué.
+
+## 2026-12-28 — Plafonds absolus des contextes d'assistance
+
+- Rend les plafonds de requête, snapshot, Core, bindings, labels et obligations non relevables par l'appelant ; les limites personnalisées peuvent seulement être plus strictes.
+- Ajoute un test empêchant de contourner le plafond de 64 KiB en fournissant une limite locale plus élevée.
+
+## 2026-12-28 — Durcissement des requêtes et des reçus de validation
+
+- Simplifie la sélection : les tâches utilisent les adaptateurs miniKanren/Prolog effectivement enregistrés, sans exiger de capacités absentes.
+- Refuse les requêtes vides ou supérieures à 64 KiB (limite configurable) avant dispatch.
+- L'acceptation compare désormais les reçus de validation à une paire cible explicite snapshot source + digest du candidat, et non uniquement entre eux.
+- Ajoute des tests pour les requêtes invalides et les reçus périmés ou associés à un autre candidat.
+
+## 2026-12-28 — Correction du filtrage des adaptateurs logiques
+
+- Corrige le planificateur : miniKanren et Prolog n'annoncent actuellement que `relational_logic` ; exiger `constraints` ou `theorem_proving` les excluait du dispatch.
+- Les contraintes de typage et la vérification de preuve restent des gates indépendants, non des capacités obligatoires des adaptateurs de recherche.
+- Ajoute une assertion de test sur la capacité réellement requise.
+
+## 2026-12-28 — Extraction sûre de l'identité des holes
+
+- Ajoute `contextForHole()` et `prepareHole()` : l'identifiant du hole est dérivé du nœud Core réel, et non fourni séparément par l'appelant.
+- Refuse les références hors Store et les nœuds qui ne sont pas des holes avant de préparer une requête d'assistance.
+- Ajoute des tests pour l'identité dérivée et le rejet d'un nœud Core ordinaire.
+
+## 2026-12-28 — Contexte Core structuré pour l'assistance logique
+
+- Ajoute `DevelopmentContext`, `LocalBinding`, `ContextLimits`, `validateContext()` et `prepare()` au planificateur d'assistance.
+- Le contexte référence un Core Store unique et immuable : hole réel, type attendu, variables locales, quantités QTT, effets, capacités et obligations.
+- Ajoute des contrôles de références, cohérence hole/nœud, doublons et budgets de contexte ; les tableaux et le Store restent empruntés.
+- Retire le typechecker, Lean et Rocq de la sélection implicite des moteurs : le typechecker est un gate indépendant, les assistants externes nécessitent un adaptateur enregistré.
+- Lie les reçus de typecheck, tests et kernel au même snapshot source et au même digest candidat pour empêcher la réutilisation de validations périmées.
+- Ajoute des tests pour le contexte Core, les quantités QTT, les identifiants invalides, les doublons, les budgets et les reçus liés aux candidats.
+
+## 2026-12-28 — Assistance au développement pilotée par les moteurs logiques
+
+- Ajoute `src/knowledge/dev_assistant.zig` : planificateur typé de tâches de développement (complétion de holes, inférence et diagnostic de types, découverte d'instances/API, motifs, propriétés, preuves, explication de contraintes, refactorisation).
+- Sélectionne miniKanren, Prolog et les moteurs de vérification appropriés via l'orchestrateur existant.
+- Sépare proposition, validation par typechecker, validation par tests et vérification par kernel ; les moteurs ne peuvent jamais autoriser une modification du source.
+- Ajoute le module au build et trois tests de politique d'acceptation.
+- Documente le contexte QTT, effets, capacités, provenance et snapshot requis pour le type-driven development.
+
+## 2026-12-28 — Correctif de durée de vie du pont logique
+
+- Alloue `KnowledgeLogicSnapshot` à une adresse stable, car le moteur miniKanren conserve un pointeur vers son `expr.Store`.
+- Évite le piège d'un agrégat retourné par valeur contenant un pointeur interne vers son ancienne adresse de pile.
+- La destruction libère les deux moteurs, le Core Store puis l'objet snapshot.
+
+## 2026-12-28 — Pont KnowledgeStore ↔ miniKanren / Prolog
+
+- Ajoute `KnowledgeLogicSnapshot`, projection en lecture seule d'un snapshot RDF vers les deux moteurs relationnels.
+- Les deux moteurs reçoivent la même relation `rdf_triple/3`, avec encodage typé et hexadécimal des URI, blank nodes et littéraux ; les valeurs contenant espaces, virgules ou ponctuation ne corrompent pas les faits Prolog.
+- Limites explicites : 100 000 assertions, 64 MiB encodés, 1 MiB par champ de nœud.
+- Test d'intégration vérifiant que Prolog et miniKanren interrogent la même assertion et que le KnowledgeStore reste inchangé.
+- Les solutions restent `untrusted` : la propagation des références de prémisses et l'insertion transactionnelle des conclusions restent à implémenter.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
