@@ -223,17 +223,21 @@ invalid_proved_diagnostic _ =
 -- localized in CI instead of being hidden by a deeply nested expression.
 model_check (true) = "Heaven diagnostic model: ok"
 model_check (false) = "Heaven diagnostic model: invalid"
+-- Do not depend on the optional Bool prelude's `not` binding in this
+-- standalone CI script: invert the expected predicate by pattern matching.
+model_check_false (false) = "Heaven diagnostic model: ok"
+model_check_false (true) = "Heaven diagnostic model: invalid"
 
 putsln (model_check (diagnostic_valid (valid_proved_diagnostic 0)))
-putsln (model_check (not (diagnostic_valid (invalid_proved_diagnostic 0))))
+putsln (model_check_false (diagnostic_valid (invalid_proved_diagnostic 0)))
 putsln (model_check (diagnostic_valid (diagnostic "HPR002" severity_warning "Tested" "tooling" none none related_nil proof_tested none none)))
 putsln (model_check (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none related_nil proof_trusted none none)))
 putsln (model_check (position_valid (position 0 0)))
 putsln (model_check (position_before_or_equal (position_pair (position 0 0) (position 2 0))))
 putsln (model_check (range_valid (source_range (position 0 0) (position 2 0))))
-putsln (model_check (not (range_valid (source_range (position 2 1) (position 2 0)))))
+putsln (model_check_false (range_valid (source_range (position 2 1) (position 2 0))))
 putsln (model_check (diagnostic_code_valid "HPR001"))
-putsln (model_check (not (diagnostic_code_valid "HABCDEFGH001")))
-putsln (model_check (not (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none))))
-putsln (model_check (not (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none))))
-putsln (model_check (not (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x"))))))))
+putsln (model_check_false (diagnostic_code_valid "HABCDEFGH001"))
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)))
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none)))
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))))
