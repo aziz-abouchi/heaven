@@ -86,6 +86,8 @@ Un résultat de moteur logique est un candidat, jamais une modification autoris�
 
 Le planificateur ne déclare plus le typechecker, Lean ou Rocq comme moteurs de recherche disponibles par défaut : le typechecker est un **gate indépendant**, et les assistants externes ne sont sélectionnés que lorsqu'un adaptateur réellement enregistré les fournit. Cela évite de planifier silencieusement une capacité absente.
 
+Les requêtes du planificateur filtrent actuellement sur `relational_logic`, seule capacité déclarée par les adaptateurs miniKanren et Prolog intégrés. Les contraintes de typage et la preuve sont des étapes de validation indépendantes, pas des capacités exigées des adaptateurs relationnels ; les déclarer obligatoires aurait exclu ces deux moteurs du dispatch.
+
 Les reçus de validation sont liés à la fois à `source_snapshot_id` et à `candidate_digest`. Un typecheck, une suite de tests ou une preuve effectués sur un autre snapshot ou un autre candidat ne peuvent pas autoriser la proposition courante. Une preuve locale exige un reçu de typecheck et un reçu kernel portant exactement la même paire d'identifiants.
 
 Ce contrat est un point d'intégration pour le compilateur, pas encore un extracteur automatique. La construction de ce contexte depuis les environnements d'élaboration, les signatures de fonctions et `HoleState` reste à connecter. Les annotations de quantité dans l'élaboration actuelle sont encore partiellement refusées ; leur présence dans le modèle de contexte ne signifie donc pas qu'elles sont déjà disponibles dans tous les programmes source.
