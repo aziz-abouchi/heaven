@@ -1,3 +1,10 @@
+## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
+
+- Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
+- Borne les trames RTC, les messages en attente, les buffers DataChannel et les octets conservés par la file.
+- Sépare explicitement le PeerId historique (chaîne hexadécimale NUL-terminée) du PeerId natif (16 octets binaires), avec deux callbacks et validations distincts.
+- Ajoute des contrats CI et des tests de régression sur les frontières d'entrée.
+
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
 - Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
