@@ -19,3 +19,8 @@ Codes use an uppercase initial, a bounded alphanumeric body and three to five tr
 ## Implementation boundary
 
 The Heaven-native model is deliberately data-only. Producers must validate values at their boundary; consumers must not infer proof validity from severity, wording or a display label. The current smoke test exercises representative valid and invalid values. The shared model is not yet a claim that every CLI, LSP or runtime path has migrated.
+
+
+## Resource bounds
+
+The Heaven-native model caps related information at 64 entries per diagnostic. Validation stops at the first excess entry; the count helper saturates at 65 rather than traversing an arbitrarily long list. Producers and transport adapters should enforce the same limit before allocating or serializing related entries.
