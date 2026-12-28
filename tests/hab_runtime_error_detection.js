@@ -51,4 +51,21 @@ assert.ok(source.includes("root.replaceChildren(tree)"), "Hab renderer must repl
 assert.ok(!source.includes("root.innerHTML"), "Hab renderer must not parse HTML strings");
 assert.ok(source.includes("window.habComponents.get(tag)"), "Hab renderer must allow registered Hab custom elements");
 
+// Recursive rendering is an untrusted-input boundary: keep both depth and
+// total-node budgets explicit so deeply nested or very wide trees fail closed.
+assert.match(source, /const MAX_TREE_DEPTH = (?:[1-9][0-9]*)/);
+assert.match(source, /const MAX_TREE_NODES = (?:[1-9][0-9]*)/);
+assert.ok(
+  source.includes("if (depth > MAX_TREE_DEPTH) throw new RangeError('[hab] tree depth limit exceeded');"),
+  "Hab renderer must reject excessive nesting before descending",
+);
+assert.ok(
+  source.includes("if (budget.nodes > MAX_TREE_NODES) throw new RangeError('[hab] tree node limit exceeded');"),
+  "Hab renderer must reject excessive total node counts",
+);
+assert.ok(
+  source.includes("renderTree(childExpr, onActivate, depth + 1, budget)"),
+  "Hab renderer must share one node budget across recursive children",
+);
+
 assert.ok(source.includes("/^error\\b/i"), "Heaven evaluation errors must use a real word boundary");
