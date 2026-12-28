@@ -1,0 +1,21 @@
+# Heaven diagnostic model
+
+**Status:** source-level typed model and validation smoke test; full CLI/LSP adoption remains incremental.
+
+## Data contract
+
+A diagnostic carries a stable code, severity, human-readable message, source, optional URI and source range, related information, proof status, optional help text, and optional proof metadata.
+
+Source positions use zero-based UTF-16 code units, matching LSP. Ranges must have non-negative coordinates and an end position that is not before the start. Optional strings, ranges and related information are validated before serialization or transport.
+
+## Proof claims
+
+Proof status is independent of diagnostic severity. A `proved` claim is valid only when evidence is present and contains non-empty kernel identity, kernel version and certificate digest. Other statuses must not carry proof evidence; this prevents an unverified claim from being promoted to a proof result.
+
+## Diagnostic codes
+
+Codes use an uppercase initial, a bounded alphanumeric body and three to five trailing digits. The validator rejects malformed and out-of-range values.
+
+## Implementation boundary
+
+The Heaven-native model is deliberately data-only. Producers must validate values at their boundary; consumers must not infer proof validity from severity, wording or a display label. The current smoke test exercises representative valid and invalid values. The shared model is not yet a claim that every CLI, LSP or runtime path has migrated.
