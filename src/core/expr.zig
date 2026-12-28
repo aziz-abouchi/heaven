@@ -2681,6 +2681,13 @@ pub fn analyzeSymbolUsage(store: *const Store, id: Id, name: []const u8) anyerro
                     const right = try analyzeSymbolUsage(store, args[2], name);
                     return try UsageRange.sequential(condition, UsageRange.alternative(left, right));
                 }
+                if (std.mem.eql(u8, constructor, "match") or
+                    std.mem.eql(u8, constructor, "case") or
+                    std.mem.eql(u8, constructor, "and") or
+                    std.mem.eql(u8, constructor, "or") or
+                    std.mem.eql(u8, constructor, "&&") or
+                    std.mem.eql(u8, constructor, "||"))
+                    return error.UnsupportedControlFlow;
 
                 const is_qpi = std.mem.eql(u8, constructor, "QPi");
                 const is_dependent_binder = is_qpi or
@@ -2737,16 +2744,7 @@ pub fn analyzeSymbolUsage(store: *const Store, id: Id, name: []const u8) anyerro
             if (value_usage.max == 0 and body_usage.max == 0) return UsageRange.ZERO;
             return error.UnsupportedRecursiveCapture;
         },
-        .relation => {
-            var total = UsageRange.ZERO;
-            for (store.spanSliceConst(node.span_a)) |child| {
-                total = try UsageRange.sequential(total, try analyzeSymbolUsage(store, child, name));
-            }
-            for (store.spanSliceConst(node.span_b)) |child| {
-                total = try UsageRange.sequential(total, try analyzeSymbolUsage(store, child, name));
-            }
-            return total;
-        },
+        .relation => return error.UnsupportedUsageForm,
         else => return error.UnsupportedUsageForm,
     }
 }
