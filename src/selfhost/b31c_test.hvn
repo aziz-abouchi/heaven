@@ -1,0 +1,34 @@
+-- B3.1-c : Émission QBE complète (version ultra-robuste pour le parseur)
+
+-- 1. Validation des primitives de caractères
+test "char 123": (@char_string 123) == "{"
+test "char 125": (@char_string 125) == "}"
+test "char 10": (@char_string 10) == "\n"
+
+-- 2. Types de données
+data Reg = Reg String
+data Instr = Ret Reg
+
+-- 3. Formatage de base
+fmt_reg (Reg name) = string_concat "%" name
+fmt_instr (Ret r) = string_concat "  ret w " (fmt_reg r)
+
+-- 4. Helpers de concaténation à arité fixe (force le parseur à grouper correctement)
+c2 a b = string_concat a b
+c3 a b c = string_concat (string_concat a b) c
+c4 a b c d = string_concat (string_concat (string_concat a b) c) d
+
+-- 5. Caractères spéciaux via helpers
+get_open = @char_string 123
+get_close = @char_string 125
+get_nl = @char_string 10
+
+-- 6. Construction modulaire (chaque fonction a une arité simple et claire)
+fmt_sig name p1 p2 = c4 "export function w $" name "(w " (c2 p1 (c2 ", w " p2))
+fmt_body instr = c3 " @start:" (get_nl) (c2 instr (get_nl))
+
+fmt_fn_qbe name p1 p2 instr = c3 (c2 (fmt_sig name p1 p2) (get_open)) (fmt_body instr) (get_close)
+
+-- 7. Test direct sans let (évite le bug de parsing des let imbriqués)
+test "emit full qbe function":
+  (fmt_fn_qbe "add" "%a" "%b" (fmt_instr (Ret (Reg "res")))) == "export function w $add(w %a, w %b){\n @start:\n  ret w %res\n}\n"
