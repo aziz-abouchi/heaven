@@ -1,0 +1,204 @@
+-- Source-level typed diagnostic model. Keep enum-like values as strings:
+-- the current data parser does not support multi-constructor declarations.
+import io
+import stdio
+
+severity_error = "error"
+severity_warning = "warning"
+severity_info = "info"
+severity_hint = "hint"
+
+proof_not_applicable = "not_applicable"
+proof_tested = "tested"
+proof_differentially_validated = "differentially_validated"
+proof_trusted = "trusted"
+proof_proved = "proved"
+
+data Position = position Int Int
+data PositionPair = position_pair Position Position
+data SourceRange = source_range PositionPair
+data ProofEvidence = proof_evidence String String String
+data DiagnosticData = diagnostic_data (Option ProofEvidence)
+
+-- Related-information is represented by its validated count at this
+-- boundary. Transport adapters retain the concrete related entries.
+MAX_RELATED_INFORMATION = 64
+MAX_RELATED_INFORMATION_SENTINEL = 65
+
+data Diagnostic =
+  diagnostic String String String String (Option String) (Option SourceRange) Int String (Option String) (Option DiagnosticData)
+
+nonempty_string value = (> (string_length value) 0)
+
+proof_evidence_valid none = false
+proof_evidence_valid (some (proof_evidence kernel version digest)) =
+  (if (nonempty_string kernel)
+    (if (nonempty_string version) (nonempty_string digest) false)
+    false)
+
+diagnostic_data_evidence none = none
+diagnostic_data_evidence (some (diagnostic_data evidence)) = evidence
+
+proof_claim_valid status evidence =
+  (if (= status proof_proved)
+    (proof_evidence_valid evidence)
+    (= evidence none))
+
+diagnostic_proof_valid (diagnostic code severity message source uri range related_count status help data) =
+  (proof_claim_valid status (diagnostic_data_evidence data))
+
+position_valid (position line character) =
+  (if (>= line 0) (>= character 0) false)
+
+position_before_or_equal (position_pair (position l1 c1) (position l2 c2)) =
+  (if (< l1 l2) true
+    (if (> l1 l2) false
+      (if (< c1 c2) true (= c1 c2))))
+
+range_valid (source_range (position_pair start finish)) =
+  (if (position_valid start)
+    (if (position_valid finish)
+      (position_before_or_equal (position_pair start finish))
+      false)
+    false)
+
+optional_range_valid none = true
+optional_range_valid (some range) = (range_valid range)
+
+optional_string_valid none = true
+optional_string_valid (some value) = (nonempty_string value)
+
+related_count_bounded count =
+  (if (< count 0) 0
+    (if (> count MAX_RELATED_INFORMATION_SENTINEL)
+      MAX_RELATED_INFORMATION_SENTINEL
+      count))
+
+related_count_valid count =
+  (if (>= count 0) (<= count MAX_RELATED_INFORMATION) false)
+
+ascii_upper c =
+  (if (>= c 65) (<= c 90) false)
+ascii_digit c =
+  (if (>= c 48) (<= c 57) false)
+ascii_code_char c =
+  (if (ascii_upper c) true (ascii_digit c))
+
+code_prefix_valid code i stop =
+  (if (>= i stop) true
+    (if (ascii_code_char (peek_byte (string_ptr code) i))
+      (code_prefix_valid code (+ i 1) stop)
+      false))
+
+code_suffix_digits code i end =
+  (if (>= i end) true
+    (if (ascii_digit (peek_byte (string_ptr code) i))
+      (code_suffix_digits code (+ i 1) end)
+      false))
+
+code_suffix_valid code n suffix_len =
+  (code_suffix_valid_prefix code n suffix_len (- n suffix_len))
+
+code_suffix_valid_prefix code n suffix_len prefix_end =
+  (code_suffix_valid_body code n suffix_len prefix_end (- prefix_end 1))
+
+code_suffix_valid_body code n suffix_len prefix_end body_len =
+  (if (< body_len 1) false
+    (if (> body_len 7) false
+      (if (code_prefix_valid code 1 prefix_end)
+        (code_suffix_digits code prefix_end n)
+        false)))
+
+diagnostic_code_valid code =
+  (diagnostic_code_valid_len code (string_length code))
+
+diagnostic_code_valid_len code n =
+  (if (< n 5) false
+    (if (> n 13) false
+      (if (ascii_upper (peek_byte (string_ptr code) 0))
+        (diagnostic_code_valid_suffixes code n)
+        false)))
+
+diagnostic_code_valid_suffixes code n =
+  (if (code_suffix_valid code n 3) true
+    (if (code_suffix_valid code n 4) true
+      (code_suffix_valid code n 5)))
+
+diagnostic_valid (diagnostic code severity message source uri range related_count status help data) =
+  (if (diagnostic_code_valid code)
+    (if (nonempty_string message)
+      (if (nonempty_string source)
+        (if (optional_string_valid uri)
+          (if (optional_range_valid range)
+            (if (related_count_valid related_count)
+              (if (optional_string_valid help)
+                (diagnostic_proof_valid (diagnostic code severity message source uri range related_count status help data))
+                false)
+              false)
+            false)
+          false)
+        false)
+      false)
+    false)
+
+valid_proved_diagnostic _ =
+  diagnostic "HPR001" severity_error "Proof available" "kernel" none none 0 proof_proved none (some (diagnostic_data (some (proof_evidence "kernel" "0.1" "sha256:fixture"))))
+
+invalid_proved_diagnostic _ =
+  diagnostic "HPR001" severity_error "Proof missing" "kernel" none none 0 proof_proved none none
+
+model_check true = "Heaven diagnostic model: ok"
+model_check false = "Heaven diagnostic model: invalid"
+model_check_false false = "Heaven diagnostic model: ok"
+model_check_false true = "Heaven diagnostic model: invalid"
+
+putsln "diagnostic probe 1"
+putsln (model_check (diagnostic_valid (valid_proved_diagnostic 0)))
+putsln "diagnostic probe 2"
+putsln (model_check_false (diagnostic_valid (invalid_proved_diagnostic 0)))
+putsln "diagnostic probe 3"
+putsln (model_check (diagnostic_valid (diagnostic "HPR002" severity_warning "Tested" "tooling" none none 0 proof_tested none none)))
+putsln "diagnostic probe 4"
+putsln (model_check (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none 0 proof_trusted none none)))
+putsln "diagnostic probe 5"
+putsln (model_check (position_valid (position 0 0)))
+putsln "diagnostic probe 6"
+putsln (model_check (position_before_or_equal (position_pair (position 0 0) (position 2 0))))
+putsln "diagnostic probe 7"
+putsln (model_check (range_valid (source_range (position_pair (position 0 0) (position 2 0)))))
+putsln "diagnostic probe 8"
+putsln (model_check_false (range_valid (source_range (position_pair (position 2 1) (position 2 0)))))
+putsln "diagnostic probe 9"
+putsln (model_check (diagnostic_code_valid "HPR001"))
+putsln "diagnostic probe 10"
+putsln (model_check_false (diagnostic_code_valid "HABCDEFGH001"))
+putsln "diagnostic probe 11"
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none 0 proof_not_applicable none none)))
+putsln "diagnostic probe 12"
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none 65 proof_not_applicable none none)))
+putsln "diagnostic probe 13"
+putsln (model_check (related_count_valid MAX_RELATED_INFORMATION))
+putsln "diagnostic probe 14"
+putsln (model_check_false (related_count_valid (+ MAX_RELATED_INFORMATION 1)))
+putsln "diagnostic probe 15"
+putsln (model_check (= (related_count_bounded MAX_RELATED_INFORMATION) MAX_RELATED_INFORMATION))
+putsln "diagnostic probe 16"
+putsln (model_check (= (related_count_bounded (+ MAX_RELATED_INFORMATION 1)) MAX_RELATED_INFORMATION_SENTINEL))
+putsln "diagnostic probe 17"
+putsln (model_check_false (position_valid (position -1 0)))
+putsln "diagnostic probe 18"
+putsln (model_check_false (position_valid (position 0 -1)))
+putsln "diagnostic probe 19"
+putsln (model_check (range_valid (source_range (position_pair (position 3 4) (position 3 4)))))
+putsln "diagnostic probe 20"
+putsln (model_check_false (diagnostic_code_valid "hPR001"))
+putsln "diagnostic probe 21"
+putsln (model_check_false (diagnostic_code_valid "H-PR001"))
+putsln "diagnostic probe 22"
+putsln (model_check_false (diagnostic_code_valid "HPR01"))
+putsln "diagnostic probe 23"
+putsln (model_check_false (diagnostic_code_valid "HPR12345678901"))
+putsln "diagnostic probe 24"
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR007" severity_error "Invalid proof status" "kernel" none none 0 proof_trusted none (some (diagnostic_data (some (proof_evidence "kernel" "0.1" "sha256:unexpected")))))))
+putsln "diagnostic probe 25"
+putsln (model_check_false (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none 0 proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))))
