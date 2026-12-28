@@ -560,3 +560,12 @@ Le protocole applicatif conserve la même sémantique sur toutes
 les plateformes.
 
 **Un contrat réseau, plusieurs transports, une seule sémantique.**
+
+## Frontière des identifiants de pair RTC
+
+Deux ABI coexistent pendant la migration et ne doivent pas être confondues :
+
+- l'API historique `rtc_init` transporte un `remote_peer_id` sous forme de chaîne C hexadécimale terminée par NUL (32 caractères) ;
+- l'API versionnée `heaven_rtc_init` transmet un identifiant binaire fixe de 16 octets dans ses callbacks.
+
+Le pont conserve deux points d'entrée distincts. Le callback historique valide et décode la chaîne hexadécimale sans lire au-delà du terminateur ; le callback natif compare les 16 octets bruts. Les deux vérifient ensuite la cohérence avec l'identifiant inclus dans l'enveloppe applicative. Le callback natif dédié n'implique pas que le runtime l'utilise déjà : l'intégration de `NativeWebRTC` et le test entre deux processus restent à réaliser.
