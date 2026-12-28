@@ -1,3 +1,8 @@
+## 2026-12-28 — Borne des lots d'éditions LSP
+
+- Limite chaque notification `didChange` à 4 096 entrées `contentChanges`, en complément des budgets de documents et de texte, pour borner le coût CPU/allocation.
+- Ajoute un test de frontière pour le plafond ; la CI sur la tête mise à jour reste à confirmer.
+
 ## 2026-12-28 — Machine à états du cycle de vie LSP
 
 - Remplace le booléen de fermeture par les états explicites `uninitialized`, `awaiting_initialized`, `initialized`, `shutdown` et `exited`.
