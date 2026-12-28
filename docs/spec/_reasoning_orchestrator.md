@@ -39,6 +39,20 @@ L'échec d'un adaptateur annule ses résultats partiels et n'empêche pas les au
 
 L'adaptateur RDFS calcule actuellement la fermeture transitive `rdfs:subClassOf` sur tout le snapshot ; `Request.query` n'est pas encore interprétée par cet adaptateur. Cette version est séquentielle. Les délais, annulations, budgets CPU/mémoire, exécution concurrente, sandbox et isolation des processus externes restent à implémenter. Le moteur Prolog existant conserve ses limites internes actuelles (profondeur 30, 20 solutions, arité 8) et son espace de renommage mutable impose un accès sérialisé. L'adaptateur utilise solveChecked, qui propage les erreurs d'allocation ; l'API solve historique reste disponible pour compatibilité. L'adaptateur miniKanren reçoit un motif Core déjà construit : la construction/élaboration de requêtes depuis du texte reste à fournir. Un callback bloquant ne peut donc pas encore être interrompu par l'orchestrateur.
 
+## Projection commune du KnowledgeStore vers les moteurs logiques
+
+Le type `KnowledgeLogicSnapshot` construit une projection immuable et bornée d'un snapshot du `KnowledgeStore` vers les deux moteurs relationnels existants :
+
+- miniKanren reçoit des relations Core `rdf_triple(S, P, O)` dans son propre `expr.Store` ;
+- Prolog reçoit les mêmes faits `rdf_triple(S, P, O)` dans un `PrologEngine` indépendant ;
+- les deux projections sont produites dans le même ordre à partir des mêmes assertions source et portent le même `SnapshotId`.
+
+Les nœuds RDF sont encodés en atomes hexadécimaux typés (`u` URI, `b` blank node, `l` literal). Chaque champ est hexadécimal et séparé sans ambiguïté ; les virgules, espaces, parenthèses, caractères Unicode et ponctuations des valeurs ne peuvent donc pas modifier la syntaxe des faits Prolog. L'encodage distingue également l'absence d'un datatype/langue d'une valeur textuelle.
+
+La projection refuse plus de 100 000 assertions, plus de 64 MiB de termes encodés ou un champ de nœud supérieur à 1 MiB. Elle ne modifie jamais le KnowledgeStore source et conserve son identifiant de snapshot.
+
+**Limite de confiance importante :** le pont permet aux moteurs de rechercher et unifier les triplets RDF, mais les solutions miniKanren/Prolog restent `untrusted`. Cette première version ne rattache pas encore chaque substitution aux indices exacts des assertions qui l'ont produite ; elle ne peut donc pas publier de provenance de prémisses ni alimenter automatiquement le KnowledgeStore. Aucun résultat logique n'est une preuve formelle. L'étape suivante est un moteur de requêtes qui transporte les références de prémisses à travers chaque branche de résolution.
+
 ## Frontière de confiance
 
 Les résultats restent des propositions ou des assertions externes. L'identité de moteur et les champs de confiance ne constituent pas une authentification cryptographique. Les données provenant du réseau ou d'un solveur doivent être validées et leurs prémisses résolues dans le snapshot local avant toute utilisation sensible.
