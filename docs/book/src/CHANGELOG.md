@@ -1587,3 +1587,11 @@ sont déjà intégrées dans les chapitres :
 
 - `GlobalProtocol.deinit` détache le suffixe avant de libérer récursivement ses nœuds.
 - Ajout d'une régression vérifiant qu'une seconde libération ne réutilise pas un pointeur déjà détruit.
+
+
+## 2026-12-28 — MPST : rejet des cycles dans les protocoles linéaires
+
+- `GlobalProtocol.project` vérifie l'acyclicité avant de parcourir ou projeter le protocole ; un cycle accidentel retourne `CyclicProtocol`.
+- `GlobalProtocol.deinit` coupe les cycles éventuels et libère le suffixe possédé de manière itérative, sans récursion non bornée ni double destruction de la racine.
+- Test adversarial d'un cycle construit par pointeurs, suivi d'un nettoyage idempotent.
+- Les cycles ne sont pas interprétés comme une récursion MPST ; `mu/var` reste une extension explicite future.
