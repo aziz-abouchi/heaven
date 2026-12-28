@@ -85,7 +85,7 @@
     console.log = function(...args) {
       originalLog(...args);
       if (window.parent) {
-        window.parent.postMessage({ type: 'log', text: args.join(' ') }, '*');
+        window.parent.postMessage({ type: 'log', text: args.join(' ') }, window.location.origin);
       }
     };
 
@@ -354,6 +354,15 @@
     // TRAITEMENT DES ENTRÉES (VERSION AVEC ENVOI IMMÉDIAT)
     // ═══════════════════════════════════════════
     async function processInput(line) {
+      if (typeof line !== 'string') {
+        addLine('✗ REPL input must be text', 'error');
+        return;
+      }
+      const bytes = new TextEncoder().encode(line);
+      if (bytes.length > 4096) {
+        addLine('✗ REPL input exceeds the 4096-byte WASM input buffer', 'error');
+        return;
+      }
       console.log('[processInput] line =', line);
       if (!line.trim()) return;
 
@@ -384,8 +393,6 @@
         return;
       }
       try {
-        const encoder = new TextEncoder();
-        const bytes = encoder.encode(line);
         const ptr = wasm.getInputPtr();
         new Uint8Array(memory.buffer).set(bytes, ptr);
         const outLen = wasm.dispatch(bytes.length, 0);
@@ -443,10 +450,11 @@
     });
 
     window.addEventListener('message', (e) => {
-      console.log('repl-frame received message', JSON.stringify(e.data));
-      if (e.data && e.data.type === 'eval') {
-        processInput(e.data.code);
-      }
+      if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      const data = e.data;
+      if (!data || typeof data !== 'object' || data.type !== 'eval') return;
+      if (typeof data.code !== 'string') return;
+      processInput(data.code);
     });
 
     function js_broadcast_proof_request(ptr, len) {
@@ -461,7 +469,7 @@
     }
 
     if (window.parent) {
-      window.parent.postMessage({ type: 'repl-ready' }, '*');
+      window.parent.postMessage({ type: 'repl-ready' }, window.location.origin);
     }
 
     setInterval(() => {
