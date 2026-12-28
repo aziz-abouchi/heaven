@@ -352,8 +352,9 @@ test "unify bounds total structural inspections" {
     defer subst.deinit();
 
     const f = try store.sym("f");
-    var left = try store.int(0);
-    var right = try store.int(1);
+    const leaf = try store.int(1);
+    var left = leaf;
+    var right = leaf;
 
     // A shared binary DAG creates more than 100,000 structural comparisons
     // while every individual Core span remains tiny and within its u16 limit.
