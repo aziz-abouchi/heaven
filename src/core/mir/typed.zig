@@ -164,3 +164,95 @@ test "layout alignment and field bounds are checked" {
     }).validate());
     try (Layout{ .size_bytes = 16, .alignment_bytes = 8, .field_offsets = &.{ 0, 8 } }).validate();
 }
+
+
+/// Sparse metadata indexed by numeric MIR register id. Null entries are
+/// intentional holes, never implicit i64 or unknown values. This table is
+/// standalone until MirFunction producers and all remapping passes can
+/// maintain it transactionally.
+pub const ValueMetadataTable = struct {
+    entries: @import("std").ArrayListUnmanaged(?ValueMetadata) = .{},
+
+    pub const Error = error{
+        RegisterIndexOverflow,
+        OverlappingRegisterRange,
+    };
+
+    pub fn deinit(self: *ValueMetadataTable, allocator: @import("std").mem.Allocator) void {
+        self.entries.deinit(allocator);
+    }
+
+    pub fn len(self: *const ValueMetadataTable) usize {
+        return self.entries.items.len;
+    }
+
+    pub fn get(self: *const ValueMetadataTable, reg: u32) ?ValueMetadata {
+        const index: usize = reg;
+        if (index >= self.entries.items.len) return null;
+        return self.entries.items[index];
+    }
+
+    pub fn set(
+        self: *ValueMetadataTable,
+        allocator: @import("std").mem.Allocator,
+        reg: u32,
+        metadata: ValueMetadata,
+    ) (@import("std").mem.Allocator.Error || Error)!void {
+        const index: usize = reg;
+        if (index == @import("std").math.maxInt(usize)) return error.RegisterIndexOverflow;
+        const required = index + 1;
+        if (required > self.entries.items.len) {
+            const previous_len = self.entries.items.len;
+            try self.entries.resize(allocator, required);
+            @memset(self.entries.items[previous_len..], null);
+        }
+        self.entries.items[index] = metadata;
+    }
+
+    /// Copy a source register range into this table at register_offset.
+    /// Existing target entries are never overwritten; null source holes are
+    /// preserved. This supports closure lifting and SCC register remapping.
+    pub fn copyRemapped(
+        self: *ValueMetadataTable,
+        allocator: @import("std").mem.Allocator,
+        source: *const ValueMetadataTable,
+        register_offset: u32,
+    ) (@import("std").mem.Allocator.Error || Error)!void {
+        const offset: usize = register_offset;
+        if (source.entries.items.len > @import("std").math.maxInt(usize) - offset) {
+            return error.RegisterIndexOverflow;
+        }
+        if (self.entries.items.len > offset) return error.OverlappingRegisterRange;
+        const required = offset + source.entries.items.len;
+        const previous_len = self.entries.items.len;
+        if (required > previous_len) {
+            try self.entries.resize(allocator, required);
+            @memset(self.entries.items[previous_len..], null);
+        }
+        @memcpy(self.entries.items[offset..required], source.entries.items);
+    }
+};
+
+test "metadata table preserves explicit holes and remaps register ranges" {
+    const std = @import("std");
+    const allocator = std.testing.allocator;
+    var source = ValueMetadataTable{};
+    defer source.deinit(allocator);
+    try source.set(allocator, 0, .{
+        .logical_type = .{ .interned = 10 },
+        .quantity = .one,
+    });
+    try source.set(allocator, 2, .{
+        .logical_type = .{ .interned = 11 },
+        .quantity = .omega,
+    });
+
+    var target = ValueMetadataTable{};
+    defer target.deinit(allocator);
+    try target.copyRemapped(allocator, &source, 4);
+    try std.testing.expectEqual(@as(usize, 7), target.len());
+    try std.testing.expect(target.get(4) != null);
+    try std.testing.expect(target.get(5) == null);
+    try std.testing.expect(target.get(6) != null);
+    try std.testing.expectError(error.OverlappingRegisterRange, target.copyRemapped(allocator, &source, 5));
+}
