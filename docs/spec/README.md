@@ -89,6 +89,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Formalisation et interopérabilité
 
+- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — distingue transformation aller-retour et dualité sémantique de rôles ; contrats de fidélité, provenance, pertes et garanties.
+
 - [`_mir_local_fold_certificate_v1.md`](./_mir_local_fold_certificate_v1.md) — vérificateur indépendant d'un témoin local de constant folding i64 ; liaison au pipeline à construire.
 
 - [`_formal_specification.md`](./_formal_specification.md) — contrat et trajectoire de spécification auto-hébergée de Heaven ; non implémenté comme chaîne complète.
