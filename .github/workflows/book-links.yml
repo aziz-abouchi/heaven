@@ -1,0 +1,28 @@
+name: Book link integrity
+
+on:
+  pull_request:
+    paths:
+      - 'docs/book/**'
+      - 'docs/book-v2/**'
+      - 'scripts/check_book_links.py'
+      - '.github/workflows/book-links.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/book/**'
+      - 'docs/book-v2/**'
+      - 'scripts/check_book_links.py'
+      - '.github/workflows/book-links.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-local-links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check local links
+        run: python3 scripts/check_book_links.py
