@@ -179,6 +179,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
 
+- [`_hab_heaven_native_workbench.md`](./_hab_heaven_native_workbench.md) — milestones H0–H4 for developing Heaven itself inside Hab, with explicit self-hosting, LSP, security and resource acceptance gates.
 - [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
 - [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
 - [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — contrat de lowering des graphes réactifs depuis Heaven vers les runtimes.
