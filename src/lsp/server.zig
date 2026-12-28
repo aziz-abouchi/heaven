@@ -539,12 +539,6 @@ const StdoutWriter = struct {
     }
 };
 
-fn writeAllStdout(bytes: []const u8) bool {
-    var writer = StdoutWriter{};
-    writeAllTo(&writer, bytes) catch return false;
-    return true;
-}
-
 const TestWriter = struct {
     storage: [64]u8 = undefined,
     len: usize = 0,
