@@ -1,0 +1,134 @@
+-- Heaven-native diagnostic contract predicates.
+-- The current source frontend does not yet provide a stable record/ADT
+-- boundary for this shape, so this module validates each field group
+-- independently. Transport adapters assemble the concrete LSP payload.
+
+severity_error = "error"
+severity_warning = "warning"
+severity_info = "info"
+severity_hint = "hint"
+
+proof_not_applicable = "not_applicable"
+proof_tested = "tested"
+proof_differentially_validated = "differentially_validated"
+proof_trusted = "trusted"
+proof_proved = "proved"
+
+nonempty_string value = (> (string_length value) 0)
+
+severity_valid severity =
+  (if (= severity severity_error) true
+    (if (= severity severity_warning) true
+      (if (= severity severity_info) true
+        (= severity severity_hint))))
+
+proof_status_valid status =
+  (if (= status proof_not_applicable) true
+    (if (= status proof_tested) true
+      (if (= status proof_differentially_validated) true
+        (if (= status proof_trusted) true
+          (= status proof_proved)))))
+
+ascii_upper c = (if (>= c 65) (<= c 90) false)
+
+diagnostic_code_valid code =
+  (if (>= (string_length code) 5)
+    (if (<= (string_length code) 13)
+      (ascii_upper (peek_byte (string_ptr code) 0))
+      false)
+    false)
+
+position_valid line character =
+  (if (>= line 0) (>= character 0) false)
+
+position_before_or_equal start_line start_character end_line end_character =
+  (if (< start_line end_line) true
+    (if (> start_line end_line) false
+      (if (< start_character end_character)
+        true
+        (= start_character end_character))))
+
+range_valid start_line start_character end_line end_character =
+  (if (position_valid start_line start_character)
+    (if (position_valid end_line end_character)
+      (position_before_or_equal start_line start_character end_line end_character)
+      false)
+    false)
+
+related_count_valid count =
+  (if (>= count 0) (<= count 64) false)
+
+proof_evidence_valid kernel version digest =
+  (if (nonempty_string kernel)
+    (if (nonempty_string version) (nonempty_string digest) false)
+    false)
+
+proof_claim_valid status has_evidence kernel version digest =
+  (if (= status proof_proved)
+    (if has_evidence (proof_evidence_valid kernel version digest) false)
+    (if has_evidence false true))
+
+diagnostic_valid code severity message source status related_count =
+  (if (diagnostic_code_valid code)
+    (if (severity_valid severity)
+      (if (proof_status_valid status)
+        (if (nonempty_string message)
+          (if (nonempty_string source) (related_count_valid related_count) false)
+          false)
+        false)
+      false)
+    false)
+
+model_check true = "Heaven diagnostic model: ok"
+model_check false = "Heaven diagnostic model: invalid"
+
+putsln "diagnostic probe 1"
+putsln (model_check (diagnostic_valid "HPR001" severity_error "Proof available" "kernel" proof_proved 0))
+putsln "diagnostic probe 2"
+putsln (model_check (proof_claim_valid proof_proved true "kernel" "0.1" "sha256:fixture"))
+putsln "diagnostic probe 3"
+putsln (model_check (proof_claim_valid proof_tested false "" "" ""))
+putsln "diagnostic probe 4"
+putsln (model_check_false (proof_claim_valid proof_proved false "" "" ""))
+putsln "diagnostic probe 5"
+putsln (model_check_false (proof_claim_valid proof_proved true "" "0.1" "sha256:x"))
+putsln "diagnostic probe 6"
+putsln (model_check_false (severity_valid "critical"))
+putsln "diagnostic probe 7"
+putsln (model_check_false (proof_status_valid "unrecognized"))
+putsln "diagnostic probe 8"
+putsln (model_check (range_valid 0 0 2 0))
+putsln "diagnostic probe 9"
+putsln (model_check (range_valid 2 1 2 1))
+putsln "diagnostic probe 10"
+putsln (model_check_false (range_valid 2 1 2 0))
+putsln "diagnostic probe 11"
+putsln (model_check_false (position_valid -1 0))
+putsln "diagnostic probe 12"
+putsln (model_check_false (position_valid 0 -1))
+putsln "diagnostic probe 13"
+putsln (model_check (related_count_valid 64))
+putsln "diagnostic probe 14"
+putsln (model_check_false (related_count_valid 65))
+putsln "diagnostic probe 15"
+putsln (model_check_false (related_count_valid -1))
+putsln "diagnostic probe 16"
+putsln (model_check (diagnostic_code_valid "HPR001"))
+putsln "diagnostic probe 17"
+putsln (model_check_false (diagnostic_code_valid "hPR001"))
+putsln "diagnostic probe 18"
+putsln (model_check_false (diagnostic_code_valid "HPR"))
+putsln "diagnostic probe 19"
+putsln (model_check_false (diagnostic_code_valid "HPR12345678901"))
+putsln "diagnostic probe 20"
+putsln (model_check_false (diagnostic_valid "HPR002" "critical" "Bad severity" "parser" proof_tested 0))
+putsln "diagnostic probe 21"
+putsln (model_check_false (diagnostic_valid "HPR003" severity_error "" "parser" proof_tested 0))
+putsln "diagnostic probe 22"
+putsln (model_check_false (diagnostic_valid "HPR004" severity_error "Bad source" "" proof_tested 0))
+putsln "diagnostic probe 23"
+putsln (model_check_false (diagnostic_valid "HPR005" severity_error "Bad related" "parser" proof_not_applicable 65))
+putsln "diagnostic probe 24"
+putsln (model_check_false (diagnostic_valid "HPR006" severity_error "Bad status" "kernel" "unrecognized" 0))
+putsln "diagnostic probe 25"
+putsln (model_check (proof_evidence_valid "kernel" "0.1" "sha256:fixture"))
