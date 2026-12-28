@@ -17,8 +17,8 @@ data ST = STEnd
         | STChoice ST ST
         | STSelect ST ST
         | STOffer ST ST
-        | STSendTo Str Str ST
-        | STRecvFrom Str Str ST
+        | STSendTo Str Str Str ST
+        | STRecvFrom Str Str Str ST
         | STInvalid
 
 -- ─── Trace (ce qui s'est passe) ───
@@ -33,8 +33,8 @@ dual (STSeq a b) = (STSeq (dual a) (dual b))
 dual (STChoice a b) = (STChoice (dual a) (dual b))
 dual (STSelect a b) = STOffer (dual a) (dual b)
 dual (STOffer a b) = STSelect (dual a) (dual b)
-dual (STSendTo peer label rest) = STRecvFrom peer label (dual rest)
-dual (STRecvFrom peer label rest) = STSendTo peer label (dual rest)
+dual (STSendTo from to label rest) = STRecvFrom from to label (dual rest)
+dual (STRecvFrom from to label rest) = STSendTo from to label (dual rest)
 dual STInvalid = STInvalid
 
 -- ─── Check : trace conforme au protocole ? ───
@@ -43,12 +43,12 @@ check (STSelect left right) tr =
   if (check left tr) true (check right tr)
 check (STOffer left right) tr =
   if (check left tr) true (check right tr)
-check (STSendTo peer label rest) (TCons t rest2) =
+check (STSendTo from to label rest) (TCons t rest2) =
   if (= label t) (check rest rest2) false
-check (STSendTo _ _ _) TNil = false
-check (STRecvFrom peer label rest) (TCons t rest2) =
+check (STSendTo _ _ _ _) TNil = false
+check (STRecvFrom from to label rest) (TCons t rest2) =
   if (= label t) (check rest rest2) false
-check (STRecvFrom _ _ _) TNil = false
+check (STRecvFrom _ _ _ _) TNil = false
 check STEnd TNil = true
 check STEnd (TCons _ _) = false
 check (STSend l rest) TNil = false
@@ -91,8 +91,8 @@ trace_from_parts (cons x rest) = (TCons x (trace_from_parts rest))
 labels STInvalid = nil
 labels (STSelect left right) = append (labels left) (labels right)
 labels (STOffer left right) = append (labels left) (labels right)
-labels (STSendTo peer label rest) = cons label (labels rest)
-labels (STRecvFrom peer label rest) = cons label (labels rest)
+labels (STSendTo from to label rest) = cons label (labels rest)
+labels (STRecvFrom from to label rest) = cons label (labels rest)
 labels STEnd = nil
 labels (STSend l rest) = (cons l (labels rest))
 labels (STRecv l rest) = (cons l (labels rest))
@@ -102,9 +102,9 @@ labels (STChoice a b) = (labels a)
 project_side side STInvalid = nil
 project_side side (STSelect left right) = append (project_side side left) (project_side side right)
 project_side side (STOffer left right) = append (project_side side left) (project_side side right)
-project_side side (STSendTo peer label rest) =
+project_side side (STSendTo from to label rest) =
   if side == "send" then cons label (project_side side rest) else project_side side rest
-project_side side (STRecvFrom peer label rest) =
+project_side side (STRecvFrom from to label rest) =
   if side == "recv" then cons label (project_side side rest) else project_side side rest
 project_side side STEnd = nil
 project_side side (STSend l rest) =
@@ -140,12 +140,14 @@ role_in role (MTSelect chooser a b) =
 
 merge_local left right =
   if left == right then left else merge_external left right
-merge_external (STRecvFrom left_sender left_label left_rest)
-               (STRecvFrom right_sender right_label right_rest) =
-  if left_sender == right_sender then
-    if left_label == right_label then STInvalid
-    else STOffer (STRecvFrom left_sender left_label left_rest)
-                 (STRecvFrom right_sender right_label right_rest)
+merge_external (STRecvFrom left_from left_to left_label left_rest)
+               (STRecvFrom right_from right_to right_label right_rest) =
+  if left_from == right_from then
+    if left_to == right_to then
+      if left_label == right_label then STInvalid
+      else STOffer (STRecvFrom left_from left_to left_label left_rest)
+                   (STRecvFrom right_from right_to right_label right_rest)
+    else STInvalid
   else STInvalid
 merge_external _ _ = STInvalid
 
@@ -154,8 +156,8 @@ project_mult role protocol =
 
 project_mult_known role MTEnd = STEnd
 project_mult_known role (MTStep from to label rest) =
-  if from == role then STSendTo to label (project_mult_known role rest)
-  else if to == role then STRecvFrom from label (project_mult_known role rest)
+  if from == role then STSendTo from to label (project_mult_known role rest)
+  else if to == role then STRecvFrom from to label (project_mult_known role rest)
   else project_mult_known role rest
 project_mult_known role (MTSeq a b) =
   project_seq_local (project_mult_known role a) (project_mult_known role b)
