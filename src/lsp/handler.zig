@@ -182,9 +182,23 @@ pub fn handleShutdown(allocator: std.mem.Allocator, id_json: []const u8) anyerro
     return protocol.formatResponseWithIdJson(allocator, id_json, "null");
 }
 
+pub fn handleHoverEmpty(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
+    return protocol.formatResponseWithIdJson(allocator, id_json, "null");
+}
+
 pub fn handleHover(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const result = "{\"contents\":{\"kind\":\"markdown\",\"value\":\"Heaven type info coming soon\"}}";
     return protocol.formatResponseWithIdJson(allocator, id_json, result);
+}
+
+test "LSP hover for an unopened document can return a null result" {
+    const allocator = std.testing.allocator;
+    const response = try handleHoverEmpty(allocator, "17");
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(i64, 17), parsed.value.object.get("id").?.integer);
+    try std.testing.expect(parsed.value.object.get("result").? == .null);
 }
 
 pub fn handleHoverWithText(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8, line: u32, col: u32) anyerror![]u8 {
