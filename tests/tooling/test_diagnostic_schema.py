@@ -66,6 +66,7 @@ class DiagnosticSchemaTests(unittest.TestCase):
         related = self.schema['properties']['related']
         item = related['items']
         self.assertEqual(item['required'], ['message'])
+        self.assertEqual(item['properties']['message']['minLength'], 1)
         self.assertIn('uri', item['properties'])
         self.assertIn('range', item['properties'])
 
