@@ -911,7 +911,7 @@ pub const Engine = struct {
                 "\"store_symbols\": {d}, \"store_symbols_capacity\": {d}, " ++
                 "\"store_interner_map\": {d}, \"store_interner_map_capacity\": {d}, " ++
                 "\"store_used_buffer_bytes\": {d}, \"store_reserved_buffer_bytes\": {d}, " ++
-                "\"store_interned_string_bytes\": {d}}}}}",
+                "\"store_interned_string_bytes\": {d}}}",
             .{
                 total_bytes / 1024, process_count, total_bytes,
                 store_stats.nodes_len, store_stats.nodes_capacity,
