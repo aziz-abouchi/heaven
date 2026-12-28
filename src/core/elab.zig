@@ -872,7 +872,7 @@ pub const TypeChecker = struct {
             const fnode = self.store.get(node.payload);
             if (fnode.tag == .sym) {
                 const fname = self.store.interner.resolve(fnode.payload);
-                if (std.mem.eql(u8, fname, "Pi")) {
+                if (std.mem.eql(u8, fname, "Pi") or std.mem.eql(u8, fname, "Sigma")) {
                     return try self.inferPiSortOrNull(ctx, id);
                 }
                 if (std.mem.eql(u8, fname, "->")) {
@@ -900,7 +900,7 @@ pub const TypeChecker = struct {
         const fnode = self.store.get(node.payload);
         if (fnode.tag != .sym) return null;
         const fname = self.store.interner.resolve(fnode.payload);
-        if (!std.mem.eql(u8, fname, "Pi")) return null;
+        if (!std.mem.eql(u8, fname, "Pi") and !std.mem.eql(u8, fname, "Sigma")) return null;
 
         // This path only inspects the Store: inferSortOrNull is read-only.
         const args = self.store.applyArgs(node);
@@ -937,7 +937,7 @@ pub const TypeChecker = struct {
         const func_node = self.store.get(apply_node.payload);
         if (func_node.tag == .sym) {
             const func_name = self.store.interner.resolve(func_node.payload);
-            if (std.mem.eql(u8, func_name, "Pi")) {
+            if (std.mem.eql(u8, func_name, "Pi") or std.mem.eql(u8, func_name, "Sigma")) {
                 const args = self.store.applyArgs(apply_node);
                 if (args.len != 2) return TypeError.NotAFunction;
                 return try self.getUniverse(
@@ -2500,4 +2500,23 @@ test "TypeChecker typesEqual compares Sigma binders up to alpha equivalence" {
     const sigma_y = try store.call("Sigma", &.{ try store.bind("y", nat), fy });
 
     try std.testing.expect(checker.typesEqual(sigma_x, sigma_y));
+}
+
+
+test "TypeChecker infers the universe of dependent Sigma types" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    try ctx.extend("Nat", type_sym);
+
+    const sigma = try store.call("Sigma", &.{ try store.bind("n", nat), nat });
+    var checker = TypeChecker.init(allocator, &store);
+    const inferred = try checker.inferType(&ctx, sigma);
+    try std.testing.expectEqual(try checker.getUniverse(1), inferred);
 }
