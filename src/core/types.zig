@@ -662,9 +662,11 @@ pub const Infer = struct {
                 const param_name = self.store.interner.resolve(param_sym);
                 const param_type = try self.freshTypeVar();
                 const previous = self.schemes.get(param_name);
+                const mono_quantified = try self.env.allocator.alloc([]const u8, 0);
+                errdefer self.env.allocator.free(mono_quantified);
                 const mono_scheme = TypeScheme{
                     .ty = param_type,
-                    .quantified = try self.env.allocator.alloc([]const u8, 0),
+                    .quantified = mono_quantified,
                 };
                 _ = try self.replaceScheme(param_name, mono_scheme);
                 defer self.restoreScheme(param_name, previous);
