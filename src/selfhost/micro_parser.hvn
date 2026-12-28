@@ -1,24 +1,21 @@
--- B3.1-f : Micro-parser S-expr corrigé (sans wildcard)
+-- B3.1-f : Micro-parser décomposé en étapes simples
 
 data Token = LParen | RParen | Sym String | Num Int
 data TokenList = TNil | TCons Token TokenList
 
 data MirInstr = AddMir String String | RetMir String | ErrorMir
 
--- Parser pour add : ( add %arg1 %arg2 )
-parse_instr (TCons LParen (TCons (Sym "add") (TCons (Sym arg1) (TCons (Sym arg2) (TCons RParen TNil))))) = 
-  AddMir arg1 arg2
+-- Étape 1 : Vérifier que c'est une liste bien formée
+-- ( add %a %b ) ou ( ret %x )
 
--- Parser pour ret : ( ret %res )
-parse_instr (TCons LParen (TCons (Sym "ret") (TCons (Sym res) (TCons RParen TNil)))) = 
-  RetMir res
+-- Helper : extraire le premier symbole après LParen
+parse_after_lparen (TCons (Sym "add") (TCons (Sym a1) (TCons (Sym a2) (TCons RParen TNil)))) = AddMir a1 a2
+parse_after_lparen (TCons (Sym "ret") (TCons (Sym r) (TCons RParen TNil))) = RetMir r
+parse_after_lparen _ = ErrorMir
 
--- Fallback explicite (pas de wildcard)
-parse_instr TNil = ErrorMir
-parse_instr (TCons (Sym s) rest) = ErrorMir
-parse_instr (TCons LParen rest) = ErrorMir
-parse_instr (TCons RParen rest) = ErrorMir
-parse_instr (TCons (Num n) rest) = ErrorMir
+-- Parser principal : vérifier LParen puis déléguer
+parse_instr (TCons LParen rest) = parse_after_lparen rest
+parse_instr _ = ErrorMir
 
 -- Tests
 test "parser add": 
