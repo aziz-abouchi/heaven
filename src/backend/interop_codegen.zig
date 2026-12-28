@@ -187,6 +187,15 @@ fn cIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
     return result.toOwnedSlice(allocator);
 }
 
+fn cParameterIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
+    const encoded = try cIdentifier(allocator, name);
+    defer allocator.free(encoded);
+    // Parameter names are not part of the C ABI. Prefixing every parameter
+    // avoids C/C23 keywords and implementation-reserved identifiers without
+    // maintaining a fragile keyword table.
+    return std.fmt.allocPrint(allocator, "hvn_arg_{s}", .{encoded});
+}
+
 pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
     var parsed = try parseManifest(allocator, source);
     defer parsed.deinit();
@@ -230,7 +239,7 @@ pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
             for (params, 0..) |param, index| {
                 if (index != 0) try append(allocator, &out, ", ");
                 const param_name = try fieldString(param, "name");
-                const c_param = try cIdentifier(allocator, param_name);
+                const c_param = try cParameterIdentifier(allocator, param_name);
                 defer allocator.free(c_param);
                 const param_type = try fieldString(param, "type");
                 try appendFmt(allocator, &out, "{s} {s}", .{ try cType(param_type), c_param });
@@ -477,9 +486,9 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, wit, "export api;") != null);
     const header = try emitCHeader(std.testing.allocator, source);
     defer std.testing.allocator.free(header);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t hvn_heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_heaven_calculator_api_negate(int32_t value);") != null);
-    try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int64_t hvn_heaven_calculator_api_add(int64_t hvn_arg_lhs, int64_t hvn_arg_rhs);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_heaven_calculator_api_negate(int32_t hvn_arg_value);") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float hvn_arg_value);") != null);
 }
 
 
@@ -514,6 +523,15 @@ test "C identifier mangling is injective across package component boundaries" {
     try std.testing.expect(!std.mem.eql(u8, header_a, header_b));
 }
 
+test "C header parameter names cannot collide with C keywords" {
+    const source =
+        \\{"package":"heaven:demo","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[{"name":"int","type":"s32"},{"name":"bool","type":"bool"}],"result":"s32"}]}
+    ;
+    const header = try emitCHeader(std.testing.allocator, source);
+    defer std.testing.allocator.free(header);
+    try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_demo_api_f(int32_t hvn_arg_int, uint32_t hvn_arg_bool);") != null);
+}
+ 
 test "unsupported ABI types are rejected, never approximated" {
     const source =
         \\{"package":"heaven:demo","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[{"name":"x","type":"decimal128"}],"result":null}]}
