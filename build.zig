@@ -1649,7 +1649,6 @@ pub fn build(b: *std.Build) void {
             .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
         },
     }) });
-    test_step.dependOn(&b.addRunArtifact(test_knowledge_dev_assistant).step);
 
     const test_continuation = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/core/continuation.zig"),
@@ -2162,6 +2161,7 @@ pub fn build(b: *std.Build) void {
     scheduler_test_step.dependOn(&run_test_scheduler.step);
 
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(&b.addRunArtifact(test_knowledge_dev_assistant).step);
     test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
