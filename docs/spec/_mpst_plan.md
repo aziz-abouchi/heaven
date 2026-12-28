@@ -85,7 +85,7 @@ Deux défauts de frontière sont corrigés dans l'incrément associé :
 - La récursion utilise un helper interne qui ne répète pas ce contrôle sur
   chaque suffixe. Un rôle présent uniquement dans une étape antérieure reste
   donc projetable lorsque les étapes suivantes ne le concernent pas.
-- `SessionType.deinit` libère récursivement les nœuds alloués par projection.
+- `SessionType.deinit` libère les nœuds alloués par projection de manière itérative et cycle-safe.
 - Si l'allocation d'un nœud de projection échoue après la construction de son
   suffixe, le suffixe est libéré via `errdefer`.
 
@@ -123,3 +123,15 @@ La racine passée par valeur empruntée n'est jamais détruite. Des tests
 adversariaux couvrent une chaîne de 10 000 nœuds et un cycle construit
 manuellement. Cela durcit la libération ; la construction récursive de la
 projection et `isDual` restent à traiter séparément.
+
+
+### Budget explicite de projection
+
+La projection récursive du prototype linéaire est plafonnée à
+`GlobalProtocol.max_projection_steps` (512 étapes). Au-delà,
+`ProtocolTooDeep` est retournée avant une récursion de pile non bornée.
+Cette limite est une protection de ressources, pas une limite de la
+sémantique MPST ; une future représentation devra parcourir les protocoles
+longs de manière itérative. La dualité `isDual` reste également récursive
+et doit recevoir son propre traitement avant d'être exposée à des entrées
+non fiables.
