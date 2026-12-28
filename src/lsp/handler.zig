@@ -183,7 +183,7 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id_json: []const u8) anyer
     const result =
         \\{
         \\ "isIncomplete":false,
-        \\ items":[
+        \\ "items":[
         \\     {"label":"fn","kind":14,"detail":"function declaration","insertText":"fn ${1:name}(${2:args}) -> ${3:type} {\n\t${0}\n}","insertTextFormat":2}, 
         \\     {"label":"let","kind":14,"detail":"variable binding","insertText":"let ${1:name} = ${0};","insertTextFormat":2},
         \\     {"label":"struct","kind":22,"detail":"struct type","insertText":"struct ${1:Name} {\n\t${0}\n}","insertTextFormat":2},
@@ -200,7 +200,7 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id_json: []const u8) anyer
         \\     {"label":"spawn","kind":14,"detail":"spawn actor"},
         \\     {"label":"send","kind":14,"detail":"send message"},
         \\     {"label":"impl","kind":5,"detail":"implementation block","insertText":"impl ${1:Type} {\n\t${0}\n}","insertTextFormat":2},
-        \\     {"label":"test","kind":12,"detail":"test block","insertText":"test "${1:name}" {\n\t${0}\n}","insertTextFormat":2},
+        \\     {"label":"test","kind":12,"detail":"test block","insertText":"test \\"${1:name}\\" {\n\t${0}\n}","insertTextFormat":2},
         \\     {"label":"fact","kind":14,"detail":"logic fact","insertText":"fact ${1:pred}(${0}).","insertTextFormat":2},
         \\     {"label":"rule","kind":14,"detail":"logic rule","insertText":"rule ${1:head} :- ${0}.","insertTextFormat":2},
         \\     {"label":"theorem","kind":14,"detail":"theorem","insertText":"theorem ${1:name} : ${2:prop} {\n\t${0}\n}","insertTextFormat":2},
@@ -227,6 +227,28 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id_json: []const u8) anyer
         \\}
     ;
     return protocol.formatResponseWithIdJson(allocator, id_json, result);
+}
+
+test "LSP completion response is valid JSON and preserves escaped test snippet" {
+    const allocator = std.testing.allocator;
+    const response = try handleCompletion(allocator, "\"request-1\"");
+    defer allocator.free(response);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    const result = parsed.value.object.get("result") orelse return error.TestUnexpectedResult;
+    const items = result.object.get("items") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(items == .array);
+
+    var found_test = false;
+    for (items.array.items) |item| {
+        const label = item.object.get("label") orelse continue;
+        if (label != .string or !std.mem.eql(u8, label.string, "test")) continue;
+        const insert_text = item.object.get("insertText") orelse return error.TestUnexpectedResult;
+        try std.testing.expectEqualStrings("test \"${1:name}\" {\n\t${0}\n}", insert_text.string);
+        found_test = true;
+    }
+    try std.testing.expect(found_test);
 }
 
 pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8) anyerror![]u8 {
