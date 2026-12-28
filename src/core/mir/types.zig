@@ -25,6 +25,9 @@ pub const MirError = error{
     TerminatorInInstrs,
     StoreCapacityExceeded,
     UnresolvedFallthrough,
+    RegisterNotAllocated,
+    RegisterIndexOverflow,
+    OverlappingRegisterRange,
 };
 
 pub const PhiEntry = struct { value: Reg, block: BlockId };
