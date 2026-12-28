@@ -1,7 +1,7 @@
 ## 2026-12-28 — Emprunts Store dans l'inférence HM
 
 - Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType` et `inferApply`.
-- Copie les IDs des opérandes arithmétiques et des enfants `bind` avant les opérations d'inférence susceptibles de faire croître le Store.
+- Copie les IDs des opérandes arithmétiques, les enfants et le symbole du `bind` avant les opérations d'inférence susceptibles de faire croître `Store.pool` ou `Store.nodes`.
 - Ajoute des régressions qui réduisent la capacité et forcent la croissance dans les chemins HM imbriqués.
 - Maintient l'audit S0 #38 ouvert jusqu'à classification complète des emprunts.
 
