@@ -170,6 +170,20 @@ Les identifiants de pairs font 16 octets. Les buffers reçus dans les
 callbacks sont empruntés et doivent être copiés si leur durée de vie
 doit dépasser celle du callback.
 
+La frontière d'entrée impose désormais une enveloppe de 25 octets minimum
+et de 1 MiB maximum. Le type doit appartenir à l'ensemble 1–6 et le
+peer_id de l'enveloppe doit correspondre à l'identifiant de pair fourni par
+la couche de session locale. Cette comparaison détecte les incohérences ; elle
+ne prouve pas à elle seule l'authenticité cryptographique de cette identité.
+La sortie navigateur applique les mêmes bornes avant copie depuis la mémoire
+WASM et vérifie que le peer_id de l'enveloppe correspond à la destination.
+Le buffer sortant de chaque DataChannel est plafonné à 16 MiB via
+`bufferedAmount` ; les envois sont abandonnés lorsque le canal est fermé,
+que la limite est dépassée ou que le transport refuse l'envoi.
+La file native conserve au plus 1024 messages et 16 MiB de payload ; sous
+pression, elle évince les plus anciens messages. Le chemin navigateur applique
+un budget de 16 MiB / 1024 messages en attente ou en cours de traitement.
+
 La signalisation WebRTC reste indépendante du transport de données.
 L'intégration et le linkage natifs sont validés, mais l'échange réel
 entre deux pairs, y compris l'ouverture du DataChannel, reste à tester.
