@@ -67,6 +67,30 @@ jobs:
                 errors = POLICY.permission_policy_errors("deploy.yml", workflow)
                 self.assertTrue(any("write-all" in error for error in errors))
 
+    def test_rejects_nested_or_malformed_permission_entries(self):
+        fixtures = (
+            """permissions:
+  contents: read
+  packages:
+    write
+jobs:
+  build:
+    permissions:
+      contents: read
+""",
+            """permissions:
+  contents
+jobs:
+  build:
+    permissions:
+      contents: read
+""",
+        )
+        for workflow in fixtures:
+            with self.subTest(workflow=workflow):
+                errors = POLICY.permission_policy_errors("ci.yml", workflow)
+                self.assertTrue(any("<unsupported>" in error for error in errors))
+
     def test_rejects_empty_permissions_block(self):
         workflow = """permissions:
 jobs:
