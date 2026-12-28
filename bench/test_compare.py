@@ -89,6 +89,13 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["stdout"].strip(), "42")
         self.assertGreater(result["wall_seconds"], 0)
+        provenance = result["metric_provenance"]
+        self.assertEqual(provenance["wall_seconds"]["scope"], "process_lifecycle")
+        self.assertEqual(provenance["cpu_seconds"]["scope"], "process")
+        self.assertEqual(provenance["rss_peak_kib"]["scope"], "process")
+        self.assertEqual(provenance["energy_package_uj"]["scope"], "device_domain")
+        self.assertIn(provenance["energy_package_uj"]["availability"],
+                      {"measured", "unsupported", "invalid"})
 
     def test_reports_timeout(self):
         result = run_measured([sys.executable, "-c", "import time; time.sleep(2)"], 0.02)
