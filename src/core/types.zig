@@ -587,8 +587,9 @@ pub const Infer = struct {
             },
             .apply => {
                 const new_func = try self.substInType(node.payload, var_name, replacement);
-                const p = self.store.pool.items;
-                const args = try self.store.snapshotArgs(self.env.allocator, node.span_a.slice(p));
+                // The raw span includes the callee header; substitutions
+                // must recurse only over actual type arguments.
+                const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
                 defer self.env.allocator.free(args);
                 var new_args = std.ArrayListUnmanaged(Id){};
                 defer new_args.deinit(self.env.allocator);
@@ -934,6 +935,15 @@ test "substInType snapshots apply and bind spans across Store growth" {
     const apply_capacity = store.pool.capacity;
     const applied = try infer.substInType(root, "x", replacement);
     try std.testing.expectEqual(expr.Tag.apply, store.get(applied).tag);
+    const top_args = store.applyArgs(store.get(applied));
+    try std.testing.expectEqual(@as(usize, 2), top_args.len);
+    for (top_args) |nested| {
+        const nested_node = store.get(nested);
+        try std.testing.expectEqual(expr.Tag.apply, nested_node.tag);
+        const nested_args = store.applyArgs(nested_node);
+        try std.testing.expectEqual(@as(usize, 1), nested_args.len);
+        try std.testing.expectEqual(replacement, nested_args[0]);
+    }
     try std.testing.expect(store.pool.capacity > apply_capacity);
 
     const bind_name = try store.sym("y");
