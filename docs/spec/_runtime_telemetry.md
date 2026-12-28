@@ -1,0 +1,24 @@
+# Runtime telemetry contract
+
+**Status:** implemented for the current Engine/Store counters and browser HDE panel; host RSS/CPU sampling is not implemented.
+
+## Metrics
+
+The formatter reports two distinct domains:
+
+- processes and process_mem: Engine process count and an estimate of the reserved capacities of each process record, mailbox, trace and link buffer. This is **not** host RSS, heap usage or OS process memory.
+- store_*: live lengths and capacities for Store nodes, literals, pool IDs, symbols and interner map, plus used/reserved buffer bytes and interned-string payload bytes.
+
+mem_kb is retained for compatibility and is derived from the same process-capacity estimate. Consumers should prefer process_mem and must label it estimated.
+
+## Resource and transport guarantees
+
+- Engine.formatRuntimeStats writes into a caller-provided slice and does not allocate or mutate the Store.
+- The WASM host exposes one fixed 1024-byte telemetry buffer and a length; a refresh overwrites that buffer. Consumers must read the pointer and length together and must not retain the pointer across refreshes or memory growth.
+- The REPL publishes metrics after WASM initialization and dispatch, and answers an explicit same-origin `request-runtime-stats` message so a panel opened later can obtain a fresh snapshot. The process panel treats messages as untrusted data and accepts only finite, non-negative counters.
+- Telemetry is best-effort and must never fail or interrupt user evaluation. Missing fields remain unavailable; they are not fabricated as zero.
+- The legacy @runtime_stats magic still returns a Heaven string for explicit callers. It uses a bounded 1024-byte stack buffer before interning the returned value.
+
+## Limits
+
+This telemetry is not a profiler, allocator census, host process monitor, CPU sampler or energy meter. It does not expose arbitrary memory addresses, source text or user payloads. More detailed profiling remains a separate capability with explicit overhead and sampling semantics.
