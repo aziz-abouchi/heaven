@@ -1,115 +1,70 @@
 # Moteurs logiques — architecture et responsabilités
 
-**Date** : 2026-09-28
-**Statut** : audit descriptif. D2 du `docs/DECISIONS.md`.
+**Mise à jour :** 2026-12-28  
+**Statut :** audit du code actif et du pont KnowledgeStore.
 
-## Constat
+## Moteurs réellement actifs
 
-Il y a **3 moteurs logiques distincts** dans Heaven, avec des
-paradigmes et des consommateurs différents :
+Le build courant expose deux moteurs logiques utilisés par le langage ou le runtime :
 
-| Module | Paradigme | Taille | Consommateur principal |
-|---|---|---|---|
-| `core/kanren_expr.zig` | miniKanren **Store-based** (Core `Id`) | 188 l. | `heaven_expr` (langage : `fact`/`query`) |
-| `logic/kanren.zig` | miniKanren **Term-based** (union `Term`) | 969 l. | shell (`run*`), pipeline `typeo`/`evalo` |
-| `runtime/prolog.zig` | **Prolog** (SLD, unif. de chaînes) | 308 l. | shell (`ask`) |
+| Module source | Paradigme | Usage actuel |
+|---|---|---|
+| `src/logic/kanren_expr.zig` | miniKanren Store-based, termes Core `Id`, unification par substitutions | Magics `fact`/`query`, adaptateur KnowledgeStore |
+| `src/runtime/prolog.zig` | Prolog SLD, termes représentés par chaînes, clauses de Horn | Magics Prolog, shell, adaptateur KnowledgeStore |
 
-Ce ne sont **pas** des duplications :
-- `kanren_expr` opère directement sur le `Store` (6 primitives Core)
-- `logic/kanren` opère sur des `Term` de plus haut niveau (utilisé
-  par le pipeline sémantique et le shell)
-- `prolog` opère sur des chaînes (résolution SLD classique)
+Le module miniKanren actif n'est pas `src/core/kanren_expr.zig` : il se trouve dans `src/logic/kanren_expr.zig`. Les notes historiques qui mentionnent `src/logic/kanren.zig`, `KanrenEngine` ou un module `kanren_legacy` ne décrivent plus le build courant ; ce fichier n'est pas présent sur `main` à la date de cet audit. Il ne faut donc pas compter ce moteur Term-based comme un moteur actif sans restaurer son implémentation et ses tests.
 
-## Le problème : nommage ambigu
+## Capacités et limites à ne pas masquer
 
-Dans `build.zig`, **deux modules distincts** sont exposés sous le
-même nom `"kanren"` :
+### miniKanren Store-based
 
-- `kanren_expr_mod` (source : `core/kanren_expr.zig`) → exposé
-  comme `"kanren"` pour `egraph_mod`, `heaven_expr_mod`,
-  `commands_mod`, `test_he_imports`.
-- `kanren_legacy_mod` (source : `logic/kanren.zig`) → exposé
-  comme `"kanren"` pour les modules du shell et du pipeline
-  (`runtime/shell/*`, `logic/typeo*`, `logic/evalo`, etc.).
+- Les faits sont des relations Core enregistrées dans un `expr.Store`.
+- `queryPatternBounded` unifie un motif de relation avec les faits du KB.
+- Les limites de réponses et d'inspections de faits sont explicites.
+- Cette implémentation reste un sous-ensemble relationnel : elle ne fournit pas encore la recherche multi-buts récursive, la composition générale de goals, la négation contrôlée, ni les garanties de fairness d'un miniKanren complet.
+- L'adaptateur KnowledgeStore reçoit un motif Core déjà construit ; il n'existe pas encore d'élaboration complète d'une requête textuelle vers un AST relationnel.
 
-**Conséquence** : un même `@import("kanren")` renvoie à deux
-fichiers différents selon le module appelant. C'est fonctionnel
-(chaque module a sa propre portée d'imports), mais c'est une
-bombe à retardement : un futur contributeur qui ajoute
-`@import("kanren")` dans le mauvais module obtient silencieusement
-le mauvais moteur.
+### Prolog
 
-**Fix recommandé** : renommer l'exposition de `kanren_expr_mod`
-en `"kanren_expr"` (4 endroits dans `build.zig`, 1 ligne dans
-`heaven_expr.zig`). Voir ticket associé.
+- Le moteur applique une résolution SLD sur des faits et clauses.
+- Les termes et variables sont actuellement encodés par chaînes ; l'arité est bornée à 8.
+- Le renommage des variables utilise un espace de travail mutable : les appels sur une même instance doivent être sérialisés.
+- Les résultats restent non certifiés ; les limites de profondeur, de solutions et d'inspections doivent être considérées ensemble.
 
-## Pipeline d'un fait logique
+## Pont vers l'ontologie
 
-Depuis le langage (`heaven_expr.eval`) :
+`src/knowledge/orchestrator.zig` fournit les adaptateurs RDFS, Prolog et miniKanren. Depuis `KnowledgeLogicSnapshot`, les assertions du KnowledgeStore sont projetées dans les deux moteurs sous une relation commune :
 
-    fact human socrate
-       │
-       ▼
-    evalFact() (heaven_expr.zig)
-       │
-       ▼
-    self.kanren.assertFact(id)  ← kanren_expr.Kanren (Store-based)
-       │
-       ▼
-    KB: ArrayListUnmanaged(Id)
+```
+rdf_triple(Subject, Predicate, Object)
+```
 
-Depuis le shell (`run*`, `ask`) :
+L'encodage des nœuds RDF est typé et hexadécimal afin de préserver les valeurs contenant des caractères spéciaux sans injecter de syntaxe Prolog. Le KnowledgeStore reste la source de vérité ; les deux moteurs reçoivent des copies cohérentes d'un snapshot immuable.
 
-    run* (parent ?x ?y)
-       │
-       ▼
-    Shell.cmdRunStar()
-       │
-       ▼
-    self.kanren.solve(pred, args)  ← logic/kanren.KanrenEngine (Term-based)
+Cette projection ne transmet pas encore les références de prémisses à travers les substitutions. Les résultats restent donc `untrusted`, ne doivent pas être réinjectés automatiquement dans l'ontologie et ne constituent jamais une preuve formelle.
 
-Les moteurs conservent leurs représentations et leurs espaces d'exécution propres. Depuis le pont `KnowledgeLogicSnapshot`, ils peuvent désormais recevoir une projection commune en lecture seule des assertions du `KnowledgeStore` sous la relation `rdf_triple/3`. Ce n'est pas un partage mutable d'état : le snapshot source reste autoritaire et les deux moteurs reçoivent des copies cohérentes. Les solutions restent non certifiées et ne portent pas encore les références de prémisses.
+## Architecture cible
 
-## Décision D2
+Les moteurs ne doivent pas être fusionnés. Ils doivent partager :
 
-**Aucun refactor de fusion.** Les 3 moteurs ont des rôles légitimes
-et des paradigmes incompatibles (Store vs Term vs chaîne).
+1. un modèle relationnel de données, avec identifiants typés et provenance ;
+2. un protocole de requête élaboré depuis la syntaxe Heaven ;
+3. des budgets communs de pas, profondeur, résultats, mémoire et temps ;
+4. un format de résultat portant les références exactes des assertions source ;
+5. un chemin de vérification indépendant avant toute promotion de confiance.
 
-**Action unique** : renommer l'exposition du module `kanren_expr_mod`
-pour éliminer l'ambiguïté de nom.
+Le miniKanren doit servir les requêtes relationnelles, la synthèse et les contraintes relationnelles du compilateur. Prolog doit servir les règles de Horn, les bases de règles et les recherches dirigées. L'ontologie fournit le vocabulaire typé, les axiomes RDF/RDFS/OWL et les sources de connaissances. L'orchestrateur choisit les moteurs sans leur imposer une sémantique commune artificielle.
 
-D2 fermée (avec cette nuance).
+## Intégration dans Heaven
 
-## Mise à jour 2026-11-02 — tests `.hvn` + limitations
+Les interfaces natives doivent devenir utilisables dans les programmes Heaven, et pas seulement depuis le shell ou le code Zig :
 
-**Kanren (`core/kanren_expr.zig`, exposé comme magic `query`)** :
-- ✅ `fact name arg1 ...` + `query name pat1 ...` (N args) → **18 tests verts**
-  (`tests/test_kanren.hvn`, `93bcfc0`).
-- ✅ Wildcard `_` et N-args : `_` = hole frais par arg
-  (`core/hole.zig:50`), `unify(hole_frais, arg)` réussit — pas de
-  traitement spécial dans `unify`.
+- déclarations de faits et de règles ;
+- requêtes relationnelles avec variables et motifs ;
+- requêtes sur le KnowledgeStore et les ontologies ;
+- composition contrôlée de goals miniKanren ;
+- clauses Prolog avec stratégies et limites explicites ;
+- explications des résultats et liens vers les assertions sources ;
+- diagnostics de non-termination, dépassement de budget et absence de solution.
 
-**Prolog (`runtime/prolog.zig`, 368 l., SLD + unification de chaînes)** :
-- ✅ Exposé au shell (`ask`).
-- ✅ **Magic `@prolog_fact` / `@prolog_query` (2026-11-02 nuit, `8ea2f05`, 8/8 tests)** :
-  vtable `prolog_fact`/`prolog_query` (`engine_expr.zig`, post-`query`),
-  `prologFactHeavenExpr`/`prologQueryHeavenExpr` (`heaven_expr.zig`).
-  - Arity 0..8 (`PrologAtom.args = [8]`).
-  - Args : `.sym` → string, `.lit` (et `.int`) → `store.lits.items[aux].int`.
-  - `.hole` rejeté (`InvalidInput`) — V0 strict.
-  - Variables Prolog = `A-Z` strict (`isVariable`, `prolog.zig:364`).
-  - ✅ **Wildcard `_` en query (V1, 2026-11-03, `77da824`, 15/15 tests)** :
-    `_` = hole frais → variable Prolog `Q0`, `Q1`, ... via `hole_counter`
-    local dans `prologQueryHeavenExpr` (`rename_counter` de `PrologEngine`
-    est reset à 0 par `solve()`, donc compteur local obligatoire).
-  - **Piège** : int args taggés `.lit` (payload=0), valeur dans
-    `store.lits.items[aux].int`.
-
-**Kanren Term (`logic/kanren.zig`, 969 l.)** :
-- Utilisé par `typeo`/`evalo`, pas exposé en `.hvn`.
-
-**Trois systèmes logiques** (kanren Store, kanren Term, prolog) avec
-**API `.hvn` en place** pour Store + Prolog (2026-11-02 nuit).
-Priorité : **Propagators V1** (unification egraph + kanren + ontologies).
-Kanren et Prolog magic : **résolus** (18/18 et 8/8). Prolog V1
-(wildcard `_`) : optionnel. Pas de dépendance bloquante.
+Les implémentations Zig restent des composants de bootstrap. Les API, les représentations sémantiques et les tests de conformité doivent avoir une trajectoire explicite de réimplémentation en Heaven.
