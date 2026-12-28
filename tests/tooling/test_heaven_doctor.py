@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -9,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DOCTOR = ROOT / 'tools' / 'heaven-doctor.py'
 
 class DoctorTests(unittest.TestCase):
@@ -43,7 +42,7 @@ class DoctorTests(unittest.TestCase):
             bin_dir = root / 'bin'
             bin_dir.mkdir()
             zig = bin_dir / 'zig'
-            zig.write_text('#!/bin/sh\\necho 0.15.2\\n', encoding='utf-8')
+            zig.write_text('#!/bin/sh\necho 0.15.2\n', encoding='utf-8')
             zig.chmod(0o755)
             env = os.environ.copy()
             env['PATH'] = str(bin_dir) + os.pathsep + env.get('PATH', '')
