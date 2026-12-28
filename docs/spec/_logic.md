@@ -51,6 +51,14 @@ Son contrat Core structuré transporte un identifiant de snapshot, un nœud hole
 
 Le typechecker et ProofCore ne sont pas des moteurs de recherche présumés disponibles : ce sont des portes de validation indépendantes. Les reçus de validation doivent correspondre au snapshot source et au digest exact du candidat. Une suggestion logique ne modifie jamais le source automatiquement.
 
+### Sûreté de l'unification miniKanren
+
+L'unification Core de `src/logic/kanren_expr.zig` effectue désormais un occurs-check sur le graphe d'expressions complet avant de lier un hole. Le parcours est itératif, visite chaque nœud au plus une fois et suit notamment la tête d'une application, ses arguments et les enfants des spans. Une substitution cyclique construite hors de l'API d'unification ne peut pas provoquer une récursion infinie dans `walk()`.
+
+Chaque appel public à `unify()` est transactionnel : il travaille sur une copie de la substitution et ne publie celle-ci qu'en cas de succès. Un échec sur un argument ultérieur ne laisse donc pas les liaisons partielles des arguments précédents. L'unification de `bind` compare maintenant ses enfants, au lieu de comparer seulement le nom du binder (son ancien champ `aux` ne représentait pas son contenu).
+
+Les lambdas et evars restent refusés par l'unification structurelle : les accepter exige une sémantique de liaison, d'alpha-équivalence et de variables propres. L'API `Subst.bind()` reste une primitive bas niveau ; elle ne réalise pas elle-même l'occurs-check. Les appels applicatifs doivent passer par `unify()`.
+
 ### Limites actuelles du typage
 
 Le contexte sait représenter les quantités QTT, mais son extraction depuis les environnements du compilateur n'est pas encore câblée. L'élaboration actuelle refuse encore certaines annotations de quantités. De plus, `src/core/types.zig` contient des parties HM et des stubs explicites : `DependentChecker` n'implémente pas le typage dépendant, et `TypeEnv.infer` reste un stub. Il serait incorrect de présenter aujourd'hui le type-driven development dépendant complet comme opérationnel.
