@@ -105,7 +105,7 @@ Depuis la tranche C1 (25-12-2026), `Mailbox.Limits` borne les files runtime Zig 
 - suivi exact de `queuedBytes()`, y compris après receive/clear ;
 - échec contrôlé avant débordement des identifiants de message.
 
-Cette borne limite l'accumulation. `send` reste l'API de commodité qui copie le payload ; `sendOwned` (ajouté dans le lot de transfert explicite) accepte un buffer déjà alloué par un allocateur compatible et en transfère la propriété sans copie après admission réussie. En cas de rejet, le caller conserve la propriété. `receive` transfère ensuite le buffer au consommateur. Cela évite une copie à cette frontière pour les producteurs qui peuvent transférer un buffer, mais ne supprime pas les allocations éventuelles en amont ni ne constitue encore un stockage en région partagé.
+Cette borne limite l'accumulation. `send` reste l'API de commodité qui copie le payload dans l'allocateur de la mailbox ; `sendOwned` accepte un buffer déjà alloué par un allocateur compatible avec celui de la mailbox et en transfère la propriété sans copie après admission réussie. La mailbox, puis le consommateur après `receive`, libèrent le buffer avec l'allocateur de la mailbox. En cas de rejet, le caller conserve le buffer et doit le libérer avec son allocateur d'origine. Si la compatibilité n'est pas garantie, il faut utiliser `send`. Cela évite une copie à cette frontière pour les producteurs qui peuvent transférer un buffer, mais ne supprime pas les allocations éventuelles en amont ni ne constitue encore un stockage en région partagé.
 
 Ces deux modèles ne sont pas interchangeables : l'un transporte des identifiants Core liés à un Store, l'autre des buffers d'octets. Il ne faut ni supprimer l'un sur la seule base de son nom, ni maintenir deux sémantiques d'acteur concurrentes.
 
@@ -369,3 +369,26 @@ Le test compare les traces, le résultat, les ressources vivantes et les compteu
 - `docs/spec/_placement_migration.md` — placement et migration.
 - `docs/spec/_runtime_gaps.md` — journal historique de dettes.
 
+
+
+### 2.10 — WaitKey générationnelle et transfert Actor sans copie (prototype)
+
+Le scheduler expose désormais `WaitKey(task_slot, task_id, source_id, generation)`.
+`beginWait` bloque une tâche et conserve son état précédent ; `wakeWait`
+valide slot, identité, source et génération avant un réveil unique ;
+`abortWait` restaure l'état si l'armement de source échoue ; `cancelWait`
+consomme la même attente et rend l'annulation idempotente. Le slot append-only
+permet une résolution O(1), sans scan des tâches. Une clé est une valeur
+interne validée, pas un secret ni une capability cryptographique.
+
+Les méthodes restent sérialisées par le coordinateur : aucune sécurité
+multi-worker indépendante n'est revendiquée. Le registre d'event sources,
+le poller, le raccordement des continuations R1 et le Stream asynchrone
+n'existent pas encore. Les chemins historiques `wake`/`wakeActor`
+restent compatibles et invalident une attente active.
+
+`Actor.sendOwned` expose le transfert de propriété déjà fourni par
+`Mailbox.sendOwned`. Le test compare le pointeur reçu au pointeur d'origine,
+ce qui vérifie la conservation de la même allocation à travers enqueue/receive.
+Le buffer reste à l'appelant en cas de refus. `Actor.send` conserve sa
+sémantique de copie.

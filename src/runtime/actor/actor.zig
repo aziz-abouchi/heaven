@@ -79,6 +79,22 @@ pub const Actor = struct {
         return self.mailbox.send(sender, payload);
     }
 
+    /// Transfer an already-owned payload into this actor's mailbox without copying.
+    ///
+    /// The payload must be releasable by this mailbox's allocator. On success,
+    /// the mailbox owns it and later frees it with that allocator; after receive(),
+    /// the receiver owns it and must free it with the same allocator. On any error,
+    /// ownership stays with the caller, which must free it with its original allocator.
+    /// Use send() when the payload was not allocated by a compatible allocator.
+    pub fn sendOwned(
+        self: *Actor,
+        sender: ?ActorId,
+        payload: []u8,
+    ) !mailbox_mod.MessageId {
+        if (self.lifecycle.isTerminal()) return error.ActorTerminated;
+        return self.mailbox.sendOwned(sender, payload);
+    }
+
     pub fn hasWork(self: *const Actor) bool {
         return !self.mailbox.isEmpty();
     }
@@ -187,4 +203,49 @@ test "actor — mailbox limits are configurable and enforced" {
     _ = try actor.send(null, "12345678");
     try std.testing.expectError(error.Full, actor.send(null, "x"));
     try std.testing.expectEqual(@as(usize, 8), actor.mailbox.queuedBytes());
+}
+
+
+test "actor — sendOwned transfers payload ownership without copying" {
+    var actor = Actor.init(std.testing.allocator, 20);
+    defer actor.deinit();
+    try actor.start();
+
+    const payload = try std.testing.allocator.dupe(u8, "owned-payload");
+    const original_ptr = payload.ptr;
+    _ = try actor.sendOwned(3, payload);
+
+    try std.testing.expectEqual(@as(usize, 1), actor.mailboxLen());
+    const message = try actor.mailbox.receive();
+    defer std.testing.allocator.free(message.payload);
+    try std.testing.expectEqualStrings("owned-payload", message.payload);
+    try std.testing.expect(message.payload.ptr == original_ptr);
+}
+
+test "actor — sendOwned preserves caller ownership when admission fails" {
+    var actor = Actor.initWithMailboxLimits(std.testing.allocator, 21, .{
+        .max_messages = 1,
+        .max_payload_bytes = 4,
+        .max_queued_bytes = 4,
+    });
+    defer actor.deinit();
+    try actor.start();
+
+    const rejected = try std.testing.allocator.dupe(u8, "too-large");
+    try std.testing.expectError(error.PayloadTooLarge, actor.sendOwned(null, rejected));
+    // The failed transfer leaves ownership with the caller.
+    std.testing.allocator.free(rejected);
+    try std.testing.expectEqual(@as(usize, 0), actor.mailboxLen());
+}
+
+test "actor — sendOwned does not consume payload when actor is terminal" {
+    var actor = Actor.init(std.testing.allocator, 22);
+    defer actor.deinit();
+    try actor.start();
+    try actor.stop();
+
+    const rejected = try std.testing.allocator.dupe(u8, "late");
+    try std.testing.expectError(error.ActorTerminated, actor.sendOwned(null, rejected));
+    std.testing.allocator.free(rejected);
+    try std.testing.expectEqual(@as(usize, 0), actor.mailboxLen());
 }
