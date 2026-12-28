@@ -1765,3 +1765,10 @@ sont déjà intégrées dans les chapitres :
 
 - Une requête hover visant une URI valide mais non ouverte renvoie désormais `result: null` au lieu d'un contenu fictif « type info coming soon ».
 - Ajoute un test de sérialisation vérifiant l'identifiant de requête et la valeur JSON `null`.
+
+
+## 2026-12-28 — Erreurs d'enveloppe JSON-RPC LSP
+
+- Les charges JSON illisibles produisent `ParseError` (-32700) avec `id: null`.
+- Les enveloppes non objets, sans `jsonrpc`/`method`, avec une version autre que `2.0` ou un identifiant explicitement invalide produisent `InvalidRequest` (-32600).
+- Ajout de tests de sérialisation des deux codes d'erreur et de l'identifiant nul.
