@@ -82,3 +82,35 @@ test "global_projection_rejects_ambiguous_external_label" :
       (M.MTStep "A" "B" "Choice" (M.MTStep "B" "A" "Left" M.MTEnd))
       (M.MTStep "A" "B" "Choice" (M.MTStep "B" "A" "Right" M.MTEnd)))
     == M.STInvalid
+
+
+-- ─── Traces multipartites role-aware ───
+test "global_trace_accepts_exact_sender_receiver_label":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "B" "Accept" M.TNil) == true
+
+test "global_trace_rejects_wrong_sender":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "C" "B" "Accept" M.TNil) == false
+
+test "global_trace_rejects_wrong_receiver":
+  M.check
+    (M.STRecvFrom "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "C" "Accept" M.TNil) == false
+
+test "global_trace_rejects_wrong_label":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "B" "Reject" M.TNil) == false
+
+test "global_trace_rejects_legacy_label_only_event":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TCons "Accept" M.TNil) == false
+
+test "global_trace_rejects_unexpected_extra_event":
+  M.check
+    (M.STSendTo "A" "B" "Accept" M.STEnd)
+    (M.TComm "A" "B" "Accept" (M.TComm "B" "A" "Ack" M.TNil)) == false
