@@ -296,21 +296,174 @@ pub const TypeEnv = struct {
     }
 };
 
+pub const TypeScheme = struct {
+    ty: Id,
+    quantified: [][]const u8,
+};
+
 pub const Infer = struct {
     store: *const Store,
     subst: TypeSubst = .{},
     env: TypeEnv,
+    schemes: std.StringHashMap(TypeScheme),
     next_var: u32 = 0,
 
     pub fn init(store: *const Store, allocator: std.mem.Allocator) Infer {
-        return .{ .store = store, .env = TypeEnv.init(allocator) };
+        return .{
+            .store = store,
+            .env = TypeEnv.init(allocator),
+            .schemes = std.StringHashMap(TypeScheme).init(allocator),
+        };
+    }
+
+    fn deinitScheme(self: *Infer, scheme: *TypeScheme) void {
+        for (scheme.quantified) |name| self.env.allocator.free(name);
+        self.env.allocator.free(scheme.quantified);
     }
 
     pub fn deinit(self: *Infer) void {
+        var schemes_it = self.schemes.iterator();
+        while (schemes_it.next()) |entry| {
+            self.env.allocator.free(entry.key_ptr.*);
+            self.deinitScheme(entry.value_ptr);
+        }
+        self.schemes.deinit();
         var it = self.subst.iterator();
         while (it.next()) |entry| self.env.allocator.free(entry.key_ptr.*);
         self.subst.deinit(self.env.allocator);
         self.env.deinit();
+    }
+
+    fn replaceScheme(self: *Infer, name: []const u8, scheme: TypeScheme) TypeError!?TypeScheme {
+        if (self.schemes.getPtr(name)) |slot| {
+            const previous = slot.*;
+            slot.* = scheme;
+            return previous;
+        }
+        const key = try self.env.allocator.dupe(u8, name);
+        errdefer self.env.allocator.free(key);
+        try self.schemes.put(key, scheme);
+        return null;
+    }
+
+    fn restoreScheme(self: *Infer, name: []const u8, previous: ?TypeScheme) void {
+        if (previous) |old| {
+            if (self.schemes.getPtr(name)) |slot| {
+                self.deinitScheme(slot);
+                slot.* = old;
+            } else unreachable;
+        } else if (self.schemes.fetchRemove(name)) |removed| {
+            self.env.allocator.free(removed.key);
+            var current = removed.value;
+            self.deinitScheme(&current);
+        }
+    }
+
+    fn collectTypeVariables(self: *Infer, ty: Id, set: *std.StringHashMap(void)) TypeError!void {
+        const resolved = try self.resolveType(ty);
+        const node = self.store.get(resolved);
+        switch (node.tag) {
+            .sym => {
+                const name = self.store.interner.resolve(node.payload);
+                if (isTypeVariable(name)) try set.put(name, {});
+            },
+            .apply => {
+                try self.collectTypeVariables(node.payload, set);
+                for (self.store.applyArgs(node)) |arg|
+                    try self.collectTypeVariables(arg, set);
+            },
+            else => {},
+        }
+    }
+
+    fn collectEnvironmentVariables(self: *Infer, set: *std.StringHashMap(void)) TypeError!void {
+        var env_it = self.env.bindings.iterator();
+        while (env_it.next()) |entry|
+            try self.collectTypeVariables(entry.value_ptr.*, set);
+
+        var scheme_it = self.schemes.iterator();
+        while (scheme_it.next()) |entry| {
+            var local = std.StringHashMap(void).init(self.env.allocator);
+            defer local.deinit();
+            try self.collectTypeVariables(entry.value_ptr.ty, &local);
+            for (entry.value_ptr.quantified) |quantified|
+                _ = local.remove(quantified);
+            var local_it = local.iterator();
+            while (local_it.next()) |variable|
+                try set.put(variable.key_ptr.*, {});
+        }
+    }
+
+    fn resolveDeep(self: *Infer, ty: Id) TypeError!Id {
+        const resolved = try self.resolveType(ty);
+        if (resolved != ty) return try self.resolveDeep(resolved);
+        const node = self.store.get(resolved);
+        if (node.tag != .apply) return resolved;
+
+        const new_func = try self.resolveDeep(node.payload);
+        var new_args = std.ArrayListUnmanaged(Id){};
+        defer new_args.deinit(self.env.allocator);
+        for (self.store.applyArgs(node)) |arg|
+            try new_args.append(self.env.allocator, try self.resolveDeep(arg));
+        return @constCast(self.store).apply(new_func, new_args.items) catch |err| return err;
+    }
+
+    fn generalize(self: *Infer, ty: Id) TypeError!TypeScheme {
+        var type_vars = std.StringHashMap(void).init(self.env.allocator);
+        defer type_vars.deinit();
+        var env_vars = std.StringHashMap(void).init(self.env.allocator);
+        defer env_vars.deinit();
+        try self.collectTypeVariables(ty, &type_vars);
+        try self.collectEnvironmentVariables(&env_vars);
+
+        var quantified = std.ArrayListUnmanaged([]const u8){};
+        errdefer {
+            for (quantified.items) |name| self.env.allocator.free(name);
+            quantified.deinit(self.env.allocator);
+        }
+        var it = type_vars.iterator();
+        while (it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            if (!env_vars.contains(name))
+                try quantified.append(self.env.allocator, try self.env.allocator.dupe(u8, name));
+        }
+        return .{
+            .ty = try self.resolveDeep(ty),
+            .quantified = try quantified.toOwnedSlice(self.env.allocator),
+        };
+    }
+
+    fn substituteSchemeType(
+        self: *Infer,
+        ty: Id,
+        replacements: *const std.StringHashMap(Id),
+    ) TypeError!Id {
+        const resolved = try self.resolveType(ty);
+        const node = self.store.get(resolved);
+        switch (node.tag) {
+            .sym => {
+                const name = self.store.interner.resolve(node.payload);
+                if (replacements.get(name)) |replacement| return replacement;
+                return resolved;
+            },
+            .apply => {
+                const new_func = try self.substituteSchemeType(node.payload, replacements);
+                var args = std.ArrayListUnmanaged(Id){};
+                defer args.deinit(self.env.allocator);
+                for (self.store.applyArgs(node)) |arg|
+                    try args.append(self.env.allocator, try self.substituteSchemeType(arg, replacements));
+                return @constCast(self.store).apply(new_func, args.items) catch |err| return err;
+            },
+            else => return resolved,
+        }
+    }
+
+    fn instantiate(self: *Infer, scheme: TypeScheme) TypeError!Id {
+        var replacements = std.StringHashMap(Id).init(self.env.allocator);
+        defer replacements.deinit();
+        for (scheme.quantified) |name|
+            try replacements.put(name, try self.freshTypeVar());
+        return try self.substituteSchemeType(scheme.ty, &replacements);
     }
 
     /// Restore the lexical binding that existed before entering a binder.
@@ -375,7 +528,11 @@ pub const Infer = struct {
     }
 
     fn isTypeVariable(name: []const u8) bool {
-        return std.mem.startsWith(u8, name, "_t");
+        if (!std.mem.startsWith(u8, name, "_t") or name.len <= 2) return false;
+        for (name[2..]) |digit| {
+            if (digit < '0' or digit > '9') return false;
+        }
+        return true;
     }
 
     fn resolveType(self: *Infer, ty: Id) TypeError!Id {
@@ -400,9 +557,10 @@ pub const Infer = struct {
                 }
                 return false;
             },
-            // The partial REPL type language currently supports only
-            // symbols and applications. Do not silently conclude that an
-            // unknown Core extension cannot contain the variable.
+            // Type terms are restricted to symbols and applications. A Core
+            // expression node (hole/evar/lambda/...) in a type position is
+            // not an absent occurrence: reject it rather than silently
+            // accepting an incomplete occurs check.
             else => return error.ExtensionNotLowered,
         }
     }
@@ -526,10 +684,9 @@ pub const Infer = struct {
             .sym => {
                 const name = self.store.interner.resolve(node.payload);
                 // platform.debug.print("sym: looking for '{s}'\n", .{name});
-                if (self.env.get(name)) |t| {
-                    // platform.debug.print("sym: found type {d}\n", .{t});
-                    return t;
-                }
+                if (self.schemes.get(name)) |scheme|
+                    return try self.instantiate(scheme);
+                if (self.env.get(name)) |t| return try self.resolveDeep(t);
                 // platform.debug.print("sym: not found\n", .{});
                 return self.unknown();
             },
@@ -541,9 +698,15 @@ pub const Infer = struct {
                 const param_sym = node.payload;
                 const param_name = self.store.interner.resolve(param_sym);
                 const param_type = try self.freshTypeVar();
-                const previous = self.env.get(param_name);
-                try self.env.put(param_name, param_type);
-                defer self.restoreBinding(param_name, previous);
+                const previous = self.schemes.get(param_name);
+                const mono_quantified = try self.env.allocator.alloc([]const u8, 0);
+                errdefer self.env.allocator.free(mono_quantified);
+                const mono_scheme = TypeScheme{
+                    .ty = param_type,
+                    .quantified = mono_quantified,
+                };
+                _ = try self.replaceScheme(param_name, mono_scheme);
+                defer self.restoreScheme(param_name, previous);
                 const body_type = try self.typeOf(body);
                 return try self.func(param_type, body_type);
             },
@@ -576,11 +739,15 @@ pub const Infer = struct {
 
                 const val_t = try self.typeOf(children[0]);
                 const name = self.store.interner.resolve(node.payload);
-                const previous = self.env.get(name);
-                try self.env.put(name, val_t);
-                defer self.restoreBinding(name, previous);
-                // A bind is lexical: its type is the body's type, not the
-                // initializer's type. The binding is restored on every exit.
+                var scheme = try self.generalize(val_t);
+                var scheme_owned = true;
+                errdefer if (scheme_owned) self.deinitScheme(&scheme);
+                const previous = try self.replaceScheme(name, scheme);
+                scheme_owned = false;
+                defer self.restoreScheme(name, previous);
+                // HM let-polymorphism is scoped to this bind. Lambda parameters
+                // use monomorphic schemes; each identifier occurrence gets a
+                // fresh instance of this generalized scheme.
                 return try self.typeOf(children[1]);
             },
             .relation => self.relation(),
@@ -599,7 +766,7 @@ pub const Infer = struct {
                     return try allocator.dupe(u8, "?");
                 }
                 const name = self.store.interner.resolve(node.payload);
-                if (std.mem.startsWith(u8, name, "_t")) {
+                if (isTypeVariable(name)) {
                     return try allocator.dupe(u8, name);
                 }
                 return try allocator.dupe(u8, name);
@@ -978,4 +1145,114 @@ test "infer unification rejects infinite types with occurs check" {
     const integer = try infer.int();
     const recursive = try infer.func(variable, integer);
     try std.testing.expectError(error.TypeMismatch, infer.unify(variable, recursive));
+}
+
+test "type variable names require a numeric suffix" {
+    try std.testing.expect(Infer.isTypeVariable("_t0"));
+    try std.testing.expect(Infer.isTypeVariable("_t42"));
+    try std.testing.expect(!Infer.isTypeVariable("_text"));
+    try std.testing.expect(!Infer.isTypeVariable("_t"));
+    try std.testing.expect(!Infer.isTypeVariable("_t1x"));
+    try std.testing.expect(!Infer.isTypeVariable("t0"));
+}
+
+test "HM let identity is instantiated independently at Int and Bool" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const id_symbol = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const int_call = try store.apply(id_symbol, &.{integer});
+    const bool_call = try store.apply(id_symbol, &.{boolean});
+
+    const first_name = try store.interner.intern("first");
+    const body = try store.bindSymWithBody(first_name, int_call, bool_call);
+    const id_name = try store.interner.intern("id");
+    const root = try store.bindSymWithBody(id_name, identity, body);
+    const lowered = try store.lowerRec(root);
+
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Bool", rendered);
+}
+
+test "HM lambda parameters remain monomorphic inside nested let bindings" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const id = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const int_call = try store.apply(id, &.{integer});
+    const bool_call = try store.apply(id, &.{boolean});
+    const first_name = try store.interner.intern("first");
+    const body = try store.bindSymWithBody(first_name, int_call, bool_call);
+    const lambda = try store.lambdaNative(&.{"id"}, body);
+    const lowered = try store.lowerRec(lambda);
+
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
+}
+
+test "HM does not generalize variables captured from the outer environment" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const id = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const int_call = try store.apply(id, &.{integer});
+    const bool_call = try store.apply(id, &.{boolean});
+
+    const first_name = try store.interner.intern("first");
+    const uses = try store.bindSymWithBody(first_name, int_call, bool_call);
+    const id_name = try store.interner.intern("id");
+    const local_id = try store.bindSymWithBody(id_name, x, uses);
+    const lambda = try store.lambdaNative(&.{"x"}, local_id);
+    const lowered = try store.lowerRec(lambda);
+
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
+}
+
+test "HM restores an outer polymorphic scheme after lexical shadowing" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const id = try store.sym("id");
+    const inner_use = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const outer_use = try store.apply(id, &.{boolean});
+
+    const temp_name = try store.interner.intern("temp");
+    const after_shadow = try store.bindSymWithBody(temp_name, integer, outer_use);
+    const id_name = try store.interner.intern("id");
+    const shadowed = try store.bindSymWithBody(id_name, integer, inner_use);
+    const sequence_name = try store.interner.intern("sequence");
+    const body = try store.bindSymWithBody(sequence_name, shadowed, after_shadow);
+    const root = try store.bindSymWithBody(id_name, identity, body);
+    const lowered = try store.lowerRec(root);
+
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Bool", rendered);
 }
