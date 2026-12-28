@@ -111,7 +111,7 @@ pub const Metric = enum {
     }
 };
 
-const metric_count = std.meta.fields(Metric).len;
+const metric_count = @typeInfo(Metric).@"enum".fields.len;
 
 /// A candidate's comparable objective vector. All candidates in one
 /// Pareto comparison must report exactly the same metric dimensions.
