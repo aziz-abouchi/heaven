@@ -1,0 +1,59 @@
+-- tools/doctor-json.hvn
+-- JSON reporter for the same repository-input inventory as tools/doctor.hvn.
+-- Keep each seq below the parser's bounded application-argument capacity.
+import io
+import stdio
+
+file_present path = (catch (string_length (readFile path)) 0) > 0
+
+json_check label path =
+  (seq
+    (puts "{\"name\":\"")
+    (puts label)
+    (puts "\",\"status\":\"")
+    (if (file_present path) (puts "ok") (puts "error"))
+    (puts "\",\"path\":\"")
+    (puts path)
+    (puts "\"}"))
+
+doctor_json_core_checks =
+  (seq
+    (json_check "build.zig" "build.zig")
+    (puts ",")
+    (json_check "build.zig.zon" "build.zig.zon")
+    (puts ",")
+    (json_check "build.sh" "build.sh")
+    (puts ",")
+    (json_check "Core test suite" "core/test_suite.hvn")
+    (puts ","))
+
+doctor_json_contract_checks =
+  (seq
+    (json_check "Kernel source" "src/kernel/kernel.zig")
+    (puts ",")
+    (json_check "Diagnostic schema" "docs/spec/diagnostic.schema.json")
+    (puts ",")
+    (json_check "Diagnostic contract" "docs/spec/_diagnostic_contract.md")
+    (puts ",")
+    (json_check "Self-hosting contract" "docs/spec/_self_hosted_toolchain.md")
+    (puts ","))
+
+doctor_json_security_checks =
+  (seq
+    (json_check "Trust base" "docs/spec/_trust_base.md")
+    (puts ",")
+    (json_check "Trust consistency check" "tests/trust_check.sh")
+    (puts ",")
+    (json_check "Proof status implementation" "src/core/proof_status.zig")
+    (puts ",")
+    (json_check "Security methodology" "docs/spec/_security_methodology.md"))
+
+doctor_json =
+  (seq
+    (puts "{\"checks\":[")
+    doctor_json_core_checks
+    doctor_json_contract_checks
+    doctor_json_security_checks
+    (putsln "]}"))
+
+doctor_json
