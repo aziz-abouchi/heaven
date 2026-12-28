@@ -23,6 +23,12 @@ doctor =
     (doctor_file "Core test suite" "core/test_suite.hvn")
     (doctor_file "Kernel source" "src/kernel/kernel.zig")
     (doctor_file "Diagnostic schema" "docs/spec/diagnostic.schema.json")
+    (doctor_file "Diagnostic contract" "docs/spec/_diagnostic_contract.md")
+    (doctor_file "Self-hosting contract" "docs/spec/_self_hosted_toolchain.md")
+    (doctor_file "Trust base" "docs/spec/_trust_base.md")
+    (doctor_file "Trust consistency check" "tests/trust_check.sh")
+    (doctor_file "Proof status implementation" "src/core/proof_status.zig")
+    (doctor_file "Kernel facade" "src/kernel/kernel.zig")
     (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))
 
 doctor
