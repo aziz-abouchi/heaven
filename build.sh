@@ -209,11 +209,15 @@ if [ ! -d "$QBE_DIR" ]; then
         rm -f "$QBE_TARBALL_CACHE"
         exit 1
     fi
-    if ! tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | head -1 | grep -q "^qbe-$QBE_VERSION/"; then
-        echo "[FORGE] ERROR: QBE archive has unexpected contents"
-        rm -f "$QBE_TARBALL_CACHE"
-        exit 1
-    fi
+    qbe_first_entry=$(tar -tJf "$QBE_TARBALL_CACHE" 2>/dev/null | awk 'NR == 1 { first = $0 } END { print first }')
+    case "$qbe_first_entry" in
+        "qbe-$QBE_VERSION/"*) ;;
+        *)
+            echo "[FORGE] ERROR: QBE archive has unexpected contents: $qbe_first_entry"
+            rm -f "$QBE_TARBALL_CACHE"
+            exit 1
+            ;;
+    esac
     # Verifier que c'est bien un tarball (et pas une page d'erreur).
     if ! file "$QBE_TARBALL_CACHE" | grep -q "XZ compressed"; then
         echo "[FORGE] ERREUR : $QBE_TARBALL_CACHE n'est pas une archive xz."
