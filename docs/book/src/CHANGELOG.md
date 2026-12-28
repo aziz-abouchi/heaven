@@ -1,3 +1,10 @@
+## 2026-12-28 — Interop : mangling C injectif
+
+- **Défaut observé :** le générateur remplaçait chaque tiret WIT par `_`. Deux packages distincts, `foo-bar:baz` et `foo:bar-baz`, produisaient alors le même préfixe C `foo_bar_baz`, donc des symboles et gardes d'en-tête susceptibles d'entrer en collision.
+- **Correction :** le marqueur d'échappement `z` est doublé (`zz`) et le tiret devient `z2d`. L'encodage est injectif, n'introduit aucun `_` et préserve les noms sans tiret ni `z`, ce qui garde les symboles usuels lisibles. Un simple remplacement du tiret par `_` ou un échappement local non réservé s'est révélé ambigu aux frontières de composants. Les paramètres C reçoivent systématiquement le préfixe `hvn_arg_`, car leurs noms ne font pas partie de l'ABI et ne doivent pas devenir des mots-clés C.
+- **Validation ajoutée :** test unitaire du codage, tests de non-collision des en-têtes y compris un cas adversarial à la frontière des composants, et test de paramètres nommés `int`/`bool`.
+- **Portée :** correction limitée au nommage des symboles C et des gardes d'en-tête. Elle ne revendique ni appel FFI dynamique ni ABI C complète.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
