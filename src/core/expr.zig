@@ -2652,6 +2652,48 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
         },
         .lit => return 0,
         .apply => {
+            const head = store.get(node.payload);
+            if (head.tag == .sym) {
+                const constructor = store.interner.resolve(head.payload);
+                const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                const is_dependent_binder = is_qpi or
+                    std.mem.eql(u8, constructor, "Pi") or
+                    std.mem.eql(u8, constructor, "Sigma");
+                if (is_dependent_binder) {
+                    const args = store.spanSliceConst(node.span_a);
+                    if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                        return std.math.maxInt(usize);
+                    const binder_index: usize = if (is_qpi) 1 else 0;
+                    const codomain_index: usize = if (is_qpi) 2 else 1;
+                    if (is_qpi) {
+                        const quantity_node = store.get(args[0]);
+                        if (quantity_node.tag != .sym) return std.math.maxInt(usize);
+                        const quantity_name = store.interner.resolve(quantity_node.payload);
+                        const valid_quantity = std.mem.eql(u8, quantity_name, "Q0") or
+                            std.mem.eql(u8, quantity_name, "Q1") or
+                            std.mem.eql(u8, quantity_name, "Qomega") or
+                            std.mem.eql(u8, quantity_name, "Qlinear") or
+                            std.mem.eql(u8, quantity_name, "Qerased");
+                        if (!valid_quantity) return std.math.maxInt(usize);
+                    }
+                    const binder = store.get(args[binder_index]);
+                    if (binder.tag != .bind) return std.math.maxInt(usize);
+                    const binder_children = store.spanSliceConst(binder.span_a);
+                    if (binder_children.len != 2) return std.math.maxInt(usize);
+
+                    // The binder's domain is outside its scope; its name
+                    // shadows only the codomain. QPi's quantity is metadata.
+                    var total = countSymUses(store, binder_children[0], name);
+                    const bound = store.interner.resolve(binder.payload);
+                    if (!std.mem.eql(u8, bound, name)) {
+                        total = addUsageCounts(
+                            total,
+                            countSymUses(store, args[codomain_index], name),
+                        );
+                    }
+                    return total;
+                }
+            }
             var total = countSymUses(store, node.payload, name);
             for (store.spanSliceConst(node.span_a)) |child| {
                 total = addUsageCounts(total, countSymUses(store, child, name));
@@ -3292,6 +3334,27 @@ test "countSymUses — bind n'affecte pas les autres noms" {
 
     try std.testing.expectEqual(@as(usize, 2), countSymUses(&store, b, "y"));
     try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, b, "x"));
+}
+
+test "countSymUses respects dependent QPi binder scope" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const nat = try store.sym("Nat");
+    const free_y = try store.sym("y");
+    const binder = try store.bind("x", nat);
+    const type_term = try store.apply(qpi, &.{ qone, binder, free_y });
+
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, type_term, "x"));
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, type_term, "y"));
+
+    const vec = try store.sym("Vec");
+    const domain_y = try store.apply(vec, &.{free_y});
+    const binder_with_y = try store.bind("x", domain_y);
+    const dependent_y = try store.apply(qpi, &.{ qone, binder_with_y, free_y });
+    try std.testing.expectEqual(@as(usize, 2), countSymUses(&store, dependent_y, "y"));
 }
 
 test "countSymUses fails closed on unsupported Core tags" {
