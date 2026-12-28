@@ -130,7 +130,7 @@ test "logical type and representation are independent" {
         .quantity = .one,
     };
     try value.validateLogical();
-    try @import("std").testing.expectError(error.MissingRepresentation, value.validateForLowering);
+    try @import("std").testing.expectError(error.MissingRepresentation, value.validateForLowering());
 }
 
 test "dependent logical types survive without selecting a machine layout" {
