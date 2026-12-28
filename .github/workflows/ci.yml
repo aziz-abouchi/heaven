@@ -116,6 +116,15 @@ jobs:
             exit 1
           fi
 
+      - name: Exercise Heaven-native diagnostic model
+        run: |
+          set -euo pipefail
+          ./zig-out/bin/heaven run tools/diagnostic_model.hvn | tee "$RUNNER_TEMP/heaven-diagnostic-model.txt"
+          grep -Fx "Heaven diagnostic model: ok" "$RUNNER_TEMP/heaven-diagnostic-model.txt"
+          if grep -F "Heaven diagnostic model: invalid" "$RUNNER_TEMP/heaven-diagnostic-model.txt"; then
+            echo "Diagnostic model invariant failed" >&2
+            exit 1
+          fi
       - name: Inspect final WASM imports against host ABI inventory
         run: node tests/wasm_host_abi_artifact.js
 
