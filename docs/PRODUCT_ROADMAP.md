@@ -86,6 +86,8 @@ Critères de sortie :
 
 **Promesse :** exécuter des unités de travail isolées, observables et supervisées.
 
+Cette release établit le socle local des comportements OTP (processus, GenServer, supervision et cycle de vie) sur River. Les garanties de reprise, de préemption et de supervision sont limitées à celles effectivement démontrées ; MPST et la distribution multipartite restent des capacités progressives, non présumées complètes.
+
 Livrables :
 - modèle de processus et de mailbox stabilisé ;
 - ordonnanceur dont les garanties (coopératif, préemptif, équité) sont
@@ -140,6 +142,8 @@ Critères de sortie :
 **Promesse :** fédérer des processus et des machines autonomes avec des contrats
 de communication explicites.
 
+Les protocoles MPST versionnés et leurs projections locales constituent le contrat de communication cible. La supervision OTP coordonne les participants sans masquer l'incertitude liée aux partitions, aux timeouts ou aux redémarrages. HoTT/Cubical reste un chantier du noyau, avec des critères de maturité propres ; son absence d'une release précoce ne le retire pas de la trajectoire de Heaven.
+
 Livrables :
 - transport réseau et identité des nœuds ;
 - découverte, authentification et capacités ;
@@ -190,6 +194,45 @@ GREEN & FAST sont deux objectifs d'efficacité mesurés indépendamment ; ils ne
 - **Régressions** : calibrer les seuils sur le bruit et la variance propres à chaque benchmark. Une régression significative au-delà du budget est corrigée ou fait l'objet d'une exception documentée. Aucun seuil universel arbitraire.
 - Les optimisations ne peuvent sacrifier la correction, la sûreté, le déterminisme ou les diagnostics.
 
+## Chantiers de fondation transversaux : HoTT, OTP et MPST
+
+Ces trois domaines ne sont pas des modules facultatifs. Ils ont des critères de maturité propres, mais restent intégrés aux versions de l'écosystème : aucune version SemVer indépendante du noyau HoTT n'est créée simplement pour refléter son avancement.
+
+### Noyau HoTT / Cubical
+
+Le noyau mathématique est une composante du Core Heaven. Sa maturité ne se réduit ni à la présence de tactiques, ni à l'acceptation de termes par le typechecker.
+
+| Niveau | Capacité attendue | Gate de sortie |
+|---|---|---|
+| H0 | Calcul dépendant, univers, inductifs, représentation De Bruijn et noyau minimal | règles définies, normalisation de référence et corpus positif/négatif |
+| H1 | Types identité, chemins, transport, composition des égalités, équivalences | réduction computationnelle spécifiée et tests de cohérence |
+| H2 | Fondations cubicales : intervalle, composition, remplissage et opérations de chemins | checker indépendant accepte/rejette les termes cubiques du périmètre |
+| H3 | Univalence, HIT, quotients et truncations | règles de calcul documentées, exemples non triviaux et cohérence vérifiée dans le périmètre |
+| H4 | Vérificateur de preuves indépendant, formats de certificats et portabilité | TCB minimal publié, certificats malformés rejetés, preuves reproductibles |
+
+Les tactiques, la recherche automatique et le World Model restent hors du TCB : ils produisent des termes ou certificats que le noyau vérifie. Une tactique qui réussit ne constitue jamais, à elle seule, une preuve. Les niveaux H0-H4 sont des gates techniques, pas des versions de paquet ni des promesses de release datées.
+
+### OTP et modèle de processus River
+
+OTP est le modèle de référence pour le cycle de vie des processus, pas une couche d'API superficielle. Les primitives natives River doivent rendre explicites processus, mailbox, GenServer, liens, moniteurs, supervision et applications.
+
+- **Gate R0 / 0.3.0 :** processus isolés, envoi/réception, arrêt, liens/moniteurs locaux, GenServer et stratégies de supervision (one_for_one, one_for_all, rest_for_one) avec tests de panne et sémantique de redémarrage documentée.
+- **Gate R1 / 0.6.0 :** registre et supervision distribués, identité de nœud, liens/moniteurs distants, reconnexion et partition réseau. Les garanties de livraison, reprise et ordre doivent être qualifiées selon les pannes.
+- **Gate R2 / 1.0.0 :** API de cycle de vie versionnée, compatibilité des comportements, métriques et budgets de ressources, tests de charge et de défaillance reproductibles.
+
+Les continuations préemptives et la reprise de processus ne sont garanties que si l'état restauré, les ressources linéaires, les effets externes et les frontières de panne sont traités explicitement. La supervision OTP ne remplace ni la sûreté des ressources QTT ni la preuve de restauration d'une continuation.
+
+### MPST et sessions distribuées
+
+MPST est le contrat de communication typé entre processus River. Le type global, les projections locales et les endpoints exécutables doivent partager une sémantique et une version de protocole explicites.
+
+- **Gate P0 / 0.2.0 :** syntaxe globale, projection locale, dualité, choix, récursion et validation des rôles ; rejet des projections ambiguës ou non projectables.
+- **Gate P1 / 0.3.0 :** endpoints locaux intégrés aux mailboxes River, payloads typés, consommation linéaire des sessions, traces instrumentées et tests négatifs de fidélité.
+- **Gate P2 / 0.6.0 :** choix multipartites, compatibilité des versions de protocole, timeouts, annulation, erreurs et partitions réseau ; progrès, absence de deadlock et fidélité uniquement pour les fragments dont les hypothèses sont formalisées et vérifiées.
+- **Gate P3 / 1.0.0 :** contrats de sessions stables, évolution compatible/incompatible déclarée, observabilité et interopérabilité inter-nœuds documentées.
+
+Un checker de traces post-hoc ne constitue pas un endpoint typé à l'exécution. L'instrumentation runtime doit établir l'identité des rôles, l'ordre des événements et l'appartenance de chaque message à la session. Les timeouts, annulations, crashs et redémarrages doivent être des transitions protocolaires explicites, pas des exceptions hors modèle.
+
 ## Indicateurs de maturité
 
 - taux de réussite du corpus de programmes de référence ;
@@ -205,7 +248,7 @@ GREEN & FAST sont deux objectifs d'efficacité mesurés indépendamment ; ils ne
 ## Hors périmètre des premières versions
 
 - transpilation complète de Python, C, Rust ou JavaScript ;
-- Cubical HoTT / univalence intégrées au noyau de production ;
+- noyau HoTT/Cubical complet et univalence computationnelle : hors des premières releases, mais chantier de fondation maintenu dans la trajectoire vers la maturité de Heaven ;
 - continuations multi-shot sans modèle de ressources stabilisé ;
 - fédération mondiale sans modèle de sécurité et de cohérence ;
 - gestionnaire de paquets sophistiqué avant la stabilité des modules et ABI.
@@ -244,3 +287,12 @@ La décision et les critères de fidélité sont définis dans `docs/spec/_backe
 ## Validation WIT par le générateur amont (2026-12-26)
 
 La projection ABI neutre vers WIT est accompagnée d'un contrôle CI par `wit-bindgen-cli` épinglé : le WIT généré est parsé par l'outil de référence, les bindings C et les métadonnées du world sont produits, puis le C est vérifié syntaxiquement. Le composant WASM exécutable, le runtime binding et les interfaces async/future/stream restent à construire. Cette validation amont ne doit pas être présentée comme une génération de composant.
+
+
+## Compilateur WASI auto-hébergé et distribution native (2026-12-28)
+
+La distribution du compilateur vise un artefact Heaven compilé en WASI, exécutable par un hôte compatible. Cet artefact doit pouvoir compiler Heaven vers WASI et vers des cibles natives, sous réserve de disposer des sysroots, ABI, runtimes et linkers nécessaires. L'exécution du compilateur sous WASI ne garantit pas à elle seule la disponibilité d'une chaîne native complète.
+
+Le bootstrap est progressif : Zig produit le premier compilateur WASI ; Heaven WASI recompile ensuite les sources du compilateur ; Heaven WASI peut enfin produire des compilateurs natifs pour les cibles validées. Wasmtime est un hôte de référence possible, tandis que Heaven Host désigne notre futur hôte de capacités. River demeure le runtime applicatif et HVM/HBC reste une couche distincte.
+
+Critères de sortie : compilation WASI reproductible, test de bootstrap, au moins une chaîne native validée de bout en bout, manifeste versionné avec digests/provenance/signatures, et exécution sous capacités minimales. La compilation distante et le support natif multi-plateforme complet sont des jalons séparés. Voir la section 13 de `docs/spec/_converged_kernel_protocol_runtime_architecture.md`.
