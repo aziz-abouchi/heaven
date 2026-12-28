@@ -6,6 +6,8 @@ on:
       - 'tools/**'
       - 'tests/tooling/**'
       - 'docs/TOOLING.md'
+      - 'docs/spec/diagnostic.schema.json'
+      - 'docs/spec/_diagnostic_contract.md'
       - '.github/workflows/tooling.yml'
   push:
     branches: [main]
