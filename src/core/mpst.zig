@@ -81,6 +81,7 @@ pub const SessionType = union(enum) {
     /// Checks duality iteratively. Malformed cyclic continuations are rejected;
     /// explicit recursive session types require a future mu/var representation.
     pub fn isDual(self: SessionType, self_role: []const u8, other: SessionType, other_role: []const u8, _store: *Store) bool {
+        _ = _store; // Retained for API compatibility; structural duality needs no Store lookup.
         if (hasCycle(firstNext(self)) or hasCycle(firstNext(other))) return false;
 
         var left = self;
