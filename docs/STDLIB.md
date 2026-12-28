@@ -94,7 +94,7 @@ Wrappers UDP sur magics `@net_*_udp`. ✅
 | Fonction | Magic |
 |---|---|
 | `udp_socket cap` | `@net_socket_udp` |
-| `udp_set_timeout cap fd secs` | `@net_set_timeout` |
+| `udp_set_timeout cap fd secs` | `@net_set_timeout` (capability `net:set_timeout`, distinct from `net:recvfrom`) |
 | `udp_sendto cap fd ip port data` | `@net_sendto` |
 | `udp_recvfrom cap fd` | `@net_recvfrom` |
 
