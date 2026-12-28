@@ -1,8 +1,8 @@
-## 2026-12-28 — Libération sûre des continuations River
+## 2026-12-28 — Rapport JSON du doctor natif
 
-- Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
-- Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
-- Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
+- Ajout d'une sortie JSON structurée pour les 12 entrées contrôlées par le doctor natif.
+- CI vérifie unicité des contrôles, forme du rapport et statut de chaque entrée.
+- Limites documentées : inventaire de présence uniquement, pas un audit complet de l'environnement ni une preuve de sécurité.
 
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
