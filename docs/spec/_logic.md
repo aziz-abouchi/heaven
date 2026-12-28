@@ -43,6 +43,20 @@ L'encodage des nœuds RDF est typé et hexadécimal afin de préserver les valeu
 
 Cette projection ne transmet pas encore les références de prémisses à travers les substitutions. Les résultats restent donc `untrusted`, ne doivent pas être réinjectés automatiquement dans l'ontologie et ne constituent jamais une preuve formelle.
 
+## Assistance au développement et type-driven development
+
+Le module bootstrap `src/knowledge/dev_assistant.zig` fournit une première politique de sélection des moteurs pour dix tâches : complétion de holes, inférence et diagnostic de types, découverte d'instances et d'API, synthèse de motifs, génération de propriétés, recherche de preuves, explication de contraintes et planification de refactorisation.
+
+Son contrat Core structuré transporte un identifiant de snapshot, un nœud hole réel, le type attendu, les bindings locaux et leurs quantités `expr.Quantity`, les effets permis, les capacités et les obligations. Les références sont vérifiées et le contexte est borné avant dispatch. L'identité du hole est extraite du nœud Core, pas acceptée comme un ID indépendant.
+
+Le typechecker et ProofCore ne sont pas des moteurs de recherche présumés disponibles : ce sont des portes de validation indépendantes. Les reçus de validation doivent correspondre au snapshot source et au digest exact du candidat. Une suggestion logique ne modifie jamais le source automatiquement.
+
+### Limites actuelles du typage
+
+Le contexte sait représenter les quantités QTT, mais son extraction depuis les environnements du compilateur n'est pas encore câblée. L'élaboration actuelle refuse encore certaines annotations de quantités. De plus, `src/core/types.zig` contient des parties HM et des stubs explicites : `DependentChecker` n'implémente pas le typage dépendant, et `TypeEnv.infer` reste un stub. Il serait incorrect de présenter aujourd'hui le type-driven development dépendant complet comme opérationnel.
+
+La prochaine intégration doit connecter le compilateur au contexte sans reconstruire ni sérialiser prématurément les types : utiliser les IDs Core du même Store, préserver les multiplicité QTT et la provenance, puis construire des goals miniKanren/Prolog depuis un AST de contraintes typé. Le typechecker doit ensuite vérifier les candidats avec son implémentation réellement disponible.
+
 ## Architecture cible
 
 Les moteurs ne doivent pas être fusionnés. Ils doivent partager :
