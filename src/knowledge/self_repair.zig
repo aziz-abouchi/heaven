@@ -498,7 +498,7 @@ test "performance receipt rejects missing or regressing measurements" {
     try std.testing.expectError(error.MissingPerformanceMeasurement, tx.record(
         try Receipt.init(.performance, digest(1), digest(2), "benchmark-harness", true),
     ));
-    const regression = try Receipt.initPerformance(digest(1), digest(2), "benchmark-harness", 100, 105, .lower_is_better);
+    const regression = try Receipt.initPerformance(digest(1), digest(2), "benchmark-harness", .wall_time_ns, 100, 105, .lower_is_better);
     try std.testing.expectError(error.FailedVerification, tx.record(regression));
     try std.testing.expectEqual(State.rejected, tx.state);
 }
