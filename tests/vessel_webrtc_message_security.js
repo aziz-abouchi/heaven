@@ -5,7 +5,10 @@ const repl = fs.readFileSync('src/vessel/public/repl-frame.html', 'utf8');
 const bridge = fs.readFileSync('src/runtime/webrtc_bridge.zig', 'utf8');
 const queue = fs.readFileSync('src/core/network/queue.zig', 'utf8');
 
-assert.match(repl, /view\.byteLength < 25 \|\| view\.byteLength > MAX_RTC_PACKET_BYTES/);\nassert.match(repl, /if \(peerIdLen !== 32 \|\| dataLen < 25 \|\| dataLen > MAX_RTC_PACKET_BYTES\) return/);\nassert.match(repl, /rtcSendImpl\(peerId, view\.slice\(\)\)/);
+assert.match(repl, /view\.byteLength < 25 \|\| view\.byteLength > MAX_RTC_PACKET_BYTES/);
+assert.match(repl, /if \(peerIdLen !== 32 \|\| dataLen < 25 \|\| dataLen > MAX_RTC_PACKET_BYTES\) return/);
+assert.match(repl, /rtcSendImpl\(peerId, view\.slice\(\)\)/);
+assert.match(repl, /if \(view\[16\] < 1 \|\| view\[16\] > 6\) return/);
 assert.match(repl, /if \(view\[16\] < 1 \|\| view\[16\] > 6\) return/);
 assert.match(repl, /view\[i\] !== expectedPeer\[i\]/);
 assert.match(repl, /MAX_PENDING_RTC_BYTES/);
