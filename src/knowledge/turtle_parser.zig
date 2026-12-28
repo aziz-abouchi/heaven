@@ -616,21 +616,21 @@ pub fn parseTurtle(allocator: std.mem.Allocator, input: []const u8) ParseError![
 test "Turtle parser rejects unsupported literal escapes instead of preserving encoded syntax" {
     try std.testing.expectError(
         ParseError.UnsupportedEscape,
-        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \\"line\\\\nnext\\" ."),
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \"line\\nnext\" ."),
     );
 }
 
 test "Turtle parser rejects relative datatype IRIs" {
     try std.testing.expectError(
         ParseError.RelativeIriUnsupported,
-        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \\"value\\"^^<relative> ."),
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"^^<relative> ."),
     );
 }
 
 test "Turtle parser rejects empty language tags" {
     try std.testing.expectError(
         ParseError.InvalidTerm,
-        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \\"value\\"@ ."),
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"@ ."),
     );
 }
 
