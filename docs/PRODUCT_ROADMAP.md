@@ -86,6 +86,8 @@ Critères de sortie :
 
 **Promesse :** exécuter des unités de travail isolées, observables et supervisées.
 
+Cette release établit le socle local des comportements OTP (processus, GenServer, supervision et cycle de vie) sur River. Les garanties de reprise, de préemption et de supervision sont limitées à celles effectivement démontrées ; MPST et la distribution multipartite restent des capacités progressives, non présumées complètes.
+
 Livrables :
 - modèle de processus et de mailbox stabilisé ;
 - ordonnanceur dont les garanties (coopératif, préemptif, équité) sont
@@ -139,6 +141,8 @@ Critères de sortie :
 
 **Promesse :** fédérer des processus et des machines autonomes avec des contrats
 de communication explicites.
+
+Les protocoles MPST versionnés et leurs projections locales constituent le contrat de communication cible. La supervision OTP coordonne les participants sans masquer l'incertitude liée aux partitions, aux timeouts ou aux redémarrages. HoTT/Cubical reste un chantier du noyau, avec des critères de maturité propres ; son absence d'une release précoce ne le retire pas de la trajectoire de Heaven.
 
 Livrables :
 - transport réseau et identité des nœuds ;
@@ -205,7 +209,7 @@ GREEN & FAST sont deux objectifs d'efficacité mesurés indépendamment ; ils ne
 ## Hors périmètre des premières versions
 
 - transpilation complète de Python, C, Rust ou JavaScript ;
-- Cubical HoTT / univalence intégrées au noyau de production ;
+- noyau HoTT/Cubical complet et univalence computationnelle : hors des premières releases, mais chantier de fondation maintenu dans la trajectoire vers la maturité de Heaven ;
 - continuations multi-shot sans modèle de ressources stabilisé ;
 - fédération mondiale sans modèle de sécurité et de cohérence ;
 - gestionnaire de paquets sophistiqué avant la stabilité des modules et ABI.
