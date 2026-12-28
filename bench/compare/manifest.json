@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "suite": "heaven-green-fast-cross-language",
-  "description": "Equivalent sum-of-squares workload; optimized native binaries; exact output checked before measurement.",
+  "description": "Comparable optimized native workloads; repeated compiler measurements and exact output validation.",
   "workloads": [
     {
-      "id": "sum_squares_3m",
-      "description": "Tail-recursive Heaven / iterative C, Rust and Zig sum of squares; 3,000,000 terms.",
-      "expected_stdout": "9000004500000500000",
-      "unit": "one complete sum_squares(3_000_000)",
+      "id": "sum_squares_48m",
+      "description": "Eight paired differences of tail-recursive Heaven and iterative C, Rust and Zig sum-of-squares workloads; 48 million terms total.",
+      "expected_stdout": "71999664000560",
+      "unit": "48,000,000 integer terms across eight paired sums",
       "implementations": [
         {
           "language": "Heaven",
@@ -80,10 +80,10 @@
       ]
     },
     {
-      "id": "memory_touch_1m",
-      "description": "Allocate one 8 MiB i64 buffer, initialize every element, checksum it and release it.",
-      "expected_stdout": "499999500000",
-      "unit": "one 8 MiB allocation + 1,000,000 writes + 1,000,000 reads + free",
+      "id": "memory_touch_16m",
+      "description": "Allocate one 128 MiB i64 buffer, initialize every element, checksum it and release it using the system allocator.",
+      "expected_stdout": "127999992000000",
+      "unit": "128 MiB system allocation + 16,000,000 writes + reads + free",
       "implementations": [
         {
           "language": "Heaven",
