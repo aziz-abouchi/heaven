@@ -289,13 +289,7 @@ pub const Node = struct {
     span_b: Span,
 };
 
-pub const Quantity = enum(u8) {
-    zero,
-    one,
-    omega,
-    linear,
-    erased,
-};
+pub const Quantity = @import("quantity.zig").Quantity;
 
 pub const FunctionParamSignature = struct {
     name: Sym,
