@@ -1,19 +1,18 @@
--- Allocate, initialize, read and free 1,000,000 i64 values (8 MiB).
--- The same one-buffer/two-pass workload is implemented in C, Rust and Zig.
-fill_values ptr i n =
-  (if (= i n) 0
-    (let ignored (poke_int64 ptr i i)
-      (fill_values ptr (+ i 1) n)))
+-- One raw 8 MiB allocation, sequential initialization and checksum.
+-- Use the low-level memory primitives supported by the MIR/QBE backend.
+fill_values p i n =
+  if (i >= n) 0
+    (seq (poke_int64 p i i) (fill_values p (i + 1) n))
 
-sum_values ptr i n acc =
-  (if (= i n) acc
-    (sum_values ptr (+ i 1) n (+ acc (peek_int64 ptr i))))
+sum_values p i n acc =
+  if (i >= n) acc
+    (sum_values p (i + 1) n (acc + (peek_int64 p i)))
 
 memory_work n =
-  (let arr (array_new n)
-    (let ptr (array_ptr arr)
-      (let ignored (fill_values ptr 0 n)
-        (let result (sum_values ptr 0 n 0)
-          (let released (array_free arr) result)))))
+  let p = (raw_alloc (n * 8)) in
+  let _ = (fill_values p 0 n) in
+  let result = (sum_values p 0 n 0) in
+  let _ = (raw_free p (n * 8)) in
+  result
 
 (memory_work 1000000)
