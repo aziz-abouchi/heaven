@@ -6,6 +6,13 @@
 - Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
 - Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
 
+## 2026-12-28 — Capability UDP dédiée au timeout
+
+- Sépare `net:set_timeout` de `net:recvfrom` afin que le droit de régler un timeout ne soit pas implicitement accordé par le droit de réception.
+- Met à jour le wrapper DNS pour acquérir les deux capabilities distinctes.
+- Ajoute des tests négatifs de séparation des kinds et documente que les sockets UDP exposent encore des descripteurs OS bruts.
+
+
 ## 2026-12-28 — Mise à jour du trust base Store
 
 - Retire l'affirmation obsolète selon laquelle `Store.init` masque encore les échecs de préallocation.
