@@ -17,7 +17,7 @@ assert.match(wasm, /export fn getRuntimeStatsPtr\(\)/);
 assert.match(wasm, /export fn getRuntimeStatsLen\(\)/);
 assert.match(repl, /new BroadcastChannel\('heaven-metrics'\)/);
 assert.match(repl, /len > 1024/);
-assert.match(repl, /fields\.every\(key => Number\.isFinite\(stats\[key\]\)/);
+assert.match(repl, /fields\.every\(key => Number\.isSafeInteger\(stats\[key\]\)/);
 assert.match(repl, /metricsChannel\.postMessage/);
 assert.match(panel, /function isCounter\(value\)/);
 assert.match(panel, /processMemEl\.textContent/);
