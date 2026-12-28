@@ -1,3 +1,9 @@
+## 2026-12-28 — Contrats Hab FRP et backends cibles
+
+- Ajout des spécifications Hab FRP et audit de préparation à la production, avec distinction entre MVU/Behavior/Event existants et FRP complète.
+- Ajout des contrats prospectifs des backends JavaScript, JVM et BEAM, sans revendiquer leur implémentation depuis la MIR.
+- Index documentaire synchronisé.
+
 ## 2026-12-28 — Vérifications de bornes du codec réseau
 
 - Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.

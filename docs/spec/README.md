@@ -116,6 +116,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Interopérabilité et backends
 
+- [`_javascript_backend_plan.md`](./_javascript_backend_plan.md) — contrat et audit du futur backend MIR vers JavaScript ; génération depuis les expressions existante distincte d'un backend MIR, non implémenté.
+- [`_jvm_beam_backends.md`](./_jvm_beam_backends.md) — contrats des backends JVM et BEAM, lowering dédié, runtime et interopérabilité ; architecture prospective, non implémentée.
+
 - [`_bce_host_profiles_v1.md`](./_bce_host_profiles_v1.md) — matching strict des profils JavaScript/WASM distincts des familles de backend.
 - [`_bce_batch_planning_v1.md`](./_bce_batch_planning_v1.md) — résolution atomique et déterministe d'un ensemble d'exigences de capacités.
 
@@ -189,6 +192,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`pattern-dispatch.md`](./pattern-dispatch.md) — décision d'architecture pour un dispatch partagé préservant first-match ; cible non implémentée.
 
 ## Applications natives et Hab
+
+- [`_hab_frp.md`](./_hab_frp.md) — sémantique cible FRP Event/Behavior, propagation transactionnelle sans glitches et intégration River ; proposition, non implémentée intégralement.
+- [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit de livrabilité Hab, inventaire des briques présentes et critères de qualification production ; audit documentaire, pas certification.
 
 - [`_hab_framework_roadmap.md`](./_hab_framework_roadmap.md) — feuille de route indépendante du framework web généraliste Hab : runtime réactif, composants, plateforme navigateur, accessibilité, sécurité, performance et migration Heaven-native.
 
