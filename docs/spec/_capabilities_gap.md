@@ -9,7 +9,7 @@
 | TCP `@net_socket`, `@net_connect`, `@net_listen` | Kinds dédiés, handles OS opaques détenus par Engine | IP:port pour client ; port d'écoute pour listener |
 | TCP `@net_accept`, `@net_read`, `@net_write`, `@net_close` | Kind vérifié avant effet ; handles inconnus, mauvais rôle ou attachés à TLS rejetés | Ressource héritée du socket TCP dans la table Engine |
 | TLS `@tls_connect/read/write/close` | Kind distinct par opération ; handle TLS détenu par Engine | Hostname lié au handle TCP ; NUL dans le hostname rejeté ; validation certificat/hostname par le backend |
-| UDP `@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout` | Kinds vérifiés ; `@net_set_timeout` réutilise encore `net:recvfrom` (séparation dédiée proposée dans #392) | `sendto` contrôle IP:port ; `recvfrom` reste global et les sockets UDP exposent des descripteurs OS bruts, sans table de handles Engine |
+| UDP `@net_socket_udp`, `@net_sendto`, `@net_recvfrom`, `@net_set_timeout` | Kinds distincts, dont `net:set_timeout` ; chaque primitive vérifie son kind avant effet | `sendto` contrôle IP:port ; timeout et réception restent globaux, et les sockets UDP exposent des descripteurs OS bruts sans table de handles Engine ni provenance par socket |
 | Filesystem `@fs_read` | Handle `fs_read`, kind et scope contrôlés ; NUL et segments `..` rejetés | Canonicalisation réelle, symlinks et TOCTOU non résolus |
 | E-Graph `@egraph_snapshot` | Handle `egraph_snapshot` vérifié | Échoue fermé avec `NotSupported` tant que le snapshot réel n'est pas implémenté |
 | HTTP agrégé `@net_http_respond` | Échoue fermé avec `NotSupported` | Ne contourne pas les capabilities TCP |
@@ -17,7 +17,7 @@
 - `cap_acquire(scope)` crée ou réutilise un identifiant dans `Engine.capabilities` ; l'acquisition reste self-service.
 - `checkCap(engine, id, kind, resource)` rejette les ID inconnus, les kinds incompatibles et les ressources hors scope.
 - Le kind universel `any` n'est pas accepté. Les scopes sont exacts par défaut ; le suffixe explicite `*` demande un préfixe. Le matching réseau tient compte du séparateur IP:port.
-- `@net_set_timeout` rejette les descripteurs/secondes négatifs et les conversions secondes→nanosecondes qui déborderaient `u64` ; il est indisponible sur les cibles freestanding.
+- `@net_set_timeout` exige le kind distinct `net:set_timeout` (pas `net:recvfrom`) et rejette les descripteurs/secondes négatifs ainsi que les conversions secondes→nanosecondes qui déborderaient `u64` ; il est indisponible sur les cibles freestanding. Cette capability n'est pas encore liée à un handle UDP Engine-owned : sa portée reste globale.
 
 ## Limites de sécurité restantes
 
