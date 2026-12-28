@@ -90,14 +90,15 @@ Le die met plusieurs secondes à chauffer. Sur des benchs courts
 (< 5 s), `delta = 0.0 C`. Pour voir une variation, il faut des
 runs de 30 s+ (`--loop` élevé).
 
-### TCO WASM/QBE (2026-10-01)
-Les self-tail-calls sont transformes en boucle dans `mir_qbe.zig`
-et `mir_wat.zig` : un `call_user` terminal vers la fonction
-courante devient un saut au bloc d'entree. Consequence : plus
-besoin de `-W max-wasm-stack=67108864`, la pile native reste
-petite. `count_down 10000000` compile et tourne sur les deux
-backends. La TCO ne couvre pas encore la recursion mutuelle ni
-les trampolines multi-fonctions.
+### TCO WASM/QBE (mise à jour 2026-12-28)
+Les self-tail-calls sont transformés en boucle dans `mir_qbe.zig`
+et `mir_wat.zig`. La récursion mutuelle en position terminale est
+également fusionnée par SCC dans le MIR pour les cas couverts par
+`fuseTailSCCs`; le backend WASM utilise en outre `return_call`
+lorsque la cible le permet. Les limites restantes concernent notamment
+les SCC d'arités incompatibles et les trampolines généraux. Ne pas
+confondre ces transformations avec une TCO universelle de tous les
+appels indirects ou de toutes les formes de contrôle.
 
 ### Interprète en `--run-test` vs `bench-interp`
 `time ./heaven --run-test <file>` mesure le processus complet :
@@ -338,43 +339,58 @@ Les anciens résultats produits avec la sélection du meilleur run ne doivent pa
 
 **Limite maintenue :** ce harness compare deux backends Heaven. Il ne mesure pas encore le temps de compilation isolé, ne fournit pas de baseline Zig équivalente et ne mesure pas directement les copies, branches, instructions ou énergie par tâche.
 
-## GREEN & FAST — comparaison native Heaven / C / Rust / Zig (2026-12-27)
+## GREEN & FAST — comparaison native Heaven / C / Rust / Zig (mise à jour 2026-12-28)
 
-Une première tranche exécutable du comparateur inter-langages est disponible dans
-`bench/compare/`. Elle complète les trois backends Heaven ci-dessus et le
-harness de représentations ; elle ne les remplace pas.
+Le comparateur exécutable de `bench/compare/` mesure séparément le
+temps de compilation et le temps d'exécution. Il ne remplace ni les
+benchmarks des trois backends Heaven, ni le harness de représentations.
 
-Depuis la racine, après `zig build -Doptimize=ReleaseFast` :
+Commande CI de référence :
 
 ```sh
-python3 bench/compare/run.py --runs 9 --require-all
+python3 bench/compare/run.py --runs 5 --build-runs 3 --require-all
 ```
 
-Le manifeste `bench/compare/manifest.json` définit le workload commun
-`sum_squares(3_000_000)`, ses sources C/Rust/Zig et son programme Heaven
-compilé par QBE. Chaque binaire doit produire exactement la même valeur sur stdout (un seul saut de ligne final est normalisé) avant
-que ses mesures soient admises ; stderr ne peut jamais servir de résultat.
-Les builds sont mesurés séparément des exécutions ; une chauffe est exclue,
-puis les répétitions brutes, leurs médianes et le p95 nearest-rank sont
-conservés. La durée murale correspond à un processus frais et inclut son
-lancement, sa terminaison et la capture de sortie, pas seulement le corps
-algorithmique.
+Le protocole conserve trois invocations de compilation par implémentation
+(médiane, p95 et échantillons bruts), puis une chauffe exclue et cinq
+exécutions dans des processus frais. La mesure murale n'utilise plus de
+boucle de polling à 1 ms, qui perturbait les programmes courts. Sous Linux,
+GNU `time` fournit le CPU et le RSS du processus enfant ; hors de cette
+plateforme, les compteurs indisponibles restent nuls. L'énergie RAPL est
+celle du package et inclut le bruit des autres processus.
 
-Le rapport JSON enregistre commit, environnement, processeur, versions de
-compilateurs, commandes/options, empreintes des sources, durée de build,
-durée murale, CPU, RSS et énergie package RAPL lorsque ces compteurs sont
-accessibles. Les dimensions manquantes restent nulles. L'énergie package
-inclut le bruit du système ; le RSS échantillonné à 1 ms peut manquer les pics
-très courts. Les compteurs d'allocations, octets alloués et octets copiés ne
-sont pas inventés à partir du RSS : ils restent indisponibles jusqu'à
-l'instrumentation dédiée des runtimes/allocateurs.
+Deux workloads sont présents :
 
-Le front de Pareto traite séparément durée, RSS et énergie et ne classe pas
-une ligne dont une dimension manque. Le workload initial valide la chaîne
-comparative, pas une supériorité générale. Il faut étendre le corpus aux
-allocations et structures de données, chaînes/parsing, I/O, concurrence,
-acteurs River et workloads Hab avant de publier un classement global.
+- `sum_squares_48m` : huit différences appariées de sommes de carrés,
+  soit 48 millions de termes. Heaven utilise la récursion terminale ;
+  C, Rust et Zig utilisent des boucles. Les résultats restent dans i64.
+- `memory_touch_16m` : allocation système de 128 MiB, initialisation,
+  lecture/checksum et libération. Heaven/QBE, C, Rust `System` et Zig
+  `c_allocator` utilisent des chemins d'allocation comparables.
 
-Voir [bench/compare/README.md](../../bench/compare/README.md) pour le protocole,
-les limites et l'extension du manifeste.
+Chaque binaire doit produire exactement la sortie attendue avant que ses
+mesures soient admises. Le rapport JSON conserve les commandes, options,
+versions, empreintes des sources, échantillons bruts, médianes et p95.
+Les compteurs d'allocations et les octets copiés ne sont pas déduits du RSS.
 
+Pour isoler les coûts internes du compilateur Heaven, définir
+`HEAVEN_PROFILE_COMPILE=1`. `compile-qbe` publie alors les durées de
+lecture source, initialisation du Store/Heaven, parsing, lowering MIR,
+émission QBE, backend QBE, édition de liens et copie du binaire. Ces
+phases sont également conservées dans le rapport de compilation.
+L'initialisation du Store utilise des réservations proportionnelles à
+la taille du source, bornées et extensibles, plutôt qu'une réservation
+maximale systématique pour les petits programmes.
+
+**Périmètre important :** la durée Heaven mesurée correspond à la commande
+`heaven compile-qbe`, qui inclut QBE et l'édition de liens native. Elle
+n'inclut pas la compilation/bootstrap du compilateur Heaven lui-même.
+Les temps de build complets du projet sont une mesure distincte.
+
+Ces workloads constituent une base de diagnostic, pas une preuve de
+supériorité générale. Les conclusions doivent attendre les nouveaux
+résultats CI et l'extension du corpus aux chaînes/parsing, structures de
+données, allocations variées, I/O, concurrence et distribution.
+
+Voir [bench/compare/README.md](../../bench/compare/README.md) pour le
+manifeste, les commandes et les limites détaillées.
