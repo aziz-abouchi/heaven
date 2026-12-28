@@ -1,5 +1,7 @@
 -- tools/diagnostic_model.hvn
 -- Modele source typé commun aux consommateurs CLI, LSP, tests et CI.
+import io
+import stdio
 -- Le statut de preuve est indépendant de la sévérité.
 module DiagnosticModel
 
@@ -73,4 +75,17 @@ related_count related_nil = 0
 related_count (related_cons _ rest) = 1 + (related_count rest)
 
 -- Position coordinates are zero-based UTF-16 code units, as in LSP.
-position line character = position line character
+
+-- Smoke contract: "proved" requires evidence; non-proof statuses do not.
+diagnostic_model_smoke =
+  (if (proof_claim_valid proof_proved (some (proof_evidence "kernel" "0.1" "sha256:fixture")))
+    (if (proof_claim_valid proof_proved none)
+      false
+      (if (proof_claim_valid proof_tested none)
+        (if (proof_claim_valid proof_trusted none) true false)
+        false))
+    false)
+
+putsln (if diagnostic_model_smoke
+  "Heaven diagnostic model: ok"
+  "Heaven diagnostic model: invalid")
