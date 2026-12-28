@@ -1772,3 +1772,9 @@ sont déjà intégrées dans les chapitres :
 - Les charges JSON illisibles produisent `ParseError` (-32700) avec `id: null`.
 - Les enveloppes non objets, sans `jsonrpc`/`method`, avec une version autre que `2.0` ou un identifiant explicitement invalide produisent `InvalidRequest` (-32600).
 - Ajout de tests de sérialisation des deux codes d'erreur et de l'identifiant nul.
+
+
+## 2026-12-28 — Écriture complète des trames LSP
+
+- Remplace les deux écritures stdout supposées complètes par une boucle qui avance jusqu'à transmission de tous les octets.
+- Une erreur d'E/S ou une écriture de zéro octet interrompt la trame ; le corps n'est pas envoyé si l'en-tête n'a pas été intégralement écrit.
