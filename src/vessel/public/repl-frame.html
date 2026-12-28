@@ -103,6 +103,7 @@
     let messageQueue = [];
     let messageMetadata = Object.create(null);
     let queuedMessageBytes = 0;
+    let pendingMessageCount = 0;
     let nextMessageId = 1;
     const MAX_RTC_PACKET_BYTES = 1024 * 1024;
     const MAX_PENDING_RTC_MESSAGES = 1024;
@@ -130,22 +131,27 @@
       const msg_type = view[16];
       if (msg_type < 1 || msg_type > 6) return;
       const payloadLength = view.byteLength - 25;
-      if (messageQueue.length >= MAX_PENDING_RTC_MESSAGES ||
+      if (pendingMessageCount >= MAX_PENDING_RTC_MESSAGES ||
           queuedMessageBytes + payloadLength > MAX_PENDING_RTC_BYTES) return;
 
-      let id = nextMessageId;
-      do {
+      let id = 0;
+      for (let attempts = 0; attempts < MAX_PENDING_RTC_MESSAGES; attempts++) {
+        const candidate = nextMessageId;
         nextMessageId = nextMessageId >= 0xffffffff ? 1 : nextMessageId + 1;
-        if (!messageMetadata[id] && !messageQueue.some(message => message.id === id)) break;
-        id = nextMessageId;
-      } while (id !== nextMessageId);
-      if (messageMetadata[id] || messageQueue.some(message => message.id === id)) return;
+        if (!messageMetadata[candidate] &&
+            !messageQueue.some(message => message.id === candidate)) {
+          id = candidate;
+          break;
+        }
+      }
+      if (id === 0) return;
 
       const peer_id = view.slice(0, 16);
       const timestamp = new DataView(view.buffer, view.byteOffset + 17, 8).getBigUint64(0, true);
       const payload = view.slice(25);
       messageQueue.push({ id, peer_id, msg_type, timestamp, payload });
       queuedMessageBytes += payload.length;
+      pendingMessageCount++;
     }
 
     const swarmChannel = new BroadcastChannel('heaven-swarm');
@@ -313,6 +319,7 @@
         const meta = messageMetadata[msgId];
         if (!meta) return;
         queuedMessageBytes -= meta.payload.length;
+        pendingMessageCount--;
         delete messageMetadata[msgId];
       },
       js_ollama_query: (promptPtr, promptLen, outPtr, outMax) => {
