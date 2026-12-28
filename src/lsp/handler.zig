@@ -145,6 +145,33 @@ pub fn handleMethodNotFound(allocator: std.mem.Allocator, id_json: []const u8, m
     return protocol.formatErrorWithIdJson(allocator, id_json, -32601, message.items);
 }
 
+pub fn handleParseError(allocator: std.mem.Allocator) anyerror![]u8 {
+    return protocol.formatErrorWithIdJson(allocator, "null", -32700, "Parse error");
+}
+
+pub fn handleInvalidRequest(allocator: std.mem.Allocator) anyerror![]u8 {
+    return protocol.formatErrorWithIdJson(allocator, "null", -32600, "Invalid Request");
+}
+
+test "LSP parse error uses JSON-RPC parse-error code and null id" {
+    const allocator = std.testing.allocator;
+    const response = try handleParseError(allocator);
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value.object.get("id").? == .null);
+    try std.testing.expectEqual(@as(i64, -32700), parsed.value.object.get("error").?.object.get("code").?.integer);
+}
+
+test "LSP invalid envelope uses JSON-RPC invalid-request code and null id" {
+    const allocator = std.testing.allocator;
+    const response = try handleInvalidRequest(allocator);
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value.object.get("id").? == .null);
+    try std.testing.expectEqual(@as(i64, -32600), parsed.value.object.get("error").?.object.get("code").?.integer);
+}
 pub fn handleInvalidParams(allocator: std.mem.Allocator, id_json: []const u8, method: []const u8) anyerror![]u8 {
     var message: std.ArrayListUnmanaged(u8) = .{};
     defer message.deinit(allocator);
