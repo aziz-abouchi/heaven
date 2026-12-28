@@ -300,6 +300,34 @@ test "wide rational narrows only after interval extrema are selected" {
     try std.testing.expect(minimum_rational.eql(try Rational.init(-1, 2)));
 }
 
+test "wide rational comparison agrees with exact small cross products" {
+    var an: i64 = -12;
+    while (an <= 12) : (an += 1) {
+        var ad: u64 = 1;
+        while (ad <= 12) : (ad += 1) {
+            var bn: i64 = -12;
+            while (bn <= 12) : (bn += 1) {
+                var bd: u64 = 1;
+                while (bd <= 12) : (bd += 1) {
+                    const left = WideRational{
+                        .numerator = an,
+                        .denominator = ad,
+                    };
+                    const right = WideRational{
+                        .numerator = bn,
+                        .denominator = bd,
+                    };
+                    const lhs = an * @as(i64, @intCast(bd));
+                    const rhs = bn * @as(i64, @intCast(ad));
+                    const expected: std.math.Order =
+                        if (lhs < rhs) .lt else if (lhs > rhs) .gt else .eq;
+                    try std.testing.expectEqual(expected, left.compare(right));
+                }
+            }
+        }
+    }
+}
+
 test "wide rational division keeps sign and delays narrowing" {
     const quotient = try Rational.divWide(
         try Rational.init(-1, @as(u64, 1) << 63),
