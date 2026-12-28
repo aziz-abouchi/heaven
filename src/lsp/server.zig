@@ -162,9 +162,15 @@ fn parseContentChanges(allocator: std.mem.Allocator, params: std.json.Value) !?[
     const changes = try allocator.alloc(ContentChange, changes_value.array.items.len);
     errdefer allocator.free(changes);
     for (changes_value.array.items, 0..) |item, index| {
-        const text = jsonStringField(item, "text") orelse return null;
+        const text = jsonStringField(item, "text") orelse {
+            allocator.free(changes);
+            return null;
+        };
         const range_value = jsonObjectField(item, "range");
-        const range: ?Range = if (range_value) |value| jsonRange(value) orelse return null else null;
+        const range: ?Range = if (range_value) |value| jsonRange(value) orelse {
+            allocator.free(changes);
+            return null;
+        } else null;
         changes[index] = .{ .range = range, .text = text };
     }
     return changes;
