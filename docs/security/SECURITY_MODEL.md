@@ -1,7 +1,7 @@
 # Heaven Security Engineering
 
-**Date : 2026-12-24**  
-**Statut : cadre proposé, première revue du dépôt ; contrôles partiellement absents ou non vérifiés.**  
+**Date de révision : 2026-12-28**  
+**Statut : cadre de référence maintenu ; contrôles et limites sont réévalués au fil des changements, plusieurs audits restent ouverts.**  
 **Portée : langage, compilateur, runtime, backends, outils, chaîne de build et distribution.**
 
 Ce document établit une méthode de réduction du risque. Il ne prétend ni que Heaven est sécurisé, ni qu'une suite de tests peut démontrer l'absence de vulnérabilités inconnues.
@@ -19,6 +19,8 @@ Nous poursuivons cinq objectifs :
 5. pouvoir identifier, corriger, retirer et reconstruire rapidement un artefact vulnérable.
 
 **Règle fail-closed :** entrée invalide, certificat absent, profil sémantique inconnu, budget épuisé ou dépendance non vérifiée ne doivent jamais être interprétés comme une autorisation implicite.
+
+L'état concret des autorisations est suivi dans la matrice des capabilities (`docs/spec/_capability_enforcement.md`) ; les garanties et limites mémoire du Store sont suivies dans le trust base (`docs/spec/_trust_base.md`). Ces documents décrivent l'état observé du code et ne remplacent pas une revue de sécurité indépendante.
 
 ## 2. Modèle de menace
 
