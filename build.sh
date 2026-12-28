@@ -279,13 +279,19 @@ echo "[FORGE] Compilation native..."
 # optimisees). ReleaseFast monte a ~500-1000.
 zig build -Doptimize=ReleaseFast
 
-echo "[FORGE] Tests..."
-zig build test
+# CI runs the same suites once, captures their logs, then lets docgen
+# consume that evidence. Local builds keep the historical test/doc refresh.
+if [ "${HEAVEN_SKIP_BUILD_TESTS:-0}" = "1" ]; then
+    echo "[FORGE] Tests différés (HEAVEN_SKIP_BUILD_TESTS=1)."
+else
+    echo "[FORGE] Tests..."
+    zig build test
+fi
 
 #─── Documentation factuelle ───
-# Regenere les chiffres du README (tests, dates) pour eviter que le
-# CI (docgen --check) echoue sur un push. Non bloquant.
-if command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
+if [ "${HEAVEN_SKIP_DOCGEN:-0}" = "1" ]; then
+    echo "[FORGE] Génération documentaire différée (HEAVEN_SKIP_DOCGEN=1)."
+elif command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
     echo "[FORGE] Mise a jour doc (docgen)..."
     python3 scripts/docgen.py || echo "[FORGE] docgen echoue (non bloquant)"
     python3 scripts/status_gen.py || echo "[FORGE] status_gen echoue (non bloquant)"
