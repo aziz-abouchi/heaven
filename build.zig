@@ -526,6 +526,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{
             .{ .name = "knowledge_orchestrator", .module = knowledge_orchestrator_mod },
             .{ .name = "knowledge_reasoning", .module = knowledge_reasoning_mod },
+            .{ .name = "expr", .module = expr_mod },
         },
     });
 
