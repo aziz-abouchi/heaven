@@ -17,7 +17,7 @@ The current model validates diagnostic fields at the boundary rather than preten
 
 Proof status is independent of severity and message wording. A consumer must never infer a proof claim from display text. A producer must validate the concrete related-information entries, URI, source range and all serialized values before allocating or emitting an LSP/CLI payload.
 
-The 25 CI probes exercise accepted and rejected field combinations. They do not establish that all CLI, LSP or runtime producers have migrated, and they are not a formal proof of the implementation.
+The 28 CI probes exercise accepted and rejected field combinations. They do not establish that all CLI, LSP or runtime producers have migrated, and they are not a formal proof of the implementation.
 
 ## Next step
 
