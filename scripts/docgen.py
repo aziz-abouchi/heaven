@@ -46,16 +46,16 @@ def sh(*cmd):
             stdout = stdout.decode("utf-8", errors="replace")
         if isinstance(stderr, bytes):
             stderr = stderr.decode("utf-8", errors="replace")
-        return stdout + stderr + f"\\nDOCGEN ERROR: command timed out after {command_timeout()}s\\n"
+        return stdout + stderr + f"\nDOCGEN ERROR: command timed out after {command_timeout()}s\n"
     except OSError as exc:
         EXIT_CODES[label] = 127
-        return f"DOCGEN ERROR: could not execute command: {exc}\\n"
+        return f"DOCGEN ERROR: could not execute command: {exc}\n"
     EXIT_CODES[label] = result.returncode
     return result.stdout + result.stderr
 
 
 def parse_zig_test_summary(output):
-    match = re.search(r"(\\d+)/(\\d+) tests passed", output)
+    match = re.search(r"(\d+)/(\d+) tests passed", output)
     if not match:
         return None
     passed, total = map(int, match.groups())
@@ -63,7 +63,7 @@ def parse_zig_test_summary(output):
 
 
 def parse_heaven_test_totals(output):
-    matches = re.findall(r"Total: (\\d+) / (\\d+)", output)
+    matches = re.findall(r"Total: (\d+) / (\d+)", output)
     if not matches:
         return None
     totals = [(int(passed), int(total)) for passed, total in matches]
