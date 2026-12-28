@@ -110,7 +110,7 @@ pub const GlobalProtocol = struct {
 
 test "MPST projection rejects roles absent from the complete protocol" {
     const allocator = std.testing.allocator;
-    var second = try allocator.create(GlobalProtocol);
+    const second = try allocator.create(GlobalProtocol);
     second.* = .{
         .from = "B",
         .to = "C",
@@ -146,7 +146,7 @@ test "MPST projection rejects roles absent from the complete protocol" {
 
 test "MPST projection keeps a role across later uninvolved protocol steps" {
     const allocator = std.testing.allocator;
-    var second = try allocator.create(GlobalProtocol);
+    const second = try allocator.create(GlobalProtocol);
     second.* = .{
         .from = "B",
         .to = "C",
@@ -176,7 +176,7 @@ test "MPST projection keeps a role across later uninvolved protocol steps" {
 
 test "MPST projected continuation owns and frees nested endpoint nodes" {
     const allocator = std.testing.allocator;
-    var second = try allocator.create(GlobalProtocol);
+    const second = try allocator.create(GlobalProtocol);
     second.* = .{
         .from = "B",
         .to = "C",
@@ -207,7 +207,7 @@ test "MPST projected continuation owns and frees nested endpoint nodes" {
 
 test "MPST global protocol deinit is idempotent for owned suffixes" {
     const allocator = std.testing.allocator;
-    var second = try allocator.create(GlobalProtocol);
+    const second = try allocator.create(GlobalProtocol);
     second.* = .{
         .from = "B",
         .to = "C",
