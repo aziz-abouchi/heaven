@@ -2,11 +2,4 @@
 -- Pairing keeps the final checksum inside signed i64 while extending useful
 -- execution time beyond process-startup noise.
 fn sum_squares(n, acc) = (if (= n 0) acc (sum_squares (- n 1) (+ acc (* n n))))
-(+ (- (sum_squares 3000000 0) (sum_squares 2999999 0))
-   (- (sum_squares 2999998 0) (sum_squares 2999997 0))
-   (- (sum_squares 2999996 0) (sum_squares 2999995 0))
-   (- (sum_squares 2999994 0) (sum_squares 2999993 0))
-   (- (sum_squares 2999992 0) (sum_squares 2999991 0))
-   (- (sum_squares 2999990 0) (sum_squares 2999989 0))
-   (- (sum_squares 2999988 0) (sum_squares 2999987 0))
-   (- (sum_squares 2999986 0) (sum_squares 2999985 0))
+(+ (+ (+ (- (sum_squares 3000000 0) (sum_squares 2999999 0)) (- (sum_squares 2999998 0) (sum_squares 2999997 0))) (+ (- (sum_squares 2999996 0) (sum_squares 2999995 0)) (- (sum_squares 2999994 0) (sum_squares 2999993 0)))) (+ (+ (- (sum_squares 2999992 0) (sum_squares 2999991 0)) (- (sum_squares 2999990 0) (sum_squares 2999989 0))) (+ (- (sum_squares 2999988 0) (sum_squares 2999987 0)) (- (sum_squares 2999986 0) (sum_squares 2999985 0)))))
