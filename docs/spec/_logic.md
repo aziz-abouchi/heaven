@@ -68,7 +68,7 @@ Depuis le shell (`run*`, `ask`) :
        ▼
     self.kanren.solve(pred, args)  ← logic/kanren.KanrenEngine (Term-based)
 
-Deux pipelines **indépendants**. Pas de partage d'état.
+Les moteurs conservent leurs représentations et leurs espaces d'exécution propres. Depuis le pont `KnowledgeLogicSnapshot`, ils peuvent désormais recevoir une projection commune en lecture seule des assertions du `KnowledgeStore` sous la relation `rdf_triple/3`. Ce n'est pas un partage mutable d'état : le snapshot source reste autoritaire et les deux moteurs reçoivent des copies cohérentes. Les solutions restent non certifiées et ne portent pas encore les références de prémisses.
 
 ## Décision D2
 
