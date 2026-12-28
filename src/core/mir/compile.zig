@@ -965,7 +965,12 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // Si la valeur est un lambda, enregistrer la fonction
             const val_node = store.get(val_id);
             if (val_node.tag == .lambda) {
-                const fn_def = try self.compileLambda(store, val_id);
+                var fn_def = try self.compileLambda(store, val_id);
+                // A named lambda binding can carry the same declared Core
+                // signature contract as a top-level function. Attach only
+                // when parameter names/arity match; never infer missing QTT.
+                fn_def.signature = declaredSignatureBinding(store, sym, fn_def.param_names, false);
+                try fn_def.attachTypedSignatureParameters(store);
                 try self.fn_defs.put(sym, fn_def);
             }
             // Ajouter la variable locale
