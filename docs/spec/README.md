@@ -138,6 +138,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Runtime, continuations et mémoire
 
+- [`_runtime_telemetry.md`](./_runtime_telemetry.md) — métriques bornées Engine/Store, buffer WASM sans allocation et contrat de publication HDE ; les valeurs de mémoire processus restent des estimations, pas du RSS.
+
 - [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
 
