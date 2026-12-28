@@ -178,14 +178,17 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Applications natives et Hab
 
 - [`_hde_control_plane.md`](./_hde_control_plane.md) — contrat commun d'identité, événements, commandes, métriques, capacités, permissions et composition des outils HDE ; architecture proposée, sans prétendre à un plan de contrôle déjà implémenté.
+
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
 
+- [`_heaven_web_ide.md`](./_heaven_web_ide.md) — feuille de route H0–H4 de l'application Heaven Web IDE construite avec Hab ; Hab reste un framework web généraliste indépendant.
+- [`_heaven_development_environment.md`](./_heaven_development_environment.md) — architecture de la suite d'outils distincts : Debugger, Process Manager, Resources Manager, Profiler, Quality & Verification, E-Graph Studio et REPL.
 - [`_hab_reactive_engine.md`](./_hab_reactive_engine.md) — runtime réactif Hab : cellules versionnées, scopes, transactions et scheduling borné ; prototype JS bootstrap.
 - [`_reactive_cells_propagators.md`](./_reactive_cells_propagators.md) — sémantique des cellules, propagateurs, monotonie, conflits et limites.
 - [`_reactive_compiler_lowering.md`](./_reactive_compiler_lowering.md) — contrat de lowering des graphes réactifs depuis Heaven vers les runtimes.
 - [`_river_reactive_scheduling.md`](./_river_reactive_scheduling.md) — frontière Heaven/River/Hab et scheduling réactif.
 
-- [`_hab_workbench.md`](./_hab_workbench.md) — architecture du Workbench Hab : IDE, E-Graph Studio, Runtime Observatory, contrats de données et lots H0-H6. Décision et trajectoire ; intégration complète non réalisée.
+- [`_hab_workbench.md`](./_hab_workbench.md) — ancien document de cadrage du Workbench, conservé comme pointeur historique ; son périmètre produit est remplacé par les documents HDE et Heaven Web IDE ci-dessus.
 - [`_integration_contracts.md`](./_integration_contracts.md) — convergence Heaven/River/Hab, Artifact comme enveloppe commune, permissions et premier parcours conversationnel vérifiable.
 
 ## Plans et chantiers
