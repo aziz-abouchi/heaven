@@ -550,11 +550,13 @@ const TestWriter = struct {
     len: usize = 0,
     max_chunk: usize = 64,
     fail_after: ?usize = null,
+    over_report: bool = false,
 
     fn write(self: *TestWriter, bytes: []const u8) anyerror!usize {
         if (self.fail_after) |limit| {
             if (self.len >= limit) return error.InjectedWriteFailure;
         }
+        if (self.over_report) return bytes.len + 1;
         const count = @min(bytes.len, self.max_chunk);
         if (count == 0) return 0;
         if (count > self.storage.len - self.len) return error.TestBufferFull;
@@ -573,6 +575,11 @@ test "LSP transport frame writer retries short writes across header and body" {
 test "LSP transport write-all rejects zero-progress writers" {
     var writer = TestWriter{ .max_chunk = 0 };
     try std.testing.expectError(error.WriteZero, writeAllTo(&writer, "x"));
+}
+
+test "LSP transport write-all rejects impossible writer counts" {
+    var writer = TestWriter{ .over_report = true };
+    try std.testing.expectError(error.InvalidWriteCount, writeAllTo(&writer, "x"));
 }
 
 test "LSP transport write-all propagates writer failures after partial output" {
