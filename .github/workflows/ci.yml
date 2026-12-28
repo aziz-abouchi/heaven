@@ -51,6 +51,8 @@ jobs:
         run: python3 -m unittest discover -s tests/fuzz -p 'test_*.py' -v
       - name: Benchmark metrics parser unit tests
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
+      - name: Documentation fact extractor fail-closed tests
+        run: python3 -m unittest discover -s tests -p 'test_docgen.py' -v
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
@@ -165,6 +167,9 @@ jobs:
           fi
 
       - name: Prepare vendor + build (native + wasm)
+        env:
+          HEAVEN_SKIP_BUILD_TESTS: "1"
+          HEAVEN_SKIP_DOCGEN: "1"
         run: bash build.sh
       - name: Run first Heaven-native doctor
         run: |
@@ -224,10 +229,16 @@ jobs:
       - name: Canonical dump-sexpr CLI (including explicit rejects)
         run: bash tests/dump_sexpr_cli.sh
 
-      - name: Run unit tests (no network)
+      - name: Run unit tests (no network; retain docgen evidence)
         env:
           HEAVEN_STRICT_QBE: "1"
-        run: zig build -Dnetwork=false test
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/heaven-test-evidence"
+          mkdir -p "$evidence"
+          printf '%s\n' "$(git rev-parse HEAD)" > "$evidence/commit"
+          zig build -Dnetwork=false test --summary all 2>&1 | tee "$evidence/zig-test.log"
+          touch "$evidence/zig-test.ok"
 
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
@@ -268,13 +279,22 @@ jobs:
         run: ./zig-out/bin/heaven test tests/test_knowledge_propagator.hvn
 
       - name: Run Heaven regression suite (core/test_suite.hvn)
-        run: zig build -Dnetwork=false test-regression
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/heaven-test-evidence"
+          zig build -Dnetwork=false test-regression 2>&1 | tee "$evidence/test-regression.log"
+          touch "$evidence/test-regression.ok"
 
       - name: Run multi-file test suites (tests/*.hvn, incl. verify_book.hvn)
-        run: zig build -Doptimize=ReleaseFast -Dnetwork=false test-files
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/heaven-test-evidence"
+          zig build -Doptimize=ReleaseFast -Dnetwork=false test-files 2>&1 | tee "$evidence/test-files.log"
+          touch "$evidence/test-files.ok"
+          touch "$evidence/complete"
 
-      - name: Check doc freshness (docgen --check)
-        run: python3 scripts/docgen.py --check  # equivalent: zig build docgen-check
+      - name: Check doc freshness (reuse validated test evidence)
+        run: python3 scripts/docgen.py --check --test-results-dir "$RUNNER_TEMP/heaven-test-evidence"
 
       - name: Doctest book (0 known failures, see docs/spec/_doctest_known_failures.md)
         run: python3 scripts/doctest.py --check
