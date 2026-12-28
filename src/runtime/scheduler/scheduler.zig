@@ -211,6 +211,31 @@ pub const Scheduler = struct {
         task.state = .ready;
     }
 
+    pub const DestroyContinuationFn = *const fn (
+        context: *anyopaque,
+        continuation_id: scheduler_task.ContinuationId,
+    ) anyerror!void;
+
+    /// Destroy a captured runtime continuation before allowing task termination.
+    /// A failed destroy leaves both the preempted state and lease token intact.
+    pub fn releaseContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        token: ContinuationToken,
+        context: *anyopaque,
+        destroy: DestroyContinuationFn,
+    ) anyerror!void {
+        const task = self.taskAt(task_index) orelse return RequeueContinuationError.InvalidTaskIndex;
+        if (task.state != .preempted) return RequeueContinuationError.TaskNotPreempted;
+        if (task.id != token.task_id or task.continuation_id == null or
+            task.continuation_id.? != token.continuation_id or
+            task.continuation_generation != token.generation)
+            return RequeueContinuationError.StaleContinuation;
+
+        try destroy(context, token.continuation_id);
+        task.continuation_id = null;
+    }
+
     pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted };
 
     /// Register a wait and block the task in one scheduler-owned transition.
@@ -896,6 +921,31 @@ test "scheduler continuation generation overflow leaves task runnable" {
 
 
  
+fn failDestroyContinuation(_: *anyopaque, _: scheduler_task.ContinuationId) anyerror!void {
+    return error.DestroyFailed;
+}
+
+fn destroyContinuationForTest(_: *anyopaque, _: scheduler_task.ContinuationId) anyerror!void {}
+
+test "continuation release destroys the handle before allowing terminal transition" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 705 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9003);
+    var context_byte: u8 = 0;
+    const context: *anyopaque = @ptrCast(&context_byte);
+
+    try std.testing.expectError(error.DestroyFailed, scheduler.releaseContinuation(0, token, context, failDestroyContinuation));
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 9003), scheduler.taskAt(0).?.continuation_id);
+
+    try scheduler.releaseContinuation(0, token, context, destroyContinuationForTest);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+    try scheduler.cancelTask(0);
+    try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
+}
+
 test "task terminal transitions preserve an outstanding runtime continuation lease" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
