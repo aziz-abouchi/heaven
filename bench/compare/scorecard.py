@@ -244,7 +244,7 @@ def main():
                 row = by_language[language]
                 if row["status"] != "built":
                     continue
-                sample = run_measured(row["run_command"], args.timeout)
+                sample = run_scorecard_sample(row["run_command"], args.timeout)
                 actual = observed_output(sample)
                 sample["output_matches"] = sample["status"] == "success" and actual == expected
                 if not sample["output_matches"]:
