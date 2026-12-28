@@ -532,6 +532,25 @@ test "wait keys validate their event source without consuming a valid wait" {
     try scheduler.wakeWait(key);
 }
 
+test "wait source identity is validated consistently by wake abort and cancel" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 430, .state = .running });
+    const key = try scheduler.beginWait(0, 1000);
+    var wrong_source = key;
+    wrong_source.source_id += 1;
+
+    try std.testing.expectError(Scheduler.WaitResolutionError.InvalidWaitKey, scheduler.wakeWait(wrong_source));
+    try std.testing.expectError(Scheduler.WaitResolutionError.InvalidWaitKey, scheduler.abortWait(wrong_source));
+    try std.testing.expectError(Scheduler.WaitResolutionError.InvalidWaitKey, scheduler.cancelWait(wrong_source));
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+    try std.testing.expect(std.meta.eql(key, scheduler.taskAt(0).?.active_wait.?));
+
+    try scheduler.wakeWait(key);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+}
+
 test "wait cancellation is idempotent and defeats later wakeups" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
