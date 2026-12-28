@@ -9,19 +9,52 @@ pub const SessionType = union(enum) {
     receive: struct { src: []const u8, label: []const u8, ty: Id, next: *SessionType },
     end: void,
     
+    fn nextNode(node: *SessionType) ?*SessionType {
+        return switch (node.*) {
+            .send => |message| message.next,
+            .receive => |message| message.next,
+            .end => null,
+        };
+    }
+
+    /// Releases the owned continuation iteratively. Cycles are malformed
+    /// session values, but are cut before freeing so cleanup stays finite.
+    /// The root value is borrowed and is never destroyed by this method.
     pub fn deinit(self: *SessionType, allocator: Allocator) void {
-        switch (self.*) {
-            .send => |message| {
-                message.next.deinit(allocator);
-                allocator.destroy(message.next);
-            },
-            .receive => |message| {
-                message.next.deinit(allocator);
-                allocator.destroy(message.next);
-            },
-            .end => {},
+        var slow: ?*SessionType = self;
+        var fast: ?*SessionType = self;
+        var meeting: ?*SessionType = null;
+        while (fast) |node| {
+            const one = nextNode(node) orelse break;
+            const two = nextNode(one) orelse break;
+            slow = nextNode(slow.?);
+            fast = two;
+            if (slow.? == fast) {
+                meeting = fast;
+                break;
+            }
         }
+
+        if (meeting) |collision| {
+            var entry = self;
+            var cycle_node = collision;
+            while (entry != cycle_node) {
+                entry = nextNode(entry).?;
+                cycle_node = nextNode(cycle_node).?;
+            }
+            var tail = entry;
+            while (nextNode(tail).? != entry) tail = nextNode(tail).?;
+            tail.* = .end;
+        }
+
+        var current = nextNode(self);
         self.* = .end;
+        while (current) |owned_node| {
+            const next = nextNode(owned_node);
+            owned_node.* = .end;
+            allocator.destroy(owned_node);
+            current = next;
+        }
     }
 
     pub fn isDual(self: SessionType, self_role: []const u8, other: SessionType, other_role: []const u8, store: *Store) bool {
@@ -301,4 +334,63 @@ test "MPST projection rejects cyclic global protocols and deinit cuts the cycle"
     try std.testing.expect(first.next == null);
     first.deinit(allocator);
     try std.testing.expect(first.next == null);
+}
+
+
+test "MPST SessionType deinit handles deep continuations without recursion" {
+    const allocator = std.testing.allocator;
+    var root = SessionType.end;
+    var tail: *SessionType = undefined;
+    for (0..10_000) |_| {
+        const node = try allocator.create(SessionType);
+        node.* = .{ .send = .{
+            .dest = "B",
+            .label = "Next",
+            .ty = 0,
+            .next = undefined,
+        } };
+        if (root == .end) {
+            root = .{ .send = .{
+                .dest = "B",
+                .label = "Next",
+                .ty = 0,
+                .next = node,
+            } };
+        } else {
+            tail.send.next = node;
+        }
+        tail = node;
+    }
+    tail.* = .end;
+    root.deinit(allocator);
+    try std.testing.expect(root == .end);
+    root.deinit(allocator);
+}
+
+test "MPST SessionType deinit cuts malformed continuation cycles" {
+    const allocator = std.testing.allocator;
+    const first = try allocator.create(SessionType);
+    const second = try allocator.create(SessionType);
+    first.* = .{ .send = .{
+        .dest = "B",
+        .label = "A",
+        .ty = 0,
+        .next = second,
+    } };
+    second.* = .{ .receive = .{
+        .src = "B",
+        .label = "B",
+        .ty = 0,
+        .next = first,
+    } };
+    var root = SessionType{ .send = .{
+        .dest = "B",
+        .label = "Root",
+        .ty = 0,
+        .next = first,
+    } };
+
+    root.deinit(allocator);
+    try std.testing.expect(root == .end);
+    root.deinit(allocator);
 }
