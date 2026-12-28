@@ -415,7 +415,7 @@ test "range edit planning resolves UTF-16 offsets and final size once" {
     const plan = try planRangeEdit(source, range, "XYZ");
     try std.testing.expectEqual(@as(usize, 5), plan.start);
     try std.testing.expectEqual(@as(usize, 6), plan.end);
-    try std.testing.expectEqual(@as(usize, 7), plan.result_len);
+    try std.testing.expectEqual(@as(usize, 9), plan.result_len);
     const updated = try applyRangeToText(std.testing.allocator, source, plan, "XYZ");
     defer std.testing.allocator.free(updated);
     try std.testing.expectEqualStrings("a😀XYZc", updated);
