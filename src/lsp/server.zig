@@ -456,6 +456,36 @@ test "LSP contentChanges count is explicitly bounded" {
     try std.testing.expect(!contentChangesWithinLimit(MAX_CONTENT_CHANGES + 1));
 }
 
+test "LSP contentChanges parser rejects an actual oversized JSON batch before allocation" {
+    const allocator = std.testing.allocator;
+    const count = MAX_CONTENT_CHANGES + 1;
+    const prefix = "{\"contentChanges\":[";
+    const item = "{\"text\":\"x\"}";
+    const suffix = "]}";
+    const source_len = prefix.len + count * item.len + (count - 1) + suffix.len;
+    const source = try allocator.alloc(u8, source_len);
+    defer allocator.free(source);
+
+    var offset: usize = 0;
+    @memcpy(source[offset .. offset + prefix.len], prefix);
+    offset += prefix.len;
+    for (0..count) |index| {
+        if (index != 0) {
+            source[offset] = ',';
+            offset += 1;
+        }
+        @memcpy(source[offset .. offset + item.len], item);
+        offset += item.len;
+    }
+    @memcpy(source[offset .. offset + suffix.len], suffix);
+    offset += suffix.len;
+    try std.testing.expectEqual(source_len, offset);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+    try std.testing.expect((try parseContentChanges(allocator, parsed.value)) == null);
+}
+
 test "LSP contentChanges parser preserves ordered ranged and full-text edits" {
     const allocator = std.testing.allocator;
     const source =
