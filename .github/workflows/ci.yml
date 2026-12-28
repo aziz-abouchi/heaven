@@ -264,10 +264,12 @@ jobs:
 
       - name: Run Heaven regression suite (core/test_suite.hvn)
         run: |
+          set -euo pipefail
           zig build -Dnetwork=false test-regression 2>&1 | tee "$RUNNER_TEMP/docgen-regression.log"
 
       - name: Run multi-file test suites (tests/*.hvn, incl. verify_book.hvn)
         run: |
+          set -euo pipefail
           zig build -Doptimize=ReleaseFast -Dnetwork=false test-files 2>&1 | tee "$RUNNER_TEMP/docgen-test-files.log"
 
       - name: Check doc freshness (docgen --check)
