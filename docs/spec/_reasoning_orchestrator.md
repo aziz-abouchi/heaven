@@ -48,7 +48,7 @@ Le noyau `src/logic/kanren_expr.zig` fournit une unification structurelle volont
 - l'unification publique est transactionnelle : les liaisons intermédiaires sont préparées dans une substitution privée et ne sont publiées qu'en cas de succès ;
 - les bindings et relations comparent leurs contenus dans les deux spans, pas seulement leur étiquette ;
 - les expressions `lambda` et `evar` sont rejetées tant que l'équivalence alpha et la sémantique des variables existentielles ne sont pas définies ;
-- la profondeur structurelle et le nombre d'inspections de l'occurs-check sont bornés ; un dépassement produit `StepLimitExceeded`.
+- la profondeur structurelle est bornée à 256 niveaux et les inspections de l'unification comme de l'occurs-check à 100 000 par opération ; un dépassement produit `StepLimitExceeded`.
 
 Ce durcissement ne transforme pas le moteur en miniKanren complet : la recherche relationnelle demeure un balayage borné de faits préconstruits. Les combinateurs `fresh`, `conde`, la recherche récursive relationnelle et l'entrelacement équitable restent à implémenter.
 
