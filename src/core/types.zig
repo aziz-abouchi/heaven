@@ -878,7 +878,7 @@ test "infer occurs check rejects unsupported Core nodes conservatively" {
     var store = expr.Store.init(allocator);
     defer store.deinit();
 
-    var infer = Infer.init(allocator, &store);
+    var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
     const hole = try store.hole(0);
