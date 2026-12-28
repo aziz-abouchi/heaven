@@ -3,6 +3,7 @@
 - Introduit un modèle source typé commun avec codes, sévérité, plages UTF-16, informations liées et statut de preuve.
 - Exige une identité de noyau, une version et un digest non vides pour tout statut `proved`.
 - Réduit la profondeur des validateurs en petits prédicats pour éviter les limites d'évaluation des expressions imbriquées.
+- Isole la comparaison de positions dans un argument `PositionPair` et teste séparément les prédicats avant validation de plage.
 - Ajoute un smoke test CI et une spécification explicite des limites d'intégration actuelles.
 
 ## 2026-12-28 — Libération sûre des continuations River
