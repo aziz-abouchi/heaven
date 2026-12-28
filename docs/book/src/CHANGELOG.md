@@ -1617,3 +1617,10 @@ sont déjà intégrées dans les chapitres :
 - `SessionType.isDual` compare les continuations en boucle, sans récursion de pile.
 - Les cycles de pointeurs malformés sont refusés ; les protocoles récursifs explicites restent hors périmètre.
 - Tests sur 10 000 interactions duales et sur des continuations cycliques.
+
+
+## 2026-12-28 — MPST : projection itérative
+
+- Remplacement de la projection récursive par une collecte et construction itératives.
+- `project` conserve un budget par défaut de 512 interactions ; `projectBounded` expose un budget explicite.
+- Test sur un protocole de 10 001 interactions avec projection d'un rôle qui n'intervient que dans la première étape.
