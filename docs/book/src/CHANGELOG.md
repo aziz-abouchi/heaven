@@ -1595,3 +1595,39 @@ sont déjà intégrées dans les chapitres :
 - `contains` explicite désormais que sa valeur est déjà en unités SI canoniques.
 - Ajout de `containsIn(value, unit)` : conversion rationnelle exacte et rejet des dimensions incompatibles.
 - Tests avec kilomètres/mètres, valeur hors intervalle et dimension temps incompatible.
+
+## 2026-12-28 — MPST : rejet des cycles dans les protocoles linéaires
+
+- `GlobalProtocol.project` vérifie l'acyclicité avant de parcourir ou projeter le protocole ; un cycle accidentel retourne `CyclicProtocol`.
+- `GlobalProtocol.deinit` coupe les cycles éventuels et libère le suffixe possédé de manière itérative, sans récursion non bornée ni double destruction de la racine.
+- Test adversarial d'un cycle construit par pointeurs, suivi d'un nettoyage idempotent.
+- Les cycles ne sont pas interprétés comme une récursion MPST ; `mu/var` reste une extension explicite future.
+
+
+## 2026-12-28 — MPST : libération itérative des SessionType
+
+- `SessionType.deinit` libère maintenant les continuations de manière itérative, sans récursion proportionnelle à la profondeur du protocole.
+- Les cycles de pointeurs malformés sont coupés avant destruction ; la racine empruntée n'est jamais libérée.
+- Tests adversariaux sur 10 000 étapes et sur une continuation cyclique.
+- La projection récursive et `isDual` restent des limites distinctes ; aucun support de récursion MPST n'est revendiqué.
+
+
+## 2026-12-28 — MPST : budget de profondeur de projection
+
+- La projection du prototype linéaire refuse explicitement les chaînes de plus de 512 étapes avec `ProtocolTooDeep`, plutôt que de risquer une récursion de pile non bornée.
+- Test adversarial sur une chaîne au-delà du budget.
+- Cette borne protège la projection uniquement ; `SessionType.isDual` reste récursive et n'est pas encore adaptée à des graphes non fiables.
+
+
+## 2026-12-28 — MPST : dualité itérative
+
+- `SessionType.isDual` compare les continuations en boucle, sans récursion de pile.
+- Les cycles de pointeurs malformés sont refusés ; les protocoles récursifs explicites restent hors périmètre.
+- Tests sur 10 000 interactions duales et sur des continuations cycliques.
+
+
+## 2026-12-28 — MPST : projection itérative
+
+- Remplacement de la projection récursive par une collecte et construction itératives.
+- `project` conserve un budget par défaut de 512 interactions ; `projectBounded` expose un budget explicite.
+- Test sur un protocole de 10 001 interactions avec projection d'un rôle qui n'intervient que dans la première étape.
