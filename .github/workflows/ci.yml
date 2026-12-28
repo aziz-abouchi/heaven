@@ -245,7 +245,7 @@ jobs:
         env:
           REQUIRE_WASM: "1"
         run: |
-          zig build -Dnetwork=false -Doptimize=ReleaseFast
+          # build.sh already produced this exact ReleaseFast/native binary.
           bash tests/diff/run.sh
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
@@ -266,6 +266,15 @@ jobs:
           set -euo pipefail
           python3 bench/compare/run.py --runs 5 --build-runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload GREEN & FAST measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/heaven-green-fast.json
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Differential fuzz smoke (50 fixed seeds)
         env:
