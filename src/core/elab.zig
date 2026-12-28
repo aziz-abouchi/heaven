@@ -1209,11 +1209,23 @@ pub const TypeChecker = struct {
                     const binder2 = self.store.get(args2[0]);
                     if (binder1.tag != .bind or binder2.tag != .bind) return false;
 
-                    const children1 = binder1.span_a.slice(self.store.pool.items);
-                    const children2 = binder2.span_a.slice(self.store.pool.items);
+                    // Snapshot binder children before recursive equality checks:
+                    // WHNF/substitution may grow Store.pool and invalidate borrowed spans.
+                    const children1 = self.store.snapshotArgs(
+                        self.allocator,
+                        self.store.spanSliceConst(binder1.span_a),
+                    ) catch return false;
+                    defer self.allocator.free(children1);
+                    const children2 = self.store.snapshotArgs(
+                        self.allocator,
+                        self.store.spanSliceConst(binder2.span_a),
+                    ) catch return false;
+                    defer self.allocator.free(children2);
                     if (children1.len != 2 or children2.len != 2) return false;
 
-                    if (!self.typesEqual(children1[0], children2[0])) return false;
+                    const domain1 = children1[0];
+                    const domain2 = children2[0];
+                    if (!self.typesEqual(domain1, domain2)) return false;
 
                     // Alpha-equivalence : ramener les deux codomaines
                     // sous le même nom de variable avant comparaison.
@@ -1244,16 +1256,23 @@ pub const TypeChecker = struct {
                 return true;
             },
             .bind => {
-                const p = self.store.pool.items;
-                const dom_span1 = node1.span_a.slice(p);
-                const dom_span2 = node2.span_a.slice(p);
-                if (dom_span1.len == 0 or dom_span2.len == 0) return false;
-                const dom1 = dom_span1[0];
-                const dom2 = dom_span2[0];
-                const dom1_nf = self.whnf(dom1) catch return false;
-                const dom2_nf = self.whnf(dom2) catch return false;
+                // A recursive WHNF may grow Store.pool. Never retain a borrowed
+                // span across that call: copy the child IDs first.
+                const children1 = self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.spanSliceConst(node1.span_a),
+                ) catch return false;
+                defer self.allocator.free(children1);
+                const children2 = self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.spanSliceConst(node2.span_a),
+                ) catch return false;
+                defer self.allocator.free(children2);
+                if (children1.len == 0 or children2.len == 0) return false;
+                const dom1_nf = self.whnf(children1[0]) catch return false;
+                const dom2_nf = self.whnf(children2[0]) catch return false;
                 if (!self.typesEqual(dom1_nf, dom2_nf)) return false;
-                // Ne pas comparer les noms (pour l'équivalence alpha)
+                // Ne pas comparer les noms (pour l'équivalence alpha).
                 return self.typesEqual(node1.aux, node2.aux);
             },
             else => n1 == n2,
@@ -2246,6 +2265,27 @@ test "TypeChecker typesEqual snapshots dependent application siblings" {
     try std.testing.expect(store.pool.capacity > before);
 }
 
+
+test "TypeChecker typesEqual snapshots Pi binder domains across Store growth" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const type_sym = try store.sym("Type");
+    const domain = try store.call("Domain", &.{type_sym});
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const fx = try store.call("F", &.{x});
+    const fy = try store.call("F", &.{y});
+    const left = try store.pi("x", domain, fx);
+    const right = try store.pi("y", domain, fy);
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const before = store.pool.capacity;
+    try std.testing.expect(checker.typesEqual(left, right));
+    try std.testing.expect(store.pool.capacity > before);
+}
 
 test "inferApply preserves arrow codomain across Store growth in checkType" {
     const allocator = std.testing.allocator;
