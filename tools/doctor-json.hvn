@@ -30,4 +30,4 @@ doctor_json _ =
   let json12 = string_concat json11 (string_concat "," (doctor_json_entry "Security methodology" "docs/spec/_security_methodology.md")) in
   string_concat json12 "]}"
 
-putsln (string_concat (doctor_json 0) "")
+putsln (doctor_json 0)
