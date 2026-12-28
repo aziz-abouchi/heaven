@@ -303,6 +303,18 @@ fn parseLastExpr(
         str_consts.deinit();
     }
 
+    var stmt_buf: std.ArrayListUnmanaged(u8) = .{};
+    defer stmt_buf.deinit(alloc);
+    var lines = std.mem.splitScalar(u8, source, '\n');
+    while (lines.next()) |line| {
+        try appendSourceLine(alloc, heaven, &parser, line, &last, &str_consts, &stmt_buf);
+    }
+    if (stmt_buf.items.len > 0) {
+        try processAccumulatedStmt(alloc, heaven, &parser, stmt_buf.items, &last, &str_consts);
+    }
+    return last orelse error.NoExpression;
+}
+
 fn appendSourceLine(
     alloc: std.mem.Allocator,
     heaven: *heaven_expr.Heaven,
@@ -322,20 +334,6 @@ fn appendSourceLine(
     }
     if (stmt_buf.items.len > 0) try stmt_buf.append(alloc, ' ');
     try stmt_buf.appendSlice(alloc, trimmed);
-}
-
-    var stmt_buf: std.ArrayListUnmanaged(u8) = .{};
-    defer stmt_buf.deinit(alloc);
-
-    var lines = std.mem.splitScalar(u8, source, '\n');
-    while (lines.next()) |line| {
-        try appendSourceLine(alloc, heaven, &parser, line, &last, &str_consts, &stmt_buf);
-    }
-
-    if (stmt_buf.items.len > 0) {
-        try processAccumulatedStmt(alloc, heaven, &parser, stmt_buf.items, &last, &str_consts);
-    }
-    return last orelse error.NoExpression;
 }
 
 /// Parse un fichier sans le matérialiser entièrement en mémoire.
@@ -420,7 +418,6 @@ pub fn runCompileQbe(
 
     const body = try parseLastExprFile(alloc, heaven, source_file);
     phase_started = profileCompilePhase(profile, "stream-parse", phase_started);
-    phase_started = profileCompilePhase(profile, "parse", phase_started);
 
     // 3. MIR
     if (profile) {
