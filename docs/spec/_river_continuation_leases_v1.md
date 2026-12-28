@@ -38,6 +38,16 @@ its caller is responsible for having completed restoration before invoking it.
 
 ## Wait and lifecycle interaction
 
+A task with an outstanding continuation lease cannot be finished or cancelled
+through the ordinary lifecycle operations. Those operations return
+`ContinuationOutstanding` without changing task state or invalidating the
+lease. The runtime owner must first restore the continuation and then perform
+the terminal transition, or use a future explicit release operation that
+destroys the runtime-owned continuation before changing task state. This
+prevents silently orphaning an opaque runtime handle.
+
+## Wait and lifecycle interaction
+
 Event waits and continuation leases are distinct state machines. A wait key
 cannot restore a continuation, and a continuation token cannot resolve an
 event wait. Task termination and cancellation must invalidate any outstanding
