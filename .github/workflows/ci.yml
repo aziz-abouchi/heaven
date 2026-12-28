@@ -112,6 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
           if command -v wit-bindgen >/dev/null 2>&1 &&
              wit-bindgen --version | grep -F "$WIT_BINDGEN_VERSION"; then
             echo "Reusing checksum-independent version-pinned cached wit-bindgen binary"
