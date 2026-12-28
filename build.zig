@@ -2142,6 +2142,44 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run all tests");
 
+    // Compiler support modules are explicit imports so the LSP module does not
+    // escape its source root with relative ../compiler imports (Zig 0.15).
+    const compiler_scope_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/scope.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "expr", .module = expr_mod }},
+    });
+    const compiler_diagnostics_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/diagnostics.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "platform", .module = platform_mod }},
+    });
+    const compiler_ast_bridge_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/ast_bridge.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "platform", .module = platform_mod },
+            .{ .name = "compiler_scope", .module = compiler_scope_mod },
+            .{ .name = "compiler_diagnostics", .module = compiler_diagnostics_mod },
+        },
+    });
+    const compiler_typer_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/typer.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "platform", .module = platform_mod },
+            .{ .name = "types", .module = types_mod },
+            .{ .name = "compiler_scope", .module = compiler_scope_mod },
+            .{ .name = "compiler_diagnostics", .module = compiler_diagnostics_mod },
+        },
+    });
+
     // LSP document store tests are independent of Tree-sitter.
     const test_lsp_document_store = b.addTest(.{
         .root_module = b.createModule(.{
@@ -2170,6 +2208,10 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "expr", .module = expr_mod },
                     .{ .name = "protocol", .module = protocol_mod },
                     .{ .name = "types", .module = types_mod },
+                    .{ .name = "compiler_scope", .module = compiler_scope_mod },
+                    .{ .name = "compiler_diagnostics", .module = compiler_diagnostics_mod },
+                    .{ .name = "compiler_ast_bridge", .module = compiler_ast_bridge_mod },
+                    .{ .name = "compiler_typer", .module = compiler_typer_mod },
                 },
             }),
         });
