@@ -358,19 +358,23 @@ fn parseTextDocumentPositionParams(params: std.json.Value) ?TextDocumentPosition
 
 test "LSP text document URI parser enforces a shared identifier contract" {
     const allocator = std.testing.allocator;
-    const valid = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{"uri":"file:///a.hvn"}}, .{});
+    const valid_json = "{\"textDocument\":{\"uri\":\"file:///a.hvn\"}}";
+    const valid = try std.json.parseFromSlice(std.json.Value, allocator, valid_json, .{});
     defer valid.deinit();
     try std.testing.expectEqualStrings("file:///a.hvn", parseTextDocumentUri(valid.value).?);
 
-    const empty = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{"uri":""}}, .{});
+    const empty_json = "{\"textDocument\":{\"uri\":\"\"}}";
+    const empty = try std.json.parseFromSlice(std.json.Value, allocator, empty_json, .{});
     defer empty.deinit();
     try std.testing.expect(parseTextDocumentUri(empty.value) == null);
 
-    const absent = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{}}, .{});
+    const absent_json = "{\"textDocument\":{}}";
+    const absent = try std.json.parseFromSlice(std.json.Value, allocator, absent_json, .{});
     defer absent.deinit();
     try std.testing.expect(parseTextDocumentUri(absent.value) == null);
 
-    const wrong_type = try std.json.parseFromSlice(std.json.Value, allocator, \\{"textDocument":{"uri":42}}, .{});
+    const wrong_type_json = "{\"textDocument\":{\"uri\":42}}";
+    const wrong_type = try std.json.parseFromSlice(std.json.Value, allocator, wrong_type_json, .{});
     defer wrong_type.deinit();
     try std.testing.expect(parseTextDocumentUri(wrong_type.value) == null);
 }
