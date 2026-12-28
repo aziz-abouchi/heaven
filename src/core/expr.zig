@@ -1121,12 +1121,38 @@ pub const Store = struct {
         return self.addNode(.{ .tag = .universe_tag, .payload = 0, .aux = 0, .span_a = Span.EMPTY, .span_b = Span.EMPTY });
     }
 
+    /// Quantity encoding for binder nodes: zero means legacy/unannotated;
+    /// otherwise enum value + 1. Keeping it in Node.aux preserves the compact
+    /// Core node layout and survives Store snapshots/clones automatically.
+    fn encodeBinderQuantity(quantity: ?Quantity) u32 {
+        return if (quantity) |q| @as(u32, @intFromEnum(q)) + 1 else 0;
+    }
+
+    pub fn binderQuantity(self: *const Store, binder_id: Id) ?Quantity {
+        if (binder_id >= self.nodes.items.len) return null;
+        const binder = self.nodes.items[binder_id];
+        if (binder.tag != .bind or binder.aux == 0) return null;
+        const raw = binder.aux - 1;
+        if (raw > @intFromEnum(Quantity.erased)) return null;
+        return @enumFromInt(raw);
+    }
+
     pub fn bind(self: *Store, name: []const u8, val: Id) !Id {
+        return self.bindWithQuantity(name, val, null);
+    }
+
+    pub fn bindWithQuantity(self: *Store, name: []const u8, val: Id, quantity: ?Quantity) !Id {
         const s = try self.interner.intern(name);
         const span = try self.reserveSpan(2);
         self.pool.items[span.start] = val;
-        self.pool.items[span.start + 1] = try self.unitLit(); // corps par défaut = unit
-        return self.addNode(.{ .tag = .bind, .payload = s, .aux = 0, .span_a = span, .span_b = Span.EMPTY });
+        self.pool.items[span.start + 1] = try self.unitLit();
+        return self.addNode(.{
+            .tag = .bind,
+            .payload = s,
+            .aux = encodeBinderQuantity(quantity),
+            .span_a = span,
+            .span_b = Span.EMPTY,
+        });
     }
 
     pub fn lambda(self: *Store, params: []const []const u8, body: Id) !Id {
@@ -1962,7 +1988,17 @@ pub const Store = struct {
     }
 
     pub fn pi(self: *Store, param_name: []const u8, domain: Id, codomain: Id) !Id {
-        const binder = try self.bind(param_name, domain);
+        return self.piWithQuantity(param_name, domain, codomain, null);
+    }
+
+    pub fn piWithQuantity(
+        self: *Store,
+        param_name: []const u8,
+        domain: Id,
+        codomain: Id,
+        quantity: ?Quantity,
+    ) !Id {
+        const binder = try self.bindWithQuantity(param_name, domain, quantity);
         return self.call("Pi", &.{ binder, codomain });
     }
 
@@ -2004,13 +2040,23 @@ pub const Store = struct {
     /// Variante de `letIn` prenant un `Sym` déjà interné.
     /// Produit un nœud `.bind` avec `span_a = [val, body]`.
     pub fn bindSymWithBody(self: *Store, sym_id: Sym, val: Id, body: Id) !Id {
+        return self.bindSymWithBodyAndQuantity(sym_id, val, body, null);
+    }
+
+    pub fn bindSymWithBodyAndQuantity(
+        self: *Store,
+        sym_id: Sym,
+        val: Id,
+        body: Id,
+        quantity: ?Quantity,
+    ) !Id {
         const span = try self.reserveSpan(2);
         self.pool.items[span.start] = val;
         self.pool.items[span.start + 1] = body;
         return self.addNode(.{
             .tag = .bind,
             .payload = sym_id,
-            .aux = 0,
+            .aux = encodeBinderQuantity(quantity),
             .span_a = span,
             .span_b = Span.EMPTY,
         });
