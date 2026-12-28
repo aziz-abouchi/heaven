@@ -4,9 +4,9 @@
 
 ## Exigence
 
-Heaven doit pouvoir observer son propre fonctionnement, détecter un défaut, produire un diagnostic traçable, construire un candidat de correction, le vérifier indépendamment, puis l'accepter ou l'annuler. Cette capacité doit couvrir à terme le compilateur, le noyau de types et de preuves, les backends, le runtime, les bibliothèques, les outils et les spécifications.
+Heaven doit pouvoir observer son propre fonctionnement, détecter un défaut, produire un diagnostic traçable, construire un candidat de correction, le vérifier indépendamment, puis l'accepter ou l'annuler. Cette capacité couvre trois origines de code avec un même protocole : (1) Heaven lui-même, (2) le code produit ou généré par Heaven, (3) le code soumis/importé depuis des projets tiers. Elle couvre le compilateur, le noyau de types et de preuves, les backends, le runtime, les bibliothèques, les outils et les spécifications.
 
-Une proposition de correction n'est pas une correction validée. Un test réussi n'est pas une preuve formelle. Une sortie d'un moteur de recherche ou d'un LLM est une hypothèse tant qu'elle n'a pas passé les gates indépendants.
+L’origine du code est portée explicitement par `Proposal.scope` : `heaven_self`, `generated_code` ou `submitted_code`. La politique peut autoriser ou interdire l’application d’un correctif selon cette origine. Cette restriction concerne la mutation, pas l’inspection : du code soumis dont la modification automatique est interdite reste analysable, typable, testable et diagnostiquable. Les trois origines utilisent les mêmes exigences de preuve et de vérification ; aucune origine ne confère un privilège de confiance implicite.\n\nUne proposition de correction n'est pas une correction validée. Un test réussi n'est pas une preuve formelle. Une sortie d'un moteur de recherche ou d'un LLM est une hypothèse tant qu'elle n'a pas passé les gates indépendants.
 
 ## Transaction actuelle
 
@@ -18,7 +18,7 @@ Branches terminales :
 - `rejected` : une vérification échoue ou la révision source a changé ;
 - `aborted` : abandon explicite avant commit.
 
-Une proposition est liée à :
+Une proposition est liée à :\n- son origine de code (`heaven_self`, `generated_code` ou `submitted_code`) ;
 - un digest de l'état source ;
 - un digest du candidat ;
 - une révision source monotone ;
@@ -70,7 +70,7 @@ Les composants de confiance (kernel, vérificateur de certificats, règles de si
 
 ## Chantiers suivants
 
-- Calcul canonique des digests source/candidat et snapshots immuables.
+- Calcul canonique des digests source/candidat et snapshots immuables.\n- Identité de sujet et provenance complète : dépôt/projet, commit d’entrée, générateur et version, dépendances, licence/politique, chaîne de transformations et artefacts.\n- Politique distincte d’inspection, de proposition, d’application locale, de publication et de déploiement.\n- Vérification des obligations de licence, secrets, vulnérabilités, dépendances et conformité avant publication du code tiers.
 - Registre de vérificateurs avec versions, capacités, provenance, isolation et révocation.
 - Format structuré de patch Core/HIR/MIR/source, préconditions et postconditions.
 - Applicateur transactionnel avec journal durable, fsync, backup/CAS et rollback après crash.
@@ -85,7 +85,7 @@ Les composants de confiance (kernel, vérificateur de certificats, règles de si
 
 ## Critères d'acceptation
 
-- Un patch obsolète ne peut jamais être appliqué.
+- Un patch obsolète ne peut jamais être appliqué.\n- Les trois origines de code passent par le même protocole de vérification.\n- Une interdiction d’écriture n’interdit jamais l’analyse ou le diagnostic.\n- La provenance du code généré et du code importé est conservée à travers les transformations.
 - Un reçu relatif à un autre candidat ne peut jamais autoriser le commit.
 - Un échec de vérification est terminal pour la transaction.
 - Les limites de patch et de calcul sont vérifiées avant acceptation.
