@@ -267,13 +267,18 @@ une capacité au rang de garantie.
 
 ## Dette mémoire connue : Store/Core (priorité S0)
 
-`Store.init` tente actuellement de préallouer les tableaux `nodes`, `pool`
-et `lits`, mais absorbe les erreurs de préallocation. Ce mécanisme réduit la
-probabilité de réallocation ; il ne garantit pas la stabilité des slices.
-`spanSliceConst` renvoie une vue sur `pool.items`, invalidée si une mutation
-réalloue le pool. `snapshotArgs` existe et protège certains chemins, mais
-l'audit de toutes les durées de vie de slices à travers `evaluate`, `lower`
-et les opérations récursives n'est pas terminé.
+`Store.init` construit désormais un Store vide sans préallocation cachée.
+Les append et réservations restent fallibles ; `initWithCapacity` réserve
+explicitement `nodes`, `pool` et `lits` avec propagation des erreurs et
+nettoyage des réservations partielles. Cette correction supprime l'ancien
+échec masqué de préallocation, mais ne stabilise pas les adresses des buffers.
+
+`spanSliceConst` et `applyArgs` renvoient toujours des vues empruntées sur
+`pool.items`. Les tranches déjà livrées ont snapshoté plusieurs chemins
+récursifs (évaluation, dérivation, lowering, substitutions, TypeChecker et
+E-graph) et ajouté des tests de croissance forcée. L'audit S0 #38 reste
+ouvert : tous les emprunts et effets transitifs ne sont pas encore classés ;
+aucune garantie globale de sûreté mémoire du Store n'est revendiquée.
 
 Le pont Core décrit ci-dessus copie les nœuds par valeur, vérifie les indices
 et ne conserve pas de slice Store pendant une mutation. Cela ne corrige pas les
