@@ -159,7 +159,7 @@ valid_proved_diagnostic _ =
 invalid_proved_diagnostic _ =
   diagnostic "HPR001" severity_error "Proof missing" "kernel" none none related_nil proof_proved none none
 
-diagnostic_model_smoke =
+diagnostic_model_smoke _ =
   (if (diagnostic_valid (valid_proved_diagnostic 0))
     (if (diagnostic_valid (invalid_proved_diagnostic 0))
       false
@@ -178,6 +178,6 @@ diagnostic_model_smoke =
         false))
     false)
 
-putsln (if diagnostic_model_smoke
+putsln (if (diagnostic_model_smoke 0)
   "Heaven diagnostic model: ok"
   "Heaven diagnostic model: invalid")
