@@ -1,0 +1,46 @@
+-- stdlib/mpst_runtime.hvn — P1: endpoints locaux + payloads typés (metadata)
+-- Reference: docs/PRODUCT_ROADMAP.md (Gate P1 / 0.3.0)
+--
+-- P1: endpoints locaux dans mailboxes River, payloads typés (metadata),
+-- consommation linéaire des sessions, tests négatifs.
+--
+-- Limitation P1: type_name dans STTSend est METADATA (pas vérifié au
+-- runtime). Le check runtime est P2.
+
+data STT = STTEnd
+         | STTSend Str Str STT
+         | STTRecv Str Str STT
+         | STTSeq STT STT
+         | STTChoice STT STT
+         | STTSelect STT STT
+         | STTOffer STT STT
+         | STTInvalid
+
+dualT STTEnd = STTEnd
+dualT (STTSend l t r) = (STTRecv l t (dualT r))
+dualT (STTRecv l t r) = (STTSend l t (dualT r))
+dualT (STTSeq a b) = (STTSeq (dualT a) (dualT b))
+dualT (STTChoice a b) = (STTChoice (dualT a) (dualT b))
+dualT (STTSelect a b) = (STTOffer (dualT a) (dualT b))
+dualT (STTOffer a b) = (STTSelect (dualT a) (dualT b))
+dualT STTInvalid = STTInvalid
+
+data Endpoint = MkEndpoint Int STT Str
+
+new_ep pid proto role = (MkEndpoint pid proto role)
+
+ep_send (MkEndpoint pid (STTSend label _tn rest) role) payload =
+  (let many unused = (tell pid (pair label payload)) in
+   (MkEndpoint pid rest role))
+
+ep_send _ _ = (abort "ep_send: session type not STTSend")
+
+ep_recv (MkEndpoint pid (STTRecv _label _tn rest) role) =
+  (let many msg = (recv pid) in
+   (pair msg (MkEndpoint pid rest role)))
+
+ep_recv _ = (abort "ep_recv: session type not STTRecv")
+
+ep_close (MkEndpoint _ STTEnd _) = 0
+
+ep_close _ = (abort "ep_close: session not at STTEnd")

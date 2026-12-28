@@ -1,0 +1,26 @@
+-- tests/test_mpst_runtime_p1.hvn — P1: endpoints locaux MPST
+import "stdlib/mpst_runtime.hvn" as R
+
+noop s = 0
+
+test "ep_send_basic":
+  (let many pid = (spawn noop 0) in
+   (let linear ep = (R.MkEndpoint pid (R.STTSend "Req" "Int" R.STTEnd) "client") in
+    (let linear ep2 = (R.ep_send ep 42) in
+     (R.ep_close ep2)))) == 0
+
+-- Helper: abort on wrong session type (assert_err at top-level)
+abort_send_on_recv _ =
+  (let many pid = (spawn noop 0) in
+   (let linear ep = (R.MkEndpoint pid (R.STTRecv "Resp" "Int" R.STTEnd) "client") in
+    (let linear ep2 = (R.ep_send ep 42) in
+     (R.ep_close ep2))))
+
+test "ep_send_on_recv_aborts": assert_err (abort_send_on_recv 0)
+
+abort_close_non_end _ =
+  (let many pid = (spawn noop 0) in
+   (let linear ep = (R.MkEndpoint pid (R.STTSend "Req" "Int" R.STTEnd) "client") in
+    (R.ep_close ep)))
+
+test "ep_close_non_end_aborts": assert_err (abort_close_non_end 0)
