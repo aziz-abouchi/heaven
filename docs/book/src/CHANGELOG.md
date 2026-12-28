@@ -1,3 +1,8 @@
+## 2026-12-28 — Vérifications de bornes du codec réseau
+
+- Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.
+- Les offsets corrompus et les longueurs hostiles sont rejetés avant tout accès mémoire ; tests de régression avec `maxInt(usize)`.
+
 ## 2026-12-28 — Audit des continuations et conformité WASI
 
 - Clarification des garanties réellement offertes par le prototype symbolique de capture/restauration : ni one-shot sûr ni multi-shot sûr, et aucune preuve de transfert d'ownership QTT.
