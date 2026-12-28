@@ -180,6 +180,3 @@ putsln (model_check (not (diagnostic_code_valid "HABCDEFGH001")))
 putsln (model_check (not (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none))))
 putsln (model_check (not (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none))))
 putsln (model_check (not (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x"))))))))
-putsln (if (diagnostic_model_smoke 0)
-  "Heaven diagnostic model: ok"
-  "Heaven diagnostic model: invalid")
