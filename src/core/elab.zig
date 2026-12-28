@@ -2289,6 +2289,60 @@ test "typed equation annotations are rejected instead of discarded" {
 }
 
 
+test "TypeChecker checks lambdas against QPi function types" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const int_type = try store.sym("Int");
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const binder = try store.bind("x", int_type);
+    const expected = try store.apply(qpi, &.{ qone, binder, int_type });
+    const x = try store.sym("x");
+    const lambda = try store.lambda(&.{"x"}, x);
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+    try checker.checkType(&ctx, lambda, expected);
+}
+
+test "TypeChecker QPi substitution alpha-renames to avoid capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const nat = try store.sym("Nat");
+    const f_sym = try store.sym("F");
+    const x = try store.sym("x");
+    const binder = try store.bind("x", nat);
+    const codomain = try store.apply(f_sym, &.{x});
+    const type_term = try store.apply(qpi, &.{ qone, binder, codomain });
+
+    var checker = TypeChecker.init(allocator, &store);
+    // Replace a free y by x. The binder x must be renamed, while the
+    // replacement x remains free in the resulting codomain.
+    const y = try store.sym("y");
+    const free_codomain = try store.apply(f_sym, &.{ y, x });
+    const free_type = try store.apply(qpi, &.{ qone, binder, free_codomain });
+    const substituted = try checker.substVar(free_type, "y", x);
+    const args = store.applyArgs(store.get(substituted));
+    const new_binder = store.get(args[1]);
+    const fresh_name = store.interner.resolve(new_binder.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "x"));
+
+    const result_args = store.applyArgs(store.get(args[2]));
+    try std.testing.expectEqual(@as(usize, 2), result_args.len);
+    try std.testing.expectEqual(x, result_args[0]);
+    const bound_occurrence = store.get(result_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, bound_occurrence.tag);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(bound_occurrence.payload));
+    _ = type_term;
+}
+
 test "TypeChecker QPi substitution preserves its quantity and avoids capture" {
     const allocator = std.testing.allocator;
     var store = expr.Store.init(allocator);
