@@ -12,7 +12,7 @@ Une proposition de correction n'est pas une correction validée. Un test réussi
 
 `src/knowledge/self_repair.zig` fournit une première machine d'état fail-closed :
 
-`prepared -> verified -> committed`
+`prepared -> verified -> authorized`
 
 Branches terminales :
 - `rejected` : une vérification échoue ou la révision source a changé ;
@@ -27,6 +27,8 @@ Une proposition est liée à :
 
 Chaque reçu de vérification doit porter les deux digests exacts et l'identité du vérificateur. Les reçus d'une même transaction doivent provenir de vérificateurs distincts. Un reçu négatif rejette définitivement la transaction. Un reçu d'un autre candidat est rejeté. Une transaction vérifiée n'est autorisée à être commitée que si la révision courante est encore celle de la proposition.
 
+Les gates obligatoires sont typage, tests unitaires, validation différentielle et audit de sécurité. L'appelant ne peut pas les désactiver. La preuve kernel est activée en plus lorsque la politique exige une preuve formelle.
+
 Les gates disponibles sont :
 - typage ;
 - tests unitaires ;
@@ -37,6 +39,8 @@ Les gates disponibles sont :
 La preuve kernel est optionnelle selon la politique : tous les correctifs ne disposent pas d'un théorème formalisé. En revanche, aucun résultat ne doit être étiqueté `proved` sans reçu de kernel et certificat vérifié par la base de confiance.
 
 ## Limites importantes
+
+L'état `authorized` ne signifie pas que les fichiers ont déjà été modifiés : il représente uniquement une autorisation à usage unique pour un applicateur transactionnel distinct.
 
 Le module actuel n'écrit aucun fichier, ne modifie aucun processus et n'exécute pas les vérificateurs. Il émet une autorisation de commit liée à un snapshot, destinée à un futur applicateur transactionnel. L'application atomique, le journal durable, le rollback des fichiers, le redémarrage contrôlé, la comparaison avant/après et la reprise après crash restent à construire.
 
