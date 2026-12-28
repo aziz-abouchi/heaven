@@ -60,7 +60,7 @@ def parse_stats(output, kind):
     result = {}
     for key in ("min", "median", "mean", "max"):
         found = re.search(
-            rf"^\s*{key}\s*:\s*([\d.]+)\s*ms\s*$",
+            rf"^\s*{key}\s*:\s*({DECIMAL})\s*ms\s*$",
             section, re.M
         )
         if found:
@@ -95,10 +95,9 @@ def parse_extra_stats(output, record):
         end = float(temp_end.group(1))
         delta = float(temp_end.group(2))
         record["temperature_available"] = True
-        if record["temperature_available"]:
-            record["temp_start_c"] = start
-            record["temp_end_c"] = end
-            record["temp_delta_c"] = delta
+        record["temp_start_c"] = start
+        record["temp_end_c"] = end
+        record["temp_delta_c"] = delta
 
 
 def run_backend(backend, program, runs, loop, timeout):
