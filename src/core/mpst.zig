@@ -53,10 +53,12 @@ pub const GlobalProtocol = struct {
     next: ?*GlobalProtocol,
 
     pub fn deinit(self: *GlobalProtocol, allocator: Allocator) void {
-        if (self.next) |n| {
-            n.deinit(allocator);
-            allocator.destroy(n);
-        }
+        const next = self.next orelse return;
+        // Clear ownership before recursing so repeated deinit is harmless and
+        // a nested cleanup cannot leave this node pointing at freed storage.
+        self.next = null;
+        next.deinit(allocator);
+        allocator.destroy(next);
     }
 
     pub const ProjectError = error{RoleNotInProtocol};
@@ -200,4 +202,29 @@ test "MPST projected continuation owns and frees nested endpoint nodes" {
     try std.testing.expect(projected == .receive);
     try std.testing.expect(projected.receive.next.* == .send);
     try std.testing.expectEqualStrings("C", projected.receive.next.send.dest);
+}
+
+
+test "MPST global protocol deinit is idempotent for owned suffixes" {
+    const allocator = std.testing.allocator;
+    var second = try allocator.create(GlobalProtocol);
+    second.* = .{
+        .from = "B",
+        .to = "C",
+        .label = "Next",
+        .ty = 0,
+        .next = null,
+    };
+    var first = GlobalProtocol{
+        .from = "A",
+        .to = "B",
+        .label = "Start",
+        .ty = 0,
+        .next = second,
+    };
+
+    first.deinit(allocator);
+    try std.testing.expect(first.next == null);
+    first.deinit(allocator);
+    try std.testing.expect(first.next == null);
 }
