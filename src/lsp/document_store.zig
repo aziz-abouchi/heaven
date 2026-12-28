@@ -1,5 +1,10 @@
 const std = @import("std");
 
+pub const MAX_DOCUMENT_COUNT: usize = 256;
+pub const MAX_DOCUMENT_URI_BYTES: usize = 4096;
+pub const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_TOTAL_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
+
 pub const Document = struct {
     text: []u8,
     version: i32,
@@ -74,12 +79,23 @@ pub const ContentChange = struct {
     text: []const u8,
 };
 
+fn checkDocumentSize(size: usize) !void {
+    if (size > MAX_DOCUMENT_BYTES) return error.DocumentTooLarge;
+}
+
+fn checkTotalSize(current_total: usize, old_size: usize, new_size: usize) !void {
+    const retained = current_total - old_size;
+    if (retained > MAX_TOTAL_DOCUMENT_BYTES or new_size > MAX_TOTAL_DOCUMENT_BYTES - retained)
+        return error.TotalDocumentBudgetExceeded;
+}
+
 fn applyRangeToText(allocator: std.mem.Allocator, source: []const u8, range: Range, replacement_text: []const u8) ![]u8 {
     const start = try byteOffsetAtPosition(source, range.start);
     const end = try byteOffsetAtPosition(source, range.end);
     if (end < start) return error.InvalidRange;
     const retained = source.len - (end - start);
     if (replacement_text.len > std.math.maxInt(usize) - retained) return error.DocumentTooLarge;
+    try checkDocumentSize(retained + replacement_text.len);
     const updated = try allocator.alloc(u8, retained + replacement_text.len);
     @memcpy(updated[0..start], source[0..start]);
     @memcpy(updated[start .. start + replacement_text.len], replacement_text);
@@ -90,6 +106,7 @@ fn applyRangeToText(allocator: std.mem.Allocator, source: []const u8, range: Ran
 pub const DocumentStore = struct {
     allocator: std.mem.Allocator,
     documents: std.StringHashMapUnmanaged(Document) = .{},
+    total_bytes: usize = 0,
 
     pub fn init(allocator: std.mem.Allocator) DocumentStore {
         return .{ .allocator = allocator };
@@ -105,29 +122,41 @@ pub const DocumentStore = struct {
     }
 
     pub fn open(self: *DocumentStore, uri: []const u8, text: []const u8, version: i32) !void {
+        if (uri.len == 0 or uri.len > MAX_DOCUMENT_URI_BYTES) return error.InvalidDocumentUri;
+        try checkDocumentSize(text.len);
+
+        if (self.documents.getPtr(uri)) |existing| {
+            const old_len = existing.text.len;
+            try checkTotalSize(self.total_bytes, old_len, text.len);
+            const owned_text = try self.allocator.dupe(u8, text);
+            self.total_bytes = self.total_bytes - old_len + owned_text.len;
+            self.allocator.free(existing.text);
+            existing.text = owned_text;
+            existing.version = version;
+            return;
+        }
+
+        if (self.documents.count() >= MAX_DOCUMENT_COUNT) return error.TooManyDocuments;
+        try checkTotalSize(self.total_bytes, 0, text.len);
         const owned_uri = try self.allocator.dupe(u8, uri);
         errdefer self.allocator.free(owned_uri);
         const owned_text = try self.allocator.dupe(u8, text);
         errdefer self.allocator.free(owned_text);
-
-        if (self.documents.getPtr(uri)) |existing| {
-            self.allocator.free(existing.text);
-            existing.text = owned_text;
-            existing.version = version;
-            self.allocator.free(owned_uri);
-            return;
-        }
         try self.documents.put(self.allocator, owned_uri, .{
             .text = owned_text,
             .version = version,
         });
+        self.total_bytes += owned_text.len;
     }
 
     pub fn change(self: *DocumentStore, uri: []const u8, text: []const u8, version: i32) !void {
         const document = self.documents.getPtr(uri) orelse return error.UnknownDocument;
         if (version <= document.version) return error.StaleVersion;
+        try checkDocumentSize(text.len);
+        try checkTotalSize(self.total_bytes, document.text.len, text.len);
 
         const replacement = try self.allocator.dupe(u8, text);
+        self.total_bytes = self.total_bytes - document.text.len + replacement.len;
         self.allocator.free(document.text);
         document.text = replacement;
         document.version = version;
@@ -146,12 +175,16 @@ pub const DocumentStore = struct {
         for (changes) |change_item| {
             const next = if (change_item.range) |range|
                 try applyRangeToText(self.allocator, working, range, change_item.text)
-            else
-                try self.allocator.dupe(u8, change_item.text);
+            else blk: {
+                try checkDocumentSize(change_item.text.len);
+                break :blk try self.allocator.dupe(u8, change_item.text);
+            };
             self.allocator.free(working);
             working = next;
         }
 
+        try checkTotalSize(self.total_bytes, document.text.len, working.len);
+        self.total_bytes = self.total_bytes - document.text.len + working.len;
         self.allocator.free(document.text);
         document.text = working;
         document.version = version;
@@ -171,11 +204,14 @@ pub const DocumentStore = struct {
         const retained = document.text.len - removed;
         if (replacement_text.len > std.math.maxInt(usize) - retained) return error.DocumentTooLarge;
         const new_len = retained + replacement_text.len;
+        try checkDocumentSize(new_len);
+        try checkTotalSize(self.total_bytes, document.text.len, new_len);
         const updated = try self.allocator.alloc(u8, new_len);
         @memcpy(updated[0..start], document.text[0..start]);
         @memcpy(updated[start .. start + replacement_text.len], replacement_text);
         @memcpy(updated[start + replacement_text.len ..], document.text[end..]);
 
+        self.total_bytes = self.total_bytes - document.text.len + updated.len;
         self.allocator.free(document.text);
         document.text = updated;
         document.version = version;
@@ -187,6 +223,7 @@ pub const DocumentStore = struct {
 
     pub fn close(self: *DocumentStore, uri: []const u8) bool {
         const removed = self.documents.fetchRemove(uri) orelse return false;
+        self.total_bytes -= removed.value.text.len;
         self.allocator.free(removed.key);
         self.allocator.free(removed.value.text);
         return true;
@@ -341,4 +378,52 @@ test "document store supports insertion and rejects positions beyond document" {
     }, "!", 3));
     try std.testing.expectEqualStrings("ab\\ncXd", store.get("file:///insert.hvn").?.text);
     try std.testing.expectEqual(@as(i32, 2), store.get("file:///insert.hvn").?.version);
+}
+
+test "document store enforces document count URI and byte budgets" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    const oversized_uri = try allocator.alloc(u8, MAX_DOCUMENT_URI_BYTES + 1);
+    defer allocator.free(oversized_uri);
+    @memset(oversized_uri, 'u');
+    try std.testing.expectError(error.InvalidDocumentUri, store.open(oversized_uri, "", 1));
+
+    const oversized_text = try allocator.alloc(u8, MAX_DOCUMENT_BYTES + 1);
+    defer allocator.free(oversized_text);
+    @memset(oversized_text, 'x');
+    try std.testing.expectError(error.DocumentTooLarge, store.open("file:///large.hvn", oversized_text, 1));
+
+    var i: usize = 0;
+    while (i < MAX_DOCUMENT_COUNT) : (i += 1) {
+        const uri = try std.fmt.allocPrint(allocator, "file:///{d}.hvn", .{i});
+        defer allocator.free(uri);
+        try store.open(uri, "", 1);
+    }
+    try std.testing.expectError(error.TooManyDocuments, store.open("file:///overflow.hvn", "", 1));
+    try std.testing.expectEqual(MAX_DOCUMENT_COUNT, store.count());
+    try std.testing.expectEqual(@as(usize, 0), store.total_bytes);
+}
+
+test "document store accounts replacements edits and closes against global byte budget" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    const full = try allocator.alloc(u8, MAX_DOCUMENT_BYTES);
+    defer allocator.free(full);
+    @memset(full, 'x');
+    try store.open("file:///a.hvn", full, 1);
+    try store.open("file:///b.hvn", full, 1);
+    try store.open("file:///c.hvn", full, 1);
+    try store.open("file:///d.hvn", full, 1);
+    try std.testing.expectEqual(MAX_TOTAL_DOCUMENT_BYTES, store.total_bytes);
+    try std.testing.expectError(error.TotalDocumentBudgetExceeded, store.open("file:///e.hvn", "x", 1));
+    try std.testing.expectError(error.TotalDocumentBudgetExceeded, store.change("file:///a.hvn", "xx", 2));
+
+    try store.close("file:///b.hvn");
+    try std.testing.expectEqual(3 * MAX_DOCUMENT_BYTES, store.total_bytes);
+    try store.change("file:///a.hvn", "updated", 2);
+    try std.testing.expectEqual(2 * MAX_DOCUMENT_BYTES + 7, store.total_bytes);
 }
