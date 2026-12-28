@@ -373,7 +373,10 @@ pub const Infer = struct {
                 }
                 return false;
             },
-            else => return false,
+            // The partial REPL type language currently supports only
+            // symbols and applications. Do not silently conclude that an
+            // unknown Core extension cannot contain the variable.
+            else => return error.ExtensionNotLowered,
         }
     }
 
@@ -868,6 +871,18 @@ test "infer arithmetic rejects incompatible operand types" {
     const addition = try store.binop("+", integer, boolean);
     const lowered = try store.lowerRec(addition);
     try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
+}
+
+test "infer occurs check rejects unsupported Core nodes conservatively" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var infer = Infer.init(allocator, &store);
+    defer infer.deinit();
+
+    const hole = try store.hole(0);
+    try std.testing.expectError(error.ExtensionNotLowered, infer.occurs("_t0", hole));
 }
 
 test "infer unification rejects infinite types with occurs check" {
