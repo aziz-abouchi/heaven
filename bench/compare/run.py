@@ -72,12 +72,38 @@ def rapl_counter():
 
 
 def energy_delta(before, after):
+    """Return a delta only when both samples describe the same valid counter."""
     if before is None or after is None:
         return None
-    delta = after["value_uj"] - before["value_uj"]
-    if delta < 0 and before.get("max_uj"):
-        delta += before["max_uj"]
+    domain = before.get("domain")
+    if not isinstance(domain, str) or not domain or domain != after.get("domain"):
+        return None
+    before_max = before.get("max_uj")
+    after_max = after.get("max_uj")
+    if before_max != after_max:
+        return None
+    try:
+        start = int(before["value_uj"])
+        end = int(after["value_uj"])
+        maximum = int(before_max) if before_max is not None else None
+    except (KeyError, TypeError, ValueError):
+        return None
+    if start < 0 or end < 0:
+        return None
+    if maximum is not None and (maximum <= 0 or start >= maximum or end >= maximum):
+        return None
+    delta = end - start
+    if delta < 0:
+        if maximum is None:
+            return None
+        delta += maximum
     return delta if delta >= 0 else None
+
+
+def energy_availability(before, after):
+    if before is None or after is None:
+        return "unsupported"
+    return "measured" if energy_delta(before, after) is not None else "invalid"
 
 
 def command_version(command):
@@ -155,6 +181,22 @@ def run_measured(argv, timeout):
         "rss_peak_kib": peak_rss,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
+        "metric_provenance": {
+            "wall_seconds": {"availability": "measured", "scope": "process_lifecycle",
+                             "method": "perf_counter around child process"},
+            "cpu_seconds": {"availability": "measured" if cpu_seconds is not None else "unsupported",
+                            "scope": "process", "method": "sampled /proc/<pid>/stat",
+                            "limitation": "last observed cumulative value; may undercount after final sample"},
+            "rss_peak_kib": {"availability": "measured" if peak_rss is not None else "unsupported",
+                             "scope": "process", "method": "sampled VmHWM/VmRSS",
+                             "limitation": "short-lived peaks may be missed by polling"},
+            "energy_package_uj": {
+                "availability": energy_availability(before_energy, after_energy),
+                "scope": "device_domain",
+                "domain": before_energy.get("domain") if before_energy else None,
+                "method": "Linux powercap counter; includes unrelated system activity",
+            },
+        },
         "stdout": stdout, "stderr": stderr,
     }
 
