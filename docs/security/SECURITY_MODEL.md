@@ -268,3 +268,5 @@ La CI exécute du code contrôlé par le dépôt, y compris celui des pull reque
 ### Permissions effectives au niveau des jobs
 
 Le vérificateur inspecte maintenant chaque bloc `permissions` de workflow et de job, pas uniquement la déclaration globale. Les permissions `write` / `write-all` sont refusées partout, sauf `pages: write` et `id-token: write` dans le job `deploy` du workflow Pages. Les permissions inline sont refusées afin que le périmètre reste auditable. Des fixtures adversariales vérifient l'escalade `contents: write`, `write-all` et le déplacement de `pages: write` vers un autre job.
+
+Le parseur de permissions est isolé dans `scripts/ci_permission_policy.py` : les tests unitaires peuvent l'importer sans déclencher le contrôle global du dépôt. Son sous-ensemble YAML accepté est volontairement restreint ; les blocs vides, les formes inline et les valeurs de portée inconnues (dont `read-all`) échouent en mode fermé. Ce parseur n'est pas un validateur YAML général : les workflows doivent conserver la forme de mapping en blocs couverte par les tests.
