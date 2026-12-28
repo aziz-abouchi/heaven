@@ -140,6 +140,12 @@
 - Échappe les URI dans `publishDiagnostics` et transporte la version du document lorsqu'elle est connue.
 - Ajoute des tests de sérialisation pour les identifiants, messages d'erreur et URI contenant des caractères spéciaux.
 
+## 2026-12-28 — Rejet observable des changements LSP invalides
+
+- Les lots `contentChanges` dépassant 4 096 entrées ou contenant une structure invalide sont rejetés avant mutation du document.
+- Le serveur signale désormais les notifications `didChange` rejetées via `window/logMessage`, sans fabriquer de réponse JSON-RPC à une notification.
+- Le contrôle conserve le traitement des erreurs d'allocation comme erreurs internes, distinctes des entrées invalides.
+
 ## 2026-12-28 — Transport LSP incrémental et cycle multi-documents
 
 - Parse les enveloppes JSON-RPC 2.0 et préserve les identifiants de requête entiers ou textuels.
