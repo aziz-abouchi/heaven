@@ -1,3 +1,9 @@
+## 2026-12-28 — Mise à jour du trust base Store
+
+- Retire l'affirmation obsolète selon laquelle `Store.init` masque encore les échecs de préallocation.
+- Distingue la correction des réservations fallibles de l'audit S0 des emprunts, qui reste ouvert.
+- Synchronise le trust base et le modèle de sécurité sans revendiquer une sûreté mémoire globale.
+
 ## 2026-12-28 — Matrice d'enforcement des capabilities
 
 - Actualise la matrice TCP/TLS/UDP/filesystem et distingue les opérations vérifiées des limites de provenance restantes.
