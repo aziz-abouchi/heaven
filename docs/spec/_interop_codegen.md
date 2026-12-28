@@ -41,7 +41,7 @@ Le backend actuel `compile-wasm` émet du WAT/Core WASM historique ; il n'export
 
 ## Fidélité et provenance
 
-Les identifiants de package, world, interface, fonction et paramètres sont conservés dans le WIT. Les symboles C incluent le nom de package et d'interface (`hvn_heaven_calculator_api_add`) pour limiter les collisions. Le header porte un commentaire de provenance. La correspondance scalaire est exacte pour les types pris en charge, sous réserve de la convention C de la cible et de la règle booléenne 0/1.
+Les identifiants de package, world, interface, fonction et paramètres sont conservés dans le WIT. Les symboles C incluent le nom de package et d'interface (`hvn_heaven_calculator_api_add`) pour limiter les collisions. Le mangling des identifiants WIT est injectif : le marqueur `z` est doublé (`zz`) et le tiret est encodé `z2d`. Les composants ainsi encodés ne contiennent aucun underscore, qui reste le séparateur non ambigu entre package, interface et fonction. Les identifiants sans tiret ni `z` conservent leur forme lisible. Les noms de paramètres C sont préfixés par `hvn_arg_` afin d'éviter les mots-clés du langage ; ces noms ne changent pas la signature ABI. Le header porte un commentaire de provenance. La correspondance scalaire est exacte pour les types pris en charge, sous réserve de la convention C de la cible et de la règle booléenne 0/1.
 
 Les constructions non représentables sont rejetées. Les mappings complexes nécessiteront des descriptions de ressources/ownership explicites, des tests de round-trip et une classification `Exact/Normalized/Partial/Lossy`.
 
