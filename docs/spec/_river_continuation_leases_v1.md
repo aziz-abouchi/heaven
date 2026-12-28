@@ -22,6 +22,18 @@ Le callback doit être transactionnel et exécuté sous la sérialisation du coo
 
 L'épuisement du budget CPU reste une mesure et ne crée jamais une continuation reprenable.
 
+## Cycle de vie des tâches
+
+Une tâche qui conserve un lease de continuation ne peut pas être terminée ni
+annulée par les opérations ordinaires. Elles retournent
+`ContinuationOutstanding` sans modifier l'état de la tâche ni invalider le
+lease. Le propriétaire runtime doit d'abord restaurer la continuation, puis
+effectuer la transition terminale, ou appeler `releaseContinuation` avec un
+callback destructeur. Un échec du destructeur conserve le lease et l'état
+préempté ; seule une destruction réussie efface le handle et autorise ensuite
+une transition terminale. Cette règle évite d'abandonner silencieusement une
+continuation opaque.
+
 ## Limites
 
 - Le handle n'est pas le contexte machine : aucun registre, segment de pile, frame native ou état de thread OS n'est capturé ici.
