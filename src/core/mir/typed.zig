@@ -9,13 +9,7 @@ pub const TypeId = u32;
 pub const ExprId = u32;
 pub const ProvenanceId = u32;
 
-pub const Quantity = enum(u8) {
-    zero,
-    one,
-    omega,
-    linear,
-    erased,
-};
+pub const Quantity = @import("../quantity.zig").Quantity;
 
 /// A logical type reference survives before and after type normalization.
 /// Dependent expressions are retained by identity instead of being erased
