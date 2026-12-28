@@ -96,3 +96,7 @@ Cette tranche ne rend pas encore le GlobalProtocol Zig multiparti avec choix :
 il reste linéaire et sans branchement. Elle ne constitue pas un runtime MPST
 et ne prouve ni progression ni absence de deadlock. L'exécution des tests
 Zig doit être confirmée par CI.
+
+### Nettoyage idempotent du protocole global
+
+`GlobalProtocol.deinit` détache maintenant son suffixe avant de le détruire récursivement. Un second appel ne peut donc pas suivre un pointeur déjà libéré. Un test avec `std.testing.allocator` appelle deux fois la libération et vérifie que le lien reste nul.
