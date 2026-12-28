@@ -1089,3 +1089,58 @@ test "HM lambda parameters remain monomorphic inside nested let bindings" {
 
     try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
 }
+
+
+test "HM does not generalize variables captured from the outer environment" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const id = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const int_call = try store.apply(id, &.{integer});
+    const bool_call = try store.apply(id, &.{boolean});
+
+    const first_name = try store.interner.intern("first");
+    const uses = try store.bindSymWithBody(first_name, int_call, bool_call);
+    const id_name = try store.interner.intern("id");
+    const local_id = try store.bindSymWithBody(id_name, x, uses);
+    const lambda = try store.lambdaNative(&.{"x"}, local_id);
+    const lowered = try store.lowerRec(lambda);
+
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
+}
+
+test "HM restores an outer polymorphic scheme after lexical shadowing" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const id = try store.sym("id");
+    const inner_use = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const outer_use = try store.apply(id, &.{boolean});
+
+    const temp_name = try store.interner.intern("temp");
+    const after_shadow = try store.bindSymWithBody(temp_name, integer, outer_use);
+    const id_name = try store.interner.intern("id");
+    const shadowed = try store.bindSymWithBody(id_name, integer, inner_use);
+    const sequence_name = try store.interner.intern("sequence");
+    const body = try store.bindSymWithBody(sequence_name, shadowed, after_shadow);
+    const root = try store.bindSymWithBody(id_name, identity, body);
+    const lowered = try store.lowerRec(root);
+
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Bool", rendered);
+}
