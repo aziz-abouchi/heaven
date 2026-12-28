@@ -278,7 +278,7 @@ pub const McpServer = struct {
         if (decoded) |parsed| {
             if (parsed.value == .string) body = parsed.value.string;
         } else {
-            const trimmed = std.mem.trim(u8, raw, " \t\r\n");
+            const trimmed = std.mem.trim(u8, result, " \t\r\n");
             if (trimmed.len < 2 or trimmed[0] != '"' or trimmed[trimmed.len - 1] != '"') {
                 platform.debug.print("[mcp] error: authoritative registry export is not valid JSON\\n", .{});
                 return error.InvalidJson;
