@@ -1,3 +1,9 @@
+## 2026-12-28 — Dualité et transformations bidirectionnelles
+
+- Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
+- Précise les obligations de fidélité, provenance, ownership, effets, erreurs et pertes.
+- Documente les limites des tests round-trip et les obligations de projection des protocoles.
+
 ## 2026-12-28 — Contrats Hab FRP et backends cibles
 
 - Ajout des spécifications Hab FRP et audit de préparation à la production, avec distinction entre MVU/Behavior/Event existants et FRP complète.
