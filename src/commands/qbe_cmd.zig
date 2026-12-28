@@ -32,11 +32,10 @@ fn sourceSizedCapacity(source_len: usize, divisor: usize, minimum: usize, maximu
 }
 
 fn profileCompilePhase(enabled: bool, phase: []const u8, started_ns: i128) i128 {
+    if (!enabled) return started_ns;
     const now = std.time.nanoTimestamp();
-    if (enabled) {
-        const elapsed_us: u64 = @intCast(@divTrunc(now - started_ns, std.time.ns_per_us));
-        platform.debug.print("[COMPILE-QBE-PROFILE] {s}={d}us\n", .{ phase, elapsed_us });
-    }
+    const elapsed_us: u64 = @intCast(@divTrunc(now - started_ns, std.time.ns_per_us));
+    platform.debug.print("[COMPILE-QBE-PROFILE] {s}={d}us\n", .{ phase, elapsed_us });
     return now;
 }
 
@@ -338,7 +337,7 @@ pub fn runCompileQbe(
     target: ?[]const u8,
 ) !void {
     const profile = platform.getenv("HEAVEN_PROFILE_COMPILE") != null;
-    var phase_started = std.time.nanoTimestamp();
+    var phase_started: i128 = if (profile) std.time.nanoTimestamp() else 0;
 
     // 1. Lire le source
     const source = try std.fs.cwd().readFileAlloc(alloc, src_path, 16 * 1024 * 1024);
