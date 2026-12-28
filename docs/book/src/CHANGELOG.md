@@ -1,3 +1,10 @@
+## 2026-12-28 — REPL type-driven et état réel de l'inférence
+
+- Ajout d'une spécification de première classe pour le REPL type-driven : exploration, contexte, holes, preuves, évaluation sûre et intégration HDE.
+- Mise à jour du chapitre 3 pour distinguer la reconnaissance de littéraux, l'inférence partielle `Infer.typeOf`, le stub distinct `TypeEnv.infer` et les stubs de `DependentChecker`.
+- Retrait des exemples qui présentaient l'occurs-check et la généralisation polymorphe comme des garanties déjà acquises.
+- Les jalons du REPL exigent désormais un checker effectif, des diagnostics structurés et des tests négatifs avant d'afficher « vérifié ».
+
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
