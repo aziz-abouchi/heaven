@@ -50,14 +50,14 @@ pub fn byteOffsetAtPosition(text: []const u8, position: Position) !usize {
     var line: u32 = 0;
     var start: usize = 0;
     while (line < position.line) {
-        const newline = std.mem.indexOfScalarPos(u8, text, start, '\\n') orelse return error.InvalidPosition;
+        const newline = std.mem.indexOfScalarPos(u8, text, start, '\n') orelse return error.InvalidPosition;
         start = newline + 1;
         line += 1;
     }
 
     var end = start;
-    while (end < text.len and text[end] != '\\n') : (end += 1) {}
-    if (end > start and text[end - 1] == '\\r') end -= 1;
+    while (end < text.len and text[end] != '\n') : (end += 1) {}
+    if (end > start and text[end - 1] == '\r') end -= 1;
 
     var index = start;
     var units: u32 = 0;
