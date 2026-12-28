@@ -141,6 +141,9 @@ test "egraph_viz — export JSON" {
     var g = EGraph.init(&store, allocator);
     defer g.deinit();
 
+    // Un nœud du Store hors du graphe ne doit pas être exporté.
+    _ = try store.sym("not_in_this_egraph");
+
     // Créer quelques expressions
     const x = try store.sym("x");
     const one = try store.int(1);
