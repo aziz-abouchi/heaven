@@ -48,6 +48,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Logique et connaissances
 
 - [`_logic.md`](./_logic.md) — état des moteurs miniKanren Store-based et Prolog, limites réelles, pont RDF commun et trajectoire d'intégration native dans Heaven.
+- [`_self_repair.md`](./_self_repair.md) — boucle d’auto-correction, transactions fail-closed, vérification indépendante, rollback et niveaux d’autonomie.
 - [`_reasoning_orchestrator.md`](./_reasoning_orchestrator.md) — registre d'adaptateurs, budgets, collecte de résultats et frontières de confiance.
 - [`_reasoning_evidence.md`](./_reasoning_evidence.md) — provenance et niveaux de confiance des résultats logiques et ontologiques.
 
