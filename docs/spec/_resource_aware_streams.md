@@ -118,6 +118,8 @@ Reactive computation is dependency-driven, not a global polling loop.
 
 Pure derived computations can be memoized and incrementally recomputed. Effects are never silently repeated by cache invalidation.
 
+The reactive substrate is being consolidated in _reactive_cells_propagators.md. It distinguishes versioned state Cells, pure Derived values, partial-information KnowledgeCells, directional/constraint Propagators, transactions and explicit effects. Hab's first JavaScript prototype is tracked in PR #205; it is not yet a Heaven-native runtime or a River scheduler implementation. River integration follows the epoch and cancellation contract in _river_reactive_scheduling.md. FRP Event/Behavior is a temporal library over this substrate, not a competing dependency graph.
+
 ## 7. Resource model and optimization
 
 Each task and asynchronous boundary should expose a resource vector:

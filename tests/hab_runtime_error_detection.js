@@ -24,6 +24,8 @@ assert.equal(componentServed, componentSource, "Hab Web Components copies must r
 assert.equal(debugServed, debugSource, "Hab debug entrypoint copies must remain byte-for-byte identical");
 assert.equal(reactiveServed, reactiveSource, "Hab reactive runtime copies must remain byte-for-byte identical");
 assert.equal(indexServed, indexSource, "Hab browser entrypoint copies must remain byte-for-byte identical");
+assert.ok(indexSource.indexOf("reactive.js") < indexSource.indexOf("web_components.js"),
+  "Hab reactive runtime must load before Web Components");
 assert.equal((indexSource.split('<script src="/hab/runtime/reactive.js"></script>').length - 1), 1,
   "Hab reactive runtime must be loaded exactly once");
 assert.equal((indexSource.split('<script src="/hab/runtime/web_components.js"></script>').length - 1), 1,

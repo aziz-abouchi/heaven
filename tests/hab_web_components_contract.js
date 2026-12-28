@@ -26,6 +26,7 @@ const registry = new Map();
 const window = {
   HTMLElement: FakeHTMLElement, Node: FakeNode, CustomEvent: FakeCustomEvent,
   queueMicrotask: fn => pending.push(fn),
+  URL,
   customElements: {
     define(name, ctor) { if (registry.has(name)) throw new Error("duplicate"); registry.set(name, ctor); },
     get(name) { return registry.get(name); }
@@ -191,5 +192,33 @@ assert.equal(bindingElement.bindingNode.listeners.length, 1);
 bindingElement.disconnectedCallback();
 assert.equal(bindingElement.bindingNode.listeners.length, 0, "disconnect must dispose render listeners");
 assert.equal(bindingElement.model.disposed, true);
+
+class UrlElement extends api.HabElement {
+  onConnect() { this.href = window.HabReactive.cell("https://example.test/path"); }
+  render() { return new FakeNode("div"); }
+  afterRender() {
+    const link = new FakeNode("a");
+    this.bindAttribute(link, "href", () => this.href.get());
+    this.link = link;
+  }
+}
+api.define("hab-url-test", UrlElement);
+const urlElement = api.create("hab-url-test");
+urlElement.isConnected = true;
+urlElement.connectedCallback();
+pending.shift()();
+assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
+assert.throws(() => urlElement.href.set("javascript:alert(1)"), /unsafe URL scheme/);
+assert.throws(() => urlElement.href.set("javascript:" + String.fromCharCode(10) + "alert(1)"),
+  /control characters/);
+assert.equal(urlElement.link.attributes.get("href"), "https://example.test/path");
+assert.throws(() => urlElement.href.set("data:text/html,<script>alert(1)</script>"), /unsafe URL scheme/);
+assert.throws(() => urlElement.bindAttribute(urlElement.link, "srcset", () => "javascript:alert(1)"),
+  /unsafe or invalid attribute binding/);
+assert.throws(() => urlElement.bindAttribute(urlElement.link, "archive", () => "https://example.test/a"),
+  /unsafe or invalid attribute binding/);
+urlElement.href.set("/relative/path");
+assert.equal(urlElement.link.attributes.get("href"), "/relative/path");
+urlElement.disconnectedCallback();
 
 process.stdout.write("Hab Web Components adapter contract: OK\n");
