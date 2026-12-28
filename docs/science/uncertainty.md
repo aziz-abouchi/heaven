@@ -23,3 +23,8 @@ Un intervalle borné n'est pas une distribution de probabilité, un écart-type,
 ## Tests
 
 Les tests couvrent les deux représentations : conversions SI, addition, soustraction, multiplication, division, dimensions incompatibles, bornes inversées, incertitudes négatives et dénominateurs contenant zéro. La variante exacte teste aussi des bornes négatives et les extrema rationnels.
+
+
+## Appartenance avec unités explicites
+
+`contains` attend une valeur déjà convertie en unités SI canoniques. Pour éviter une comparaison accidentelle entre une valeur en kilomètres et des bornes stockées en mètres, `containsIn(value, unit)` convertit exactement la valeur et vérifie sa dimension avant le test inclusif. Une dimension incompatible est une erreur, pas un résultat faux.
