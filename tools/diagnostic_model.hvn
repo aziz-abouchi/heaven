@@ -82,8 +82,16 @@ diagnostic_data_evidence (some (diagnostic_data evidence)) = evidence
 diagnostic_proof_valid (diagnostic code severity message source uri range related status help data) =
   (proof_claim_valid status (diagnostic_data_evidence data))
 
-related_count related_nil = 0
-related_count (related_cons _ rest) = 1 + (related_count rest)
+-- Related information is capped so hostile diagnostic payloads cannot
+-- force unbounded recursive validation or counting.
+MAX_RELATED_INFORMATION = 64
+
+related_count_bounded related_nil count = count
+related_count_bounded (related_cons _ rest) count =
+  (if (>= count (+ MAX_RELATED_INFORMATION 1))
+    (+ MAX_RELATED_INFORMATION 1)
+    (related_count_bounded rest (+ count 1)))
+related_count related = (related_count_bounded related 0)
 
 -- Position coordinates are zero-based UTF-16 code units, as in LSP.
 position_valid (position line character) =
@@ -120,9 +128,17 @@ related_uri_valid (related message uri range) =
     (optional_range_valid range)
     false)
 
-related_list_valid related_nil = true
-related_list_valid (related_cons item rest) =
-  (if (related_valid item) (related_list_valid rest) false)
+related_list_valid related = (related_list_valid_bounded related 0)
+related_list_valid_bounded related_nil count = true
+related_list_valid_bounded (related_cons item rest) count =
+  (if (>= count MAX_RELATED_INFORMATION) false
+    (if (related_valid item)
+      (related_list_valid_bounded rest (+ count 1))
+      false))
+
+related_repeat n =
+  (if (= n 0) related_nil
+    (related_cons (related "related item" none none) (related_repeat (- n 1))))
 
 
 ascii_upper c =
@@ -240,4 +256,8 @@ putsln (model_check (diagnostic_code_valid "HPR001"))
 putsln (model_check_false (diagnostic_code_valid "HABCDEFGH001"))
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)))
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none)))
+putsln (model_check (related_list_valid (related_repeat MAX_RELATED_INFORMATION)))
+putsln (model_check_false (related_list_valid (related_repeat (+ MAX_RELATED_INFORMATION 1))))
+putsln (model_check (related_count (related_repeat MAX_RELATED_INFORMATION)))
+putsln (model_check_false (= (related_count (related_repeat (+ MAX_RELATED_INFORMATION 1))) (+ MAX_RELATED_INFORMATION 1)))
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))))
