@@ -283,6 +283,7 @@ def main():
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "build_seconds": build_time,
                     "build_returncode": build.returncode,
+                    "build_stdout": build.stdout[-4000:],
                     "build_stderr": build.stderr[-4000:],
                     "compiler_version": command_version(impl["compile"][0]),
                     "status": "build_failed" if build.returncode else "built",
@@ -366,6 +367,9 @@ def main():
             print(f"{row['language']} | {fmt('build_seconds')} | {fmt('wall_median_seconds',1000)} | "
                   f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
+            if row.get("status") == "build_failed":
+                print("  build stdout:\\n" + (row.get("build_stdout") or "(empty)"))
+                print("  build stderr:\\n" + (row.get("build_stderr") or "(empty)"))
     return 1 if hard_failure or (args.require_all and missing_tool) else 0
 
 
