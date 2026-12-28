@@ -3383,13 +3383,13 @@ test "countSymUses fails closed on nested closure captures" {
 
     const x = try store.sym("x");
     const captured_body = try store.sym("x");
-    const closure = try store.lambda("f", captured_body);
+    const closure = try store.lambda(&.{"f"}, captured_body);
     try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, closure, "x"));
 
-    const noncapturing = try store.lambda("f", try store.int(1));
+    const noncapturing = try store.lambda(&.{"f"}, try store.int(1));
     try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, noncapturing, "x"));
 
-    const shadowed = try store.lambda("x", try store.sym("x"));
+    const shadowed = try store.lambda(&.{"x"}, try store.sym("x"));
     try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, shadowed, "x"));
 }
 
