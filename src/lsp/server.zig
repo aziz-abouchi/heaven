@@ -130,6 +130,12 @@ fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
     return @intCast(field.integer);
 }
 
+fn jsonI32Field(value: std.json.Value, key: []const u8) ?i32 {
+    const field = jsonObjectField(value, key) orelse return null;
+    if (field != .integer or field.integer < std.math.minInt(i32) or field.integer > std.math.maxInt(i32)) return null;
+    return @intCast(field.integer);
+}
+
 fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
     const changes = jsonObjectField(params, "contentChanges") orelse return null;
     if (changes != .array or changes.array.items.len == 0) return null;
