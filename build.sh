@@ -242,9 +242,26 @@ export function $main() {
 }
 data $fmt = { b "smoke %ld\n", b 0 }
 SMOKE
-"$QBE_DIR/qbe" -o /tmp/qbe_smoke.s /tmp/qbe_smoke.ssa
-cc /tmp/qbe_smoke.s -o /tmp/qbe_smoke
-/tmp/qbe_smoke | grep -q "smoke 42"
+if ! "$QBE_DIR/qbe" -o /tmp/qbe_smoke.s /tmp/qbe_smoke.ssa; then
+    echo "[FORGE] ERROR: QBE failed to emit the smoke assembly" >&2
+    exit 1
+fi
+if ! cc /tmp/qbe_smoke.s -o /tmp/qbe_smoke; then
+    echo "[FORGE] ERROR: system linker failed on QBE smoke assembly" >&2
+    exit 1
+fi
+if ! qbe_smoke_output=$(/tmp/qbe_smoke); then
+    smoke_status=$?
+    echo "[FORGE] ERROR: QBE smoke binary exited with status $smoke_status; output: $qbe_smoke_output" >&2
+    exit "$smoke_status"
+fi
+case "$qbe_smoke_output" in
+    *"smoke 42"*) ;;
+    *)
+        echo "[FORGE] ERROR: QBE smoke output mismatch: $qbe_smoke_output" >&2
+        exit 1
+        ;;
+esac
 echo "[FORGE] QBE OK $QBE_VERSION ($(uname -s)/$(uname -m))."
 
 # Epinglage T3 : verification bruyante des revs des clones vendors presents.
