@@ -1,3 +1,10 @@
+## 2026-12-28 — Transport LSP injectable et testé
+
+- Extrait l'écriture complète des trames dans une fonction générique indépendante de stdout.
+- Rend le formatage et l'émission d'une trame testables avec un writer contrôlé.
+- Ajoute des tests pour les écritures courtes répétées sur l'en-tête et le corps, les writers sans progrès, les erreurs après écriture partielle et les nombres d'octets impossibles.
+- Le serveur conserve l'arrêt immédiat en cas d'échec de transport ; aucun message tronqué n'est suivi d'une autre réponse.
+
 ## 2026-12-28 — Dépendances explicites des tests LSP
 
 - Le module de test du serveur LSP déclare explicitement ses imports `expr`, `protocol`, `types` et `platform`.
