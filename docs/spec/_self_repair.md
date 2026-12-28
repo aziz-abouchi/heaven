@@ -30,7 +30,7 @@ Une proposition est liée à :
 
 Chaque reçu de vérification doit porter les deux digests exacts et l'identité du vérificateur. Les reçus d'une même transaction doivent provenir de vérificateurs distincts. Un reçu négatif rejette définitivement la transaction. Un reçu d'un autre candidat est rejeté. Une transaction vérifiée n'est autorisée à être commitée que si la révision courante est encore celle de la proposition.
 
-Les gates obligatoires sont typage, tests unitaires, validation différentielle et audit de sécurité. Les objectifs de performance et de ressources exigent en plus un reçu indépendant de mesure (`performance`) : une optimisation n'est acceptée que si ses résultats sont mesurés face à une baseline comparable. L'appelant ne peut pas les désactiver. La preuve kernel est activée en plus lorsque la politique exige une preuve formelle.
+Les gates obligatoires sont typage, tests unitaires, validation différentielle et audit de sécurité. Les objectifs de performance et de ressources exigent en plus un reçu indépendant de mesure (`performance`) : une optimisation n'est acceptée que si sa valeur mesurée améliore strictement la baseline selon la direction déclarée (`lower_is_better` ou `higher_is_better`). Un reçu sans mesure est rejeté ; une régression mesurée rejette la transaction. L'appelant ne peut pas les désactiver. La preuve kernel est activée en plus lorsque la politique exige une preuve formelle.
 
 Les gates disponibles sont :
 - typage ;
@@ -59,7 +59,7 @@ Le moteur traite toute modification comme un candidat de transformation avec une
 - **Optimisation des ressources** : préserver le comportement observable et démontrer une baisse mesurée de CPU, mémoire, allocations, énergie, latence, E/S ou réseau, selon la métrique ciblée.
 - **Refactorisation** : préserver la sémantique observable ; améliorer structure, maintenabilité ou simplicité sans régression.
 
-Les optimisations doivent comparer baseline et candidat dans des conditions reproductibles : même corpus, mêmes paramètres, environnement caractérisé, répétitions et dispersion publiées. Un gain inférieur au bruit de mesure ne justifie pas une promotion. Les budgets Green & Fast sont des contraintes, pas des prétextes à dégrader la correction, la sécurité ou la preuve. Une optimisation locale ne doit pas déplacer silencieusement le coût vers une autre ressource ou un autre nœud.
+Le premier contrat exécutable transporte les valeurs baseline/candidat et le sens d'amélioration, liés aux digests source/candidat et à l'identité du vérificateur. Il ne prouve pas encore la reproductibilité statistique : le format d'évidence devra ajouter le digest du corpus, les paramètres, l'environnement, les répétitions, la dispersion et la provenance du harness. Les optimisations doivent comparer baseline et candidat dans des conditions reproductibles : même corpus, mêmes paramètres, environnement caractérisé, répétitions et dispersion publiées. Un gain inférieur au bruit de mesure ne justifie pas une promotion. Les budgets Green & Fast sont des contraintes, pas des prétextes à dégrader la correction, la sécurité ou la preuve. Une optimisation locale ne doit pas déplacer silencieusement le coût vers une autre ressource ou un autre nœud.
 
 ## Architecture cible
 
@@ -86,7 +86,7 @@ Les composants de confiance (kernel, vérificateur de certificats, règles de si
 ## Chantiers suivants
 
 - Calcul canonique des digests source/candidat et snapshots immuables.
-- Baselines de performance et de ressources, corpus reproductibles, métriques, dispersion et seuils anti-régression.
+- Baselines de performance et de ressources, corpus reproductibles, métriques, dispersion et seuils anti-régression. Le reçu actuel ne couvre que la comparaison stricte de deux valeurs ; les preuves statistiques et l'attestation de l'environnement restent à ajouter.
 - Analyse des compromis multi-objectif (temps, mémoire, énergie, latence, débit, allocations, réseau) sans masquer les régressions secondaires.
 - Identité de sujet et provenance complète : dépôt/projet, commit d’entrée, générateur et version, dépendances, licence/politique, chaîne de transformations et artefacts.
 - Politique distincte d’inspection, de proposition, d’application locale, de publication et de déploiement.
