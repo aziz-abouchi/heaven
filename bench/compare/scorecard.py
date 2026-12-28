@@ -46,6 +46,18 @@ def shuffled_rounds(identifiers, rounds, seed):
     return result
 
 
+def compiler_version(command):
+    """Use each toolchain's actual version subcommand."""
+    import subprocess
+    argv = [command, "version"] if Path(command).name == "go" else [command, "--version"]
+    try:
+        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=5)
+        output = (proc.stdout or proc.stderr).strip().splitlines()
+        return output[0] if output else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def build_one(impl, timeout):
     source = (ROOT / impl["source"]).resolve()
     if not source.is_file():
@@ -74,7 +86,7 @@ def build_one(impl, timeout):
                 "build_stderr": proc.stderr[-4000:]}
     return {
         "language": impl["language"], "compiler": impl.get("compiler"),
-        "compiler_version": command_version(impl["compile"][0]),
+        "compiler_version": compiler_version(impl["compile"][0]),
         "source_sha256": source_hash, "compile_command": command,
         "run_command": expand(impl["run"], values),
         "build_seconds": elapsed, "build_returncode": proc.returncode,
