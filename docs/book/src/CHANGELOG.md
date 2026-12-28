@@ -1,3 +1,69 @@
+## 2026-12-28 — Transport MCP stdio borné
+
+- Assemble les trames JSON-RPC fragmentées entre lectures stdin et traite plusieurs trames par lecture.
+- Fixe une limite explicite de 1 MiB par trame ; un message trop long ou un EOF au milieu d'une trame ferme le transport.
+- Centralise les écritures stdout jusqu'à complétion ; une écriture nulle ou une erreur interrompt le serveur au lieu de poursuivre avec un flux tronqué.
+- Préserve les IDs JSON-RPC chaîne et numériques, supprime les réponses aux notifications et décode les chaînes JSON retournées par Heaven.
+- Ajoute des tests unitaires de frontières de lecture, CRLF, lots, EOF incomplet, dépassement et écritures partielles/en erreur. Le test E2E echo avec caractères arbitraires reste à compléter.
+
+## 2026-12-28 — Compilation LSP : imports explicites et fermeture du Store
+
+- Déclare les modules compiler `scope`, `diagnostics`, `ast_bridge` et `typer` comme imports Zig explicites, sans sortir du module root `src/lsp`.
+- Corrige le test de fermeture du document : `DocumentStore.close` retourne un booléen et ne doit pas être traité comme une union d'erreurs.
+
+## 2026-12-28 — Test de frontière parser-level pour les lots LSP
+
+- Ajoute une fixture JSON réelle contenant 4 097 entrées `contentChanges` et vérifie son rejet par le parseur avant l'allocation du tableau de modifications.
+- Complète le test unitaire du prédicat de limite par un test du chemin d'entrée JSON effectivement utilisé en production.
+- La CI de la tête mise à jour doit encore confirmer compilation et exécution du test.
+
+## 2026-12-28 — Correction des fixtures JSON du validateur LSP
+
+- Remplace les pseudo-chaînes multilignes Zig placées dans des arguments par des chaînes JSON ordinaires correctement échappées.
+- Corrige l'erreur de syntaxe détectée par la compilation native CI dans le test du contrat URI commun.
+- La correction doit encore être confirmée par une nouvelle exécution complète de la CI.
+
+## 2026-12-28 — Validation uniforme des identifiants de document LSP
+
+- Centralise l'extraction et la validation de `textDocument.uri` dans un unique helper.
+- Applique la même règle (URI chaîne non vide, maximum 4 096 octets) à didOpen, didChange, didClose, hover, completion et documentSymbol.
+- Ajoute des tests des identifiants valides, absents, vides et de type incorrect.
+- Évite les divergences entre les chemins de notification et de requête ; les notifications mal formées restent ignorées sans réponse JSON-RPC, conformément à leur nature.
+
+## 2026-12-28 — Optimisation des éditions LSP
+
+- Introduit un plan d'édition par plage qui résout une seule fois les offsets UTF-16 vers UTF-8 et la taille finale.
+- Réutilise les offsets validés lors de l'allocation et de la copie, au lieu de rescanner le document dans la phase d'application.
+- Ajoute un test couvrant une édition autour d'un caractère hors BMP et vérifiant précisément les offsets octets et la taille résultante.
+
+## 2026-12-28 — Validation des paramètres de requêtes LSP
+
+- Centralise la validation de `textDocument.uri` et de `position` pour hover et completion.
+- Rejette les URI absentes, vides ou dépassant 4 096 octets.
+- Rejette les coordonnées absentes, négatives, fractionnaires ou hors domaine `u32`.
+- Renvoie `InvalidParams` (-32602) pour les requêtes hover/completion mal formées au lieu de produire des réponses de complétion génériques.
+- Ajoute des tests des paramètres valides, incomplets, mal typés et des limites d'URI.
+
+## 2026-12-28 — Budget de travail des modifications LSP
+
+- Borne à 64 MiB le volume cumulé des instantanés et résultats intermédiaires copiés pendant un lot `didChange`.
+- Calcule la taille de chaque résultat avant allocation et rejette les lots trop coûteux avec `ChangeBatchWorkBudgetExceeded`.
+- Préserve la transaction : texte, version et comptabilité globale restent inchangés si le budget est dépassé.
+- Ajoute un test de dépassement avec vérification de l'état inchangé.
+
+## 2026-12-28 — Durcissement des notifications LSP
+
+- N'exécute plus les méthodes LSP définies comme requêtes lorsqu'elles arrivent sans identifiant JSON-RPC ; en particulier, une notification `initialize` ne déclenche aucun traitement d'initialisation.
+- Ajoute une classification testée des méthodes de requête prises en charge.
+- Corrige une fixture CRLF qui utilisait des caractères antislash-littéraux au lieu de véritables fins de ligne.
+- Corrige les littéraux de caractères LF/CRLF du convertisseur UTF-16 vers UTF-8 dans le stockage documentaire.
+
+## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
+
+- Documente que `StringInterner.resolve` retourne une tranche adossée à une allocation par chaîne, stable à travers les croissances de la table de pointeurs et de la map.
+- Ajoute des tests de croissance forcée (4 096 entrées) et d'interning d'une sous-tranche empruntée.
+- Cette garantie s'arrête explicitement à la désinitialisation de l'interner ; l'audit global des emprunts Store reste ouvert.
+
 ## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
 
 - Documente que `StringInterner.resolve` retourne une tranche adossée à une allocation par chaîne, stable à travers les croissances de la table de pointeurs et de la map.
