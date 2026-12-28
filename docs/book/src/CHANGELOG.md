@@ -1,3 +1,9 @@
+## 2026-12-28 — Erreurs de transport LSP explicites
+
+- Le lecteur tamponné distingue désormais une fermeture propre entre deux trames d'un en-tête tronqué, d'un corps incomplet, d'un Content-Length invalide ou dupliqué et d'une limite d'en-tête dépassée.
+- Les erreurs de lecture du système sont propagées au lieu d'être assimilées à une fermeture normale de stdin.
+- Ajoute des tests pour EOF propre, en-tête tronqué, corps tronqué et Content-Length dupliqué.
+
 ## 2026-12-28 — Fixtures de position LSP corrigées
 
 - Corrige les tests du stockage documentaire qui utilisaient des antislashs littéraux à la place de véritables caractères LF et CRLF.
