@@ -2864,6 +2864,25 @@ test "QTT usage analysis counts sequential application operands" {
         validateSymbolQuantity(&store, call, "resource", .one));
 }
 
+test "QTT usage analysis respects QPi binder scope and domain use" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const binder_name = try store.interner.intern("resource");
+    const domain = try store.sym("resource");
+    const binder_body = try store.sym("resource");
+    const binder = try store.bindSymWithBody(binder_name, domain, binder_body);
+    const q1 = try store.sym("Q1");
+    const codomain = try store.sym("resource");
+    const qpi_fn = try store.sym("QPi");
+    const qpi = try store.apply(qpi_fn, &.{ q1, binder, codomain });
+
+    const usage = try analyzeSymbolUsage(&store, qpi, "resource");
+    // The binder scopes the codomain but not its own domain.
+    try std.testing.expectEqual(@as(usize, 1), usage.min);
+    try std.testing.expectEqual(@as(usize, 1), usage.max);
+}
+
 test "QTT usage analysis rejects dynamic closure captures" {
     var store = Store.init(std.testing.allocator);
     defer store.deinit();
