@@ -272,7 +272,7 @@ pub const McpServer = struct {
         // Prefer normal JSON decoding. Some evaluator paths return a quoted
         // string with unescaped embedded JSON quotes; support that legacy
         // representation by removing only the outer wrapper.
-        var body = raw;
+        var body: []const u8 = raw;
         var decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch null;
         defer if (decoded) |*parsed| parsed.deinit();
         if (decoded) |parsed| {
