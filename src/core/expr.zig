@@ -2672,14 +2672,35 @@ pub fn analyzeSymbolUsage(store: *const Store, id: Id, name: []const u8) anyerro
         .apply => {
             const args = store.applyArgs(node);
             const fn_node = store.get(node.payload);
-            if (fn_node.tag == .sym and
-                std.mem.eql(u8, store.interner.resolve(fn_node.payload), "if"))
-            {
-                if (args.len != 3) return error.MalformedConditional;
-                const condition = try analyzeSymbolUsage(store, args[0], name);
-                const left = try analyzeSymbolUsage(store, args[1], name);
-                const right = try analyzeSymbolUsage(store, args[2], name);
-                return try UsageRange.sequential(condition, UsageRange.alternative(left, right));
+            if (fn_node.tag == .sym) {
+                const constructor = store.interner.resolve(fn_node.payload);
+                if (std.mem.eql(u8, constructor, "if")) {
+                    if (args.len != 3) return error.MalformedConditional;
+                    const condition = try analyzeSymbolUsage(store, args[0], name);
+                    const left = try analyzeSymbolUsage(store, args[1], name);
+                    const right = try analyzeSymbolUsage(store, args[2], name);
+                    return try UsageRange.sequential(condition, UsageRange.alternative(left, right));
+                }
+
+                const is_qpi = std.mem.eql(u8, constructor, "QPi");
+                const is_dependent_binder = is_qpi or
+                    std.mem.eql(u8, constructor, "Pi") or
+                    std.mem.eql(u8, constructor, "Sigma");
+                if (is_dependent_binder) {
+                    if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
+                        return error.MalformedDependentBinder;
+                    const binder_index: usize = if (is_qpi) 1 else 0;
+                    const codomain_index: usize = if (is_qpi) 2 else 1;
+                    const binder = store.get(args[binder_index]);
+                    if (binder.tag != .bind) return error.MalformedDependentBinder;
+                    const binder_children = store.spanSliceConst(binder.span_a);
+                    if (binder_children.len != 2) return error.MalformedDependentBinder;
+                    const domain_usage = try analyzeSymbolUsage(store, binder_children[0], name);
+                    const binder_name = store.interner.resolve(binder.payload);
+                    if (std.mem.eql(u8, binder_name, name)) return domain_usage;
+                    const codomain_usage = try analyzeSymbolUsage(store, args[codomain_index], name);
+                    return try UsageRange.sequential(domain_usage, codomain_usage);
+                }
             }
 
             var total = try analyzeSymbolUsage(store, node.payload, name);
