@@ -426,6 +426,6 @@ test "test generation requires both typechecking and tests" {
     try std.testing.expect(!(Validation{ .typecheck = target, .tests = .{
         .source_snapshot_id = "snapshot-A",
         .candidate_digest = "candidate-B",
-    } }).accepted(p.acceptance));
-    try std.testing.expect((Validation{ .typecheck = target, .tests = target }).accepted(p.acceptance));
+    } }).accepted(p.acceptance, target));
+    try std.testing.expect((Validation{ .typecheck = target, .tests = target }).accepted(p.acceptance, target));
 }
