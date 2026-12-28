@@ -82,7 +82,7 @@ Un résultat de moteur logique est un candidat, jamais une modification autoris�
 - les effets permis et les capacités disponibles ;
 - les obligations représentées par des références Core.
 
-`validateContext()` vérifie les références, la cohérence du couple hole ID/nœud, les noms locaux dupliqués et les limites de taille. Les limites par défaut sont 64 KiB par requête, 1 000 000 nœuds Core, 256 bindings, 64 effets/capacités, 128 octets par label et 256 obligations. Les requêtes vides ou trop longues sont refusées avant dispatch. La validation structurelle n'est ni un typechecking ni une preuve. Les tableaux et le Store sont empruntés : ils doivent rester vivants et immuables pendant toute l'exécution.
+`validateContext()` vérifie les références, la cohérence du couple hole ID/nœud, les noms locaux dupliqués et les limites de taille. Les limites par défaut sont 64 KiB par requête, 1 000 000 nœuds Core, 256 bindings, 64 effets/capacités, 128 octets par label et 256 obligations. Les requêtes vides ou trop longues sont refusées avant dispatch. Les limites fournies par l'appelant peuvent être resserrées, jamais relevées au-delà de ces plafonds absolus. La validation structurelle n'est ni un typechecking ni une preuve. Les tableaux et le Store sont empruntés : ils doivent rester vivants et immuables pendant toute l'exécution.
 
 Le planificateur ne déclare plus le typechecker, Lean ou Rocq comme moteurs de recherche disponibles par défaut : le typechecker est un **gate indépendant**, et les assistants externes ne sont sélectionnés que lorsqu'un adaptateur réellement enregistré les fournit. Cela évite de planifier silencieusement une capacité absente.
 
