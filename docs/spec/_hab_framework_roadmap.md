@@ -8,7 +8,7 @@ Hab permet de construire des applications web variées : applications métier, i
 
 - Hab fournit les primitives web générales, leur composition, leur cycle de vie, leur rendu et leurs contrats navigateur.
 - Heaven fournit progressivement les abstractions typées et les services du langage/runtime utilisables par Hab.
-- River peut fournir scheduling, cancellation, supervision, budgets et distribution selon des contrats explicites ; Hab ne doit pas réimplémenter son rôle.
+- River reste un composant distinct de l'écosystème. Ses responsabilités et les interfaces précises avec Hab doivent être établies à partir de ses spécifications et de son implémentation, sans les déduire ici.
 - Une application construite avec Hab garde ses fonctions produit dans son propre périmètre. L'éditeur, LSP, terminal, Git, debugger et outils de profilage ne sont pas des responsabilités du cœur Hab.
 
 Critère permanent : démontrer l'utilité du framework avec au moins deux applications d'exemple de domaines différents, dont une sans rapport avec le développement Heaven.
