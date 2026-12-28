@@ -3,7 +3,12 @@
 - Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.
 - Les offsets corrompus et les longueurs hostiles sont rejetés avant tout accès mémoire ; tests de régression avec `maxInt(usize)`.
 
+## 2026-12-28 — Sémantique bidirectionnelle et dualité
+
+- Port propre de la spécification sur les transformations aller-retour et la dualité des rôles ; séparation des lois d'inversion, de round-trip et des protocoles session-typés.
+
 ## 2026-12-28 — Correction du statut réel des capacités
+
 
 - Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
 - La limite de sécurité restante est l'acquisition self-service sans politique de grants fournie par l'hôte ; ce mécanisme ne constitue donc pas un sandbox.
