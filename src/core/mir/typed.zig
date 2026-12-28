@@ -243,15 +243,17 @@ pub const ValueMetadataTable = struct {
         const offset: usize = register_offset;
         const required: usize = end_exclusive;
         const previous_len = self.entries.items.len;
+        if (offset < previous_len) {
+            const overlap_end = @min(required, previous_len);
+            for (self.entries.items[offset..overlap_end]) |entry| {
+                if (entry != null) return error.OverlappingRegisterRange;
+            }
+        }
         if (required > previous_len) {
             try self.entries.resize(allocator, required);
             @memset(self.entries.items[previous_len..], null);
         }
-        for (source.entries.items, 0..) |entry, index| {
-            const target_index = offset + index;
-            if (self.entries.items[target_index] != null) return error.OverlappingRegisterRange;
-            self.entries.items[target_index] = entry;
-        }
+        @memcpy(self.entries.items[offset .. offset + source.entries.items.len], source.entries.items);
         try self.copied_ranges.append(allocator, .{
             .start = register_offset,
             .end_exclusive = end_exclusive,
