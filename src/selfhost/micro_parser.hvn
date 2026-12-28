@@ -1,0 +1,35 @@
+-- B3.1-f : Preuve de concept d'un parser S-expr écrit EN Heaven
+-- Au lieu de parser des strings brutes (complexe), on parse une liste de tokens.
+-- C'est l'étape exacte pour fermer la boucle du self-hosting MIR.
+
+-- 1. Définition des Tokens (sortie d'un lexer hypothétique)
+data Token = LParen | RParen | Sym String | Num Int
+data TokenList = TNil | TCons Token TokenList
+
+-- 2. Définition de notre AST MIR cible (réutilisé de B3.1)
+data MirInstr = AddMir String String | RetMir String
+
+-- 3. Le Parser : Pattern matching exhaustif sur la liste de tokens
+-- Reconnaît : ( add %arg1 %arg2 )
+parse_instr (TCons LParen (TCons (Sym "add") (TCons (Sym arg1) (TCons (Sym arg2) (TCons RParen TNil))))) = 
+  AddMir arg1 arg2
+
+-- Reconnaît : ( ret %res )
+parse_instr (TCons LParen (TCons (Sym "ret") (TCons (Sym res) (TCons RParen TNil)))) = 
+  RetMir res
+
+-- Fallback pour les erreurs de syntaxe
+parse_instr _ = "parse_error"
+
+-- 4. Tests de validation du parser
+test "parser add": 
+  let tokens = TCons LParen (TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") (TCons RParen TNil)))) in
+  (parse_instr tokens) == (AddMir "%a" "%b")
+
+test "parser ret": 
+  let tokens = TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil))) in
+  (parse_instr tokens) == (RetMir "%x")
+
+test "parser error": 
+  let tokens = TCons (Sym "invalid") TNil in
+  (parse_instr tokens) == "parse_error"

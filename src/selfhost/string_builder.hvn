@@ -1,0 +1,18 @@
+-- Module de construction de chaînes robuste pour le self-hosting
+-- Remplace les nesting profonds de string_concat par des helpers d'arité fixe
+
+c2 a b = string_concat a b
+c3 a b c = string_concat (string_concat a b) c
+c4 a b c d = string_concat (string_concat (string_concat a b) c) d
+
+-- Caractères spéciaux via codes ASCII pour éviter les bugs de parsing de littéraux
+get_sp = @char_string 32
+get_nl = @char_string 10
+get_comma = @char_string 44
+get_open_brace = @char_string 123
+get_close_brace = @char_string 125
+
+-- Tests de validation du module
+test "sb c2": (c2 "a" "b") == "ab"
+test "sb c3": (c3 "a" "b" "c") == "abc"
+test "sb chars": (c3 get_open_brace "x" get_close_brace) == "{x}"
