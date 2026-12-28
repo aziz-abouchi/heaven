@@ -1,3 +1,10 @@
+## 2026-12-28 — Assistant de développement : planification bornée
+
+- Ajoute le planificateur des tâches de développement sur les seuls moteurs relationnels enregistrés miniKanren/Prolog.
+- Valide le contexte Core d'un hole réel, le type attendu, les locaux/QTT, effets, capacités, obligations et budgets.
+- Lie les reçus de typecheck, tests et kernel au snapshot source et au candidat exact.
+- Intègre les tests au graphe zig build test et documente les limites : aucune synthèse, exécution de gates ou édition de source n'est encore effectuée.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
