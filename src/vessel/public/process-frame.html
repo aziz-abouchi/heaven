@@ -56,6 +56,14 @@
       <span class="metric-label">Pairs connectés</span>
       <span class="metric-value" id="pm-peers">—</span>
     </div>
+    <div class="metric-row"><span class="metric-label">Engine processes</span><span class="metric-value" id="pm-processes">—</span></div>
+    <div class="metric-row"><span class="metric-label">Estimated process storage</span><span class="metric-value" id="pm-process-mem">—</span></div>
+    <div class="metric-row"><span class="metric-label">Store literals</span><span class="metric-value" id="pm-store-literals">—</span></div>
+    <div class="metric-row"><span class="metric-label">Store pool IDs</span><span class="metric-value" id="pm-store-pool">—</span></div>
+    <div class="metric-row"><span class="metric-label">Store symbols</span><span class="metric-value" id="pm-store-symbols">—</span></div>
+    <div class="metric-row"><span class="metric-label">Store interner map</span><span class="metric-value" id="pm-store-interner">—</span></div>
+    <div class="metric-row"><span class="metric-label">Store buffers used / reserved</span><span class="metric-value" id="pm-store-buffers">—</span></div>
+    <div class="metric-row"><span class="metric-label">Interned string payload</span><span class="metric-value" id="pm-store-strings">—</span></div>
 
     <div class="section">
       <h3>Tâches de preuve distribuées</h3>
@@ -69,6 +77,22 @@
     const egraphEl = document.getElementById('pm-egraph');
     const msgsEl = document.getElementById('pm-msgs');
     const peersEl = document.getElementById('pm-peers');
+    const processesEl = document.getElementById('pm-processes');
+    const processMemEl = document.getElementById('pm-process-mem');
+    const literalsEl = document.getElementById('pm-store-literals');
+    const poolEl = document.getElementById('pm-store-pool');
+    const symbolsEl = document.getElementById('pm-store-symbols');
+    const internerEl = document.getElementById('pm-store-interner');
+    const buffersEl = document.getElementById('pm-store-buffers');
+    const stringsEl = document.getElementById('pm-store-strings');
+
+    function formatBytes(value) {
+      if (!isCounter(value)) return '—';
+      return value >= 1024 ? (value / 1024).toFixed(1) + ' KiB' : value + ' B';
+    }
+    function formatPair(used, capacity) {
+      return isCounter(used) && isCounter(capacity) ? used + ' / ' + capacity : '—';
+    }
     const statusEl = document.getElementById('pm-status');
     const taskList = document.getElementById('task-list');
     let tasks = {};
@@ -76,7 +100,7 @@
 
     // BroadcastChannel data is untrusted. Accept only finite non-negative counters.
     function isCounter(value) {
-      return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
     }
 
     if (typeof BroadcastChannel === 'function') {
@@ -86,6 +110,14 @@
         if (!m || typeof m !== 'object' || Array.isArray(m)) return;
         let accepted = false;
         if (isCounter(m.store_nodes)) { nodesEl.textContent = String(m.store_nodes); accepted = true; }
+        if (isCounter(m.processes)) { processesEl.textContent = String(m.processes); accepted = true; }
+        if (isCounter(m.process_mem)) { processMemEl.textContent = formatBytes(m.process_mem) + ' (estimated)'; accepted = true; }
+        if (isCounter(m.store_literals) && isCounter(m.store_literals_capacity)) literalsEl.textContent = formatPair(m.store_literals, m.store_literals_capacity);
+        if (isCounter(m.store_pool) && isCounter(m.store_pool_capacity)) poolEl.textContent = formatPair(m.store_pool, m.store_pool_capacity);
+        if (isCounter(m.store_symbols) && isCounter(m.store_symbols_capacity)) symbolsEl.textContent = formatPair(m.store_symbols, m.store_symbols_capacity);
+        if (isCounter(m.store_interner_map) && isCounter(m.store_interner_map_capacity)) internerEl.textContent = formatPair(m.store_interner_map, m.store_interner_map_capacity);
+        if (isCounter(m.store_used_buffer_bytes) && isCounter(m.store_reserved_buffer_bytes)) buffersEl.textContent = formatBytes(m.store_used_buffer_bytes) + ' / ' + formatBytes(m.store_reserved_buffer_bytes);
+        if (isCounter(m.store_interned_string_bytes)) stringsEl.textContent = formatBytes(m.store_interned_string_bytes);
         if (isCounter(m.egraph_classes)) { egraphEl.textContent = String(m.egraph_classes); accepted = true; }
         if (isCounter(m.messages_count)) { msgsEl.textContent = String(m.messages_count); accepted = true; }
         // The current telemetry contract does not publish peer counts.
