@@ -1,7 +1,7 @@
 # Fondations des métadonnées MIR typées
 
 **Date :** 2026-12-28  
-**Statut :** vocabulaire de types et table sparse implémentés dans `src/core/mir/typed.zig`. La table est maintenant portée par `MirFunction` ; l'attachement explicite et la copie lors de `cloneFunction` sont intégrés. Les autres transformations qui décalent ou fusionnent les registres ne propagent pas encore systématiquement les métadonnées. Non validé par exécution locale Zig dans cette livraison.
+**Statut :** vocabulaire de types et table sparse implémentés dans `src/core/mir/typed.zig`. `MirFunction` porte la table ; l'attachement explicite, le clonage, les wrappers SCC et les fusions SCC binaires/N-aires propagent les métadonnées dans les plages de registres correspondantes. Les autres transformations (notamment tout futur remappage SSA/closure non couvert par ces chemins) restent à auditer. Non validé par exécution locale Zig dans cette livraison.
 
 ## Décision
 
@@ -35,13 +35,12 @@ Les références dépendantes sont conservées comme identités d'expressions. E
 
 ## Portée réelle de cet incrément
 
-Cet ajout est une fondation additive. Une table sparse autonome indexée par Reg est désormais disponible, avec des trous explicites et une primitive de copie/remappage qui refuse les plages qui se chevauchent. Elle n'est pas encore portée par `MirFunction`. Il n'a pas encore :
-- ajouté une table `Reg -> ValueMetadata` à `MirFunction` ;
+Cet ajout est une fondation additive. Une table sparse autonome indexée par Reg est désormais disponible, avec des trous explicites et une primitive `copyRemappedRange` qui prend la taille réelle de la plage de registres, préserve les trous et refuse les chevauchements même dans les registres sans métadonnées. `MirFunction` possède cette table et la libère dans `deinit`. Il n'a pas encore :
 - typé les définitions, paramètres de blocs, phi, appels ou instructions mémoire ;
 - migré l'interpréteur, QBE ou WASM ;
 - changé la sémantique du MIR historique.
 
-Ces opérations doivent être faites dans des incréments séparés, après audit des constructeurs, destructeurs, copies et chemins de lifting/fusion de `MirFunction`. Le remappage devra couvrir le lifting de closures, la fusion SCC, les transformations SSA et toute copie de blocs. L'intégration doit échouer explicitement si une transformation oublie de copier ou remapper les métadonnées.
+Le lifting et la fusion SCC identifiés dans l'audit sont désormais couverts : les fusions copient les intervalles complets de chaque fonction membre, et les wrappers conservent les métadonnées de leurs registres paramètres. Il reste à auditer chaque transformation SSA et toute nouvelle copie de blocs. L'intégration doit échouer explicitement si une transformation oublie de copier ou remapper les métadonnées.
 
 ## Tests ajoutés
 
@@ -57,6 +56,6 @@ Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI
 ## Suite
 
 1. Terminer l'audit des transformations qui créent, copient, décalent ou fusionnent des registres.
-2. Ajouter un remappage transactionnel des métadonnées dans le lifting et les fusions MIR, avec tests de conservation et de rejet des trous incohérents.
+2. Ajouter des tests d'intégration de conservation des métadonnées à travers les fusions SCC binaires/N-aires et les wrappers, puis auditer les autres transformations de registres.
 3. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
 4. Typer les constantes, résultats d'opérations et entrées phi ; ensuite seulement activer progressivement le lowering typé et la migration de l'interpréteur.
