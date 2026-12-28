@@ -15,7 +15,7 @@ entry_path_prefix label path = (string_concat (entry_status label path) "\",\"pa
 doctor_json_entry label path = (string_concat (entry_path_prefix label path) (string_concat path "\"}"))
 
 doctor_json _ =
-  let json0 = "{\\"checks\\":[" in
+  let json0 = "{\"checks\":[" in
   let json1 = string_concat json0 (doctor_json_entry "build.zig" "build.zig") in
   let json2 = string_concat json1 (string_concat "," (doctor_json_entry "build.zig.zon" "build.zig.zon")) in
   let json3 = string_concat json2 (string_concat "," (doctor_json_entry "build.sh" "build.sh")) in
