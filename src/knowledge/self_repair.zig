@@ -16,24 +16,19 @@ pub const Check = enum(u3) {
 pub const State = enum {
     prepared,
     verified,
-    committed,
+    authorized,
     rejected,
     aborted,
 };
 
 pub const Policy = struct {
-    require_typecheck: bool = true,
-    require_unit_tests: bool = true,
-    require_differential: bool = true,
-    require_security: bool = true,
+    // These four gates are mandatory and cannot be disabled by a caller.
+    // Kernel proof is required only when the change claims a formal proof.
     require_kernel_proof: bool = false,
 
     fn requires(self: Policy, check: Check) bool {
         return switch (check) {
-            .typecheck => self.require_typecheck,
-            .unit_tests => self.require_unit_tests,
-            .differential => self.require_differential,
-            .security => self.require_security,
+            .typecheck, .unit_tests, .differential, .security => true,
             .kernel_proof => self.require_kernel_proof,
         };
     }
@@ -111,8 +106,7 @@ pub const Transaction = struct {
     verification_steps: u64 = 0,
 
     pub fn init(proposal: Proposal, policy: Policy) RepairError!Transaction {
-        if (proposal.base_revision == 0 or
-            proposal.max_patch_bytes == 0 or
+        if (proposal.max_patch_bytes == 0 or
             proposal.max_verification_steps == 0)
             return error.InvalidProposal;
         if (proposal.patch_bytes > proposal.max_patch_bytes)
@@ -166,7 +160,7 @@ pub const Transaction = struct {
             self.state = .rejected;
             return error.StaleSource;
         }
-        self.state = .committed;
+        self.state = .authorized;
         return .{
             .source_digest = self.proposal.source_digest,
             .candidate_digest = self.proposal.candidate_digest,
@@ -175,7 +169,7 @@ pub const Transaction = struct {
     }
 
     pub fn abort(self: *Transaction) RepairError!void {
-        if (self.state == .committed) return error.WrongState;
+        if (self.state == .authorized) return error.WrongState;
         if (self.state == .aborted) return error.WrongState;
         self.state = .aborted;
     }
@@ -203,7 +197,7 @@ test "self-repair requires all independent mandatory gates" {
     try tx.verify();
     const authorization = try tx.authorizeCommit(7);
     try std.testing.expectEqual(@as(u64, 7), authorization.expected_revision);
-    try std.testing.expectEqual(State.committed, tx.state);
+    try std.testing.expectEqual(State.authorized, tx.state);
 }
 
 test "self-repair rejects stale source after verification" {
