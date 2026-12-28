@@ -19,6 +19,7 @@ data ProofStatus =
   | proof_proved
 
 data Position = position Int Int
+data PositionPair = position_pair Position Position
 data SourceRange = source_range Position Position
 
 data Related =
@@ -88,7 +89,7 @@ related_count (related_cons _ rest) = 1 + (related_count rest)
 position_valid (position line character) =
   (if (>= line 0) (>= character 0) false)
 
-position_before_or_equal (source_range (position l1 c1) (position l2 c2)) =
+position_before_or_equal (position_pair (position l1 c1) (position l2 c2)) =
   (if (< l1 l2) true
     (if (> l1 l2) false
       (if (< c1 c2) true
@@ -97,7 +98,7 @@ position_before_or_equal (source_range (position l1 c1) (position l2 c2)) =
 range_valid (source_range start finish) =
   (if (position_valid start)
     (if (position_valid finish)
-      (position_before_or_equal (source_range start finish))
+      (position_before_or_equal (position_pair start finish))
       false)
     false)
 
@@ -227,6 +228,8 @@ putsln (model_check (diagnostic_valid (valid_proved_diagnostic 0)))
 putsln (model_check (not (diagnostic_valid (invalid_proved_diagnostic 0))))
 putsln (model_check (diagnostic_valid (diagnostic "HPR002" severity_warning "Tested" "tooling" none none related_nil proof_tested none none)))
 putsln (model_check (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none related_nil proof_trusted none none)))
+putsln (model_check (position_valid (position 0 0)))
+putsln (model_check (position_before_or_equal (position_pair (position 0 0) (position 2 0))))
 putsln (model_check (range_valid (source_range (position 0 0) (position 2 0))))
 putsln (model_check (not (range_valid (source_range (position 2 1) (position 2 0)))))
 putsln (model_check (diagnostic_code_valid "HPR001"))
