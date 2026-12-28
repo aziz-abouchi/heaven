@@ -33,6 +33,8 @@ data RelatedList =
 -- The kernel identity, version and certificate digest are kept distinct.
 data ProofEvidence = proof_evidence String String String
 
+data DiagnosticData = diagnostic_data (Option ProofEvidence)
+
 data Diagnostic =
     diagnostic
       String
@@ -44,7 +46,7 @@ data Diagnostic =
       RelatedList
       ProofStatus
       (Option String)
-      (Option ProofEvidence)
+      (Option DiagnosticData)
 
 severity_name severity_error = "error"
 severity_name severity_warning = "warning"
@@ -73,8 +75,11 @@ proof_claim_valid _ none = true
 proof_claim_valid _ (some _) = false
 
 -- Validate the proof-status/evidence pair on a complete diagnostic value.
-diagnostic_proof_valid (diagnostic code severity message source uri range related status help evidence) =
-  (proof_claim_valid status evidence)
+diagnostic_data_evidence none = none
+diagnostic_data_evidence (some (diagnostic_data evidence)) = evidence
+
+diagnostic_proof_valid (diagnostic code severity message source uri range related status help data) =
+  (proof_claim_valid status (diagnostic_data_evidence data))
 
 related_count related_nil = 0
 related_count (related_cons _ rest) = 1 + (related_count rest)
@@ -154,7 +159,7 @@ diagnostic_valid (diagnostic code severity message source uri range related stat
 
 -- Smoke contract: "proved" requires evidence; non-proof statuses do not.
 valid_proved_diagnostic _ =
-  diagnostic "HPR001" severity_error "Proof available" "kernel" none none related_nil proof_proved none (some (proof_evidence "kernel" "0.1" "sha256:fixture"))
+  diagnostic "HPR001" severity_error "Proof available" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "kernel" "0.1" "sha256:fixture"))))
 
 invalid_proved_diagnostic _ =
   diagnostic "HPR001" severity_error "Proof missing" "kernel" none none related_nil proof_proved none none
@@ -171,7 +176,7 @@ diagnostic_model_smoke _ =
                 (if (diagnostic_code_valid "HABCDEFGH001") false
                   (if (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)) false
                     (if (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none)) false
-                      (if (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (proof_evidence "" "0.1" "sha256:x")))) false true))))
+                      (if (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))) false true))))
                 false))
             false)
           false)
