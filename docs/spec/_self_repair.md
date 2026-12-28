@@ -141,3 +141,27 @@ Cette primitive ne constitue pas encore un portefeuille persistant : la collecte
 ## Contraintes dures sur les optimisations
 
 La frontière de Pareto ne suffit pas à elle seule : un candidat peut être non dominé tout en dépassant une limite opérationnelle impérative. `MetricVectorBounds` ajoute donc des garde-fous indépendants et sans allocation. Les coûts (temps, latence, mémoire, allocations, énergie, réseau et E/S) acceptent une borne supérieure ; le débit accepte une borne inférieure. Une dimension exigée mais absente du vecteur fait échouer la validation. Les bornes sont inclusives. Cette primitive permet d'exprimer des SLO et budgets Green & Fast sans transformer un compromis multiobjectif en acceptation automatique. Elle n'est pas encore reliée à une boucle de benchmark ou à un portefeuille persistant de candidats.
+
+
+## Explicabilité obligatoire des changements
+
+Toute correction, optimisation ou refactorisation doit être accompagnée d'une explication structurée et liée cryptographiquement au candidat. Une transaction sans explication complète est rejetée avant toute vérification.
+
+Le contrat `Explanation` distingue explicitement dix rubriques :
+
+1. problème observé ou objectif ;
+2. faits observés ;
+3. inférences tirées de ces faits ;
+4. hypothèses restant à confirmer ;
+5. garanties formelles réellement établies, ou déclaration explicite qu'aucune n'est revendiquée ;
+6. justification de la transformation retenue ;
+7. alternatives considérées et raisons de leur rejet ;
+8. effets attendus ;
+9. risques et effets secondaires possibles ;
+10. plan de validation.
+
+Les textes sont bornés et possédés par la transaction : ils sont copiés dans la proposition, et non conservés comme des slices mutables appartenant à l'appelant. Un digest SHA-256 déterministe couvre les dix rubriques ainsi que le digest du dossier d'évidence. Le digest de décision est inclus dans l'autorisation de commit ; l'applicateur doit donc refuser un patch si l'explication ne correspond plus à celle qui a été autorisée.
+
+Ce scellement garantit l'intégrité de l'explication par rapport à la proposition, pas la véracité de son contenu. Le digest d'évidence doit ultérieurement être résolu vers un dossier immuable contenant les traces, reproductions, benchmarks, rapports et certificats. Une hypothèse bien formulée reste une hypothèse ; une explication ne remplace ni les tests, ni le différentiel, ni une preuve kernel.
+
+Le moteur devra également produire l'explication dans une forme lisible par l'humain et une représentation structurée exploitable par Heaven : liens vers les nœuds source/Core/MIR, symboles concernés, provenance, dépendances, métriques avant/après, obligations et résultats de validation. Les faits, inférences, hypothèses, décisions de politique et garanties formelles ne doivent jamais être fusionnés dans un champ narratif indifférencié.
