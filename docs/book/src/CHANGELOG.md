@@ -4,6 +4,12 @@
 - Conserve 25 sondes CI sur les vocabulaires fermés, les plages UTF-16, les bornes, les codes et les preuves.
 - La spécification sépare les validations livrées du futur type agrégé et de la migration des producteurs CLI/LSP/runtime.
 
+## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
+
+- Documente que `StringInterner.resolve` retourne une tranche adossée à une allocation par chaîne, stable à travers les croissances de la table de pointeurs et de la map.
+- Ajoute des tests de croissance forcée (4 096 entrées) et d'interning d'une sous-tranche empruntée.
+- Cette garantie s'arrête explicitement à la désinitialisation de l'interner ; l'audit global des emprunts Store reste ouvert.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
