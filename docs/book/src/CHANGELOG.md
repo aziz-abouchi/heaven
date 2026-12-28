@@ -1,3 +1,11 @@
+## 2026-12-28 — Scellement et immutabilité de l'explication
+
+- Lie chaque transaction au digest SHA-256 de son explication, avec séparation de domaine et encodage déterministe des champs.
+- Borne chaque rubrique explicative à 512 octets et stocke son contenu dans la proposition possédée par la transaction.
+- Vérifie l'intégrité de l'explication à l'enregistrement des reçus, à la vérification et avant l'autorisation de commit.
+- Rejette définitivement toute modification de l'explication après préparation, y compris si un nouveau digest est calculé.
+- Ajoute des tests pour l'absence, les limites, l'altération et la liaison du digest dans l'autorisation.
+
 ## 2026-12-28 — Explicabilité obligatoire et liée au commit
 
 - Rend obligatoire une explication structurée pour chaque correction, optimisation ou refactorisation.
