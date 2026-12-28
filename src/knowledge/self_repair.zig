@@ -101,7 +101,17 @@ pub const Metric = enum {
             else => false,
         };
     }
+
+    /// Direction is part of metric semantics, never caller-controlled.
+    pub fn preferredDirection(self: Metric) MetricDirection {
+        return switch (self) {
+            .throughput_ops_sec => .higher_is_better,
+            else => .lower_is_better,
+        };
+    }
 };
+
+const metric_count = std.meta.fields(Metric).len;
 
 /// A candidate's comparable objective vector. All candidates in one
 /// Pareto comparison must report exactly the same metric dimensions.
@@ -113,7 +123,7 @@ pub const ParetoRelation = enum {
 };
 
 pub const MetricVector = struct {
-    values: [10]?u64 = [_]?u64{null} ** 10,
+    values: [metric_count]?u64 = [_]?u64{null} ** metric_count,
 
     pub fn set(self: *MetricVector, metric: Metric, value: u64) void {
         self.values[@intFromEnum(metric)] = value;
@@ -128,10 +138,7 @@ pub const MetricVector = struct {
             if (av == null or bv == null) return .incomparable;
             any_metric = true;
             const metric: Metric = @enumFromInt(i);
-            const lower = switch (metric) {
-                .throughput_ops_sec => false,
-                else => true,
-            };
+            const lower = metric.preferredDirection() == .lower_is_better;
             if (av.? == bv.?) continue;
             if (lower) {
                 if (av.? < bv.?) a_better = true else b_better = true;
@@ -284,6 +291,8 @@ pub const Transaction = struct {
                 .correctness_fix, .semantics_preserving_refactor => false,
             };
             if (!metric_valid) return error.InvalidPerformanceMetric;
+            if (measurement.direction != measurement.metric.preferredDirection())
+                return error.InvalidMeasurement;
             const improves = switch (measurement.direction) {
                 .lower_is_better => measurement.candidate_value < measurement.baseline_value,
                 .higher_is_better => measurement.candidate_value > measurement.baseline_value,
@@ -536,6 +545,38 @@ test "optimization rejects forged passing receipt with regressing values" {
     forged.passed = true;
     try std.testing.expectError(error.InvalidMeasurement, tx.record(forged));
     try std.testing.expectEqual(State.prepared, tx.state);
+}
+
+test "optimization rejects caller-forged direction for an intrinsically lower metric" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .resource_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    const forged = try Receipt.initPerformance(
+        digest(1), digest(2), "benchmark-harness", .peak_memory_bytes,
+        100, 120, .higher_is_better,
+    );
+    try std.testing.expectError(error.InvalidMeasurement, tx.record(forged));
+    try std.testing.expectEqual(State.prepared, tx.state);
+}
+
+test "throughput is intrinsically higher-is-better" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .performance_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    const valid = try Receipt.initPerformance(
+        digest(1), digest(2), "benchmark-harness", .throughput_ops_sec,
+        100, 120, .higher_is_better,
+    );
+    try tx.record(valid);
+    try std.testing.expect(tx.has(.performance));
 }
 
 test "optimization rejects evidence for the wrong metric family" {
