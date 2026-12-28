@@ -1610,3 +1610,10 @@ sont déjà intégrées dans les chapitres :
 - La projection du prototype linéaire refuse explicitement les chaînes de plus de 512 étapes avec `ProtocolTooDeep`, plutôt que de risquer une récursion de pile non bornée.
 - Test adversarial sur une chaîne au-delà du budget.
 - Cette borne protège la projection uniquement ; `SessionType.isDual` reste récursive et n'est pas encore adaptée à des graphes non fiables.
+
+
+## 2026-12-28 — MPST : dualité itérative
+
+- `SessionType.isDual` compare les continuations en boucle, sans récursion de pile.
+- Les cycles de pointeurs malformés sont refusés ; les protocoles récursifs explicites restent hors périmètre.
+- Tests sur 10 000 interactions duales et sur des continuations cycliques.
