@@ -215,6 +215,35 @@ pub const Scheduler = struct {
         return .cancelled;
     }
 
+    pub const TaskLifecycleError = error{ InvalidTaskIndex, AlreadyTerminal };
+
+    /// Complete a task and invalidate any outstanding event wait atomically
+    /// with the scheduler state transition. A delayed source callback can no
+    /// longer revive a task after its execution has terminated.
+    pub fn finishTask(self: *Scheduler, task_index: usize) TaskLifecycleError!void {
+        const task = self.taskAt(task_index) orelse return TaskLifecycleError.InvalidTaskIndex;
+        if (task.state == .finished or task.state == .cancelled) return TaskLifecycleError.AlreadyTerminal;
+        if (task.active_wait != null) {
+            task.active_wait = null;
+            task.wait_previous_state = null;
+            task.last_wait_resolution = .terminated;
+        }
+        task.state = .finished;
+    }
+
+    /// Cancel a task independently of cancellation of its current wait.
+    /// The active wait is invalidated so late wakeups cannot make it runnable.
+    pub fn cancelTask(self: *Scheduler, task_index: usize) TaskLifecycleError!void {
+        const task = self.taskAt(task_index) orelse return TaskLifecycleError.InvalidTaskIndex;
+        if (task.state == .finished or task.state == .cancelled) return TaskLifecycleError.AlreadyTerminal;
+        if (task.active_wait != null) {
+            task.active_wait = null;
+            task.wait_previous_state = null;
+            task.last_wait_resolution = .terminated;
+        }
+        task.state = .cancelled;
+    }
+
     pub const WakeError = error{ InvalidTaskIndex, NotBlocked };
 
     /// Makes a blocked task runnable after the event it awaited has arrived.
@@ -589,4 +618,49 @@ test "wait resolution rejects invalid stable slots and mismatched task identitie
 
     try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
     try scheduler.wakeWait(key);
+}
+
+
+test "finishing a blocked task invalidates its active wait key" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 701, .state = .running });
+    const key = try scheduler.beginWait(0, 900);
+    try scheduler.finishTask(0);
+
+    const task = scheduler.taskAt(0).?;
+    try std.testing.expectEqual(TaskState.finished, task.state);
+    try std.testing.expect(task.active_wait == null);
+    try std.testing.expect(task.wait_previous_state == null);
+    try std.testing.expectEqual(WaitResolution.terminated, task.last_wait_resolution);
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+    try std.testing.expectError(Scheduler.TaskLifecycleError.AlreadyTerminal, scheduler.finishTask(0));
+}
+
+test "task cancellation invalidates a blocked wait without making it runnable" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 702, .state = .ready });
+    const key = try scheduler.beginWait(0, 901);
+    try scheduler.cancelTask(0);
+
+    const task = scheduler.taskAt(0).?;
+    try std.testing.expectEqual(TaskState.cancelled, task.state);
+    try std.testing.expect(task.active_wait == null);
+    try std.testing.expectEqual(WaitResolution.terminated, task.last_wait_resolution);
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+    try std.testing.expect(scheduler.next() == null);
+}
+
+test "task lifecycle transitions reject invalid indices and terminal rewrites" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try std.testing.expectError(Scheduler.TaskLifecycleError.InvalidTaskIndex, scheduler.finishTask(0));
+    try std.testing.expectError(Scheduler.TaskLifecycleError.InvalidTaskIndex, scheduler.cancelTask(0));
+
+    try scheduler.add(.{ .id = 703, .state = .finished });
+    try std.testing.expectError(Scheduler.TaskLifecycleError.AlreadyTerminal, scheduler.cancelTask(0));
 }
