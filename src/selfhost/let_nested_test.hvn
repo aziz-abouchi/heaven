@@ -1,0 +1,11 @@
+-- Validation que les let imbriqués fonctionnent avec la bonne syntaxe
+
+c2 a b = string_concat a b
+
+test "let imbrique correct": 
+  let x = 1 in 
+  (let y = 2 in (x + y)) == 3
+
+test "let avec string_concat":
+  let a = "hello" in
+  (let b = "world" in c2 a (c2 " " b)) == "hello world"

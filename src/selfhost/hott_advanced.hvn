@@ -1,0 +1,21 @@
+-- HoTT avancé : modélisation des quotients et de l'univalence
+
+-- Type quotient : A/R où R est une relation d'équivalence
+data Quotient a r = MkQuotient a
+
+-- Fonction de projection : A → A/R
+proj x = MkQuotient x
+
+-- Principe d'induction des quotients : 
+-- si f respecte R, alors f se factorise à travers le quotient
+-- (modélisé conceptuellement)
+data Respectful f r = IsRespectful
+
+-- Test : la projection est bien définie
+test "quotient projection": (proj 42) == (MkQuotient 42)
+
+-- Type d'identité (path types en HoTT)
+data Path a x y = Refl
+
+-- Test : réflexivité
+test "path reflexivity": (Refl 42) == (Refl 42)

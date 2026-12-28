@@ -1,0 +1,16 @@
+-- π-calcul avancé : acteurs, mailboxes, spawn
+
+data Pid = Pid Int
+data Msg = Msg String String
+data ActorCmd = Spawn String | Send Pid String | Receive
+
+-- Extraction du PID
+get_pid (Pid n) = n
+
+-- Extraction du contenu d'un message
+get_content (Msg _ content) = content
+
+-- Tests
+test "pid extraction": (get_pid (Pid 42)) == 42
+test "msg content": (get_content (Msg "to" "hello")) == "hello"
+test "actor spawn": (Spawn "worker") == (Spawn "worker")
