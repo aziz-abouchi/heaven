@@ -274,8 +274,8 @@ pub const McpServer = struct {
         // representation by removing only the outer wrapper.
         var body = raw;
         var decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch null;
-        if (decoded) |*parsed| {
-            defer parsed.deinit();
+        defer if (decoded) |*parsed| parsed.deinit();
+        if (decoded) |parsed| {
             if (parsed.value == .string) body = parsed.value.string;
         } else {
             const trimmed = std.mem.trim(u8, raw, " \\t\\r\\n");
