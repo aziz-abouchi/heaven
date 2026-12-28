@@ -155,7 +155,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             defer allocator.free(resp);
             // Notifications never receive JSON-RPC responses, even when a
             // request-oriented handler was reused to execute their method.
-            if (is_notification) continue;
+            if (is_notification and !known_notification) continue;
             if (!writeMessage(resp)) return;
             // Commit the lifecycle transition only after the shutdown
             // response has been completely emitted.
