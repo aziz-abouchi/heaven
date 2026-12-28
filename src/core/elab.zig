@@ -1262,104 +1262,42 @@ pub const TypeChecker = struct {
 
     /// Reduce expression to Weak Head Normal Form (WHNF)
     /// WHNF reduces only the outermost redex, not under lambdas
+    /// Weak-head reduction for the primitive Core fragment.
+    /// Applications are consumed left-to-right because Store.lambda curries
+    /// multi-parameter lambdas into unary binders.
     pub fn whnf(self: *TypeChecker, id: Id) !Id {
         const node = self.store.get(id);
         switch (node.tag) {
             .sym, .lit, .lambda, .bind => return id,
             .apply => {
-                const fn_id = node.payload;
-                const fn_whnf = try self.whnf(fn_id);
-                const fn_node = self.store.get(fn_whnf);
-                if (fn_node.tag == .lambda) {
-                    const param_name = self.store.interner.resolve(fn_node.payload);
-                    const p = self.store.pool.items;
-                    const app_children = self.store.applyArgs(node);
-                    if (app_children.len == 0) return error.NotImplemented;
-                    const arg = app_children[app_children.len - 1];
-                    const lambda_children = fn_node.span_a.slice(p);
-                    if (lambda_children.len == 0) return error.NotImplemented;
-                    const body = lambda_children[lambda_children.len - 1];
+                const arguments = try self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.applyArgs(node),
+                );
+                defer self.allocator.free(arguments);
+                if (arguments.len == 0) return error.NotImplemented;
 
-                    // β-réduction générale : body[param := arg]
-                    const reduced = try self.substituteVariable(body, param_name, arg);
-                    return try self.whnf(reduced);
+                var current = try self.whnf(node.payload);
+                for (arguments, 0..) |argument, index| {
+                    current = try self.whnf(current);
+                    const current_node = self.store.get(current);
+                    if (current_node.tag != .lambda) {
+                        return try self.store.apply(current, arguments[index..]);
+                    }
+
+                    const body_children = try self.store.snapshotArgs(
+                        self.allocator,
+                        self.store.spanSliceConst(current_node.span_a),
+                    );
+                    defer self.allocator.free(body_children);
+                    if (body_children.len != 1) return error.ExtensionNotLowered;
+
+                    const parameter_name = self.store.interner.resolve(current_node.payload);
+                    current = try self.substVar(body_children[0], parameter_name, argument);
                 }
-                return id;
+                return try self.whnf(current);
             },
             else => return id,
-        }
-    }
-
-    /// Substitue toutes les occurrences libres de `var_name` par `replacement` dans `e`
-    /// Cette version ne traverse pas sous les lieurs qui ombragent la variable.
-    fn substituteVariable(self: *TypeChecker, e: Id, var_name: []const u8, replacement: Id) !Id {
-        const node = self.store.get(e);
-        switch (node.tag) {
-            .sym => {
-                const name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, name, var_name)) return replacement;
-                return e;
-            },
-            .lit => return e,
-            .lambda => {
-                const bound_name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, bound_name, var_name)) return e; // ombrage
-                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
-                defer self.allocator.free(children);
-                var new_children = std.ArrayListUnmanaged(Id){};
-                defer new_children.deinit(self.allocator);
-                for (children) |child| {
-                    try new_children.append(self.allocator, try self.substituteVariable(child, var_name, replacement));
-                }
-                const sa = try self.store.pushSpan(new_children.items);
-                return self.store.addNode(.{
-                    .tag = .lambda,
-                    .payload = node.payload,
-                    .aux = node.aux,
-                    .span_a = sa,
-                    .span_b = node.span_b,
-                });
-            },
-            .bind => {
-                const bound_name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, bound_name, var_name)) return e; // ombrage
-
-                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
-                defer self.allocator.free(children);
-                if (children.len != 2) return error.ExtensionNotLowered;
-
-                var new_children = std.ArrayListUnmanaged(Id){};
-                defer new_children.deinit(self.allocator);
-
-                for (children) |child| {
-                    try new_children.append(
-                        self.allocator,
-                        try self.substituteVariable(child, var_name, replacement),
-                    );
-                }
-
-                const sa = try self.store.pushSpan(new_children.items);
-
-                return self.store.addNode(.{
-                    .tag = .bind,
-                    .payload = node.payload,
-                    .aux = 0,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
-                });
-            },
-            .apply => {
-                const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
-                defer self.allocator.free(args);
-                const new_fn = try self.substituteVariable(node.payload, var_name, replacement);
-                var new_args = std.ArrayListUnmanaged(Id){};
-                defer new_args.deinit(self.allocator);
-                for (args) |arg| {
-                    try new_args.append(self.allocator, try self.substituteVariable(arg, var_name, replacement));
-                }
-                return try self.store.apply(new_fn, new_args.items);
-            },
-            else => return e,
         }
     }
 
@@ -2472,4 +2410,76 @@ test "TypeChecker inferApply checks the later dependent Pi domain" {
     const application = try store.apply(function, &.{ zero, zero });
     var checker = TypeChecker.init(allocator, &store);
     try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, application));
+}
+
+
+test "TypeChecker whnf beta-reduces curried arguments left to right" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const a = try store.sym("a");
+    const b = try store.sym("b");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const lambda = try store.lambda(&.{ "x", "y" }, pair);
+    const application = try store.apply(lambda, &.{ a, b });
+
+    const reduced = try checker.whnf(application);
+    const reduced_node = store.get(reduced);
+    try std.testing.expectEqual(expr.Tag.apply, reduced_node.tag);
+    const reduced_args = store.applyArgs(reduced_node);
+    try std.testing.expectEqual(@as(usize, 2), reduced_args.len);
+    try std.testing.expectEqual(a, reduced_args[0]);
+    try std.testing.expectEqual(b, reduced_args[1]);
+}
+
+test "TypeChecker whnf uses capture-avoiding beta substitution" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const inner = try store.lambda(&.{"y"}, pair);
+    const outer = try store.lambda(&.{"x"}, inner);
+    const application = try store.apply(outer, &.{y});
+
+    const reduced = try checker.whnf(application);
+    const reduced_node = store.get(reduced);
+    try std.testing.expectEqual(expr.Tag.lambda, reduced_node.tag);
+    const binder_name = store.interner.resolve(reduced_node.payload);
+    try std.testing.expect(!std.mem.eql(u8, binder_name, "y"));
+
+    const body = store.spanSliceConst(reduced_node.span_a)[0];
+    const body_args = store.applyArgs(store.get(body));
+    try std.testing.expectEqual(y, body_args[0]);
+    const renamed = store.get(body_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed.tag);
+    try std.testing.expectEqualStrings(binder_name, store.interner.resolve(renamed.payload));
+}
+
+test "TypeChecker whnf preserves arguments when the head is not reducible" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const f = try store.sym("f");
+    const a = try store.sym("a");
+    const b = try store.sym("b");
+    const application = try store.apply(f, &.{ a, b });
+    const reduced = try checker.whnf(application);
+
+    const reduced_node = store.get(reduced);
+    try std.testing.expectEqual(expr.Tag.apply, reduced_node.tag);
+    try std.testing.expectEqual(f, reduced_node.payload);
+    const args = store.applyArgs(reduced_node);
+    try std.testing.expectEqual(@as(usize, 2), args.len);
+    try std.testing.expectEqual(a, args[0]);
+    try std.testing.expectEqual(b, args[1]);
 }
