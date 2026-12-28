@@ -3356,6 +3356,15 @@ test "countSymUses respects dependent QPi binder scope" {
     try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, type_term, "x"));
     try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, type_term, "y"));
 
+    const pi = try store.sym("Pi");
+    const sigma = try store.sym("Sigma");
+    const pi_type = try store.apply(pi, &.{ binder, free_y });
+    const sigma_type = try store.apply(sigma, &.{ binder, free_y });
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, pi_type, "x"));
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, pi_type, "y"));
+    try std.testing.expectEqual(@as(usize, 0), countSymUses(&store, sigma_type, "x"));
+    try std.testing.expectEqual(@as(usize, 1), countSymUses(&store, sigma_type, "y"));
+
     const vec = try store.sym("Vec");
     const domain_y = try store.apply(vec, &.{free_y});
     const binder_with_y = try store.bind("x", domain_y);
