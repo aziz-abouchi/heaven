@@ -147,7 +147,7 @@ pub const Explanation = struct {
         hasher.update(&self.evidence_digest);
         hasher.update(&[_]u8{self.evidence_count});
         for (self.evidence_links, 0..) |link_opt, i| {
-            if (i >= self.evidence_count) break;
+            if (i >= @as(usize, self.evidence_count)) break;
             if (link_opt) |link| {
                 hasher.update(&[_]u8{1});
                 hasher.update(&[_]u8{@intFromEnum(link.kind)});
@@ -168,7 +168,7 @@ pub const Explanation = struct {
 
     fn hasValidEvidenceLinks(self: Explanation) bool {
         for (self.evidence_links, 0..) |link_opt, i| {
-            if (i < self.evidence_count) {
+            if (i < @as(usize, self.evidence_count)) {
                 const link = link_opt orelse return false;
                 if (std.mem.eql(u8, &link.claim_digest, &([_]u8{0} ** 32)) or
                     std.mem.eql(u8, &link.artifact_digest, &([_]u8{0} ** 32)))
@@ -192,7 +192,7 @@ pub const Explanation = struct {
             self.risks.valid() and
             self.validation_plan.valid() and
             self.evidence_count > 0 and
-            self.evidence_count <= self.evidence_links.len and
+            @as(usize, self.evidence_count) <= self.evidence_links.len and
             self.hasValidEvidenceLinks() and
             !std.mem.eql(u8, &self.evidence_digest, &([_]u8{0} ** 32)) and
             digestEqual(self.decision_digest, self.computeDecisionDigest());
@@ -625,7 +625,9 @@ test "explanation requires explicit evidence links" {
 test "explanation digest binds evidence link identity and artifact" {
     var explanation = testExplanation();
     try std.testing.expect(explanation.isComplete());
-    explanation.evidence_links[0].?.artifact_digest = digest(7);
+    var link = explanation.evidence_links[0].?;
+    link.artifact_digest = digest(7);
+    explanation.evidence_links[0] = link;
     try std.testing.expect(!explanation.isComplete());
     explanation.seal();
     try std.testing.expect(explanation.isComplete());
