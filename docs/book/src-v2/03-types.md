@@ -83,37 +83,35 @@ n'y a pas de type `Float` littéral ici, mais un calcul comme
 
 ## 3. Le langage devine : l'inférence
 
-Quand tu écris `42`, Heaven sait que c'est un `Int` sans que tu le
-lui dises. C'est ce qu'on appelle l'**inférence de type**.
+Quand tu écris `42`, le REPL peut reconnaître ce littéral comme
+un `Int` sans annotation. C'est une première forme d'**inférence
+de type**. Mais reconnaître un littéral n'est pas encore inférer
+le type le plus général d'un programme.
 
-Regarde :
+Le chemin actuel de `:type` dans le dépôt reconnaît directement
+plusieurs littéraux (entiers, flottants, booléens et chaînes), puis
+utilise `Infer.typeOf` pour un sous-ensemble des expressions
+abaissées. Ce moteur sait construire quelques types de base et
+inspecter certaines lambdas et applications ; il ne réalise pas
+encore l'unification Hindley–Milner générale.
 
-    heaven> inc x = x + 1
-    ✓ clause enregistrée pour 'inc'
+> **État réel (2026-12-28).** Il existe plusieurs chemins distincts :
+> `src/core/commands/meta.zig::typeOf` alimente `Infer.typeOf` ;
+> `TypeEnv.infer` dans `src/core/types.zig` reste un stub qui
+> retourne toujours `Int` ; `DependentChecker.piType` et
+> `sigmaType` restent également des stubs. Le moteur `Infer`
+> est partiel : l'application peut retourner `?`, les opérateurs
+> arithmétiques sont classés `Int` sans contrôle complet des
+> opérandes, et l'occurs-check / la généralisation polymorphe ne
+> constituent pas des garanties acquises. Voir
+> `docs/spec/_repl_type_driven_development.md` et
+> `docs/spec/_claims_vs_reality.md`.
 
-    heaven> :type inc
-    Int -> Int
-
-Tu n'as écrit *aucun type* dans la définition. Pas une seule fois
-le mot `Int`. Pourtant, Heaven a déduit que `inc` prend un `Int`
-et rend un `Int`. Comment ?
-
-Parce que `+` est une fonction qui, appliquée à deux `Int`, rend un
-`Int`. Et `1` est un `Int`. Donc `x + 1` est un `Int`. Donc `inc x`
-est un `Int`. Donc `inc` prend un `Int` et rend un `Int`.
-
-> **État réel (2026-10-26).** L'inférence décrite ici est la
-> **cible**. Dans le code actuel, `TypeEnv.infer`
-> (`src/core/types.zig`) retourne `"Int"` pour toute expression —
-> c'est un stub. `DependentChecker.piType` et `sigmaType` retournent
-> `0`. L'exemple `inc x = x + 1` donne `Int -> Int` par convention
-> (et parce que `+` est câblé), pas par une inférence Hindley-Milner
-> réelle. Voir `docs/spec/_claims_vs_reality.md`.
-
-Cette déduction se fait **sans que tu aies à l'écrire**. C'est un
-des apports majeurs de Haskell et de ses successeurs (dont Idris,
-Agda, et Heaven). Le langage **devine** le type le plus général qui
-convient.
+Le développement piloté par les types reste l'objectif : le type
+attendu doit guider la construction, et le REPL doit expliquer les
+contraintes non résolues plutôt que fabriquer un résultat. Nous
+n'afficherons un type comme **vérifié** que lorsque le checker
+effectivement appelé aura établi toutes les obligations pertinentes.
 
 Frege, à la fin du XIXᵉ siècle, parlait déjà de cela : une
 expression a un **sens** (Sinn) — ce qu'elle signifie — et une
@@ -122,24 +120,14 @@ programmation, joue le rôle du sens : il dit *comment* on peut
 utiliser une valeur, avant même de savoir *quelle* valeur c'est.
 On y reviendra à la section 5.
 
-> **Piège** — Croire que l'inférence fait tout.
+> **Piège** — Confondre une suggestion, une annotation et une preuve.
 >
-> Heaven infère les types dans beaucoup de cas, mais pas tous. Voici
-> ce qui passe et ce qui bloque :
->
->     (λx. x + 1)       -- inféré : Int -> Int
->     (λx. x)           -- inféré : a -> a (polymorphe)
->     (λf. f f)         -- BLOQUÉ : type-checker refuse (occurs check)
->     (λx. x x)         -- BLOQUÉ : idem
->
-> Le cas `(λf. f f)` est célèbre : c'est le **paradoxe de Curry**.
-> Si on l'autorisait, on pourrait construire une boucle infinie
-> typée « correctement ». Heaven refuse — c'est une **garantie**, pas
-> une limite.
->
-> **La règle** : quand l'inférence échoue, c'est qu'il y a une raison
-> profonde. Annote, ou change la structure. Ne contourne pas par
-> `@type_force` (qui existe mais casse la sûreté).
+> Une chaîne affichée par `:type` est un résultat d'exploration
+> du moteur courant ; elle ne certifie pas à elle seule qu'une
+> expression arbitraire est sûre à exécuter. Le REPL doit distinguer
+> « type reconnu », « inférence partielle », « vérification complète »
+> et « preuve vérifiée ». Une capacité absente ou non concluante doit
+> être signalée explicitement, jamais transformée en succès.
 
 ## 4. Types paramétrés : les places vides
 
@@ -183,8 +171,11 @@ Un type paramétré comme `List a` est pareil : `List` dit la *forme*
 (une liste), `a` dit la *matière* (ce qu'il y a dedans). Les deux
 se remplissent séparément.
 
-*Vérifiable : les `:type` et les exemples ci-dessus fonctionnent
-tels quels dans le REPL.*
+**État réel :** ces exemples décrivent les types paramétrés visés.
+Leur inférence générale à travers les constructeurs `cons`, `nil`,
+`Option` et `Pair` ne doit pas être considérée comme acquise sans
+tests dédiés sur le chemin `:type` actuel. La spécification du REPL
+définit les gates nécessaires avant de les présenter comme supportés.
 
 
 ## 5. Sens et référence
