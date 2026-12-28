@@ -87,6 +87,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_epistemic_integrity.md`](./_epistemic_integrity.md) — contrat épistémique transversal : Claims, assertions, preuves formelles, observations, incertitude, contradictions, révisions et frontière de confiance. Spécification proposée, non implémentation.
 - [`_conversational_development.md`](./_conversational_development.md) — cible du développement conversationnel avec le philosophe : dialogue, formalisation, artefacts vérifiables, intégration Hab/River et critères D0-D8. Proposition, non implémentation.
 
+## Sémantique bidirectionnelle
+
+- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — distinction entre transformations aller-retour, dualité des rôles et lois de cohérence bidirectionnelles ; contrats de types, effets, ownership et pertes.
+
 ## Formalisation et interopérabilité
 
 - [`_mir_local_fold_certificate_v1.md`](./_mir_local_fold_certificate_v1.md) — vérificateur indépendant d'un témoin local de constant folding i64 ; liaison au pipeline à construire.
