@@ -2630,6 +2630,120 @@ pub fn nativeToSExpr(input: []const u8, allocator: std.mem.Allocator) NativeErro
     return allocator.dupe(u8, result); // copie hors de l'arène
 }
 
+/// A path-sensitive usage interval for one lexical variable.
+/// min is the least number of uses on any execution path; max is the greatest.
+pub const UsageRange = struct {
+    min: usize = 0,
+    max: usize = 0,
+
+    pub const ZERO: UsageRange = .{ .min = 0, .max = 0 };
+
+    fn sequential(a: UsageRange, b: UsageRange) error{UsageCountOverflow}!UsageRange {
+        const min_sum = @addWithOverflow(a.min, b.min);
+        const max_sum = @addWithOverflow(a.max, b.max);
+        if (min_sum[1] != 0 or max_sum[1] != 0) return error.UsageCountOverflow;
+        return .{ .min = min_sum[0], .max = max_sum[0] };
+    }
+
+    fn alternative(a: UsageRange, b: UsageRange) UsageRange {
+        return .{ .min = @min(a.min, b.min), .max = @max(a.max, b.max) };
+    }
+};
+
+/// Analyze a variable's syntactic use count without silently undercounting
+/// unsupported Core forms. Branches of the primitive `if` are alternatives,
+/// while function/argument evaluation is sequential.
+///
+/// Nested closures that capture the variable and recursive bindings that may
+/// capture it are rejected: their dynamic invocation count is not determined
+/// by a local syntax walk. This is an analysis primitive, not yet a complete
+/// QTT checker.
+pub fn analyzeSymbolUsage(store: *const Store, id: Id, name: []const u8) anyerror!UsageRange {
+    const node = store.get(id);
+    switch (node.tag) {
+        .sym => {
+            const symbol = store.interner.resolve(node.payload);
+            return if (std.mem.eql(u8, symbol, name))
+                .{ .min = 1, .max = 1 }
+            else
+                UsageRange.ZERO;
+        },
+        .lit, .true, .false, .int, .float, .string, .unit_lit, .bool_lit, .str_legacy => return UsageRange.ZERO,
+        .apply => {
+            const args = store.applyArgs(node);
+            const fn_node = store.get(node.payload);
+            if (fn_node.tag == .sym and
+                std.mem.eql(u8, store.interner.resolve(fn_node.payload), "if"))
+            {
+                if (args.len != 3) return error.MalformedConditional;
+                const condition = try analyzeSymbolUsage(store, args[0], name);
+                const left = try analyzeSymbolUsage(store, args[1], name);
+                const right = try analyzeSymbolUsage(store, args[2], name);
+                return try UsageRange.sequential(condition, UsageRange.alternative(left, right));
+            }
+
+            var total = try analyzeSymbolUsage(store, node.payload, name);
+            for (args) |arg| {
+                total = try UsageRange.sequential(total, try analyzeSymbolUsage(store, arg, name));
+            }
+            return total;
+        },
+        .lambda => {
+            const binder = store.interner.resolve(node.payload);
+            if (std.mem.eql(u8, binder, name)) return UsageRange.ZERO;
+            var body_usage = UsageRange.ZERO;
+            for (store.spanSliceConst(node.span_a)) |child| {
+                body_usage = try UsageRange.sequential(body_usage, try analyzeSymbolUsage(store, child, name));
+            }
+            if (body_usage.max == 0) return UsageRange.ZERO;
+            return error.UnsupportedClosureCapture;
+        },
+        .bind, .let => {
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len != 2) return error.MalformedBinding;
+            const value_usage = try analyzeSymbolUsage(store, children[0], name);
+            const binder = store.interner.resolve(node.payload);
+            if (std.mem.eql(u8, binder, name)) return value_usage;
+            return try UsageRange.sequential(value_usage, try analyzeSymbolUsage(store, children[1], name));
+        },
+        .letrec => {
+            const binder = store.interner.resolve(node.payload);
+            if (std.mem.eql(u8, binder, name)) return UsageRange.ZERO;
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len != 2) return error.MalformedBinding;
+            const value_usage = try analyzeSymbolUsage(store, children[0], name);
+            const body_usage = try analyzeSymbolUsage(store, children[1], name);
+            if (value_usage.max == 0 and body_usage.max == 0) return UsageRange.ZERO;
+            return error.UnsupportedRecursiveCapture;
+        },
+        .relation => {
+            var total = UsageRange.ZERO;
+            for (store.spanSliceConst(node.span_a)) |child| {
+                total = try UsageRange.sequential(total, try analyzeSymbolUsage(store, child, name));
+            }
+            for (store.spanSliceConst(node.span_b)) |child| {
+                total = try UsageRange.sequential(total, try analyzeSymbolUsage(store, child, name));
+            }
+            return total;
+        },
+        else => return error.UnsupportedUsageForm,
+    }
+}
+
+/// Check only the quantities whose usage semantics are currently explicit.
+/// The distinct `linear` and `erased` tags are intentionally not identified
+/// with `one` and `zero` until their separate rules are specified.
+pub fn validateSymbolQuantity(store: *const Store, id: Id, name: []const u8, quantity: Quantity) anyerror!UsageRange {
+    const usage = try analyzeSymbolUsage(store, id, name);
+    switch (quantity) {
+        .zero => if (usage.max != 0) return error.QuantityViolation,
+        .one => if (usage.min != 1 or usage.max != 1) return error.QuantityViolation,
+        .omega => {},
+        .linear, .erased => return error.UnsupportedQuantitySemantics,
+    }
+    return usage;
+}
+
 /// Compte les occurrences d'un symbole `name` dans l'arbre d'AST `id`.
 /// Gère le shadowing : un `lambda` ou un `bind` qui rebinde `name`
 /// masque les occurrences dans son corps.
