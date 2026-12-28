@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -e
+set -o pipefail
 
 export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
@@ -279,13 +280,21 @@ echo "[FORGE] Compilation native..."
 # optimisees). ReleaseFast monte a ~500-1000.
 zig build -Doptimize=ReleaseFast
 
-echo "[FORGE] Tests..."
-zig build test
+if [ -n "${DOCGEN_ZIG_TEST_LOG:-}" ]; then
+    echo "[FORGE] Tests (résultats capturés pour docgen)..."
+    zig build test --summary all 2>&1 | tee "$DOCGEN_ZIG_TEST_LOG"
+else
+    echo "[FORGE] Tests..."
+    zig build test
+fi
 
 #─── Documentation factuelle ───
-# Regenere les chiffres du README (tests, dates) pour eviter que le
-# CI (docgen --check) echoue sur un push. Non bloquant.
-if command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
+# En CI, la génération est remplacée par une vérification finale qui
+# consomme les logs des suites déjà exécutées. Hors CI, le comportement
+# historique de génération reste inchangé.
+if [ "${HEAVEN_SKIP_DOCGEN:-0}" = "1" ]; then
+    echo "[FORGE] Génération doc différée au contrôle CI."
+elif command -v python3 >/dev/null 2>&1 && [ -f scripts/docgen.py ]; then
     echo "[FORGE] Mise a jour doc (docgen)..."
     python3 scripts/docgen.py || echo "[FORGE] docgen echoue (non bloquant)"
     python3 scripts/status_gen.py || echo "[FORGE] status_gen echoue (non bloquant)"
