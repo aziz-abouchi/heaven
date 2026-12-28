@@ -3367,6 +3367,10 @@ test "countSymUses fails closed on unsupported Core tags" {
 
     const unknown = try store.hole(0);
     try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, unknown, "x"));
+    try std.testing.expectEqual(
+        std.math.maxInt(usize),
+        countSymUses(&store, @intCast(store.len()), "x"),
+    );
 
     const x = try store.sym("x");
     const wrapped = try store.apply(x, &.{unknown});
