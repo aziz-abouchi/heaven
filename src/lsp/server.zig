@@ -15,6 +15,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
     var documents = DocumentStore.init(allocator);
     defer documents.deinit();
+    var shutdown_requested = false;
 
     while (true) {
         const content = readMessage(allocator) orelse break;
@@ -74,6 +75,18 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             continue;
         }
         const id = id_json orelse "null";
+
+        // After shutdown, only the exit notification is accepted.
+        // Requests receive InvalidRequest; notifications remain silent.
+        if (shutdown_requested and !isAllowedAfterShutdown(method)) {
+            if (id_json) |request_id| {
+                const error_response = handler.handleInvalidRequestWithId(allocator, request_id) catch break;
+                defer allocator.free(error_response);
+                if (!writeMessage(error_response)) return;
+            }
+            continue;
+        }
+        if (std.mem.eql(u8, method, "shutdown")) shutdown_requested = true;
 
         const response: ?[]u8 = blk: {
             if (std.mem.eql(u8, method, "initialize")) {
@@ -181,6 +194,17 @@ test "LSP notification methods are classified explicitly" {
     try std.testing.expect(isNotificationMethod("textDocument/didClose"));
     try std.testing.expect(!isNotificationMethod("initialize"));
     try std.testing.expect(!isNotificationMethod("textDocument/hover"));
+}
+
+fn isAllowedAfterShutdown(method: []const u8) bool {
+    return std.mem.eql(u8, method, "exit");
+}
+
+test "LSP lifecycle allows only exit after shutdown" {
+    try std.testing.expect(isAllowedAfterShutdown("exit"));
+    try std.testing.expect(!isAllowedAfterShutdown("shutdown"));
+    try std.testing.expect(!isAllowedAfterShutdown("textDocument/hover"));
+    try std.testing.expect(!isAllowedAfterShutdown("initialized"));
 }
 
 fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
