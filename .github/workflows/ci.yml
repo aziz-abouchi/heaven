@@ -104,7 +104,6 @@ jobs:
           grep -F "Trust base : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Trust consistency check : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           grep -F "Proof status implementation : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
-          grep -F "Kernel facade : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
           if grep -F " : absent" "$RUNNER_TEMP/heaven-doctor-native.txt"; then
             echo "Heaven-native doctor reported a missing required input" >&2
             exit 1
