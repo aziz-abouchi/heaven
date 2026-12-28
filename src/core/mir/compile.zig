@@ -716,6 +716,7 @@ fn ensureTrampoline(root: *MirFunction, store: *Store, target: Sym, nparams: usi
     }
     const res = fn_mir.newReg();
     try fn_mir.blocks.items[blk].instrs.append(root.allocator, .{ .call_user = .{ .dest = res, .name = target, .args = cargs } });
+    _ = try fn_mir.attachDeclaredCallResultMetadata(store, target, res);
     fn_mir.blocks.items[blk].terminator = .{ .ret = res };
     try root.pending.append(root.allocator, .{ .sym = tsym, .def = .{ .fn_mir = fn_mir, .param_names = names, .param_regs = regs } });
     return tsym;
