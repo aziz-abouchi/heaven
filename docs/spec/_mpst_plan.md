@@ -83,8 +83,8 @@ L'incrément ajoute :
 
 - `MTSelect chooser left right` : choix global avec rôle décideur explicite ;
 - `STSelect` / `STOffer` dans le type local `ST` ;
-- `STSendTo peer label rest` / `STRecvFrom peer label rest` : identité du
-  pair conservée dans la projection locale ;
+- `STSendTo from to label rest` / `STRecvFrom from to label rest` : les deux
+  identités de rôle sont conservées, ce qui rend la dualité locale vérifiable ;
 - `STInvalid` : échec explicite de projection, distinct de `STEnd` ;
 - `role_in` : vérification d'appartenance du rôle ;
 - `select_local` : rejet si l'une des branches du décideur ne se projette pas ;
