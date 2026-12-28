@@ -313,7 +313,8 @@ test "metadata table rejects self-remapping" {
 
 
 test "metadata table rejects overlap in trailing untyped registers" {
-    const allocator = @import("std").testing.allocator;
+    const std = @import("std");
+    const allocator = std.testing.allocator;
     var source = ValueMetadataTable{};
     defer source.deinit(allocator);
     try source.set(allocator, 0, .{
