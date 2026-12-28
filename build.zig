@@ -2128,7 +2128,20 @@ pub fn build(b: *std.Build) void {
             .{ .name = "platform", .module = platform_mod },
         },
     }) });
+    const test_scheduler = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/runtime/scheduler/scheduler.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "scheduler_task", .module = scheduler_task_mod },
+        },
+    }) });
+    const run_test_scheduler = b.addRunArtifact(test_scheduler);
+    const scheduler_test_step = b.step("test-scheduler", "Run River scheduler state-machine tests");
+    scheduler_test_step.dependOn(&run_test_scheduler.step);
+
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
     // Heaven Content Fabric: CIDv1 parsing and content integrity.
