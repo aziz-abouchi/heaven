@@ -55,7 +55,12 @@ def permission_policy_errors(path, source):
     for job_name, entries in permission_blocks(source):
         if not entries:
             errors.append("empty or unsupported permissions block")
+        seen_scopes = set()
         for scope, value in entries:
+            if scope not in ("<unsupported>", "<inline>"):
+                if scope in seen_scopes:
+                    errors.append(f"duplicate permission scope: {scope}")
+                seen_scopes.add(scope)
             if value == "write":
                 allowed = (
                     Path(path).name == "deploy.yml"
