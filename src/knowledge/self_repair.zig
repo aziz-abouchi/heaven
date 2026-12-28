@@ -148,10 +148,14 @@ pub const Explanation = struct {
         hasher.update(&[_]u8{self.evidence_count});
         for (self.evidence_links, 0..) |link_opt, i| {
             if (i >= self.evidence_count) break;
-            const link = link_opt.?;
-            hasher.update(&[_]u8{@intFromEnum(link.kind)});
-            hasher.update(&link.claim_digest);
-            hasher.update(&link.artifact_digest);
+            if (link_opt) |link| {
+                hasher.update(&[_]u8{1});
+                hasher.update(&[_]u8{@intFromEnum(link.kind)});
+                hasher.update(&link.claim_digest);
+                hasher.update(&link.artifact_digest);
+            } else {
+                hasher.update(&[_]u8{0});
+            }
         }
         var result: Digest = undefined;
         hasher.final(&result);
@@ -564,10 +568,12 @@ fn testExplanation() Explanation {
         .risks = ExplanationText.init("Uncovered behavior may still regress.").catch unreachable,
         .validation_plan = ExplanationText.init("Run typecheck, unit, differential and security gates.").catch unreachable,
         .evidence_digest = digest(3),
-        .evidence_links = .{
-            .{ .kind = .test_result, .claim_digest = digest(5), .artifact_digest = digest(6) },
-        } ++ ([_]?ExplanationEvidence{null} ** 15),
         .evidence_count = 1,
+    };
+    explanation.evidence_links[0] = .{
+        .kind = .test_result,
+        .claim_digest = digest(5),
+        .artifact_digest = digest(6),
     };
     explanation.seal();
     return explanation;
