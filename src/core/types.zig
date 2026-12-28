@@ -88,6 +88,23 @@ pub const Quantity = enum {
     }
 };
 
+test "typeSize counts only actual applied type arguments" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const list = try store.sym("List");
+    const string = try store.sym("String");
+    const list_string = try store.apply(list, &.{string});
+    try std.testing.expectEqual(@as(u32, 24), typeSize(allocator, &store, list_string));
+
+    const tuple = try store.sym("Tuple");
+    const int = try store.sym("Int");
+    const boolean = try store.sym("Bool");
+    const tuple_type = try store.apply(tuple, &.{ int, boolean });
+    try std.testing.expectEqual(@as(u32, 9), typeSize(allocator, &store, tuple_type));
+}
+
 pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32 {
     const node = store.get(ty);
     switch (node.tag) {
@@ -105,7 +122,7 @@ pub fn typeSize(allocator: std.mem.Allocator, store: *const Store, ty: Type) u32
             const func_node = store.get(node.payload);
             if (func_node.tag != .sym) return 1;
             const func_name = store.interner.resolve(func_node.payload);
-            const args = node.span_a.slice(store.pool.items);
+            const args = store.applyArgs(node);
 
             // Liste : (List elem)
             if (std.mem.eql(u8, func_name, "List")) {
