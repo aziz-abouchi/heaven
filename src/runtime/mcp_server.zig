@@ -301,19 +301,37 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
                 break;
             }
         }
-        const schema_field = schema_value orelse return try self.allocator.dupe(u8, "tool schema is missing");
-        // The Heaven registry serializes inputSchema as a JSON string (the
-        // schema_for functions return Str). Accept an already-decoded object
-        // as well, but parse string schemas before validating their shape.
+        // Native Zig tools keep a compiled-in schema as a last-resort source
+        // when an older/incomplete registry export omits inputSchema. Registry
+        // dispatchability remains the admission gate in callTool; this fallback
+        // only validates arguments for tools already present in self.tools.
         var nested_schema: ?std.json.Parsed(std.json.Value) = null;
         defer if (nested_schema) |parsed_schema| parsed_schema.deinit();
-        const schema: std.json.Value = switch (schema_field) {
-            .object => schema_field,
+        var schema_field = schema_value;
+        if (schema_field == null) {
+            for (self.tools) |native_tool| {
+                if (std.mem.eql(u8, native_tool.name, name)) {
+                    nested_schema = try std.json.parseFromSlice(
+                        std.json.Value,
+                        self.allocator,
+                        native_tool.input_schema,
+                        .{},
+                    );
+                    schema_field = nested_schema.?.value;
+                    break;
+                }
+            }
+        }
+        const schema_value_final = schema_field orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        // Accept an already-decoded schema object or decode a string schema
+        // before validating its shape.
+        const schema: std.json.Value = switch (schema_value_final) {
+            .object => schema_value_final,
             .string => blk: {
                 nested_schema = try std.json.parseFromSlice(
                     std.json.Value,
                     self.allocator,
-                    schema_field.string,
+                    schema_value_final.string,
                     .{},
                 );
                 break :blk nested_schema.?.value;
