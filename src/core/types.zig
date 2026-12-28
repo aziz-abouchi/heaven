@@ -290,6 +290,9 @@ pub const Infer = struct {
     }
 
     pub fn deinit(self: *Infer) void {
+        var it = self.subst.iterator();
+        while (it.next()) |entry| self.env.allocator.free(entry.key_ptr.*);
+        self.subst.deinit(self.env.allocator);
         self.env.deinit();
     }
 
@@ -308,50 +311,120 @@ pub const Infer = struct {
 
     fn inferApply(self: *Infer, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
-        const func_type = try self.typeOf(apply_node.payload);
+        const func_type_raw = try self.typeOf(apply_node.payload);
+        const func_type = try self.resolveType(func_type_raw);
         if (func_type >= self.store.len()) return self.unknown();
         const func_node = self.store.get(func_type);
 
-        if (func_node.tag != .apply) return self.unknown();
+        // A still-unknown function is kept exploratory; it is not proof of callability.
+        if (func_node.tag == .sym and
+            std.mem.eql(u8, self.store.interner.resolve(func_node.payload), "?"))
+        {
+            return self.unknown();
+        }
+        if (func_node.tag != .apply) return error.TypeMismatch;
 
         const arrow_node = self.store.get(func_node.payload);
-        if (arrow_node.tag != .sym) return self.unknown();
+        if (arrow_node.tag != .sym) return error.TypeMismatch;
         const arrow_name = self.store.interner.resolve(arrow_node.payload);
-        if (!std.mem.eql(u8, arrow_name, "->")) return self.unknown();
+        if (!std.mem.eql(u8, arrow_name, "->")) return error.TypeMismatch;
 
         const p = self.store.pool.items;
-
-        if (func_node.span_a.start >= p.len) return self.unknown();
-        if (func_node.span_a.start + func_node.span_a.len > p.len) return self.unknown();
+        if (func_node.span_a.start > p.len or func_node.span_a.start + func_node.span_a.len > p.len)
+            return error.ExtensionNotLowered;
         const arrow_len = func_node.span_a.len;
-        if (arrow_len != 2 and arrow_len != 3) return self.unknown();
+        if (arrow_len != 2 and arrow_len != 3) return error.ExtensionNotLowered;
 
-        // Pour une flèche normale : [domaine, codomaine]
-        // Pour une flèche à 3 éléments : [paramètre de type, domaine, codomaine]
-        const domain = if (arrow_len == 2)
-            p[func_node.span_a.start]
-        else
-            p[func_node.span_a.start + 1];
+        const domain = if (arrow_len == 2) p[func_node.span_a.start] else p[func_node.span_a.start + 1];
         const codomain = p[func_node.span_a.start + arrow_len - 1];
 
-        // Vérifier le span de l'application
-        if (apply_node.span_a.start >= p.len) return self.unknown();
-        if (apply_node.span_a.start + apply_node.span_a.len > p.len) return self.unknown();
+        if (apply_node.span_a.start > p.len or apply_node.span_a.start + apply_node.span_a.len > p.len)
+            return error.ExtensionNotLowered;
         const app_len = apply_node.span_a.len;
-        if (app_len == 0) return self.unknown();
-        const arg = p[apply_node.span_a.start + app_len - 1];
-        const arg_type = try self.typeOf(arg);
+        if (app_len != 1) return error.ArityMismatch;
+        const arg_type = try self.typeOf(p[apply_node.span_a.start]);
 
-        if (domain < self.store.len()) {
-            const domain_node = self.store.get(domain);
-            if (domain_node.tag == .sym) {
-                const domain_name = self.store.interner.resolve(domain_node.payload);
-                if (std.mem.startsWith(u8, domain_name, "_t")) {
-                    return try self.substInType(codomain, domain_name, arg_type);
+        try self.unify(domain, arg_type);
+        return try self.resolveType(codomain);
+    }
+
+    fn isTypeVariable(name: []const u8) bool {
+        return std.mem.startsWith(u8, name, "_t");
+    }
+
+    fn resolveType(self: *Infer, ty: Id) TypeError!Id {
+        if (ty >= self.store.len()) return error.ExtensionNotLowered;
+        const node = self.store.get(ty);
+        if (node.tag != .sym) return ty;
+        const name = self.store.interner.resolve(node.payload);
+        if (!isTypeVariable(name)) return ty;
+        if (self.subst.get(name)) |replacement| return try self.resolveType(replacement);
+        return ty;
+    }
+
+    fn occurs(self: *Infer, variable: []const u8, ty: Id) TypeError!bool {
+        const resolved = try self.resolveType(ty);
+        const node = self.store.get(resolved);
+        switch (node.tag) {
+            .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), variable),
+            .apply => {
+                if (try self.occurs(variable, node.payload)) return true;
+                const args = node.span_a.slice(self.store.pool.items);
+                for (args) |arg| {
+                    if (try self.occurs(variable, arg)) return true;
                 }
-            }
+                return false;
+            },
+            else => return false,
         }
-        return codomain;
+    }
+
+    fn bindTypeVariable(self: *Infer, name: []const u8, ty: Id) TypeError!void {
+        const resolved = try self.resolveType(ty);
+        const node = self.store.get(resolved);
+        if (node.tag == .sym and std.mem.eql(u8, self.store.interner.resolve(node.payload), name))
+            return;
+        if (try self.occurs(name, resolved)) return error.TypeMismatch;
+
+        const key = try self.env.allocator.dupe(u8, name);
+        errdefer self.env.allocator.free(key);
+        try self.subst.put(self.env.allocator, key, resolved);
+    }
+
+    fn unify(self: *Infer, left: Id, right: Id) TypeError!void {
+        const a = try self.resolveType(left);
+        const b = try self.resolveType(right);
+        if (a == b) return;
+
+        const an = self.store.get(a);
+        const bn = self.store.get(b);
+        if (an.tag == .sym) {
+            const name = self.store.interner.resolve(an.payload);
+            if (std.mem.eql(u8, name, "?")) return;
+            if (isTypeVariable(name)) return self.bindTypeVariable(name, b);
+        }
+        if (bn.tag == .sym) {
+            const name = self.store.interner.resolve(bn.payload);
+            if (std.mem.eql(u8, name, "?")) return;
+            if (isTypeVariable(name)) return self.bindTypeVariable(name, a);
+        }
+
+        if (an.tag != bn.tag) return error.TypeMismatch;
+        if (an.tag == .sym) {
+            const left_name = self.store.interner.resolve(an.payload);
+            const right_name = self.store.interner.resolve(bn.payload);
+            if (!std.mem.eql(u8, left_name, right_name)) return error.TypeMismatch;
+            return;
+        }
+        if (an.tag == .apply) {
+            try self.unify(an.payload, bn.payload);
+            const aa = an.span_a.slice(self.store.pool.items);
+            const ba = bn.span_a.slice(self.store.pool.items);
+            if (aa.len != ba.len) return error.TypeMismatch;
+            for (aa, ba) |x, y| try self.unify(x, y);
+            return;
+        }
+        return error.TypeMismatch;
     }
 
     fn substInType(self: *Infer, t: Id, var_name: []const u8, replacement: Id) !Id {
@@ -454,7 +527,14 @@ pub const Infer = struct {
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
                         std.mem.eql(u8, name, "^"))
                     {
-                        return self.int();
+                        const args = node.span_a.slice(self.store.pool.items);
+                        if (args.len != 2) return error.ArityMismatch;
+                        const integer_type = try self.int();
+                        const left_type = try self.typeOf(args[0]);
+                        const right_type = try self.typeOf(args[1]);
+                        try self.unify(integer_type, left_type);
+                        try self.unify(integer_type, right_type);
+                        return integer_type;
                     }
                 }
                 return try self.inferApply(id);
@@ -480,6 +560,8 @@ pub const Infer = struct {
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
         if (t >= self.store.len()) return try allocator.dupe(u8, "?");
+        const resolved = try self.resolveType(t);
+        if (resolved != t) return try self.typeStr(subst, resolved, allocator);
         const node = self.store.get(t);
         // platform.debug.print("typeStr: t={d}, tag={s}\n", .{ t, @tagName(node.tag) });
         switch (node.tag) {
