@@ -170,6 +170,14 @@ Les identifiants de pairs font 16 octets. Les buffers reçus dans les
 callbacks sont empruntés et doivent être copiés si leur durée de vie
 doit dépasser celle du callback.
 
+La frontière d'entrée impose désormais une enveloppe de 25 octets minimum
+et de 1 MiB maximum. Le type doit appartenir à l'ensemble 1–6 et le
+peer_id de l'enveloppe doit correspondre aux 16 octets du pair authentifié
+par le DataChannel. La file native conserve au plus 1024 messages et
+16 MiB de payload ; sous pression, elle évince les plus anciens messages.
+Le chemin navigateur applique les mêmes bornes de trame et un budget de
+16 MiB / 1024 messages en attente ou en cours de traitement.
+
 La signalisation WebRTC reste indépendante du transport de données.
 L'intégration et le linkage natifs sont validés, mais l'échange réel
 entre deux pairs, y compris l'ouverture du DataChannel, reste à tester.
