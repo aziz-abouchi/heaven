@@ -42,7 +42,11 @@ Cet ajout est une fondation additive. Une table sparse autonome indexée par Reg
 
 Le lifting et la fusion SCC identifiés dans l'audit sont désormais couverts : les fusions copient les intervalles complets de chaque fonction membre, et les wrappers conservent les métadonnées de leurs registres paramètres. Il reste à auditer chaque transformation SSA et toute nouvelle copie de blocs. L'intégration doit échouer explicitement si une transformation oublie de copier ou remapper les métadonnées.
 
-## Validation des métadonnées MIR\n\n`mir_validate.validateTypedMetadata` fournit un contrôle opt-in distinct du validateur structurel et du validateur SSA. Il vérifie que chaque entrée non vide référence un registre alloué et que son type logique est résolu. Il ne demande pas encore de représentation ni de layout, qui relèvent du lowering cible. Les erreurs de type logique ne sont pas confondues avec les erreurs de structure SSA. Trois tests couvrent les métadonnées sparse valides, les registres hors plage et les types logiques non résolus. Ce contrôle n'est pas encore automatiquement imposé par tous les points de validation du compilateur.\n\n## Tests ajoutés
+## Validation des métadonnées MIR
+
+`mir_validate.validateTypedMetadata` fournit un contrôle opt-in distinct du validateur structurel et du validateur SSA. Il vérifie que chaque entrée non vide référence un registre alloué et que son type logique est résolu. Il ne demande pas encore de représentation ni de layout, qui relèvent du lowering cible. Les erreurs de type logique ne sont pas confondues avec les erreurs de structure SSA. Trois tests couvrent les métadonnées sparse valides, les registres hors plage et les types logiques non résolus. Ce contrôle n'est pas encore automatiquement imposé par tous les points de validation du compilateur.
+
+## Tests ajoutés
 
 Le module contient des tests couvrant :
 - indépendance entre type logique et représentation ;
