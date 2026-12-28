@@ -82,21 +82,21 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 // LSP clients must clear diagnostics when a document closes.
                 break :blk handler.runDiagnostics(allocator, parser, uri, "") catch null;
             } else if (std.mem.eql(u8, method, "textDocument/hover")) {
-                const params = jsonObjectField(root, "params") orelse break :blk handler.handleHover(allocator, id) catch null;
-                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleHover(allocator, id) catch null;
-                const uri = jsonStringField(document, "uri") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const uri = jsonStringField(document, "uri") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const opened = documents.get(uri) orelse break :blk handler.handleHover(allocator, id) catch null;
-                const position = jsonObjectField(params, "position") orelse break :blk handler.handleHover(allocator, id) catch null;
-                const line = jsonU32Field(position, "line") orelse break :blk handler.handleHover(allocator, id) catch null;
-                const col = jsonU32Field(position, "character") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const position = jsonObjectField(params, "position") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const line = jsonU32Field(position, "line") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const col = jsonU32Field(position, "character") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 break :blk handler.handleHoverWithText(allocator, id, parser, opened.text, line, col) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/completion")) {
                 break :blk handler.handleCompletion(allocator, id) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/documentSymbol")) {
-                const params = jsonObjectField(root, "params") orelse break :blk null;
-                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
-                const uri = jsonStringField(document, "uri") orelse break :blk null;
-                const opened = documents.get(uri) orelse break :blk null;
+                const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const uri = jsonStringField(document, "uri") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const opened = documents.get(uri) orelse break :blk handler.handleDocumentSymbols(allocator, id, parser, "") catch null;
                 break :blk handler.handleDocumentSymbols(allocator, id, parser, opened.text) catch null;
             } else {
                 if (id_json) |request_id| {
