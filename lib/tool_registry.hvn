@@ -22,7 +22,7 @@ tool_kind   (Tool n d p e k) = k
 schema_for "echo" = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 schema_for "time_now" = "{\"type\":\"object\",\"properties\":{}}"
 schema_for "time_ms" = "{\"type\":\"object\",\"properties\":{}}"
-schema_for "fs_read" = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}},\"required\":[\"path\"]}"
+schema_for "fs_read" = "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Trusted local process only; not sandboxed or path-confined\"}},\"required\":[\"path\"]}"
 schema_for "count_chars" = "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"]}"
 schema_for "heaven_eval" = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\",\"description\":\"Heaven expression to evaluate\"}},\"required\":[\"expression\"]}"
 schema_for "heaven_derive" = "{\"type\":\"object\",\"properties\":{\"expression\":{\"type\":\"string\"},\"variable\":{\"type\":\"string\",\"default\":\"x\"}},\"required\":[\"expression\"]}"
@@ -55,6 +55,7 @@ tool_dispatchable (Tool n d p e k) =
 
 -- Validation means a blocking MCP end-to-end discriminator exists.
 -- This is intentionally narrower than "stable" or "dispatchable".
+validated_for "mlcpd_equiv" = true
 validated_for "heaven_prove" = true
 validated_for _ = false
 
