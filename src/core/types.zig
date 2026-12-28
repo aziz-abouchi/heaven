@@ -737,7 +737,8 @@ test "infer bind returns body type and restores shadowed binding" {
     const old_type = try store.sym("Bool");
     try infer.env.put("x", old_type);
 
-    const value = try store.int(7);
+    const value_raw = try store.int(7);
+    const value = try store.lowerRec(value_raw);
     const body = try store.sym("x");
     const name = try store.interner.intern("x");
     const binding = try store.bindSymWithBody(name, value, body);
