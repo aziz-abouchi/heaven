@@ -516,19 +516,32 @@ pub const KnowledgeLogicSnapshot = struct {
     source_snapshot_id: assertion.SnapshotId,
     assertion_count: usize,
 
-    pub fn init(allocator: Allocator, source: *const knowledge_store.Store) !KnowledgeLogicSnapshot {
+    /// Heap allocation is intentional: Kanren stores a pointer to core_store.
+    /// Returning this self-referential aggregate by value would leave that
+    /// pointer aimed at the initializer's stack frame.
+    pub fn init(allocator: Allocator, source: *const knowledge_store.Store) !*KnowledgeLogicSnapshot {
         return initBounded(allocator, source, MAX_LOGIC_IMPORT_ASSERTIONS, MAX_LOGIC_IMPORT_BYTES);
     }
 
-    fn initBounded(allocator: Allocator, source: *const knowledge_store.Store, max_assertions: usize, max_bytes: usize) !KnowledgeLogicSnapshot {
+    fn initBounded(
+        allocator: Allocator,
+        source: *const knowledge_store.Store,
+        max_assertions: usize,
+        max_bytes: usize,
+    ) !*KnowledgeLogicSnapshot {
         if (source.count() > max_assertions) return error.LogicImportAssertionLimitExceeded;
 
-        var core_store = expr.Store.init(allocator);
-        errdefer core_store.deinit();
-        var kanren = kanren_expr.Kanren.init(&core_store, allocator);
-        errdefer kanren.deinit();
-        var prolog_engine = prolog.PrologEngine.init(allocator);
-        errdefer prolog_engine.deinit();
+        const snapshot = try allocator.create(KnowledgeLogicSnapshot);
+        snapshot.* = .{
+            .allocator = allocator,
+            .core_store = expr.Store.init(allocator),
+            .kanren = undefined,
+            .prolog_engine = prolog.PrologEngine.init(allocator),
+            .source_snapshot_id = source.snapshotId(),
+            .assertion_count = source.count(),
+        };
+        snapshot.kanren = kanren_expr.Kanren.init(&snapshot.core_store, allocator);
+        errdefer snapshot.deinit();
 
         var imported_bytes: usize = 0;
         for (source.assertions.items) |item| {
@@ -540,44 +553,44 @@ pub const KnowledgeLogicSnapshot = struct {
             defer allocator.free(object);
 
             for (.{ subject, predicate, object }) |encoded| {
-                if (encoded.len > max_bytes - imported_bytes)
+                if (imported_bytes > max_bytes or encoded.len > max_bytes - imported_bytes)
                     return error.LogicImportByteLimitExceeded;
                 imported_bytes += encoded.len;
             }
 
             // One canonical relation is shared by the two engines. Lower-case
             // hex atoms are constants in Prolog and symbols in Core/miniKanren.
-            const subject_id = try core_store.sym(subject);
-            const predicate_id = try core_store.sym(predicate);
-            const object_id = try core_store.sym(object);
-            const fact = try core_store.relation(
+            const subject_id = try snapshot.core_store.sym(subject);
+            const predicate_id = try snapshot.core_store.sym(predicate);
+            const object_id = try snapshot.core_store.sym(object);
+            const fact = try snapshot.core_store.relation(
                 "rdf_triple",
                 &.{ subject_id, predicate_id, object_id },
                 &.{},
             );
-            try kanren.assertFact(fact);
-            try prolog_engine.addFactDup("rdf_triple", &.{ subject, predicate, object });
+            try snapshot.kanren.assertFact(fact);
+            try snapshot.prolog_engine.addFactDup("rdf_triple", &.{ subject, predicate, object });
         }
 
-        return .{
-            .allocator = allocator,
-            .core_store = core_store,
-            .kanren = kanren,
-            .prolog_engine = prolog_engine,
-            .source_snapshot_id = source.snapshotId(),
-            .assertion_count = source.count(),
-        };
+        return snapshot;
     }
 
     pub fn deinit(self: *KnowledgeLogicSnapshot) void {
+        const allocator = self.allocator;
         self.kanren.deinit();
         self.prolog_engine.deinit();
         self.core_store.deinit();
+        allocator.destroy(self);
     }
 
     /// Build a three-hole Core pattern for miniKanren's rdf_triple/3 relation.
     /// The caller owns the returned pattern through this snapshot's Core Store.
-    pub fn triplePattern(self: *KnowledgeLogicSnapshot, subject_hole: u32, predicate_hole: u32, object_hole: u32) !expr.Id {
+    pub fn triplePattern(
+        self: *KnowledgeLogicSnapshot,
+        subject_hole: u32,
+        predicate_hole: u32,
+        object_hole: u32,
+    ) !expr.Id {
         const subject = try self.core_store.hole(subject_hole);
         const predicate = try self.core_store.hole(predicate_hole);
         const object = try self.core_store.hole(object_hole);
