@@ -217,3 +217,19 @@ copie maintenant l'argument, le domaine et le codomaine avant `checkType`.
 Cette vérification peut appeler `inferType` et construire des univers dans
 le Store, donc déplacer `pool.items`. Une régression force cette croissance
 et vérifie que le type retourné reste exactement le codomaine déclaré.
+
+
+### HM inference — borrowed Store spans across recursive type operations (2026-12-28)
+
+L'inférence HM de `src/core/types.zig` conserve un `*const Store`, mais plusieurs chemins reconstruisent des applications via `@constCast(self.store).apply` ou créent des variables/types frais. La constance de la référence ne garantit donc pas la stabilité des slices.
+
+| Chemin | Risque | Protection |
+|---|---|---|
+| `Infer.resolveDeep` | La résolution récursive d'un premier argument reconstruit une application et peut déplacer le pool avant la lecture des frères. | Snapshot de tous les arguments avant la récursion sur le callee et les enfants. |
+| `Infer.substituteSchemeType` | La substitution du callee ou d'un argument peut reconstruire des applications dans le même Store. | Snapshot des arguments avant toute substitution récursive. |
+| `Infer.substInType` | La substitution récursive du callee pouvait réallouer les nœuds avant la lecture des arguments ; la substitution d'un enfant pouvait invalider le pointeur du bind avant sa reconstruction. | Copie du callee, snapshot des arguments et copie du symbole de bind avant toute récursion ; test de croissance de `Store.pool` et `Store.nodes`. |
+| `Infer.inferApply` | `typeOf` et l'unification créent des variables/flèches ; l'inférence d'un premier argument peut déplacer le pool avant les arguments suivants. | Snapshot des arguments avant même l'inférence du callee. |
+| `Infer.typeOf(.apply)` arithmétique | La création du type `Int` et l'inférence récursive des opérandes peuvent déplacer le pool. | Copie des deux IDs d'opérandes en scalaires avant la première mutation. |
+| `Infer.typeOf(.bind)` | L'inférence/généralisation de la valeur peut déplacer `Store.pool` et `Store.nodes` avant la lecture du corps ou du symbole de liaison. | Copie des IDs valeur/corps et du symbole du bind avant la récursion ; test forçant la croissance des deux tableaux. |
+
+Tests de croissance forcée : résolution profonde et substitution de schéma sur applications imbriquées, application d'ordre supérieur multi-arguments, opérateurs arithmétiques imbriqués et bind dont la valeur est une lambda. Cette tranche réduit le risque identifié ; l'audit S0 #38 reste ouvert pour les autres consommateurs et effets transitifs.
