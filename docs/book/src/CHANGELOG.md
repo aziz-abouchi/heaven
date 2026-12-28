@@ -1,3 +1,8 @@
+## 2026-12-28 — Vérifications de bornes du codec réseau
+
+- Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.
+- Les offsets corrompus et les longueurs hostiles sont rejetés avant tout accès mémoire ; tests de régression avec `maxInt(usize)`.
+
 ## 2026-12-28 — Correction du statut réel des capacités
 
 - Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
