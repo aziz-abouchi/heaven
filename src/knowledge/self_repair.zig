@@ -370,6 +370,7 @@ pub const CommitAuthorization = struct {
 pub const RepairError = error{
     InvalidProposal,
     InvalidExplanation,
+    ExplanationChanged,
     ScopeNotAuthorized,
     PatchBudgetExceeded,
     VerificationBudgetExceeded,
@@ -388,6 +389,7 @@ pub const RepairError = error{
 pub const Transaction = struct {
     proposal: Proposal,
     policy: Policy,
+    bound_explanation_digest: Digest,
     state: State = .prepared,
     receipts: [6]?Receipt = [_]?Receipt{null} ** 6,
     verification_steps: u64 = 0,
@@ -402,7 +404,11 @@ pub const Transaction = struct {
             return error.PatchBudgetExceeded;
         if (std.mem.eql(u8, proposal.source_digest[0..], proposal.candidate_digest[0..]))
             return error.InvalidProposal;
-        return .{ .proposal = proposal, .policy = policy };
+        return .{
+            .proposal = proposal,
+            .policy = policy,
+            .bound_explanation_digest = proposal.explanation.decision_digest,
+        };
     }
 
     pub fn consumeVerificationSteps(self: *Transaction, amount: u64) RepairError!void {
@@ -414,6 +420,10 @@ pub const Transaction = struct {
 
     pub fn record(self: *Transaction, receipt: Receipt) RepairError!void {
         if (self.state != .prepared) return error.WrongState;
+        if (!self.explanationIntact()) {
+            self.state = .rejected;
+            return error.ExplanationChanged;
+        }
         if (!std.mem.eql(u8, receipt.source_digest[0..], self.proposal.source_digest[0..]) or
             !std.mem.eql(u8, receipt.candidate_digest[0..], self.proposal.candidate_digest[0..]))
             return error.ReceiptForDifferentCandidate;
@@ -451,8 +461,17 @@ pub const Transaction = struct {
         return self.receipts[@intFromEnum(check)] != null;
     }
 
+    fn explanationIntact(self: *const Transaction) bool {
+        return self.proposal.explanation.isComplete() and
+            digestEqual(self.bound_explanation_digest, self.proposal.explanation.computeDecisionDigest());
+    }
+
     pub fn verify(self: *Transaction) RepairError!void {
         if (self.state != .prepared) return error.WrongState;
+        if (!self.explanationIntact()) {
+            self.state = .rejected;
+            return error.ExplanationChanged;
+        }
         inline for ([_]Check{ .typecheck, .unit_tests, .differential, .security, .kernel_proof, .performance }) |check| {
             if (self.policy.requires(check, self.proposal.objective) and !self.has(check)) return error.MissingRequiredCheck;
         }
@@ -461,6 +480,10 @@ pub const Transaction = struct {
 
     pub fn authorizeCommit(self: *Transaction, current_revision: u64) RepairError!CommitAuthorization {
         if (self.state != .verified) return error.WrongState;
+        if (!self.explanationIntact()) {
+            self.state = .rejected;
+            return error.ExplanationChanged;
+        }
         if (current_revision != self.proposal.base_revision) {
             self.state = .rejected;
             return error.StaleSource;
@@ -469,7 +492,7 @@ pub const Transaction = struct {
         return .{
             .source_digest = self.proposal.source_digest,
             .candidate_digest = self.proposal.candidate_digest,
-            .explanation_digest = self.proposal.explanation.decision_digest,
+            .explanation_digest = self.bound_explanation_digest,
             .expected_revision = self.proposal.base_revision,
         };
     }
@@ -530,6 +553,20 @@ test "explanation digest binds every explanatory field and evidence digest" {
     try std.testing.expect(!explanation.isComplete());
     explanation.seal();
     try std.testing.expect(explanation.isComplete());
+}
+
+test "self-repair rejects explanation mutation after proposal creation" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .explanation = testExplanation(),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+    }, .{});
+    tx.proposal.explanation.risks = try ExplanationText.init("The explanation was rewritten after proposal creation.");
+    tx.proposal.explanation.seal();
+    try std.testing.expectError(error.ExplanationChanged, tx.verify());
+    try std.testing.expectEqual(State.rejected, tx.state);
 }
 
 test "commit authorization carries the explanation decision digest" {
