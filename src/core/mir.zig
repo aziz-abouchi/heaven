@@ -1934,4 +1934,13 @@ test "MIR typed metadata validator checks register bounds and logical completene
         .quantity = .omega,
     });
     try std.testing.expectError(error.RegisterNotAllocated, mir.validateTypedMetadata());
+
+    var invalid_mir = MirFunction.init(allocator);
+    defer invalid_mir.deinit();
+    const invalid_reg = invalid_mir.newReg();
+    try invalid_mir.setValueMetadata(invalid_reg, .{
+        .logical_type = .unresolved,
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.InvalidTypedMetadata, invalid_mir.validateTypedMetadata());
 }
