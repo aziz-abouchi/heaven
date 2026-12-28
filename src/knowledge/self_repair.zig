@@ -144,7 +144,7 @@ pub const Explanation = struct {
             self.risks.valid() and
             self.validation_plan.valid() and
             !std.mem.eql(u8, &self.evidence_digest, &([_]u8{0} ** 32)) and
-            std.mem.eql(u8, &self.decision_digest, &self.computeDecisionDigest());
+            digestEqual(self.decision_digest, self.computeDecisionDigest());
     }
 };
 
@@ -501,6 +501,10 @@ fn testExplanation() Explanation {
 
 fn digest(byte: u8) Digest {
     return [_]u8{byte} ** 32;
+}
+
+fn digestEqual(a: Digest, b: Digest) bool {
+    return std.mem.eql(u8, &a, &b);
 }
 
 fn complete(tx: *Transaction) !void {
