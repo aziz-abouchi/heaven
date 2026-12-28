@@ -121,6 +121,7 @@ def build_one(impl, timeout):
         "source_sha256": source_hash, "compile_command": command,
         "run_command": expand(impl["run"], values),
         "build_seconds": elapsed, "build_returncode": proc.returncode,
+        "binary_size_bytes": Path(binary).stat().st_size,
         "status": "built", "_temp": temp,
     }
 
@@ -201,6 +202,8 @@ def main():
                 failed = True
             else:
                 row["warmup_status"] = "success"
+                row["warmup_wall_seconds"] = sample.get("wall_seconds")
+                row["warmup_cpu_seconds"] = sample.get("cpu_seconds")
 
         rounds = shuffled_rounds([row["language"] for row in ready], args.runs,
                                  args.seed + 2000 + workload_index)
@@ -252,9 +255,10 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_path = output.with_suffix(".csv")
     fields = ["workload", "language", "compiler", "compiler_version", "status",
-              "build_seconds", "wall_median_seconds", "wall_p95_seconds",
-              "cpu_median_seconds", "rss_median_kib", "energy_package_median_uj",
-              "valid_samples", "source_sha256"]
+              "build_seconds", "binary_size_bytes", "warmup_wall_seconds",
+              "wall_median_seconds", "wall_p95_seconds", "cpu_median_seconds",
+              "rss_median_kib", "energy_package_median_uj", "valid_samples",
+              "source_sha256"]
     with csv_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
