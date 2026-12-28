@@ -25,6 +25,35 @@ env:
   HEAVEN_NO_LEAK_CHECK: "1"
 
 jobs:
+  static-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Hab browser runtime mirrors and prelude error detection
+        run: node tests/hab_runtime_error_detection.js
+      - name: Check WASM host ABI inventory against Zig externs
+        run: node tests/wasm_host_abi_contract.js
+      - name: Check Hab Web Components adapter contract
+        run: node tests/hab_web_components_contract.js
+      - name: Check Hab Web Target manifest contract
+        run: node --test tests/hab_web_manifest_contract.js
+      - name: Check bounded runtime telemetry contract
+        run: node tests/vessel_runtime_stats_contract.js
+      - name: Check Vessel postMessage security
+        run: node tests/vessel_postmessage_security.js
+      - name: Check WebRTC message security
+        run: node tests/vessel_webrtc_message_security.js
+      - name: Check Hab reactive cells and propagators
+        run: node --test hab/tests/reactive.test.js
+      - name: Differential fuzzer classifier unit tests
+        run: python3 -m unittest discover -s tests/fuzz -p 'test_*.py' -v
+      - name: Benchmark metrics parser unit tests
+        run: python3 -m unittest discover -s bench -p 'test_*.py' -v
+      - name: Name collisions between lib/parse modules and heaven_parse
+        run: bash scripts/check_name_collisions.sh
+
   build-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -65,25 +94,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libtree-sitter-dev tcc
-
-      - name: Check Hab browser runtime mirrors and prelude error detection
-        run: node tests/hab_runtime_error_detection.js
-      - name: Check WASM host ABI inventory against Zig externs
-        run: node tests/wasm_host_abi_contract.js
-
-      - name: Check Hab Web Components adapter contract
-        run: node tests/hab_web_components_contract.js
-      - name: Check Hab Web Target manifest contract
-        run: node --test tests/hab_web_manifest_contract.js
-      - name: Check bounded runtime telemetry contract
-        run: node tests/vessel_runtime_stats_contract.js
-      - name: Check Vessel postMessage security
-        run: node tests/vessel_postmessage_security.js
-      - name: Check WebRTC message security
-        run: node tests/vessel_webrtc_message_security.js
-
-      - name: Check Hab reactive cells and propagators
-        run: node --test hab/tests/reactive.test.js
 
       - name: Install checksum-verified Wasmtime
         shell: bash
@@ -199,11 +209,6 @@ jobs:
           bash tests/selfhost_lexer.sh
           bash tests/selfhost_parser.sh
 
-      - name: Differential fuzzer classifier unit tests
-        run: python3 -m unittest discover -s tests/fuzz -p 'test_*.py' -v
-
-      - name: Benchmark metrics parser unit tests
-        run: python3 -m unittest discover -s bench -p 'test_*.py' -v
       # Executes the manifest workloads on optimized native binaries; results go to the job summary.
       - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
         run: |
@@ -218,9 +223,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 tests/fuzz/difffuzz.py 50 1 5 "$RUNNER_TEMP/heaven-ci-fuzz"
-
-      - name: Name collisions between lib/parse modules and heaven_parse
-        run: bash scripts/check_name_collisions.sh
 
       - name: Run functional test suite
         run: zig build -Dnetwork=false run -- --run-test core/test_suite.hvn
