@@ -16,4 +16,4 @@ assert.match(bridge, /peerIdMatches\(remote_peer_id\[0\.\.16\], decoded\.peer_id
 assert.match(bridge, /MAX_RTC_PACKET_BYTES/);
 assert.match(queue, /max_bytes: usize/);
 assert.match(queue, /queued_bytes > self\.max_bytes - msg\.payload\.len/);
-console.log('OK: RTC ingress authenticates peer identity and bounds packet/queue memory');
+console.log('OK: RTC ingress validates session peer-ID coherence and bounds packet/queue memory');
