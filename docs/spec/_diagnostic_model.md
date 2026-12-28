@@ -4,7 +4,7 @@
 
 ## Data contract
 
-A diagnostic carries a stable code, severity, human-readable message, source, optional URI and source range, related information, proof status, optional help text, and optional proof metadata.
+A diagnostic carries a stable code, a severity from the closed `error`/`warning`/`info`/`hint` vocabulary, a human-readable message, source, optional URI and source range, a bounded related-information count, a proof status from a closed vocabulary, optional help text, and optional proof metadata.
 
 Source positions use zero-based UTF-16 code units, matching LSP. Ranges must have non-negative coordinates and an end position that is not before the start. Optional strings, ranges and related information are validated before serialization or transport.
 
