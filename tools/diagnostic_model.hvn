@@ -95,8 +95,33 @@ optional_range_valid (some range) = (range_valid range)
 
 nonempty_string value = (> (string_length value) 0)
 
+ascii_upper c = (and (>= c 65) (<= c 90))
+ascii_digit c = (and (>= c 48) (<= c 57))
+ascii_code_char c = (or (ascii_upper c) (ascii_digit c))
+
+code_prefix_valid code i stop =
+  if (>= i stop) then true
+  else (and (ascii_code_char (string_char_at code i))
+            (code_prefix_valid code (+ i 1) stop))
+
+code_suffix_digits code i end =
+  if (>= i end) then true
+  else (and (ascii_digit (string_char_at code i))
+            (code_suffix_digits code (+ i 1) end))
+
+-- Mirrors the schema's stable-code shape at the structural level:
+-- uppercase prefix, alphanumeric body, and 3..5 trailing digits.
+diagnostic_code_valid code =
+  (let n (string_length code)
+    (if (or (< n 5) (> n 13)) false
+      (if (ascii_upper (string_char_at code 0))
+        (let suffix_start (- n 3)
+          (and (code_prefix_valid code 1 suffix_start)
+               (code_suffix_digits code suffix_start n)))
+        false)))
+
 diagnostic_valid (diagnostic code severity message source uri range related status help evidence) =
-  (and (nonempty_string code)
+  (and (diagnostic_code_valid code)
        (and (nonempty_string message)
             (and (nonempty_string source)
                  (and (optional_range_valid range)
