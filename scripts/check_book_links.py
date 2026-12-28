@@ -6,7 +6,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-BOOKS = (ROOT / 'docs/book/src', ROOT / 'docs/book-v2/src')
+BOOKS = (ROOT / 'docs/book/src', ROOT / 'docs/book/src-v2')
 LINK = re.compile(r'!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)', re.MULTILINE)
 FENCE = re.compile(r'(?ms)^\s*(`{3,}|~{3,}).*?^\s*\1\s*$')
 BACKTICK = chr(96)
@@ -28,6 +28,13 @@ for book in BOOKS:
                 continue
             path_text = unquote(parsed.path)
             checked += 1
+            if path_text.startswith('/heaven/'):
+                route = path_text[len('/heaven/'):].strip('/').split('/', 1)[0]
+                routes = {'repl': 'repl.html', 'ide': 'ide.html', 'dashboard': 'dashboard.html', 'test': 'test.html', 'process': 'process-frame.html', 'debugger': 'debugger-frame.html', 'docs': 'docs.html'}
+                target_file = routes.get(route)
+                if target_file is None or not (ROOT / 'src/vessel/public' / target_file).is_file():
+                    errors.append(f'{source.relative_to(ROOT)}: missing published app route {path_text!r}')
+                continue
             candidate = (source.parent / path_text).resolve()
             if not candidate.exists():
                 line = content.count('\n', 0, match.start()) + 1
