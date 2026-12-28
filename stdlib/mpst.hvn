@@ -78,6 +78,9 @@ check (STSeq a b) tr =
 check_split a b TNil = (check a TNil)
 check_split a b (TCons t rest) =
   (if (check a (TCons t rest)) (check b TNil) (check_split a b rest))
+check_split a b (TComm from to label rest) =
+  (if (check a (TComm from to label rest)) (check b TNil)
+    (check_split a b rest))
 
 -- ─── Choix : trace conforme a l'une des branches ───
 check (STChoice a b) tr = (if (check a tr) true (check b tr))
