@@ -231,12 +231,11 @@ pub const ValueMetadataTable = struct {
         source_register_count: u32,
     ) (@import("std").mem.Allocator.Error || Error)!void {
         const std = @import("std");
-        if (self == source) return error.OverlappingRegisterRange;
         if (source.entries.items.len > @as(usize, source_register_count)) return error.RegisterIndexOverflow;
-        // An empty register interval owns no destination slots. In particular,
-        // do not grow a sparse table merely because an empty remap has a large
-        // offset: that would turn a no-op into attacker-controlled allocation.
+        // An empty interval owns no destination slots. It is a no-op even for
+        // self-remapping, and must not allocate or claim an interval.
         if (source_register_count == 0) return;
+        if (self == source) return error.OverlappingRegisterRange;
         if (source_register_count > std.math.maxInt(u32) - register_offset) return error.RegisterIndexOverflow;
         const end_exclusive = register_offset + source_register_count;
         for (self.copied_ranges.items) |range| {
@@ -395,4 +394,9 @@ test "metadata table treats empty remapped ranges as allocation-free no-ops" {
     try std.testing.expectEqual(previous_len, target.len());
     try std.testing.expectEqual(@as(usize, 0), target.copied_ranges.items.len);
     try std.testing.expectEqual(@as(TypeId, 7), target.get(1).?.logical_type.interned);
+
+    // Empty self-remapping has no source or destination slots to alias.
+    try target.copyRemappedRange(allocator, &target, std.math.maxInt(u32), 0);
+    try std.testing.expectEqual(previous_len, target.len());
+    try std.testing.expectEqual(@as(usize, 0), target.copied_ranges.items.len);
 }
