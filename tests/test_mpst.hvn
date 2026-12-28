@@ -68,3 +68,17 @@ test "global_projection_rejects_unpolarized_choice" :
 test "global_select_duality_of_local_endpoints" :
   M.dual (M.project_mult "A" (global_choice 0)) ==
     M.project_mult "B" (global_choice 0)
+
+
+test "global_projection_preserves_peer_order_for_middle_role" :
+  M.project_mult "B" (M.proto_3 0) ==
+    M.STSeq
+      (M.STRecvFrom "A" "Hello" M.STEnd)
+      (M.STSendTo "C" "World" M.STEnd)
+
+test "global_projection_rejects_ambiguous_external_label" :
+  M.project_mult "B"
+    (M.MTSelect "A"
+      (M.MTStep "A" "B" "Choice" (M.MTStep "B" "A" "Left" M.MTEnd))
+      (M.MTStep "A" "B" "Choice" (M.MTStep "B" "A" "Right" M.MTEnd)))
+    == M.STInvalid
