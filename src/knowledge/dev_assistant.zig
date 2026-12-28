@@ -189,6 +189,22 @@ test "development context preserves QTT quantities and validates a real Core hol
     try std.testing.expectEqual(expr.Quantity.erased, context.locals[2].quantity);
 }
 
+test "prepared development plan validates its source-bound Core context" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+    const hole = try store.hole(4);
+    const nat = try store.sym("Nat");
+    const prepared = try prepare(.complete_hole, "complete hole", .{
+        .source_snapshot_id = "workspace:revision-9",
+        .store = &store,
+        .hole_id = 4,
+        .hole_expr = hole,
+        .expected_type = nat,
+    }, .{});
+    try std.testing.expectEqualStrings("workspace:revision-9", prepared.context.source_snapshot_id);
+    try std.testing.expectEqual(Acceptance.require_typecheck, prepared.plan.acceptance);
+}
+
 test "development context rejects a hole from another Core identity" {
     var store = expr.Store.init(std.testing.allocator);
     defer store.deinit();
@@ -224,19 +240,63 @@ test "development context rejects duplicate names and excessive resources" {
     try std.testing.expectError(error.ContextLimitExceeded, validateContext(context, .{ .max_locals = 1 }));
 }
 
+pub const PreparedPlan = struct {
+    plan: Plan,
+    context: DevelopmentContext,
+};
+
+/// Validate a real Core context before creating a solver request. The context
+/// remains borrowed and must not be mutated while the plan is executing.
+pub fn prepare(
+    task: Task,
+    query: []const u8,
+    context: DevelopmentContext,
+    limits: ContextLimits,
+) ContextError!PreparedPlan {
+    try validateContext(context, limits);
+    return .{
+        .plan = plan(task, query),
+        .context = context,
+    };
+}
+
 /// An engine result is never itself permission to modify a program.
 /// The caller must report which independent gates actually succeeded.
+pub const GateReceipt = struct {
+    source_snapshot_id: []const u8,
+    candidate_digest: []const u8,
+};
+
+/// Validation receipts are bound to both the exact source snapshot and the
+/// exact candidate. A green check for a stale candidate cannot authorize this one.
 pub const Validation = struct {
-    typechecked: bool = false,
-    tests_passed: bool = false,
-    kernel_checked: bool = false,
+    typecheck: ?GateReceipt = null,
+    tests: ?GateReceipt = null,
+    kernel: ?GateReceipt = null,
+
+    fn sameTarget(a: GateReceipt, b: GateReceipt) bool {
+        return a.source_snapshot_id.len != 0 and
+            a.candidate_digest.len != 0 and
+            std.mem.eql(u8, a.source_snapshot_id, b.source_snapshot_id) and
+            std.mem.eql(u8, a.candidate_digest, b.candidate_digest);
+    }
 
     pub fn accepted(self: Validation, policy: Acceptance) bool {
+        if (policy == .proposal_only) return true;
+        const typecheck = self.typecheck orelse return false;
+        if (typecheck.source_snapshot_id.len == 0 or typecheck.candidate_digest.len == 0)
+            return false;
         return switch (policy) {
             .proposal_only => true,
-            .require_typecheck => self.typechecked,
-            .require_tests => self.typechecked and self.tests_passed,
-            .require_kernel_proof => self.typechecked and self.kernel_checked,
+            .require_typecheck => true,
+            .require_tests => blk: {
+                const tests = self.tests orelse break :blk false;
+                break :blk sameTarget(typecheck, tests);
+            },
+            .require_kernel_proof => blk: {
+                const kernel = self.kernel orelse break :blk false;
+                break :blk sameTarget(typecheck, kernel);
+            },
         };
     }
 };
@@ -254,13 +314,22 @@ test "type-driven hole completion selects relational engines and requires typech
 test "proof search cannot be accepted without the trusted kernel" {
     const p = plan(.prove_obligation, "goal: theorem commutative_add");
     try std.testing.expectEqual(Acceptance.require_kernel_proof, p.acceptance);
-    try std.testing.expect(! (Validation{ .typechecked = true, .tests_passed = true }).accepted(p.acceptance));
-    try std.testing.expect(!(Validation{ .kernel_checked = true }).accepted(p.acceptance));
-    try std.testing.expect((Validation{ .typechecked = true, .kernel_checked = true }).accepted(p.acceptance));
+    const target = GateReceipt{ .source_snapshot_id = "snapshot-A", .candidate_digest = "candidate-A" };
+    try std.testing.expect(!(Validation{ .tests = target, .kernel = target }).accepted(p.acceptance));
+    try std.testing.expect(!(Validation{ .typecheck = target, .kernel = .{
+        .source_snapshot_id = "snapshot-B",
+        .candidate_digest = "candidate-A",
+    } }).accepted(p.acceptance));
+    try std.testing.expect((Validation{ .typecheck = target, .kernel = target }).accepted(p.acceptance));
 }
 
 test "test generation requires both typechecking and tests" {
     const p = plan(.generate_property, "property associativity");
-    try std.testing.expect(! (Validation{ .typechecked = true }).accepted(p.acceptance));
-    try std.testing.expect((Validation{ .typechecked = true, .tests_passed = true }).accepted(p.acceptance));
+    const target = GateReceipt{ .source_snapshot_id = "snapshot-A", .candidate_digest = "candidate-A" };
+    try std.testing.expect(!(Validation{ .typecheck = target }).accepted(p.acceptance));
+    try std.testing.expect(!(Validation{ .typecheck = target, .tests = .{
+        .source_snapshot_id = "snapshot-A",
+        .candidate_digest = "candidate-B",
+    } }).accepted(p.acceptance));
+    try std.testing.expect((Validation{ .typecheck = target, .tests = target }).accepted(p.acceptance));
 }
