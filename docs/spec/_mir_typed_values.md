@@ -287,3 +287,28 @@ MIR.
 signature HIR→MIR n'est encore implémenté. Le prochain changement de code doit commencer par
 l'identité stable de déclaration et le transport Core, pas par une annotation artificielle des
 registres MIR.
+
+
+## M1 — premiers contrats de valeurs et jonctions SSA (2026-12-28)
+
+Le lot M1 est désormais partiellement implémenté dans la branche de travail :
+
+- `MirFunction.typed_values` possède une table sparse indexée par registre ; les trous restent absents et aucune valeur implicite `i64` n'est créée.
+- Les signatures Core exposent un type de retour et une quantité QTT facultative. Le setter historique conserve une quantité absente ; le nouveau setter permet de déclarer explicitement les deux.
+- Les appels directs et les appels vers closures statiquement levées attachent le contrat de retour au registre destination uniquement si type et quantité sont tous deux disponibles.
+- Les trampolines de closures conservent le contrat de résultat dans leur MIR interne.
+- Les jonctions `if` et les sorties de boucle tentent une propagation conservatrice vers le registre `phi`. Elle ne réussit que si chaque entrée possède le même type logique résolu et la même quantité QTT.
+- `validateTypedMetadata` contrôle les registres alloués et les types logiques résolus.
+- `validateTypedSsaMetadata` ajoute le contrôle des contrats attachés aux destinations de `phi` : chaque entrée doit porter le même type logique et la même quantité.
+- La validation store-aware contrôle aussi les résultats des `call_user` contre la signature Core résolue : type de retour et quantité déclarés sont comparés aux métadonnées du registre destination ; une signature complète sans métadonnées est rejetée. Les signatures partielles ne créent pas artificiellement un contrat complet.
+- Pour les arguments des `call_user` et `extern_call`, toute métadonnée déjà disponible est comparée au type et à la quantité du paramètre correspondant. L'absence de métadonnées d'argument reste tolérée pendant la migration ; le validateur ne fabrique pas de type.
+
+- Les frontières `mir_lower`, `commands/mir_lower` et `compile_c_cmd` exécutent maintenant cette validation avant d'exposer le MIR aux consommateurs/backends.
+
+### Limites encore ouvertes
+
+Ce lot ne constitue pas un typage complet du MIR. Les types des résultats d'opérations, des accès mémoire et des appels indirects ne sont pas encore inférés ni vérifiés. La compatibilité des branches est exacte et conservatrice ; sous-typage, coercions et élimination dépendante doivent venir du Core vérifié.
+
+L'identité des signatures reste également à renforcer : l'API actuelle les retrouve par symbole de nom, même si les index internes sont stables après enregistrement. Cela ne suffit pas à distinguer toutes les déclarations homonymes dans des portées/modules différents. Le transport HIR/Core doit évoluer vers un identifiant stable de déclaration avant de revendiquer la couverture générique complète.
+
+**Statut :** code ajouté, tests ciblés ajoutés, CI du HEAD courant à confirmer. Ce lot n'est ni une preuve formelle ni une MIR dépendante complète.

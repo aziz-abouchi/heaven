@@ -289,13 +289,7 @@ pub const Node = struct {
     span_b: Span,
 };
 
-pub const Quantity = enum(u8) {
-    zero,
-    one,
-    omega,
-    linear,
-    erased,
-};
+pub const Quantity = @import("quantity.zig").Quantity;
 
 pub const FunctionParamSignature = struct {
     name: Sym,
@@ -307,6 +301,9 @@ pub const FunctionSignature = struct {
     name: Sym,
     params: []FunctionParamSignature,
     return_type: ?Id = null,
+    /// QTT quantity of the produced result. Kept optional: a missing
+    /// declaration must never be silently interpreted as unrestricted.
+    return_quantity: ?Quantity = null,
 };
 
 pub const StringInterner = struct {
@@ -1003,10 +1000,24 @@ pub const Store = struct {
         params: []const FunctionParamSignature,
         return_type: ?Id,
     ) !void {
+        try self.setFunctionSignatureWithReturnQuantity(name, params, return_type, null);
+    }
+
+    /// Declares the result's logical type and QTT quantity together.
+    /// The legacy setter above remains source-compatible but deliberately
+    /// leaves return quantity unspecified.
+    pub fn setFunctionSignatureWithReturnQuantity(
+        self: *Store,
+        name: []const u8,
+        params: []const FunctionParamSignature,
+        return_type: ?Id,
+        return_quantity: ?Quantity,
+    ) !void {
         const name_sym = try self.interner.intern(name);
         for (self.function_signatures.items) |*existing| {
             if (existing.name != name_sym) continue;
             if (existing.params.len != params.len or
+                existing.return_quantity != return_quantity or
                 !optionalTypeEql(self, existing.return_type, return_type))
                 return error.SignatureConflict;
             for (existing.params, params) |a, b| {
@@ -1023,6 +1034,7 @@ pub const Store = struct {
             .name = name_sym,
             .params = owned_params,
             .return_type = return_type,
+            .return_quantity = return_quantity,
         });
     }
 
@@ -3388,6 +3400,26 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
     try std.testing.expect(after.reserved_buffer_bytes >= after.used_buffer_bytes);
 }
 
+
+test "Store function signatures preserve explicit result QTT metadata" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const result_ty = try store.sym("Result");
+    const param_sym = try store.interner.intern("input");
+    const params = [_]FunctionParamSignature{.{ .name = param_sym, .quantity = .one, .ty = result_ty }};
+
+    try store.setFunctionSignatureWithReturnQuantity("produce", &params, result_ty, .linear);
+    const function_sym = store.interner.lookup("produce") orelse return error.MissingSymbol;
+    const signature = store.functionSignature(function_sym) orelse return error.MissingSignature;
+    try std.testing.expectEqual(result_ty, signature.return_type.?);
+    try std.testing.expectEqual(Quantity.linear, signature.return_quantity.?);
+
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignature("produce", &params, result_ty),
+    );
+}
 
 test "Store function signatures own parameter metadata and reject conflicts" {
     var store = Store.init(std.testing.allocator);
