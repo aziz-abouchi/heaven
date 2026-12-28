@@ -2,8 +2,8 @@ const std = @import("std");
 extern "c" fn puts(s: [*:0]const u8) c_int;
 
 pub fn main() void {
-    const n: usize = 1_000_000;
-    const allocator = std.heap.page_allocator;
+    const n: usize = 16_000_000;
+    const allocator = std.heap.c_allocator;
     const values = allocator.alloc(i64, n) catch @panic("allocation failed");
     defer allocator.free(values);
 
