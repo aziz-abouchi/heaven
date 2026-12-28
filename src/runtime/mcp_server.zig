@@ -813,6 +813,24 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     defer server.deinit();
     server.ensureHeaven();
 
+    // Exercise the same authoritative registry path used by tools/list in
+    // this process; never accept an empty fallback as a successful bootstrap.
+    const registry_json = try server.loadRegistryJson();
+    const registry = try std.json.parseFromSlice(std.json.Value, std.testing.allocator, registry_json, .{});
+    defer registry.deinit();
+    try std.testing.expect(registry.value == .object);
+    const registry_tools = registry.value.object.get("tools") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(registry_tools == .array and registry_tools.array.items.len > 0);
+    var has_heaven_eval = false;
+    for (registry_tools.array.items) |tool| {
+        if (tool == .object) {
+            if (tool.object.get("name")) |name| {
+                if (name == .string and std.mem.eql(u8, name.string, "heaven_eval")) has_heaven_eval = true;
+            }
+        }
+    }
+    try std.testing.expect(has_heaven_eval);
+
     const missing = try server.validateToolArguments("heaven_eval", null);
     try std.testing.expect(missing != null);
     std.testing.allocator.free(missing.?);
