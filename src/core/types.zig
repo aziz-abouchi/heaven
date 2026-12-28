@@ -876,7 +876,6 @@ test "infer multi-argument application consumes curried arrows left to right" {
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
-    const x = try store.sym("x");
     const y = try store.sym("y");
     const lambda = try store.lambdaNative(&.{"x", "y"}, y);
     const one = try store.int(1);
