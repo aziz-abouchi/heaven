@@ -405,6 +405,10 @@
         addLine('✗ REPL input must be text', 'error');
         return;
       }
+      if (line.length > 4096) {
+        addLine('✗ REPL input exceeds the 4096-byte WASM input buffer', 'error');
+        return;
+      }
       const bytes = new TextEncoder().encode(line);
       if (bytes.length > 4096) {
         addLine('✗ REPL input exceeds the 4096-byte WASM input buffer', 'error');
