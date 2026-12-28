@@ -873,7 +873,7 @@ pub const TypeChecker = struct {
             if (fnode.tag == .sym) {
                 const fname = self.store.interner.resolve(fnode.payload);
                 if (std.mem.eql(u8, fname, "Pi") or std.mem.eql(u8, fname, "Sigma")) {
-                    return try self.inferPiSortOrNull(ctx, id);
+                    return try self.inferDependentTypeSortOrNull(ctx, id);
                 }
                 if (std.mem.eql(u8, fname, "->")) {
                     // inferSortOrNull is read-only over Store; its recursion
@@ -893,7 +893,7 @@ pub const TypeChecker = struct {
         return null;
     }
 
-    fn inferPiSortOrNull(self: *TypeChecker, ctx: *const TypingContext, pi_id: Id) anyerror!?u32 {
+    fn inferDependentTypeSortOrNull(self: *TypeChecker, ctx: *const TypingContext, pi_id: Id) anyerror!?u32 {
         const node = self.store.get(pi_id);
         if (node.tag != .apply) return null;
 
@@ -932,7 +932,7 @@ pub const TypeChecker = struct {
         const apply_node = self.store.get(apply_id);
         if (apply_node.tag != .apply) return TypeError.NotAFunction;
 
-        // Pi(binder, codomain) est un constructeur de type,
+        // Pi/Sigma(binder, codomain) est un constructeur de type,
         // pas une application de fonction ordinaire.
         const func_node = self.store.get(apply_node.payload);
         if (func_node.tag == .sym) {
@@ -941,7 +941,7 @@ pub const TypeChecker = struct {
                 const args = self.store.applyArgs(apply_node);
                 if (args.len != 2) return TypeError.NotAFunction;
                 return try self.getUniverse(
-                    (try self.inferPiSortOrNull(ctx, apply_id)) orelse return TypeError.NotAFunction,
+                    (try self.inferDependentTypeSortOrNull(ctx, apply_id)) orelse return TypeError.NotAFunction,
                 );
             }
             if (std.mem.eql(u8, func_name, "->")) {
@@ -1301,8 +1301,6 @@ pub const TypeChecker = struct {
         }
     }
 
-    /// Capture-avoiding substitution: substitute variable x with term a in expression e
-    /// Returns new expression with all free occurrences of x replaced by a
     /// Check a lambda against a Pi-type: λx.e ⇐ Π(x:A).B
     fn checkLambda(self: *TypeChecker, ctx: *const TypingContext, lambda_id: Id, pi_id: Id) !void {
         const lambda_node = self.store.get(lambda_id);
@@ -2575,4 +2573,57 @@ test "TypeChecker substitution traverses both sides of Core relations" {
     const rhs = store.spanSliceConst(result.span_b);
     try std.testing.expectEqual(z, lhs[0]);
     try std.testing.expectEqual(y, rhs[0]);
+}
+
+
+test "TypeChecker substVar avoids capture in let values and bodies" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const pair = try store.call("Pair", &.{ x, y });
+    const let_expr = try store.letIn("y", x, pair);
+
+    const substituted = try checker.substVar(let_expr, "x", y);
+    const let_node = store.get(substituted);
+    try std.testing.expectEqual(expr.Tag.let, let_node.tag);
+    const fresh_name = store.interner.resolve(let_node.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "y"));
+
+    const children = store.spanSliceConst(let_node.span_a);
+    try std.testing.expectEqual(y, children[0]);
+    const body_args = store.applyArgs(store.get(children[1]));
+    try std.testing.expectEqual(y, body_args[0]);
+    const renamed = store.get(body_args[1]);
+    try std.testing.expectEqual(expr.Tag.sym, renamed.tag);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed.payload));
+}
+
+test "TypeChecker substVar respects Sigma binder scope and alpha-renames to avoid capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const z = try store.sym("z");
+    const nat = try store.sym("Nat");
+    const codomain = try store.call("F", &.{ x, z });
+    const sigma = try store.call("Sigma", &.{ try store.bind("z", nat), codomain });
+
+    const substituted = try checker.substVar(sigma, "x", z);
+    const sigma_args = store.applyArgs(store.get(substituted));
+    const binder = store.get(sigma_args[0]);
+    const fresh_name = store.interner.resolve(binder.payload);
+    try std.testing.expect(!std.mem.eql(u8, fresh_name, "z"));
+
+    const binder_children = store.spanSliceConst(binder.span_a);
+    try std.testing.expectEqual(nat, binder_children[0]);
+    const codomain_args = store.applyArgs(store.get(sigma_args[1]));
+    try std.testing.expectEqual(z, codomain_args[0]);
+    const renamed = store.get(codomain_args[1]);
+    try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed.payload));
 }
