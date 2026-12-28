@@ -78,6 +78,10 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const is_notification = !id_field_present;
         const id = id_json orelse "null";
 
+        // A notification has no response channel. Do not execute methods
+        // whose LSP contract requires a request id, especially initialize.
+        if (is_notification and isKnownRequestMethod(method)) continue;
+
         // Enforce the LSP lifecycle before dispatch. Invalid notifications
         // are ignored; invalid requests receive InvalidRequest with their id.
         if (!lifecycleAllows(lifecycle, method)) {
@@ -196,6 +200,27 @@ fn isNotificationMethod(method: []const u8) bool {
         std.mem.eql(u8, method, "textDocument/didOpen") or
         std.mem.eql(u8, method, "textDocument/didChange") or
         std.mem.eql(u8, method, "textDocument/didClose");
+}
+
+/// These methods are defined as requests and require an id. A JSON-RPC
+/// notification carrying one of them must not execute request-side work.
+fn isKnownRequestMethod(method: []const u8) bool {
+    return std.mem.eql(u8, method, "initialize") or
+        std.mem.eql(u8, method, "shutdown") or
+        std.mem.eql(u8, method, "textDocument/hover") or
+        std.mem.eql(u8, method, "textDocument/completion") or
+        std.mem.eql(u8, method, "textDocument/documentSymbol");
+}
+
+test "LSP request methods are not dispatched as notifications" {
+    try std.testing.expect(isKnownRequestMethod("initialize"));
+    try std.testing.expect(isKnownRequestMethod("shutdown"));
+    try std.testing.expect(isKnownRequestMethod("textDocument/hover"));
+    try std.testing.expect(isKnownRequestMethod("textDocument/completion"));
+    try std.testing.expect(isKnownRequestMethod("textDocument/documentSymbol"));
+    try std.testing.expect(!isKnownRequestMethod("initialized"));
+    try std.testing.expect(!isKnownRequestMethod("textDocument/didOpen"));
+    try std.testing.expect(!isKnownRequestMethod("unknown/method"));
 }
 
 /// A request response requires an id. A known LSP notification may still
