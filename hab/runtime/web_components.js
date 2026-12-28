@@ -10,7 +10,11 @@
     "__proto__", "prototype", "constructor", "innerHTML", "outerHTML",
     "insertAdjacentHTML", "srcdoc", "style", "onload", "onclick"
   ]);
-  const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster", "cite"]);
+  const URL_ATTRIBUTES = new Set([
+    "href", "src", "action", "formaction", "poster", "cite",
+    "data", "codebase", "manifest", "profile", "longdesc", "usemap", "background"
+  ]);
+  const UNSUPPORTED_MULTI_URL_ATTRIBUTES = new Set(["srcset", "archive", "ping"]);
 
   function validateBoundAttribute(name, value) {
     if (value == null || value === false || !URL_ATTRIBUTES.has(name)) return;
@@ -183,7 +187,8 @@
     bindAttribute(node, name, read) {
       if (!(node instanceof global.Node) || typeof name !== "string" ||
           !/^[a-z][a-z0-9-]*$/.test(name) || /^on/.test(name) ||
-          ["style", "srcdoc"].includes(name) || typeof read !== "function")
+          ["style", "srcdoc"].includes(name) || UNSUPPORTED_MULTI_URL_ATTRIBUTES.has(name) ||
+          typeof read !== "function")
         throw new TypeError("[hab] unsafe or invalid attribute binding");
       if (!this.#renderScope || !global.HabReactive)
         throw new Error("[hab] bindAttribute requires an active reactive render scope");
