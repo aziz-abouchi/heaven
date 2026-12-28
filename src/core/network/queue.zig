@@ -68,6 +68,13 @@ pub const MessageQueue = struct {
         if (self.max_capacity == 0 or self.max_bytes == 0) return error.QueueDisabled;
         if (msg.payload.len > self.max_bytes) return error.MessageTooLarge;
 
+        // Reserve before evicting: allocation failure must not discard
+        // already queued messages. A full buffer already has room after one
+        // eviction, so it needs no additional allocation.
+        if (self.buffer.items.len < self.max_capacity) {
+            try self.buffer.ensureUnusedCapacity(self.allocator, 1);
+        }
+
         // Keep both message count and retained payload bytes bounded. Preserve
         // the existing drop-oldest policy when pressure requires eviction.
         while (self.buffer.items.len >= self.max_capacity or
@@ -78,7 +85,6 @@ pub const MessageQueue = struct {
             self.queued_bytes -= oldest.payload.len;
             self.allocator.free(oldest.payload);
         }
-        try self.buffer.ensureUnusedCapacity(self.allocator, 1);
         self.buffer.appendAssumeCapacity(msg);
         self.queued_bytes += msg.payload.len;
     }
