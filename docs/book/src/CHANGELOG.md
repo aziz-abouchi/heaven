@@ -1,3 +1,9 @@
+## 2026-12-28 — Contrat du Hab Web Target
+
+- Ajout du manifeste versionné Hab Web Target, de son schéma JSON Schema et d'un exemple.
+- Ajout d'un test de contrat CI pour les champs requis, les références d'assets et les politiques de déploiement.
+- Clarification : Hab Web Target est une cible/application web construite avec le framework Hab, pas une redéfinition du framework ni l'IDE Web Heaven.
+
 ## 2026-12-28 — Contrats Hab FRP et backends cibles
 
 - Ajout des spécifications Hab FRP et audit de préparation à la production, avec distinction entre MVU/Behavior/Event existants et FRP complète.
