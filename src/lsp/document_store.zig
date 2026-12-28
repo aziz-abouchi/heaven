@@ -5,6 +5,70 @@ pub const Document = struct {
     version: i32,
 };
 
+pub const Position = struct {
+    line: u32,
+    character: u32,
+};
+
+pub const Range = struct {
+    start: Position,
+    end: Position,
+};
+
+fn utf8SequenceLength(byte: u8) usize {
+    if (byte < 0x80) return 1;
+    if (byte >= 0xC2 and byte <= 0xDF) return 2;
+    if (byte >= 0xE0 and byte <= 0xEF) return 3;
+    if (byte >= 0xF0 and byte <= 0xF4) return 4;
+    return 1;
+}
+
+fn validUtf8Sequence(text: []const u8, index: usize, length: usize) bool {
+    if (length == 1) return true;
+    if (length > text.len - index) return false;
+    var i: usize = 1;
+    while (i < length) : (i += 1) {
+        if ((text[index + i] & 0xC0) != 0x80) return false;
+    }
+    const first = text[index];
+    const second = text[index + 1];
+    if (first == 0xE0 and second < 0xA0) return false;
+    if (first == 0xED and second >= 0xA0) return false;
+    if (first == 0xF0 and second < 0x90) return false;
+    if (first == 0xF4 and second >= 0x90) return false;
+    return true;
+}
+
+/// Convert an LSP UTF-16 position to a UTF-8 byte offset.
+/// Positions inside a surrogate pair or beyond a line are rejected.
+pub fn byteOffsetAtPosition(text: []const u8, position: Position) !usize {
+    var line: u32 = 0;
+    var start: usize = 0;
+    while (line < position.line) {
+        const newline = std.mem.indexOfScalarPos(u8, text, start, '\\n') orelse return error.InvalidPosition;
+        start = newline + 1;
+        line += 1;
+    }
+
+    var end = start;
+    while (end < text.len and text[end] != '\\n') : (end += 1) {}
+    if (end > start and text[end - 1] == '\\r') end -= 1;
+
+    var index = start;
+    var units: u32 = 0;
+    while (index < end) {
+        if (units == position.character) return index;
+        const length = utf8SequenceLength(text[index]);
+        const actual_length = if (validUtf8Sequence(text, index, length)) length else 1;
+        const width: u32 = if (actual_length == 4) 2 else 1;
+        if (position.character > units and position.character < units + width) return error.InvalidPosition;
+        units += width;
+        index += actual_length;
+    }
+    if (units == position.character) return end;
+    return error.InvalidPosition;
+}
+
 pub const DocumentStore = struct {
     allocator: std.mem.Allocator,
     documents: std.StringHashMapUnmanaged(Document) = .{},
@@ -48,6 +112,30 @@ pub const DocumentStore = struct {
         const replacement = try self.allocator.dupe(u8, text);
         self.allocator.free(document.text);
         document.text = replacement;
+        document.version = version;
+    }
+
+    /// Apply one LSP range edit. The document is changed only after both
+    /// positions and the replacement allocation have been validated.
+    pub fn changeRange(self: *DocumentStore, uri: []const u8, range: Range, replacement_text: []const u8, version: i32) !void {
+        const document = self.documents.getPtr(uri) orelse return error.UnknownDocument;
+        if (version <= document.version) return error.StaleVersion;
+
+        const start = try byteOffsetAtPosition(document.text, range.start);
+        const end = try byteOffsetAtPosition(document.text, range.end);
+        if (end < start) return error.InvalidRange;
+
+        const removed = end - start;
+        const retained = document.text.len - removed;
+        if (replacement_text.len > std.math.maxInt(usize) - retained) return error.DocumentTooLarge;
+        const new_len = retained + replacement_text.len;
+        const updated = try self.allocator.alloc(u8, new_len);
+        @memcpy(updated[0..start], document.text[0..start]);
+        @memcpy(updated[start .. start + replacement_text.len], replacement_text);
+        @memcpy(updated[start + replacement_text.len ..], document.text[end..]);
+
+        self.allocator.free(document.text);
+        document.text = updated;
         document.version = version;
     }
 
@@ -105,4 +193,48 @@ test "document store close releases one document and keeps others" {
     try std.testing.expect(store.get("file:///a.hvn") == null);
     try std.testing.expectEqualStrings("b", store.get("file:///b.hvn").?.text);
     try std.testing.expectEqual(@as(usize, 1), store.count());
+}
+
+test "document store applies UTF-16 ranged edits with supplementary characters" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///unicode.hvn", "a😀b", 1);
+    try store.changeRange("file:///unicode.hvn", .{
+        .start = .{ .line = 0, .character = 1 },
+        .end = .{ .line = 0, .character = 3 },
+    }, "x", 2);
+    try std.testing.expectEqualStrings("axb", store.get("file:///unicode.hvn").?.text);
+}
+
+test "document store applies ranged edits across CRLF lines" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///lines.hvn", "one\\r\\ntwo", 1);
+    try store.changeRange("file:///lines.hvn", .{
+        .start = .{ .line = 1, .character = 0 },
+        .end = .{ .line = 1, .character = 3 },
+    }, "second", 2);
+    try std.testing.expectEqualStrings("one\\r\\nsecond", store.get("file:///lines.hvn").?.text);
+}
+
+test "document store rejects invalid ranges without changing document" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///invalid.hvn", "a😀b", 1);
+    try std.testing.expectError(error.InvalidPosition, store.changeRange("file:///invalid.hvn", .{
+        .start = .{ .line = 0, .character = 2 },
+        .end = .{ .line = 0, .character = 3 },
+    }, "x", 2));
+    try std.testing.expectError(error.InvalidRange, store.changeRange("file:///invalid.hvn", .{
+        .start = .{ .line = 0, .character = 3 },
+        .end = .{ .line = 0, .character = 1 },
+    }, "x", 2));
+    try std.testing.expectEqualStrings("a😀b", store.get("file:///invalid.hvn").?.text);
+    try std.testing.expectEqual(@as(i32, 1), store.get("file:///invalid.hvn").?.version);
 }
