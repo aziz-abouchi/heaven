@@ -2212,3 +2212,31 @@ test "inferApply preserves arrow codomain across Store growth in checkType" {
     try std.testing.expect(store.pool.capacity > capacity_before);
     try std.testing.expectEqual(type_sym, inferred);
 }
+
+
+test "TypeChecker inferApply consumes every argument of a curried dependent Pi" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    const function = try store.sym("f");
+    const zero = try store.sym("zero");
+    try ctx.extend("Nat", type_sym);
+    try ctx.extend("zero", nat);
+
+    // f : Π(x:Nat). Π(y:Nat). Nat
+    const second = try store.pi("y", nat, nat);
+    const function_type = try store.pi("x", nat, second);
+    try ctx.extend("f", function_type);
+
+    const application = try store.apply(function, &.{ zero, zero });
+    var checker = TypeChecker.init(allocator, &store);
+    const inferred = try checker.inferType(&ctx, application);
+
+    try std.testing.expect(checker.typesEqual(inferred, nat));
+}
