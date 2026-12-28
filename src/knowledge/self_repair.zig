@@ -198,6 +198,7 @@ pub const RepairError = error{
     NonIndependentVerifiers,
     MissingPerformanceMeasurement,
     InvalidPerformanceMetric,
+    InvalidMeasurement,
 };
 
 pub const Transaction = struct {
@@ -239,6 +240,11 @@ pub const Transaction = struct {
                 .correctness_fix, .semantics_preserving_refactor => false,
             };
             if (!metric_valid) return error.InvalidPerformanceMetric;
+            const improves = switch (measurement.direction) {
+                .lower_is_better => measurement.candidate_value < measurement.baseline_value,
+                .higher_is_better => measurement.candidate_value > measurement.baseline_value,
+            };
+            if (!improves or !receipt.passed) return error.InvalidMeasurement;
         }
         const index: usize = @intFromEnum(receipt.check);
         if (self.receipts[index] != null) return error.DuplicateReceipt;
@@ -470,6 +476,22 @@ test "resource optimization requires measured resource evidence" {
     }, .{});
     try completeOptimization(&tx);
     try tx.verify();
+}
+
+test "optimization rejects forged passing receipt with regressing values" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .performance_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    var forged = try Receipt.initPerformance(
+        digest(1), digest(2), "benchmark-harness", .wall_time_ns, 100, 110, .lower_is_better,
+    );
+    forged.passed = true;
+    try std.testing.expectError(error.InvalidMeasurement, tx.record(forged));
+    try std.testing.expectEqual(State.prepared, tx.state);
 }
 
 test "optimization rejects evidence for the wrong metric family" {
