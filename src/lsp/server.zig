@@ -23,7 +23,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const parsed = std.json.parseFromSlice(std.json.Value, allocator, content, .{}) catch {
             const error_response = handler.handleParseError(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         };
         defer parsed.deinit();
@@ -31,7 +31,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         if (root != .object) {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         }
         // LSP uses JSON-RPC 2.0. Reject malformed envelopes instead of
@@ -39,27 +39,27 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const version = jsonStringField(root, "jsonrpc") orelse {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         };
         if (!std.mem.eql(u8, version, "2.0")) {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         }
 
         const method = jsonStringField(root, "method") orelse {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         };
         const id_field_present = jsonObjectField(root, "id") != null;
         const id_json = jsonIdJson(allocator, root) catch {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         };
         defer if (id_json) |encoded_id| allocator.free(encoded_id);
@@ -73,7 +73,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         if (id_json == null and (!is_notification or id_field_present)) {
             const error_response = handler.handleInvalidRequest(allocator) catch break;
             defer allocator.free(error_response);
-            writeMessage(error_response);
+            if (!writeMessage(error_response)) return;
             continue;
         }
         const id = id_json orelse "null";
@@ -143,7 +143,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
         if (response) |resp| {
             defer allocator.free(resp);
-            writeMessage(resp);
+            if (!writeMessage(resp)) return;
         }
     }
 }
@@ -420,9 +420,9 @@ fn writeAllStdout(bytes: []const u8) bool {
     return true;
 }
 
-fn writeMessage(content: []const u8) void {
+fn writeMessage(content: []const u8) bool {
     var header_buf: [64]u8 = undefined;
     const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\r\n\r\n", .{content.len}) catch return;
-    if (!writeAllStdout(header)) return;
-    _ = writeAllStdout(content);
+    if (!writeAllStdout(header)) return false;
+    return writeAllStdout(content);
 }
