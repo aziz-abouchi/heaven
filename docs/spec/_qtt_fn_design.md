@@ -92,3 +92,10 @@ Les types de fonctions dépendants encodent séparément la quantité de liaison
 **Limite de génération syntaxique :** `grammar.js` est mis à jour, mais le parseur Tree-sitter généré (`vendor/tree-sitter-heaven/src/parser.c` et ses métadonnées) doit encore être régénéré et les corpus Tree-sitter exécutés. La nouvelle forme source ne doit donc pas être annoncée comme disponible dans les binaires actuels.
 
 La quantité du résultat est un contrat transporté dans la signature. Elle ne prouve pas encore que le corps respecte ce contrat. Le contrôle des usages zéro/un/ω, linéaire et effacé, ainsi que sa vérification par le noyau indépendant, restent à implémenter.
+
+
+## Comptage des usages : rejet conservateur des formes inconnues
+
+`countSymUses` ne retourne plus zéro pour un tag Core non pris en charge ou un identifiant invalide. Il retourne un sentinelle `maxInt(usize)` propagé par addition saturante. Les contrôles locaux `linear` (exactement un usage) et `erased` (zéro usage) rejettent donc les arbres dont la forme n'a pas été entièrement parcourue, au lieu de les accepter par sous-comptage silencieux.
+
+Cette correction ferme un faux négatif précis, mais ne constitue pas encore l'analyse QTT générale : les branches exclusives, captures de fermetures, appels indirects et quantités des fonctions restent à traiter avec une analyse de portée et de contrôle adaptée. `many` reste sans contrainte d'usage dans ce chemin historique.
