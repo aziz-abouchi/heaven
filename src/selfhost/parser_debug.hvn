@@ -1,0 +1,16 @@
+data Token = LParen | RParen | Sym String | Num Int
+data TokenList = TNil | TCons Token TokenList
+data MirInstr = AddMir String String | RetMir String | ErrorMir
+
+-- Version ultra-simple : une seule clause pour ret
+parse_ret_only (TCons LParen (TCons (Sym "ret") (TCons (Sym r) (TCons RParen TNil)))) = RetMir r
+parse_ret_only _ = ErrorMir
+
+-- Test direct sans let imbriqué
+test "ret direct": (parse_ret_only (TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil))))) == (RetMir "%x")
+
+-- Test avec décomposition manuelle
+test "ret step by step":
+  let t1 = TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil)) in
+  let t2 = TCons LParen t1 in
+  (parse_ret_only t2) == (RetMir "%x")

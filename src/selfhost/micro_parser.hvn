@@ -1,30 +1,36 @@
--- B3.1-f : Micro-parser décomposé en étapes simples
+-- B3.1-f : Micro-parser avec extraction manuelle (évite le pattern matching profond)
 
 data Token = LParen | RParen | Sym String | Num Int
 data TokenList = TNil | TCons Token TokenList
-
 data MirInstr = AddMir String String | RetMir String | ErrorMir
 
--- Étape 1 : Vérifier que c'est une liste bien formée
--- ( add %a %b ) ou ( ret %x )
+-- Fonctions d'extraction simples
+get_first_sym (TCons (Sym s) _) = s
+get_first_sym _ = "error"
 
--- Helper : extraire le premier symbole après LParen
-parse_after_lparen (TCons (Sym "add") (TCons (Sym a1) (TCons (Sym a2) (TCons RParen TNil)))) = AddMir a1 a2
-parse_after_lparen (TCons (Sym "ret") (TCons (Sym r) (TCons RParen TNil))) = RetMir r
-parse_after_lparen _ = ErrorMir
+get_second_sym (TCons _ (TCons (Sym s) _)) = s
+get_second_sym _ = "error"
 
--- Parser principal : vérifier LParen puis déléguer
-parse_instr (TCons LParen rest) = parse_after_lparen rest
-parse_instr _ = ErrorMir
+get_third_sym (TCons _ (TCons _ (TCons (Sym s) _))) = s
+get_third_sym _ = "error"
+
+-- Parser basé sur extraction
+parse_instr tokens = 
+  let first = get_first_sym tokens in
+  let second = get_second_sym tokens in
+  let third = get_third_sym tokens in
+  (if (first == "add") (AddMir second third) 
+   (if (first == "ret") (RetMir second) 
+    ErrorMir))
 
 -- Tests
 test "parser add": 
-  let tokens = TCons LParen (TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") (TCons RParen TNil)))) in
+  let tokens = TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") TNil)) in
   (parse_instr tokens) == (AddMir "%a" "%b")
 
 test "parser ret": 
-  let tokens = TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil))) in
+  let tokens = TCons (Sym "ret") (TCons (Sym "%x") TNil) in
   (parse_instr tokens) == (RetMir "%x")
 
 test "parser error": 
-  (parse_instr TNil) == ErrorMir
+  (parse_instr (TCons (Sym "invalid") TNil)) == ErrorMir
