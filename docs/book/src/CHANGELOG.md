@@ -1,3 +1,10 @@
+## 2026-12-28 — Durcissement des requêtes et des reçus de validation
+
+- Simplifie la sélection : les tâches utilisent les adaptateurs miniKanren/Prolog effectivement enregistrés, sans exiger de capacités absentes.
+- Refuse les requêtes vides ou supérieures à 64 KiB (limite configurable) avant dispatch.
+- L'acceptation compare désormais les reçus de validation à une paire cible explicite snapshot source + digest du candidat, et non uniquement entre eux.
+- Ajoute des tests pour les requêtes invalides et les reçus périmés ou associés à un autre candidat.
+
 ## 2026-12-28 — Correction du filtrage des adaptateurs logiques
 
 - Corrige le planificateur : miniKanren et Prolog n'annoncent actuellement que `relational_logic` ; exiger `constraints` ou `theorem_proving` les excluait du dispatch.
