@@ -19,7 +19,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Exécution et machine virtuelle
 
-- [\`_heaven_vm_architecture.md\`](./_heaven_vm_architecture.md) : contrat proposé HVM/HBC, ISA SSA à registres, validation, sandbox de capacités, continuations et paliers d'exécution. Aucun moteur complet ni format stable revendiqué.
+- [_heaven_vm_architecture.md](./_heaven_vm_architecture.md) : contrat proposé HVM/HBC, ISA SSA à registres, validation, sandbox de capacités, continuations et paliers d'exécution. Aucun moteur complet ni format stable revendiqué.
 
 ## Spec cœur
 
