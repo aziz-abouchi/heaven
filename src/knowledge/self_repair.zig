@@ -557,16 +557,16 @@ pub const Transaction = struct {
 
 fn testExplanation() Explanation {
     var explanation = Explanation{
-        .problem_or_goal = ExplanationText.init("Resolve a reproducible test fixture.").catch unreachable,
-        .observed_facts = ExplanationText.init("The fixture records a stable failing input.").catch unreachable,
-        .inferences = ExplanationText.init("The failure is consistent with the targeted invariant.").catch unreachable,
-        .hypotheses = ExplanationText.init("The suspected cause remains to be independently confirmed.").catch unreachable,
-        .formal_guarantees = ExplanationText.init("No formal theorem is claimed by this fixture.").catch unreachable,
-        .rationale = ExplanationText.init("The candidate is the smallest scoped transformation.").catch unreachable,
-        .alternatives = ExplanationText.init("A broader rewrite was rejected as unnecessarily risky.").catch unreachable,
-        .expected_effects = ExplanationText.init("The regression fixture should pass after the change.").catch unreachable,
-        .risks = ExplanationText.init("Uncovered behavior may still regress.").catch unreachable,
-        .validation_plan = ExplanationText.init("Run typecheck, unit, differential and security gates.").catch unreachable,
+        .problem_or_goal = ExplanationText.init("Resolve a reproducible test fixture.") catch unreachable,
+        .observed_facts = ExplanationText.init("The fixture records a stable failing input.") catch unreachable,
+        .inferences = ExplanationText.init("The failure is consistent with the targeted invariant.") catch unreachable,
+        .hypotheses = ExplanationText.init("The suspected cause remains to be independently confirmed.") catch unreachable,
+        .formal_guarantees = ExplanationText.init("No formal theorem is claimed by this fixture.") catch unreachable,
+        .rationale = ExplanationText.init("The candidate is the smallest scoped transformation.") catch unreachable,
+        .alternatives = ExplanationText.init("A broader rewrite was rejected as unnecessarily risky.") catch unreachable,
+        .expected_effects = ExplanationText.init("The regression fixture should pass after the change.") catch unreachable,
+        .risks = ExplanationText.init("Uncovered behavior may still regress.") catch unreachable,
+        .validation_plan = ExplanationText.init("Run typecheck, unit, differential and security gates.") catch unreachable,
         .evidence_digest = digest(3),
         .evidence_count = 1,
     };
