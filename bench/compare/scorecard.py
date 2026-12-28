@@ -123,7 +123,9 @@ def run_scorecard_sample(argv, timeout):
 def validate_manifest(manifest):
     """Reject ambiguous workload and implementation identities before compiling."""
     errors = []
-    workloads = manifest.get("workloads") if isinstance(manifest, dict) else None
+    if not isinstance(manifest, dict):
+        return ["manifest root must be an object"]
+    workloads = manifest.get("workloads")
     if manifest.get("schema_version") != 1 or not isinstance(workloads, list) or not workloads:
         return ["expected schema_version=1 and a non-empty workloads list"]
     workload_ids = set()
@@ -134,7 +136,8 @@ def validate_manifest(manifest):
         identifier = workload.get("id")
         if not isinstance(identifier, str) or not identifier or identifier in workload_ids:
             errors.append("workload ids must be non-empty and unique")
-        workload_ids.add(identifier)
+        if isinstance(identifier, str):
+            workload_ids.add(identifier)
         if not isinstance(workload.get("expected_stdout"), str):
             errors.append(str(identifier) + ": expected_stdout must be a string")
         implementations = workload.get("implementations")
@@ -149,7 +152,8 @@ def validate_manifest(manifest):
             language = impl.get("language")
             if not isinstance(language, str) or not language or language in languages:
                 errors.append(str(identifier) + ": implementation languages must be non-empty and unique")
-            languages.add(language)
+            if isinstance(language, str):
+                languages.add(language)
             source = impl.get("source")
             if not isinstance(source, str) or Path(source).is_absolute() or ".." in Path(source).parts:
                 errors.append(str(identifier) + "/" + str(language) + ": source must be a repository-relative path")
