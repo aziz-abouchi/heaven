@@ -281,6 +281,48 @@ test "document store rejects invalid ranges without changing document" {
     try std.testing.expectEqual(@as(i32, 1), store.get("file:///invalid.hvn").?.version);
 }
 
+test "document store applies sequential content changes atomically" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///batch.hvn", "abc", 1);
+    const changes = [_]ContentChange{
+        .{ .range = .{
+            .start = .{ .line = 0, .character = 1 },
+            .end = .{ .line = 0, .character = 2 },
+        }, .text = "XY" },
+        .{ .range = .{
+            .start = .{ .line = 0, .character = 3 },
+            .end = .{ .line = 0, .character = 4 },
+        }, .text = "!" },
+    };
+    try store.changeMany("file:///batch.hvn", &changes, 2);
+    try std.testing.expectEqualStrings("aXY!", store.get("file:///batch.hvn").?.text);
+    try std.testing.expectEqual(@as(i32, 2), store.get("file:///batch.hvn").?.version);
+}
+
+test "document store rolls back a batch when a later content change is invalid" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///rollback.hvn", "abc", 1);
+    const changes = [_]ContentChange{
+        .{ .range = .{
+            .start = .{ .line = 0, .character = 1 },
+            .end = .{ .line = 0, .character = 2 },
+        }, .text = "X" },
+        .{ .range = .{
+            .start = .{ .line = 8, .character = 0 },
+            .end = .{ .line = 8, .character = 0 },
+        }, .text = "!" },
+    };
+    try std.testing.expectError(error.InvalidPosition, store.changeMany("file:///rollback.hvn", &changes, 2));
+    try std.testing.expectEqualStrings("abc", store.get("file:///rollback.hvn").?.text);
+    try std.testing.expectEqual(@as(i32, 1), store.get("file:///rollback.hvn").?.version);
+}
+
 test "document store supports insertion and rejects positions beyond document" {
     const allocator = std.testing.allocator;
     var store = DocumentStore.init(allocator);
