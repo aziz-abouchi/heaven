@@ -978,7 +978,9 @@ pub const TypeChecker = struct {
         const func_node = self.store.get(apply_node.payload);
         if (func_node.tag == .sym) {
             const func_name = self.store.interner.resolve(func_node.payload);
-            if (std.mem.eql(u8, func_name, "Pi") or std.mem.eql(u8, func_name, "Sigma")) {
+            if (std.mem.eql(u8, func_name, "Pi") or std.mem.eql(u8, func_name, "Sigma") or
+                std.mem.eql(u8, func_name, "QPi"))
+            {
                 const args = self.store.applyArgs(apply_node);
                 if (args.len != 2) return TypeError.NotAFunction;
                 return try self.getUniverse(
@@ -1042,6 +1044,27 @@ pub const TypeChecker = struct {
                 self.store.applyArgs(current_node),
             );
             defer self.allocator.free(type_args);
+            if (std.mem.eql(u8, head_name, "QPi")) {
+                if (type_args.len != 3 or self.quantityFromTypeTerm(type_args[0]) == null)
+                    return TypeError.NotAFunction;
+                const binder = self.store.get(type_args[1]);
+                if (binder.tag != .bind) return TypeError.NotAFunction;
+                const binder_children = try self.store.snapshotArgs(
+                    self.allocator,
+                    self.store.spanSliceConst(binder.span_a),
+                );
+                defer self.allocator.free(binder_children);
+                if (binder_children.len != 2) return TypeError.NotAFunction;
+                const domain_type = binder_children[0];
+                try self.checkType(ctx, argument_id, domain_type);
+                current_type = try self.substVar(
+                    type_args[2],
+                    self.store.interner.resolve(binder.payload),
+                    argument_id,
+                );
+                continue;
+            }
+
             if (type_args.len != 2) return TypeError.NotAFunction;
 
             if (std.mem.eql(u8, head_name, "->")) {
