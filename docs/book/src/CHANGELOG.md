@@ -5,6 +5,12 @@
 - Sépare explicitement le PeerId historique (chaîne hexadécimale NUL-terminée) du PeerId natif (16 octets binaires), avec deux callbacks et validations distincts.
 - Ajoute des contrats CI et des tests de régression sur les frontières d'entrée.
 
+## 2026-12-28 — Libération sûre des continuations River
+
+- Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
+- Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
+- Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
+
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
 - Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
