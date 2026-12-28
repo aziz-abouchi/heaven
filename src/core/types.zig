@@ -320,13 +320,23 @@ pub const Infer = struct {
         for (app_args) |arg| {
             current_type = try self.resolveType(current_type);
             if (current_type >= self.store.len()) return error.ExtensionNotLowered;
-            const func_node = self.store.get(current_type);
+            var func_node = self.store.get(current_type);
 
             // An unknown function remains exploratory; it is not proof of callability.
-            if (func_node.tag == .sym and
-                std.mem.eql(u8, self.store.interner.resolve(func_node.payload), "?"))
-            {
-                return self.unknown();
+            if (func_node.tag == .sym) {
+                const name = self.store.interner.resolve(func_node.payload);
+                if (std.mem.eql(u8, name, "?")) return self.unknown();
+
+                // HM application constrains an unconstrained function variable
+                // to a fresh arrow rather than rejecting higher-order programs.
+                if (isTypeVariable(name)) {
+                    const domain_var = try self.freshTypeVar();
+                    const codomain_var = try self.freshTypeVar();
+                    const inferred_arrow = try self.func(domain_var, codomain_var);
+                    try self.unify(current_type, inferred_arrow);
+                    current_type = try self.resolveType(inferred_arrow);
+                    func_node = self.store.get(current_type);
+                }
             }
             if (func_node.tag != .apply) return error.TypeMismatch;
 
@@ -878,6 +888,28 @@ test "infer multi-argument application consumes curried arrows left to right" {
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Bool", rendered);
+}
+
+test "infer higher-order application constrains an unknown function parameter" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const f = try store.sym("f");
+    const x = try store.sym("x");
+    const body = try store.apply(f, &.{x});
+    const higher_order = try store.lambdaNative(&.{"f", "x"}, body);
+    const y = try store.sym("y");
+    const identity = try store.lambdaNative(&.{"y"}, y);
+    const integer = try store.int(7);
+    const application = try store.apply(higher_order, &.{ identity, integer });
+    const lowered = try store.lowerRec(application);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
 }
 
 test "infer arithmetic rejects incompatible operand types" {
