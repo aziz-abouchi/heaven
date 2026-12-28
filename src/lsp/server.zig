@@ -182,6 +182,34 @@ fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
     return jsonStringField(changes.array.items[0], "text");
 }
 
+test "LSP contentChanges parser preserves ordered ranged and full-text edits" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"params":{"contentChanges":[{"range":{"start":{"line":0,"character":1},"end":{"line":0,"character":2}},"text":"XY"},{"text":"complete"}]}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+    const params = jsonObjectField(parsed.value, "params") orelse return error.TestUnexpectedResult;
+    const changes = (try parseContentChanges(allocator, params)) orelse return error.TestUnexpectedResult;
+    defer allocator.free(changes);
+    try std.testing.expectEqual(@as(usize, 2), changes.len);
+    try std.testing.expect(changes[0].range != null);
+    try std.testing.expectEqual(@as(u32, 1), changes[0].range.?.start.character);
+    try std.testing.expect(changes[1].range == null);
+    try std.testing.expectEqualStrings("complete", changes[1].text);
+}
+
+test "LSP contentChanges parser rejects malformed ranges" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"params":{"contentChanges":[{"range":{"start":{"line":0},"end":{"line":0,"character":2}},"text":"x"}]}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+    const params = jsonObjectField(parsed.value, "params") orelse return error.TestUnexpectedResult;
+    try std.testing.expect((try parseContentChanges(allocator, params)) == null);
+}
+
 test "LSP JSON-RPC envelope requires version 2.0 and distinguishes null ids" {
     const allocator = std.testing.allocator;
     const valid = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\"}";
