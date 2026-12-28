@@ -6,8 +6,8 @@ const Type = types_mod.Type;
 const TypeSubst = types_mod.TypeSubst;
 const Store = expr.Store;
 const Id = expr.Id;
-const Scope = @import("compiler_scope").Scope;
-const DiagnosticList = @import("compiler_diagnostics").DiagnosticList;
+const Scope = @import("scope.zig").Scope;
+const DiagnosticList = @import("diagnostics.zig").DiagnosticList;
 const Position = @import("diagnostics.zig").Position;
 
 pub const Typer = struct {
