@@ -5,6 +5,12 @@
 - Validation des messages iframe same-origin/source exacte et entrée REPL plafonnée.
 - La cohérence du peer ID ne constitue pas une authentification cryptographique du pair.
 
+## 2026-12-28 — Contrat du Hab Web Target
+
+- Ajout du manifeste versionné Hab Web Target, de son schéma JSON Schema et d'un exemple.
+- Ajout d'un test de contrat CI pour les champs requis, les références d'assets et les politiques de déploiement.
+- Clarification : Hab Web Target est une cible/application web construite avec le framework Hab, pas une redéfinition du framework ni l'IDE Web Heaven.
+
 ## 2026-12-28 — Gates de maturité HoTT, OTP et MPST
 
 - Ajout de critères H0–H4 pour le noyau HoTT/Cubical, R0–R2 pour River/OTP et P0–P3 pour MPST.
