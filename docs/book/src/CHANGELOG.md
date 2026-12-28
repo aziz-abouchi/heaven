@@ -1,3 +1,9 @@
+## 2026-12-28 — Limite des informations liées aux diagnostics
+
+- Borne à 64 le nombre d'informations liées par diagnostic ; la validation s'arrête dès le dépassement.
+- Rend le compteur saturant à 65 pour éviter un parcours récursif non borné.
+- Ajoute des contrats smoke à la limite et au-delà, et synchronise la spécification.
+
 ## 2026-12-28 — Modèle natif des diagnostics Heaven
 
 - Introduit un modèle typé pour sévérité, plages UTF-16, informations liées et statut de preuve.
