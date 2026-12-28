@@ -534,6 +534,29 @@ test "TCP socket handles reject unknown, wrong-role, and TLS-attached use" {
     allocator.free(removed.value.resource);
 }
 
+test "capability acquisition refuses ID exhaustion without mutating state" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const env = try Env.create(allocator);
+    defer env.unref();
+
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+    engine.next_cap_id = std.math.maxInt(u32);
+
+    const scope_sym = try store.interner.intern("fs:read:/tmp");
+    const scope = try store.lit(.{ .str = scope_sym });
+    const acquire = try store.sym("cap_acquire");
+    const acquire_call = try store.apply(acquire, &.{scope});
+
+    try std.testing.expectError(error.InvalidInput, engine.eval(acquire_call));
+    try std.testing.expectEqual(@as(usize, 0), engine.capabilities.count());
+    try std.testing.expectEqual(@as(usize, 0), engine.cap_cache.count());
+    try std.testing.expectEqual(std.math.maxInt(u32), engine.next_cap_id);
+}
+
 test "capability grants reject cross-kind and out-of-scope use" {
     try std.testing.expect(capabilityGrantAllows(.net_read, "", .net_read, ""));
     try std.testing.expect(!capabilityGrantAllows(.net_read, "", .net_write, ""));
@@ -3656,14 +3679,29 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (engine.cap_cache.get(key)) |cached_id| {
             return try store.lit(.{ .int = @intCast(cached_id) });
         }
+        // Never wrap a capability ID: reuse could alias a stale handle.
+        if (engine.next_cap_id == std.math.maxInt(u32)) return error.InvalidInput;
         const id = engine.next_cap_id;
-        engine.next_cap_id += 1;
+        const resource_copy = try engine.allocator.dupe(u8, resource);
+        errdefer engine.allocator.free(resource_copy);
+        const key_copy = try engine.allocator.dupe(u8, key);
+        errdefer engine.allocator.free(key_copy);
+        // Allocate the return value before publishing either map entry, so
+        // no fallible operation remains after the transaction commits.
+        const handle_value = try store.lit(.{ .int = @intCast(id) });
+
+        // Publish the capability and cache entry as one logical transaction.
+        // If the second map insertion fails, remove the first entry; the
+        // errdefers above release the owned resource and cache key.
         try engine.capabilities.put(engine.allocator, id, .{
             .kind = kind,
-            .resource = try engine.allocator.dupe(u8, resource),
+            .resource = resource_copy,
         });
-        try engine.cap_cache.put(engine.allocator, try engine.allocator.dupe(u8, key), id);
-        return try store.lit(.{ .int = @intCast(id) });
+        errdefer _ = engine.capabilities.fetchRemove(id);
+        try engine.cap_cache.put(engine.allocator, key_copy, id);
+
+        engine.next_cap_id += 1;
+        return handle_value;
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
