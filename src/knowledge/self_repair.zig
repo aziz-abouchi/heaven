@@ -986,7 +986,7 @@ test "metric vector hard bounds reject regressions and missing evidence" {
 }
 
 test "empty metric bounds accept any vector" {
-    try std.testing.expect(MetricVectorBounds{}.accepts(MetricVector{}));
+    try std.testing.expect((MetricVectorBounds{}).accepts(MetricVector{}));
 }
 
 test "Pareto comparison rejects incomplete vectors and preserves tradeoffs" {
