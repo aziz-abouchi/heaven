@@ -35,9 +35,11 @@ diagnostic_code_chars_valid code i =
     diagnostic_code_chars_valid code (i + 1)
 
 diagnostic_code_valid code =
-  string_length code >= 5 && string_length code <= 13 &&
-  ascii_upper (peek_byte (string_ptr code) 0) &&
-  diagnostic_code_chars_valid code 1
+  if string_length code < 5 then false
+  else if string_length code > 13 then false
+  else if ascii_upper (peek_byte (string_ptr code) 0) then
+    diagnostic_code_chars_valid code 1
+  else false
 
 position_valid line character = line >= 0 && character >= 0
 
