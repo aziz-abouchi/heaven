@@ -1,3 +1,10 @@
+## 2026-12-28 — Lecture LSP tamponnée
+
+- Remplace les lectures système octet par octet par un tampon de 4 Kio, réduisant les appels de lecture pour les en-têtes.
+- Préserve les octets lus au-delà de la trame courante afin de traiter correctement plusieurs messages reçus dans un même bloc.
+- Ajoute des tests pour les trames concaténées, les lectures fragmentées, les longueurs dupliquées et les corps tronqués.
+- Le lecteur reste générique et injecte sa source, ce qui permet des tests déterministes sans stdin réel.
+
 ## 2026-12-28 — Transport LSP injectable et testé
 
 - Extrait l'écriture complète des trames dans une fonction générique indépendante de stdout.
