@@ -39,6 +39,22 @@ class DiagnosticSchemaTests(unittest.TestCase):
         self.assertIn('orthogonal', self.contract)
         self.assertIn('Pas de statut `proved` sans vérification', self.contract)
 
+    def test_proved_status_requires_kernel_and_certificate_evidence(self) -> None:
+        conditions = self.schema['allOf']
+        self.assertEqual(len(conditions), 1)
+        condition = conditions[0]
+        self.assertEqual(condition['if']['properties']['proof_status']['const'], 'proved')
+        self.assertIn('proof_status', condition['if']['required'])
+        self.assertIn('data', condition['then']['required'])
+        evidence = condition['then']['properties']['data']
+        self.assertEqual(
+            evidence['required'],
+            ['kernel_id', 'kernel_version', 'certificate_digest'],
+        )
+        for field in evidence['required']:
+            self.assertEqual(evidence['properties'][field]['type'], 'string')
+            self.assertEqual(evidence['properties'][field]['minLength'], 1)
+
     def test_ranges_are_non_negative_utf16_positions(self) -> None:
         position = self.schema['$defs']['position']
         self.assertEqual(position['required'], ['line', 'character'])
