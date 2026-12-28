@@ -114,16 +114,19 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 const opened = documents.get(uri) orelse break :blk null;
                 break :blk handler.runDiagnostics(allocator, parser, uri, opened.text, opened.version) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didChange")) {
-                const params = jsonObjectField(root, "params") orelse break :blk null;
-                const uri = parseTextDocumentUri(params) orelse break :blk null;
-                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
-                const document_version = jsonI32Field(document, "version") orelse break :blk null;
-                const changes = parseContentChanges(allocator, params) catch break :blk null;
-                const parsed_changes = changes orelse break :blk null;
+                const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidNotification(allocator, method) catch null;
+                const uri = parseTextDocumentUri(params) orelse break :blk handler.handleInvalidNotification(allocator, method) catch null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidNotification(allocator, method) catch null;
+                const document_version = jsonI32Field(document, "version") orelse break :blk handler.handleInvalidNotification(allocator, method) catch null;
+                const changes = parseContentChanges(allocator, params) catch |err| {
+                    if (err == error.OutOfMemory) return err;
+                    break :blk handler.handleInvalidNotification(allocator, method) catch null;
+                };
+                const parsed_changes = changes orelse break :blk handler.handleInvalidNotification(allocator, method) catch null;
                 defer allocator.free(parsed_changes);
 
-                documents.changeMany(uri, parsed_changes, document_version) catch break :blk null;
-                const changed = documents.get(uri) orelse break :blk null;
+                documents.changeMany(uri, parsed_changes, document_version) catch break :blk handler.handleInvalidNotification(allocator, method) catch null;
+                const changed = documents.get(uri) orelse break :blk handler.handleInvalidNotification(allocator, method) catch null;
                 break :blk handler.runDiagnostics(allocator, parser, uri, changed.text, changed.version) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/didClose")) {
                 const params = jsonObjectField(root, "params") orelse break :blk null;
