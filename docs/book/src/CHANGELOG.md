@@ -1,14 +1,8 @@
 ## 2026-12-28 — Modèle de diagnostics : validation des champs
 
 - Remplace le pseudo-enregistrement agrégé, non supporté de manière fiable par le frontend actuel, par des prédicats Heaven natifs sur les groupes de champs.
-- Conserve 25 sondes CI sur les vocabulaires fermés, les plages UTF-16, les bornes, les codes et les preuves.
+- Conserve 28 sondes CI sur les vocabulaires fermés, les plages UTF-16, les bornes, les codes et les preuves.
 - La spécification sépare les validations livrées du futur type agrégé et de la migration des producteurs CLI/LSP/runtime.
-
-## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
-
-- Documente que `StringInterner.resolve` retourne une tranche adossée à une allocation par chaîne, stable à travers les croissances de la table de pointeurs et de la map.
-- Ajoute des tests de croissance forcée (4 096 entrées) et d'interning d'une sous-tranche empruntée.
-- Cette garantie s'arrête explicitement à la désinitialisation de l'interner ; l'audit global des emprunts Store reste ouvert.
 
 ## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
 
