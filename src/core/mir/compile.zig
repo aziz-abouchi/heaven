@@ -150,6 +150,9 @@ pub fn precompileUserFns(self: *MirFunction) !void {
             .param_regs = param_regs,
             .signature = declaredSignatureBinding(store, name_sym, param_names, needsDesugar(store, &fn_def_user)),
         });
+        if (self.fn_defs.getPtr(name_sym)) |def| {
+            try def.attachTypedSignatureParameters(store);
+        }
     }
 
     // Passe 2 : compiler les corps. Tous les noms sont deja dans
@@ -421,6 +424,9 @@ fn compileReachableUserFn(
         .param_regs = param_regs.?,
         .signature = declaredSignatureBinding(store, name_sym, param_names.?, needsDesugar(store, &user_def)),
     });
+    if (self.fn_defs.getPtr(name_sym)) |def| {
+        try def.attachTypedSignatureParameters(store);
+    }
 
     transferred = true;
     return true;
@@ -530,6 +536,7 @@ fn emitExternCall(
     try mir_fn.blocks.items[target_block].instrs.append(mir_fn.allocator, .{
         .extern_call = .{ .dest = dest, .name = sym, .args = arg_slice },
     });
+    _ = try mir_fn.attachDeclaredCallResultMetadata(store_ref, sym, dest);
     return dest;
 }
 
@@ -710,6 +717,7 @@ fn ensureTrampoline(root: *MirFunction, store: *Store, target: Sym, nparams: usi
     }
     const res = fn_mir.newReg();
     try fn_mir.blocks.items[blk].instrs.append(root.allocator, .{ .call_user = .{ .dest = res, .name = target, .args = cargs } });
+    _ = try fn_mir.attachDeclaredCallResultMetadata(store, target, res);
     fn_mir.blocks.items[blk].terminator = .{ .ret = res };
     try root.pending.append(root.allocator, .{ .sym = tsym, .def = .{ .fn_mir = fn_mir, .param_names = names, .param_regs = regs } });
     return tsym;
@@ -959,7 +967,12 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
             // Si la valeur est un lambda, enregistrer la fonction
             const val_node = store.get(val_id);
             if (val_node.tag == .lambda) {
-                const fn_def = try self.compileLambda(store, val_id);
+                var fn_def = try self.compileLambda(store, val_id);
+                // A named lambda binding can carry the same declared Core
+                // signature contract as a top-level function. Attach only
+                // when parameter names/arity match; never infer missing QTT.
+                fn_def.signature = declaredSignatureBinding(store, sym, fn_def.param_names, false);
+                try fn_def.attachTypedSignatureParameters(store);
                 try self.fn_defs.put(sym, fn_def);
             }
             // Ajouter la variable locale
@@ -1052,6 +1065,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                             self.allocator,
                             .{ .call_user = .{ .dest = dest, .name = sym, .args = args } },
                         );
+                        _ = try self.attachDeclaredCallResultMetadata(store, sym, dest);
                         return dest;
                     }
                     // C1 : fonction top-level utilisee comme valeur => closure a 0 capture.
@@ -1229,6 +1243,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                         .call_user = .{ .dest = dest, .name = ci.fn_sym, .args = slice },
                     });
+                    _ = try self.attachDeclaredCallResultMetadata(store, ci.fn_sym, dest);
                     return dest;
                 }
             }
@@ -1556,6 +1571,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                         .call_user = .{ .dest = dest, .name = name_sym, .args = arg_slice },
                     });
+                    _ = try self.attachDeclaredCallResultMetadata(store, name_sym, dest);
                     return dest;
                 }
             }
@@ -1598,6 +1614,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                     .extern_call = .{ .dest = dest, .name = name_sym, .args = arg_slice },
                 });
+                _ = try self.attachDeclaredCallResultMetadata(store, name_sym, dest);
                 return dest;
             }
 
@@ -1861,6 +1878,7 @@ pub fn compileIf(self: *MirFunction, store: *Store, cond_id: Reg, then_id: Reg, 
         const incoming_copy = try self.allocator.dupe(PhiEntry, incoming.items);
         errdefer self.allocator.free(incoming_copy);
         try self.blocks.items[merge_block].instrs.append(self.allocator, .{ .phi = .{ .dest = phi_dest, .incoming = incoming_copy } });
+        _ = try self.propagatePhiMetadata(phi_dest, incoming.items);
     } else {
         try self.blocks.items[merge_block].instrs.append(self.allocator, .{ .const_int = .{ .dest = phi_dest, .value = 0 } });
     }
@@ -1917,6 +1935,9 @@ pub fn compileWhile(self: *MirFunction, store: *Store, cond_id: Reg, body_id: Re
         const incoming_copy = try self.allocator.dupe(PhiEntry, incoming.items);
         errdefer self.allocator.free(incoming_copy);
         try self.blocks.items[exit_block].instrs.append(self.allocator, .{ .phi = .{ .dest = phi_dest, .incoming = incoming_copy } });
+        // The normal exit currently contributes an untyped sentinel zero, so
+        // propagation succeeds only if every incoming path has a real contract.
+        _ = try self.propagatePhiMetadata(phi_dest, incoming.items);
     } else {
         // Pas de break, retourner 0
         try self.blocks.items[exit_block].instrs.append(self.allocator, .{ .const_int = .{ .dest = phi_dest, .value = 0 } });
