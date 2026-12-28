@@ -146,7 +146,8 @@
             "ReleaseFast",
             "-mcpu=native",
             "{source}",
-            "-femit-bin={binary}"
+            "-femit-bin={binary}",
+            "-lc"
           ],
           "run": [
             "{binary}"
