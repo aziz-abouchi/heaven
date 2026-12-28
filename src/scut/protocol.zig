@@ -63,9 +63,22 @@ pub const Range = struct {
 };
 
 pub fn formatDiagnostics(allocator: std.mem.Allocator, uri: []const u8, diag_items: []const u8) anyerror![]u8 {
-    return std.fmt.allocPrint(allocator, "{s}\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{s}\"uri\":\"{s}\",\"diagnostics\":{s}{s}{s}", .{ "{", "{", uri, diag_items, "}", "}" });
+    const encoded_uri = try std.json.Stringify.valueAlloc(allocator, uri, .{});
+    defer allocator.free(encoded_uri);
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{s},\"diagnostics\":{s}}}}}", .{ encoded_uri, diag_items });
 }
 
+test "diagnostic notification JSON-escapes document URIs" {
+    const allocator = std.testing.allocator;
+    const uri = "file:///tmp/a\"b\\c.hvn";
+    const message = try formatDiagnostics(allocator, uri, "[]");
+    defer allocator.free(message);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, message, .{});
+    defer parsed.deinit();
+    const params = parsed.value.object.get("params") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings(uri, params.object.get("uri").?.string);
+}
 pub fn formatResponse(allocator: std.mem.Allocator, id: i64, result: []const u8) anyerror![]u8 {
     return std.fmt.allocPrint(allocator, "{s}\"jsonrpc\":\"2.0\",\"id\":{d},\"result\":{s}{s}", .{ "{", id, result, "}" });
 }
