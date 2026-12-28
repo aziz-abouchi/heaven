@@ -1,3 +1,10 @@
+## 2026-12-28 — Ontologie des changements et de leurs preuves
+
+- Étend `_reasoning_evidence.md` pour distinguer défaut observé, hypothèse causale, correction candidate, optimisation candidate, vérification, résultat accepté et régression.
+- Définit les liens causaux entre snapshots, candidats, vérificateurs, artefacts reproductibles et rollbacks.
+- Sépare explicitement mesure de performance, conformité à la spécification, validation différentielle et preuve formelle.
+- Interdit la promotion automatique d'une hypothèse LLM/Prolog/miniKanren en fait fiable ou preuve.
+
 ## 2026-12-28 — Mesures obligatoires pour les optimisations
 
 - Ajoute `Measurement` avec baseline, valeur candidate et direction d'amélioration (`lower_is_better` / `higher_is_better`).
