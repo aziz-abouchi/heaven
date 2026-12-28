@@ -18,6 +18,11 @@
 - Le modèle source vérifie un compteur borné d'informations liées ; les adaptateurs restent responsables de valider les entrées concrètes.
 - Maintient les 25 sondes CI sans assouplir les invariants de validation.
 
+## 2026-12-28 — Modèle de diagnostics compatible avec le parseur
+
+- Évite les déclarations `data` multi-constructeurs non prises en charge ; les états sont encodés par valeurs textuelles.
+- Le modèle vérifie un compteur borné d'informations liées sans prétendre valider la liste concrète, qui reste du ressort des adaptateurs.
+
 ## 2026-12-28 — Modèle natif des diagnostics Heaven
 
 - Introduit un modèle typé pour sévérité, plages UTF-16, informations liées et statut de preuve.
