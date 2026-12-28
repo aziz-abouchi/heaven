@@ -45,7 +45,7 @@ for source in sources:
             continue
         candidate = (source.parent / path_text).resolve()
         if not candidate.exists():
-            line = content.count('\\n', 0, match.start()) + 1
+            line = content.count('\n', 0, match.start()) + 1
             errors.append(f'{source.relative_to(ROOT)}:{line}: missing target {path_text!r}')
 if errors:
     print(f'Markdown link check failed: {len(errors)} missing target(s) across {checked} links.')
