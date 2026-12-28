@@ -287,9 +287,21 @@
       js_websocket_send: (ptr, len) => websocketSendImpl(readWasmString(ptr, len)),
       js_rtc_connect: (ptr, len) => rtcConnectImpl(readWasmString(ptr, len)),
       js_rtc_send: (peerIdPtr, peerIdLen, dataPtr, dataLen) => {
-        const peerId = readWasmString(peerIdPtr, peerIdLen);
-        const data = new Uint8Array(memory.buffer.slice(dataPtr, dataPtr + dataLen));
-        rtcSendImpl(peerId, data);
+        // Bound and validate outbound frames before decoding/copying attacker-
+        // controlled WASM memory. The envelope must identify the target peer.
+        if (peerIdLen !== 32 || dataLen < 25 || dataLen > MAX_RTC_PACKET_BYTES) return;
+        try {
+          const peerId = readWasmString(peerIdPtr, peerIdLen);
+          if (!/^[0-9a-f]{32}$/i.test(peerId)) return;
+          const view = new Uint8Array(memory.buffer, dataPtr, dataLen);
+          for (let i = 0; i < 16; i++) {
+            const expected = Number.parseInt(peerId.slice(i * 2, i * 2 + 2), 16);
+            if (view[i] !== expected) return;
+          }
+          rtcSendImpl(peerId, view.slice());
+        } catch (_) {
+          // Invalid WASM pointers/lengths are rejected at the host boundary.
+        }
       },
       js_drain_message_queue: () => {
         if (messageQueue.length === 0) return 0;
