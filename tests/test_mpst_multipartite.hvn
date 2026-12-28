@@ -7,22 +7,19 @@ p3 _ = M.proto_3 0
 -- A : envoie à B, puis reçoit de C.
 test "proj_A":
   M.project_mult "A" (p3 0) ==
-    M.STSeq
-      (M.STSendTo "A" "B" "Hello" M.STEnd)
+    M.STSendTo "A" "B" "Hello"
       (M.STRecvFrom "C" "A" "Done" M.STEnd)
 
 -- B : reçoit de A, puis envoie à C.
 test "proj_B":
   M.project_mult "B" (p3 0) ==
-    M.STSeq
-      (M.STRecvFrom "A" "B" "Hello" M.STEnd)
+    M.STRecvFrom "A" "B" "Hello"
       (M.STSendTo "B" "C" "World" M.STEnd)
 
 -- C : reçoit de B, puis envoie à A.
 test "proj_C":
   M.project_mult "C" (p3 0) ==
-    M.STSeq
-      (M.STRecvFrom "B" "C" "World" M.STEnd)
+    M.STRecvFrom "B" "C" "World"
       (M.STSendTo "C" "A" "Done" M.STEnd)
 
 test "proj_unknown": M.project_mult "D" (p3 0) == M.STInvalid
@@ -46,13 +43,11 @@ proto_2party _ =
   M.MTStep "A" "B" "Ping" (M.MTStep "B" "A" "Pong" M.MTEnd)
 test "proj_2_A":
   M.project_mult "A" (proto_2party 0) ==
-    M.STSeq
-      (M.STSendTo "A" "B" "Ping" M.STEnd)
+    M.STSendTo "A" "B" "Ping"
       (M.STRecvFrom "B" "A" "Pong" M.STEnd)
 test "proj_2_B":
   M.project_mult "B" (proto_2party 0) ==
-    M.STSeq
-      (M.STRecvFrom "A" "B" "Ping" M.STEnd)
+    M.STRecvFrom "A" "B" "Ping"
       (M.STSendTo "B" "A" "Pong" M.STEnd)
 
 test "len_A": length (M.labels (M.project_mult "A" (p3 0))) == 2
