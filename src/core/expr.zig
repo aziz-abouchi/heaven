@@ -2660,7 +2660,9 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
                     std.mem.eql(u8, constructor, "Pi") or
                     std.mem.eql(u8, constructor, "Sigma");
                 if (is_dependent_binder) {
-                    const args = store.spanSliceConst(node.span_a);
+                    // Apply nodes store the callee in span_a[0]; use the
+                    // canonical accessor so binder arity excludes that header.
+                    const args = store.applyArgs(node);
                     if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2))
                         return std.math.maxInt(usize);
                     const binder_index: usize = if (is_qpi) 1 else 0;
