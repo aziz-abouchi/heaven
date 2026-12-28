@@ -111,7 +111,7 @@ pub const Transaction = struct {
             return error.InvalidProposal;
         if (proposal.patch_bytes > proposal.max_patch_bytes)
             return error.PatchBudgetExceeded;
-        if (std.mem.eql(u8, &proposal.source_digest, &proposal.candidate_digest))
+        if (std.mem.eql(u8, proposal.source_digest[0..], proposal.candidate_digest[0..]))
             return error.InvalidProposal;
         return .{ .proposal = proposal, .policy = policy };
     }
@@ -125,8 +125,8 @@ pub const Transaction = struct {
 
     pub fn record(self: *Transaction, receipt: Receipt) RepairError!void {
         if (self.state != .prepared) return error.WrongState;
-        if (!std.mem.eql(u8, &receipt.source_digest, &self.proposal.source_digest) or
-            !std.mem.eql(u8, &receipt.candidate_digest, &self.proposal.candidate_digest))
+        if (!std.mem.eql(u8, receipt.source_digest[0..], self.proposal.source_digest[0..]) or
+            !std.mem.eql(u8, receipt.candidate_digest[0..], self.proposal.candidate_digest[0..]))
             return error.ReceiptForDifferentCandidate;
         const index: usize = @intFromEnum(receipt.check);
         if (self.receipts[index] != null) return error.DuplicateReceipt;
@@ -148,7 +148,7 @@ pub const Transaction = struct {
 
     pub fn verify(self: *Transaction) RepairError!void {
         if (self.state != .prepared) return error.WrongState;
-        inline for (.{ .typecheck, .unit_tests, .differential, .security, .kernel_proof }) |check| {
+        inline for ([_]Check{ .typecheck, .unit_tests, .differential, .security, .kernel_proof }) |check| {
             if (self.policy.requires(check) and !self.has(check)) return error.MissingRequiredCheck;
         }
         self.state = .verified;
@@ -283,7 +283,7 @@ test "self-repair requires proof receipt only when policy requests it" {
     try tx.verify();
 }
 
-test "self-repair abort is terminal and committed transactions cannot abort" {
+test "self-repair abort is terminal and authorized transactions cannot abort" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
         .candidate_digest = digest(2),
