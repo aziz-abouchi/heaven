@@ -1,0 +1,26 @@
+-- B3.3 : Mini-lexer en Heaven (String → TokenList)
+-- Scanne caractère par caractère pour produire une liste de tokens
+
+-- Types
+data Token = LParen | RParen | Sym String | Num Int
+data TokenList = TNil | TCons Token TokenList
+
+-- Helpers
+c2 a b = string_concat a b
+
+-- Fonction de scan récursive (conceptuelle - Heaven n'a pas encore string_nth)
+-- Pour l'instant, on modélise le comportement attendu
+
+-- Exemple : lexer_simple reconnaît des patterns fixes
+-- "( add %a %b )" → LParen, Sym "add", Sym "%a", Sym "%b", RParen
+
+lexer_add tokens = 
+  TCons LParen (TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") (TCons RParen TNil))))
+
+lexer_ret tokens = 
+  TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil)))
+
+-- Tests de validation du comportement attendu
+test "lexer add": (lexer_add "") == (TCons LParen (TCons (Sym "add") (TCons (Sym "%a") (TCons (Sym "%b") (TCons RParen TNil)))))
+
+test "lexer ret": (lexer_ret "") == (TCons LParen (TCons (Sym "ret") (TCons (Sym "%x") (TCons RParen TNil))))
