@@ -235,7 +235,9 @@ pub fn lifecycleAllows(state: LifecycleState, method: []const u8) bool {
     if (std.mem.eql(u8, method, "initialize")) return state == .uninitialized;
     if (std.mem.eql(u8, method, "initialized")) return state == .awaiting_initialized;
     if (std.mem.eql(u8, method, "shutdown")) return state == .initialized;
-    if (std.mem.eql(u8, method, "exit")) return state == .shutdown;
+    // exit is accepted in every live state; runLsp returns a failure
+    // when it arrives before shutdown, as required by the LSP lifecycle.
+    if (std.mem.eql(u8, method, "exit")) return state != .exited;
     if (isNotificationMethod(method) or
         std.mem.eql(u8, method, "textDocument/hover") or
         std.mem.eql(u8, method, "textDocument/completion") or
@@ -257,6 +259,8 @@ test "LSP lifecycle enforces initialize initialized shutdown exit order" {
     try std.testing.expect(!lifecycleAllows(.initialized, "initialize"));
     try std.testing.expect(lifecycleAllows(.initialized, "shutdown"));
     try std.testing.expect(!lifecycleAllows(.shutdown, "textDocument/hover"));
+    try std.testing.expect(lifecycleAllows(.uninitialized, "exit"));
+    try std.testing.expect(lifecycleAllows(.initialized, "exit"));
     try std.testing.expect(lifecycleAllows(.shutdown, "exit"));
     try std.testing.expect(!lifecycleAllows(.exited, "exit"));
 }
