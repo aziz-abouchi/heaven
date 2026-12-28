@@ -2,6 +2,8 @@ const std = @import("std");
 const platform = @import("platform");
 const network_queue = @import("queue");
 
+pub const MAX_RTC_PACKET_BYTES: usize = 1024 * 1024;
+
 pub const DecodedPacket = struct {
     peer_id: [16]u8,
     msg_type: network_queue.MessageType,
@@ -13,6 +15,7 @@ pub const DecodedPacket = struct {
 /// [0..16] Peer ID, [16] type, [17..25] timestamp LE, [25..] payload.
 pub fn decodePacket(data: []const u8) !DecodedPacket {
     if (data.len < 25) return error.InvalidPacketLength;
+    if (data.len > MAX_RTC_PACKET_BYTES) return error.PacketTooLarge;
 
     const msg_type: network_queue.MessageType = switch (data[16]) {
         1 => .handshake,
@@ -39,6 +42,11 @@ pub fn decodePacket(data: []const u8) !DecodedPacket {
         .timestamp = timestamp,
         .payload = data[25..],
     };
+}
+
+pub fn peerIdMatches(remote_peer_id: []const u8, packet_peer_id: [16]u8) bool {
+    return remote_peer_id.len == packet_peer_id.len and
+        std.mem.eql(u8, remote_peer_id, &packet_peer_id);
 }
 
 pub var global_queue: *network_queue.MessageQueue = undefined;
@@ -71,9 +79,7 @@ pub export fn on_rtc_message(
     msg: [*c]const u8,
     len: usize,
 ) void {
-    _ = remote_peer_id;
-
-    if (msg == null or len < 25) return;
+    if (remote_peer_id == null or msg == null or len < 25 or len > MAX_RTC_PACKET_BYTES) return;
 
     bridge_mutex.lock();
     defer bridge_mutex.unlock();
@@ -84,6 +90,11 @@ pub export fn on_rtc_message(
         platform.dbg("[RTC] Paquet invalide : {any}\n", .{err});
         return;
     };
+
+    if (!peerIdMatches(remote_peer_id[0..16], decoded.peer_id)) {
+        platform.dbg("[RTC] Peer ID envelope mismatch\\n", .{});
+        return;
+    }
 
     const payload = global_allocator.dupe(u8, decoded.payload) catch {
         platform.dbg("[RTC] Allocation payload impossible\n", .{});
@@ -129,4 +140,21 @@ test "decodePacket rejette les types inconnus" {
     var packet: [25]u8 = [_]u8{0} ** 25;
     packet[16] = 99;
     try std.testing.expectError(error.UnknownMessageType, decodePacket(&packet));
+}
+
+test "decodePacket rejects packets above the transport bound" {
+    const packet = try std.testing.allocator.alloc(u8, MAX_RTC_PACKET_BYTES + 1);
+    defer std.testing.allocator.free(packet);
+    @memset(packet, 0);
+    packet[16] = 3;
+    try std.testing.expectError(error.PacketTooLarge, decodePacket(packet));
+}
+
+test "peerIdMatches checks envelope identity against the session peer identifier" {
+    const expected = [_]u8{0xAB} ** 16;
+    try std.testing.expect(peerIdMatches(&expected, expected));
+    var other = expected;
+    other[15] = 0xCD;
+    try std.testing.expect(!peerIdMatches(&expected, other));
+    try std.testing.expect(!peerIdMatches(&expected[0..15], expected));
 }
