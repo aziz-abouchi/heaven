@@ -1,0 +1,69 @@
+-- tools/doctor-json.hvn
+-- Sortie JSON du doctor natif. Les libelles sont des constantes ASCII,
+-- donc aucune interpolation utilisateur n'entre dans les chaines JSON.
+import io
+import stdio
+
+file_present path = (catch (string_length (readFile path)) 0) > 0
+
+doctor_json_entry label path =
+  (string_concat
+    (string_concat
+      (string_concat "{\"name\":\"" label)
+      "\",\"status\":\"")
+    (string_concat
+      (if (file_present path) "ok" "error")
+      (string_concat
+        (string_concat "\",\"path\":\"" path)
+        "\"}")))
+
+doctor_json =
+  (string_concat
+    "{\"checks\":["
+    (string_concat
+      (doctor_json_entry "build.zig" "build.zig")
+      (string_concat
+        ","
+        (string_concat
+          (doctor_json_entry "build.zig.zon" "build.zig.zon")
+          (string_concat
+            ","
+            (string_concat
+              (doctor_json_entry "build.sh" "build.sh")
+              (string_concat
+                ","
+                (string_concat
+                  (doctor_json_entry "Core test suite" "core/test_suite.hvn")
+                  (string_concat
+                    ","
+                    (string_concat
+                      (doctor_json_entry "Kernel source" "src/kernel/kernel.zig")
+                      (string_concat
+                        ","
+                        (string_concat
+                          (doctor_json_entry "Diagnostic schema" "docs/spec/diagnostic.schema.json")
+                          (string_concat
+                            ","
+                            (string_concat
+                              (doctor_json_entry "Diagnostic contract" "docs/spec/_diagnostic_contract.md")
+                              (string_concat
+                                ","
+                                (string_concat
+                                  (doctor_json_entry "Self-hosting contract" "docs/spec/_self_hosted_toolchain.md")
+                                  (string_concat
+                                    ","
+                                    (string_concat
+                                      (doctor_json_entry "Trust base" "docs/spec/_trust_base.md")
+                                      (string_concat
+                                        ","
+                                        (string_concat
+                                          (doctor_json_entry "Trust consistency check" "tests/trust_check.sh")
+                                          (string_concat
+                                            ","
+                                            (string_concat
+                                              (doctor_json_entry "Proof status implementation" "src/core/proof_status.zig")
+                                              (string_concat
+                                                ","
+                                                (doctor_json_entry "Kernel facade" "src/kernel/kernel.zig")))))))))))))))))))))))
+
+putsln (string_concat doctor_json "]}")
