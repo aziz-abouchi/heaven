@@ -232,7 +232,7 @@ pub const ValueMetadataTable = struct {
     ) (@import("std").mem.Allocator.Error || Error)!void {
         const std = @import("std");
         if (self == source) return error.OverlappingRegisterRange;
-        if (source.entries.items.len > source_register_count) return error.RegisterIndexOverflow;
+        if (source.entries.items.len > @as(usize, source_register_count)) return error.RegisterIndexOverflow;
         if (source_register_count > std.math.maxInt(u32) - register_offset) return error.RegisterIndexOverflow;
         const end_exclusive = register_offset + source_register_count;
         for (self.copied_ranges.items) |range| {
@@ -271,7 +271,7 @@ pub const ValueMetadataTable = struct {
         source: *const ValueMetadataTable,
         register_offset: u32,
     ) (@import("std").mem.Allocator.Error || Error)!void {
-        if (source.entries.items.len > @import("std").math.maxInt(u32)) return error.RegisterIndexOverflow;
+        if (source.entries.items.len > @as(usize, @import("std").math.maxInt(u32))) return error.RegisterIndexOverflow;
         try self.copyRemappedRange(allocator, source, register_offset, @intCast(source.entries.items.len));
     }
 };
