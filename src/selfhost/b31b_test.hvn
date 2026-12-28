@@ -1,4 +1,4 @@
--- B3.1-b : Émission d'une fonction QBE complète
+-- B3.1-b : Émission d'une fonction QBE complète (version robuste sans let)
 
 data Reg = Reg String
 data Instr = Add Reg Reg | Ret Reg
@@ -16,14 +16,16 @@ fmt_instrs (ICons i rest) = string_concat (string_concat (fmt_instr i) "\n") (fm
 
 fmt_block (Block label instrs) = string_concat (string_concat (string_concat "@" label) ":\n") (fmt_instrs instrs)
 
+-- Helpers pour construire la chaîne d'en-tête QBE étape par étape
+fmt_fn_step1 name = string_concat "export function w $" name
+fmt_fn_step2 s1 p1 = string_concat (string_concat s1 "(w ") p1
+fmt_fn_step3 s2 p2 = string_concat (string_concat s2 ", w ") p2
+fmt_fn_step4 s3 blk = string_concat (string_concat s3 ") {\n") (fmt_block blk)
+fmt_fn_step5 s4 = string_concat s4 "\n}\n"
+
+-- Fonction principale qui compose les helpers
 fmt_fn (MirFn name p1 p2 blk) = 
-  string_concat 
-    (string_concat 
-      (string_concat 
-        (string_concat "export function w $" (string_concat name "(w ")) 
-        (string_concat (string_concat p1 ", w ") (string_concat p2 ") {\n"))) 
-      (fmt_block blk)) 
-    "\n}\n"
+  fmt_fn_step5 (fmt_fn_step4 (fmt_fn_step3 (fmt_fn_step2 (fmt_fn_step1 name) p1) p2) blk)
 
 test "emit_fn add":
   let body = Block "start" (ICons (Add (Reg "a") (Reg "b")) (ICons (Ret (Reg "res")) INil)) in
