@@ -45,7 +45,8 @@ pub fn exportToJson(eg: *EGraph, allocator: Allocator) ![]u8 {
     for (eg.classes.items) |class| {
         for (class.nodes.items) |node_id| {
             const index: usize = @intCast(node_id);
-            if (index < seen.len) seen[index] = true;
+            if (index >= seen.len) return error.InvalidNodeId;
+            seen[index] = true;
         }
     }
 
