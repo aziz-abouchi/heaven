@@ -178,7 +178,10 @@ test "layout alignment and field bounds are checked" {
 /// standalone until MirFunction producers and all remapping passes can
 /// maintain it transactionally.
 pub const ValueMetadataTable = struct {
+    const RegisterRange = struct { start: u32, end_exclusive: u32 };
+
     entries: @import("std").ArrayListUnmanaged(?ValueMetadata) = .{},
+    copied_ranges: @import("std").ArrayListUnmanaged(RegisterRange) = .{},
 
     pub const Error = error{
         RegisterIndexOverflow,
@@ -187,6 +190,7 @@ pub const ValueMetadataTable = struct {
 
     pub fn deinit(self: *ValueMetadataTable, allocator: @import("std").mem.Allocator) void {
         self.entries.deinit(allocator);
+        self.copied_ranges.deinit(allocator);
     }
 
     pub fn len(self: *const ValueMetadataTable) usize {
@@ -216,32 +220,54 @@ pub const ValueMetadataTable = struct {
         self.entries.items[index] = metadata;
     }
 
-    /// Copy a source register range into this table at register_offset.
-    /// Existing target entries are never overwritten; null source holes are
-    /// preserved. This supports closure lifting and SCC register remapping.
+    /// Copy a complete source register interval, including untyped trailing
+    /// registers. The interval ledger prevents overlap even when the colliding
+    /// portion contains no metadata entries.
+    pub fn copyRemappedRange(
+        self: *ValueMetadataTable,
+        allocator: @import("std").mem.Allocator,
+        source: *const ValueMetadataTable,
+        register_offset: u32,
+        source_register_count: u32,
+    ) (@import("std").mem.Allocator.Error || Error)!void {
+        const std = @import("std");
+        if (self == source) return error.OverlappingRegisterRange;
+        if (source.entries.items.len > source_register_count) return error.RegisterIndexOverflow;
+        if (source_register_count > std.math.maxInt(u32) - register_offset) return error.RegisterIndexOverflow;
+        const end_exclusive = register_offset + source_register_count;
+        for (self.copied_ranges.items) |range| {
+            if (register_offset < range.end_exclusive and range.start < end_exclusive) {
+                return error.OverlappingRegisterRange;
+            }
+        }
+        const offset: usize = register_offset;
+        const required: usize = end_exclusive;
+        const previous_len = self.entries.items.len;
+        if (required > previous_len) {
+            try self.entries.resize(allocator, required);
+            @memset(self.entries.items[previous_len..], null);
+        }
+        for (source.entries.items, 0..) |entry, index| {
+            const target_index = offset + index;
+            if (self.entries.items[target_index] != null) return error.OverlappingRegisterRange;
+            self.entries.items[target_index] = entry;
+        }
+        try self.copied_ranges.append(allocator, .{
+            .start = register_offset,
+            .end_exclusive = end_exclusive,
+        });
+    }
+
+    /// Compatibility helper. Uses the sparse table's highest indexed register;
+    /// transformations with a known register count must call copyRemappedRange.
     pub fn copyRemapped(
         self: *ValueMetadataTable,
         allocator: @import("std").mem.Allocator,
         source: *const ValueMetadataTable,
         register_offset: u32,
     ) (@import("std").mem.Allocator.Error || Error)!void {
-        const offset: usize = register_offset;
-        if (self == source or self.entries.items.len > offset) return error.OverlappingRegisterRange;
-        if (source.entries.items.len != 0 and
-            source.entries.items.len - 1 > @as(usize, @import("std").math.maxInt(u32) - register_offset))
-        {
-            return error.RegisterIndexOverflow;
-        }
-        if (source.entries.items.len > @import("std").math.maxInt(usize) - offset) {
-            return error.RegisterIndexOverflow;
-        }
-        const required = offset + source.entries.items.len;
-        const previous_len = self.entries.items.len;
-        if (required > previous_len) {
-            try self.entries.resize(allocator, required);
-            @memset(self.entries.items[previous_len..], null);
-        }
-        @memcpy(self.entries.items[offset..required], source.entries.items);
+        if (source.entries.items.len > @import("std").math.maxInt(u32)) return error.RegisterIndexOverflow;
+        try self.copyRemappedRange(allocator, source, register_offset, @intCast(source.entries.items.len));
     }
 };
 
@@ -261,12 +287,12 @@ test "metadata table preserves explicit holes and remaps register ranges" {
 
     var target = ValueMetadataTable{};
     defer target.deinit(allocator);
-    try target.copyRemapped(allocator, &source, 4);
-    try std.testing.expectEqual(@as(usize, 7), target.len());
+    try target.copyRemappedRange(allocator, &source, 4, 4);
+    try std.testing.expectEqual(@as(usize, 8), target.len());
     try std.testing.expect(target.get(4) != null);
     try std.testing.expect(target.get(5) == null);
     try std.testing.expect(target.get(6) != null);
-    try std.testing.expectError(error.OverlappingRegisterRange, target.copyRemapped(allocator, &source, 5));
+    try std.testing.expectError(error.OverlappingRegisterRange, target.copyRemappedRange(allocator, &source, 5, 4));
 }
 
 test "metadata table rejects self-remapping" {
@@ -278,4 +304,41 @@ test "metadata table rejects self-remapping" {
         .quantity = .one,
     });
     try @import("std").testing.expectError(error.OverlappingRegisterRange, table.copyRemapped(allocator, &table, 2));
+}
+
+
+test "metadata table rejects overlap in trailing untyped registers" {
+    const allocator = @import("std").testing.allocator;
+    var source = ValueMetadataTable{};
+    defer source.deinit(allocator);
+    try source.set(allocator, 0, .{
+        .logical_type = .{ .interned = 1 },
+        .quantity = .one,
+    });
+
+    var target = ValueMetadataTable{};
+    defer target.deinit(allocator);
+    try target.copyRemappedRange(allocator, &source, 8, 6);
+    var trailing_only = ValueMetadataTable{};
+    defer trailing_only.deinit(allocator);
+    try trailing_only.set(allocator, 0, .{
+        .logical_type = .{ .interned = 2 },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(
+        error.OverlappingRegisterRange,
+        target.copyRemappedRange(allocator, &trailing_only, 12, 1),
+    );
+}
+
+test "metadata table rejects remapping range overflow" {
+    const allocator = @import("std").testing.allocator;
+    var source = ValueMetadataTable{};
+    defer source.deinit(allocator);
+    var target = ValueMetadataTable{};
+    defer target.deinit(allocator);
+    try std.testing.expectError(
+        error.RegisterIndexOverflow,
+        target.copyRemappedRange(allocator, &source, std.math.maxInt(u32), 1),
+    );
 }
