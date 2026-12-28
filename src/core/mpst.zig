@@ -44,7 +44,7 @@ pub const SessionType = union(enum) {
             }
             var tail = entry;
             while (nextNode(tail).? != entry) tail = nextNode(tail).?;
-            tail.* = .end;
+            tail.?.* = .end;
         }
 
         var current = nextNode(self);
@@ -124,7 +124,10 @@ pub const GlobalProtocol = struct {
         }
     }
 
-    pub const ProjectError = error{RoleNotInProtocol, CyclicProtocol};
+    /// Defensive recursion budget for this linear prototype. Explicit MPST
+    /// recursion must use a separate mu/var representation, not deeper chains.
+    pub const max_projection_steps: usize = 512;
+    pub const ProjectError = error{ RoleNotInProtocol, CyclicProtocol, ProtocolTooDeep };
 
     fn validateAcyclic(self: *const GlobalProtocol) ProjectError!void {
         var slow: ?*const GlobalProtocol = self;
@@ -153,13 +156,14 @@ pub const GlobalProtocol = struct {
     pub fn project(self: *const GlobalProtocol, role: []const u8, allocator: Allocator) (ProjectError || Allocator.Error)!SessionType {
         try self.validateAcyclic();
         if (!self.containsRole(role)) return ProjectError.RoleNotInProtocol;
-        return self.projectKnownRole(role, allocator);
+        return self.projectKnownRole(role, allocator, 0);
     }
 
-    fn projectKnownRole(self: *const GlobalProtocol, role: []const u8, allocator: Allocator) Allocator.Error!SessionType {
+    fn projectKnownRole(self: *const GlobalProtocol, role: []const u8, allocator: Allocator, depth: usize) (ProjectError || Allocator.Error)!SessionType {
+        if (depth >= max_projection_steps) return error.ProtocolTooDeep;
         if (std.mem.eql(u8, self.from, role)) {
             var next_st = if (self.next) |n|
-                try n.projectKnownRole(role, allocator)
+                try n.projectKnownRole(role, allocator, depth + 1)
             else
                 SessionType.end;
             errdefer next_st.deinit(allocator);
@@ -176,7 +180,7 @@ pub const GlobalProtocol = struct {
             ptr.* = next_st;
             return .{ .receive = .{ .src = self.from, .label = self.label, .ty = self.ty, .next = ptr } };
         } else if (self.next) |n| {
-            return n.projectKnownRole(role, allocator);
+            return n.projectKnownRole(role, allocator, depth + 1);
         } else {
             return SessionType.end;
         }
@@ -340,7 +344,7 @@ test "MPST projection rejects cyclic global protocols and deinit cuts the cycle"
 test "MPST SessionType deinit handles deep continuations without recursion" {
     const allocator = std.testing.allocator;
     var root = SessionType.end;
-    var tail: *SessionType = undefined;
+    var tail: ?*SessionType = null;
     for (0..10_000) |_| {
         const node = try allocator.create(SessionType);
         node.* = .{ .send = .{
@@ -357,7 +361,7 @@ test "MPST SessionType deinit handles deep continuations without recursion" {
                 .next = node,
             } };
         } else {
-            tail.send.next = node;
+            tail.?.send.next = node;
         }
         tail = node;
     }
@@ -393,4 +397,35 @@ test "MPST SessionType deinit cuts malformed continuation cycles" {
     root.deinit(allocator);
     try std.testing.expect(root == .end);
     root.deinit(allocator);
+}
+
+
+test "MPST projection rejects excessive linear protocol depth explicitly" {
+    const allocator = std.testing.allocator;
+    var root = GlobalProtocol{
+        .from = "A",
+        .to = "B",
+        .label = "Start",
+        .ty = 0,
+        .next = null,
+    };
+    var tail: *GlobalProtocol = &root;
+    for (0..GlobalProtocol.max_projection_steps) |_| {
+        const node = try allocator.create(GlobalProtocol);
+        node.* = .{
+            .from = "B",
+            .to = "C",
+            .label = "Continue",
+            .ty = 0,
+            .next = null,
+        };
+        tail.next = node;
+        tail = node;
+    }
+    defer root.deinit(allocator);
+
+    try std.testing.expectError(
+        GlobalProtocol.ProjectError.ProtocolTooDeep,
+        root.project("A", allocator),
+    );
 }
