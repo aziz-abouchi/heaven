@@ -247,7 +247,7 @@ jobs:
       - name: GREEN & FAST cross-language scorecard
         run: |
           set -euo pipefail
-          python3 bench/compare/scorecard.py --runs 9 --require-all --output "$RUNNER_TEMP/heaven-scorecard-v2.json" | tee "$RUNNER_TEMP/heaven-scorecard-v2-summary.txt"
+          python3 bench/compare/scorecard.py --runs 31 --require-all --output "$RUNNER_TEMP/heaven-scorecard-v2.json" | tee "$RUNNER_TEMP/heaven-scorecard-v2-summary.txt"
           cat "$RUNNER_TEMP/heaven-scorecard-v2-summary.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Archive GREEN & FAST scorecard evidence
