@@ -128,7 +128,7 @@ Cette vérification de famille de métriques empêche une preuve portant sur une
 
 ### Validation défensive des mesures
 
-Le consommateur d'un reçu ne fait pas confiance au booléen `passed` fourni par le producteur. À l'admission, il recalcule lui-même la relation stricte entre baseline et candidat selon la direction déclarée et rejette toute mesure qui ne démontre pas une amélioration. Cette vérification protège aussi contre un reçu construit directement (sans passer par le constructeur de mesure). Elle ne remplace pas l'attestation du harness, la reproductibilité, ni la validation de la provenance de l'environnement.
+Le consommateur d'un reçu ne fait pas confiance au booléen `passed` fourni par le producteur. À l'admission, il recalcule lui-même la relation stricte entre baseline et candidat et rejette toute mesure qui ne démontre pas une amélioration. Surtout, le sens d'amélioration est dérivé de la sémantique de la métrique, et non choisi librement par le producteur du reçu : le débit est maximisé ; les temps, latences, allocations, consommations mémoire/énergie, volumes réseau et E/S sont minimisés. Une tentative de présenter une hausse de mémoire comme un gain est donc rejetée, même si le reçu affirme `higher_is_better` et `passed = true`. La comparaison de Pareto applique la même convention canonique. Le nombre de dimensions du vecteur est dérivé de l'énumération des métriques afin d'éviter une taille fixe dupliquée qui deviendrait incohérente lors d'une extension. Ces contrôles protègent aussi contre un reçu construit directement (sans passer par le constructeur de mesure). Ils ne remplacent pas l'attestation du harness, la reproductibilité, ni la validation de la provenance de l'environnement.
 
 
 ## Comparaison multiobjectif des candidats
