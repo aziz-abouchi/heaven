@@ -289,12 +289,13 @@ def main():
             "order": "build order randomized; warmups randomized; each measured round independently shuffled",
             "timing": "fresh process wall time; includes process startup, execution, output capture and exit",
             "cpu": "resource.getrusage(RUSAGE_CHILDREN) before/after delta; child plus waited descendants; null when unsupported",
+            "rss": "unavailable in blocking-wait sampler; no 1ms polling approximation is used",
             "statistics": "median, nearest-rank p95, deterministic 95% percentile bootstrap interval for median",
             "correctness": "exact stdout match required for warmup and every measured sample",
             "limits": [
                 "Only workloads present in the manifest are compared.",
                 "One compilation per implementation; build time is exploratory and affected by compiler cache state.",
-                "RSS and package energy are inherited from the process sampler and may be unavailable or noisy.",
+                "RSS is intentionally unavailable in this low-overhead sampler; package energy may be unavailable or noisy.",
                 "Package energy is system-domain energy, not process-attributed energy.",
                 "The scorecard does not establish universal language performance or semantic equivalence beyond each fixture."
             ]
