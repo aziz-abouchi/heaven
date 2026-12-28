@@ -235,7 +235,7 @@ fi
 # Smoke test local : qbe → asm → cc → run. `export function` est
 # requis pour l'export (sinon symbole local → link error).
 cat > /tmp/qbe_smoke.ssa <<'SMOKE'
-export function $main() {
+export function w $main() {
 @start
     %r =l call $printf(l $fmt, l 42)
     %zero =w copy 0
