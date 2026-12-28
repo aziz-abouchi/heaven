@@ -222,9 +222,21 @@ pub const ExactBoundedQuantity = struct {
         return .{ .lower = lower, .upper = upper };
     }
 
-    /// Inclusive membership test; endpoints remain exact rationals.
-    pub fn contains(self: ExactBoundedQuantity, value: rational.Rational) bool {
-        return value.compare(self.lower_si) != .lt and value.compare(self.upper_si) != .gt;
+    /// Inclusive membership test for a value already expressed in canonical SI units.
+    /// Use containsIn when the input is expressed in a named unit.
+    pub fn contains(self: ExactBoundedQuantity, value_si: rational.Rational) bool {
+        return value_si.compare(self.lower_si) != .lt and value_si.compare(self.upper_si) != .gt;
+    }
+
+    /// Inclusive membership test with explicit unit conversion and dimension checking.
+    pub fn containsIn(
+        self: ExactBoundedQuantity,
+        value: rational.Rational,
+        unit: q.Unit,
+    ) ExactBoundedQuantityError!bool {
+        const exact_value = try q.ExactQuantity.from(value, unit);
+        if (!self.dimension.eql(exact_value.dimension)) return error.DimensionMismatch;
+        return self.contains(exact_value.si_value);
     }
 
     /// Whether two intervals of the same dimension share at least one point.
@@ -483,6 +495,20 @@ test "exact interval membership and intersection include closed endpoints" {
     try std.testing.expect(shared.lower_si.eql(rational.Rational.fromInt(3)));
     try std.testing.expect(shared.upper_si.eql(rational.Rational.fromInt(3)));
     try std.testing.expect((try left.intersection(disjoint)) == null);
+}
+
+test "exact interval membership converts units and rejects dimension mismatch" {
+    const interval = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.one,
+        rational.Rational.fromInt(2),
+        q.SI.kilometre,
+    );
+    try std.testing.expect(try interval.containsIn(rational.Rational.fromInt(1500), q.SI.metre));
+    try std.testing.expect(!(try interval.containsIn(rational.Rational.fromInt(3), q.SI.kilometre)));
+    try std.testing.expectError(
+        error.DimensionMismatch,
+        interval.containsIn(rational.Rational.one, q.SI.second),
+    );
 }
 
 test "exact interval intersection rejects incompatible dimensions" {
