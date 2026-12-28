@@ -86,6 +86,22 @@ jobs:
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
+      - name: Run first Heaven-native doctor
+        run: |
+          set -euo pipefail
+          ./zig-out/bin/heaven run tools/doctor.hvn | tee "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Heaven doctor" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "build.zig : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "build.zig.zon : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "build.sh : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Core test suite : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Kernel source : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          grep -F "Diagnostic schema : ok" "$RUNNER_TEMP/heaven-doctor-native.txt"
+          if grep -F " : absent" "$RUNNER_TEMP/heaven-doctor-native.txt"; then
+            echo "Heaven-native doctor reported a missing required input" >&2
+            exit 1
+          fi
+
       - name: Inspect final WASM imports against host ABI inventory
         run: node tests/wasm_host_abi_artifact.js
 
