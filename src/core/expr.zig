@@ -3361,6 +3361,22 @@ test "countSymUses respects dependent QPi binder scope" {
     try std.testing.expectEqual(@as(usize, 2), countSymUses(&store, dependent_y, "y"));
 }
 
+test "countSymUses rejects malformed dependent binders" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const bogus_quantity = try store.sym("unrestricted-ish");
+    const nat = try store.sym("Nat");
+    const binder = try store.bind("x", nat);
+    const codomain = try store.sym("x");
+    const malformed_quantity = try store.apply(qpi, &.{ bogus_quantity, binder, codomain });
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, malformed_quantity, "x"));
+
+    const malformed_arity = try store.apply(qpi, &.{ bogus_quantity, binder });
+    try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, malformed_arity, "x"));
+}
+
 test "countSymUses fails closed on unsupported Core tags" {
     var store = Store.init(std.testing.allocator);
     defer store.deinit();
