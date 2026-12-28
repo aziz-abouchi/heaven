@@ -91,6 +91,22 @@ jobs:
                 errors = POLICY.permission_policy_errors("ci.yml", workflow)
                 self.assertTrue(any("<unsupported>" in error for error in errors))
 
+    def test_rejects_duplicate_permission_scopes(self):
+        workflow = """permissions:
+  contents: read
+jobs:
+  deploy:
+    permissions:
+      pages: write
+      pages: read
+      id-token: write
+"""
+        errors = POLICY.permission_policy_errors("deploy.yml", workflow)
+        self.assertTrue(any(
+            "duplicate permission scope: pages" in error
+            for error in errors
+        ))
+
     def test_rejects_empty_permissions_block(self):
         workflow = """permissions:
 jobs:
