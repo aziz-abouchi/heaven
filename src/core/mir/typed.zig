@@ -49,7 +49,7 @@ pub const RepresentationClass = union(enum) {
     reference,
     aggregate,
     function,
-    opaque,
+    opaque_representation,
     unit,
 };
 
@@ -66,21 +66,27 @@ pub const Layout = struct {
         NonPowerOfTwoAlignment,
         SizeNotAligned,
         FieldOutsideObject,
+        TagOutsideObject,
     };
 
     pub fn validate(self: Layout) Error!void {
-        const alignment = self.alignment_bytes orelse return;
-        if (alignment == 0) return error.ZeroAlignment;
-        if ((alignment & (alignment - 1)) != 0) return error.NonPowerOfTwoAlignment;
-        if (self.size_bytes) |size| {
-            if (size != 0 and size % alignment != 0) return error.SizeNotAligned;
-            if (self.field_offsets) |offsets| {
-                for (offsets) |offset| {
-                    if (offset >= size) return error.FieldOutsideObject;
-                }
+        if (self.alignment_bytes) |alignment| {
+            if (alignment == 0) return error.ZeroAlignment;
+            if ((alignment & (alignment - 1)) != 0) return error.NonPowerOfTwoAlignment;
+            if (self.size_bytes) |size| {
+                if (size != 0 and size % alignment != 0) return error.SizeNotAligned;
             }
-        } else if (self.field_offsets != null) {
-            return error.FieldOutsideObject;
+        }
+        if (self.field_offsets) |offsets| {
+            const size = self.size_bytes orelse return error.FieldOutsideObject;
+            for (offsets) |offset| {
+                if (offset >= size) return error.FieldOutsideObject;
+            }
+        }
+        if (self.tag_bytes) |tag_size| {
+            if (self.size_bytes) |size| {
+                if (tag_size > size) return error.TagOutsideObject;
+            }
         }
     }
 };
@@ -163,6 +169,13 @@ test "layout alignment and field bounds are checked" {
         .field_offsets = &.{ 0, 8 },
     }).validate());
     try (Layout{ .size_bytes = 16, .alignment_bytes = 8, .field_offsets = &.{ 0, 8 } }).validate();
+    try testing.expectError(error.FieldOutsideObject, (Layout{
+        .field_offsets = &.{0},
+    }).validate());
+    try testing.expectError(error.TagOutsideObject, (Layout{
+        .size_bytes = 4,
+        .tag_bytes = 8,
+    }).validate());
 }
 
 
