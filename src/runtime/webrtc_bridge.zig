@@ -56,8 +56,11 @@ pub fn peerIdMatchesLegacyHex(remote_peer_id: [*c]const u8, packet_peer_id: [16]
     if (remote_peer_id == null) return false;
     var parsed: [16]u8 = undefined;
     for (0..16) |i| {
-        const hi = hexNibble(remote_peer_id[i * 2]) orelse return false;
-        const lo = hexNibble(remote_peer_id[i * 2 + 1]) orelse return false;
+        const high_byte = remote_peer_id[i * 2];
+        const low_byte = remote_peer_id[i * 2 + 1];
+        if (high_byte == 0 or low_byte == 0) return false;
+        const hi = hexNibble(high_byte) orelse return false;
+        const lo = hexNibble(low_byte) orelse return false;
         parsed[i] = (hi << 4) | lo;
     }
     if (remote_peer_id[32] != 0) return false;
