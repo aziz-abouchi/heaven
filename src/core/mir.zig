@@ -661,6 +661,7 @@ pub const MirFunction = struct {
     /// This does not replace dependent type checking or coercion validation.
     pub fn validateTypedSsaMetadata(self: *const MirFunction) mir_validate.TypedSsaMetadataValidationError!void {
         try mir_validate.validateTypedSsaMetadata(self);
+        if (self.store) |store| try mir_validate.validateTypedCallResults(self, store);
     }
 
     pub fn newReg(self: *MirFunction) Reg {
