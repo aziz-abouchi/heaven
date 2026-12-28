@@ -45,6 +45,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
   Heaven (ce que Heaven ajoute / perd).
 
+## Logique et connaissances
+
+- [`_logic.md`](./_logic.md) — état réel des moteurs miniKanren Store-based et Prolog, limites, pont RDF commun et sûreté de l'unification.
+
 ## Sciences et ingénierie
 
 - [`_exact_rational_arithmetic.md`](./_exact_rational_arithmetic.md) — rationnels exacts bornés pour conversions et calculs scientifiques sans arrondi.
