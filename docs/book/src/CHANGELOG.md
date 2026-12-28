@@ -1,3 +1,10 @@
+## 2026-12-28 — Durcissement des notifications LSP
+
+- N'exécute plus les méthodes LSP définies comme requêtes lorsqu'elles arrivent sans identifiant JSON-RPC ; en particulier, une notification `initialize` ne déclenche aucun traitement d'initialisation.
+- Ajoute une classification testée des méthodes de requête prises en charge.
+- Corrige une fixture CRLF qui utilisait des caractères antislash-littéraux au lieu de véritables fins de ligne.
+- Corrige les littéraux de caractères LF/CRLF du convertisseur UTF-16 vers UTF-8 dans le stockage documentaire.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
