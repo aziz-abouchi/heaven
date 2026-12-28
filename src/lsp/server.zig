@@ -19,7 +19,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     var input = LspInput{ .reader = .{} };
 
     while (true) {
-        const content = (try (try input.readMessage(allocator))) orelse break;
+        const content = (try input.readMessage(allocator)) orelse break;
         defer allocator.free(content);
 
         const parsed = std.json.parseFromSlice(std.json.Value, allocator, content, .{}) catch {
@@ -595,14 +595,14 @@ test "LSP buffered input handles fragmented headers and bodies" {
 
 test "LSP buffered input rejects duplicate content length headers" {
     const allocator = std.testing.allocator;
-    const source = "Content-Length: 1\\r\\nContent-Length: 1\\r\\n\\r\\nx";
+    const source = "Content-Length: 1\r\nContent-Length: 1\r\n\r\nx";
     var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
     try std.testing.expectError(error.DuplicateContentLength, input.readMessage(allocator));
 }
 
 test "LSP buffered input reports truncated message bodies" {
     const allocator = std.testing.allocator;
-    const source = "Content-Length: 5\\r\\n\\r\\nabc";
+    const source = "Content-Length: 5\r\n\r\nabc";
     var input = BufferedReader(TestInputReader){ .reader = .{ .data = source } };
     try std.testing.expectError(error.UnexpectedEof, input.readMessage(allocator));
 }
@@ -612,7 +612,7 @@ test "LSP buffered input distinguishes clean EOF from truncated headers" {
     var empty = BufferedReader(TestInputReader){ .reader = .{ .data = "" } };
     try std.testing.expect((try empty.readMessage(allocator)) == null);
 
-    var partial = BufferedReader(TestInputReader){ .reader = .{ .data = "Content-Length: 2\\r\\n" } };
+    var partial = BufferedReader(TestInputReader){ .reader = .{ .data = "Content-Length: 2\r\n" } };
     try std.testing.expectError(error.TruncatedHeader, partial.readMessage(allocator));
 }
 
