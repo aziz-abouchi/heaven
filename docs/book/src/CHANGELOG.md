@@ -1,3 +1,10 @@
+## 2026-12-28 — Identité des métriques d'optimisation
+
+- Associe chaque mesure à une métrique explicite : temps, latence, débit, mémoire, allocations, énergie, réseau ou E/S.
+- Refuse une mesure de temps comme preuve d'une optimisation de ressources, et inversement.
+- Ajoute un test de rejet d'une mesure appartenant à la mauvaise famille.
+- Documente la limite : une seule métrique scalaire par transaction ; le vecteur multiobjectif et la frontière de Pareto restent à implémenter.
+
 ## 2026-12-28 — Ontologie des changements et de leurs preuves
 
 - Étend `_reasoning_evidence.md` pour distinguer défaut observé, hypothèse causale, correction candidate, optimisation candidate, vérification, résultat accepté et régression.
