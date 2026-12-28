@@ -4,6 +4,10 @@ const expr = @import("expr");
 const Store = expr.Store;
 const Id = expr.Id;
 
+/// A projected session owns its linked continuation nodes, but borrows
+/// endpoint/label byte slices and Core type IDs from the source protocol/store.
+/// The backing strings and Store must outlive the projected SessionType.
+/// deinit must use the allocator used by project/projectBounded.
 pub const SessionType = union(enum) {
     send: struct { dest: []const u8, label: []const u8, ty: Id, next: *SessionType },
     receive: struct { src: []const u8, label: []const u8, ty: Id, next: *SessionType },
