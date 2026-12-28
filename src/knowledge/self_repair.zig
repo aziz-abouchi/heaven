@@ -103,6 +103,50 @@ pub const Metric = enum {
     }
 };
 
+/// A candidate's comparable objective vector. All candidates in one
+/// Pareto comparison must report exactly the same metric dimensions.
+pub const ParetoRelation = enum {
+    dominates,
+    dominated,
+    equivalent,
+    incomparable,
+};
+
+pub const MetricVector = struct {
+    values: [10]?u64 = [_]?u64{null} ** 10,
+
+    pub fn set(self: *MetricVector, metric: Metric, value: u64) void {
+        self.values[@intFromEnum(metric)] = value;
+    }
+
+    pub fn compare(a: MetricVector, b: MetricVector) ParetoRelation {
+        var any_metric = false;
+        var a_better = false;
+        var b_better = false;
+        for (a.values, b.values, 0..) |av, bv, i| {
+            if (av == null and bv == null) continue;
+            if (av == null or bv == null) return .incomparable;
+            any_metric = true;
+            const metric: Metric = @enumFromInt(i);
+            const lower = switch (metric) {
+                .throughput_ops_sec => false,
+                else => true,
+            };
+            if (av.? == bv.?) continue;
+            if (lower) {
+                if (av.? < bv.?) a_better = true else b_better = true;
+            } else {
+                if (av.? > bv.?) a_better = true else b_better = true;
+            }
+            if (a_better and b_better) return .incomparable;
+        }
+        if (!any_metric) return .incomparable;
+        if (a_better) return .dominates;
+        if (b_better) return .dominated;
+        return .equivalent;
+    }
+};
+
 pub const Measurement = struct {
     metric: Metric,
     baseline_value: u64,
@@ -524,3 +568,32 @@ test "performance receipt rejects missing or regressing measurements" {
     try std.testing.expectError(error.FailedVerification, tx.record(regression));
     try std.testing.expectEqual(State.rejected, tx.state);
 }
+
+test "Pareto comparison rejects incomplete vectors and preserves tradeoffs" {
+    var a = MetricVector{};
+    var b = MetricVector{};
+    a.set(.wall_time_ns, 90);
+    a.set(.peak_memory_bytes, 120);
+    b.set(.wall_time_ns, 100);
+    b.set(.peak_memory_bytes, 100);
+    try std.testing.expectEqual(ParetoRelation.incomparable, MetricVector.compare(a, b));
+
+    b.set(.peak_memory_bytes, 130);
+    try std.testing.expectEqual(ParetoRelation.dominates, MetricVector.compare(a, b));
+
+    var incomplete = MetricVector{};
+    incomplete.set(.wall_time_ns, 100);
+    try std.testing.expectEqual(ParetoRelation.incomparable, MetricVector.compare(a, incomplete));
+}
+
+test "Pareto comparison maximizes throughput and detects equivalence" {
+    var a = MetricVector{};
+    var b = MetricVector{};
+    a.set(.throughput_ops_sec, 1200);
+    a.set(.cpu_time_ns, 90);
+    b.set(.throughput_ops_sec, 1100);
+    b.set(.cpu_time_ns, 100);
+    try std.testing.expectEqual(ParetoRelation.dominates, MetricVector.compare(a, b));
+    try std.testing.expectEqual(ParetoRelation.equivalent, MetricVector.compare(a, a));
+}
+
