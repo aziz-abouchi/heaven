@@ -11,6 +11,14 @@ pub const Check = enum(u3) {
     differential,
     security,
     kernel_proof,
+    performance,
+};
+
+pub const Objective = enum {
+    correctness_fix,
+    performance_optimization,
+    resource_optimization,
+    semantics_preserving_refactor,
 };
 
 pub const Scope = enum {
@@ -43,10 +51,11 @@ pub const Policy = struct {
         };
     }
 
-    fn requires(self: Policy, check: Check) bool {
+    fn requires(self: Policy, check: Check, objective: Objective) bool {
         return switch (check) {
             .typecheck, .unit_tests, .differential, .security => true,
             .kernel_proof => self.require_kernel_proof,
+            .performance => objective == .performance_optimization or objective == .resource_optimization,
         };
     }
 };
@@ -56,6 +65,7 @@ pub const Proposal = struct {
     candidate_digest: Digest,
     base_revision: u64,
     scope: Scope = .heaven_self,
+    objective: Objective = .correctness_fix,
     patch_bytes: usize,
     max_patch_bytes: usize = 1024 * 1024,
     max_verification_steps: u64 = 1_000_000,
@@ -121,7 +131,7 @@ pub const Transaction = struct {
     proposal: Proposal,
     policy: Policy,
     state: State = .prepared,
-    receipts: [5]?Receipt = [_]?Receipt{null} ** 5,
+    receipts: [6]?Receipt = [_]?Receipt{null} ** 6,
     verification_steps: u64 = 0,
 
     pub fn init(proposal: Proposal, policy: Policy) RepairError!Transaction {
@@ -168,8 +178,8 @@ pub const Transaction = struct {
 
     pub fn verify(self: *Transaction) RepairError!void {
         if (self.state != .prepared) return error.WrongState;
-        inline for ([_]Check{ .typecheck, .unit_tests, .differential, .security, .kernel_proof }) |check| {
-            if (self.policy.requires(check) and !self.has(check)) return error.MissingRequiredCheck;
+        inline for ([_]Check{ .typecheck, .unit_tests, .differential, .security, .kernel_proof, .performance }) |check| {
+            if (self.policy.requires(check, self.proposal.objective) and !self.has(check)) return error.MissingRequiredCheck;
         }
         self.state = .verified;
     }
@@ -345,4 +355,37 @@ test "self-repair policy can deny mutation by code origin without denying analys
     }));
     // Analysis/proposal generation is outside this commit authorization gate:
     // a denied write scope does not imply that submitted code cannot be inspected.
+}
+
+fn completeOptimization(tx: *Transaction) !void {
+    try complete(tx);
+    try tx.record(try Receipt.init(.performance, tx.proposal.source_digest, tx.proposal.candidate_digest, "benchmark-harness", true));
+}
+
+test "optimization uses the same transaction but requires independent performance evidence" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .performance_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    try complete(&tx);
+    try std.testing.expectError(error.MissingRequiredCheck, tx.verify());
+    try tx.record(try Receipt.init(.performance, digest(1), digest(2), "benchmark-harness", true));
+    try tx.verify();
+    _ = try tx.authorizeCommit(7);
+    try std.testing.expectEqual(State.authorized, tx.state);
+}
+
+test "resource optimization requires measured resource evidence" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .resource_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    try completeOptimization(&tx);
+    try tx.verify();
 }
