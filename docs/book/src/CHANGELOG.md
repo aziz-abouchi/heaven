@@ -1,3 +1,11 @@
+## 2026-12-28 — Validation des paramètres de requêtes LSP
+
+- Centralise la validation de `textDocument.uri` et de `position` pour hover et completion.
+- Rejette les URI absentes, vides ou dépassant 4 096 octets.
+- Rejette les coordonnées absentes, négatives, fractionnaires ou hors domaine `u32`.
+- Renvoie `InvalidParams` (-32602) pour les requêtes hover/completion mal formées au lieu de produire des réponses de complétion génériques.
+- Ajoute des tests des paramètres valides, incomplets, mal typés et des limites d'URI.
+
 ## 2026-12-28 — Budget de travail des modifications LSP
 
 - Borne à 64 MiB le volume cumulé des instantanés et résultats intermédiaires copiés pendant un lot `didChange`.
