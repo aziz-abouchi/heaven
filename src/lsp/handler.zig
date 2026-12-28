@@ -153,6 +153,20 @@ pub fn handleInvalidRequest(allocator: std.mem.Allocator) anyerror![]u8 {
     return protocol.formatErrorWithIdJson(allocator, "null", -32600, "Invalid Request");
 }
 
+pub fn handleInvalidRequestWithId(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
+    return protocol.formatErrorWithIdJson(allocator, id_json, -32600, "Invalid Request");
+}
+
+test "LSP invalid request after shutdown preserves request id" {
+    const allocator = std.testing.allocator;
+    const response = try handleInvalidRequestWithId(allocator, "\"late-request\"");
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("late-request", parsed.value.object.get("id").?.string);
+    try std.testing.expectEqual(@as(i64, -32600), parsed.value.object.get("error").?.object.get("code").?.integer);
+}
+
 test "LSP parse error uses JSON-RPC parse-error code and null id" {
     const allocator = std.testing.allocator;
     const response = try handleParseError(allocator);
