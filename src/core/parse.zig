@@ -616,6 +616,22 @@ pub const Parser = struct {
                 if (lhs.len > 0 and rhs.len > 0) return self.store.binop("==", try self.parseSExpr(lhs), try self.parseSExpr(rhs));
             }
         }
+        
+        // Opérateurs logiques infix : and / or
+        if (std.mem.indexOf(u8, trimmed, " and ")) |idx| {
+            if (idx > 0 and idx + 5 < trimmed.len) {
+                const lhs = std.mem.trim(u8, trimmed[0..idx], " ");
+                const rhs = std.mem.trim(u8, trimmed[idx + 5 ..], " ");
+                if (lhs.len > 0 and rhs.len > 0) return self.store.binop("and", try self.parseSExpr(lhs), try self.parseSExpr(rhs));
+            }
+        }
+        if (std.mem.indexOf(u8, trimmed, " or ")) |idx| {
+            if (idx > 0 and idx + 4 < trimmed.len) {
+                const lhs = std.mem.trim(u8, trimmed[0..idx], " ");
+                const rhs = std.mem.trim(u8, trimmed[idx + 4 ..], " ");
+                if (lhs.len > 0 and rhs.len > 0) return self.store.binop("or", try self.parseSExpr(lhs), try self.parseSExpr(rhs));
+            }
+        }
 
         // Opérateurs binaires sans parenthèses
         const binary_ops = [_][]const u8{ "<", "=", "+", "-", "*", "/", "^" };
