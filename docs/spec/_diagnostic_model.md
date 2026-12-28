@@ -8,7 +8,7 @@ The current model validates diagnostic fields at the boundary rather than preten
 
 - Severity is restricted to `error`, `warning`, `info` and `hint`.
 - Proof status is restricted to `not_applicable`, `tested`, `differentially_validated`, `trusted` and `proved`.
-- Diagnostic codes require an uppercase initial and a bounded length. Adapters remain responsible for validating the complete code grammar until the parser exposes the required safe string primitives.
+- Diagnostic codes are 5–13 ASCII characters: the first character must be `A`–`Z`, and all remaining characters must be `A`–`Z` or `0`–`9`. The Heaven-native predicate checks the complete bounded string.
 - Positions are zero-based UTF-16 coordinates. Each coordinate must be non-negative; an end position must not precede its start.
 - Related-information count is limited to 64.
 - A `proved` claim requires explicit evidence with non-empty kernel identity, kernel version and certificate digest. Other statuses cannot carry proof evidence.
