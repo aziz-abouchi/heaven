@@ -5,6 +5,14 @@
 - Ajoute des régressions qui réduisent la capacité et forcent la croissance dans les chemins HM imbriqués.
 - Maintient l'audit S0 #38 ouvert jusqu'à classification complète des emprunts.
 
+## 2026-12-28 — Télémétrie bornée du Runtime et du Store
+
+- Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
+- Exposition WASM via un buffer fixe de 1024 octets, sans mutation du Store à chaque rafraîchissement.
+- Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
+- Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
+- Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
