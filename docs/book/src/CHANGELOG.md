@@ -1564,3 +1564,9 @@ sont déjà intégrées dans les chapitres :
 - Le contrôle CI inspecte les permissions globales et celles de chaque job.
 - Les permissions d'écriture sont refusées hors du seul job Pages `deploy`, limité à `pages: write` et `id-token: write`.
 - Ajout de tests adversariaux pour `contents: write`, `write-all` et les permissions Pages déplacées.
+
+## 2026-12-28 — Parseur de permissions CI isolé et fail-closed
+
+- Extraction de la politique des permissions GitHub Actions dans un module importable sans exécuter le vérificateur global des workflows.
+- Les blocs vides et les valeurs `read-all` au niveau d'une permission nommée sont rejetés ; seuls `read` et `none` sont admis pour les permissions de portée.
+- Les tests couvrent les formes invalides et évitent tout effet de bord d'import du vérificateur.
