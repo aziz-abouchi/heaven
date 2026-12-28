@@ -486,7 +486,7 @@ pub fn runBenchInterp(
     defer alloc.free(cpu_samples);
 
     const energy_before = platform.profiler.readEnergyUj();
-    const temp_start = platform.profiler.readTempMc(0) orelse 0;
+    const temp_start = platform.profiler.readTempMc(0);
 
 
     var i: u32 = 0;
@@ -507,7 +507,7 @@ pub fn runBenchInterp(
         cpu_samples[i] = if (c1 >= c0) c1 - c0 else 0;
     }
 
-    const temp_end = platform.profiler.readTempMc(0) orelse 0;
+    const temp_end = platform.profiler.readTempMc(0);
     const fuel_consumed = heaven.engine.fuel_spent_total - fuel_before;
     const reductions_consumed = reductions_before - heaven.engine.reductions;
 
@@ -574,13 +574,20 @@ pub fn runBenchInterp(
     } else {
         platform.debug.print("[BENCH-INTERP] energy : indisponible\n", .{});
     }
-    platform.debug.print(
-        "[BENCH-INTERP] temp debut : {d:.1} C, fin : {d:.1} C (delta {d:.1} C)\n",
-        .{
-            @as(f64, @floatFromInt(temp_start)) / 1000.0,
-            @as(f64, @floatFromInt(temp_end)) / 1000.0,
-            @as(f64, @floatFromInt(temp_end)) / 1000.0 -
-                @as(f64, @floatFromInt(temp_start)) / 1000.0,
-        },
-    );
+    if (temp_start) |start| {
+        if (temp_end) |end| {
+            platform.debug.print(
+                "[BENCH-INTERP] temp debut : {d:.1} C, fin : {d:.1} C (delta {d:.1} C)\n",
+                .{
+                    @as(f64, @floatFromInt(start)) / 1000.0,
+                    @as(f64, @floatFromInt(end)) / 1000.0,
+                    @as(f64, @floatFromInt(end - start)) / 1000.0,
+                },
+            );
+        } else {
+            platform.debug.print("[BENCH-INTERP] temp : indisponible\n", .{});
+        }
+    } else {
+        platform.debug.print("[BENCH-INTERP] temp : indisponible\n", .{});
+    }
 }
