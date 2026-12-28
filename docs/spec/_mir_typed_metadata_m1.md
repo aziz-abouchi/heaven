@@ -1,7 +1,7 @@
 # Fondations des métadonnées MIR typées
 
 **Date :** 2026-12-28  
-**Statut :** premier incrément de vocabulaire de types et de validation implémenté dans `src/core/mir/typed.zig`. Non intégré encore à chaque registre/instruction MIR. Non validé par exécution locale Zig dans cette livraison.
+**Statut :** vocabulaire de types et table sparse implémentés dans `src/core/mir/typed.zig`. La table est maintenant portée par `MirFunction` ; l'attachement explicite et la copie lors de `cloneFunction` sont intégrés. Les autres transformations qui décalent ou fusionnent les registres ne propagent pas encore systématiquement les métadonnées. Non validé par exécution locale Zig dans cette livraison.
 
 ## Décision
 
@@ -56,8 +56,7 @@ Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI
 
 ## Suite
 
-1. Auditer le cycle de vie de `MirFunction` et chaque transformation qui crée, copie, décale ou fusionne des registres.
-2. Intégrer la table sparse à `MirFunction` avec ownership/deinit explicites, sans modifier encore la sémantique d'exécution.
-3. Ajouter des opérations transactionnelles de remappage pour les copies, le lifting et les fusions MIR, avec tests de conservation.
-4. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
-5. Typer les constantes, résultats d'opérations et entrées phi ; ensuite seulement activer progressivement le lowering typé et la migration de l'interpréteur.
+1. Terminer l'audit des transformations qui créent, copient, décalent ou fusionnent des registres.
+2. Ajouter un remappage transactionnel des métadonnées dans le lifting et les fusions MIR, avec tests de conservation et de rejet des trous incohérents.
+3. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
+4. Typer les constantes, résultats d'opérations et entrées phi ; ensuite seulement activer progressivement le lowering typé et la migration de l'interpréteur.
