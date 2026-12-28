@@ -54,6 +54,7 @@
 
 ## Interlude technique
 
+- [Auto-optimisation : Heaven s'améliore lui-même](interlude-auto-optimisation.md) — même pipeline pour Heaven et les programmes utilisateurs, avec garanties et mesures indépendantes.
 - [Compilation certifiée et validation indépendante](interlude-compilation-certifiee.md) — proposition d'architecture, pas encore implémentée.
 - [Target-Native First et compilation bidirectionnelle](interlude-target-native-first.md) — politique d'architecture ; JVM/BEAM prospectifs.
 
