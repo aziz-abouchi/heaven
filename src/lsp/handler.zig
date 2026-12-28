@@ -118,21 +118,21 @@ fn writeJsonString(allocator: std.mem.Allocator, writer: anytype, value: []const
     try writer.writeAll(encoded);
 }
 
-pub fn handleInitialize(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
+pub fn handleInitialize(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const caps = "{" ++ "\"capabilities\":{" ++ "\"textDocumentSync\":1," ++ "\"hoverProvider\":true," ++ "\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]}," ++ "\"documentSymbolProvider\":true" ++ "}," ++ "\"serverInfo\":{\"name\":\"heaven-lsp\",\"version\":\"0.1.0\"}" ++ "}";
-    return protocol.formatResponse(allocator, id, caps);
+    return protocol.formatResponseWithIdJson(allocator, id_json, caps);
 }
 
-pub fn handleShutdown(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
-    return protocol.formatResponse(allocator, id, "null");
+pub fn handleShutdown(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
+    return protocol.formatResponseWithIdJson(allocator, id_json, "null");
 }
 
-pub fn handleHover(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
+pub fn handleHover(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const result = "{\"contents\":{\"kind\":\"markdown\",\"value\":\"Heaven type info coming soon\"}}";
-    return protocol.formatResponse(allocator, id, result);
+    return protocol.formatResponseWithIdJson(allocator, id_json, result);
 }
 
-pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TSParser, text: []const u8, line: u32, col: u32) anyerror![]u8 {
+pub fn handleHoverWithText(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8, line: u32, col: u32) anyerror![]u8 {
     const tree = ts.ts_parser_parse_string(parser, null, text.ptr, @intCast(text.len));
     if (tree == null) return handleHover(allocator, id);
     defer ts.ts_tree_delete(tree.?);
@@ -176,10 +176,10 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     try writeJsonString(allocator, result_writer, msg);
     try result_writer.writeAll("}}");
 
-    return protocol.formatResponse(allocator, id, result_buf.items);
+    return protocol.formatResponseWithIdJson(allocator, id_json, result_buf.items);
 }
 
-pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
+pub fn handleCompletion(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const result =
         \\{
         \\ "isIncomplete":false,
@@ -226,12 +226,12 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
         \\ ]
         \\}
     ;
-    return protocol.formatResponse(allocator, id, result);
+    return protocol.formatResponseWithIdJson(allocator, id_json, result);
 }
 
-pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id: i64, parser: *ts.TSParser, text: []const u8) anyerror![]u8 {
+pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8) anyerror![]u8 {
     const tree = ts.ts_parser_parse_string(parser, null, text.ptr, @intCast(text.len));
-    if (tree == null) return protocol.formatResponse(allocator, id, "[]");
+    if (tree == null) return protocol.formatResponseWithIdJson(allocator, id_json, "[]");
     defer ts.ts_tree_delete(tree.?);
 
     const root = ts.ts_tree_root_node(tree.?);
@@ -290,7 +290,7 @@ pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id: i64, parser: *ts.
     }
     try w.writeAll("]");
 
-    return protocol.formatResponse(allocator, id, symbols.items);
+    return protocol.formatResponseWithIdJson(allocator, id_json, symbols.items);
 }
 
 pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: []const u8, text: []const u8) anyerror![]u8 {
