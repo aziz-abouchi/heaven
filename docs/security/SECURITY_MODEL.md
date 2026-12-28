@@ -264,3 +264,7 @@ La CI exécute du code contrôlé par le dépôt, y compris celui des pull reque
 - Les workflows refusent `pull_request_target`, les runners `ubuntu-latest` non déterministes et les références d'actions mutables.
 
 **Limites restantes :** les dépôts apt et leurs paquets, certaines dépendances téléchargées à partir de dépôts Git épinglés par commit, l'index Cargo et l'image exacte du runner ne constituent pas encore une construction hermétique/reproductible complète. Les checksums garantissent l'identité de l'archive attendue, pas l'innocuité du contenu ni la sûreté de l'éditeur. Une provenance signée, des SBOM et une stratégie de mises à jour contrôlées restent nécessaires.
+
+### Permissions effectives au niveau des jobs
+
+Le vérificateur inspecte maintenant chaque bloc `permissions` de workflow et de job, pas uniquement la déclaration globale. Les permissions `write` / `write-all` sont refusées partout, sauf `pages: write` et `id-token: write` dans le job `deploy` du workflow Pages. Les permissions inline sont refusées afin que le périmètre reste auditable. Des fixtures adversariales vérifient l'escalade `contents: write`, `write-all` et le déplacement de `pages: write` vers un autre job.
