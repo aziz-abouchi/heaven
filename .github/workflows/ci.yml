@@ -122,7 +122,15 @@ jobs:
         run: |
           set -euo pipefail
           ./zig-out/bin/heaven run tools/diagnostic_model.hvn | tee "$RUNNER_TEMP/heaven-diagnostic-model.txt"
-          probe_count="$(grep -Ec '^diagnostic probe [0-9]+
+          probe_count="$(grep -Ec '^diagnostic probe [0-9]+' "$RUNNER_TEMP/heaven-diagnostic-model.txt" || true)"
+          ok_count="$(grep -Fxc "Heaven diagnostic model: ok" "$RUNNER_TEMP/heaven-diagnostic-model.txt" || true)"
+          test "$probe_count" -eq 25
+          test "$ok_count" -eq 25
+          if grep -F "Heaven diagnostic model: invalid" "$RUNNER_TEMP/heaven-diagnostic-model.txt"; then
+            echo "Diagnostic model invariant failed" >&2
+            exit 1
+          fi
+
       - name: Inspect final WASM imports against host ABI inventory
         run: node tests/wasm_host_abi_artifact.js
 
