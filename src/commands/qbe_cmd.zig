@@ -26,6 +26,19 @@ const mir_lower = @import("mir_lower");
 const build_options = @import("build_options");
 const compileRoot = mir_lower.compileRoot;
 const isSkippable = mir_lower.isSkippable;
+
+fn sourceSizedCapacity(source_len: usize, divisor: usize, minimum: usize, maximum: usize) usize {
+    return @max(minimum, @min(maximum, source_len / divisor));
+}
+
+fn profileCompilePhase(enabled: bool, phase: []const u8, started_ns: i128) i128 {
+    const now = std.time.nanoTimestamp();
+    if (enabled) {
+        const elapsed_us: u64 = @intCast(@divTrunc(now - started_ns, std.time.ns_per_us));
+        platform.debug.print("[COMPILE-QBE-PROFILE] {s}={d}us\n", .{ phase, elapsed_us });
+    }
+    return now;
+}
 /// Detecte une ligne de definition (fn, let, data, theorem) qui doit
 /// etre evaluee pour peupler engine.fns / engine.macros / etc., plutot
 /// que compilee directement en MIR.
@@ -271,26 +284,44 @@ pub fn runCompileQbe(
     out_path: []const u8,
     target: ?[]const u8,
 ) !void {
+    const profile = platform.getenv("HEAVEN_PROFILE_COMPILE") != null;
+    var phase_started = std.time.nanoTimestamp();
+
     // 1. Lire le source
     const source = try std.fs.cwd().readFileAlloc(alloc, src_path, 16 * 1024 * 1024);
     defer alloc.free(source);
+    phase_started = profileCompilePhase(profile, "source-read", phase_started);
 
-    // 2. Init Heaven + parse
-    var heaven = heaven_expr.Heaven.init(alloc) catch return error.HeavenInit;
+    // 2. Init Heaven avec des réservations proportionnelles au fichier.
+    // Les buffers grandissent à la demande : ces capacités ne sont pas des limites.
+    const initial_nodes = sourceSizedCapacity(source.len, 4, 1_024, 200_000);
+    const initial_pool = sourceSizedCapacity(source.len, 8, 256, 50_000);
+    const initial_lits = sourceSizedCapacity(source.len, 16, 256, 100_000);
+    var heaven = heaven_expr.Heaven.initWithCapacity(
+        alloc, initial_nodes, initial_pool, initial_lits,
+    ) catch return error.HeavenInit;
     defer {
         heaven.deinit();
     }
+    phase_started = profileCompilePhase(profile, "heaven-init", phase_started);
 
     const body = try parseLastExpr(alloc, heaven, source);
+    phase_started = profileCompilePhase(profile, "parse", phase_started);
 
     // 3. MIR
-    platform.debug.print("[COMPILE-QBE] Main body id={d}, tag={s}\n", .{ body, @tagName(heaven.store.get(body).tag) });
+    if (profile) {
+        platform.debug.print("[COMPILE-QBE] Main body id={d}, tag={s}\n", .{
+            body, @tagName(heaven.store.get(body).tag),
+        });
+    }
     var mf = try compileRoot(alloc, heaven.store, &heaven.engine, body);
     defer mf.deinit();
+    phase_started = profileCompilePhase(profile, "mir-lower", phase_started);
 
     // 4. QBE IL
     const ssa = try mir_qbe.emitQbe(alloc, &mf);
     defer alloc.free(ssa);
+    phase_started = profileCompilePhase(profile, "qbe-il", phase_started);
 
     // 5. Ecrire dans un repertoire temporaire
     const qbe_path = build_options.qbe_path;
@@ -313,6 +344,7 @@ pub fn runCompileQbe(
     } else {
         try runChild(alloc, &.{ qbe_path, "-o", "prog.s", "prog.ssa" }, tmp_dir);
     }
+    phase_started = profileCompilePhase(profile, "qbe-backend", phase_started);
 
     if (target) |t| {
         // Cross-compilation : on s'arrete a l'assembleur.
@@ -321,6 +353,7 @@ pub fn runCompileQbe(
         const asm_text = try tmp_dir.readFileAlloc(alloc, "prog.s", 32 * 1024 * 1024);
         defer alloc.free(asm_text);
         try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = asm_text });
+        _ = profileCompilePhase(profile, "assembly-output", phase_started);
         platform.debug.print(
             "[COMPILE-QBE] {s} -> {s} (asm pour target '{s}', pas de binaire)\n",
             .{ src_path, out_path, t },
@@ -345,6 +378,7 @@ pub fn runCompileQbe(
     } else {
         try runChild(alloc, &.{ "cc", "-no-pie", "prog.s", "-o", "prog" }, tmp_dir);
     }
+    phase_started = profileCompilePhase(profile, "native-link", phase_started);
 
     // 8. Copier prog vers out_path, puis rendre executable
     const bin = try tmp_dir.readFileAlloc(alloc, "prog", 32 * 1024 * 1024);
@@ -356,6 +390,7 @@ pub fn runCompileQbe(
     if (comptime @import("builtin").os.tag != .windows) {
         try out_file.chmod(0o755);
     }
+    _ = profileCompilePhase(profile, "binary-copy", phase_started);
 
     platform.debug.print("[COMPILE-QBE] {s} -> {s}\n", .{ src_path, out_path });
 }
