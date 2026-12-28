@@ -17,6 +17,13 @@
 - Actualise la matrice TCP/TLS/UDP/filesystem et distingue les opérations vérifiées des limites de provenance restantes.
 - Documente les chemins fermés avec `NotSupported` et rappelle que l'acquisition self-service n'est pas une sandbox.
 
+## 2026-12-28 — Emprunts Store dans l'inférence HM
+
+- Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType`, `substInType` et `inferApply`, y compris le callee imbriqué.
+- Copie les IDs des opérandes arithmétiques, les enfants et le symbole du `bind` avant les opérations d'inférence susceptibles de faire croître `Store.pool` ou `Store.nodes`.
+- Ajoute des régressions qui réduisent la capacité et forcent la croissance dans les chemins HM imbriqués.
+- Maintient l'audit S0 #38 ouvert jusqu'à classification complète des emprunts.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
