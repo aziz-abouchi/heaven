@@ -1,0 +1,237 @@
+-- tools/diagnostic_model.hvn
+-- Modele source typé commun aux consommateurs CLI, LSP, tests et CI.
+import io
+import stdio
+-- Le statut de preuve est indépendant de la sévérité.
+module DiagnosticModel
+
+data Severity =
+    severity_error
+  | severity_warning
+  | severity_info
+  | severity_hint
+
+data ProofStatus =
+    proof_not_applicable
+  | proof_tested
+  | proof_differentially_validated
+  | proof_trusted
+  | proof_proved
+
+data Position = position Int Int
+data PositionPair = position_pair Position Position
+
+data SourceRange = source_range Position Position
+
+data Related =
+    related String (Option String) (Option SourceRange)
+
+data RelatedList =
+    related_nil
+  | related_cons Related RelatedList
+
+-- Evidence is mandatory when, and only when, the status is "proved".
+-- The kernel identity, version and certificate digest are kept distinct.
+data ProofEvidence = proof_evidence String String String
+
+data DiagnosticData = diagnostic_data (Option ProofEvidence)
+
+data Diagnostic =
+    diagnostic
+      String
+      Severity
+      String
+      String
+      (Option String)
+      (Option SourceRange)
+      RelatedList
+      ProofStatus
+      (Option String)
+      (Option DiagnosticData)
+
+severity_name severity_error = "error"
+severity_name severity_warning = "warning"
+severity_name severity_info = "info"
+severity_name severity_hint = "hint"
+
+proof_status_name proof_not_applicable = "not_applicable"
+proof_status_name proof_tested = "tested"
+proof_status_name proof_differentially_validated = "differentially_validated"
+proof_status_name proof_trusted = "trusted"
+proof_status_name proof_proved = "proved"
+
+severity_lsp_code severity_error = 1
+severity_lsp_code severity_warning = 2
+severity_lsp_code severity_info = 3
+severity_lsp_code severity_hint = 4
+
+-- The constructor remains data-only; validators reject invalid proof claims.
+proof_evidence_valid (some (proof_evidence kernel version digest)) =
+  (if (nonempty_string kernel)
+    (if (nonempty_string version) (nonempty_string digest) false)
+    false)
+proof_evidence_valid none = false
+
+proof_claim_valid proof_proved evidence = (proof_evidence_valid evidence)
+proof_claim_valid _ none = true
+proof_claim_valid _ (some _) = false
+
+-- Validate the proof-status/evidence pair on a complete diagnostic value.
+diagnostic_data_evidence none = none
+diagnostic_data_evidence (some (diagnostic_data evidence)) = evidence
+
+diagnostic_proof_valid (diagnostic code severity message source uri range related status help data) =
+  (proof_claim_valid status (diagnostic_data_evidence data))
+
+related_count related_nil = 0
+related_count (related_cons _ rest) = 1 + (related_count rest)
+
+-- Position coordinates are zero-based UTF-16 code units, as in LSP.
+position_valid (position line character) =
+  (if (>= line 0) (>= character 0) false)
+
+position_before_or_equal (position_pair (position l1 c1) (position l2 c2)) =
+  (if (< l1 l2) true
+    (if (> l1 l2) false
+      (<= c1 c2)))
+
+range_valid (source_range start finish) =
+  (if (position_valid start)
+    (if (position_valid finish)
+      (position_before_or_equal (position_pair start finish))
+      false)
+    false)
+
+optional_range_valid none = true
+optional_range_valid (some range) = (range_valid range)
+
+nonempty_string value = (> (string_length value) 0)
+
+optional_string_valid none = true
+optional_string_valid (some value) = (nonempty_string value)
+
+related_valid (related message uri range) =
+  (if (nonempty_string message)
+    (related_uri_valid (related message uri range))
+    false)
+
+related_uri_valid (related message uri range) =
+  (if (optional_string_valid uri)
+    (optional_range_valid range)
+    false)
+
+related_list_valid related_nil = true
+related_list_valid (related_cons item rest) =
+  (if (related_valid item) (related_list_valid rest) false)
+
+
+ascii_upper c =
+  (if (>= c 65) (<= c 90) false)
+ascii_digit c =
+  (if (>= c 48) (<= c 57) false)
+ascii_code_char c =
+  (if (ascii_upper c) true (ascii_digit c))
+
+code_prefix_valid code i stop =
+  (if (>= i stop) true
+    (if (ascii_code_char (peek_byte (string_ptr code) i))
+      (code_prefix_valid code (+ i 1) stop)
+      false))
+
+code_suffix_digits code i end =
+  (if (>= i end) true
+    (if (ascii_digit (peek_byte (string_ptr code) i))
+      (code_suffix_digits code (+ i 1) end)
+      false))
+
+code_suffix_valid code n suffix_len =
+  (code_suffix_valid_prefix code n suffix_len (- n suffix_len))
+
+code_suffix_valid_prefix code n suffix_len prefix_end =
+  (code_suffix_valid_body code n suffix_len prefix_end (- prefix_end 1))
+
+code_suffix_valid_body code n suffix_len prefix_end body_len =
+  (if (< body_len 1) false
+    (if (> body_len 7) false
+      (if (code_prefix_valid code 1 prefix_end)
+        (code_suffix_digits code prefix_end n)
+        false)))
+
+-- Mirrors the schema pattern: uppercase initial, 1..7 alphanumeric body
+-- characters, then 3..5 trailing digits.
+diagnostic_code_valid code =
+  (diagnostic_code_valid_len code (string_length code))
+
+diagnostic_code_valid_len code n =
+  (if (< n 5) false
+    (if (> n 13) false
+      (if (ascii_upper (peek_byte (string_ptr code) 0))
+        (diagnostic_code_valid_suffixes code n)
+        false)))
+
+diagnostic_code_valid_suffixes code n =
+  (if (code_suffix_valid code n 3) true
+    (if (code_suffix_valid code n 4) true
+      (code_suffix_valid code n 5)))
+
+diagnostic_valid d = (diagnostic_valid_code d)
+
+diagnostic_valid_code (diagnostic code severity message source uri range related status help evidence) =
+  (if (diagnostic_code_valid code)
+    (diagnostic_valid_message (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+diagnostic_valid_message (diagnostic code severity message source uri range related status help evidence) =
+  (if (nonempty_string message)
+    (diagnostic_valid_source (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+diagnostic_valid_source (diagnostic code severity message source uri range related status help evidence) =
+  (if (nonempty_string source)
+    (diagnostic_valid_uri (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+diagnostic_valid_uri (diagnostic code severity message source uri range related status help evidence) =
+  (if (optional_string_valid uri)
+    (diagnostic_valid_help (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+diagnostic_valid_help (diagnostic code severity message source uri range related status help evidence) =
+  (if (optional_string_valid help)
+    (diagnostic_valid_range (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+diagnostic_valid_range (diagnostic code severity message source uri range related status help evidence) =
+  (if (optional_range_valid range)
+    (diagnostic_valid_related (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+diagnostic_valid_related (diagnostic code severity message source uri range related status help evidence) =
+  (if (related_list_valid related)
+    (diagnostic_proof_valid (diagnostic code severity message source uri range related status help evidence))
+    false)
+
+
+-- Smoke contract: "proved" requires evidence; non-proof statuses do not.
+valid_proved_diagnostic _ =
+  diagnostic "HPR001" severity_error "Proof available" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "kernel" "0.1" "sha256:fixture"))))
+
+invalid_proved_diagnostic _ =
+  diagnostic "HPR001" severity_error "Proof missing" "kernel" none none related_nil proof_proved none none
+
+-- Each invariant is evaluated independently so a failing primitive is
+-- localized in CI instead of being hidden by a deeply nested expression.
+model_check (true) = "Heaven diagnostic model: ok"
+model_check (false) = "Heaven diagnostic model: invalid"
+
+putsln (model_check (diagnostic_valid (valid_proved_diagnostic 0)))
+putsln (model_check (not (diagnostic_valid (invalid_proved_diagnostic 0))))
+putsln (model_check (diagnostic_valid (diagnostic "HPR002" severity_warning "Tested" "tooling" none none related_nil proof_tested none none)))
+putsln (model_check (diagnostic_valid (diagnostic "HPR003" severity_info "Trusted" "kernel" none none related_nil proof_trusted none none)))
+putsln (model_check (range_valid (source_range (position 0 0) (position 2 0))))
+putsln (model_check (not (range_valid (source_range (position 2 1) (position 2 0)))))
+putsln (model_check (diagnostic_code_valid "HPR001"))
+putsln (model_check (not (diagnostic_code_valid "HABCDEFGH001")))
+putsln (model_check (not (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none))))
+putsln (model_check (not (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none))))
+putsln (model_check (not (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x"))))))))
