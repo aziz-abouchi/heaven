@@ -1582,3 +1582,8 @@ sont déjà intégrées dans les chapitres :
 
 - `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
 - Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
+
+## 2026-12-28 — Nettoyage MPST idempotent
+
+- `GlobalProtocol.deinit` détache le suffixe avant de libérer récursivement ses nœuds.
+- Ajout d'une régression vérifiant qu'une seconde libération ne réutilise pas un pointeur déjà détruit.
