@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import random
+import subprocess
 try:
     import resource
 except ImportError:  # pragma: no cover - non-POSIX host
@@ -21,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).parent))
-from run import command_version, expand, observed_output, percentile, rapl_counter, run_measured
+from run import expand, observed_output, percentile, rapl_counter
 
 
 def bootstrap_median_ci(values, seed, samples=2000):
@@ -86,7 +87,7 @@ def checked_energy_delta(before, after):
 
 
 def run_scorecard_sample(argv, timeout):
-    """Use child wait accounting for CPU so sub-millisecond jobs are not reported as zero."""
+    """Measure with blocking wait; avoid 1ms procfs polling quantization."""
     energy_before = rapl_counter()
     before = None
     if resource is not None:
@@ -94,7 +95,26 @@ def run_scorecard_sample(argv, timeout):
             before = resource.getrusage(resource.RUSAGE_CHILDREN)
         except (OSError, ValueError):
             before = None
-    sample = run_measured(argv, timeout)
+    started = time.perf_counter()
+    try:
+        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        elapsed = time.perf_counter() - started
+        sample = {
+            "status": "success" if proc.returncode == 0 else "failed",
+            "returncode": proc.returncode, "wall_seconds": elapsed,
+            "stdout": proc.stdout, "stderr": proc.stderr,
+            "rss_peak_kib": None,
+            "rss_method": "unsupported in blocking-wait sampler; no polling approximation",
+        }
+    except subprocess.TimeoutExpired as exc:
+        elapsed = time.perf_counter() - started
+        stdout = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        sample = {"status": "timeout", "returncode": None, "wall_seconds": elapsed,
+                  "stdout": stdout, "stderr": stderr, "rss_peak_kib": None}
+    except OSError as exc:
+        sample = {"status": "unavailable", "returncode": None, "wall_seconds": None,
+                  "stdout": "", "stderr": str(exc), "rss_peak_kib": None}
     after = None
     if resource is not None:
         try:
@@ -118,7 +138,6 @@ def run_scorecard_sample(argv, timeout):
         sample["cpu_method"] = "unsupported"
         sample["cpu_scope"] = None
     return sample
-
 
 def validate_manifest(manifest):
     """Reject ambiguous workload and implementation identities before compiling."""
