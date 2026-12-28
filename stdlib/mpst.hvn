@@ -162,9 +162,12 @@ project_seq_local left right = STSeq left right
 project_mult_known role (MTChoice a b) = STInvalid
 project_mult_known role (MTSelect chooser a b) =
   if chooser == role then
-    STSelect (project_mult_known role a) (project_mult_known role b)
+    select_local (project_mult_known role a) (project_mult_known role b)
   else
     merge_local (project_mult_known role a) (project_mult_known role b)
+select_local STInvalid _ = STInvalid
+select_local _ STInvalid = STInvalid
+select_local left right = STSelect left right
 
 -- Exemple canonique 3-party : A -> B "Hello". B -> C "World". C -> A "Done".
 proto_3 _ = MTStep "A" "B" "Hello"
