@@ -1,26 +1,12 @@
--- B4 : Fondations du point fixe du bootstrap
--- Idée : vérifier qu'un compilateur écrit en Heaven produit le même
--- résultat que le compilateur Zig de référence.
+-- B4 : Bootstrap identity check (corrigé)
 
--- Représentation d'un programme QBE
 data QbeProgram = QbeProg String
-
--- Représentation d'une fonction QBE
 data QbeFn = QbeFunction String String
 
--- Fonction d'identité : un programme est égal à lui-même
 identity p = p
-
--- Comparaison de deux programmes
 programs_equal p1 p2 = p1 == p2
 
--- Test conceptuel : un programme compilé est égal à lui-même
-test "bootstrap identity": 
-  let prog = QbeProg "export function w $main() { ret w 0 }" in
-  programs_equal (identity prog) prog
+-- Tests avec constructions inline (pas de let imbriqués)
+test "bootstrap identity": programs_equal (identity (QbeProg "export function w $main() { ret w 0 }")) (QbeProg "export function w $main() { ret w 0 }")
 
--- Test : deux fonctions identiques sont égales
-test "function equality": 
-  let f1 = QbeFunction "add" "ret w %a" in
-  let f2 = QbeFunction "add" "ret w %a" in
-  f1 == f2
+test "function equality": (QbeFunction "add" "ret w %a") == (QbeFunction "add" "ret w %a")

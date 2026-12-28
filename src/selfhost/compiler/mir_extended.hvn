@@ -1,17 +1,11 @@
--- B3.2 : Compilateur MIR étendu en Heaven
--- Gère plus d'instructions : binop, const, label, jmp, jnz
+-- B3.2 : Compilateur MIR étendu (corrigé)
 
--- Helpers validés
 c2 a b = string_concat a b
 c3 a b c = string_concat (string_concat a b) c
 c4 a b c d = string_concat (string_concat (string_concat a b) c) d
 get_sp = @char_string 32
-get_nl = @char_string 10
 get_comma = @char_string 44
-get_open = @char_string 123
-get_close = @char_string 125
 
--- AST MIR étendu
 data Reg = Reg String
 data Label = Label String
 data BinOp = Add | Sub | Mul | Div
@@ -24,28 +18,32 @@ data MirInstr =
   | JnzMir Reg Label Label
   | RetMir Reg
 
--- Formatage des registres et labels
 fmt_reg (Reg name) = c2 "%" name
 fmt_label (Label name) = c2 "@" name
 
--- Formatage des opérations binaires
 fmt_binop Add = "add"
 fmt_binop Sub = "sub"
 fmt_binop Mul = "mul"
 fmt_binop Div = "div"
 
--- Émission de chaque instruction
-emit_const (ConstMir (Reg dst) n) = 
+-- Émission avec extraction explicite (évite les problèmes de pattern matching)
+emit_const instr = 
+  let (ConstMir (Reg dst) n) = instr in
   c4 (c2 "%" dst) " = " "copy " (int_to_string n)
 
-emit_binop (BinopMir op (Reg dst) (Reg a) (Reg b)) = 
+emit_binop instr =
+  let (BinopMir op (Reg dst) (Reg a) (Reg b)) = instr in
   c4 (c2 "%" dst) " = " (c2 (fmt_binop op) " w ") (c3 (c2 "%" a) get_comma (c2 get_sp (c2 "%" b)))
 
-emit_jmp (JmpMir (Label l)) = c2 "jmp @" l
+emit_jmp instr =
+  let (JmpMir (Label l)) = instr in
+  c2 "jmp @" l
 
-emit_ret (RetMir (Reg r)) = c2 "ret w %" r
+emit_ret instr =
+  let (RetMir (Reg r)) = instr in
+  c2 "ret w %" r
 
--- Tests unitaires
+-- Tests
 test "emit const": (emit_const (ConstMir (Reg "x") 42)) == "%x = copy 42"
 test "emit add": (emit_binop (BinopMir Add (Reg "r") (Reg "a") (Reg "b"))) == "%r = add w %a, %b"
 test "emit jmp": (emit_jmp (JmpMir (Label "end"))) == "jmp @end"
