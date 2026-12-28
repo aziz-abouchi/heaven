@@ -128,12 +128,12 @@ ressources, non une sémantique de récursion MPST.
 
 ### Budget explicite de projection
 
-La projection récursive du prototype linéaire est plafonnée à
-`GlobalProtocol.max_projection_steps` (512 étapes). Au-delà,
-`ProtocolTooDeep` est retournée avant une récursion de pile non bornée.
+La projection du prototype linéaire est désormais itérative. `project`
+applique un budget par défaut de 512 interactions ; `projectBounded` permet
+au demandeur de fixer un budget explicite plus élevé. Au-delà,
+`ProtocolTooDeep` est retournée avant une consommation de mémoire non bornée.
 Cette limite est une protection de ressources, pas une limite de la
-sémantique MPST ; une future représentation devra parcourir les protocoles
-longs de manière itérative. La vérification de dualité `isDual` est également itérative et rejette
+sémantique MPST. La vérification de dualité `isDual` est également itérative et rejette
 les continuations cycliques malformées. Elle ne reconnaît pas de récursion
 MPST explicite : celle-ci exige toujours une représentation `mu/var`.
 
@@ -146,3 +146,14 @@ couvrent 10 000 interactions et une paire de continuations cycliques.
 La fonction conserve son paramètre `Store` pour compatibilité d'API,
 mais la comparaison structurelle n'en dépend pas. Aucun raisonnement
 coinductif sur des protocoles récursifs n'est introduit.
+
+
+### Projection itérative et budget contrôlé par l'appelant
+
+La projection ne consomme plus de pile proportionnelle à la longueur du
+protocole. Elle collecte les interactions pertinentes, puis construit la
+continuation en ordre inverse. `project` conserve un budget prudent de
+512 interactions ; `projectBounded` permet un budget explicite adapté au
+contexte. Un test projette un protocole de 10 001 interactions dans le
+budget choisi, sans récursion. Les allocations de sortie restent
+proportionnelles au nombre d'interactions concernant le rôle.
