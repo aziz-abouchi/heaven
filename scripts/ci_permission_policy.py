@@ -52,7 +52,11 @@ def permission_blocks(source):
 
 def permission_policy_errors(path, source):
     errors = []
+    seen_blocks = set()
     for job_name, entries in permission_blocks(source):
+        if job_name in seen_blocks:
+            errors.append(f"duplicate permissions block: {job_name or 'workflow'}")
+        seen_blocks.add(job_name)
         if not entries:
             errors.append("empty or unsupported permissions block")
         seen_scopes = set()
