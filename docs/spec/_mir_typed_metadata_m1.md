@@ -41,7 +41,7 @@ Cet ajout est une fondation additive. Une table sparse autonome indexée par Reg
 - migré l'interpréteur, QBE ou WASM ;
 - changé la sémantique du MIR historique.
 
-Ces opérations doivent être faites dans des incréments séparés, avec remappage des métadonnées lors du lifting de closures, de la fusion SCC, des transformations SSA et de toute copie de blocs. L'intégration doit échouer explicitement si une transformation oublie de copier ou remapper les métadonnées.
+Ces opérations doivent être faites dans des incréments séparés, après audit des constructeurs, destructeurs, copies et chemins de lifting/fusion de `MirFunction`. Le remappage devra couvrir le lifting de closures, la fusion SCC, les transformations SSA et toute copie de blocs. L'intégration doit échouer explicitement si une transformation oublie de copier ou remapper les métadonnées.
 
 ## Tests ajoutés
 
@@ -56,8 +56,8 @@ Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI
 
 ## Suite
 
-1. Introduire une table compacte indexée par `Reg`, avec trous explicites et aucune valeur par défaut implicite.
-2. Ajouter des opérations d'insertion/remappage transactionnelles pour les copies et fusions MIR.
-3. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
-4. Typer les constantes, résultats d'opérations et entrées phi.
-5. Construire V2 types et V3 QTT avant toute activation de lowering typé.
+1. Auditer le cycle de vie de `MirFunction` et chaque transformation qui crée, copie, décale ou fusionne des registres.
+2. Intégrer la table sparse à `MirFunction` avec ownership/deinit explicites, sans modifier encore la sémantique d'exécution.
+3. Ajouter des opérations transactionnelles de remappage pour les copies, le lifting et les fusions MIR, avec tests de conservation.
+4. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
+5. Typer les constantes, résultats d'opérations et entrées phi ; ensuite seulement activer progressivement le lowering typé et la migration de l'interpréteur.
