@@ -61,13 +61,15 @@ fn jsonValueMatchesSchemaType(value: std.json.Value, schema_type: []const u8) bo
     return false;
 }
 
-fn writeAllStdout(bytes: []const u8) !void {
-    var offset: usize = 0;
-    while (offset < bytes.len) {
-        const written = try platform.writeStdout(bytes[offset..]);
-        if (written == 0) return error.WriteZero;
-        offset += written;
+const StdoutWriter = struct {
+    pub fn write(_: *@This(), bytes: []const u8) !usize {
+        return platform.writeStdout(bytes);
     }
+};
+
+fn writeAllStdout(bytes: []const u8) !void {
+    var writer = StdoutWriter{};
+    try mcp_framing.writeAll(&writer, bytes);
 }
 
 pub const McpServer = struct {
