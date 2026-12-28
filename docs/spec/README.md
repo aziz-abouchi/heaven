@@ -186,6 +186,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
+- [`_hab_web_backend.md`](./_hab_web_backend.md) — contrat du Hab Web Target, manifeste versionné, runtime navigateur et garanties de déploiement ; cible distincte du framework Hab généraliste.
+
 - [`_hab_framework_roadmap.md`](./_hab_framework_roadmap.md) — feuille de route indépendante du framework web généraliste Hab : runtime réactif, composants, plateforme navigateur, accessibilité, sécurité, performance et migration Heaven-native.
 
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
