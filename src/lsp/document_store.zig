@@ -84,6 +84,7 @@ fn checkDocumentSize(size: usize) !void {
 }
 
 fn checkTotalSize(current_total: usize, old_size: usize, new_size: usize) !void {
+    if (old_size > current_total) return error.InternalAccountingInvariant;
     const retained = current_total - old_size;
     if (retained > MAX_TOTAL_DOCUMENT_BYTES or new_size > MAX_TOTAL_DOCUMENT_BYTES - retained)
         return error.TotalDocumentBudgetExceeded;
