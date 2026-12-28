@@ -1,3 +1,9 @@
+## 2026-12-28 — Synchronisation roadmap, SemVer et GREEN & FAST
+
+- Clarification des jalons de roadmap comme cibles SemVer candidates, distinctes des releases réellement publiées.
+- Alignement des critères de roadmap sur les gates de correction et les objectifs GREEN (ressources) / FAST (durée d'exécution), mesurés séparément.
+- La politique normative des versions indépendantes et de compatibilité reste dans `docs/spec/_versioning_policy.md`.
+
 ## 2026-12-28 — REPL type-driven et état réel de l'inférence
 
 - Ajout d'une spécification de première classe pour le REPL type-driven : exploration, contexte, holes, preuves, évaluation sûre et intégration HDE.
