@@ -2334,6 +2334,13 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
     test_step.dependOn(&b.addRunArtifact(test_mcp_label).step);
+
+    // MCP stdio framing, JSON-RPC validation and tool dispatch tests.
+    const test_mcp_server = b.addTest(.{ .root_module = mcp_server_mod });
+    const run_mcp_server = b.addRunArtifact(test_mcp_server);
+    const mcp_server_test_step = b.step("test-mcp-server", "Run MCP server and transport tests");
+    mcp_server_test_step.dependOn(&run_mcp_server.step);
+    test_step.dependOn(&run_mcp_server.step);
     const test_split_expr_var = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/runtime/shell/split_expr_var.zig"),
         .target = target,
