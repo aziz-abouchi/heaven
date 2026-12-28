@@ -971,56 +971,65 @@ pub const TypeChecker = struct {
 
         const func_type = try self.inferType(ctx, apply_node.payload);
 
-        // Type-dép v1b : si la fonction est un univers (type-constructeur),
-        // l'application reste dans le même univers.
+        // Type constructors inhabit a universe. Keep the existing constructor
+        // convention, but do not confuse it with ordinary function application.
         if (self.universeLevel(func_type)) |lvl| {
             return try self.getUniverse(lvl);
         }
 
-        const func_type_node = self.store.get(func_type);
-        if (func_type_node.tag != .apply) return TypeError.NotAFunction;
+        // Store.apply is n-ary. A curried dependent function must consume every
+        // argument in order, substituting each one into the next codomain.
+        // Snapshot the argument span because checking may grow the Store.
+        const application_args = try self.store.snapshotArgs(
+            self.allocator,
+            self.store.applyArgs(apply_node),
+        );
+        defer self.allocator.free(application_args);
+        if (application_args.len == 0) return TypeError.NotAFunction;
 
-        const pi_fn = self.store.get(func_type_node.payload);
-        if (pi_fn.tag != .sym) return TypeError.NotAFunction;
-        const pi_name = self.store.interner.resolve(pi_fn.payload);
+        var current_type = func_type;
+        for (application_args) |argument_id| {
+            const current_node = self.store.get(current_type);
+            if (current_node.tag != .apply) return TypeError.NotAFunction;
 
-        const pi_args = self.store.applyArgs(func_type_node);
-        if (pi_args.len != 2) return TypeError.NotAFunction;
+            const head = self.store.get(current_node.payload);
+            if (head.tag != .sym) return TypeError.NotAFunction;
+            const head_name = self.store.interner.resolve(head.payload);
 
-        if (std.mem.eql(u8, pi_name, "->")) {
-            const arg = self.store.applyArgs(apply_node);
-            if (arg.len != 1) return TypeError.NotAFunction;
-            // checkType/inferType may allocate in Store and relocate pool.
-            // Copy both IDs before entering that potentially mutating path.
-            const argument_id = arg[0];
-            const domain_type = pi_args[0];
-            const codomain_type = pi_args[1];
+            const type_args = try self.store.snapshotArgs(
+                self.allocator,
+                self.store.applyArgs(current_node),
+            );
+            defer self.allocator.free(type_args);
+            if (type_args.len != 2) return TypeError.NotAFunction;
+
+            if (std.mem.eql(u8, head_name, "->")) {
+                const domain_type = type_args[0];
+                const codomain_type = type_args[1];
+                try self.checkType(ctx, argument_id, domain_type);
+                current_type = codomain_type;
+                continue;
+            }
+
+            if (!std.mem.eql(u8, head_name, "Pi")) return TypeError.NotAFunction;
+
+            const binder = self.store.get(type_args[0]);
+            if (binder.tag != .bind) return TypeError.NotAFunction;
+            const binder_children = try self.store.snapshotArgs(
+                self.allocator,
+                self.store.spanSliceConst(binder.span_a),
+            );
+            defer self.allocator.free(binder_children);
+            if (binder_children.len != 2) return TypeError.NotAFunction;
+
+            const param_name = self.store.interner.resolve(binder.payload);
+            const domain_type = binder_children[0];
+            const codomain_type = type_args[1];
             try self.checkType(ctx, argument_id, domain_type);
-            return codomain_type;
+            current_type = try self.substVar(codomain_type, param_name, argument_id);
         }
 
-        if (!std.mem.eql(u8, pi_name, "Pi")) return TypeError.NotAFunction;
-
-        const binder = self.store.get(pi_args[0]);
-        if (binder.tag != .bind) return TypeError.NotAFunction;
-
-        // inferType() may grow the Store pool while synthesizing a signature.
-        // Read the current pool only after inference, never a stale slice.
-        const binder_children = binder.span_a.slice(self.store.pool.items);
-        if (binder_children.len != 2) return TypeError.NotAFunction;
-
-        const param_name = self.store.interner.resolve(binder.payload);
-        const type_a = binder_children[0];
-        const type_b = pi_args[1];
-
-        // ⚠️ Prendre le dernier enfant comme argument
-        const apply_args = self.store.applyArgs(apply_node);
-        if (apply_args.len == 0) return TypeError.NotAFunction;
-        const arg = apply_args[apply_args.len - 1];
-
-        try self.checkType(ctx, arg, type_a);
-
-        return self.substVar(type_b, param_name, arg);
+        return current_type;
     }
 
     fn inferFunctionSignatureType(
