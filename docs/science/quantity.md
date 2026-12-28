@@ -13,6 +13,8 @@ Une `Quantity` stocke sa valeur canonique en unités SI sous forme `f64`. Ainsi,
 
 Une `ExactQuantity` parallèle stocke la valeur canonique sous forme de rationnel réduit `i64/u64` fourni par `src/core/rational.zig`. Les conversions km/m/cm et les opérations arithmétiques sont exactes tant que les bornes du rationnel sont respectées ; tout dépassement est un rejet explicite. `Quantity` reste disponible pour les mesures flottantes et les interfaces numériques.
 
+`ExactBoundedQuantity`, dans `src/science/uncertainty.zig`, étend ce modèle aux intervalles fermés : les deux extrémités restent des rationnels exacts et les opérations calculent les extrema exacts. La variante `BoundedQuantity` en `f64` reste séparée et ne prétend pas à l'arrondi dirigé.
+
 ## Exemple Zig
 
 ```zig
@@ -29,7 +31,8 @@ const metres_per_second = try speed.in(q.SI.metre_per_second);
 - Conversions de km, m et cm ; sept unités de base ; m/s et N comme unités dérivées d'exemple.
 - `Quantity` conserve des valeurs `f64` : ses calculs ne sont pas exacts en arithmétique réelle.
 - `ExactQuantity` conserve des valeurs rationnelles exactes et rejette les dépassements `i64/u64` ; elle n'est pas une arithmétique de précision arbitraire.
-- Aucune incertitude, propagation statistique, calibration, parsing, sérialisation ni intégration au système de types Heaven n'est revendiquée.
+- Les intervalles exacts bornés ne constituent ni un modèle probabiliste ni une garantie de précision arbitraire ; les dépassements rationnels sont rejetés.
+- Aucune propagation statistique, calibration, parsing, sérialisation ni intégration au système de types Heaven n'est revendiquée.
 - Les tests Zig établissent le comportement du prototype pour les cas couverts ; ils ne constituent pas une preuve formelle du module.
 
 ## Étapes suivantes

@@ -1582,3 +1582,16 @@ sont déjà intégrées dans les chapitres :
 
 - `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
 - Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
+
+## 2026-12-28 — Opérations d'intersection d'intervalles exacts
+
+- `ExactBoundedQuantity.contains` teste l'appartenance avec des bornes rationnelles exactes et inclusives.
+- `intersects` et `intersection` respectent les dimensions physiques ; les intervalles fermés qui se touchent ont une intersection ponctuelle, les intervalles disjoints renvoient `null`.
+- Tests pour bornes partagées, disjonction et incompatibilité dimensionnelle.
+
+
+## 2026-12-28 — Appartenance d'intervalle avec conversion d'unité
+
+- `contains` explicite désormais que sa valeur est déjà en unités SI canoniques.
+- Ajout de `containsIn(value, unit)` : conversion rationnelle exacte et rejet des dimensions incompatibles.
+- Tests avec kilomètres/mètres, valeur hors intervalle et dimension temps incompatible.
