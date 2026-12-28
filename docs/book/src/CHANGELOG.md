@@ -1,3 +1,12 @@
+## 2026-12-28 — Explicabilité obligatoire et liée au commit
+
+- Rend obligatoire une explication structurée pour chaque correction, optimisation ou refactorisation.
+- Sépare problème/objectif, faits observés, inférences, hypothèses, garanties formelles, justification, alternatives, effets attendus, risques et plan de validation.
+- Stocke les textes dans des champs bornés possédés par la transaction, sans dépendance à des slices mutables de l'appelant.
+- Calcule un digest SHA-256 déterministe de l'explication et du digest du dossier d'évidence ; lie ce digest à l'autorisation de commit.
+- Rejette les explications absentes, incomplètes ou modifiées après la préparation, après vérification ou avant commit.
+- Précise que l'intégrité du texte ne prouve pas sa véracité : les artefacts d'évidence doivent être résolus et vérifiés séparément.
+
 ## 2026-12-28 — Comparaison Pareto des candidats
 
 - Ajoute des vecteurs de métriques avec couverture explicite.
