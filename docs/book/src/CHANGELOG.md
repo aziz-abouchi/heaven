@@ -1,8 +1,8 @@
-## 2026-12-28 — Correction du statut réel des capacités
-
 ## 2026-12-28 — Architecture convergente HoTT, QTT, MPST, River et OTP
 
 - Port propre du document de convergence : contrats de frontière, ordre de construction du noyau, limites MPST/OTP/River, statuts de preuve et trajectoire de compilation WASI auto-hébergée. Le document distingue explicitement propositions, code existant et garanties démontrées.
+
+## 2026-12-28 — Correction du statut réel des capacités
 
 
 - Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
