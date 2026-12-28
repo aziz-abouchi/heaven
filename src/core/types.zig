@@ -838,3 +838,49 @@ test "infer bind returns body type and restores shadowed binding" {
     const after_name = store.interner.resolve(after_node.payload);
     try std.testing.expectEqualStrings("Bool", after_name);
 }
+
+
+test "infer application unifies a lambda parameter with its argument" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const lambda = try store.lambdaNative(&.{"x"}, x);
+    const argument = try store.int(42);
+    const application = try store.apply(lambda, &.{argument});
+    const lowered = try store.lowerRec(application);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+}
+
+test "infer arithmetic rejects incompatible operand types" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const integer = try store.int(1);
+    const string = try store.string("not an integer");
+    const addition = try store.binop("+", integer, string);
+    const lowered = try store.lowerRec(addition);
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
+}
+
+test "infer unification rejects infinite types with occurs check" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const integer = try infer.int();
+    const recursive = try infer.func(variable, integer);
+    try std.testing.expectError(error.TypeMismatch, infer.unify(variable, recursive));
+}
