@@ -1746,3 +1746,11 @@ sont déjà intégrées dans les chapitres :
 - Les entrées non reconnues, mal indentées ou imbriquées dans un bloc `permissions` ne sont plus ignorées silencieusement : elles provoquent un rejet.
 - Les commentaires et lignes vides restent admis ; les permissions doivent respecter le mapping scalaire explicitement couvert par les tests.
 - Ajout de fixtures négatives pour une permission imbriquée et une entrée mal formée.
+
+
+## 2026-12-28 — Erreurs JSON-RPC pour paramètres LSP invalides
+
+- Ajout de l'erreur standard `InvalidParams` (-32602) pour les requêtes hover et documentSymbol dont les paramètres obligatoires sont absents ou mal typés.
+- Les URI valides qui ne correspondent pas à un document ouvert continuent de produire un résultat vide, distinct d'une erreur de structure des paramètres.
+- Ajout d'un test du code d'erreur, de l'identifiant de requête et du message JSON décodé.
+- L'annulation et les erreurs d'enveloppe `InvalidRequest` restent à traiter.
