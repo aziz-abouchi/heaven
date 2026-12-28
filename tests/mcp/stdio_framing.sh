@@ -35,7 +35,7 @@ def run_chunks(chunks):
     return code, stdout, stderr
 
 request = b'{"jsonrpc":"2.0","id":91,"method":"initialize","params":{}}\n'
-tools_list = b'{"jsonrpc":"2.0","id":92,"method":"tools/list","params":{}}\\n'
+tools_list = b'{"jsonrpc":"2.0","id":92,"method":"tools/list","params":{}}\n'
 code, stdout, stderr = run_chunks([request[:7], request[7:23], request[23:], tools_list])
 if code != 0:
     raise SystemExit(f"fragmented frame failed ({code}): {stderr[-2000:]!r}")
