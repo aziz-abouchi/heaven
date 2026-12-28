@@ -902,16 +902,16 @@ pub const Engine = struct {
             total_bytes +|= process.links.capacity *| @sizeOf(u32);
         }
         const store_stats = self.store.stats();
-        return try std.fmt.bufPrint(
+        return std.fmt.bufPrint(
             out,
-            "{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}, " ++
+            "{{\"mem_kb\": {d}, \"processes\": {d}, \"process_mem\": {d}, " ++
                 "\"store_nodes\": {d}, \"store_nodes_capacity\": {d}, " ++
                 "\"store_literals\": {d}, \"store_literals_capacity\": {d}, " ++
                 "\"store_pool\": {d}, \"store_pool_capacity\": {d}, " ++
                 "\"store_symbols\": {d}, \"store_symbols_capacity\": {d}, " ++
                 "\"store_interner_map\": {d}, \"store_interner_map_capacity\": {d}, " ++
                 "\"store_used_buffer_bytes\": {d}, \"store_reserved_buffer_bytes\": {d}, " ++
-                "\"store_interned_string_bytes\": {d}}}",
+                "\"store_interned_string_bytes\": {d}}}}}",
             .{
                 total_bytes / 1024, process_count, total_bytes,
                 store_stats.nodes_len, store_stats.nodes_capacity,
@@ -922,7 +922,7 @@ pub const Engine = struct {
                 store_stats.used_buffer_bytes, store_stats.reserved_buffer_bytes,
                 store_stats.interned_string_bytes,
             },
-        );
+        ) catch error.StoreCapacityExceeded;
     }
 
     pub fn eval(self: *Engine, id: Id) EvalError!Id {
