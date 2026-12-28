@@ -2920,6 +2920,27 @@ test "QTT usage analysis keeps linear and erased distinct" {
         validateSymbolQuantity(&store, resource, "resource", .erased));
 }
 
+test "QTT usage analysis rejects unmodeled pattern and short-circuit control flow" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const match_fn = try store.sym("match");
+    const resource = try store.sym("resource");
+    const other = try store.sym("other");
+    const match_expr = try store.apply(match_fn, &.{ resource, other });
+    try std.testing.expectError(error.UnsupportedControlFlow,
+        analyzeSymbolUsage(&store, match_expr, "resource"));
+}
+
+test "QTT usage analysis rejects proposition relations pending proof-use rules" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+    const left = try store.sym("resource");
+    const right = try store.sym("resource");
+    const relation = try store.relation("Eq", &.{left}, &.{right});
+    try std.testing.expectError(error.UnsupportedUsageForm,
+        analyzeSymbolUsage(&store, relation, "resource"));
+}
+
 test "QTT usage analysis rejects unsupported expression tags" {
     var store = Store.init(std.testing.allocator);
     defer store.deinit();
