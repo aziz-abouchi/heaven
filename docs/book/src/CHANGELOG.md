@@ -3,6 +3,7 @@
 - Assemble les trames JSON-RPC fragmentées entre lectures stdin et traite plusieurs trames par lecture.
 - Fixe une limite explicite de 1 MiB par trame ; un message trop long ou un EOF au milieu d'une trame ferme le transport.
 - Centralise les écritures stdout jusqu'à complétion ; une écriture nulle ou une erreur interrompt le serveur au lieu de poursuivre avec un flux tronqué.
+- Évite les déplacements répétés du tampon : le consommateur avance un curseur et compacte une seule fois avant la lecture suivante.
 - Préserve les IDs JSON-RPC chaîne et numériques, supprime les réponses aux notifications et décode les chaînes JSON retournées par Heaven.
 - Ajoute des tests unitaires de frontières de lecture, CRLF, lots, EOF incomplet, dépassement et écritures partielles/en erreur. Le test E2E echo avec caractères arbitraires reste à compléter.
 
