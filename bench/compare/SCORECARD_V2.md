@@ -34,10 +34,11 @@ required because the report includes a bootstrap interval for the median.
 
 ## Scope
 
-The current scorecard has two workloads:
+The current scorecard has three workloads:
 
 1. Integer arithmetic and loop/control-flow overhead.
 2. Allocation, sequential writes and reads over an 8 MiB buffer.
+3. Naive recursive Fibonacci(30), stressing recursive calls and branching.
 
 The native comparison currently covers Heaven/QBE, C, C++, Rust, Zig and Go.
 This is not yet a broad language shootout. It does not cover strings,
