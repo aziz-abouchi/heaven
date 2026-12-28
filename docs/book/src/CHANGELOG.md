@@ -6,6 +6,12 @@
 - Préserve les IDs JSON-RPC chaîne et numériques, supprime les réponses aux notifications et décode les chaînes JSON retournées par Heaven.
 - Ajoute des tests unitaires de frontières de lecture, CRLF, lots, EOF incomplet, dépassement et écritures partielles/en erreur. Le test E2E echo avec caractères arbitraires reste à compléter.
 
+## 2026-12-28 — Store : contrat de durée de vie des chaînes internées
+
+- Documente que `StringInterner.resolve` retourne une tranche adossée à une allocation par chaîne, stable à travers les croissances de la table de pointeurs et de la map.
+- Ajoute des tests de croissance forcée (4 096 entrées) et d'interning d'une sous-tranche empruntée.
+- Cette garantie s'arrête explicitement à la désinitialisation de l'interner ; l'audit global des emprunts Store reste ouvert.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
@@ -20,6 +26,17 @@
 - Met à jour le wrapper DNS pour acquérir les deux capabilities distinctes.
 - Ajoute des tests négatifs de séparation des kinds et documente que les sockets UDP exposent encore des descripteurs OS bruts.
 
+
+## 2026-12-28 — Mise à jour du trust base Store
+
+- Retire l'affirmation obsolète selon laquelle `Store.init` masque encore les échecs de préallocation.
+- Distingue la correction des réservations fallibles de l'audit S0 des emprunts, qui reste ouvert.
+- Synchronise le trust base et le modèle de sécurité sans revendiquer une sûreté mémoire globale.
+
+## 2026-12-28 — Matrice d'enforcement des capabilities
+
+- Actualise la matrice TCP/TLS/UDP/filesystem et distingue les opérations vérifiées des limites de provenance restantes.
+- Documente les chemins fermés avec `NotSupported` et rappelle que l'acquisition self-service n'est pas une sandbox.
 
 ## 2026-12-28 — Emprunts Store dans l'inférence HM
 
