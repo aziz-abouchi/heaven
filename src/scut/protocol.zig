@@ -82,3 +82,17 @@ test "diagnostic notification JSON-escapes document URIs" {
 pub fn formatResponse(allocator: std.mem.Allocator, id: i64, result: []const u8) anyerror![]u8 {
     return std.fmt.allocPrint(allocator, "{s}\"jsonrpc\":\"2.0\",\"id\":{d},\"result\":{s}{s}", .{ "{", id, result, "}" });
 }
+
+/// Format a JSON-RPC response with an already JSON-encoded integer or string id.
+pub fn formatResponseWithIdJson(allocator: std.mem.Allocator, id_json: []const u8, result: []const u8) anyerror![]u8 {
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{s}}}", .{ id_json, result });
+}
+
+test "JSON-RPC response preserves string request identifiers" {
+    const allocator = std.testing.allocator;
+    const message = try formatResponseWithIdJson(allocator, "\"request-42\"", "null");
+    defer allocator.free(message);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, message, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("request-42", parsed.value.object.get("id").?.string);
+}
