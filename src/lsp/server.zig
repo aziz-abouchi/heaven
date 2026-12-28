@@ -155,7 +155,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             defer allocator.free(resp);
             // Notifications never receive JSON-RPC responses, even when a
             // request-oriented handler was reused to execute their method.
-            if (is_notification and !known_notification) continue;
+            if (!shouldEmitResponse(id_field_present, known_notification)) continue;
             if (!writeMessage(resp)) return;
             // Commit the lifecycle transition only after the shutdown
             // response has been completely emitted.
@@ -190,6 +190,19 @@ fn isNotificationMethod(method: []const u8) bool {
         std.mem.eql(u8, method, "textDocument/didOpen") or
         std.mem.eql(u8, method, "textDocument/didChange") or
         std.mem.eql(u8, method, "textDocument/didClose");
+}
+
+/// A request response requires an id. A known LSP notification may still
+/// produce an outbound server notification (for example publishDiagnostics).
+fn shouldEmitResponse(has_id: bool, known_notification_method: bool) bool {
+    return has_id or known_notification_method;
+}
+
+test "LSP suppresses responses to id-less requests but preserves diagnostics notifications" {
+    try std.testing.expect(!shouldEmitResponse(false, false));
+    try std.testing.expect(shouldEmitResponse(false, true));
+    try std.testing.expect(shouldEmitResponse(true, false));
+    try std.testing.expect(shouldEmitResponse(true, true));
 }
 
 test "LSP notification methods are classified explicitly" {
