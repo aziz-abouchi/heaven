@@ -1,0 +1,28 @@
+-- tools/doctor.hvn
+-- Premier diagnostic auto-heberge : controle la presence des entrees
+-- structurantes du depot. Les controles OS/outils externes restent
+-- dans le doctor bootstrap jusqu'a portage des primitives processus/env.
+import io
+import stdio
+
+file_present path = (catch (string_length (readFile path)) 0) > 0
+
+doctor_file label path =
+  (seq
+    (puts label)
+    (if (file_present path)
+      (putsln " : ok")
+      (putsln " : absent")))
+
+doctor =
+  (seq
+    (putsln "Heaven doctor (noyau de controle du depot)")
+    (doctor_file "build.zig" "build.zig")
+    (doctor_file "build.zig.zon" "build.zig.zon")
+    (doctor_file "build.sh" "build.sh")
+    (doctor_file "Core test suite" "core/test_suite.hvn")
+    (doctor_file "Kernel source" "src/kernel/kernel.zig")
+    (doctor_file "Diagnostic schema" "docs/spec/diagnostic.schema.json")
+    (putsln "Note : Zig, QBE, Git et versions OS ne sont pas encore controles ici."))
+
+doctor
