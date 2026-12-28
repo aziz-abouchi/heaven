@@ -936,6 +936,10 @@ test "infer occurs check rejects unsupported Core nodes conservatively" {
 
     const hole = try store.hole(0);
     try std.testing.expectError(error.ExtensionNotLowered, infer.occurs("_t0", hole));
+
+    const constructor = try store.sym("Box");
+    const wrapped_hole = try store.apply(constructor, &.{hole});
+    try std.testing.expectError(error.ExtensionNotLowered, infer.occurs("_t0", wrapped_hole));
 }
 
 test "infer unification rejects infinite types with occurs check" {
