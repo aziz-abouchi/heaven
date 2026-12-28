@@ -285,6 +285,21 @@ test "unify is atomic when a later argument fails" {
     subst.deinit();
 }
 
+test "walk terminates on manually constructed cyclic substitutions" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var subst = Subst.init(allocator);
+    defer subst.deinit();
+
+    const h0 = try store.hole(0);
+    const h1 = try store.hole(1);
+    try subst.bind(0, h1);
+    try subst.bind(1, h0);
+    const walked = subst.walk(&store, h0);
+    try std.testing.expect(walked == h0 or walked == h1);
+}
+
 test "unify compares binding contents rather than only binder names" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
