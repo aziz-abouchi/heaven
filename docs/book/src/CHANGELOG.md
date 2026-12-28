@@ -1576,3 +1576,10 @@ sont déjà intégrées dans les chapitres :
 
 - Le contrôle n'autorise désormais que les valeurs exactes `pages: write` et `id-token: write` dans le job `deploy` de `deploy.yml`.
 - Ajout de tests adversariaux empêchant `pages: write-all` et `id-token: write-all` de bénéficier de l'exception réservée aux permissions minimales.
+
+
+## 2026-12-28 — Parseur de permissions strictement fermé
+
+- Les entrées non reconnues, mal indentées ou imbriquées dans un bloc `permissions` ne sont plus ignorées silencieusement : elles provoquent un rejet.
+- Les commentaires et lignes vides restent admis ; les permissions doivent respecter le mapping scalaire explicitement couvert par les tests.
+- Ajout de fixtures négatives pour une permission imbriquée et une entrée mal formée.
