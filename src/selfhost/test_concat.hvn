@@ -1,0 +1,2 @@
+test "concat avec ++": "hello" ++ "world" == "helloworld"
+test "concat avec ++ 2": "a" ++ "b" == "ab"

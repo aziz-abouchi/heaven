@@ -1,0 +1,12 @@
+-- B3.1-a : Premier émetteur QBE avec string_concat
+
+data Reg = Reg String
+data Instr = Add Reg Reg | Ret Reg
+
+fmt_reg (Reg name) = string_concat "%" name
+fmt_instr (Add r1 r2) = string_concat (string_concat "add " (fmt_reg r1)) (string_concat ", " (fmt_reg r2))
+fmt_instr (Ret r) = string_concat "ret " (fmt_reg r)
+
+test "fmt_reg": (fmt_reg (Reg "x")) == "%x"
+test "fmt_instr Add": (fmt_instr (Add (Reg "a") (Reg "b"))) == "add %a, %b"
+test "fmt_instr Ret": (fmt_instr (Ret (Reg "x"))) == "ret %x"

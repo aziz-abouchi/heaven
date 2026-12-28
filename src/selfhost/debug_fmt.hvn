@@ -1,0 +1,13 @@
+data Reg = Reg String
+
+fmt_reg (Reg name) = "%" ++ name
+
+-- Test 1: juste l'appel, pas de comparaison
+test "fmt_reg retourne quoi": fmt_reg (Reg "x")
+
+-- Test 2: juste la concaténation
+test "concat simple": "%" ++ "x"
+
+-- Test 3: extraction du nom
+get_name (Reg name) = name
+test "get_name": get_name (Reg "x")

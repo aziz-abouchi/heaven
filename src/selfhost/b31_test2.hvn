@@ -1,0 +1,12 @@
+data Reg = Reg String
+
+fmt_reg (Reg name) = "%" ++ name
+
+-- Essai 1: avec assert_eq explicite
+test "fmt_reg avec assert_eq": assert_eq (fmt_reg (Reg "x")) == "%x"
+
+-- Essai 2: sans parenthèses autour de l'appel
+test "fmt_reg sans parens": fmt_reg (Reg "x") == "%x"
+
+-- Essai 3: avec let pour séparer
+test "fmt_reg avec let": let result = fmt_reg (Reg "x") in result == "%x"
