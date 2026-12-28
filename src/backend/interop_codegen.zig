@@ -169,12 +169,22 @@ pub fn emitWit(allocator: Allocator, source: []const u8) ![]u8 {
     return out.toOwnedSlice(allocator);
 }
 
+/// Injective encoding from the accepted WIT kebab-case alphabet to C identifiers.
+///
+/// A plain '-' -> '_' replacement is not injective across concatenated package
+/// components: "foo-bar:baz" and "foo:bar-baz" both become "foo_bar_baz".
+/// Since '_' is forbidden by validKebab, "_x2d_" is an unambiguous escape.
 fn cIdentifier(allocator: Allocator, name: []const u8) ![]u8 {
-    const result = try allocator.dupe(u8, name);
-    for (result) |*ch| {
-        if (ch.* == '-') ch.* = '_';
+    var result: std.ArrayList(u8) = .empty;
+    errdefer result.deinit(allocator);
+    for (name) |ch| {
+        if (ch == '-') {
+            try result.appendSlice(allocator, "_x2d_");
+        } else {
+            try result.append(allocator, ch);
+        }
     }
-    return result;
+    return result.toOwnedSlice(allocator);
 }
 
 pub fn emitCHeader(allocator: Allocator, source: []const u8) ![]u8 {
@@ -470,6 +480,38 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, header, "int64_t hvn_heaven_calculator_api_add(int64_t lhs, int64_t rhs);") != null);
     try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_heaven_calculator_api_negate(int32_t value);") != null);
     try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float value);") != null);
+}
+
+
+test "C identifier mangling is injective across package component boundaries" {
+    const allocator = std.testing.allocator;
+    const first = try cIdentifier(allocator, "foo-bar");
+    defer allocator.free(first);
+    const second = try cIdentifier(allocator, "foo");
+    defer allocator.free(second);
+    const third = try cIdentifier(allocator, "bar-baz");
+    defer allocator.free(third);
+    const fourth = try cIdentifier(allocator, "baz");
+    defer allocator.free(fourth);
+
+    try std.testing.expectEqualStrings("foo_x2d_bar", first);
+    try std.testing.expect(!std.mem.eql(u8, first, second));
+    try std.testing.expect(!std.mem.eql(u8, third, fourth));
+
+    const a =
+        \\{"package":"foo-bar:baz","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const b =
+        \\{"package":"foo:bar-baz","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[],"result":null}]}
+    ;
+    const header_a = try emitCHeader(allocator, a);
+    defer allocator.free(header_a);
+    const header_b = try emitCHeader(allocator, b);
+    defer allocator.free(header_b);
+
+    try std.testing.expect(std.mem.indexOf(u8, header_a, "hvn_foo_x2d_bar_baz_api_f") != null);
+    try std.testing.expect(std.mem.indexOf(u8, header_b, "hvn_foo_bar_x2d_baz_api_f") != null);
+    try std.testing.expect(!std.mem.eql(u8, header_a, header_b));
 }
 
 test "unsupported ABI types are rejected, never approximated" {
