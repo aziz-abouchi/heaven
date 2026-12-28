@@ -1,0 +1,302 @@
+//! Fail-closed transaction policy for Heaven's future self-repair engine.
+//! This module authorizes a candidate only after independent, snapshot-bound
+//! verification. It deliberately does not write source files or claim proof.
+const std = @import("std");
+
+pub const Digest = [32]u8;
+
+pub const Check = enum(u3) {
+    typecheck,
+    unit_tests,
+    differential,
+    security,
+    kernel_proof,
+};
+
+pub const State = enum {
+    prepared,
+    verified,
+    committed,
+    rejected,
+    aborted,
+};
+
+pub const Policy = struct {
+    require_typecheck: bool = true,
+    require_unit_tests: bool = true,
+    require_differential: bool = true,
+    require_security: bool = true,
+    require_kernel_proof: bool = false,
+
+    fn requires(self: Policy, check: Check) bool {
+        return switch (check) {
+            .typecheck => self.require_typecheck,
+            .unit_tests => self.require_unit_tests,
+            .differential => self.require_differential,
+            .security => self.require_security,
+            .kernel_proof => self.require_kernel_proof,
+        };
+    }
+};
+
+pub const Proposal = struct {
+    source_digest: Digest,
+    candidate_digest: Digest,
+    base_revision: u64,
+    patch_bytes: usize,
+    max_patch_bytes: usize = 1024 * 1024,
+    max_verification_steps: u64 = 1_000_000,
+};
+
+pub const Receipt = struct {
+    check: Check,
+    source_digest: Digest,
+    candidate_digest: Digest,
+    verifier_id: [64]u8,
+    verifier_id_len: u8,
+    passed: bool,
+
+    pub fn init(
+        check: Check,
+        source_digest: Digest,
+        candidate_digest: Digest,
+        verifier: []const u8,
+        passed: bool,
+    ) error{InvalidVerifier}!Receipt {
+        if (verifier.len == 0 or verifier.len > 64) return error.InvalidVerifier;
+        var id = [_]u8{0} ** 64;
+        @memcpy(id[0..verifier.len], verifier);
+        return .{
+            .check = check,
+            .source_digest = source_digest,
+            .candidate_digest = candidate_digest,
+            .verifier_id = id,
+            .verifier_id_len = @intCast(verifier.len),
+            .passed = passed,
+        };
+    }
+
+    fn sameVerifier(a: Receipt, b: Receipt) bool {
+        return a.verifier_id_len == b.verifier_id_len and
+            std.mem.eql(u8, a.verifier_id[0..a.verifier_id_len], b.verifier_id[0..b.verifier_id_len]);
+    }
+};
+
+pub const CommitAuthorization = struct {
+    source_digest: Digest,
+    candidate_digest: Digest,
+    expected_revision: u64,
+    // This is an authorization token for a separate transactional applier.
+    // It is not evidence that the source tree has already been modified.
+};
+
+pub const RepairError = error{
+    InvalidProposal,
+    PatchBudgetExceeded,
+    VerificationBudgetExceeded,
+    WrongState,
+    StaleSource,
+    ReceiptForDifferentCandidate,
+    DuplicateReceipt,
+    FailedVerification,
+    MissingRequiredCheck,
+    NonIndependentVerifiers,
+};
+
+pub const Transaction = struct {
+    proposal: Proposal,
+    policy: Policy,
+    state: State = .prepared,
+    receipts: [5]?Receipt = [_]?Receipt{null} ** 5,
+    verification_steps: u64 = 0,
+
+    pub fn init(proposal: Proposal, policy: Policy) RepairError!Transaction {
+        if (proposal.base_revision == 0 or
+            proposal.max_patch_bytes == 0 or
+            proposal.max_verification_steps == 0)
+            return error.InvalidProposal;
+        if (proposal.patch_bytes > proposal.max_patch_bytes)
+            return error.PatchBudgetExceeded;
+        if (std.mem.eql(u8, &proposal.source_digest, &proposal.candidate_digest))
+            return error.InvalidProposal;
+        return .{ .proposal = proposal, .policy = policy };
+    }
+
+    pub fn consumeVerificationSteps(self: *Transaction, amount: u64) RepairError!void {
+        if (self.state != .prepared) return error.WrongState;
+        if (amount > self.proposal.max_verification_steps -| self.verification_steps)
+            return error.VerificationBudgetExceeded;
+        self.verification_steps += amount;
+    }
+
+    pub fn record(self: *Transaction, receipt: Receipt) RepairError!void {
+        if (self.state != .prepared) return error.WrongState;
+        if (!std.mem.eql(u8, &receipt.source_digest, &self.proposal.source_digest) or
+            !std.mem.eql(u8, &receipt.candidate_digest, &self.proposal.candidate_digest))
+            return error.ReceiptForDifferentCandidate;
+        const index: usize = @intFromEnum(receipt.check);
+        if (self.receipts[index] != null) return error.DuplicateReceipt;
+        if (!receipt.passed) {
+            self.state = .rejected;
+            return error.FailedVerification;
+        }
+        for (self.receipts) |existing_opt| {
+            if (existing_opt) |existing| {
+                if (existing.sameVerifier(receipt)) return error.NonIndependentVerifiers;
+            }
+        }
+        self.receipts[index] = receipt;
+    }
+
+    fn has(self: *const Transaction, check: Check) bool {
+        return self.receipts[@intFromEnum(check)] != null;
+    }
+
+    pub fn verify(self: *Transaction) RepairError!void {
+        if (self.state != .prepared) return error.WrongState;
+        inline for (.{ .typecheck, .unit_tests, .differential, .security, .kernel_proof }) |check| {
+            if (self.policy.requires(check) and !self.has(check)) return error.MissingRequiredCheck;
+        }
+        self.state = .verified;
+    }
+
+    pub fn authorizeCommit(self: *Transaction, current_revision: u64) RepairError!CommitAuthorization {
+        if (self.state != .verified) return error.WrongState;
+        if (current_revision != self.proposal.base_revision) {
+            self.state = .rejected;
+            return error.StaleSource;
+        }
+        self.state = .committed;
+        return .{
+            .source_digest = self.proposal.source_digest,
+            .candidate_digest = self.proposal.candidate_digest,
+            .expected_revision = self.proposal.base_revision,
+        };
+    }
+
+    pub fn abort(self: *Transaction) RepairError!void {
+        if (self.state == .committed) return error.WrongState;
+        if (self.state == .aborted) return error.WrongState;
+        self.state = .aborted;
+    }
+};
+
+fn digest(byte: u8) Digest {
+    return [_]u8{byte} ** 32;
+}
+
+fn complete(tx: *Transaction) !void {
+    try tx.record(try Receipt.init(.typecheck, tx.proposal.source_digest, tx.proposal.candidate_digest, "typechecker", true));
+    try tx.record(try Receipt.init(.unit_tests, tx.proposal.source_digest, tx.proposal.candidate_digest, "unit-tests", true));
+    try tx.record(try Receipt.init(.differential, tx.proposal.source_digest, tx.proposal.candidate_digest, "differential", true));
+    try tx.record(try Receipt.init(.security, tx.proposal.source_digest, tx.proposal.candidate_digest, "security-audit", true));
+}
+
+test "self-repair requires all independent mandatory gates" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 128,
+    }, .{});
+    try complete(&tx);
+    try tx.verify();
+    const authorization = try tx.authorizeCommit(7);
+    try std.testing.expectEqual(@as(u64, 7), authorization.expected_revision);
+    try std.testing.expectEqual(State.committed, tx.state);
+}
+
+test "self-repair rejects stale source after verification" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 128,
+    }, .{});
+    try complete(&tx);
+    try tx.verify();
+    try std.testing.expectError(error.StaleSource, tx.authorizeCommit(8));
+    try std.testing.expectEqual(State.rejected, tx.state);
+}
+
+test "self-repair rejects receipts bound to another candidate" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 128,
+    }, .{});
+    const receipt = try Receipt.init(.typecheck, digest(1), digest(3), "typechecker", true);
+    try std.testing.expectError(error.ReceiptForDifferentCandidate, tx.record(receipt));
+}
+
+test "self-repair rejects failed checks and cannot resume" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 128,
+    }, .{});
+    const receipt = try Receipt.init(.typecheck, digest(1), digest(2), "typechecker", false);
+    try std.testing.expectError(error.FailedVerification, tx.record(receipt));
+    try std.testing.expectEqual(State.rejected, tx.state);
+    try std.testing.expectError(error.WrongState, tx.verify());
+}
+
+test "self-repair rejects duplicate and non-independent verifier receipts" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 128,
+    }, .{});
+    const first = try Receipt.init(.typecheck, digest(1), digest(2), "same-engine", true);
+    const second = try Receipt.init(.unit_tests, digest(1), digest(2), "same-engine", true);
+    try tx.record(first);
+    try std.testing.expectError(error.NonIndependentVerifiers, tx.record(second));
+    try std.testing.expectError(error.DuplicateReceipt, tx.record(first));
+}
+
+test "self-repair enforces patch and verification budgets" {
+    try std.testing.expectError(error.PatchBudgetExceeded, Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 129,
+        .max_patch_bytes = 128,
+    }, .{}));
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+        .max_verification_steps = 10,
+    }, .{});
+    try tx.consumeVerificationSteps(8);
+    try std.testing.expectError(error.VerificationBudgetExceeded, tx.consumeVerificationSteps(3));
+}
+
+test "self-repair requires proof receipt only when policy requests it" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+    }, .{ .require_kernel_proof = true });
+    try complete(&tx);
+    try std.testing.expectError(error.MissingRequiredCheck, tx.verify());
+    try tx.record(try Receipt.init(.kernel_proof, digest(1), digest(2), "proof-kernel", true));
+    try tx.verify();
+}
+
+test "self-repair abort is terminal and committed transactions cannot abort" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+    }, .{});
+    try tx.abort();
+    try std.testing.expectEqual(State.aborted, tx.state);
+    try std.testing.expectError(error.WrongState, tx.verify());
+}
