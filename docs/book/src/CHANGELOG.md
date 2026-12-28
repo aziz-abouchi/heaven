@@ -1,3 +1,8 @@
+## 2026-12-28 — Plafonds absolus des contextes d'assistance
+
+- Rend les plafonds de requête, snapshot, Core, bindings, labels et obligations non relevables par l'appelant ; les limites personnalisées peuvent seulement être plus strictes.
+- Ajoute un test empêchant de contourner le plafond de 64 KiB en fournissant une limite locale plus élevée.
+
 ## 2026-12-28 — Durcissement des requêtes et des reçus de validation
 
 - Simplifie la sélection : les tâches utilisent les adaptateurs miniKanren/Prolog effectivement enregistrés, sans exiger de capacités absentes.
