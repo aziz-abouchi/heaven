@@ -1,11 +1,3 @@
-## 2026-12-28 — KnowledgeStore : projection bornée vers miniKanren et Prolog
-
-- Ajoute une projection possédée d'un snapshot source vers les deux moteurs via la relation canonique `rdf_triple/3`.
-- Encode les nœuds RDF de manière typée et sûre pour les atomes Prolog ; conserve l'identité de révision du snapshot.
-- Borne les assertions, les champs et les charges utiles textuelles dupliquées dans les deux moteurs ; précise que ce budget n'est pas une mesure RSS.
-- Ajoute des tests de projection commune, de non-mutation de la source, de budget et de détection d'une révision source devenue obsolète.
-- Branche les tests de l'orchestrateur au graphe `zig build test`, auparavant absent du graphe explicite.
-
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
