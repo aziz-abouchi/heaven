@@ -1,3 +1,11 @@
+## 2026-12-28 — Durcissement du transport LSP et des positions Unicode
+
+- Parse les enveloppes JSON-RPC 2.0 et préserve les identifiants de requête entiers ou textuels.
+- Décode les chaînes JSON au lieu d'extraire les champs par recherche textuelle ; borne les trames Content-Length à 16 MiB.
+- Convertit les positions LSP UTF-16 en colonnes UTF-8 pour Tree-sitter, y compris les caractères supplémentaires et CRLF.
+- Précise les limites restantes : un seul document ouvert en mémoire et changements complets uniquement ; les éditions incrémentales, plusieurs documents, fermeture et annulation restent à implémenter.
+
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
