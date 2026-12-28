@@ -132,6 +132,16 @@ La projection récursive du prototype linéaire est plafonnée à
 `ProtocolTooDeep` est retournée avant une récursion de pile non bornée.
 Cette limite est une protection de ressources, pas une limite de la
 sémantique MPST ; une future représentation devra parcourir les protocoles
-longs de manière itérative. La dualité `isDual` reste également récursive
-et doit recevoir son propre traitement avant d'être exposée à des entrées
-non fiables.
+longs de manière itérative. La vérification de dualité `isDual` est également itérative et rejette
+les continuations cycliques malformées. Elle ne reconnaît pas de récursion
+MPST explicite : celle-ci exige toujours une représentation `mu/var`.
+
+
+### Dualité sans récursion de pile
+
+`SessionType.isDual` parcourt maintenant les deux continuations de manière
+itérative et rejette les cycles malformés avant comparaison. Les tests
+couvrent 10 000 interactions et une paire de continuations cycliques.
+La fonction conserve son paramètre `Store` pour compatibilité d'API,
+mais la comparaison structurelle n'en dépend pas. Aucun raisonnement
+coinductif sur des protocoles récursifs n'est introduit.
