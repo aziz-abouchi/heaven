@@ -753,9 +753,12 @@ pub const Infer = struct {
                 // Keep the body ID as a scalar before entering that recursion.
                 const value_id = children[0];
                 const body_id = children[1];
+                // typeOf(value_id) may append nodes and reallocate Store.nodes;
+                // copy the binding symbol before that recursive mutation too.
+                const name_sym = node.payload;
 
                 const val_t = try self.typeOf(value_id);
-                const name = self.store.interner.resolve(node.payload);
+                const name = self.store.interner.resolve(name_sym);
                 var scheme = try self.generalize(val_t);
                 var scheme_owned = true;
                 errdefer if (scheme_owned) self.deinitScheme(&scheme);
@@ -1352,10 +1355,13 @@ test "HM bind preserves body ID when value inference grows Store" {
     const name = try store.interner.intern("f");
     const binding = try store.bindSymWithBody(name, value, body);
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
-    const capacity_before = store.pool.capacity;
+    store.nodes.shrinkAndFree(allocator, store.nodes.items.len);
+    const pool_capacity_before = store.pool.capacity;
+    const nodes_capacity_before = store.nodes.capacity;
 
     const inferred = try infer.typeOf(binding);
-    try std.testing.expect(store.pool.capacity > capacity_before);
+    try std.testing.expect(store.pool.capacity > pool_capacity_before);
+    try std.testing.expect(store.nodes.capacity > nodes_capacity_before);
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
