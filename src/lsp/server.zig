@@ -5,8 +5,6 @@ const platform = @import("platform");
 const ts = platform.ts;
 
 pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
-    // platform.debug.print("Heaven LSP starting...\n", .{});
-
     const parser = ts.ts_parser_new() orelse return;
     defer ts.ts_parser_delete(parser);
     if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) return;
@@ -18,53 +16,81 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const content = readMessage(allocator) orelse break;
         defer allocator.free(content);
 
-        const id = extractId(content);
-        const method = extractString(content, "method");
+        const parsed = std.json.parseFromSlice(std.json.Value, allocator, content, .{}) catch continue;
+        defer parsed.deinit();
+        const root = parsed.value;
+        if (root != .object) continue;
+        // LSP uses JSON-RPC 2.0. Reject malformed envelopes instead of
+        // silently interpreting them as notifications or requests.
+        const version = jsonStringField(root, "jsonrpc") orelse continue;
+        if (!std.mem.eql(u8, version, "2.0")) continue;
 
-        if (method == null) continue;
-        const m = method.?;
+        const method = jsonStringField(root, "method") orelse continue;
+        const id_field_present = jsonObjectField(root, "id") != null;
+        const id_json = jsonIdJson(allocator, root) catch continue;
+        defer if (id_json) |encoded_id| allocator.free(encoded_id);
+        const is_notification = std.mem.eql(u8, method, "initialized") or
+            std.mem.eql(u8, method, "exit") or
+            std.mem.eql(u8, method, "textDocument/didOpen") or
+            std.mem.eql(u8, method, "textDocument/didChange") or
+            std.mem.eql(u8, method, "textDocument/didClose");
+        // An absent id denotes a notification. An explicit null or an
+        // unsupported id type is invalid and must not be treated as one.
+        if (id_json == null and (!is_notification or id_field_present)) continue;
+        const id = id_json orelse "null";
 
         const response: ?[]u8 = blk: {
-            if (std.mem.eql(u8, m, "initialize")) {
+            if (std.mem.eql(u8, method, "initialize")) {
                 break :blk handler.handleInitialize(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "initialized")) {
+            } else if (std.mem.eql(u8, method, "initialized")) {
                 break :blk null;
-            } else if (std.mem.eql(u8, m, "shutdown")) {
+            } else if (std.mem.eql(u8, method, "shutdown")) {
                 break :blk handler.handleShutdown(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "exit")) {
+            } else if (std.mem.eql(u8, method, "exit")) {
                 return;
-            } else if (std.mem.eql(u8, m, "textDocument/didOpen")) {
-                const uri = extractString(content, "uri") orelse break :blk null;
-                const text = extractText(content) orelse break :blk null;
-                const version = extractVersion(content) orelse 0;
+            } else if (std.mem.eql(u8, method, "textDocument/didOpen")) {
+                const params = jsonObjectField(root, "params") orelse break :blk null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
+                const uri = jsonStringField(document, "uri") orelse break :blk null;
+                const text = jsonStringField(document, "text") orelse break :blk null;
+                const version = jsonI32Field(document, "version") orelse break :blk null;
+
                 documents.open(uri, text, version) catch break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, documents.get(uri).?.text) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/didChange")) {
-                const uri = extractString(content, "uri") orelse break :blk null;
-                const text = extractText(content) orelse break :blk null;
-                const version = extractVersion(content) orelse break :blk null;
+                const opened = documents.get(uri) orelse break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, opened.text) catch null;
+            } else if (std.mem.eql(u8, method, "textDocument/didChange")) {
+                const params = jsonObjectField(root, "params") orelse break :blk null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
+                const uri = jsonStringField(document, "uri") orelse break :blk null;
+                const text = jsonFirstChangeText(params) orelse break :blk null;
+                const version = jsonI32Field(document, "version") orelse break :blk null;
+
                 documents.change(uri, text, version) catch break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, documents.get(uri).?.text) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/didClose")) {
-                const uri = extractString(content, "uri") orelse break :blk null;
+                const changed = documents.get(uri) orelse break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, changed.text) catch null;
+            } else if (std.mem.eql(u8, method, "textDocument/didClose")) {
+                const params = jsonObjectField(root, "params") orelse break :blk null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
+                const uri = jsonStringField(document, "uri") orelse break :blk null;
                 _ = documents.close(uri);
                 break :blk null;
-            } else if (std.mem.eql(u8, m, "textDocument/hover")) {
-                const uri = extractString(content, "uri") orelse break :blk handler.handleHover(allocator, id) catch null;
-                if (documents.get(uri)) |document| {
-                    const line = extractLine(content);
-                    const col = extractChar(content);
-                    break :blk handler.handleHoverWithText(allocator, id, parser, document.text, line, col) catch null;
-                }
-                break :blk handler.handleHover(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/completion")) {
+            } else if (std.mem.eql(u8, method, "textDocument/hover")) {
+                const params = jsonObjectField(root, "params") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const uri = jsonStringField(document, "uri") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const opened = documents.get(uri) orelse break :blk handler.handleHover(allocator, id) catch null;
+                const position = jsonObjectField(params, "position") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const line = jsonU32Field(position, "line") orelse break :blk handler.handleHover(allocator, id) catch null;
+                const col = jsonU32Field(position, "character") orelse break :blk handler.handleHover(allocator, id) catch null;
+                break :blk handler.handleHoverWithText(allocator, id, parser, opened.text, line, col) catch null;
+            } else if (std.mem.eql(u8, method, "textDocument/completion")) {
                 break :blk handler.handleCompletion(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/documentSymbol")) {
-                const uri = extractString(content, "uri") orelse break :blk null;
-                if (documents.get(uri)) |document| {
-                    break :blk handler.handleDocumentSymbols(allocator, id, parser, document.text) catch null;
-                }
-                break :blk null;
+            } else if (std.mem.eql(u8, method, "textDocument/documentSymbol")) {
+                const params = jsonObjectField(root, "params") orelse break :blk null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
+                const uri = jsonStringField(document, "uri") orelse break :blk null;
+                const opened = documents.get(uri) orelse break :blk null;
+                break :blk handler.handleDocumentSymbols(allocator, id, parser, opened.text) catch null;
             } else {
                 break :blk null;
             }
@@ -77,35 +103,179 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     }
 }
 
+fn jsonObjectField(value: std.json.Value, key: []const u8) ?std.json.Value {
+    if (value != .object) return null;
+    return value.object.get(key);
+}
+
+fn jsonStringField(value: std.json.Value, key: []const u8) ?[]const u8 {
+    const field = jsonObjectField(value, key) orelse return null;
+    if (field != .string) return null;
+    return field.string;
+}
+
+fn jsonIdJson(allocator: std.mem.Allocator, value: std.json.Value) !?[]u8 {
+    const field = jsonObjectField(value, "id") orelse return null;
+    return switch (field) {
+        .integer => |number| try std.fmt.allocPrint(allocator, "{d}", .{number}),
+        .string => |string| try std.json.Stringify.valueAlloc(allocator, string, .{}),
+        else => null,
+    };
+}
+
+fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
+    const field = jsonObjectField(value, key) orelse return null;
+    if (field != .integer or field.integer < 0) return null;
+    if (field.integer > 0xFFFF_FFFF) return null;
+    return @intCast(field.integer);
+}
+
+fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
+    const changes = jsonObjectField(params, "contentChanges") orelse return null;
+    if (changes != .array or changes.array.items.len == 0) return null;
+    return jsonStringField(changes.array.items[0], "text");
+}
+
+test "LSP JSON-RPC envelope requires version 2.0 and distinguishes null ids" {
+    const allocator = std.testing.allocator;
+    const valid = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\"}";
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, valid, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("2.0", jsonStringField(parsed.value, "jsonrpc").?);
+    try std.testing.expect(jsonObjectField(parsed.value, "id") == null);
+
+    const explicit_null = "{\\"jsonrpc\\":\\"2.0\\",\\"method\\":\\"initialized\\",\\"id\\":null}";
+    const null_parsed = try std.json.parseFromSlice(std.json.Value, allocator, explicit_null, .{});
+    defer null_parsed.deinit();
+    try std.testing.expect(jsonObjectField(null_parsed.value, "id") != null);
+    try std.testing.expect((try jsonIdJson(allocator, null_parsed.value)) == null);
+}
+
+test "LSP JSON-RPC parser decodes document text escapes" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///tmp/a.hvn","text":"line one\\nline two\\t\\\"quoted\\\" \\\\ 😀"}}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+
+    const params = jsonObjectField(parsed.value, "params") orelse return error.TestUnexpectedResult;
+    const document = jsonObjectField(params, "textDocument") orelse return error.TestUnexpectedResult;
+    const uri = jsonStringField(document, "uri") orelse return error.TestUnexpectedResult;
+    const text = jsonStringField(document, "text") orelse return error.TestUnexpectedResult;
+
+    try std.testing.expectEqualStrings("file:///tmp/a.hvn", uri);
+    try std.testing.expectEqualStrings("line one\nline two\t\"quoted\" \\ 😀", text);
+}
+
+test "LSP JSON-RPC parser reads full document change payload" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"params":{"textDocument":{"uri":"file:///tmp/a.hvn"},"contentChanges":[{"text":"x\\ny"}]}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+
+    const params = jsonObjectField(parsed.value, "params") orelse return error.TestUnexpectedResult;
+    const text = jsonFirstChangeText(params) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("x\ny", text);
+}
+
+test "LSP JSON-RPC fields reject wrong types and negative positions" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"method":7,"id":"request","position":{"line":-1,"character":2}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+
+    try std.testing.expect(jsonStringField(parsed.value, "method") == null);
+    try std.testing.expect((try jsonIdJson(allocator, parsed.value)) == null);
+    const string_id_source = "{\"id\":\"request-42\"}";
+    const string_id_parsed = try std.json.parseFromSlice(std.json.Value, allocator, string_id_source, .{});
+    defer string_id_parsed.deinit();
+    const encoded_id = (try jsonIdJson(allocator, string_id_parsed.value)).?;
+    defer allocator.free(encoded_id);
+    try std.testing.expectEqualStrings("\"request-42\"", encoded_id);
+    const integer_id_source = "{\"id\":42}";
+    const integer_id_parsed = try std.json.parseFromSlice(std.json.Value, allocator, integer_id_source, .{});
+    defer integer_id_parsed.deinit();
+    const encoded_integer_id = (try jsonIdJson(allocator, integer_id_parsed.value)).?;
+    defer allocator.free(encoded_integer_id);
+    try std.testing.expectEqualStrings("42", encoded_integer_id);
+    const position = jsonObjectField(parsed.value, "position") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(jsonU32Field(position, "line") == null);
+    try std.testing.expectEqual(@as(u32, 2), jsonU32Field(position, "character").?);
+}
+const maxLspMessageBytes: usize = 16 * 1024 * 1024;
+const maxLspHeaderBytes: usize = 8 * 1024;
+
+const ContentLengthHeader = union(enum) {
+    other,
+    invalid,
+    value: usize,
+};
+
+fn parseContentLengthHeader(header: []const u8) ContentLengthHeader {
+    const colon = std.mem.indexOfScalar(u8, header, ':') orelse return .invalid;
+    const name = std.mem.trim(u8, header[0..colon], " \t");
+    if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return .other;
+    const value = std.mem.trim(u8, header[colon + 1 ..], " \t");
+    if (value.len == 0) return .invalid;
+    const length = std.fmt.parseInt(usize, value, 10) catch return .invalid;
+    if (length == 0 or length > maxLspMessageBytes) return .invalid;
+    return .{ .value = length };
+}
+
+test "LSP Content-Length header parsing distinguishes unrelated and invalid headers" {
+    try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader("Content-Length: 42").value);
+    try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader("content-length: 42").value);
+    try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader(" CONTENT-LENGTH : 42 ").value);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: 0") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: nope") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: 16777217") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("X-Content-Length: 42") == .other);
+}
+
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
-    var content_len: usize = 0;
+    var content_len: ?usize = null;
     var header_buf: [256]u8 = undefined;
     var hi: usize = 0;
+    var header_overflow = false;
+    var header_total: usize = 0;
 
     while (true) {
         var byte: [1]u8 = undefined;
         const n = platform.readStdin(&byte) catch return null;
         if (n == 0) return null;
+        header_total += 1;
+        if (header_total > maxLspHeaderBytes) return null;
         if (byte[0] == '\n') {
             const trimmed = std.mem.trim(u8, header_buf[0..hi], &.{ '\r', '\n', ' ' });
             if (trimmed.len == 0) break;
-            if (std.mem.startsWith(u8, trimmed, "Content-Length: ")) {
-                content_len = std.fmt.parseInt(usize, trimmed["Content-Length: ".len..], 10) catch 0;
+            if (header_overflow) return null;
+            switch (parseContentLengthHeader(trimmed)) {
+                .other => {},
+                .invalid => return null,
+                .value => |length| {
+                    if (content_len != null) return null;
+                    content_len = length;
+                },
             }
             hi = 0;
+            header_overflow = false;
+        } else if (hi < header_buf.len) {
+            header_buf[hi] = byte[0];
+            hi += 1;
         } else {
-            if (hi < header_buf.len) {
-                header_buf[hi] = byte[0];
-                hi += 1;
-            }
+            header_overflow = true;
         }
     }
 
-    if (content_len == 0) return null;
-
-    const buf = allocator.alloc(u8, content_len) catch return null;
+    const message_len = content_len orelse return null;
+    const buf = allocator.alloc(u8, message_len) catch return null;
     var total: usize = 0;
-    while (total < content_len) {
+    while (total < message_len) {
         const n = platform.readStdin(buf[total..]) catch {
             allocator.free(buf);
             return null;
@@ -124,88 +294,4 @@ fn writeMessage(content: []const u8) void {
     const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\r\n\r\n", .{content.len}) catch return;
     _ = platform.writeStdout(header) catch {};
     _ = platform.writeStdout(content) catch {};
-}
-
-fn extractId(json: []const u8) i64 {
-    const needle = [_]u8{ '"', 'i', 'd', '"', ':' };
-    const pos = std.mem.indexOf(u8, json, &needle) orelse return 0;
-    const rest = json[pos + needle.len ..];
-    const trimmed = std.mem.trim(u8, rest[0..@min(rest.len, 20)], &.{ ' ', '\t' });
-    var end: usize = 0;
-    while (end < trimmed.len and ((trimmed[end] >= '0' and trimmed[end] <= '9') or trimmed[end] == '-')) {
-        end += 1;
-    }
-    if (end == 0) return 0;
-    return std.fmt.parseInt(i64, trimmed[0..end], 10) catch 0;
-}
-
-fn extractString(json: []const u8, field: []const u8) ?[]const u8 {
-    var search_buf: [64]u8 = undefined;
-    search_buf[0] = '"';
-    @memcpy(search_buf[1..][0..field.len], field);
-    search_buf[1 + field.len] = '"';
-    const search = search_buf[0 .. field.len + 2];
-
-    const key_pos = std.mem.indexOf(u8, json, search) orelse return null;
-    const after_key = json[key_pos + search.len ..];
-
-    const colon = std.mem.indexOf(u8, after_key, ":") orelse return null;
-    const after_colon = after_key[colon + 1 ..];
-
-    var i: usize = 0;
-    while (i < after_colon.len and after_colon[i] != '"') : (i += 1) {}
-    if (i >= after_colon.len) return null;
-    const rest = after_colon[i + 1 ..];
-    var j: usize = 0;
-    while (j < rest.len and rest[j] != '"') : (j += 1) {}
-    if (j == 0) return null;
-    return rest[0..j];
-}
-
-fn extractText(json: []const u8) ?[]const u8 {
-    const needle = [_]u8{ '"', 't', 'e', 'x', 't', '"', ':', '"' };
-    const pos = std.mem.indexOf(u8, json, &needle) orelse return null;
-    const rest = json[pos + needle.len ..];
-
-    var end: usize = 0;
-    var escaped = false;
-    while (end < rest.len) {
-        if (escaped) {
-            escaped = false;
-        } else if (rest[end] == '\\') {
-            escaped = true;
-        } else if (rest[end] == '"') {
-            break;
-        }
-        end += 1;
-    }
-    return rest[0..end];
-}
-
-fn extractVersion(json: []const u8) ?i32 {
-    const needle = "\\"version\\":";
-    const pos = std.mem.indexOf(u8, json, needle) orelse return null;
-    const rest = std.mem.trimStart(u8, json[pos + needle.len ..], " \\t");
-    var end: usize = 0;
-    while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
-    if (end == 0) return null;
-    return std.fmt.parseInt(i32, rest[0..end], 10) catch null;
-}
-
-fn extractLine(json: []const u8) u32 {
-    const needle = [_]u8{ '"', 'l', 'i', 'n', 'e', '"', ':' };
-    const pos = std.mem.indexOf(u8, json, &needle) orelse return 0;
-    const rest = json[pos + needle.len ..];
-    var end: usize = 0;
-    while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
-    return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
-}
-
-fn extractChar(json: []const u8) u32 {
-    const needle = [_]u8{ '"', 'c', 'h', 'a', 'r', 'a', 'c', 't', 'e', 'r', '"', ':' };
-    const pos = std.mem.indexOf(u8, json, &needle) orelse return 0;
-    const rest = json[pos + needle.len ..];
-    var end: usize = 0;
-    while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
-    return std.fmt.parseInt(u32, rest[0..end], 10) catch 0;
 }
