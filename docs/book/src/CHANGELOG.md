@@ -1,3 +1,9 @@
+## 2026-12-28 — Rapport JSON du doctor natif
+
+- Ajout d'une sortie JSON structurée pour les 12 entrées contrôlées par le doctor natif.
+- CI vérifie unicité des contrôles, forme du rapport et statut de chaque entrée.
+- Limites documentées : inventaire de présence uniquement, pas un audit complet de l'environnement ni une preuve de sécurité.
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
