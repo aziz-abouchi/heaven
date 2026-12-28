@@ -72,6 +72,24 @@ La sélection est déterministe : miniKanren et Prolog explorent les relations e
 
 Un résultat de moteur logique est un candidat, jamais une modification autorisée du programme. Le planificateur fixe `may_edit_source = false`. Les étapes futures devront ajouter une boucle explicite : extraire le contexte typé et les holes depuis le compilateur, construire les goals relationnels, obtenir plusieurs candidats bornés, les vérifier par typechecking, tests et éventuellement kernel, puis présenter un diff à l'utilisateur. Aucune application silencieuse n'est permise.
 
+### Contexte Core structuré : premier contrat exécutable
+
+`src/knowledge/dev_assistant.zig` expose désormais `DevelopmentContext` et `prepare()`. Le contexte emprunte un unique `expr.Store` immuable et transporte :
+- l'identifiant du snapshot source ;
+- l'identifiant et le nœud Core du hole ;
+- le type attendu (référence dans le même Store) ;
+- les bindings locaux, chacun avec son type et sa quantité `expr.Quantity` ;
+- les effets permis et les capacités disponibles ;
+- les obligations représentées par des références Core.
+
+`validateContext()` vérifie les références, la cohérence du couple hole ID/nœud, les noms locaux dupliqués et les limites de taille. Les limites par défaut sont 1 000 000 nœuds Core, 256 bindings, 64 effets/capacités, 128 octets par label et 256 obligations. La validation structurelle n'est ni un typechecking ni une preuve. Les tableaux et le Store sont empruntés : ils doivent rester vivants et immuables pendant toute l'exécution.
+
+Le planificateur ne déclare plus le typechecker, Lean ou Rocq comme moteurs de recherche disponibles par défaut : le typechecker est un **gate indépendant**, et les assistants externes ne sont sélectionnés que lorsqu'un adaptateur réellement enregistré les fournit. Cela évite de planifier silencieusement une capacité absente.
+
+Les reçus de validation sont liés à la fois à `source_snapshot_id` et à `candidate_digest`. Un typecheck, une suite de tests ou une preuve effectués sur un autre snapshot ou un autre candidat ne peuvent pas autoriser la proposition courante. Une preuve locale exige un reçu de typecheck et un reçu kernel portant exactement la même paire d'identifiants.
+
+Ce contrat est un point d'intégration pour le compilateur, pas encore un extracteur automatique. La construction de ce contexte depuis les environnements d'élaboration, les signatures de fonctions et `HoleState` reste à connecter. Les annotations de quantité dans l'élaboration actuelle sont encore partiellement refusées ; leur présence dans le modèle de contexte ne signifie donc pas qu'elles sont déjà disponibles dans tous les programmes source.
+
 ### Type-driven development visé
 
 Le contexte transmis aux moteurs doit inclure au minimum :
