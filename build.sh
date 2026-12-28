@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -eo pipefail
-set -o pipefail
 
 export ZIG_GLOBAL_CACHE_DIR="$(pwd)/.zig-cache/global"
 mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
