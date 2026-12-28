@@ -28,4 +28,4 @@ json10 _ = (string_concat (json9 0) (string_concat "," (doctor_json_entry "Trust
 json11 _ = (string_concat (json10 0) (string_concat "," (doctor_json_entry "Proof status implementation" "src/core/proof_status.zig")))
 json12 _ = (string_concat (json11 0) (string_concat "," (doctor_json_entry "Security methodology" "docs/spec/_security_methodology.md")))
 
-putsln (string_concat (json12 0) "]}")
+(putsln (string_concat (json12 0) "]}"))
