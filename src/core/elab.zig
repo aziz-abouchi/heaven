@@ -1429,9 +1429,23 @@ pub const TypeChecker = struct {
             .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), name),
             .lit => return false,
             .apply => {
-                if (try self.hasFreeSymbol(node.payload, name)) return true;
                 const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
                 defer self.allocator.free(args);
+                const func = self.store.get(node.payload);
+                if (func.tag == .sym and args.len == 2) {
+                    const constructor = self.store.interner.resolve(func.payload);
+                    if (std.mem.eql(u8, constructor, "Pi") or std.mem.eql(u8, constructor, "Sigma")) {
+                        const binder = self.store.get(args[0]);
+                        if (binder.tag != .bind) return error.ExtensionNotLowered;
+                        const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(binder.span_a));
+                        defer self.allocator.free(children);
+                        if (children.len != 2) return error.ExtensionNotLowered;
+                        if (try self.hasFreeSymbol(children[0], name)) return true;
+                        if (std.mem.eql(u8, self.store.interner.resolve(binder.payload), name)) return false;
+                        return self.hasFreeSymbol(args[1], name);
+                    }
+                }
+                if (try self.hasFreeSymbol(node.payload, name)) return true;
                 for (args) |arg| {
                     if (try self.hasFreeSymbol(arg, name)) return true;
                 }
@@ -1474,13 +1488,12 @@ pub const TypeChecker = struct {
         var serial: usize = self.store.interner.list.items.len;
         while (true) : (serial += 1) {
             const candidate = try std.fmt.allocPrint(self.allocator, "__heaven_subst_{d}", .{serial});
-            const exists = self.store.interner.lookup(candidate) != null;
-            self.allocator.free(candidate);
-            if (!exists) {
-                const fresh = try std.fmt.allocPrint(self.allocator, "__heaven_subst_{d}", .{serial});
-                defer self.allocator.free(fresh);
-                return self.store.sym(fresh);
+            if (self.store.interner.lookup(candidate) == null) {
+                const fresh_id = try self.store.sym(candidate);
+                self.allocator.free(candidate);
+                return fresh_id;
             }
+            self.allocator.free(candidate);
         }
     }
 
