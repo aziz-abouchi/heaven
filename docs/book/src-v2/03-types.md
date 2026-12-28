@@ -99,13 +99,14 @@ encore l'unification Hindley–Milner générale.
 > `src/core/commands/meta.zig::typeOf` alimente `Infer.typeOf` ;
 > `TypeEnv.infer` dans `src/core/types.zig` reste un stub qui
 > retourne toujours `Int` ; `DependentChecker.piType` et
-> `sigmaType` restent également des stubs. Deux tranches sont en
-> cours de validation, sans être encore des garanties livrées :
-> la PR #310 ajoute l'unification, l'occurs-check et les contraintes
-> d'applications curryfiées ; la PR #317 développe les schémas HM,
-> la généralisation des variables libres et l'instanciation fraîche.
-> Les résultats de `:type` restent exploratoires tant que ces
-> tranches n'ont pas passé la CI sur leur SHA exact et été fusionnées.
+> `sigmaType` restent également des stubs. La PR #310, fusionnée
+> dans `main`, apporte l'unification, l'occurs-check et les contraintes
+> d'applications curryfiées. La PR #317 développe les schémas HM,
+> la généralisation des variables libres et l'instanciation fraîche ;
+> cette tranche reste en validation et n'est pas encore une garantie
+> livrée. Les résultats de `:type` restent exploratoires tant que
+> la couverture complète du checker et les garanties correspondantes
+> ne sont pas établies.
 > Voir `docs/spec/_repl_type_driven_development.md` et
 > `docs/spec/_claims_vs_reality.md`.
 
