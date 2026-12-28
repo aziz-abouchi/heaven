@@ -6,10 +6,12 @@
 - Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
 - Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
 
-## 2026-12-28 — Endpoints locaux MPST P1
+## 2026-12-28 — Emprunts Store dans l'inférence HM
 
-- Ajoute des endpoints locaux typés par protocole au-dessus des mailboxes d'acteurs.
-- Vérifie à la réception le label attendu et rejette les messages mal formés ; les noms de types de payload restent des métadonnées (P2).
+- Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType`, `substInType` et `inferApply`, y compris le callee imbriqué.
+- Copie les IDs des opérandes arithmétiques, les enfants et le symbole du `bind` avant les opérations d'inférence susceptibles de faire croître `Store.pool` ou `Store.nodes`.
+- Ajoute des régressions qui réduisent la capacité et forcent la croissance dans les chemins HM imbriqués.
+- Maintient l'audit S0 #38 ouvert jusqu'à classification complète des emprunts.
 
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
@@ -23,6 +25,12 @@
 - Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
 - Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
 - Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
+- Regroupe les erreurs de validation du lease sous `ContinuationLeaseError`, distinctes des erreurs du destructeur runtime. L'ancien nom public reste un alias de compatibilité.
+
+## 2026-12-28 — Endpoints locaux MPST P1
+
+- Ajoute des endpoints locaux typés par protocole au-dessus des mailboxes d'acteurs.
+- Vérifie à la réception le label attendu et rejette les messages mal formés ; les noms de types de payload restent des métadonnées (P2).
 
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
