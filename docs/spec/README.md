@@ -60,6 +60,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Outils de validation
 
+- [`_diagnostic_model.md`](./_diagnostic_model.md) — modèle typé des diagnostics, coordonnées UTF-16 et invariants des preuves.
+
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
 ## Bugs actifs (documentés, non corrigés)
