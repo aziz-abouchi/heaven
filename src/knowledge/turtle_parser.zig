@@ -407,6 +407,7 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
                    and input[p] != '.' and input[p] != ';'
                    and input[p] != ',' and input[p] != ')') p += 1;
             
+            if (p == start) return ParseError.InvalidTerm;
             const label = try self.allocator.dupe(u8, input[start..p]);
             pos.* = p;
             return Term{ .blank_node = label };
@@ -505,9 +506,11 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
             // @lang
             p += 1;
             const lang_start = p;
-            while (p < input.len and !isWhitespace(input[p]) and input[p] != '.') p += 1;
-            if (p == lang_start) return ParseError.InvalidTerm;
-            lang = try self.allocator.dupe(u8, input[lang_start..p]);
+            while (p < input.len and !isWhitespace(input[p]) and
+                input[p] != '.' and input[p] != ';' and input[p] != ',' and input[p] != ')') p += 1;
+            const language_tag = input[lang_start..p];
+            if (!isValidLanguageTag(language_tag)) return ParseError.InvalidTerm;
+            lang = try self.allocator.dupe(u8, language_tag);
         } else {
             // Détecter le type automatiquement
             datatype = detectDatatype(value);
@@ -552,6 +555,40 @@ fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
 };
 
 // ─── Fonctions globales ────────────────────────────────────────────────────────
+
+fn isValidLanguageTag(tag: []const u8) bool {
+    // Turtle LANGTAG: one or more ASCII letters, followed by zero or more
+    // hyphen-separated non-empty ASCII alphanumeric subtags.
+    if (tag.len == 0) return false;
+    var segment_start: usize = 0;
+    var segment_index: usize = 0;
+    for (tag, 0..) |byte, index| {
+        if (byte == '-') {
+            if (index == segment_start) return false;
+            if (segment_index == 0) {
+                for (tag[segment_start..index]) |first| {
+                    if (!std.ascii.isAlphabetic(first)) return false;
+                }
+            } else {
+                for (tag[segment_start..index]) |part| {
+                    if (!std.ascii.isAlphanumeric(part)) return false;
+                }
+            }
+            segment_start = index + 1;
+            segment_index += 1;
+        } else if (segment_index == 0) {
+            if (!std.ascii.isAlphabetic(byte)) return false;
+        } else if (!std.ascii.isAlphanumeric(byte)) {
+            return false;
+        }
+    }
+    if (segment_start == tag.len) return false;
+    if (segment_index == 0) return true;
+    for (tag[segment_start..]) |part| {
+        if (!std.ascii.isAlphanumeric(part)) return false;
+    }
+    return true;
+}
 
 fn isWhitespace(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\n' or c == '\r';
@@ -624,6 +661,34 @@ test "Turtle parser rejects relative datatype IRIs" {
     try std.testing.expectError(
         ParseError.RelativeIriUnsupported,
         parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"^^<relative> ."),
+    );
+}
+
+test "Turtle parser validates language tag syntax" {
+    const allocator = std.testing.allocator;
+    const valid = try parseTurtle(allocator, "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"@fr-CA .");
+    defer {
+        for (valid) |item| item.deinit(allocator);
+        allocator.free(valid);
+    }
+    try std.testing.expectEqual(@as(usize, 1), valid.len);
+    try std.testing.expectEqualStrings("fr-CA", valid[0].object.literal.lang.?);
+
+    const invalid = [_][]const u8{
+        "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"@123 .",
+        "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"@en--US .",
+        "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"@en- .",
+        "@prefix ex: <https://example.test/> . ex:s ex:p \"value\"@en_US .",
+    };
+    for (invalid) |input| {
+        try std.testing.expectError(ParseError.InvalidTerm, parseTurtle(allocator, input));
+    }
+}
+
+test "Turtle parser rejects empty blank-node labels" {
+    try std.testing.expectError(
+        ParseError.InvalidTerm,
+        parseTurtle(std.testing.allocator, "@prefix ex: <https://example.test/> . _: ex:p ex:o ."),
     );
 }
 
