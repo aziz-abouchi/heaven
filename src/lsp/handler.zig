@@ -62,36 +62,87 @@ fn lspCharacterFromByteColumn(source: []const u8, line: u32, byte_col: u32) u32 
     return utf16_units;
 }
 
+/// LSP positions count UTF-16 code units; Tree-sitter expects UTF-8 byte columns.
+fn treeSitterByteColumnFromLspUtf16(source: []const u8, line: u32, utf16_col: u32) u32 {
+    var line_start: usize = 0;
+    var current_line: u32 = 0;
+    while (current_line < line and line_start < source.len) {
+        if (source[line_start] == '\n') current_line += 1;
+        line_start += 1;
+    }
+
+    var line_end = line_start;
+    while (line_end < source.len and source[line_end] != '\n') : (line_end += 1) {}
+    if (line_end > line_start and source[line_end - 1] == '\r') line_end -= 1;
+
+    var byte_index: usize = 0;
+    var utf16_units: u32 = 0;
+    const line_len = line_end - line_start;
+    while (byte_index < line_len and utf16_units < utf16_col) {
+        const byte = source[line_start + byte_index];
+        const sequence_len: usize = if (byte < 0x80)
+            1
+        else if (byte >= 0xC2 and byte <= 0xDF)
+            2
+        else if (byte >= 0xE0 and byte <= 0xEF)
+            3
+        else if (byte >= 0xF0 and byte <= 0xF4)
+            4
+        else
+            1;
+
+        var valid = sequence_len <= line_len - byte_index;
+        if (valid) {
+            var continuation: usize = 1;
+            while (continuation < sequence_len) : (continuation += 1) {
+                if ((source[line_start + byte_index + continuation] & 0xC0) != 0x80) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+
+        const actual_len: usize = if (valid) sequence_len else 1;
+        const actual_units: u32 = if (valid and sequence_len == 4) 2 else 1;
+        if (utf16_units + actual_units > utf16_col) break;
+
+        byte_index += actual_len;
+        utf16_units += actual_units;
+    }
+    return @intCast(byte_index);
+}
+
 fn writeJsonString(allocator: std.mem.Allocator, writer: anytype, value: []const u8) !void {
     const encoded = try std.json.Stringify.valueAlloc(allocator, value, .{});
     defer allocator.free(encoded);
     try writer.writeAll(encoded);
 }
 
-pub fn handleInitialize(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
+pub fn handleInitialize(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const caps = "{" ++ "\"capabilities\":{" ++ "\"textDocumentSync\":1," ++ "\"hoverProvider\":true," ++ "\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]}," ++ "\"documentSymbolProvider\":true" ++ "}," ++ "\"serverInfo\":{\"name\":\"heaven-lsp\",\"version\":\"0.1.0\"}" ++ "}";
-    return protocol.formatResponse(allocator, id, caps);
+    return protocol.formatResponseWithIdJson(allocator, id_json, caps);
 }
 
-pub fn handleShutdown(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
-    return protocol.formatResponse(allocator, id, "null");
+pub fn handleShutdown(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
+    return protocol.formatResponseWithIdJson(allocator, id_json, "null");
 }
 
-pub fn handleHover(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
+pub fn handleHover(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const result = "{\"contents\":{\"kind\":\"markdown\",\"value\":\"Heaven type info coming soon\"}}";
-    return protocol.formatResponse(allocator, id, result);
+    return protocol.formatResponseWithIdJson(allocator, id_json, result);
 }
 
-pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TSParser, text: []const u8, line: u32, col: u32) anyerror![]u8 {
+pub fn handleHoverWithText(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8, line: u32, col: u32) anyerror![]u8 {
     const tree = ts.ts_parser_parse_string(parser, null, text.ptr, @intCast(text.len));
-    if (tree == null) return handleHover(allocator, id);
+    if (tree == null) return handleHover(allocator, id_json);
     defer ts.ts_tree_delete(tree.?);
 
     const root = ts.ts_tree_root_node(tree.?);
-    const point = ts.TSPoint{ .row = line, .column = col };
+    const byte_col = treeSitterByteColumnFromLspUtf16(text, line, col);
+    const point = ts.TSPoint{ .row = line, .column = byte_col };
     const node = ts.ts_node_descendant_for_point_range(root, point, point);
 
-    if (ts.ts_node_is_null(node)) return handleHover(allocator, id);
+    if (ts.ts_node_is_null(node)) return handleHover(allocator, id_json);
 
     const ntype = std.mem.span(ts.ts_node_type(node));
     const sb = ts.ts_node_start_byte(node);
@@ -125,14 +176,14 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     try writeJsonString(allocator, result_writer, msg);
     try result_writer.writeAll("}}");
 
-    return protocol.formatResponse(allocator, id, result_buf.items);
+    return protocol.formatResponseWithIdJson(allocator, id_json, result_buf.items);
 }
 
-pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
+pub fn handleCompletion(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
     const result =
         \\{
         \\ "isIncomplete":false,
-        \\ items":[
+        \\ "items":[
         \\     {"label":"fn","kind":14,"detail":"function declaration","insertText":"fn ${1:name}(${2:args}) -> ${3:type} {\n\t${0}\n}","insertTextFormat":2}, 
         \\     {"label":"let","kind":14,"detail":"variable binding","insertText":"let ${1:name} = ${0};","insertTextFormat":2},
         \\     {"label":"struct","kind":22,"detail":"struct type","insertText":"struct ${1:Name} {\n\t${0}\n}","insertTextFormat":2},
@@ -149,7 +200,7 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
         \\     {"label":"spawn","kind":14,"detail":"spawn actor"},
         \\     {"label":"send","kind":14,"detail":"send message"},
         \\     {"label":"impl","kind":5,"detail":"implementation block","insertText":"impl ${1:Type} {\n\t${0}\n}","insertTextFormat":2},
-        \\     {"label":"test","kind":12,"detail":"test block","insertText":"test "${1:name}" {\n\t${0}\n}","insertTextFormat":2},
+        \\     {"label":"test","kind":12,"detail":"test block","insertText":"test \\"${1:name}\\" {\n\t${0}\n}","insertTextFormat":2},
         \\     {"label":"fact","kind":14,"detail":"logic fact","insertText":"fact ${1:pred}(${0}).","insertTextFormat":2},
         \\     {"label":"rule","kind":14,"detail":"logic rule","insertText":"rule ${1:head} :- ${0}.","insertTextFormat":2},
         \\     {"label":"theorem","kind":14,"detail":"theorem","insertText":"theorem ${1:name} : ${2:prop} {\n\t${0}\n}","insertTextFormat":2},
@@ -175,12 +226,34 @@ pub fn handleCompletion(allocator: std.mem.Allocator, id: i64) anyerror![]u8 {
         \\ ]
         \\}
     ;
-    return protocol.formatResponse(allocator, id, result);
+    return protocol.formatResponseWithIdJson(allocator, id_json, result);
 }
 
-pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id: i64, parser: *ts.TSParser, text: []const u8) anyerror![]u8 {
+test "LSP completion response is valid JSON and preserves escaped test snippet" {
+    const allocator = std.testing.allocator;
+    const response = try handleCompletion(allocator, "\"request-1\"");
+    defer allocator.free(response);
+
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    const result = parsed.value.object.get("result") orelse return error.TestUnexpectedResult;
+    const items = result.object.get("items") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(items == .array);
+
+    var found_test = false;
+    for (items.array.items) |item| {
+        const label = item.object.get("label") orelse continue;
+        if (label != .string or !std.mem.eql(u8, label.string, "test")) continue;
+        const insert_text = item.object.get("insertText") orelse return error.TestUnexpectedResult;
+        try std.testing.expectEqualStrings("test \"${1:name}\" {\n\t${0}\n}", insert_text.string);
+        found_test = true;
+    }
+    try std.testing.expect(found_test);
+}
+
+pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id_json: []const u8, parser: *ts.TSParser, text: []const u8) anyerror![]u8 {
     const tree = ts.ts_parser_parse_string(parser, null, text.ptr, @intCast(text.len));
-    if (tree == null) return protocol.formatResponse(allocator, id, "[]");
+    if (tree == null) return protocol.formatResponseWithIdJson(allocator, id_json, "[]");
     defer ts.ts_tree_delete(tree.?);
 
     const root = ts.ts_tree_root_node(tree.?);
@@ -239,7 +312,7 @@ pub fn handleDocumentSymbols(allocator: std.mem.Allocator, id: i64, parser: *ts.
     }
     try w.writeAll("]");
 
-    return protocol.formatResponse(allocator, id, symbols.items);
+    return protocol.formatResponseWithIdJson(allocator, id_json, symbols.items);
 }
 
 pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: []const u8, text: []const u8) anyerror![]u8 {
@@ -312,6 +385,13 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     try w.writeAll("]");
 
     return protocol.formatDiagnostics(allocator, uri, diag_json.items);
+}
+
+test "LSP UTF-16 positions convert back to Tree-sitter byte columns" {
+    try std.testing.expectEqual(@as(u32, 7), treeSitterByteColumnFromLspUtf16("aé😀z", 0, 4));
+    try std.testing.expectEqual(@as(u32, 3), treeSitterByteColumnFromLspUtf16("aé😀z", 0, 3));
+    try std.testing.expectEqual(@as(u32, 2), treeSitterByteColumnFromLspUtf16("x\r\néz", 1, 1));
+    try std.testing.expectEqual(@as(u32, 3), treeSitterByteColumnFromLspUtf16("abc", 0, 99));
 }
 
 test "LSP columns convert UTF-8 byte offsets to UTF-16 units" {
