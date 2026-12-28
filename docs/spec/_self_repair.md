@@ -129,3 +129,10 @@ Cette vérification de famille de métriques empêche une preuve portant sur une
 ### Validation défensive des mesures
 
 Le consommateur d'un reçu ne fait pas confiance au booléen `passed` fourni par le producteur. À l'admission, il recalcule lui-même la relation stricte entre baseline et candidat selon la direction déclarée et rejette toute mesure qui ne démontre pas une amélioration. Cette vérification protège aussi contre un reçu construit directement (sans passer par le constructeur de mesure). Elle ne remplace pas l'attestation du harness, la reproductibilité, ni la validation de la provenance de l'environnement.
+
+
+## Comparaison multiobjectif des candidats
+
+Le module expose une comparaison de vecteurs de métriques pour préparer un portefeuille de candidats. Une comparaison exige exactement le même ensemble de dimensions renseignées : les vecteurs incomplets ou non comparables sont déclarés `incomparable`, jamais complétés par des zéros. Les métriques de coût sont minimisées ; le débit est maximisé. Un candidat domine un autre s'il n'est moins bon sur aucune dimension commune et strictement meilleur sur au moins une. Les compromis restent incomparables et peuvent appartenir à la frontière de Pareto. Les vecteurs équivalents ont les mêmes valeurs sur toutes les dimensions renseignées.
+
+Cette primitive ne constitue pas encore un portefeuille persistant : la collecte des mesures, la sélection du corpus, les seuils de contraintes, les statistiques et l'algorithme de maintien de la frontière restent à intégrer au pipeline d'amélioration.
