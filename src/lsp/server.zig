@@ -75,7 +75,6 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
             if (!writeMessage(error_response)) return;
             continue;
         }
-        const is_notification = !id_field_present;
         const id = id_json orelse "null";
 
         // A notification has no response channel. Do not execute methods
