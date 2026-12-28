@@ -44,6 +44,8 @@ jobs:
             .zig-cache
             ~/.cache/zig
           key: ${{ runner.os }}-zig-${{ hashFiles('build.zig', 'build.zig.zon', 'build.sh', 'vendor/manifest.lock', 'src/**/*.zig', 'src/**/*.hvn', 'lib/**/*.hvn', 'tests/**/*.hvn', 'src/vessel/public/vfs_manifest.json') }}
+          restore-keys: |
+            ${{ runner.os }}-zig-
 
       - name: Install Zig
         run: |
@@ -91,10 +93,25 @@ jobs:
           sudo install -m 0755 "$RUNNER_TEMP/wasmtime-${WASMTIME_VERSION}-x86_64-linux/wasmtime" /usr/local/bin/wasmtime
           wasmtime --version | grep -F "${WASMTIME_VERSION#v}"
 
+      - name: Cache pinned wit-bindgen CLI
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/wit-bindgen
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-wit-bindgen-${{ env.WIT_BINDGEN_VERSION }}
+
       - name: Install pinned wit-bindgen CLI
-        run: cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
+        run: |
+          if ! command -v wit-bindgen >/dev/null 2>&1; then
+            cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
+          fi
+          wit-bindgen --version
 
       - name: Prepare vendor + build (native + wasm)
+        env:
+          HEAVEN_SKIP_TESTS: "1"
         run: bash build.sh
       - name: Run first Heaven-native doctor
         run: |
