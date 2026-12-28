@@ -176,7 +176,7 @@ def percentile(values, fraction):
 
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
-    axes = ("wall_median_seconds", "cpu_median_seconds", "cpu_utilization_percent", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes")
+    axes = ("wall_median_seconds", "cpu_median_seconds", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes")
     successful = [row for row in peers if row.get("status") == "success"]
     return [axis for axis in axes if successful and
             all(row.get(axis) is not None for row in successful)]
@@ -306,6 +306,8 @@ def main():
                         "language": language, "compiler": impl.get("compiler"),
                         "compile_command": expand(impl["compile"], values),
                         "source_sha256": source_hash, "build_seconds": median(build_samples),
+                        "build_cold_seconds": build_samples[0] if build_samples else None,
+                        "build_warm_median_seconds": median(build_samples[1:]),
                         "build_samples_seconds": build_samples,
                         "compile_phase_samples_us": build_profile_samples, "error": error,
                         "build_stdout": build_stdout[-4000:],
@@ -325,6 +327,8 @@ def main():
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "build_seconds": median(build_samples),
+                    "build_cold_seconds": build_samples[0] if build_samples else None,
+                    "build_warm_median_seconds": median(build_samples[1:]),
                     "build_p95_seconds": percentile(build_samples, 0.95),
                     "build_samples_seconds": build_samples,
                     "compile_phase_samples_us": build_profile_samples,
@@ -346,6 +350,8 @@ def main():
                     continue
                 warmup = run_measured(row["run_command"], args.timeout, args.sample_interval_ms)
                 row["warmup_status"] = warmup["status"]
+                row["execution_cold_start_seconds"] = warmup.get("wall_seconds")
+                row["execution_cold_start_resources"] = {k: warmup.get(k) for k in ("cpu_seconds", "rss_peak_kib", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "energy_package_uj", "thermal_peak_millic", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta")}
                 row["warmup_stdout"] = observed_output(warmup)
                 if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
                     row["status"] = "wrong_output_or_runtime_failure"
@@ -354,7 +360,7 @@ def main():
                     result["implementations"].append(row)
                     continue
                 for index in range(args.runs):
-                    sample = run_measured(row["run_command"], args.timeout)
+                    sample = run_measured(row["run_command"], args.timeout, args.sample_interval_ms)
                     actual = observed_output(sample)
                     sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
                     if not sample["output_matches"]:
@@ -396,7 +402,7 @@ def main():
     csv_output = output.with_suffix(".csv")
     columns = [
         "workload", "language", "compiler", "compiler_version", "status",
-        "build_seconds", "build_p95_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
+        "build_seconds", "build_cold_seconds", "build_warm_median_seconds", "build_p95_seconds", "execution_cold_start_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "cpu_utilization_percent", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
         "build_process_tree_cpu_sampled_seconds", "build_peak_threads_sampled", "build_process_tree_rss_peak_sampled_kib",
