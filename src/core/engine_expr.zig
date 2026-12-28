@@ -6609,6 +6609,9 @@ test "runtime stats formatter is bounded and does not mutate the Store" {
     const json = try engine.formatRuntimeStats(&buffer);
     try std.testing.expect(std.mem.indexOf(u8, json, "\"processes\": 0") != null);
     try std.testing.expect(std.mem.indexOf(u8, json, "\"store_nodes\": 0") != null);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, json, .{});
+    defer parsed.deinit();
+    try std.testing.expect(parsed.value == .object);
     try std.testing.expectEqual(nodes_before, store.nodes.items.len);
 
     try engine.processes.put(allocator, 1, .{});
