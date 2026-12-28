@@ -1,3 +1,31 @@
+## 2026-12-28 — Limite des informations liées aux diagnostics
+
+- Borne à 64 le nombre d'informations liées par diagnostic ; la validation s'arrête dès le dépassement.
+- Rend le compteur saturant à 65 pour éviter un parcours récursif non borné.
+- Ajoute des contrats smoke à la limite et au-delà, et synchronise la spécification.
+
+
+## 2026-12-28 — Compatibilité du modèle de diagnostics avec le parseur Heaven
+
+- Remplace les pseudo-énumérations multi-constructeurs par des valeurs textuelles, compatibles avec les capacités actuelles du parseur `data`.
+- Le modèle source vérifie un compteur borné d'informations liées ; les adaptateurs restent responsables de valider les entrées concrètes.
+- Maintient les 25 sondes CI sans assouplir les invariants de validation.
+
+
+## 2026-12-28 — Modèle de diagnostics compatible avec le parseur
+
+- Évite les déclarations `data` multi-constructeurs non prises en charge ; les états sont encodés par valeurs textuelles.
+- Le modèle vérifie un compteur borné d'informations liées sans prétendre valider la liste concrète, qui reste du ressort des adaptateurs.
+
+
+## 2026-12-28 — Modèle natif des diagnostics Heaven
+
+- Introduit un modèle typé pour sévérité, plages UTF-16, informations liées et statut de preuve.
+- Exige une identité/version de noyau et un digest de certificat non vides pour tout statut « proved ».
+- Ajoute un smoke test natif couvrant les cas valides et les invariants invalides ; l'adoption par tous les producteurs CLI/LSP reste progressive.
+- La CI vérifie que les 25 sondes indépendantes ont chacune produit un résultat valide, pas seulement qu'une sonde a réussi.
+- Représente `SourceRange` par un seul `PositionPair` et teste séparément les prédicats de position et de plage.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
