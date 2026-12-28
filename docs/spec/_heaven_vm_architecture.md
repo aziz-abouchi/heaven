@@ -14,6 +14,24 @@ Heaven doit posséder une machine virtuelle de référence, mais **pas un second
 
 La VM est donc un moteur d'exécution de Heaven, pas une nouvelle cible qui redéfinit le langage. L'interpréteur de référence, le moteur baseline, le JIT et l'AOT doivent partager la même sémantique et le même validateur.
 
+## 2. Distinction avec le MIR interprété existant
+
+Le dépôt possède déjà un interpréteur MIR, exposé par `mir_interp` dans `src/core/mir.zig`. Il reste un composant distinct de HVM.
+
+| Composant | Entrée | Rôle | Limites actuelles |
+|---|---|---|---|
+| MIR interprété | `MirFunction` en mémoire | Exécuter le MIR directement, tester les fonctions et servir d'oracle différentiel face aux backends | Profil historique à registres `i64`, mémoire native et pointeurs réels ; ce n'est pas un format portable ni une sandbox |
+| HVM | Module HBC validé | Exécuter des modules portables avec validation, capacités et budgets explicites | À construire ; aucun moteur complet revendiqué |
+| Interpréteur HBC R0 | HBC | Définir l'exécution de référence de la VM et son oracle sémantique | N'existe pas encore |
+
+Le MIR interprété ne doit donc pas être renommé HVM ni être remplacé par elle. Il conserve son utilité de moteur de test et de diagnostic. HVM peut réutiliser ses algorithmes éprouvés lorsque leurs contrats sont compatibles, mais ne doit pas hériter automatiquement de ses choix historiques (notamment les registres `i64` et les adresses natives).
+
+Les tests différentiels doivent distinguer deux comparaisons :
+- MIR interprété ↔ backends actuels, sur le sous-ensemble MIR historique commun ;
+- MIR typé ↔ HBC/R0 ↔ backends migrés, sur le profil typé explicite.
+
+Une divergence doit être qualifiée par profil sémantique, et non masquée par une conversion implicite.
+
 ## 2. Pourquoi une VM est pertinente
 
 Une VM native Heaven apporte une frontière stable entre compilation et exécution :
