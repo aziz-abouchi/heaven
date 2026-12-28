@@ -866,8 +866,8 @@ test "infer arithmetic rejects incompatible operand types" {
     defer infer.deinit();
 
     const integer = try store.int(1);
-    const string = try store.string("not an integer");
-    const addition = try store.binop("+", integer, string);
+    const boolean = try store.boolean(true);
+    const addition = try store.binop("+", integer, boolean);
     const lowered = try store.lowerRec(addition);
     try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
 }
