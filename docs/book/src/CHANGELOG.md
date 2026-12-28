@@ -5,7 +5,8 @@
 - Conserve les documents ouverts par URI, applique les versions et prend en charge didOpen/didChange/didClose.
 - Applique séquentiellement les entrées de contentChanges, qu'elles soient complètes ou limitées à une plage UTF-16 ; le lot est transactionnel.
 - Convertit les positions LSP UTF-16 en colonnes UTF-8 pour Tree-sitter, y compris les caractères supplémentaires et CRLF.
-- L'annulation, les erreurs JSON-RPC normalisées et les tests de bout en bout restent à implémenter.
+- Retourne désormais `MethodNotFound` (-32601) pour les requêtes adressées à une méthode inconnue, avec échappement JSON du message et conservation de l'identifiant.
+- L'annulation, les erreurs `InvalidParams`/`InvalidRequest` et les tests de bout en bout restent à implémenter.
 
 
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
