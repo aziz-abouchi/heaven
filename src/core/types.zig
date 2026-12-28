@@ -1115,7 +1115,10 @@ test "infer higher-order application constrains an unknown function parameter" {
     const integer = try store.int(7);
     const application = try store.apply(higher_order, &.{ identity, integer });
     const lowered = try store.lowerRec(application);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
     const inferred = try infer.typeOf(lowered);
+    try std.testing.expect(store.pool.capacity > capacity_before);
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Int", rendered);
@@ -1272,4 +1275,94 @@ test "HM restores an outer polymorphic scheme after lexical shadowing" {
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Bool", rendered);
+}
+
+
+test "HM resolveDeep and scheme substitution snapshot sibling arguments across Store growth" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const f = try store.sym("f");
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const replacement = try store.int(9);
+    const left = try store.apply(f, &.{x});
+    const right = try store.apply(f, &.{y});
+    const root = try store.apply(f, &.{ left, right });
+
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const resolve_capacity = store.pool.capacity;
+    const resolved = try infer.resolveDeep(root);
+    try std.testing.expect(store.pool.capacity > resolve_capacity);
+    const resolved_args = store.applyArgs(store.get(resolved));
+    try std.testing.expectEqual(@as(usize, 2), resolved_args.len);
+    const resolved_left = store.applyArgs(store.get(resolved_args[0]));
+    const resolved_right = store.applyArgs(store.get(resolved_args[1]));
+    try std.testing.expectEqual(x, resolved_left[0]);
+    try std.testing.expectEqual(y, resolved_right[0]);
+
+    var replacements = std.StringHashMap(Id).init(allocator);
+    defer replacements.deinit();
+    try replacements.put("x", replacement);
+    try replacements.put("y", replacement);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const substitute_capacity = store.pool.capacity;
+    const substituted = try infer.substituteSchemeType(root, &replacements);
+    try std.testing.expect(store.pool.capacity > substitute_capacity);
+    const substituted_args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 2), substituted_args.len);
+    const substituted_left = store.applyArgs(store.get(substituted_args[0]));
+    const substituted_right = store.applyArgs(store.get(substituted_args[1]));
+    try std.testing.expectEqual(replacement, substituted_left[0]);
+    try std.testing.expectEqual(replacement, substituted_right[0]);
+}
+
+test "HM arithmetic copies operand IDs before recursive inference grows Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const plus = try store.sym("+");
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const three = try store.int(3);
+    const four = try store.int(4);
+    const left = try store.apply(plus, &.{ one, two });
+    const right = try store.apply(plus, &.{ three, four });
+    const root = try store.apply(plus, &.{ left, right });
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+
+    const inferred = try infer.typeOf(root);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+}
+
+test "HM bind preserves body ID when value inference grows Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const value = try store.lambdaNative(&.{"x"}, x);
+    const body = try store.sym("f");
+    const name = try store.interner.intern("f");
+    const binding = try store.bindSymWithBody(name, value, body);
+    store.pool.shrinkAndFree(allocator, store.pool.items.len);
+    const capacity_before = store.pool.capacity;
+
+    const inferred = try infer.typeOf(binding);
+    try std.testing.expect(store.pool.capacity > capacity_before);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 }
