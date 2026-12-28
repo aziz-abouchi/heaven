@@ -36,3 +36,34 @@ L'épuisement du budget CPU reste une mesure, pas une préemption. Le scheduler 
 - Pas encore de préemption asynchrone matérielle ni de garantie temps réel.
 
 La prochaine tranche doit relier le handle à l'objet `Continuation` de `src/core/continuation.zig`, définir son propriétaire et son cycle de vie, remplacer le jeton bearer par un reçu de restauration émis par ce propriétaire (ou une opération atomique), puis vérifier les invariants avant d'autoriser la reprise.
+
+
+## Restore-before-requeue contract
+
+A continuation lease is not proof that the evaluator's execution state has
+actually been restored. The scheduler must not infer restoration from possession
+of a token alone.
+
+The scheduler now exposes `restoreAndRequeueContinuation(task, token, context,
+restore)`. It validates task identity, continuation identity, generation and
+preempted state before invoking the runtime-owned restoration callback. Only
+after that callback succeeds does it consume the task-side continuation handle
+and transition the task to `ready`.
+
+The callback is required to:
+- restore the continuation transactionally, or leave the evaluator state
+  unchanged on failure;
+- avoid re-entering the scheduler;
+- run under the runtime coordinator's serialization discipline.
+
+If restoration fails, the task remains `preempted`, the continuation identity
+and generation remain attached, and the task is not selectable. Tests cover
+both failure preservation and successful one-shot requeue.
+
+The older `requeueRestoredContinuation` API remains a lower-level assertion
+boundary: callers using it are responsible for having completed restoration
+before calling. Runtime integrations should prefer `restoreAndRequeueContinuation`.
+
+This still does not capture machine registers, stack segments, native frames,
+or OS thread state. It only enforces the scheduler transition around a
+runtime-provided restoration operation.
