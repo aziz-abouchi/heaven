@@ -120,6 +120,46 @@ def run_scorecard_sample(argv, timeout):
     return sample
 
 
+def validate_manifest(manifest):
+    """Reject ambiguous workload and implementation identities before compiling."""
+    errors = []
+    workloads = manifest.get("workloads") if isinstance(manifest, dict) else None
+    if manifest.get("schema_version") != 1 or not isinstance(workloads, list) or not workloads:
+        return ["expected schema_version=1 and a non-empty workloads list"]
+    workload_ids = set()
+    for workload in workloads:
+        if not isinstance(workload, dict):
+            errors.append("workload entries must be objects")
+            continue
+        identifier = workload.get("id")
+        if not isinstance(identifier, str) or not identifier or identifier in workload_ids:
+            errors.append("workload ids must be non-empty and unique")
+        workload_ids.add(identifier)
+        if not isinstance(workload.get("expected_stdout"), str):
+            errors.append(str(identifier) + ": expected_stdout must be a string")
+        implementations = workload.get("implementations")
+        if not isinstance(implementations, list) or not implementations:
+            errors.append(str(identifier) + ": implementations must be a non-empty list")
+            continue
+        languages = set()
+        for impl in implementations:
+            if not isinstance(impl, dict):
+                errors.append(str(identifier) + ": implementation entries must be objects")
+                continue
+            language = impl.get("language")
+            if not isinstance(language, str) or not language or language in languages:
+                errors.append(str(identifier) + ": implementation languages must be non-empty and unique")
+            languages.add(language)
+            source = impl.get("source")
+            if not isinstance(source, str) or Path(source).is_absolute() or ".." in Path(source).parts:
+                errors.append(str(identifier) + "/" + str(language) + ": source must be a repository-relative path")
+            for field in ("compile", "run"):
+                command = impl.get(field)
+                if not isinstance(command, list) or not command or not all(isinstance(x, str) and x for x in command):
+                    errors.append(str(identifier) + "/" + str(language) + ": " + field + " must be a non-empty string array")
+    return errors
+
+
 def host_profile():
     """Capture host limits that materially affect cross-language measurements."""
     profile = {
@@ -207,8 +247,9 @@ def main():
         parser.error("--runs must be at least 5 and --timeout must be positive")
 
     manifest = json.loads(args.manifest.resolve().read_text(encoding="utf-8"))
-    if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
-        parser.error("unsupported scorecard manifest")
+    errors = validate_manifest(manifest)
+    if errors:
+        parser.error("invalid scorecard manifest: " + "; ".join(errors))
     report = {
         "schema_version": 2, "suite": manifest["suite"],
         "created_utc": datetime.now(timezone.utc).isoformat(),
