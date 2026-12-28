@@ -1,3 +1,10 @@
+## 2026-12-28 — RDF/Turtle : refus des IRI relatives sans base
+
+- Le parseur refuse les IRI relatives en forme `<...>`, les namespaces `@prefix` relatifs et les tokens nus sans préfixe déclaré.
+- Une IRI n'est admise comme absolue que si son schéma respecte la syntaxe de base ; aucune résolution dépendante d'une base absente n'est inventée.
+- Trois fixtures couvrent les IRI relatives en position sujet, en IRIREF et dans la déclaration de préfixe.
+- Les littéraux non cités et la conformité lexicale complète restent explicitement hors périmètre du MVP.
+
 ## 2026-12-28 — RDF/Turtle : redéclarations de préfixes sans fuite
 
 - Une redéclaration `@prefix` remplace la valeur du namespace en place, sans abandonner l'ancienne chaîne ni allouer une clé dupliquée.
