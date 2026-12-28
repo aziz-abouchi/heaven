@@ -1603,3 +1603,10 @@ sont déjà intégrées dans les chapitres :
 - Les cycles de pointeurs malformés sont coupés avant destruction ; la racine empruntée n'est jamais libérée.
 - Tests adversariaux sur 10 000 étapes et sur une continuation cyclique.
 - La projection récursive et `isDual` restent des limites distinctes ; aucun support de récursion MPST n'est revendiqué.
+
+
+## 2026-12-28 — MPST : budget de profondeur de projection
+
+- La projection du prototype linéaire refuse explicitement les chaînes de plus de 512 étapes avec `ProtocolTooDeep`, plutôt que de risquer une récursion de pile non bornée.
+- Test adversarial sur une chaîne au-delà du budget.
+- Cette borne protège la projection uniquement ; `SessionType.isDual` reste récursive et n'est pas encore adaptée à des graphes non fiables.
