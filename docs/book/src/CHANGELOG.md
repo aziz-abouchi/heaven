@@ -1,3 +1,12 @@
+## 2026-12-28 — Auto-correction : politique transactionnelle
+
+- Ajoute une machine d'état fail-closed pour les propositions de correction, optimisation et refactorisation sur les trois origines de code (Heaven, code généré, code soumis).
+- Lie chaque autorisation aux digests source/candidat, à la révision de base, aux reçus de validation et à une explication immuable.
+- Impose typage, tests unitaires, différentiel et sécurité ; exige une mesure indépendante pour les objectifs de performance/ressources, avec direction intrinsèque des métriques et bornes Pareto.
+- Intègre les tests au graphe zig build test.
+- Limite explicitement la portée : le module autorise un futur applicateur, mais n'applique ni rollback de fichiers à ce stade.
+- Corrige un test qui utilisait un reçu de performance sans mesure : il fournit désormais une mesure baseline/candidat réelle.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.
