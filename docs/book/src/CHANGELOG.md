@@ -1,3 +1,10 @@
+## 2026-12-28 — Comparaison Pareto des candidats
+
+- Ajoute des vecteurs de métriques avec couverture explicite.
+- Compare les candidats par dominance de Pareto, en minimisant les coûts et maximisant le débit.
+- Refuse les comparaisons entre vecteurs dont les dimensions diffèrent.
+- Ajoute des tests pour les compromis, la dominance, l'équivalence et le débit.
+
 ## 2026-12-28 — Identité des métriques d'optimisation
 
 - Associe chaque mesure à une métrique explicite : temps, latence, débit, mémoire, allocations, énergie, réseau ou E/S.
