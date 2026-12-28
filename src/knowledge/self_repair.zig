@@ -100,6 +100,38 @@ pub const Explanation = struct {
     evidence_digest: Digest = [_]u8{0} ** 32,
     decision_digest: Digest = [_]u8{0} ** 32,
 
+    pub fn computeDecisionDigest(self: Explanation) Digest {
+        var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+        const fields = [_]ExplanationText{
+            self.problem_or_goal,
+            self.observed_facts,
+            self.inferences,
+            self.hypotheses,
+            self.formal_guarantees,
+            self.rationale,
+            self.alternatives,
+            self.expected_effects,
+            self.risks,
+            self.validation_plan,
+        };
+        for (fields) |field| {
+            const len = [_]u8{
+                @truncate(field.len >> 8),
+                @truncate(field.len),
+            };
+            hasher.update(&len);
+            hasher.update(field.slice());
+        }
+        hasher.update(&self.evidence_digest);
+        var result: Digest = undefined;
+        hasher.final(&result);
+        return result;
+    }
+
+    pub fn seal(self: *Explanation) void {
+        self.decision_digest = self.computeDecisionDigest();
+    }
+
     pub fn isComplete(self: Explanation) bool {
         return self.problem_or_goal.valid() and
             self.observed_facts.valid() and
@@ -112,7 +144,7 @@ pub const Explanation = struct {
             self.risks.valid() and
             self.validation_plan.valid() and
             !std.mem.eql(u8, &self.evidence_digest, &([_]u8{0} ** 32)) and
-            !std.mem.eql(u8, &self.decision_digest, &([_]u8{0} ** 32));
+            std.mem.eql(u8, &self.decision_digest, &self.computeDecisionDigest());
     }
 };
 
@@ -450,7 +482,7 @@ pub const Transaction = struct {
 };
 
 fn testExplanation() Explanation {
-    return .{
+    var explanation = Explanation{
         .problem_or_goal = ExplanationText.init("Resolve a reproducible test fixture.").catch unreachable,
         .observed_facts = ExplanationText.init("The fixture records a stable failing input.").catch unreachable,
         .inferences = ExplanationText.init("The failure is consistent with the targeted invariant.").catch unreachable,
@@ -462,8 +494,9 @@ fn testExplanation() Explanation {
         .risks = ExplanationText.init("Uncovered behavior may still regress.").catch unreachable,
         .validation_plan = ExplanationText.init("Run typecheck, unit, differential and security gates.").catch unreachable,
         .evidence_digest = digest(3),
-        .decision_digest = digest(4),
     };
+    explanation.seal();
+    return explanation;
 }
 
 fn digest(byte: u8) Digest {
@@ -475,6 +508,38 @@ fn complete(tx: *Transaction) !void {
     try tx.record(try Receipt.init(.unit_tests, tx.proposal.source_digest, tx.proposal.candidate_digest, "unit-tests", true));
     try tx.record(try Receipt.init(.differential, tx.proposal.source_digest, tx.proposal.candidate_digest, "differential", true));
     try tx.record(try Receipt.init(.security, tx.proposal.source_digest, tx.proposal.candidate_digest, "security-audit", true));
+}
+
+test "self-repair rejects a missing explanation" {
+    try std.testing.expectError(error.InvalidExplanation, Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+    }, .{}));
+}
+
+test "explanation digest binds every explanatory field and evidence digest" {
+    var explanation = testExplanation();
+    try std.testing.expect(explanation.isComplete());
+    explanation.risks = try ExplanationText.init("A different risk assessment.");
+    try std.testing.expect(!explanation.isComplete());
+    explanation.seal();
+    try std.testing.expect(explanation.isComplete());
+}
+
+test "commit authorization carries the explanation decision digest" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .explanation = testExplanation(),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+    }, .{});
+    try complete(&tx);
+    try tx.verify();
+    const authorization = try tx.authorizeCommit(7);
+    try std.testing.expectEqualSlices(u8, &tx.proposal.explanation.decision_digest, &authorization.explanation_digest);
 }
 
 test "self-repair requires all independent mandatory gates" {
