@@ -1582,3 +1582,9 @@ sont déjà intégrées dans les chapitres :
 
 - `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
 - Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
+
+## 2026-12-28 — Remappage MIR sparse sans allocation vide
+
+- Une plage de zéro registre est désormais un no-op dans `ValueMetadataTable.copyRemappedRange`.
+- Un offset élevé associé à une plage vide ne peut plus provoquer l'agrandissement inutile de la table ni une consommation mémoire disproportionnée.
+- Test de régression sur `maxInt(u32)` et conservation des métadonnées existantes.
