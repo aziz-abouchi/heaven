@@ -148,8 +148,10 @@ Il peut posseder :
 
 Il ne devient pas pour autant un nouvel IR de Heaven.
 
-Le premier reasoner implemente dans `src/knowledge/rdfs.zig` est la
-fermeture transitive de `rdfs:subClassOf`.
+Le reasoner de `src/knowledge/rdfs.zig` implémente deux règles bornées :
+la fermeture transitive de `rdfs:subClassOf` et la propagation de
+`rdf:type` le long de `rdfs:subClassOf` (règle RDFS9). Les résultats
+restent séparés du Store source et référencent leurs prémisses exactes.
 
 Exemple :
 
@@ -170,17 +172,18 @@ La fermeture :
 
 ## 8. Perimetre RDFS du POC
 
-Le POC couvre uniquement :
+Le POC couvre actuellement :
 
-    rdfs:subClassOf
+- la transitivité de `rdfs:subClassOf` (`Reasoner.closeBounded`) ;
+- la règle RDFS9 : `x rdf:type A` et `A rdfs:subClassOf B` impliquent `x rdf:type B` (`Reasoner.inferTypesBounded`).
 
-et sa transitivite.
+Les deux chemins possèdent des limites de source, de travail et de résultats. RDFS9 conserve l'ordre des prémisses, leur snapshot et l'identifiant versionné de règle. Ces références de provenance ne sont pas des certificats acceptés par le noyau de preuve.
 
 Le parseur Turtle MVP et le pont `rdf_bridge.importTurtle` sont présents : ils couvrent un sous-ensemble documenté (préfixes `@prefix`, IRI, blank nodes à portée de document, littéraux simples/typés/linguistiques, listes RDF, raccourcis `a`, séparateurs `;` et `,`). Ce n'est pas une implémentation complète de la grammaire Turtle : `@base` et la résolution des IRI relatives sont explicitement refusées ; les échappements Unicode et l'ensemble des règles lexicales Turtle restent à qualifier.
 
 Ne sont pas encore implementes dans le raisonneur :
 
-- `rdf:type` ;
+- `rdfs:domain` ;
 - `rdfs:domain` ;
 - `rdfs:range` ;
 - `rdfs:subPropertyOf` ;
