@@ -176,7 +176,9 @@ Le POC couvre uniquement :
 
 et sa transitivite.
 
-Ne sont pas encore implementes :
+Le parseur Turtle MVP et le pont `rdf_bridge.importTurtle` sont présents : ils couvrent un sous-ensemble documenté (préfixes `@prefix`, IRI, blank nodes à portée de document, littéraux simples/typés/linguistiques, listes RDF, raccourcis `a`, séparateurs `;` et `,`). Ce n'est pas une implémentation complète de la grammaire Turtle : `@base` et la résolution des IRI relatives sont explicitement refusées ; les échappements Unicode et l'ensemble des règles lexicales Turtle restent à qualifier.
+
+Ne sont pas encore implementes dans le raisonneur :
 
 - `rdf:type` ;
 - `rdfs:domain` ;
@@ -188,6 +190,15 @@ Ne sont pas encore implementes :
 - sameAs/mergeAs.
 
 Ces extensions devront avoir leur propre contrat avant implementation.
+
+
+## 8.1 Sécurité du parseur Turtle MVP
+
+Le parseur ne doit jamais ignorer une directive qu'il ne sait pas interpréter. En particulier, `@base` est rejetée avec `UnsupportedDirective` tant que la résolution des IRI relatives n'est pas implémentée. Sauter silencieusement la ligne pouvait supprimer une partie du graphe importé et produire une base de connaissances incomplète sans diagnostic.
+
+Les noms de directives sont reconnus comme des tokens complets. Les entrées tronquées (`@prefix ex:`, sujet sans prédicat en fin de fichier) retournent une erreur structurée au lieu de lire hors limites.
+
+Ce durcissement ne transforme pas le parseur en implémentation complète de Turtle : `@base` et les IRI relatives restent hors périmètre, et le sous-ensemble pris en charge doit continuer à être annoncé explicitement.
 
 ## 9. sameAs et fusion
 
@@ -220,11 +231,11 @@ Une conversion future devra etre explicitement definie.
 
 ## 11. Prochaines etapes
 
-Ordre prevu :
+Ordre restant :
 
-1. formaliser l'API `Closure` ;
-2. ajouter un parseur Turtle minimal ;
-3. ajouter des requetes simples sur le KnowledgeStore ;
-4. etendre RDFS seulement apres validation du contrat ;
-5. definir explicitement les lowerings `Knowledge -> Expr` lorsqu'un
-   cas d'usage computationnel le justifiera.
+1. formaliser et stabiliser l'API `Closure` (y compris les budgets et les justifications alternatives) ;
+2. compléter les requêtes indexées sur le KnowledgeStore sans introduire un second store ;
+3. qualifier la conformité du parseur Turtle, ses échappements, ses limites et ses diagnostics ;
+4. ajouter `rdf:type`, `rdfs:domain`, `rdfs:range` et `rdfs:subPropertyOf` par règles versionnées et tests de non-régression ;
+5. décider du périmètre OWL seulement après avoir spécifié sa sémantique et ses coûts ;
+6. définir explicitement les lowerings `Knowledge -> Expr` lorsqu'un cas d'usage computationnel le justifiera.

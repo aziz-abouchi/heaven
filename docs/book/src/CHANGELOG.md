@@ -1,3 +1,20 @@
+## 2026-12-28 — RDF/Turtle : redéclarations de préfixes sans fuite
+
+- Une redéclaration `@prefix` remplace la valeur du namespace en place, sans abandonner l'ancienne chaîne ni allouer une clé dupliquée.
+- Un test avec `std.testing.allocator` vérifie le cycle de vie mémoire et la résolution vers le nouveau namespace.
+
+## 2026-12-28 — Import ontologique : atomicité face aux directives Turtle refusées
+
+- Un test d'intégration vérifie qu'un document contenant des triples valides avant `@base` refusée ne laisse aucune assertion partielle dans le KnowledgeStore.
+- La spécification et l'index documentent désormais le parseur Turtle MVP déjà présent, ses capacités réelles et ses limites, au lieu de le présenter comme absent.
+
+## 2026-12-28 — Parseur Turtle : refus explicite des directives non prises en charge
+
+- `@base` n'est plus ignorée ligne par ligne : elle provoque `UnsupportedDirective` tant que la résolution des IRI relatives n'existe pas.
+- Les directives `@prefix` et `@base` exigent une frontière de token, afin que des préfixes de texte ressemblants ne soient pas interprétés comme des directives.
+- Les entrées tronquées à la fin du fichier sont rejetées avant tout accès hors limites.
+- Tests de régression ajoutés. Leur exécution par la CI reste à confirmer.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.

@@ -70,6 +70,7 @@ pub const ParseError = error{
     InvalidTerm,
     MissingDot,
     UnexpectedToken,
+    UnsupportedDirective,
     OutOfMemory,
 };
 
@@ -119,13 +120,12 @@ pub const TurtleParser = struct {
             pos = self.skipWhitespaceAndComments(input, pos);
             if (pos >= input.len) break;
             
-            // Directive @prefix
-            if (std.mem.startsWith(u8, input[pos..], "@prefix")) {
+            // Directives are recognized only as complete tokens. Never skip
+            // an unsupported directive: doing so could silently discard data.
+            if (isDirective(input, pos, "@prefix")) {
                 pos = try self.parsePrefix(input, pos);
-            }
-            // Directive @base (non implémentée dans MVP)
-            else if (std.mem.startsWith(u8, input[pos..], "@base")) {
-                pos = self.skipLine(input, pos);
+            } else if (isDirective(input, pos, "@base")) {
+                return ParseError.UnsupportedDirective;
             }
             // Triplet
             else {
@@ -134,13 +134,20 @@ pub const TurtleParser = struct {
         }
     }
     
-    // ─── Parsing des directives ────────────────────────────────────────────────
+    fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
+    if (pos > input.len or !std.mem.startsWith(u8, input[pos..], directive)) return false;
+    const end = pos + directive.len;
+    return end < input.len and isWhitespace(input[end]);
+}
+
+// ─── Parsing des directives ────────────────────────────────────────────────
     
     fn parsePrefix(self: *TurtleParser, input: []const u8, pos: usize) ParseError!usize {
         var p = pos + "@prefix".len;
         
         // Skip whitespace
         p = self.skipWhitespace(input, p);
+        if (p >= input.len) return ParseError.InvalidSyntax;
         
         // Lire le préfixe (ex: "foaf:")
         const prefix_start = p;
@@ -154,7 +161,7 @@ pub const TurtleParser = struct {
         p = self.skipWhitespace(input, p);
         
         // Lire l'URI <...>
-        if (input[p] != '<') return ParseError.InvalidSyntax;
+        if (p >= input.len or input[p] != '<') return ParseError.InvalidSyntax;
         p += 1;
         
         const uri_start = p;
@@ -169,12 +176,19 @@ pub const TurtleParser = struct {
         if (p >= input.len or input[p] != '.') return ParseError.MissingDot;
         p += 1;
         
-        // Enregistrer le préfixe
-        const prefix_owned = try self.allocator.dupe(u8, prefix);
-        errdefer self.allocator.free(prefix_owned);
-        const uri_owned = try self.allocator.dupe(u8, uri);
-        errdefer self.allocator.free(uri_owned);
-        try self.prefixes.put(prefix_owned, uri_owned);
+        // A re-declared prefix replaces only its namespace value. Avoid
+        // leaking the previous value or an unused duplicate key.
+        if (self.prefixes.getEntry(prefix)) |entry| {
+            const uri_owned = try self.allocator.dupe(u8, uri);
+            self.allocator.free(entry.value_ptr.*);
+            entry.value_ptr.* = uri_owned;
+        } else {
+            const prefix_owned = try self.allocator.dupe(u8, prefix);
+            errdefer self.allocator.free(prefix_owned);
+            const uri_owned = try self.allocator.dupe(u8, uri);
+            errdefer self.allocator.free(uri_owned);
+            try self.prefixes.put(prefix_owned, uri_owned);
+        }
         
         return p;
     }
@@ -346,6 +360,7 @@ pub const TurtleParser = struct {
 
     fn parseTerm(self: *TurtleParser, input: []const u8, pos: *usize) ParseError!Term {
         var p = pos.*;
+        if (p >= input.len) return ParseError.InvalidTerm;
         
         // Collection RDF : ( item1 item2 ... ) -> blank nodes chaines
         if (p < input.len and input[p] == '(') {
@@ -582,6 +597,47 @@ pub fn parseTurtle(allocator: std.mem.Allocator, input: []const u8) ParseError![
 }
 
 // ─── Tests unitaires ──────────────────────────────────────────────────────────
+
+test "unsupported Turtle base directive is rejected instead of silently skipped" {
+    const allocator = std.testing.allocator;
+    try std.testing.expectError(
+        ParseError.UnsupportedDirective,
+        parseTurtle(allocator, "@base <https://example.test/> .\n<relative> <https://example.test/p> \"value\" ."),
+    );
+}
+
+test "Turtle directive names require a token boundary" {
+    const allocator = std.testing.allocator;
+    try std.testing.expectError(
+        ParseError.InvalidTerm,
+        parseTurtle(allocator, "@prefixish"),
+    );
+}
+
+test "truncated Turtle prefix and triple return errors without indexing past input" {
+    const allocator = std.testing.allocator;
+    try std.testing.expectError(ParseError.InvalidSyntax, parseTurtle(allocator, "@prefix ex:"));
+    try std.testing.expectError(
+        ParseError.InvalidTerm,
+        parseTurtle(allocator, "@prefix ex: <https://example.test/> .\nex:subject"),
+    );
+}
+
+test "redeclaring a Turtle prefix replaces its namespace without leaking" {
+    const allocator = std.testing.allocator;
+    const input =
+        \\@prefix ex: <https://old.example/> .
+        \\@prefix ex: <https://new.example/> .
+        \\ex:alice ex:name "Alice" .
+    ;
+    const triples = try parseTurtle(allocator, input);
+    defer {
+        for (triples) |item| item.deinit(allocator);
+        allocator.free(triples);
+    }
+    try std.testing.expectEqualStrings("https://new.example/alice", triples[0].subject.iri);
+    try std.testing.expectEqualStrings("https://new.example/name", triples[0].predicate.iri);
+}
 
 test "parse simple prefix and triple" {
     const allocator = std.testing.allocator;
