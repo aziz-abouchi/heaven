@@ -151,6 +151,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`../security/SECURITY_MODEL.md`](../security/SECURITY_MODEL.md) — modèle de menace, défense en profondeur, CI/supply chain, sandbox, gestion des vulnérabilités et résilience zero-day. Cadre proposé ; les contrôles sont explicitement distingués de l'état implémenté.
 
+## Architecture convergente
+
+- [`_converged_kernel_protocol_runtime_architecture.md`](./_converged_kernel_protocol_runtime_architecture.md) — convergence HoTT/Cubical, QTT, MPST, River, OTP et Hab ; contrats de frontière, statut des preuves et trajectoire WASI auto-hébergée. Architecture proposée, non implémentation complète.
+
 ## Base de confiance et garanties
 
 - [`_trust_base.md`](./_trust_base.md) : périmètre réel du noyau Peano,
