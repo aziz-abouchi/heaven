@@ -24,6 +24,10 @@ class DocgenSummaryTests(unittest.TestCase):
         output = "Total: 4 / 4\\nTotal: 8 / 9\\n"
         self.assertEqual(DOCGEN.parse_heaven_test_totals(output), (12, 13))
 
+    def test_accepts_empty_files_when_aggregate_contains_tests(self):
+        output = "Total: 0 / 0\\nTotal: 3 / 3\\n"
+        self.assertEqual(DOCGEN.parse_heaven_test_totals(output), (3, 3))
+
     def test_rejects_missing_or_invalid_heaven_totals(self):
         invalid = ("", "Total: 0 / 0", "Total: 5 / 4", "Total: 2 / 0")
         for output in invalid:
