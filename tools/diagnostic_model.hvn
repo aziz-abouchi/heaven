@@ -62,13 +62,14 @@ severity_lsp_code severity_warning = 2
 severity_lsp_code severity_info = 3
 severity_lsp_code severity_hint = 4
 
--- The constructor remains data-only; this validator rejects invalid proof claims.
-proof_claim_valid proof_proved (some _) = true
-proof_claim_valid proof_proved none = false
-proof_claim_valid proof_not_applicable none = true
-proof_claim_valid proof_tested none = true
-proof_claim_valid proof_differentially_validated none = true
-proof_claim_valid proof_trusted none = true
+-- The constructor remains data-only; validators reject invalid proof claims.
+proof_evidence_valid (some (proof_evidence kernel version digest)) =
+  (and (nonempty_string kernel)
+       (and (nonempty_string version) (nonempty_string digest)))
+proof_evidence_valid none = false
+
+proof_claim_valid proof_proved evidence = (proof_evidence_valid evidence)
+proof_claim_valid _ none = true
 proof_claim_valid _ (some _) = false
 
 -- Validate the proof-status/evidence pair on a complete diagnostic value.
@@ -95,6 +96,18 @@ optional_range_valid (some range) = (range_valid range)
 
 nonempty_string value = (> (string_length value) 0)
 
+optional_string_valid none = true
+optional_string_valid (some value) = (nonempty_string value)
+
+related_valid (related message uri range) =
+  (and (nonempty_string message)
+       (and (optional_string_valid uri) (optional_range_valid range)))
+
+related_list_valid related_nil = true
+related_list_valid (related_cons item rest) =
+  (and (related_valid item) (related_list_valid rest))
+
+
 ascii_upper c = (and (>= c 65) (<= c 90))
 ascii_digit c = (and (>= c 48) (<= c 57))
 ascii_code_char c = (or (ascii_upper c) (ascii_digit c))
@@ -109,23 +122,34 @@ code_suffix_digits code i end =
   else (and (ascii_digit (string_char_at code i))
             (code_suffix_digits code (+ i 1) end))
 
--- Mirrors the schema's stable-code shape at the structural level:
--- uppercase prefix, alphanumeric body, and 3..5 trailing digits.
+code_suffix_valid code n suffix_len =
+  (let prefix_end (- n suffix_len)
+    (let body_len (- prefix_end 1)
+      (and (>= body_len 1)
+           (and (<= body_len 7)
+                (and (code_prefix_valid code 1 prefix_end)
+                     (code_suffix_digits code prefix_end n))))))
+
+-- Mirrors the schema pattern: uppercase initial, 1..7 alphanumeric body
+-- characters, then 3..5 trailing digits.
 diagnostic_code_valid code =
   (let n (string_length code)
     (if (or (< n 5) (> n 13)) false
       (if (ascii_upper (string_char_at code 0))
-        (let suffix_start (- n 3)
-          (and (code_prefix_valid code 1 suffix_start)
-               (code_suffix_digits code suffix_start n)))
+        (or (code_suffix_valid code n 3)
+            (or (code_suffix_valid code n 4)
+                (code_suffix_valid code n 5)))
         false)))
 
 diagnostic_valid (diagnostic code severity message source uri range related status help evidence) =
   (and (diagnostic_code_valid code)
        (and (nonempty_string message)
             (and (nonempty_string source)
-                 (and (optional_range_valid range)
-                      (diagnostic_proof_valid (diagnostic code severity message source uri range related status help evidence))))))
+                 (and (optional_string_valid uri)
+                      (and (optional_string_valid help)
+                           (and (optional_range_valid range)
+                                (and (related_list_valid related)
+                                     (diagnostic_proof_valid (diagnostic code severity message source uri range related status help evidence)))))))))
 
 
 -- Smoke contract: "proved" requires evidence; non-proof statuses do not.
@@ -144,8 +168,10 @@ diagnostic_model_smoke =
           (if (range_valid (source_range (position 0 0) (position 2 0)))
             (if (range_valid (source_range (position 2 1) (position 2 0))) false
               (if (diagnostic_code_valid "HPR001")
-                (if (diagnostic_code_valid "bad001") false
-                  (if (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)) false true))
+                (if (diagnostic_code_valid "HABCDEFGH001") false
+                  (if (diagnostic_valid (diagnostic "HPR004" severity_hint "" "parser" none none related_nil proof_not_applicable none none)) false
+                    (if (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none)) false
+                      (if (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (proof_evidence "" "0.1" "sha256:x")))) false true))))
                 false))
             false)
           false)
