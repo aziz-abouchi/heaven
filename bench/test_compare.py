@@ -31,6 +31,31 @@ class GreenFastHarnessTests(unittest.TestCase):
         after = {"value_uj": 15, "max_uj": 1000, "domain": "package-1"}
         self.assertEqual(energy_availability(before, after), "invalid")
 
+    def test_energy_rejects_out_of_range_counter_samples(self):
+        invalid_samples = [
+            ({"value_uj": -1, "max_uj": 1000, "domain": "package"},
+             {"value_uj": 10, "max_uj": 1000, "domain": "package"}),
+            ({"value_uj": 10, "max_uj": 1000, "domain": "package"},
+             {"value_uj": 1000, "max_uj": 1000, "domain": "package"}),
+            ({"value_uj": 10, "max_uj": 0, "domain": "package"},
+             {"value_uj": 20, "max_uj": 0, "domain": "package"}),
+        ]
+        for before, after in invalid_samples:
+            with self.subTest(before=before, after=after):
+                self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_rejects_missing_or_empty_domain(self):
+        for domain in (None, ""):
+            with self.subTest(domain=domain):
+                before = {"value_uj": 1, "max_uj": 100, "domain": domain}
+                after = {"value_uj": 2, "max_uj": 100, "domain": domain}
+                self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_without_wrap_range_accepts_only_monotonic_samples(self):
+        before = {"value_uj": 10, "max_uj": None, "domain": "package"}
+        self.assertEqual(energy_delta(before, {**before, "value_uj": 15}), 5)
+        self.assertIsNone(energy_delta(before, {**before, "value_uj": 2}))
+
 
     def test_stdout_is_the_only_program_result(self):
         self.assertEqual(observed_output({"stdout": "42\n", "stderr": "warning"}), "42")

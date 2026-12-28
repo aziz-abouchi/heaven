@@ -75,7 +75,8 @@ def energy_delta(before, after):
     """Return a delta only when both samples describe the same counter domain."""
     if before is None or after is None:
         return None
-    if before.get("domain") != after.get("domain"):
+    domain = before.get("domain")
+    if not isinstance(domain, str) or not domain or domain != after.get("domain"):
         return None
     before_max = before.get("max_uj")
     after_max = after.get("max_uj")
@@ -87,9 +88,15 @@ def energy_delta(before, after):
         maximum = int(before_max) if before_max is not None else None
     except (KeyError, TypeError, ValueError):
         return None
+    # Counter samples must be in the documented range. Reject malformed or
+    # inconsistent observations instead of manufacturing a plausible delta.
+    if start < 0 or end < 0:
+        return None
+    if maximum is not None and (maximum <= 0 or start >= maximum or end >= maximum):
+        return None
     delta = end - start
     if delta < 0:
-        if maximum is None or maximum <= 0 or start >= maximum or end < 0:
+        if maximum is None:
             return None
         delta += maximum
     return delta if delta >= 0 else None
