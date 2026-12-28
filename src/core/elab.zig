@@ -2185,7 +2185,7 @@ test "TypeChecker substitutions snapshot apply siblings across Store growth" {
 
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
     const before_substitute = store.pool.capacity;
-    const substituted = try checker.substituteVariable(outer, "x", replacement);
+    const substituted = try checker.substVar(outer, "x", replacement);
     try std.testing.expect(store.pool.capacity > before_substitute);
     const substituted_args = store.applyArgs(store.get(substituted));
     try std.testing.expectEqual(@as(usize, 2), substituted_args.len);
@@ -2224,7 +2224,7 @@ test "TypeChecker substitutions snapshot bind children across Store growth" {
     const bind_id = try store.bindSymWithBody(binder, inner, sibling);
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
     const before_substitute = store.pool.capacity;
-    const substituted = try checker.substituteVariable(bind_id, "x", replacement);
+    const substituted = try checker.substVar(bind_id, "x", replacement);
     try std.testing.expect(store.pool.capacity > before_substitute);
     const substituted_children = store.spanSliceConst(store.get(substituted).span_a);
     try std.testing.expectEqual(replacement, store.applyArgs(store.get(substituted_children[0]))[0]);
