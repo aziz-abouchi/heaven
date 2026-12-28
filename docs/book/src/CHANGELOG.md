@@ -3,6 +3,7 @@
 - Introduit un modèle typé pour sévérité, plages UTF-16, informations liées et statut de preuve.
 - Exige une identité/version de noyau et un digest de certificat non vides pour tout statut « proved ».
 - Ajoute un smoke test natif couvrant les cas valides et les invariants invalides ; l'adoption par tous les producteurs CLI/LSP reste progressive.
+- Représente `SourceRange` par un seul `PositionPair` et teste séparément les prédicats de position et de plage.
 
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
