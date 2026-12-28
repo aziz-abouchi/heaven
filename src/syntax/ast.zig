@@ -100,6 +100,7 @@ pub const FunctionDecl = struct {
     params: []const FunctionParam,
     body: Expr,
     return_type: ?TypeExpr = null,
+    return_quantity: ?Quantity = null,
     span: Span = .{},
 
     pub fn deinit(self: *FunctionDecl, allocator: Allocator) void {
