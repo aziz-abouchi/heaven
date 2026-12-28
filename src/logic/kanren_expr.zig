@@ -284,6 +284,19 @@ test "unify rejects direct and nested infinite terms" {
     try std.testing.expectEqual(@as(usize, 0), subst.map.count());
 }
 
+test "occurs-check descends into lambda bodies" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var subst = Subst.init(allocator);
+    defer subst.deinit();
+
+    const hole = try store.hole(8);
+    const lambda = try store.lambda(&.{"x"}, hole);
+    try std.testing.expectError(error.OccursCheck, unify(&store, &subst, hole, lambda));
+    try std.testing.expectEqual(@as(usize, 0), subst.map.count());
+}
+
 test "unify is atomic when a later argument fails" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
