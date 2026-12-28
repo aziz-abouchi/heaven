@@ -157,6 +157,8 @@ pub const Reasoner = struct {
     /// Applies the RDFS9 rule: if x rdf:type A and A rdfs:subClassOf B,
     /// infer x rdf:type B. The source Store remains immutable and each result
     /// references the exact source snapshot and ordered premise chain.
+    /// `max_work` counts both edge inspections and source assertions scanned
+    /// while suppressing already asserted type triples.
     pub fn inferTypesBounded(
         self: *const Reasoner,
         store: *const store_mod.Store,
@@ -476,6 +478,7 @@ test "RDFS9 respects source, work and result budgets" {
     const reasoner = Reasoner.init(std.testing.allocator);
     try std.testing.expectError(error.SourceLimitExceeded, reasoner.inferTypesBounded(&store, 10, 100, 2));
     try std.testing.expectError(error.WorkLimitExceeded, reasoner.inferTypesBounded(&store, 10, 0, 10));
+    try std.testing.expectError(error.WorkLimitExceeded, reasoner.inferTypesBounded(&store, 10, 3, 10));
     try std.testing.expectError(error.ResultLimitExceeded, reasoner.inferTypesBounded(&store, 0, 100, 10));
 }
 
