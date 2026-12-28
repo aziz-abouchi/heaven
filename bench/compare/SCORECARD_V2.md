@@ -31,6 +31,7 @@ required because the report includes a bootstrap interval for the median.
 - The report stores the seed and exact measured order so a run is auditable.
 - The median, nearest-rank p95 and a deterministic percentile-bootstrap
   interval for the median are reported.
+- Build duration, first-run latency and executable file size are recorded separately.
 
 ## Scope
 
