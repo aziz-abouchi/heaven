@@ -16,6 +16,9 @@ pub fn writeAll(writer: anytype, bytes: []const u8) !void {
 pub const FrameBuffer = struct {
     allocator: std.mem.Allocator,
     pending: std.ArrayListUnmanaged(u8) = .{},
+    /// Offset of the next unread frame; consumed prefixes are compacted once
+    /// on the next append instead of memmoving the tail for every frame.
+    head: usize = 0,
     tail_len: usize = 0,
 
     pub fn init(allocator: std.mem.Allocator) FrameBuffer {
@@ -39,6 +42,15 @@ pub const FrameBuffer = struct {
                 if (next_tail_len > MAX_FRAME_BYTES) return error.FrameTooLarge;
             }
         }
+
+        // Reclaim all consumed frames once per append. popFrame itself only
+        // advances head, avoiding quadratic memmoves for a batch of frames.
+        if (self.head > 0) {
+            const remaining = self.pending.items.len - self.head;
+            std.mem.copyForwards(u8, self.pending.items[0..remaining], self.pending.items[self.head..]);
+            self.pending.items.len = remaining;
+            self.head = 0;
+        }
         try self.pending.appendSlice(self.allocator, bytes);
         self.tail_len = next_tail_len;
     }
@@ -46,18 +58,20 @@ pub const FrameBuffer = struct {
     /// Return the next complete frame, excluding LF and optional CR.
     /// The returned slice is owned by the caller.
     pub fn popFrame(self: *FrameBuffer) !?[]u8 {
-        const newline = std.mem.indexOfScalar(u8, self.pending.items, '\n') orelse return null;
-        var frame = self.pending.items[0..newline];
+        const relative_newline = std.mem.indexOfScalar(u8, self.pending.items[self.head..], '\n') orelse return null;
+        const newline = self.head + relative_newline;
+        var frame = self.pending.items[self.head..newline];
         if (frame.len > 0 and frame[frame.len - 1] == '\r') {
             frame = frame[0 .. frame.len - 1];
         }
         const trimmed = std.mem.trim(u8, frame, " \t\r");
         const owned = try self.allocator.dupe(u8, trimmed);
 
-        const consumed = newline + 1;
-        const remaining = self.pending.items.len - consumed;
-        std.mem.copyForwards(u8, self.pending.items[0..remaining], self.pending.items[consumed..]);
-        self.pending.items = self.pending.items[0..remaining];
+        self.head = newline + 1;
+        if (self.head == self.pending.items.len) {
+            self.pending.items.len = 0;
+            self.head = 0;
+        }
         return owned;
     }
 
@@ -166,4 +180,23 @@ test "writeAll fails closed on zero progress and stream errors" {
     var broken = ErrorWriter{};
     try std.testing.expectError(error.WriteZero, writeAll(&zero, "x"));
     try std.testing.expectError(error.BrokenPipe, writeAll(&broken, "x"));
+}
+
+
+test "frame buffer compacts consumed prefixes once before appending a partial tail" {
+    const allocator = std.testing.allocator;
+    var frames = FrameBuffer.init(allocator);
+    defer frames.deinit();
+
+    try frames.append("{\"id\":1}\npart");
+    const first = (try frames.popFrame()).?;
+    defer allocator.free(first);
+    try std.testing.expectEqualStrings("{\"id\":1}", first);
+
+    try frames.append("ial\n");
+    const second = (try frames.popFrame()).?;
+    defer allocator.free(second);
+    try std.testing.expectEqualStrings("partial", second);
+    try std.testing.expect((try frames.popFrame()) == null);
+    try frames.finish();
 }
