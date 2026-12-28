@@ -177,6 +177,9 @@ la couche de session locale. Cette comparaison détecte les incohérences ; elle
 ne prouve pas à elle seule l'authenticité cryptographique de cette identité.
 La sortie navigateur applique les mêmes bornes avant copie depuis la mémoire
 WASM et vérifie que le peer_id de l'enveloppe correspond à la destination.
+Le buffer sortant de chaque DataChannel est plafonné à 16 MiB via
+`bufferedAmount` ; les envois sont abandonnés lorsque le canal est fermé,
+que la limite est dépassée ou que le transport refuse l'envoi.
 La file native conserve au plus 1024 messages et 16 MiB de payload ; sous
 pression, elle évince les plus anciens messages. Le chemin navigateur applique
 un budget de 16 MiB / 1024 messages en attente ou en cours de traitement.
