@@ -189,37 +189,61 @@ pub const GlobalProtocol = struct {
 
     /// Project only a role that occurs somewhere in the complete protocol.
     /// Absence is an error, never silently interpreted as an empty session.
+    /// The default budget bounds input work and output allocation.
     pub fn project(self: *const GlobalProtocol, role: []const u8, allocator: Allocator) (ProjectError || Allocator.Error)!SessionType {
-        try self.validateAcyclic();
-        if (!self.containsRole(role)) return ProjectError.RoleNotInProtocol;
-        return self.projectKnownRole(role, allocator, 0);
+        return self.projectBounded(role, allocator, max_projection_steps);
     }
 
-    fn projectKnownRole(self: *const GlobalProtocol, role: []const u8, allocator: Allocator, depth: usize) (ProjectError || Allocator.Error)!SessionType {
-        if (depth >= max_projection_steps) return error.ProtocolTooDeep;
-        if (std.mem.eql(u8, self.from, role)) {
-            var next_st = if (self.next) |n|
-                try n.projectKnownRole(role, allocator, depth + 1)
-            else
-                SessionType.end;
-            errdefer next_st.deinit(allocator);
-            const ptr = try allocator.create(SessionType);
-            ptr.* = next_st;
-            return .{ .send = .{ .dest = self.to, .label = self.label, .ty = self.ty, .next = ptr } };
-        } else if (std.mem.eql(u8, self.to, role)) {
-            var next_st = if (self.next) |n|
-                try n.projectKnownRole(role, allocator, depth + 1)
-            else
-                SessionType.end;
-            errdefer next_st.deinit(allocator);
-            const ptr = try allocator.create(SessionType);
-            ptr.* = next_st;
-            return .{ .receive = .{ .src = self.from, .label = self.label, .ty = self.ty, .next = ptr } };
-        } else if (self.next) |n| {
-            return n.projectKnownRole(role, allocator, depth + 1);
-        } else {
-            return SessionType.end;
+    /// Iterative projection with a caller-selected protocol-step budget.
+    /// No call-stack growth depends on protocol length. The budget counts all
+    /// global interactions, including those that do not involve this role.
+    pub fn projectBounded(
+        self: *const GlobalProtocol,
+        role: []const u8,
+        allocator: Allocator,
+        max_steps: usize,
+    ) (ProjectError || Allocator.Error)!SessionType {
+        try self.validateAcyclic();
+        if (!self.containsRole(role)) return ProjectError.RoleNotInProtocol;
+
+        var actions: std.ArrayListUnmanaged(*const GlobalProtocol) = .{};
+        defer actions.deinit(allocator);
+
+        var current: ?*const GlobalProtocol = self;
+        var steps: usize = 0;
+        while (current) |node| : (current = node.next) {
+            if (steps >= max_steps) return error.ProtocolTooDeep;
+            steps += 1;
+            if (std.mem.eql(u8, node.from, role) or std.mem.eql(u8, node.to, role)) {
+                try actions.append(allocator, node);
+            }
         }
+
+        var result = SessionType.end;
+        errdefer result.deinit(allocator);
+        var index = actions.items.len;
+        while (index > 0) {
+            index -= 1;
+            const action = actions.items[index];
+            const next = try allocator.create(SessionType);
+            next.* = result;
+            if (std.mem.eql(u8, action.from, role)) {
+                result = .{ .send = .{
+                    .dest = action.to,
+                    .label = action.label,
+                    .ty = action.ty,
+                    .next = next,
+                } };
+            } else {
+                result = .{ .receive = .{
+                    .src = action.from,
+                    .label = action.label,
+                    .ty = action.ty,
+                    .next = next,
+                } };
+            }
+        }
+        return result;
     }
 };
 
