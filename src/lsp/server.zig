@@ -98,7 +98,8 @@ fn jsonIntegerField(value: std.json.Value, key: []const u8) ?i64 {
 fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
     const field = jsonObjectField(value, key) orelse return null;
     if (field != .integer or field.integer < 0) return null;
-    return std.math.cast(u32, field.integer);
+    if (field.integer > 0xFFFF_FFFF) return null;
+    return @intCast(field.integer);
 }
 
 fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
