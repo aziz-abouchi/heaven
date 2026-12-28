@@ -194,6 +194,45 @@ GREEN & FAST sont deux objectifs d'efficacité mesurés indépendamment ; ils ne
 - **Régressions** : calibrer les seuils sur le bruit et la variance propres à chaque benchmark. Une régression significative au-delà du budget est corrigée ou fait l'objet d'une exception documentée. Aucun seuil universel arbitraire.
 - Les optimisations ne peuvent sacrifier la correction, la sûreté, le déterminisme ou les diagnostics.
 
+## Chantiers de fondation transversaux : HoTT, OTP et MPST
+
+Ces trois domaines ne sont pas des modules facultatifs. Ils ont des critères de maturité propres, mais restent intégrés aux versions de l'écosystème : aucune version SemVer indépendante du noyau HoTT n'est créée simplement pour refléter son avancement.
+
+### Noyau HoTT / Cubical
+
+Le noyau mathématique est une composante du Core Heaven. Sa maturité ne se réduit ni à la présence de tactiques, ni à l'acceptation de termes par le typechecker.
+
+| Niveau | Capacité attendue | Gate de sortie |
+|---|---|---|
+| H0 | Calcul dépendant, univers, inductifs, représentation De Bruijn et noyau minimal | règles définies, normalisation de référence et corpus positif/négatif |
+| H1 | Types identité, chemins, transport, composition des égalités, équivalences | réduction computationnelle spécifiée et tests de cohérence |
+| H2 | Fondations cubicales : intervalle, composition, remplissage et opérations de chemins | checker indépendant accepte/rejette les termes cubiques du périmètre |
+| H3 | Univalence, HIT, quotients et truncations | règles de calcul documentées, exemples non triviaux et cohérence vérifiée dans le périmètre |
+| H4 | Vérificateur de preuves indépendant, formats de certificats et portabilité | TCB minimal publié, certificats malformés rejetés, preuves reproductibles |
+
+Les tactiques, la recherche automatique et le World Model restent hors du TCB : ils produisent des termes ou certificats que le noyau vérifie. Une tactique qui réussit ne constitue jamais, à elle seule, une preuve. Les niveaux H0-H4 sont des gates techniques, pas des versions de paquet ni des promesses de release datées.
+
+### OTP et modèle de processus River
+
+OTP est le modèle de référence pour le cycle de vie des processus, pas une couche d'API superficielle. Les primitives natives River doivent rendre explicites processus, mailbox, GenServer, liens, moniteurs, supervision et applications.
+
+- **Gate R0 / 0.3.0 :** processus isolés, envoi/réception, arrêt, liens/moniteurs locaux, GenServer et stratégies de supervision (one_for_one, one_for_all, rest_for_one) avec tests de panne et sémantique de redémarrage documentée.
+- **Gate R1 / 0.6.0 :** registre et supervision distribués, identité de nœud, liens/moniteurs distants, reconnexion et partition réseau. Les garanties de livraison, reprise et ordre doivent être qualifiées selon les pannes.
+- **Gate R2 / 1.0.0 :** API de cycle de vie versionnée, compatibilité des comportements, métriques et budgets de ressources, tests de charge et de défaillance reproductibles.
+
+Les continuations préemptives et la reprise de processus ne sont garanties que si l'état restauré, les ressources linéaires, les effets externes et les frontières de panne sont traités explicitement. La supervision OTP ne remplace ni la sûreté des ressources QTT ni la preuve de restauration d'une continuation.
+
+### MPST et sessions distribuées
+
+MPST est le contrat de communication typé entre processus River. Le type global, les projections locales et les endpoints exécutables doivent partager une sémantique et une version de protocole explicites.
+
+- **Gate P0 / 0.2.0 :** syntaxe globale, projection locale, dualité, choix, récursion et validation des rôles ; rejet des projections ambiguës ou non projectables.
+- **Gate P1 / 0.3.0 :** endpoints locaux intégrés aux mailboxes River, payloads typés, consommation linéaire des sessions, traces instrumentées et tests négatifs de fidélité.
+- **Gate P2 / 0.6.0 :** choix multipartites, compatibilité des versions de protocole, timeouts, annulation, erreurs et partitions réseau ; progrès, absence de deadlock et fidélité uniquement pour les fragments dont les hypothèses sont formalisées et vérifiées.
+- **Gate P3 / 1.0.0 :** contrats de sessions stables, évolution compatible/incompatible déclarée, observabilité et interopérabilité inter-nœuds documentées.
+
+Un checker de traces post-hoc ne constitue pas un endpoint typé à l'exécution. L'instrumentation runtime doit établir l'identité des rôles, l'ordre des événements et l'appartenance de chaque message à la session. Les timeouts, annulations, crashs et redémarrages doivent être des transitions protocolaires explicites, pas des exceptions hors modèle.
+
 ## Indicateurs de maturité
 
 - taux de réussite du corpus de programmes de référence ;
