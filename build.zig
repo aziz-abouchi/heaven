@@ -530,6 +530,12 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    const self_repair_mod = b.addModule("self_repair", .{
+        .root_source_file = b.path("src/knowledge/self_repair.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
     const canon_mod = b.createModule(.{
         .root_source_file = b.path("src/core/canon.zig"),
         .target = target,
@@ -1641,6 +1647,8 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "expr", .module = expr_mod }},
     }) });
 
+    const test_self_repair = b.addTest(.{ .root_module = self_repair_mod });
+
     const test_knowledge_dev_assistant = b.addTest(.{
         .root_module = knowledge_dev_assistant_mod,
     });
@@ -2157,6 +2165,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run all tests");
     test_step.dependOn(&b.addRunArtifact(test_knowledge_dev_assistant).step);
+    test_step.dependOn(&b.addRunArtifact(test_self_repair).step);
     test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
