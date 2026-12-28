@@ -1570,3 +1570,9 @@ sont déjà intégrées dans les chapitres :
 - Extraction de la politique des permissions GitHub Actions dans un module importable sans exécuter le vérificateur global des workflows.
 - Les blocs vides et les valeurs `read-all` au niveau d'une permission nommée sont rejetés ; seuls `read` et `none` sont admis pour les permissions de portée.
 - Les tests couvrent les formes invalides et évitent tout effet de bord d'import du vérificateur.
+
+
+## 2026-12-28 — Refus des permissions CI `write-all` même dans le job de déploiement
+
+- Le contrôle n'autorise désormais que les valeurs exactes `pages: write` et `id-token: write` dans le job `deploy` de `deploy.yml`.
+- Ajout de tests adversariaux empêchant `pages: write-all` et `id-token: write-all` de bénéficier de l'exception réservée aux permissions minimales.
