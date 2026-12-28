@@ -71,6 +71,7 @@ pub const ParseError = error{
     MissingDot,
     UnexpectedToken,
     UnsupportedDirective,
+    RelativeIriUnsupported,
     OutOfMemory,
 };
 
@@ -134,7 +135,16 @@ pub const TurtleParser = struct {
         }
     }
     
-    fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
+    fn hasAbsoluteIriScheme(iri: []const u8) bool {
+    const colon = std.mem.indexOfScalar(u8, iri, ':') orelse return false;
+    if (colon == 0 or !std.ascii.isAlphabetic(iri[0])) return false;
+    for (iri[1..colon]) |byte| {
+        if (!std.ascii.isAlphanumeric(byte) and byte != '+' and byte != '-' and byte != '.') return false;
+    }
+    return true;
+}
+
+fn isDirective(input: []const u8, pos: usize, directive: []const u8) bool {
     if (pos > input.len or !std.mem.startsWith(u8, input[pos..], directive)) return false;
     const end = pos + directive.len;
     return end < input.len and isWhitespace(input[end]);
@@ -169,6 +179,7 @@ pub const TurtleParser = struct {
         if (p >= input.len) return ParseError.UnterminatedIri;
         
         const uri = input[uri_start..p];
+        if (!hasAbsoluteIriScheme(uri)) return ParseError.RelativeIriUnsupported;
         p += 1; // skip '>'
         
         // Skip whitespace et '.'
@@ -374,7 +385,9 @@ pub const TurtleParser = struct {
             while (p < input.len and input[p] != '>') p += 1;
             if (p >= input.len) return ParseError.UnterminatedIri;
             
-            const iri = try self.allocator.dupe(u8, input[start..p]);
+            const iri_text = input[start..p];
+            if (!hasAbsoluteIriScheme(iri_text)) return ParseError.RelativeIriUnsupported;
+            const iri = try self.allocator.dupe(u8, iri_text);
             p += 1;
             pos.* = p;
             return Term{ .iri = iri };
@@ -433,10 +446,10 @@ pub const TurtleParser = struct {
             }
         }
         
-        // Pas de préfixe, c'est une IRI relative ou un nom local
-        const iri = try self.allocator.dupe(u8, token);
-        pos.* = p;
-        return Term{ .iri = iri };
+        // A bare token without a declared prefix is a relative IRI.
+        // This parser has no document base, so accepting it would change its
+        // identity depending on an unavailable external context.
+        return ParseError.RelativeIriUnsupported;
     }
     
     fn parseLiteral(self: *TurtleParser, input: []const u8, pos: *usize) ParseError!Term {
@@ -597,6 +610,18 @@ pub fn parseTurtle(allocator: std.mem.Allocator, input: []const u8) ParseError![
 }
 
 // ─── Tests unitaires ──────────────────────────────────────────────────────────
+
+test "Turtle parser rejects relative IRIs without a document base" {
+    const allocator = std.testing.allocator;
+    const cases = [_][]const u8{
+        "@prefix ex: <https://example.test/> .\n<relative> ex:name ex:alice .",
+        "@prefix ex: <relative/> .\nex:alice ex:name ex:alice .",
+        "@prefix ex: <https://example.test/> .\nrelative ex:name ex:alice .",
+    };
+    for (cases) |input| {
+        try std.testing.expectError(ParseError.RelativeIriUnsupported, parseTurtle(allocator, input));
+    }
+}
 
 test "unsupported Turtle base directive is rejected instead of silently skipped" {
     const allocator = std.testing.allocator;
