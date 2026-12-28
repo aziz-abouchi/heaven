@@ -129,6 +129,11 @@
 - Comptabilise les remplacements, éditions incrémentales et fermetures ; rejette les dépassements avant mutation et conserve l'atomicité des lots.
 - Ajoute des tests de limites et de cohérence du compteur agrégé.
 
+## 2026-12-28 — Correction de compilation du serveur LSP
+
+- Renomme la variable de version du document ouvert pour éviter le masquage de la version JSON-RPC de l'enveloppe.
+- Aucun changement de protocole ou de comportement ; correction confirmée par une nouvelle compilation CI à venir.
+
 ## 2026-12-28 — Transport LSP incrémental et cycle multi-documents
 
 - Parse les enveloppes JSON-RPC 2.0 et préserve les identifiants de requête entiers ou textuels.
