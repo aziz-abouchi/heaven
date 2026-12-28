@@ -1,3 +1,9 @@
+## 2026-12-28 — Optimisation des éditions LSP
+
+- Introduit un plan d'édition par plage qui résout une seule fois les offsets UTF-16 vers UTF-8 et la taille finale.
+- Réutilise les offsets validés lors de l'allocation et de la copie, au lieu de rescanner le document dans la phase d'application.
+- Ajoute un test couvrant une édition autour d'un caractère hors BMP et vérifiant précisément les offsets octets et la taille résultante.
+
 ## 2026-12-28 — Validation des paramètres de requêtes LSP
 
 - Centralise la validation de `textDocument.uri` et de `position` pour hover et completion.
