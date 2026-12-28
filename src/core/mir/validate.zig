@@ -530,6 +530,20 @@ test "typed SSA metadata validator rejects a phi with missing incoming contract"
     try std.testing.expectError(error.MissingPhiInputMetadata, validateTypedSsaMetadata(fixture));
 }
 
+test "typed SSA metadata validator rejects a phi logical type mismatch" {
+    const allocator = std.testing.allocator;
+    var table = @import("typed.zig").ValueMetadataTable{};
+    defer table.deinit(allocator);
+    try table.set(allocator, 0, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    try table.set(allocator, 1, .{ .logical_type = .{ .dependent_expr = 18 }, .quantity = .one });
+    try table.set(allocator, 2, .{ .logical_type = .{ .dependent_expr = 17 }, .quantity = .one });
+    const incoming = [_]mir_types.PhiEntry{.{ .value = 1, .block = 0 }};
+    const instructions = [_]Instr{.{ .phi = .{ .dest = 2, .incoming = &incoming } }};
+    const blocks = [_]BasicBlock{.{ .instrs = .{ .items = @constCast(&instructions) }, .terminator = .fallthrough }};
+    const fixture = .{ .next_value = @as(u32, 3), .typed_values = table, .blocks = .{ .items = @constCast(&blocks) } };
+    try std.testing.expectError(error.PhiLogicalTypeMismatch, validateTypedSsaMetadata(fixture));
+}
+
 test "typed SSA metadata validator rejects a phi quantity mismatch" {
     const allocator = std.testing.allocator;
     var table = @import("typed.zig").ValueMetadataTable{};
