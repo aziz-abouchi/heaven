@@ -87,6 +87,25 @@ pub fn formatDiagnostics(allocator: std.mem.Allocator, uri: []const u8, diag_ite
     return formatDiagnosticsWithVersion(allocator, uri, diag_items, null);
 }
 
+/// Emit a server-to-client log notification for malformed client notifications.
+/// Notifications have no request id and must never receive JSON-RPC responses.
+pub fn formatLogMessage(allocator: std.mem.Allocator, message: []const u8) ![]u8 {
+    const encoded = try std.json.Stringify.valueAlloc(allocator, message, .{});
+    defer allocator.free(encoded);
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"method\":\"window/logMessage\",\"params\":{{\"type\":1,\"message\":{s}}}}}", .{encoded});
+}
+
+test "log notifications escape untrusted messages and contain no response id" {
+    const allocator = std.testing.allocator;
+    const output = try formatLogMessage(allocator, "invalid \"change\"\\payload");
+    defer allocator.free(output);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, output, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("window/logMessage", parsed.value.object.get("method").?.string);
+    try std.testing.expect(parsed.value.object.get("id") == null);
+    try std.testing.expectEqualStrings("invalid \"change\"\\payload", parsed.value.object.get("params").?.object.get("message").?.string);
+}
+
 /// Compatibility wrapper for older integer-id call sites.
 pub fn formatResponse(allocator: std.mem.Allocator, id: i64, result: []const u8) ![]u8 {
     const id_json = try std.fmt.allocPrint(allocator, "{d}", .{id});
