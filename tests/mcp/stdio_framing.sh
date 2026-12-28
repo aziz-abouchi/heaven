@@ -25,7 +25,10 @@ def run_chunks(chunks):
         pass
     finally:
         if proc.stdin and not proc.stdin.closed:
-            proc.stdin.close()
+            try:
+                proc.stdin.close()
+            except BrokenPipeError:
+                pass
     code = proc.wait(timeout=30)
     stdout = proc.stdout.read()
     stderr = proc.stderr.read()
@@ -45,7 +48,7 @@ batch = b"".join(
     (json.dumps({"jsonrpc": "2.0", "id": n, "method": "initialize", "params": {}},
                 separators=(",", ":")) + "\n").encode()
     for n in (92, 93)
-)
+) + b'{"jsonrpc":"2.0","method":"notifications/unknown"}\\n'
 code, stdout, stderr = run_chunks([batch])
 if code != 0:
     raise SystemExit(f"multi-frame batch failed ({code}): {stderr[-2000:]!r}")
