@@ -1,3 +1,9 @@
+## 2026-12-28 — Contrat du Hab Web Target
+
+- Ajout du manifeste versionné Hab Web Target, de son schéma JSON Schema et d'un exemple.
+- Ajout d'un test de contrat CI pour les champs requis, les références d'assets et les politiques de déploiement.
+- Clarification : Hab Web Target est une cible/application web construite avec le framework Hab, pas une redéfinition du framework ni l'IDE Web Heaven.
+
 ## 2026-12-28 — Vérifications de bornes du codec réseau
 
 - Les sérialiseurs et désérialiseurs vérifient les longueurs par soustraction après validation de l'offset, sans addition susceptible de déborder.
