@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-HEAVEN="\${1:-./zig-out/bin/heaven}"
+HEAVEN="${1:-./zig-out/bin/heaven}"
 [ -x "$HEAVEN" ] || { echo "FAIL: missing executable $HEAVEN"; exit 1; }
 
 python3 - "$HEAVEN" <<'PY'
