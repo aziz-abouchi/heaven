@@ -82,6 +82,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Formalisation et interopérabilité
 
+- [`_converged_kernel_protocol_runtime_architecture.md`](./_converged_kernel_protocol_runtime_architecture.md) — convergence HoTT/Cubical, QTT, MPST, River, OTP, distribution et Hab ; plan d'implémentation parallèle et critères de preuve. Architecture proposée, non implémentation complète.
+
 - [`_formal_specification.md`](./_formal_specification.md) — contrat et trajectoire de spécification auto-hébergée de Heaven ; non implémenté comme chaîne complète.
 - [`_peano_kernel_semantics.md`](./_peano_kernel_semantics.md) — inventaire descriptif du noyau Peano actif, de ses garanties et de ses limites.
 - [`_actor_interop_otp_pony.md`](./_actor_interop_otp_pony.md) — contrats d'interopérabilité River avec Erlang/OTP et Pony ; passerelles et mobilité non implémentées.
