@@ -1,3 +1,10 @@
+## 2026-12-28 — Validation uniforme des identifiants de document LSP
+
+- Centralise l'extraction et la validation de `textDocument.uri` dans un unique helper.
+- Applique la même règle (URI chaîne non vide, maximum 4 096 octets) à didOpen, didChange, didClose, hover, completion et documentSymbol.
+- Ajoute des tests des identifiants valides, absents, vides et de type incorrect.
+- Évite les divergences entre les chemins de notification et de requête ; les notifications mal formées restent ignorées sans réponse JSON-RPC, conformément à leur nature.
+
 ## 2026-12-28 — Optimisation des éditions LSP
 
 - Introduit un plan d'édition par plage qui résout une seule fois les offsets UTF-16 vers UTF-8 et la taille finale.
