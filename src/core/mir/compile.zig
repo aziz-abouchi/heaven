@@ -1932,6 +1932,9 @@ pub fn compileWhile(self: *MirFunction, store: *Store, cond_id: Reg, body_id: Re
         const incoming_copy = try self.allocator.dupe(PhiEntry, incoming.items);
         errdefer self.allocator.free(incoming_copy);
         try self.blocks.items[exit_block].instrs.append(self.allocator, .{ .phi = .{ .dest = phi_dest, .incoming = incoming_copy } });
+        // The normal exit currently contributes an untyped sentinel zero, so
+        // propagation succeeds only if every incoming path has a real contract.
+        _ = try self.propagatePhiMetadata(phi_dest, incoming.items);
     } else {
         // Pas de break, retourner 0
         try self.blocks.items[exit_block].instrs.append(self.allocator, .{ .const_int = .{ .dest = phi_dest, .value = 0 } });
