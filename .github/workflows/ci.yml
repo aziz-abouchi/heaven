@@ -243,11 +243,26 @@ jobs:
           bash tests/selfhost_lexer.sh
           bash tests/selfhost_parser.sh
 
-      # Executes the manifest workloads on optimized native binaries; results go to the job summary.
+      # Executes the manifest workloads on optimized native binaries.
+      # pipefail is essential: tee must not hide a failed benchmark process.
       - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
         run: |
+          set -euo pipefail
           python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # Keep raw samples and the human-readable summary after the ephemeral runner exits.
+      # always() preserves partial diagnostics if a later step fails.
+      - name: Upload GREEN & FAST benchmark report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/heaven-green-fast.json
+            ${{ runner.temp }}/heaven-green-fast-summary.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Differential fuzz smoke (50 fixed seeds)
         env:
