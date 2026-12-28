@@ -55,7 +55,7 @@ La normalisation, la canonicité, la cohérence et la soundness ne sont déclar�
 
 ### 3.3 QTT
 
-Les quantités 0, 1 et ω sont centralisées dans une définition normative unique. Le checker doit contrôler les contextes et les règles de consommation. Le MIR conserve les métadonnées nécessaires jusqu'au point d'effacement prouvé. Les preuves de quantité zéro sont effaçables ; les valeurs linéaires ne le sont pas avant consommation ou transfert justifié.
+Les quantités 0, 1 et ω doivent être centralisées dans une définition normative unique. La PR #295 propose une première fondation partagée, mais la table de métadonnées n'est pas encore intégrée à chaque `MirFunction`. Le checker devra contrôler les contextes et les règles de consommation. Le MIR conserve les métadonnées nécessaires jusqu'au point d'effacement prouvé. Les preuves de quantité zéro sont effaçables ; les valeurs linéaires ne le sont pas avant consommation ou transfert justifié.
 
 ## 4. MPST : du protocole global à l'endpoint
 
