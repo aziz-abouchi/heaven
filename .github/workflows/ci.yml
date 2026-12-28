@@ -104,10 +104,13 @@ jobs:
 
       - name: Install pinned wit-bindgen CLI
         run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
           if ! command -v wit-bindgen >/dev/null 2>&1; then
             cargo install --locked --version "$WIT_BINDGEN_VERSION" wit-bindgen-cli
           fi
-          wit-bindgen --version
+          wit-bindgen --version | tee "$RUNNER_TEMP/wit-bindgen-version.txt"
+          grep -F "$WIT_BINDGEN_VERSION" "$RUNNER_TEMP/wit-bindgen-version.txt"
 
       - name: Prepare vendor + build (native + wasm)
         env:
