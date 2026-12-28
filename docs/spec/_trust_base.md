@@ -274,9 +274,10 @@ nettoyage des réservations partielles. Cette correction supprime l'ancien
 échec masqué de préallocation, mais ne stabilise pas les adresses des buffers.
 
 `spanSliceConst` et `applyArgs` renvoient toujours des vues empruntées sur
-`pool.items`. Les tranches déjà livrées ont snapshoté plusieurs chemins
-récursifs (évaluation, dérivation, lowering, substitutions, TypeChecker et
-E-graph) et ajouté des tests de croissance forcée. L'audit S0 #38 reste
+`pool.items`. Les tranches déjà livrées utilisent `snapshotArgs` pour copier
+les identifiants avant plusieurs chemins récursifs (évaluation, dérivation,
+lowering, substitutions, TypeChecker et E-graph) et ajoutent des tests de
+croissance forcée. L'audit S0 #38 reste
 ouvert : tous les emprunts et effets transitifs ne sont pas encore classés ;
 aucune garantie globale de sûreté mémoire du Store n'est revendiquée.
 
