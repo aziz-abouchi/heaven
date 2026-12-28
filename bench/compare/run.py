@@ -87,9 +87,13 @@ def run_measured(argv, timeout):
     """Measure a fresh child without a polling loop that perturbs short runs."""
     before_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
     before_energy = rapl_counter()
+    time_tool = "/usr/bin/time" if Path("/usr/bin/time").is_file() else None
+    marker = "HEAVEN_BENCH_RESOURCE "
+    command = ([time_tool, "-f", marker + "%U %S %M", *argv]
+               if time_tool else argv)
     started = time.perf_counter()
     try:
-        process = subprocess.Popen(argv, cwd=ROOT, stdout=subprocess.PIPE,
+        process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, text=True)
     except OSError as exc:
         return {"status": "unavailable", "error": str(exc)}
@@ -106,15 +110,27 @@ def run_measured(argv, timeout):
     cpu_seconds = (((after_usage.ru_utime - before_usage.ru_utime) +
                     (after_usage.ru_stime - before_usage.ru_stime))
                    if before_usage and after_usage else None)
+    rss_peak_kib = None
+    if time_tool:
+        retained = []
+        for line in stderr.splitlines():
+            if line.startswith(marker):
+                try:
+                    user_cpu, system_cpu, peak_rss = map(float, line[len(marker):].split())
+                    cpu_seconds = user_cpu + system_cpu
+                    rss_peak_kib = int(peak_rss)
+                except (ValueError, TypeError):
+                    retained.append(line)
+            else:
+                retained.append(line)
+        stderr = "\\n".join(retained)
     status = "timeout" if timed_out else (
         "success" if process.returncode == 0 else "failed"
     )
     return {
         "status": status, "returncode": process.returncode,
         "wall_seconds": elapsed, "cpu_seconds": cpu_seconds,
-        # RUSAGE_CHILDREN.ru_maxrss is cumulative across children, not per-run.
-        # Do not publish it as a per-process measurement.
-        "rss_peak_kib": None,
+        "rss_peak_kib": rss_peak_kib,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
         "stdout": stdout, "stderr": stderr,
@@ -193,13 +209,13 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "rss_source": "unavailable per child in portable RUSAGE_CHILDREN; intentionally reported null",
+            "rss_source": "GNU time %M per child when available; null otherwise",
         },
         "method": {
             "build": "N independent optimized compiler invocations; median, p95 and raw samples reported",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; per-process RSS is omitted because the portable child API exposes a cumulative maximum; allocation counts and bytes copied are not inferred",
+            "limitations": "package energy includes system noise; GNU time supplies per-child RSS on Linux; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
