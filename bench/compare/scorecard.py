@@ -192,17 +192,15 @@ def main():
                     "energy_package_median_uj": statistics.median([s["energy_package_uj"] for s in valid
                         if s.get("energy_package_uj") is not None]) if any(s.get("energy_package_uj") is not None for s in valid) else None,
                 })
-            row.pop("_temp", None)
+            temp = row.pop("_temp", None)
+            if temp is not None:
+                temp.cleanup()
         report["workloads"].append({
             "id": workload["id"], "unit": workload.get("unit"),
             "description": workload.get("description"), "expected_stdout": expected,
             "build_order": [implementations[i]["language"] for i in build_order],
             "measured_order": order_log, "implementations": rows,
         })
-        for row in ready:
-            temp = row.get("_temp")
-            if temp:
-                temp.cleanup()
 
     output = args.output or ROOT / "bench/results" / (
         "scorecard-v2-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + ".json")
