@@ -229,6 +229,6 @@ L'inférence HM de `src/core/types.zig` conserve un `*const Store`, mais plusieu
 | `Infer.substituteSchemeType` | La substitution du callee ou d'un argument peut reconstruire des applications dans le même Store. | Snapshot des arguments avant toute substitution récursive. |
 | `Infer.inferApply` | `typeOf` et l'unification créent des variables/flèches ; l'inférence d'un premier argument peut déplacer le pool avant les arguments suivants. | Snapshot des arguments avant même l'inférence du callee. |
 | `Infer.typeOf(.apply)` arithmétique | La création du type `Int` et l'inférence récursive des opérandes peuvent déplacer le pool. | Copie des deux IDs d'opérandes en scalaires avant la première mutation. |
-| `Infer.typeOf(.bind)` | L'inférence/généralisation de la valeur peut déplacer le pool avant la lecture du corps. | Copie des IDs valeur/corps avant la récursion. |
+| `Infer.typeOf(.bind)` | L'inférence/généralisation de la valeur peut déplacer `Store.pool` et `Store.nodes` avant la lecture du corps ou du symbole de liaison. | Copie des IDs valeur/corps et du symbole du bind avant la récursion ; test forçant la croissance des deux tableaux. |
 
 Tests de croissance forcée : résolution profonde et substitution de schéma sur applications imbriquées, application d'ordre supérieur multi-arguments, opérateurs arithmétiques imbriqués et bind dont la valeur est une lambda. Cette tranche réduit le risque identifié ; l'audit S0 #38 reste ouvert pour les autres consommateurs et effets transitifs.
