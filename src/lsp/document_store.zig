@@ -69,6 +69,24 @@ pub fn byteOffsetAtPosition(text: []const u8, position: Position) !usize {
     return error.InvalidPosition;
 }
 
+pub const ContentChange = struct {
+    range: ?Range,
+    text: []const u8,
+};
+
+fn applyRangeToText(allocator: std.mem.Allocator, source: []const u8, range: Range, replacement_text: []const u8) ![]u8 {
+    const start = try byteOffsetAtPosition(source, range.start);
+    const end = try byteOffsetAtPosition(source, range.end);
+    if (end < start) return error.InvalidRange;
+    const retained = source.len - (end - start);
+    if (replacement_text.len > std.math.maxInt(usize) - retained) return error.DocumentTooLarge;
+    const updated = try allocator.alloc(u8, retained + replacement_text.len);
+    @memcpy(updated[0..start], source[0..start]);
+    @memcpy(updated[start .. start + replacement_text.len], replacement_text);
+    @memcpy(updated[start + replacement_text.len ..], source[end..]);
+    return updated;
+}
+
 pub const DocumentStore = struct {
     allocator: std.mem.Allocator,
     documents: std.StringHashMapUnmanaged(Document) = .{},
@@ -112,6 +130,30 @@ pub const DocumentStore = struct {
         const replacement = try self.allocator.dupe(u8, text);
         self.allocator.free(document.text);
         document.text = replacement;
+        document.version = version;
+    }
+
+    /// Apply an entire LSP contentChanges array atomically. Each change is
+    /// interpreted against the result of the preceding change, as required by
+    /// the LSP. A failure leaves both text and version untouched.
+    pub fn changeMany(self: *DocumentStore, uri: []const u8, changes: []const ContentChange, version: i32) !void {
+        const document = self.documents.getPtr(uri) orelse return error.UnknownDocument;
+        if (version <= document.version) return error.StaleVersion;
+        if (changes.len == 0) return error.EmptyChanges;
+
+        var working = try self.allocator.dupe(u8, document.text);
+        errdefer self.allocator.free(working);
+        for (changes) |change_item| {
+            const next = if (change_item.range) |range|
+                try applyRangeToText(self.allocator, working, range, change_item.text)
+            else
+                try self.allocator.dupe(u8, change_item.text);
+            self.allocator.free(working);
+            working = next;
+        }
+
+        self.allocator.free(document.text);
+        document.text = working;
         document.version = version;
     }
 
