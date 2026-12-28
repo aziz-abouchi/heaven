@@ -3,10 +3,33 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from scorecard import bootstrap_median_ci, checked_energy_delta, shuffled_rounds, run_scorecard_sample
+from scorecard import bootstrap_median_ci, checked_energy_delta, shuffled_rounds, run_scorecard_sample, validate_manifest
 
 
 class ScorecardTests(unittest.TestCase):
+    def test_manifest_validation_accepts_unique_workloads_and_languages(self):
+        manifest = {"schema_version": 1, "workloads": [{
+            "id": "w1", "expected_stdout": "42", "implementations": [{
+                "language": "C", "source": "bench/a.c",
+                "compile": ["cc", "a.c"], "run": ["./a"]
+            }]
+        }]}
+        self.assertEqual(validate_manifest(manifest), [])
+
+    def test_manifest_validation_rejects_duplicate_language_and_path_escape(self):
+        impl = {"language": "C", "source": "../outside.c",
+                "compile": ["cc"], "run": ["./a"]}
+        manifest = {"schema_version": 1, "workloads": [{
+            "id": "w1", "expected_stdout": "42",
+            "implementations": [impl, dict(impl)]
+        }]}
+        errors = validate_manifest(manifest)
+        self.assertTrue(any("unique" in error for error in errors))
+        self.assertTrue(any("repository-relative" in error for error in errors))
+
+    def test_manifest_validation_rejects_non_object_root(self):
+        self.assertTrue(validate_manifest([]))
+
     def test_round_order_is_reproducible(self):
         names = ["Heaven", "C", "C++", "Rust", "Zig", "Go"]
         self.assertEqual(shuffled_rounds(names, 8, 17), shuffled_rounds(names, 8, 17))
