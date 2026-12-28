@@ -569,6 +569,22 @@ test "self-repair rejects explanation mutation after proposal creation" {
     try std.testing.expectEqual(State.rejected, tx.state);
 }
 
+test "self-repair rejects explanation mutation between verify and commit" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .explanation = testExplanation(),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .patch_bytes = 64,
+    }, .{});
+    try complete(&tx);
+    try tx.verify();
+    tx.proposal.explanation.expected_effects = try ExplanationText.init("The expected effect was changed after verification.");
+    tx.proposal.explanation.seal();
+    try std.testing.expectError(error.ExplanationChanged, tx.authorizeCommit(7));
+    try std.testing.expectEqual(State.rejected, tx.state);
+}
+
 test "commit authorization carries the explanation decision digest" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
