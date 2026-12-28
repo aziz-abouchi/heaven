@@ -1,3 +1,9 @@
+## 2026-12-28 — Réduction honnête du modèle de diagnostics
+
+- Remplace le pseudo-enregistrement agrégé, dont les motifs dépassaient les capacités actuelles du frontend Heaven, par des prédicats natifs de validation des groupes de champs.
+- Conserve 25 sondes CI sur les vocabulaires fermés, les plages UTF-16, les bornes, les codes et les preuves.
+- La spécification distingue explicitement les validations livrées du futur type agrégé et de la migration des producteurs CLI/LSP/runtime.
+
 ## 2026-12-28 — Limite des informations liées aux diagnostics
 
 - Borne à 64 le nombre d'informations liées par diagnostic ; la validation s'arrête dès le dépassement.
