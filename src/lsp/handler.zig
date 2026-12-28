@@ -119,8 +119,21 @@ fn writeJsonString(allocator: std.mem.Allocator, writer: anytype, value: []const
 }
 
 pub fn handleInitialize(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
-    const caps = "{" ++ "\"capabilities\":{" ++ "\"textDocumentSync\":1," ++ "\"hoverProvider\":true," ++ "\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]}," ++ "\"documentSymbolProvider\":true" ++ "}," ++ "\"serverInfo\":{\"name\":\"heaven-lsp\",\"version\":\"0.1.0\"}" ++ "}";
+    const caps = "{" ++ "\"capabilities\":{" ++ "\"textDocumentSync\":2," ++ "\"hoverProvider\":true," ++ "\"completionProvider\":{\"triggerCharacters\":[\".\",\":\"]}," ++ "\"documentSymbolProvider\":true" ++ "}," ++ "\"serverInfo\":{\"name\":\"heaven-lsp\",\"version\":\"0.1.0\"}" ++ "}";
     return protocol.formatResponseWithIdJson(allocator, id_json, caps);
+}
+
+test "LSP initialization advertises incremental document synchronization" {
+    const allocator = std.testing.allocator;
+    const response = try handleInitialize(allocator, "1");
+    defer allocator.free(response);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, response, .{});
+    defer parsed.deinit();
+    const result = parsed.value.object.get("result") orelse return error.TestUnexpectedResult;
+    const capabilities = result.object.get("capabilities") orelse return error.TestUnexpectedResult;
+    const sync = capabilities.object.get("textDocumentSync") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(sync == .integer);
+    try std.testing.expectEqual(@as(i64, 2), sync.integer);
 }
 
 pub fn handleShutdown(allocator: std.mem.Allocator, id_json: []const u8) anyerror![]u8 {
