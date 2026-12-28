@@ -27,6 +27,7 @@ pub const Subst = struct {
         var current = id;
         var steps: usize = 0;
         while (steps <= self.map.count()) : (steps += 1) {
+            if (current >= store.len()) return current;
             const node = store.get(current);
             if (node.tag != .hole) return current;
             const next = self.lookup(node.payload) orelse return current;
@@ -212,7 +213,9 @@ pub const Kanren = struct {
             if (fact.payload != head) continue;
             const pat_args = node.span_a.slice(pool);
             const fact_args = fact.span_a.slice(pool);
-            if (pat_args.len != fact_args.len) continue;
+            const pat_extra = node.span_b.slice(pool);
+            const fact_extra = fact.span_b.slice(pool);
+            if (pat_args.len != fact_args.len or pat_extra.len != fact_extra.len) continue;
             var subst = Subst.init(self.allocator);
             var subst_owned = true;
             errdefer if (subst_owned) subst.deinit();
@@ -225,6 +228,17 @@ pub const Kanren = struct {
                     }
                     return err;
                 };
+            }
+            if (ok) {
+                for (pat_extra, fact_extra) |pa, fa| {
+                    unify(self.store, &subst, pa, fa) catch |err| {
+                        if (err == error.Failure or err == error.OccursCheck) {
+                            ok = false;
+                            break;
+                        }
+                        return err;
+                    };
+                }
             }
             if (ok) {
                 if (stream.answers.items.len >= max_answers) return error.KanrenResultLimitExceeded;
@@ -310,6 +324,28 @@ test "unify compares binding contents rather than only binder names" {
     const left = try store.bind("x", try store.int(1));
     const right = try store.bind("x", try store.int(2));
     try std.testing.expectError(error.Failure, unify(&store, &subst, left, right));
+}
+
+test "kanren query unifies both relation argument spans" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var kanren = Kanren.init(&store, allocator);
+    defer kanren.deinit();
+
+    const socrates = try store.sym("socrates");
+    const philosopher = try store.sym("philosopher");
+    try kanren.assertFact(try store.relation("human", &.{socrates}, &.{philosopher}));
+
+    const subject = try store.hole(0);
+    const role = try store.hole(1);
+    const pattern = try store.relation("human", &.{subject}, &.{role});
+    var results = try kanren.queryPatternBounded(pattern, 4, 4);
+    defer results.deinit();
+
+    try std.testing.expectEqual(@as(usize, 1), results.len());
+    try std.testing.expectEqual(socrates, results.answers.items[0].walk(&store, subject));
+    try std.testing.expectEqual(philosopher, results.answers.items[0].walk(&store, role));
 }
 
 test "kanren bounded query enforces fact and answer budgets" {
