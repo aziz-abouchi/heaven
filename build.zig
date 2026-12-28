@@ -2141,6 +2141,44 @@ pub fn build(b: *std.Build) void {
     scheduler_test_step.dependOn(&run_test_scheduler.step);
 
     const test_step = b.step("test", "Run all tests");
+
+    // LSP document store tests are independent of Tree-sitter.
+    const test_lsp_document_store = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/lsp/document_store.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const run_lsp_document_store = b.addRunArtifact(test_lsp_document_store);
+    const lsp_document_store_step = b.step(
+        "test-lsp-document-store",
+        "Run LSP document store tests",
+    );
+    lsp_document_store_step.dependOn(&run_lsp_document_store.step);
+    test_step.dependOn(&run_lsp_document_store.step);
+
+    // The LSP server depends on the native Tree-sitter platform adapter.
+    if (target.query.cpu_arch != .wasm32 and tree_sitter_lib != null) {
+        const test_lsp_server = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/lsp/server.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "platform", .module = platform_mod },
+                },
+            }),
+        });
+        if (tree_sitter_lib) |ts_lib| test_lsp_server.linkLibrary(ts_lib);
+        const run_lsp_server = b.addRunArtifact(test_lsp_server);
+        const lsp_server_step = b.step(
+            "test-lsp-server",
+            "Run LSP server protocol and lifecycle tests",
+        );
+        lsp_server_step.dependOn(&run_lsp_server.step);
+        test_step.dependOn(&run_lsp_server.step);
+    }
     test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
