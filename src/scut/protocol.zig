@@ -88,6 +88,25 @@ pub fn formatResponseWithIdJson(allocator: std.mem.Allocator, id_json: []const u
     return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"result\":{s}}}", .{ id_json, result });
 }
 
+/// Format a JSON-RPC error response with an already JSON-encoded id.
+pub fn formatErrorWithIdJson(allocator: std.mem.Allocator, id_json: []const u8, code: i32, message: []const u8) anyerror![]u8 {
+    const encoded_message = try std.json.Stringify.valueAlloc(allocator, message, .{});
+    defer allocator.free(encoded_message);
+    return std.fmt.allocPrint(allocator, "{{\"jsonrpc\":\"2.0\",\"id\":{s},\"error\":{{\"code\":{d},\"message\":{s}}}}}", .{ id_json, code, encoded_message });
+}
+
+test "JSON-RPC error response preserves identifier and escapes message" {
+    const allocator = std.testing.allocator;
+    const message = try formatErrorWithIdJson(allocator, "\"request-42\"", -32601, "unknown method: \"x\"\\n");
+    defer allocator.free(message);
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, message, .{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("request-42", parsed.value.object.get("id").?.string);
+    const err = parsed.value.object.get("error").?;
+    try std.testing.expectEqual(@as(i64, -32601), err.object.get("code").?.integer);
+    try std.testing.expectEqualStrings("unknown method: \"x\"\\n", err.object.get("message").?.string);
+}
+
 test "JSON-RPC response preserves string request identifiers" {
     const allocator = std.testing.allocator;
     const message = try formatResponseWithIdJson(allocator, "\"request-42\"", "null");
