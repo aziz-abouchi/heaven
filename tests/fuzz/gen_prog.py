@@ -9,7 +9,15 @@ terminaison est garantie (recursions bornees par un modulo).
 
 Types de noeuds : 'i' (entier), 's' (chaine), 't' (type algebrique T du prelude).
 """
+import os
 import random
+
+# FUZZ_CROSSDATA=1 : ajoute un second `data` (U) et une fonction `tw` dont les clauses
+# melangent des constructeurs de T et de U de meme position (TA et UA : tag 1, a
+# champs). L'AST les distingue par leur nom ; le MIR doit REFUSER la fonction, jamais
+# rendre une valeur fausse (classe DIVERGE). Hors de ce mode, les programmes generes
+# pour une graine donnee sont inchanges.
+CROSSDATA = os.environ.get("FUZZ_CROSSDATA") == "1"
 
 PRELUDE = """data T = TC | TA x | TB l r
 tv TC = 0
@@ -20,14 +28,24 @@ sumto n = (if (< n 1) 0 (+ n (sumto (- n 1))))
 eqs s = (if (= s "ab") 1 0)
 """
 
+if CROSSDATA:
+    PRELUDE += """data U = UC | UA x y
+tw (TA x) = x + 1
+tw (UA a b) = a + b + 100
+"""
+
 CMPS = ["<", ">", "="]
 
 
 def gen_i(r, d, scope):
     if d <= 0:
         return leaf_i(r, scope)
-    k = r.randrange(15)
+    k = r.randrange(17 if CROSSDATA else 15)
     sub = lambda: gen_i(r, d - 1, scope)
+    if k == 15:
+        return ("tw", ("ta", sub()))
+    if k == 16:
+        return ("twu", sub(), sub())
     if k == 0:
         return leaf_i(r, scope)
     if k == 1:
@@ -113,6 +131,10 @@ def render(n):
         return "(fst (pair %s %s))" % (render(n[1]), render(n[2]))
     if t == "snd":
         return "(snd (pair %s %s))" % (render(n[1]), render(n[2]))
+    if t == "tw":
+        return "(tw %s)" % render(n[1])
+    if t == "twu":
+        return "(tw (UA %s %s))" % (render(n[1]), render(n[2]))
     if t == "let":
         return "(let %s %s %s)" % (n[1], render(n[2]), render(n[3]))
     if t == "slit":
@@ -132,7 +154,7 @@ def render(n):
 
 KIND = {"lit": "i", "var": "i", "bin": "i", "mul": "i", "modk": "i", "if": "i",
         "slen": "i", "tv": "i", "fib": "i", "sum": "i", "eqs": "i", "fst": "i",
-        "snd": "i", "let": "i", "slit": "s", "sconcat": "s", "i2s": "s",
+        "snd": "i", "tw": "i", "twu": "i", "let": "i", "slit": "s", "sconcat": "s", "i2s": "s",
         "tc": "t", "ta": "t", "tb": "t"}
 
 

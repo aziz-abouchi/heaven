@@ -101,6 +101,37 @@ chaîne et d'un entier est acceptée sans erreur et additionne une adresse. Le
 générateur ne produit pas de tels programmes, ce cas est volontaire. C'est un
 symptôme du MIR non typé, pas un écart du fuzzer.
 
+### F3 — collision d'identité de constructeurs entre `data` (corrigée par un refus)
+
+Constat du 2026-12-28 sur `test_mpst.hvn` (`diff-mir` : 2 DIVERGE, MIR 0 contre AST 1). Programme minimal :
+
+    data A = A0 | A1 x y
+    data B = B0 x y | B1 x y
+    f (A1 a b) = 10
+    f (B1 a b) = 20
+    (+ (f (B1 1 2)) (f (A1 1 2)))
+
+L'AST rend 30, le MIR rend 20 : il identifie un constructeur à champs par sa position
+dans son `data` (`ctor_tag`), donc `A1` et `B1` (tag 1) se confondent et la clause du premier
+capte les valeurs du second. Un constructeur sans champ (immédiat) et un constructeur à champs
+(pointeur) de même position ne se confondent pas : le test `>= 4096` précède le test de tag.
+
+Correction : `multiClauseEligible` refuse la fonction si une colonne de motifs, à un niveau
+quelconque, contient deux constructeurs de noms différents, de même famille (à champs ou sans
+champ) et de même tag. Le refus est visible (`UndefinedFunction`), pas silencieux.
+
+Coût mesuré : `stdlib/mpst.hvn` mélange `ST` et `STPolarized` dans `check`, `dual`, `labels` et
+`project_side` (`STSend` et `STOffer`, tag 1). Ces fonctions ne sont plus compilées en MIR :
+`diff-mir` passe de 546 AGREE / 2 DIVERGE à 519 AGREE / 0 DIVERGE. Ces tests « s'accordaient »
+auparavant parce que leurs entrées évitaient la collision.
+
+Détection par le fuzzer : `FUZZ_CROSSDATA=1` ajoute un second type `U` et une fonction `tw`
+dont les clauses mélangent `TA` et `UA`. Sur 150 graines, profondeur 4 : avant correction
+26 DIVERGE ; après, 0 DIVERGE (85 REJECT). Sans ce mode, les programmes générés ne changent pas.
+
+Sortie durable (non faite) : un identifiant de constructeur unique par programme, dans le cadre
+du MIR typé (`_mir_typed_values.md`).
+
 ## 5. Ce qu'un écart devient
 
 1. `difffuzz.py` range le programme réduit dans `<dossier>/<CLASSE>-<graine>.hvn`.

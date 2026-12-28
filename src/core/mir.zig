@@ -3,6 +3,7 @@ const MAX_PATTERN_DEPTH = 8;
 const std = @import("std");
 const expr_mod = @import("expr");
 const engine_mod = @import("engine_expr");
+const platform = @import("platform");
 
 const mir_types = @import("mir/types.zig");
 const mir_compile = @import("mir/compile.zig");
@@ -879,7 +880,101 @@ pub const MirFunction = struct {
                 if (!self.patternEligible(store, c.patterns[i], 0)) return false;
             }
         }
+        // Soundness : le MIR identifie un constructeur par sa position dans son
+        // `data` (ctor_tag). Deux constructeurs de `data` differents a la meme
+        // position se confondraient : la clause du premier capterait les valeurs
+        // du second et rendrait une valeur fausse sans erreur. On refuse.
+        for (0..arity) |i| {
+            var col: [64]Id = undefined;
+            for (0..n) |ci| col[ci] = def.clauses[ci].patterns[i];
+            if (self.columnTagCollision(store, col[0..n], 0)) {
+                platform.debug.print("[MIR] clauses melangeant des constructeurs de types differents a la meme position : refuse (identite de constructeur ambigue).\n", .{});
+                return false;
+            }
+        }
         return true;
+    }
+
+    const CtorInfo = struct {
+        name: []const u8,
+        /// 255 pour `cons`/`pair` (disposition sans tag : pas de test de tag).
+        tag: u8,
+        arity: usize,
+        args: [8]Id = undefined,
+    };
+
+    fn ctorInfo(self: *MirFunction, store: *Store, pid: Id) ?CtorInfo {
+        const eng = self.engine orelse return null;
+        const n = store.get(pid);
+        if (n.tag == .sym) {
+            const name = store.interner.resolve(n.payload);
+            const fd = eng.fns.get(name) orelse return null;
+            const arity = fd.ctor_arity orelse return null;
+            if (arity != 0) return null;
+            const tag = fd.ctor_tag orelse return null;
+            return .{ .name = name, .tag = tag, .arity = 0 };
+        }
+        var buf: [8]Id = undefined;
+        const u = unwindCurriedApply(store, pid, &buf) orelse return null;
+        const name = store.interner.resolve(u.head_sym);
+        const fd = eng.fns.get(name) orelse return null;
+        const arity = fd.ctor_arity orelse return null;
+        if (arity == 0 or u.len != arity) return null;
+        const tagless = isBuiltinHeapCtor(name) or fd.ctor_heap_tagless;
+        const tag: u8 = if (tagless) 255 else (fd.ctor_tag orelse return null);
+        var info: CtorInfo = .{ .name = name, .tag = tag, .arity = arity };
+        @memcpy(info.args[0..u.len], buf[0..u.len]);
+        return info;
+    }
+
+    /// Vrai si, dans cette colonne de motifs (une clause par entree), deux
+    /// constructeurs de noms differents portent le meme tag, a ce niveau ou a un
+    /// niveau imbrique. Les `data` distincts numerotent leurs constructeurs a
+    /// partir de zero : un meme tag peut donc designer deux constructeurs.
+    fn columnTagCollision(self: *MirFunction, store: *Store, pats: []const Id, depth: u8) bool {
+        if (depth >= 8) return false;
+        var names: [64][]const u8 = undefined;
+        var tags: [64]u8 = undefined;
+        var arities: [64]usize = undefined;
+        var nn: usize = 0;
+        for (pats) |pid| {
+            const info = self.ctorInfo(store, pid) orelse continue;
+            var seen = false;
+            for (0..nn) |k| {
+                if (std.mem.eql(u8, names[k], info.name)) {
+                    seen = true;
+                    break;
+                }
+                // Un constructeur sans champ est un immediat (< 4096), un constructeur
+                // a champs est un pointeur : le test `>= 4096` precede le test de tag,
+                // donc les deux familles ne se confondent pas entre elles.
+                if (info.tag != 255 and tags[k] == info.tag and (info.arity == 0) == (arities[k] == 0)) {
+                    platform.debug.print("[MIR] tag {d} partage par `{s}` et `{s}` dans une meme colonne de motifs.\n", .{ info.tag, names[k], info.name });
+                    return true;
+                }
+            }
+            if (seen) continue;
+            if (nn >= names.len) return true; // trop de constructeurs : on refuse
+            names[nn] = info.name;
+            tags[nn] = info.tag;
+            arities[nn] = info.arity;
+            nn += 1;
+        }
+        // Descente : pour chaque constructeur, colonne des sous-motifs de chaque champ.
+        for (0..nn) |k| {
+            for (0..arities[k]) |j| {
+                var sub: [64]Id = undefined;
+                var ns: usize = 0;
+                for (pats) |pid| {
+                    const info = self.ctorInfo(store, pid) orelse continue;
+                    if (!std.mem.eql(u8, info.name, names[k])) continue;
+                    sub[ns] = info.args[j];
+                    ns += 1;
+                }
+                if (self.columnTagCollision(store, sub[0..ns], depth + 1)) return true;
+            }
+        }
+        return false;
     }
 
     /// Un pattern est eligible si desugarClauses sait le compiler :
