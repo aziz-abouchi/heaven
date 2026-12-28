@@ -1,3 +1,11 @@
+## 2026-12-28 — Durcissement de l'entrée WebRTC et Vessel
+
+- Rejet des trames WebRTC trop courtes, inconnues ou supérieures à 1 MiB.
+- Vérification de cohérence entre le peer_id de l'enveloppe et l'identifiant de session fourni localement ; cette comparaison ne constitue pas une authentification cryptographique.
+- Budget mémoire de 16 MiB et limite de 1024 messages pour les files native et navigateur.
+- Contrôles same-origin et source exacte pour les messages iframe ; limite de 4096 octets pour l'entrée REPL.
+- Tests de CI ajoutés pour les frontières postMessage, les trames RTC et la comptabilité mémoire. L'échange réel de bout en bout reste à valider.
+
 ## 2026-12-28 — Correction du statut réel des capacités
 
 - Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
