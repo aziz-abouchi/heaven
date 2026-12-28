@@ -26,4 +26,4 @@ jobs:
       - name: Test developer tooling
         run: python3 -m unittest discover -s tests/tooling -v
       - name: Validate doctor JSON output
-        run: python3 tools/heaven-doctor.py --json > /tmp/heaven-doctor.json || test -s /tmp/heaven-doctor.json
+        run: python3 -c "import json, subprocess; p = subprocess.run(['python3', 'tools/heaven-doctor.py', '--json'], capture_output=True, text=True); json.loads(p.stdout)"
