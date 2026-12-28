@@ -429,6 +429,16 @@ test "proof search cannot be accepted without the trusted kernel" {
     try std.testing.expect((Validation{ .typecheck = target, .kernel = target }).accepted(p.acceptance, target));
 }
 
+test "typecheck receipt must match the requested source and candidate" {
+    const p = plan(.complete_hole, "complete hole");
+    const expected = GateReceipt{ .source_snapshot_id = "snapshot-new", .candidate_digest = "candidate-new" };
+    try std.testing.expect(!(Validation{ .typecheck = .{
+        .source_snapshot_id = "snapshot-old",
+        .candidate_digest = "candidate-old",
+    } }).accepted(p.acceptance, expected));
+    try std.testing.expect((Validation{ .typecheck = expected }).accepted(p.acceptance, expected));
+}
+
 test "test generation requires both typechecking and tests" {
     const p = plan(.generate_property, "property associativity");
     const target = GateReceipt{ .source_snapshot_id = "snapshot-A", .candidate_digest = "candidate-A" };
