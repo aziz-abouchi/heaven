@@ -11,6 +11,15 @@ pub const mir_typed = @import("mir/typed.zig");
 
 const Sym = expr_mod.Sym;
 const Store = expr_mod.Store;
+
+fn logicalTypeRefEql(left: mir_typed.LogicalTypeRef, right: mir_typed.LogicalTypeRef) bool {
+    return switch (left) {
+        .interned => |a| switch (right) { .interned => |b| a == b, else => false },
+        .dependent_expr => |a| switch (right) { .dependent_expr => |b| a == b, else => false },
+        .inference_var => |a| switch (right) { .inference_var => |b| a == b, else => false },
+        .unresolved => right == .unresolved,
+    };
+}
 pub const Id = mir_types.Id;
 pub const Reg = mir_types.Reg;
 pub const BlockId = mir_types.BlockId;
@@ -609,6 +618,35 @@ pub const MirFunction = struct {
         try self.setValueMetadata(result, .{
             .logical_type = .{ .dependent_expr = return_type },
             .quantity = return_quantity,
+        });
+        return true;
+    }
+
+    /// Conservatively propagate a logical/QTT contract through a phi only
+    /// when every incoming value carries the same resolved contract. This is
+    /// metadata transport, not a substitute for dependent branch typing.
+    pub fn propagatePhiMetadata(
+        self: *MirFunction,
+        destination: Reg,
+        incoming: []const PhiEntry,
+    ) !bool {
+        if (incoming.len == 0 or self.valueMetadata(destination) != null) return false;
+        var common: ?mir_typed.ValueMetadata = null;
+        for (incoming) |entry| {
+            const metadata = self.valueMetadata(entry.value) orelse return false;
+            metadata.validateLogical() catch return false;
+            if (common) |previous| {
+                if (previous.quantity != metadata.quantity or
+                    !logicalTypeRefEql(previous.logical_type, metadata.logical_type))
+                    return false;
+            } else {
+                common = metadata;
+            }
+        }
+        const agreed = common orelse return false;
+        try self.setValueMetadata(destination, .{
+            .logical_type = agreed.logical_type,
+            .quantity = agreed.quantity,
         });
         return true;
     }
@@ -1529,6 +1567,38 @@ test "mir — declared call result type and QTT attach only when complete" {
     const untyped_result = mir.newReg();
     try std.testing.expect(!try mir.attachDeclaredCallResultMetadata(&store, unknown_sym, untyped_result));
     try std.testing.expect(mir.valueMetadata(untyped_result) == null);
+}
+
+test "mir — phi metadata propagates only across identical logical QTT contracts" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const left = mir.newReg();
+    const right = mir.newReg();
+    const merged = mir.newReg();
+    const logical_type = mir_typed.LogicalTypeRef{ .dependent_expr = 73 };
+    try mir.setValueMetadata(left, .{ .logical_type = logical_type, .quantity = .one });
+    try mir.setValueMetadata(right, .{ .logical_type = logical_type, .quantity = .one });
+
+    const same = [_]PhiEntry{
+        .{ .value = left, .block = 0 },
+        .{ .value = right, .block = 1 },
+    };
+    try std.testing.expect(try mir.propagatePhiMetadata(merged, &same));
+    const merged_metadata = mir.valueMetadata(merged) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 73), merged_metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.one, merged_metadata.quantity);
+
+    const incompatible = mir.newReg();
+    try mir.setValueMetadata(incompatible, .{ .logical_type = logical_type, .quantity = .omega });
+    const rejected_destination = mir.newReg();
+    const mixed = [_]PhiEntry{
+        .{ .value = left, .block = 0 },
+        .{ .value = incompatible, .block = 1 },
+    };
+    try std.testing.expect(!try mir.propagatePhiMetadata(rejected_destination, &mixed));
+    try std.testing.expect(mir.valueMetadata(rejected_destination) == null);
 }
 
 test "mir — typed metadata is explicitly attached to allocated registers" {
