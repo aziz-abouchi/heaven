@@ -314,13 +314,8 @@ pub fn main() !void {
         const mcp_server_mod = @import("mcp_server");
         var server = mcp_server_mod.McpServer.init(allocator);
         defer server.deinit();
-        server.ensureHeaven() catch |err| {
-            platform.debug.print("MCP bootstrap failed: {}\n", .{err});
-            return;
-        };
-        server.run() catch |err| {
-            platform.debug.print("MCP server error: {}\n", .{err});
-        };
+        try server.ensureHeaven();
+        try server.run();
         return;
     }
 
