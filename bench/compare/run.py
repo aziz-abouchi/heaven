@@ -176,7 +176,7 @@ def percentile(values, fraction):
 
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
-    axes = ("wall_median_seconds", "rss_median_kib", "energy_median_uj")
+    axes = ("wall_median_seconds", "cpu_median_seconds", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes")
     successful = [row for row in peers if row.get("status") == "success"]
     return [axis for axis in axes if successful and
             all(row.get(axis) is not None for row in successful)]
@@ -267,6 +267,7 @@ def main():
                 build_error = None
                 for build_index in range(args.build_runs):
                     build_started = time.perf_counter()
+                    build_energy_before = rapl_counter()
                     try:
                         build = subprocess.Popen(expand(impl["compile"], values), cwd=ROOT,
                                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -282,11 +283,17 @@ def main():
                         if os.name == "posix": os.killpg(build.pid, signal.SIGKILL)
                         else: build.kill()
                         build_stdout, build_stderr = build.communicate()
-                        build_resource_samples.append(build_sampler.stop())
+                        build_resource = build_sampler.stop()
+                        build_energy_after = rapl_counter()
+                        build_resource["energy_package_uj"] = energy_delta(build_energy_before, build_energy_after)
+                        build_resource_samples.append(build_resource)
                         build_samples.append(time.perf_counter() - build_started)
                         build_error = ("build_timeout", "compiler invocation timed out")
                         break
-                    build_resource_samples.append(build_sampler.stop())
+                    build_resource = build_sampler.stop()
+                    build_energy_after = rapl_counter()
+                    build_resource["energy_package_uj"] = energy_delta(build_energy_before, build_energy_after)
+                    build_resource_samples.append(build_resource)
                     build_samples.append(time.perf_counter() - build_started)
                     build_profile_samples.append(parse_compile_profile(build_stderr))
                     build_returncode = build.returncode
@@ -372,6 +379,7 @@ def main():
                     "allocation_count": None, "allocated_bytes": None,
                     "copied_bytes": None,
                 })
+                row.update(row["resource_medians"])
                 result["implementations"].append(row)
         rows = result["implementations"]
         shared_axes = pareto_axes(rows)
