@@ -3,6 +3,21 @@ import "stdlib/mpst_runtime.hvn" as R
 
 noop s = 0
 
+recv_payload (pair payload _) = payload
+
+test "ep_recv_accepts_expected_label":
+  (recv_payload (R.ep_recv_message "Resp" (pair "Resp" 42) (R.MkEndpoint 1 R.STTEnd "client"))) == 42
+
+abort_recv_wrong_label _ =
+  (R.ep_recv_message "Expected" (pair "Unexpected" 42) (R.MkEndpoint 1 R.STTEnd "client"))
+
+test "ep_recv_rejects_wrong_label": assert_err (abort_recv_wrong_label 0)
+
+abort_recv_malformed _ =
+  (R.ep_recv_message "Expected" 42 (R.MkEndpoint 1 R.STTEnd "client"))
+
+test "ep_recv_rejects_malformed_message": assert_err (abort_recv_malformed 0)
+
 test "ep_send_basic":
   (let many pid = (spawn noop 0) in
    (let linear ep = (R.MkEndpoint pid (R.STTSend "Req" "Int" R.STTEnd) "client") in
