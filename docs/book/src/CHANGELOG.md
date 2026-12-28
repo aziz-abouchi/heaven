@@ -5,6 +5,12 @@
 - Validation des messages iframe same-origin/source exacte et entrée REPL plafonnée.
 - La cohérence du peer ID ne constitue pas une authentification cryptographique du pair.
 
+## 2026-12-28 — Dualité et transformations bidirectionnelles
+
+- Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
+- Précise les obligations de fidélité, provenance, ownership, effets, erreurs et pertes.
+- Documente les limites des tests round-trip et les obligations de projection des protocoles.
+
 ## 2026-12-28 — Contrat du Hab Web Target
 
 - Ajout du manifeste versionné Hab Web Target, de son schéma JSON Schema et d'un exemple.
