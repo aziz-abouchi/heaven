@@ -907,7 +907,9 @@ pub const TypeChecker = struct {
             const fnode = self.store.get(node.payload);
             if (fnode.tag == .sym) {
                 const fname = self.store.interner.resolve(fnode.payload);
-                if (std.mem.eql(u8, fname, "Pi") or std.mem.eql(u8, fname, "Sigma")) {
+                if (std.mem.eql(u8, fname, "Pi") or std.mem.eql(u8, fname, "Sigma") or
+                    std.mem.eql(u8, fname, "QPi"))
+                {
                     return try self.inferDependentTypeSortOrNull(ctx, id);
                 }
                 if (std.mem.eql(u8, fname, "->")) {
@@ -935,20 +937,24 @@ pub const TypeChecker = struct {
         const fnode = self.store.get(node.payload);
         if (fnode.tag != .sym) return null;
         const fname = self.store.interner.resolve(fnode.payload);
-        if (!std.mem.eql(u8, fname, "Pi") and !std.mem.eql(u8, fname, "Sigma")) return null;
+        const is_qpi = std.mem.eql(u8, fname, "QPi");
+        if (!is_qpi and !std.mem.eql(u8, fname, "Pi") and !std.mem.eql(u8, fname, "Sigma")) return null;
 
         // This path only inspects the Store: inferSortOrNull is read-only.
         const args = self.store.applyArgs(node);
-        if (args.len != 2) return null;
+        if ((is_qpi and args.len != 3) or (!is_qpi and args.len != 2)) return null;
+        const binder_index: usize = if (is_qpi) 1 else 0;
+        const codomain_index: usize = if (is_qpi) 2 else 1;
+        if (is_qpi and self.quantityFromTypeTerm(args[0]) == null) return null;
 
-        const binder = self.store.get(args[0]);
+        const binder = self.store.get(args[binder_index]);
         if (binder.tag != .bind) return null;
 
         const binder_children = self.store.spanSliceConst(binder.span_a);
         if (binder_children.len != 2) return null;
 
         const domain = binder_children[0];
-        const codomain = args[1];
+        const codomain = args[codomain_index];
 
         const i = (try self.inferSortOrNull(ctx, domain)) orelse return null;
         const param_name = self.store.interner.resolve(binder.payload);
