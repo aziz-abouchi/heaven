@@ -296,12 +296,12 @@ test "document store applies ranged edits across CRLF lines" {
     var store = DocumentStore.init(allocator);
     defer store.deinit();
 
-    try store.open("file:///lines.hvn", "one\\r\\ntwo", 1);
+    try store.open("file:///lines.hvn", "one\r\ntwo", 1);
     try store.changeRange("file:///lines.hvn", .{
         .start = .{ .line = 1, .character = 0 },
         .end = .{ .line = 1, .character = 3 },
     }, "second", 2);
-    try std.testing.expectEqualStrings("one\\r\\nsecond", store.get("file:///lines.hvn").?.text);
+    try std.testing.expectEqualStrings("one\r\nsecond", store.get("file:///lines.hvn").?.text);
 }
 
 test "document store rejects invalid ranges without changing document" {
@@ -369,18 +369,18 @@ test "document store supports insertion and rejects positions beyond document" {
     var store = DocumentStore.init(allocator);
     defer store.deinit();
 
-    try store.open("file:///insert.hvn", "ab\\ncd", 1);
+    try store.open("file:///insert.hvn", "ab\ncd", 1);
     try store.changeRange("file:///insert.hvn", .{
         .start = .{ .line = 1, .character = 1 },
         .end = .{ .line = 1, .character = 1 },
     }, "X", 2);
-    try std.testing.expectEqualStrings("ab\\ncXd", store.get("file:///insert.hvn").?.text);
+    try std.testing.expectEqualStrings("ab\ncXd", store.get("file:///insert.hvn").?.text);
 
     try std.testing.expectError(error.InvalidPosition, store.changeRange("file:///insert.hvn", .{
         .start = .{ .line = 9, .character = 0 },
         .end = .{ .line = 9, .character = 0 },
     }, "!", 3));
-    try std.testing.expectEqualStrings("ab\\ncXd", store.get("file:///insert.hvn").?.text);
+    try std.testing.expectEqualStrings("ab\ncXd", store.get("file:///insert.hvn").?.text);
     try std.testing.expectEqual(@as(i32, 2), store.get("file:///insert.hvn").?.version);
 }
 
