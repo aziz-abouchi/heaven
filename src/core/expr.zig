@@ -1133,7 +1133,7 @@ pub const Store = struct {
         const binder = self.nodes.items[binder_id];
         if (binder.tag != .bind or binder.aux == 0) return null;
         const raw = binder.aux - 1;
-        if (raw > @intFromEnum(Quantity.erased)) return null;
+        if (raw > @as(u32, @intFromEnum(Quantity.erased))) return null;
         return @enumFromInt(raw);
     }
 
