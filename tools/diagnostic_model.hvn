@@ -258,6 +258,6 @@ putsln (model_check_false (diagnostic_valid (diagnostic "HPR004" severity_hint "
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR005" severity_error "Bad related" "parser" none none (related_cons (related "" none none) related_nil) proof_not_applicable none none)))
 putsln (model_check (related_list_valid (related_repeat MAX_RELATED_INFORMATION)))
 putsln (model_check_false (related_list_valid (related_repeat (+ MAX_RELATED_INFORMATION 1))))
-putsln (model_check (related_count (related_repeat MAX_RELATED_INFORMATION)))
+putsln (model_check (= (related_count (related_repeat MAX_RELATED_INFORMATION)) MAX_RELATED_INFORMATION))
 putsln (model_check_false (= (related_count (related_repeat (+ MAX_RELATED_INFORMATION 1))) (+ MAX_RELATED_INFORMATION 1)))
 putsln (model_check_false (diagnostic_valid (diagnostic "HPR006" severity_error "Empty proof evidence" "kernel" none none related_nil proof_proved none (some (diagnostic_data (some (proof_evidence "" "0.1" "sha256:x")))))))
