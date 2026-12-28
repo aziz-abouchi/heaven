@@ -1328,21 +1328,15 @@ test "HM arithmetic copies operand IDs before recursive inference grows Store" {
     defer infer.deinit();
 
     const plus = try store.sym("+");
-    const one = try store.int(1);
-    const two = try store.int(2);
-    const three = try store.int(3);
-    const four = try store.int(4);
-    const left = try store.apply(plus, &.{ one, two });
-    const right = try store.apply(plus, &.{ three, four });
-    const root = try store.apply(plus, &.{ left, right });
+    const x = try store.sym("x");
+    const lambda = try store.lambdaNative(&.{"x"}, x);
+    const integer = try store.int(4);
+    const root = try store.apply(plus, &.{ lambda, integer });
     store.pool.shrinkAndFree(allocator, store.pool.items.len);
     const capacity_before = store.pool.capacity;
 
-    const inferred = try infer.typeOf(root);
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(root));
     try std.testing.expect(store.pool.capacity > capacity_before);
-    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
-    defer allocator.free(rendered);
-    try std.testing.expectEqualStrings("Int", rendered);
 }
 
 test "HM bind preserves body ID when value inference grows Store" {
