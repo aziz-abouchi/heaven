@@ -69,3 +69,38 @@ Pour une interaction binaire isolée, la projection locale de l'émetteur et cel
 Les fonctions auxiliaires `labels` et `project_side` de `stdlib/mpst.hvn` traversent les deux branches de `STSelect` et `STOffer`, sans modifier les fonctions historiques de `stdlib/mpst.hvn`. Elles agrègent les labels possibles des branches sans effacer la polarité du protocole lui-même. Cette agrégation est un inventaire de labels, pas une trace exécutable ni une preuve de compatibilité globale.
 
 La projection multipartite conserve encore `MTChoice` non polarisé : sans identité explicite du rôle qui décide et sans merge des projections des autres rôles, elle ne peut pas produire un `STSelect`/`STOffer` globalement correct. Le support de choix globaux polarisés est donc explicitement hors de cette tranche.
+
+
+## Projection globale polarisée — incrément 2026-12-28
+
+La première projection multipartite conservait un défaut dangereux : `MTChoice`
+ne portait pas l'identité du décideur, les rôles absents étaient projetés en
+`STEnd`, et les messages projetés perdaient l'identité de leur pair. Ces
+comportements pouvaient faire passer une projection invalide pour une session
+vide ou une branche localement cohérente.
+
+L'incrément ajoute :
+
+- `MTSelect chooser left right` : choix global avec rôle décideur explicite ;
+- `STSelect` / `STOffer` dans le type local `ST` ;
+- `STSendTo peer label rest` / `STRecvFrom peer label rest` : identité du
+  pair conservée dans la projection locale ;
+- `STInvalid` : échec explicite de projection, distinct de `STEnd` ;
+- `role_in` : vérification d'appartenance du rôle ;
+- `select_local` : rejet si l'une des branches du décideur ne se projette pas ;
+- `merge_local` : merge conservateur ; projections identiques acceptées,
+  choix externes acceptés lorsque les branches commencent par une réception
+  du même pair, autres divergences rejetées ;
+- rejet de `MTChoice` non polarisé : aucun rôle décideur n'est disponible.
+
+Les tests ajoutés couvrent la projection du décideur, l'offre du destinataire,
+le rejet d'un rôle absent, le rejet d'un choix non polarisé et la dualité des
+deux endpoints d'un protocole global simple.
+
+### Limites restantes
+
+Ce merge est volontairement conservateur. Il ne couvre pas toute l'algèbre
+de merge MPST, les choix externes multi-branches généraux, les messages
+typés, la récursion, les sessions imbriquées, la délégation, la progression,
+ni les interactions runtime avec River. Le checker de traces reste un modèle
+post-hoc. Ces capacités ne doivent pas être annoncées comme livrées.
