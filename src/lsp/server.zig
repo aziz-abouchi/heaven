@@ -80,7 +80,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
 
         // A notification has no response channel. Do not execute methods
         // whose LSP contract requires a request id, especially initialize.
-        if (is_notification and isKnownRequestMethod(method)) continue;
+        if (!shouldDispatchMethod(method, id_field_present)) continue;
 
         // Enforce the LSP lifecycle before dispatch. Invalid notifications
         // are ignored; invalid requests receive InvalidRequest with their id.
@@ -210,6 +210,21 @@ fn isKnownRequestMethod(method: []const u8) bool {
         std.mem.eql(u8, method, "textDocument/hover") or
         std.mem.eql(u8, method, "textDocument/completion") or
         std.mem.eql(u8, method, "textDocument/documentSymbol");
+}
+
+fn shouldDispatchMethod(method: []const u8, has_id: bool) bool {
+    return has_id or !isKnownRequestMethod(method);
+}
+
+test "LSP dispatches request methods only when they have request ids" {
+    try std.testing.expect(!shouldDispatchMethod("initialize", false));
+    try std.testing.expect(!shouldDispatchMethod("shutdown", false));
+    try std.testing.expect(!shouldDispatchMethod("textDocument/hover", false));
+    try std.testing.expect(shouldDispatchMethod("initialize", true));
+    try std.testing.expect(shouldDispatchMethod("textDocument/hover", true));
+    try std.testing.expect(shouldDispatchMethod("initialized", false));
+    try std.testing.expect(shouldDispatchMethod("textDocument/didOpen", false));
+    try std.testing.expect(shouldDispatchMethod("unknown/method", false));
 }
 
 test "LSP request methods are not dispatched as notifications" {
