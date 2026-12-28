@@ -854,6 +854,41 @@ pub const TypeChecker = struct {
         return null;
     }
 
+    fn quantityTypeName(quantity: expr.Quantity) []const u8 {
+        return switch (quantity) {
+            .zero => "Q0",
+            .one => "Q1",
+            .omega => "Qomega",
+            .linear => "Qlinear",
+            .erased => "Qerased",
+        };
+    }
+
+    fn quantityFromTypeTerm(self: *TypeChecker, id: Id) ?expr.Quantity {
+        if (id >= self.store.len()) return null;
+        const node = self.store.get(id);
+        if (node.tag != .sym) return null;
+        const name = self.store.interner.resolve(node.payload);
+        inline for (.{ .zero, .one, .omega, .linear, .erased }) |quantity| {
+            if (std.mem.eql(u8, name, quantityTypeName(quantity))) return quantity;
+        }
+        return null;
+    }
+
+    fn makeSignaturePi(
+        self: *TypeChecker,
+        name: []const u8,
+        domain: Id,
+        codomain: Id,
+        quantity: ?expr.Quantity,
+    ) !Id {
+        if (quantity == null) return self.store.pi(name, domain, codomain);
+        const qpi = try self.store.sym("QPi");
+        const qterm = try self.store.sym(quantityTypeName(quantity.?));
+        const binder = try self.store.bind(name, domain);
+        return self.store.apply(qpi, &.{ qterm, binder, codomain });
+    }
+
     fn inferSortOrNull(self: *TypeChecker, ctx: *const TypingContext, id: Id) anyerror!?u32 {
         if (id >= self.store.len()) return null;
         const node = self.store.get(id);
@@ -1046,10 +1081,11 @@ pub const TypeChecker = struct {
         while (i > 0) {
             i -= 1;
             const param = signature.params[i];
-            function_type = try self.store.pi(
+            function_type = try self.makeSignaturePi(
                 self.store.interner.resolve(param.name),
                 param.ty.?,
                 function_type,
+                param.quantity,
             );
         }
         return function_type;
