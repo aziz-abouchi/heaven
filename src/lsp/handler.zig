@@ -538,7 +538,7 @@ test "LSP UTF-16 conversion clamps byte columns to the line boundary" {
 }
 
 test "LSP UTF-16 conversion excludes CR from CRLF line endings" {
-    const source = "abc\\r\\nnext";
+    const source = "abc\r\nnext";
     try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn(source, 0, 4));
     try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn(source, 0, 99));
 }
