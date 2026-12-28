@@ -184,13 +184,11 @@ Le parseur Turtle MVP et le pont `rdf_bridge.importTurtle` sont présents : ils 
 Ne sont pas encore implementes dans le raisonneur :
 
 - `rdfs:domain` ;
-- `rdfs:domain` ;
 - `rdfs:range` ;
 - `rdfs:subPropertyOf` ;
 - OWL ;
 - SPARQL ;
-- Turtle ;
-- sameAs/mergeAs.
+- l'exploitation de `sameAs` par le reasoner (la relation peut être stockée, mais aucune équivalence n'est inférée ni fusionnée).
 
 Ces extensions devront avoir leur propre contrat avant implementation.
 
@@ -236,9 +234,9 @@ Une conversion future devra etre explicitement definie.
 
 Ordre restant :
 
-1. formaliser et stabiliser l'API `Closure` (y compris les budgets et les justifications alternatives) ;
+1. formaliser et stabiliser l'API `Closure`, notamment les budgets, les cycles et les justifications alternatives ;
 2. compléter les requêtes indexées sur le KnowledgeStore sans introduire un second store ;
 3. qualifier la conformité du parseur Turtle, ses échappements, ses limites et ses diagnostics ;
-4. ajouter `rdf:type`, `rdfs:domain`, `rdfs:range` et `rdfs:subPropertyOf` par règles versionnées et tests de non-régression ;
+4. ajouter `rdfs:domain`, `rdfs:range` et `rdfs:subPropertyOf` par règles versionnées et tests de non-régression ;
 5. décider du périmètre OWL seulement après avoir spécifié sa sémantique et ses coûts ;
 6. définir explicitement les lowerings `Knowledge -> Expr` lorsqu'un cas d'usage computationnel le justifiera.
