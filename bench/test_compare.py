@@ -52,6 +52,10 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertIn("peak_threads_sampled", result)
         self.assertIn("host_network_scope", result)
         self.assertIn("thermal_scope", result)
+        self.assertIn("resource_sample_count", result)
+        self.assertIn("peak_threads_sampled", result)
+        self.assertIn("host_network_scope", result)
+        self.assertIn("thermal_scope", result)
 
     def test_reports_timeout(self):
         result = run_measured([sys.executable, "-c", "import time; time.sleep(2)"], 0.02)

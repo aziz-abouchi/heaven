@@ -176,7 +176,7 @@ def percentile(values, fraction):
 
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
-    axes = ("wall_median_seconds", "cpu_median_seconds", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes")
+    axes = ("wall_median_seconds", "cpu_median_seconds", "cpu_utilization_percent", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes")
     successful = [row for row in peers if row.get("status") == "success"]
     return [axis for axis in axes if successful and
             all(row.get(axis) is not None for row in successful)]
@@ -336,7 +336,7 @@ def main():
                     "build_stdout": build_stdout[-4000:],
                     "build_stderr": build_stderr[-4000:],
                     "build_resource_samples": build_resource_samples,
-                    "build_resource_medians": {k: median([x.get(k) for x in build_resource_samples]) for k in ("peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic", "process_tree_cpu_sampled_seconds")},
+                    "build_resource_medians": {k: median([x.get(k) for x in build_resource_samples]) for k in ("peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic", "process_tree_cpu_sampled_seconds", "energy_package_uj")},
                     "compiler_version": command_version(impl["compile"][0]),
                     "status": "built", "runs": [],
                 }
@@ -371,6 +371,7 @@ def main():
                     "wall_p95_seconds": percentile(walls, 0.95),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
+                    "cpu_utilization_percent": (median(cpus) / median(walls) * 100.0) if median(walls) else None,
                     "resource_medians": {k: median([x.get(k) for x in row["runs"] if x.get("output_matches")]) for k in ("peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic", "process_tree_cpu_sampled_seconds")},
                     "cpu_available": any(v is not None for v in cpus),
                     "rss_available": any(v is not None for v in rss),
