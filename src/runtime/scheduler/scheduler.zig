@@ -141,8 +141,8 @@ pub const Scheduler = struct {
         GenerationOverflow,
     };
 
-    /// Register a continuation already captured by the evaluator.
-    /// This method stores identity only; it does not capture execution state.
+    /// Register a continuation already captured by the evaluator. This binds
+    /// scheduler identity to a runtime-owned handle; it does not capture state.
     pub fn registerCapturedContinuation(
         self: *Scheduler,
         task_index: usize,
@@ -171,8 +171,9 @@ pub const Scheduler = struct {
         continuation_id: scheduler_task.ContinuationId,
     ) anyerror!void;
 
-    /// Restore first; only successful restoration makes the task ready.
-    /// Runtime coordinator serialization is required around this operation.
+    /// Restore the runtime-owned continuation before making its task runnable.
+    /// A failed restoration preserves the preempted state and lease identity.
+    /// The runtime coordinator must serialize this operation with task events.
     pub fn restoreAndRequeueContinuation(
         self: *Scheduler,
         task_index: usize,
@@ -188,13 +189,13 @@ pub const Scheduler = struct {
             return RequeueContinuationError.StaleContinuation;
 
         try restore(context, token.continuation_id);
-
-        // No fallible operation between restoration and the one-shot transition.
         task.continuation_id = null;
         task.state = .ready;
     }
 
-    /// Assertion boundary for runtimes that have restored the continuation already.
+    /// Lower-level assertion boundary for callers that restored the context
+    /// before entering the scheduler. Runtime integrations should prefer the
+    /// callback-based restoreAndRequeueContinuation method.
     pub fn requeueRestoredContinuation(
         self: *Scheduler,
         task_index: usize,
@@ -208,6 +209,31 @@ pub const Scheduler = struct {
             return error.StaleContinuation;
         task.continuation_id = null;
         task.state = .ready;
+    }
+
+    pub const DestroyContinuationFn = *const fn (
+        context: *anyopaque,
+        continuation_id: scheduler_task.ContinuationId,
+    ) anyerror!void;
+
+    /// Destroy a captured runtime continuation before allowing task termination.
+    /// A failed destroy leaves both the preempted state and lease token intact.
+    pub fn releaseContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        token: ContinuationToken,
+        context: *anyopaque,
+        destroy: DestroyContinuationFn,
+    ) anyerror!void {
+        const task = self.taskAt(task_index) orelse return RequeueContinuationError.InvalidTaskIndex;
+        if (task.state != .preempted) return RequeueContinuationError.TaskNotPreempted;
+        if (task.id != token.task_id or task.continuation_id == null or
+            task.continuation_id.? != token.continuation_id or
+            task.continuation_generation != token.generation)
+            return RequeueContinuationError.StaleContinuation;
+
+        try destroy(context, token.continuation_id);
+        task.continuation_id = null;
     }
 
     pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted };
@@ -307,7 +333,7 @@ pub const Scheduler = struct {
         return .cancelled;
     }
 
-    pub const TaskLifecycleError = error{ InvalidTaskIndex, AlreadyTerminal };
+    pub const TaskLifecycleError = error{ InvalidTaskIndex, AlreadyTerminal, ContinuationOutstanding };
 
     /// Complete a task and invalidate any outstanding event wait atomically
     /// with the scheduler state transition. A delayed source callback can no
@@ -315,6 +341,9 @@ pub const Scheduler = struct {
     pub fn finishTask(self: *Scheduler, task_index: usize) TaskLifecycleError!void {
         const task = self.taskAt(task_index) orelse return TaskLifecycleError.InvalidTaskIndex;
         if (task.state == .finished or task.state == .cancelled) return TaskLifecycleError.AlreadyTerminal;
+        // A runtime-owned continuation must be restored or explicitly released
+        // by its owner before terminal transition; never orphan its handle.
+        if (task.continuation_id != null) return TaskLifecycleError.ContinuationOutstanding;
         if (task.active_wait != null) {
             task.active_wait = null;
             task.wait_previous_state = null;
@@ -328,6 +357,8 @@ pub const Scheduler = struct {
     pub fn cancelTask(self: *Scheduler, task_index: usize) TaskLifecycleError!void {
         const task = self.taskAt(task_index) orelse return TaskLifecycleError.InvalidTaskIndex;
         if (task.state == .finished or task.state == .cancelled) return TaskLifecycleError.AlreadyTerminal;
+        // Cancellation cannot silently discard a runtime-owned continuation.
+        if (task.continuation_id != null) return TaskLifecycleError.ContinuationOutstanding;
         if (task.active_wait != null) {
             task.active_wait = null;
             task.wait_previous_state = null;
@@ -776,6 +807,20 @@ test "task lifecycle transitions reject invalid indices and terminal rewrites" {
     try std.testing.expectError(Scheduler.TaskLifecycleError.AlreadyTerminal, scheduler.cancelTask(0));
 }
 
+test "scheduler preemption requires a captured continuation and requeues it once" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 41 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9001);
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?usize, null), scheduler.next());
+    try scheduler.requeueRestoredContinuation(0, token);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+    try std.testing.expectError(Scheduler.RequeueContinuationError.TaskNotPreempted,
+        scheduler.requeueRestoredContinuation(0, token));
+}
 
 const RestoreProbe = struct {
     calls: u32 = 0,
@@ -872,4 +917,50 @@ test "scheduler continuation generation overflow leaves task runnable" {
         scheduler.registerCapturedContinuation(0, 7001));
     try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+}
+
+
+ 
+fn failDestroyContinuation(_: *anyopaque, _: scheduler_task.ContinuationId) anyerror!void {
+    return error.DestroyFailed;
+}
+
+fn destroyContinuationForTest(_: *anyopaque, _: scheduler_task.ContinuationId) anyerror!void {}
+
+test "continuation release destroys the handle before allowing terminal transition" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 705 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9003);
+    var context_byte: u8 = 0;
+    const context: *anyopaque = @ptrCast(&context_byte);
+
+    try std.testing.expectError(error.DestroyFailed, scheduler.releaseContinuation(0, token, context, failDestroyContinuation));
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 9003), scheduler.taskAt(0).?.continuation_id);
+
+    try scheduler.releaseContinuation(0, token, context, destroyContinuationForTest);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+    try scheduler.cancelTask(0);
+    try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
+}
+
+test "task terminal transitions preserve an outstanding runtime continuation lease" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 704 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9002);
+
+    try std.testing.expectError(Scheduler.TaskLifecycleError.ContinuationOutstanding, scheduler.finishTask(0));
+    try std.testing.expectError(Scheduler.TaskLifecycleError.ContinuationOutstanding, scheduler.cancelTask(0));
+    const task = scheduler.taskAt(0).?;
+    try std.testing.expectEqual(TaskState.preempted, task.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 9002), task.continuation_id);
+
+    try scheduler.requeueRestoredContinuation(0, token);
+    try scheduler.cancelTask(0);
+    try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
 }
