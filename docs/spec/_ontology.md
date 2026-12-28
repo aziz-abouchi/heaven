@@ -148,8 +148,10 @@ Il peut posseder :
 
 Il ne devient pas pour autant un nouvel IR de Heaven.
 
-Le premier reasoner implemente dans `src/knowledge/rdfs.zig` est la
-fermeture transitive de `rdfs:subClassOf`.
+Le reasoner de `src/knowledge/rdfs.zig` implémente deux règles bornées :
+la fermeture transitive de `rdfs:subClassOf` et la propagation de
+`rdf:type` le long de `rdfs:subClassOf` (règle RDFS9). Les résultats
+restent séparés du Store source et référencent leurs prémisses exactes.
 
 Exemple :
 
@@ -170,24 +172,34 @@ La fermeture :
 
 ## 8. Perimetre RDFS du POC
 
-Le POC couvre uniquement :
+Le POC couvre actuellement :
 
-    rdfs:subClassOf
+- la transitivité de `rdfs:subClassOf` (`Reasoner.closeBounded`) ;
+- la règle RDFS9 : `x rdf:type A` et `A rdfs:subClassOf B` impliquent `x rdf:type B` (`Reasoner.inferTypesBounded`).
 
-et sa transitivite.
+Les deux chemins possèdent des limites de source, de travail et de résultats. Le budget de travail des parcours RDFS inclut les inspections d'arêtes, les comparaisons de recherche des nœuds déjà visités et les scans d'arêtes/assertions utilisés pour détecter les doublons explicites. La construction initiale de l'ensemble des arêtes reste bornée par `max_source_assertions`. RDFS9 conserve l'ordre des prémisses, leur snapshot et l'identifiant versionné de règle. Ces références de provenance ne sont pas des certificats acceptés par le noyau de preuve.
 
-Ne sont pas encore implementes :
+Le parseur Turtle MVP et le pont `rdf_bridge.importTurtle` sont présents : ils couvrent un sous-ensemble documenté (préfixes `@prefix`, IRI, blank nodes à portée de document, littéraux simples/typés/linguistiques, listes RDF, raccourcis `a`, séparateurs `;` et `,`). Ce n'est pas une implémentation complète de la grammaire Turtle : `@base` et la résolution des IRI relatives sont explicitement refusées ; les échappements de littéraux sont explicitement refusés (`UnsupportedEscape`) tant que leur décodage Turtle n'est pas implémenté ; les IRI de datatype relatives, les tags de langue vides ou mal formés et les labels de blank nodes vides sont également rejetés. Les tags de langue suivent le profil lexical ASCII letters puis des sous-tags alphanumériques séparés par un tiret. L'ensemble des règles lexicales Turtle reste à qualifier.
 
-- `rdf:type` ;
+Ne sont pas encore implementes dans le raisonneur :
+
 - `rdfs:domain` ;
 - `rdfs:range` ;
 - `rdfs:subPropertyOf` ;
 - OWL ;
 - SPARQL ;
-- Turtle ;
-- sameAs/mergeAs.
+- l'exploitation de `sameAs` par le reasoner (la relation peut être stockée, mais aucune équivalence n'est inférée ni fusionnée).
 
 Ces extensions devront avoir leur propre contrat avant implementation.
+
+
+## 8.1 Sécurité du parseur Turtle MVP
+
+Le parseur ne doit jamais ignorer une directive qu'il ne sait pas interpréter. En particulier, `@base` est rejetée avec `UnsupportedDirective` tant que la résolution des IRI relatives n'est pas implémentée. Sauter silencieusement la ligne pouvait supprimer une partie du graphe importé et produire une base de connaissances incomplète sans diagnostic.
+
+Les noms de directives sont reconnus comme des tokens complets. Les labels de préfixes sont validés selon un sous-ensemble ASCII explicite de PN_PREFIX (préfixe vide autorisé pour le namespace par défaut, premier caractère alphabétique, suffixe sans point final). Les tags de langue sont contrôlés lexicalement (fr, fr-CA) ; les formes vides, numériques, les sous-tags vides et les séparateurs non conformes sont rejetés. Un label de blank node vide (_:) est invalide. Les entrées tronquées (`@prefix ex:`, sujet sans prédicat en fin de fichier) retournent une erreur structurée au lieu de lire hors limites.
+
+Ce durcissement ne transforme pas le parseur en implémentation complète de Turtle : `@base` et les IRI relatives sont explicitement rejetées tant qu'aucune base de document n'est fournie et résolue. Les IRI absolues sont reconnues par leur schéma ; un token nu sans préfixe déclaré n'est jamais promu silencieusement en identifiant global. Les littéraux non cités et la conformité lexicale complète restent hors périmètre.
 
 ## 9. sameAs et fusion
 
@@ -220,11 +232,11 @@ Une conversion future devra etre explicitement definie.
 
 ## 11. Prochaines etapes
 
-Ordre prevu :
+Ordre restant :
 
-1. formaliser l'API `Closure` ;
-2. ajouter un parseur Turtle minimal ;
-3. ajouter des requetes simples sur le KnowledgeStore ;
-4. etendre RDFS seulement apres validation du contrat ;
-5. definir explicitement les lowerings `Knowledge -> Expr` lorsqu'un
-   cas d'usage computationnel le justifiera.
+1. formaliser et stabiliser l'API `Closure`, notamment les budgets, les cycles et les justifications alternatives ;
+2. compléter les requêtes indexées sur le KnowledgeStore sans introduire un second store ;
+3. qualifier la conformité du parseur Turtle, l'implémentation des échappements, ses limites et ses diagnostics ;
+4. ajouter `rdfs:domain`, `rdfs:range` et `rdfs:subPropertyOf` par règles versionnées et tests de non-régression ;
+5. décider du périmètre OWL seulement après avoir spécifié sa sémantique et ses coûts ;
+6. définir explicitement les lowerings `Knowledge -> Expr` lorsqu'un cas d'usage computationnel le justifiera.

@@ -1,3 +1,65 @@
+## 2026-12-28 — Turtle : validation des labels de préfixe
+
+- Les labels de préfixe sont contrôlés avant enregistrement : premier caractère alphabétique, caractères ASCII autorisés ensuite, absence de point final ; le préfixe vide reste valide pour le namespace par défaut.
+- Les déclarations contenant des espaces, chiffres initiaux ou ponctuation invalide sont rejetées.
+- Tests positifs et négatifs ajoutés. Cette validation définit un sous-ensemble ASCII, pas la grammaire Unicode complète de Turtle.
+
+## 2026-12-28 — Turtle : validation lexicale des tags de langue et blank nodes
+
+- Les tags de langue sont désormais validés : sous-tag initial alphabétique, sous-tags suivants alphanumériques et séparateurs tiret non vides.
+- Les formes numériques, les doubles tirets, les suffixes vides et les underscores sont rejetés.
+- Les blank nodes sans label (_:) sont refusés au lieu d'être enregistrés avec une identité vide.
+- Tests positifs et négatifs ajoutés ; exécution CI en attente.
+
+## 2026-12-28 — Turtle : refus explicite des échappements non décodés
+
+- Le parseur rejette désormais les échappements de littéraux (`UnsupportedEscape`) au lieu de conserver silencieusement leur syntaxe encodée comme valeur lexicale.
+- Les IRI de datatype relatives sont refusées ; les tags de langue vides sont rejetés.
+- Des tests documentent ces limites du MVP. Le décodage complet des échappements Turtle reste un chantier distinct.
+
+## 2026-12-28 — RDFS : budgets de parcours plus fidèles au coût réel
+
+- Les budgets `max_work` comptent désormais aussi les comparaisons de recherche des nœuds visités et les scans d'arêtes nécessaires à la détection des doublons, pas seulement les inspections de la boucle BFS.
+- La construction initiale de l'ensemble des arêtes reste explicitement bornée par `max_source_assertions`.
+- La spécification ontologique distingue ces unités de travail au lieu de présenter le compteur comme une mesure universelle du temps CPU.
+
+## 2026-12-28 — RDFS9 : budget de travail réellement borné
+
+- Le budget RDFS9 inclut désormais les inspections d'arêtes et les scans du Store nécessaires pour ne pas réémettre un `rdf:type` déjà explicite.
+- Une régression force le dépassement dans le parcours de vérification des assertions existantes, et pas uniquement dans le parcours des arêtes.
+
+## 2026-12-28 — RDFS9 : propagation bornée de rdf:type
+
+- Ajout de `Reasoner.inferTypesBounded` : `x rdf:type A` et `A rdfs:subClassOf B` produisent `x rdf:type B`.
+- Chaque conclusion conserve l'assertion de type initiale et le chemin de sous-classe ordonné, référencés au snapshot source.
+- Les budgets de source, d'inspections d'arêtes et de résultats sont explicites ; le KnowledgeStore source reste inchangé.
+- Tests de propagation multi-niveaux, de provenance exacte et de dépassement des trois budgets.
+- Les justifications restent des références de prémisses, pas des preuves formelles du noyau.
+
+## 2026-12-28 — RDF/Turtle : refus des IRI relatives sans base
+
+- Le parseur refuse les IRI relatives en forme `<...>`, les namespaces `@prefix` relatifs et les tokens nus sans préfixe déclaré.
+- Une IRI n'est admise comme absolue que si son schéma respecte la syntaxe de base ; aucune résolution dépendante d'une base absente n'est inventée.
+- Trois fixtures couvrent les IRI relatives en position sujet, en IRIREF et dans la déclaration de préfixe.
+- Les littéraux non cités et la conformité lexicale complète restent explicitement hors périmètre du MVP.
+
+## 2026-12-28 — RDF/Turtle : redéclarations de préfixes sans fuite
+
+- Une redéclaration `@prefix` remplace la valeur du namespace en place, sans abandonner l'ancienne chaîne ni allouer une clé dupliquée.
+- Un test avec `std.testing.allocator` vérifie le cycle de vie mémoire et la résolution vers le nouveau namespace.
+
+## 2026-12-28 — Import ontologique : atomicité face aux directives Turtle refusées
+
+- Un test d'intégration vérifie qu'un document contenant des triples valides avant `@base` refusée ne laisse aucune assertion partielle dans le KnowledgeStore.
+- La spécification et l'index documentent désormais le parseur Turtle MVP déjà présent, ses capacités réelles et ses limites, au lieu de le présenter comme absent.
+
+## 2026-12-28 — Parseur Turtle : refus explicite des directives non prises en charge
+
+- `@base` n'est plus ignorée ligne par ligne : elle provoque `UnsupportedDirective` tant que la résolution des IRI relatives n'existe pas.
+- Les directives `@prefix` et `@base` exigent une frontière de token, afin que des préfixes de texte ressemblants ne soient pas interprétés comme des directives.
+- Les entrées tronquées à la fin du fichier sont rejetées avant tout accès hors limites.
+- Tests de régression ajoutés. Leur exécution par la CI reste à confirmer.
+
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.

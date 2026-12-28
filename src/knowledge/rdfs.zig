@@ -5,7 +5,10 @@ const resource = @import("resource");
 
 pub const RDFS_SUBCLASS_OF =
     "http://www.w3.org/2000/01/rdf-schema#subClassOf";
+pub const RDF_TYPE =
+    "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 pub const TRANSITIVE_RULE_ID = "rdfs.subClassOf.transitive.v1";
+pub const RDFS_TYPE_PROPAGATION_RULE_ID = "rdfs.type.subClassOf.v1";
 const NO_INDEX = std.math.maxInt(usize);
 
 /// One independently traceable derivation of an inferred conclusion.
@@ -46,7 +49,8 @@ pub const Reasoner = struct {
     }
 
     /// Bounded variant used by orchestration and untrusted query paths.
-    /// `max_work` counts edge inspections across all breadth-first traversals.
+    /// `max_work` counts edge inspections, visited-node membership comparisons,
+    /// and direct-edge scans across all breadth-first traversals.
     pub fn closeBounded(
         self: *const Reasoner,
         store: *const store_mod.Store,
@@ -91,7 +95,7 @@ pub const Reasoner = struct {
                 const current = nodes.items[cursor];
 
                 if (!current.eql(start.from) and
-                    !hasDirectEdge(edges.items, start.from, current))
+                    !(try hasDirectEdgeBounded(edges.items, start.from, current, &work, max_work)))
                 {
                     var reverse_path: std.ArrayListUnmanaged(usize) = .{};
                     defer reverse_path.deinit(self.allocator);
@@ -138,9 +142,122 @@ pub const Reasoner = struct {
                 }
 
                 for (edges.items) |edge| {
+                    if (work == max_work) return error.WorkLimitExceeded;
                     work += 1;
-                    if (work > max_work) return error.WorkLimitExceeded;
-                    if (!edge.from.eql(current) or edge.to.eql(start.from) or containsNode(nodes.items, edge.to)) continue;
+                    if (!edge.from.eql(current) or edge.to.eql(start.from) or
+                        (try containsNodeBounded(nodes.items, edge.to, &work, max_work))) continue;
+                    try nodes.append(self.allocator, edge.to);
+                    try parent_nodes.append(self.allocator, cursor);
+                    try parent_edges.append(self.allocator, edge.assertion_index);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// Applies the RDFS9 rule: if x rdf:type A and A rdfs:subClassOf B,
+    /// infer x rdf:type B. The source Store remains immutable and each result
+    /// references the exact source snapshot and ordered premise chain.
+    /// `max_work` counts edge inspections, visited-node membership comparisons,
+    /// and source assertions scanned while suppressing already asserted types.
+    pub fn inferTypesBounded(
+        self: *const Reasoner,
+        store: *const store_mod.Store,
+        max_results: usize,
+        max_work: usize,
+        max_source_assertions: usize,
+    ) !std.ArrayListUnmanaged(assertion.Assertion) {
+        if (store.assertions.items.len > max_source_assertions) return error.SourceLimitExceeded;
+
+        var result: std.ArrayListUnmanaged(assertion.Assertion) = .{};
+        errdefer deinitResults(self.allocator, &result);
+        const source_snapshot_id = store.snapshotId();
+
+        var edges: std.ArrayListUnmanaged(Edge) = .{};
+        defer edges.deinit(self.allocator);
+        for (store.assertions.items, 0..) |item, index| {
+            if (!isSubclassAssertion(item)) continue;
+            try edges.append(self.allocator, .{
+                .from = item.triple.subject,
+                .to = item.triple.object,
+                .assertion_index = index,
+            });
+        }
+
+        var work: usize = 0;
+        for (store.assertions.items, 0..) |type_item, type_index| {
+            if (!isTypeAssertion(type_item)) continue;
+            const subject = type_item.triple.subject;
+            const asserted_class = type_item.triple.object;
+
+            var nodes: std.ArrayListUnmanaged(resource.Node) = .{};
+            defer nodes.deinit(self.allocator);
+            var parent_nodes: std.ArrayListUnmanaged(usize) = .{};
+            defer parent_nodes.deinit(self.allocator);
+            var parent_edges: std.ArrayListUnmanaged(usize) = .{};
+            defer parent_edges.deinit(self.allocator);
+
+            try nodes.append(self.allocator, asserted_class);
+            try parent_nodes.append(self.allocator, NO_INDEX);
+            try parent_edges.append(self.allocator, NO_INDEX);
+
+            var cursor: usize = 0;
+            while (cursor < nodes.items.len) : (cursor += 1) {
+                const current = nodes.items[cursor];
+                if (cursor != 0 and !(try hasDirectTypeBounded(store, subject, current, &work, max_work))) {
+                    if (result.items.len >= max_results) return error.ResultLimitExceeded;
+
+                    var reverse_path: std.ArrayListUnmanaged(usize) = .{};
+                    defer reverse_path.deinit(self.allocator);
+                    var path_cursor = cursor;
+                    while (parent_nodes.items[path_cursor] != NO_INDEX) {
+                        try reverse_path.append(self.allocator, parent_edges.items[path_cursor]);
+                        path_cursor = parent_nodes.items[path_cursor];
+                    }
+
+                    const premises = try self.allocator.alloc(usize, reverse_path.items.len + 1);
+                    premises[0] = type_index;
+                    for (reverse_path.items, 0..) |_, path_index| {
+                        premises[path_index + 1] = reverse_path.items[reverse_path.items.len - 1 - path_index];
+                    }
+
+                    const premise_refs = self.allocator.alloc(assertion.PremiseRef, premises.len) catch |err| {
+                        self.allocator.free(premises);
+                        return err;
+                    };
+                    for (premises, 0..) |premise_index, premise_index_in_path| {
+                        premise_refs[premise_index_in_path] = .{
+                            .snapshot_id = source_snapshot_id,
+                            .assertion_index = premise_index,
+                        };
+                    }
+
+                    result.append(self.allocator, .{
+                        .triple = .{
+                            .subject = subject,
+                            .predicate = .{ .resource = .{ .uri = RDF_TYPE } },
+                            .object = current,
+                        },
+                        .status = .inferred,
+                        .provenance = .{
+                            .source = .rdfs,
+                            .rule_id = RDFS_TYPE_PROPAGATION_RULE_ID,
+                            .premise_ids = premises,
+                            .premise_refs = premise_refs,
+                        },
+                    }) catch |err| {
+                        self.allocator.free(premises);
+                        self.allocator.free(premise_refs);
+                        return err;
+                    };
+                }
+
+                for (edges.items) |edge| {
+                    if (work == max_work) return error.WorkLimitExceeded;
+                    work += 1;
+                    if (!edge.from.eql(current) or
+                        (try containsNodeBounded(nodes.items, edge.to, &work, max_work))) continue;
                     try nodes.append(self.allocator, edge.to);
                     try parent_nodes.append(self.allocator, cursor);
                     try parent_edges.append(self.allocator, edge.assertion_index);
@@ -243,6 +360,32 @@ const Edge = struct {
     assertion_index: usize,
 };
 
+fn isTypeAssertion(value: assertion.Assertion) bool {
+    if (value.triple.subject != .resource or value.triple.object != .resource) return false;
+    return switch (value.triple.predicate) {
+        .resource => |predicate| switch (predicate) {
+            .uri => |uri| std.mem.eql(u8, uri, RDF_TYPE),
+            .blank => false,
+        },
+        .literal => false,
+    };
+}
+
+fn hasDirectTypeBounded(
+    store: *const store_mod.Store,
+    subject: resource.Node,
+    class: resource.Node,
+    work: *usize,
+    max_work: usize,
+) error{WorkLimitExceeded}!bool {
+    for (store.assertions.items) |item| {
+        if (work.* == max_work) return error.WorkLimitExceeded;
+        work.* += 1;
+        if (isTypeAssertion(item) and item.triple.subject.eql(subject) and item.triple.object.eql(class)) return true;
+    }
+    return false;
+}
+
 fn isSubclassAssertion(value: assertion.Assertion) bool {
     // RDF subjects must be resources, and rdfs:subClassOf relates classes
     // (resources) rather than literals. Keep malformed triples out of closure.
@@ -256,15 +399,30 @@ fn isSubclassAssertion(value: assertion.Assertion) bool {
     };
 }
 
-fn containsNode(nodes: []const resource.Node, wanted: resource.Node) bool {
+fn containsNodeBounded(
+    nodes: []const resource.Node,
+    wanted: resource.Node,
+    work: *usize,
+    max_work: usize,
+) error{WorkLimitExceeded}!bool {
     for (nodes) |node| {
+        if (work.* == max_work) return error.WorkLimitExceeded;
+        work.* += 1;
         if (node.eql(wanted)) return true;
     }
     return false;
 }
 
-fn hasDirectEdge(edges: []const Edge, from: resource.Node, to: resource.Node) bool {
+fn hasDirectEdgeBounded(
+    edges: []const Edge,
+    from: resource.Node,
+    to: resource.Node,
+    work: *usize,
+    max_work: usize,
+) error{WorkLimitExceeded}!bool {
     for (edges) |edge| {
+        if (work.* == max_work) return error.WorkLimitExceeded;
+        work.* += 1;
         if (edge.from.eql(from) and edge.to.eql(to)) return true;
     }
     return false;
@@ -284,6 +442,82 @@ fn subclass(subject: []const u8, object: []const u8) assertion.Assertion {
         .status = .asserted,
         .provenance = .{ .source = .user },
     };
+}
+
+test "RDFS9 propagates rdf:type along subclass edges with exact premises" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    _ = try store.add(subclass("Dog", "Mammal"));
+    _ = try store.add(subclass("Mammal", "Animal"));
+    _ = try store.add(.{
+        .triple = .{
+            .subject = nodeUri("Fido"),
+            .predicate = nodeUri(RDF_TYPE),
+            .object = nodeUri("Dog"),
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+
+    const reasoner = Reasoner.init(std.testing.allocator);
+    var inferred = try reasoner.inferTypesBounded(&store, 10, 100, 10);
+    defer Reasoner.deinitResults(std.testing.allocator, &inferred);
+
+    try std.testing.expectEqual(@as(usize, 2), inferred.items.len);
+    try std.testing.expect(inferred.items[0].triple.eql(.{
+        .subject = nodeUri("Fido"),
+        .predicate = nodeUri(RDF_TYPE),
+        .object = nodeUri("Mammal"),
+    }));
+    try std.testing.expect(inferred.items[1].triple.eql(.{
+        .subject = nodeUri("Fido"),
+        .predicate = nodeUri(RDF_TYPE),
+        .object = nodeUri("Animal"),
+    }));
+    try std.testing.expectEqualStrings(RDFS_TYPE_PROPAGATION_RULE_ID, inferred.items[1].provenance.rule_id.?);
+    try std.testing.expectEqualSlices(usize, &.{ 2, 0, 1 }, inferred.items[1].provenance.premise_ids);
+    for (inferred.items[1].provenance.premise_refs) |reference| {
+        try std.testing.expect(reference.snapshot_id.eql(store.snapshotId()));
+        try std.testing.expect(store.resolvePremise(reference) != null);
+    }
+    try std.testing.expectEqual(@as(usize, 3), store.count());
+}
+
+test "RDFS9 respects source, work and result budgets" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    _ = try store.add(subclass("A", "B"));
+    _ = try store.add(subclass("B", "C"));
+    _ = try store.add(.{
+        .triple = .{ .subject = nodeUri("x"), .predicate = nodeUri(RDF_TYPE), .object = nodeUri("A") },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+    const reasoner = Reasoner.init(std.testing.allocator);
+    try std.testing.expectError(error.SourceLimitExceeded, reasoner.inferTypesBounded(&store, 10, 100, 2));
+    try std.testing.expectError(error.WorkLimitExceeded, reasoner.inferTypesBounded(&store, 10, 0, 10));
+    try std.testing.expectError(error.WorkLimitExceeded, reasoner.inferTypesBounded(&store, 10, 3, 10));
+    try std.testing.expectError(error.ResultLimitExceeded, reasoner.inferTypesBounded(&store, 0, 100, 10));
+}
+
+test "RDFS9 work budget includes visited-node membership comparisons" {
+    var store = store_mod.Store.init(std.testing.allocator);
+    defer store.deinit();
+    _ = try store.add(subclass("A", "B"));
+    _ = try store.add(subclass("B", "C"));
+    _ = try store.add(.{
+        .triple = .{ .subject = nodeUri("x"), .predicate = nodeUri(RDF_TYPE), .object = nodeUri("A") },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+
+    const reasoner = Reasoner.init(std.testing.allocator);
+    // Eight units cover the first edge walk and source scan. The next
+    // visited-node membership comparison must exhaust the budget.
+    try std.testing.expectError(
+        error.WorkLimitExceeded,
+        reasoner.inferTypesBounded(&store, 10, 8, 10),
+    );
 }
 
 test "RDFS bounded closure enforces source, work and result budgets" {

@@ -287,6 +287,24 @@ test "failed Turtle import with empty source identifier leaves store unchanged" 
 }
 
 
+test "unsupported Turtle base directive cannot silently import an incomplete graph" {
+    const allocator = std.testing.allocator;
+    var destination = knowledge_store.Store.init(allocator);
+    defer destination.deinit();
+
+    const document =
+        \\@prefix ex: <https://example.test/> .
+        \\ex:alice ex:name "Alice" .
+        \\@base <https://example.test/> .
+        \\<relative> ex:name "Relative" .
+    ;
+    try std.testing.expectError(
+        error.UnsupportedDirective,
+        importTurtle(allocator, &destination, document, "people.ttl", "rev-1"),
+    );
+    try std.testing.expectEqual(@as(usize, 0), destination.count());
+}
+
 test "semantic conversion failure after a valid triple does not partially import" {
     const allocator = std.testing.allocator;
     var destination = knowledge_store.Store.init(allocator);

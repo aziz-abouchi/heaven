@@ -45,6 +45,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_sicp_lineage.md` — table de correspondance SICP ch. 1-5 → modules
   Heaven (ce que Heaven ajoute / perd).
 
+- [`_ontology.md`](./_ontology.md) — frontière Knowledge/RDF/RDFS, provenance, reasoners et état réel du parseur Turtle MVP ; sous-ensemble implémenté, conformité Turtle complète et extensions RDFS/OWL non revendiquées.
+
 ## Sciences et ingénierie
 
 - [`_exact_rational_arithmetic.md`](./_exact_rational_arithmetic.md) — rationnels exacts bornés pour conversions et calculs scientifiques sans arrondi.
