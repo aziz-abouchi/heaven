@@ -13,6 +13,7 @@ try:
 except ImportError:  # Windows
     resource = None
 import statistics
+import signal
 import subprocess
 import sys
 import tempfile
@@ -87,7 +88,7 @@ def run_measured(argv, timeout):
     """Measure a fresh child without a polling loop that perturbs short runs."""
     before_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
     before_energy = rapl_counter()
-    time_tool = "/usr/bin/time" if Path("/usr/bin/time").is_file() else None
+    time_tool = "/usr/bin/time" if sys.platform.startswith("linux") and Path("/usr/bin/time").is_file() else None
     marker = "HEAVEN_BENCH_RESOURCE "
     command = ([time_tool, "-f", marker + "%U %S %M", *argv]
                if time_tool else argv)
@@ -102,7 +103,10 @@ def run_measured(argv, timeout):
         stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         timed_out = True
-        process.kill()
+        if os.name == "posix":
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.kill()
         stdout, stderr = process.communicate()
     elapsed = time.perf_counter() - started
     after_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
@@ -123,7 +127,7 @@ def run_measured(argv, timeout):
                     retained.append(line)
             else:
                 retained.append(line)
-        stderr = "\\n".join(retained)
+        stderr = "\n".join(retained)
     status = "timeout" if timed_out else (
         "success" if process.returncode == 0 else "failed"
     )
