@@ -1046,11 +1046,10 @@ pub const TypeChecker = struct {
         while (i > 0) {
             i -= 1;
             const param = signature.params[i];
-            function_type = try self.store.piWithQuantity(
+            function_type = try self.store.pi(
                 self.store.interner.resolve(param.name),
                 param.ty.?,
                 function_type,
-                param.quantity,
             );
         }
         return function_type;
@@ -1209,8 +1208,6 @@ pub const TypeChecker = struct {
                     const binder1 = self.store.get(args1[0]);
                     const binder2 = self.store.get(args2[0]);
                     if (binder1.tag != .bind or binder2.tag != .bind) return false;
-                    if (self.store.binderQuantity(args1[0]) != self.store.binderQuantity(args2[0]))
-                        return false;
 
                     // Snapshot binder children before recursive equality checks:
                     // WHNF/substitution may grow Store.pool and invalidate borrowed spans.
@@ -1509,12 +1506,7 @@ pub const TypeChecker = struct {
                             }
                             codomain = try self.substVar(codomain, var_name, replacement);
                         }
-                        const binder_quantity = self.store.binderQuantity(args[0]);
-                        const new_binder = try self.store.bindWithQuantity(
-                            self.store.interner.resolve(binder),
-                            new_domain,
-                            binder_quantity,
-                        );
+                        const new_binder = try self.store.bind(self.store.interner.resolve(binder), new_domain);
                         return self.store.apply(node.payload, &.{ new_binder, codomain });
                     }
                 }
@@ -2154,17 +2146,6 @@ test "QTT function signature survives HIR to Core and informs TypeChecker" {
     var checker = TypeChecker.init(allocator, &store);
 
     const identity = try store.sym("identity");
-    const identity_type = try checker.inferType(&ctx, identity);
-    const identity_type_node = store.get(identity_type);
-    try std.testing.expectEqual(expr.Tag.apply, identity_type_node.tag);
-    const identity_type_args = store.applyArgs(identity_type_node);
-    try std.testing.expectEqual(@as(usize, 2), identity_type_args.len);
-    try std.testing.expectEqual(expr.Quantity.one, store.binderQuantity(identity_type_args[0]).?);
-
-    // QTT is part of dependent function type equality, not side metadata.
-    const omega_pi = try store.piWithQuantity("x", param_type, return_type, .omega);
-    try std.testing.expect(!checker.typesEqual(identity_type, omega_pi));
-
     const forty_two = try store.int(42);
     const call = try store.apply(identity, &.{forty_two});
     const inferred = try checker.inferType(&ctx, call);
@@ -2188,29 +2169,6 @@ test "typed equation annotations are rejected instead of discarded" {
     );
 }
 
-
-test "TypeChecker Pi substitution preserves binder QTT quantity" {
-    const allocator = std.testing.allocator;
-    var store = expr.Store.init(allocator);
-    defer store.deinit();
-
-    const nat = try store.sym("Nat");
-    const f_sym = try store.sym("F");
-    const y = try store.sym("y");
-    const z = try store.sym("z");
-    const codomain = try store.apply(f_sym, &.{y});
-    const pi = try store.piWithQuantity("x", nat, codomain, .linear);
-
-    var checker = TypeChecker.init(allocator, &store);
-    const substituted = try checker.substVar(pi, "y", z);
-    const args = store.applyArgs(store.get(substituted));
-    try std.testing.expectEqual(@as(usize, 2), args.len);
-    try std.testing.expectEqual(expr.Quantity.linear, store.binderQuantity(args[0]).?);
-
-    const substituted_codomain = store.get(args[1]);
-    try std.testing.expectEqual(expr.Tag.apply, substituted_codomain.tag);
-    try std.testing.expectEqual(z, store.applyArgs(substituted_codomain)[0]);
-}
 
 test "TypeChecker substitutions snapshot apply siblings across Store growth" {
     const allocator = std.testing.allocator;
