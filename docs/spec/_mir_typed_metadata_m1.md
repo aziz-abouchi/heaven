@@ -59,3 +59,8 @@ Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI
 2. Ajouter des tests d'intégration de conservation des métadonnées à travers les fusions SCC binaires/N-aires et les wrappers, puis auditer les autres transformations de registres.
 3. Propager les signatures Core complètes, y compris les résultats, vers les fonctions MIR.
 4. Typer les constantes, résultats d'opérations et entrées phi ; ensuite seulement activer progressivement le lowering typé et la migration de l'interpréteur.
+
+
+### Lambdas nommées
+
+Les lambdas liées à un nom passent désormais par le même contrôle de signature Core que les fonctions utilisateur : la liaison nommée est résolue, l'arité et les noms de paramètres sont vérifiés, puis les contrats complets (type logique et quantité QTT) sont attachés aux registres de paramètres. Les lambdas anonymes ou les signatures absentes/incomplètes ne reçoivent pas de métadonnées inventées. Un test dédié couvre le cas d'une lambda nommée `identity` avec quantité `1` et type dépendant `Int`.
