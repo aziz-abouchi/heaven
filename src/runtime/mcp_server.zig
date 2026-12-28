@@ -278,7 +278,7 @@ pub const McpServer = struct {
         if (decoded) |parsed| {
             if (parsed.value == .string) body = parsed.value.string;
         } else {
-            const trimmed = std.mem.trim(u8, result, " \t\r\n");
+            const trimmed = std.mem.trim(u8, raw, " \t\r\n");
             if (trimmed.len < 2 or trimmed[0] != '"' or trimmed[trimmed.len - 1] != '"') {
                 platform.debug.print("[mcp] error: authoritative registry export is not valid JSON\\n", .{});
                 return error.InvalidJson;
@@ -557,7 +557,7 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
                         // evalProve retourne Ok("✓ …") sur succès et
                         // Ok("✗ …") sur échec. Un '✗' ne doit PAS être
                         // traduit en proved:true (faux positif — bug 2026-11-10).
-            const trimmed = std.mem.trim(u8, raw, " \t\r\n");
+                        const trimmed = std.mem.trim(u8, result, " \t\r\n");
                         const accepted = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
                         const kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]");
                         const method_raw = mcp_label.labelFromEvalProve(trimmed);
