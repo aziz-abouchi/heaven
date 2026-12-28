@@ -47,14 +47,14 @@ global_choice _ = M.MTSelect "A"
 test "global_select_projects_to_selector" :
   M.project_mult "A" (global_choice 0) ==
     M.STSelect
-      (M.STSendTo "B" "Accept" M.STEnd)
-      (M.STSendTo "B" "Reject" M.STEnd)
+      (M.STSendTo "A" "B" "Accept" M.STEnd)
+      (M.STSendTo "A" "B" "Reject" M.STEnd)
 
 test "global_select_projects_to_receiver_offer" :
   M.project_mult "B" (global_choice 0) ==
     M.STOffer
-      (M.STRecvFrom "A" "Accept" M.STEnd)
-      (M.STRecvFrom "A" "Reject" M.STEnd)
+      (M.STRecvFrom "A" "B" "Accept" M.STEnd)
+      (M.STRecvFrom "A" "B" "Reject" M.STEnd)
 
 test "global_projection_rejects_unknown_role" :
   M.project_mult "C" (global_choice 0) == M.STInvalid
@@ -73,8 +73,8 @@ test "global_select_duality_of_local_endpoints" :
 test "global_projection_preserves_peer_order_for_middle_role" :
   M.project_mult "B" (M.proto_3 0) ==
     M.STSeq
-      (M.STRecvFrom "A" "Hello" M.STEnd)
-      (M.STSendTo "C" "World" M.STEnd)
+      (M.STRecvFrom "A" "B" "Hello" M.STEnd)
+      (M.STSendTo "B" "C" "World" M.STEnd)
 
 test "global_projection_rejects_ambiguous_external_label" :
   M.project_mult "B"
