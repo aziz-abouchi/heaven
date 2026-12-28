@@ -21,7 +21,7 @@ def command_version(name: str, args: list[str]) -> tuple[str | None, str | None]
     except (OSError, subprocess.TimeoutExpired) as exc:
         return executable, str(exc)
     output = (result.stdout + result.stderr).strip().splitlines()
-    return executable, output[0] if output else f'exit={result.returncode}'
+    return executable, output[0] if output and result.returncode == 0 else f'command failed (exit={result.returncode}): {output[0] if output else "no output"}'
 
 def diagnose(root: Path) -> list[dict[str, str]]:
     checks: list[dict[str, str]] = []
