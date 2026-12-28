@@ -872,3 +872,4 @@ test "scheduler continuation generation overflow leaves task runnable" {
         scheduler.registerCapturedContinuation(0, 7001));
     try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+}
