@@ -90,6 +90,32 @@ Il s'intègre sans absorber les responsabilités du Debugger, Process Manager, R
 
 Chaque jalon doit avoir des tests négatifs et adversariaux, et préciser les capacités effectivement disponibles sur chaque backend. L'interface ne doit jamais simuler une capacité absente.
 
+## 9.1 Baseline technique vérifié dans le dépôt (2026-12-28)
+
+Le chemin actuel de `:type` ne constitue pas encore le checker complet visé par cette spécification :
+
+- `src/core/commands/meta.zig::typeOf` reconnaît certains littéraux directement, puis construit une expression et appelle `types.Infer.typeOf`.
+- `Infer.typeOf` couvre un sous-ensemble des primitives abaissées : littéraux, symboles présents dans son environnement local, lambdas, applications, bind et relations. Les extensions non abaissées sont refusées avec `ExtensionNotLowered`.
+- L'application est encore approximative : `inferApply` retourne `?` pour plusieurs formes inconnues, ne réalise pas une unification générale domaine/argument et ne doit pas être présentée comme une preuve de compatibilité de type. Les opérateurs arithmétiques sont actuellement classés `Int` sans validation complète des opérandes.
+- L'environnement de lambda est mutable et local à l'instance d'inférence ; la gestion de portée, la restauration de bindings et la généralisation HM doivent être spécifiées et testées avant de revendiquer le polymorphisme.
+- L'API distincte `TypeEnv.infer` dans `src/core/types.zig` reste un stub qui retourne `Int`. Elle ne doit pas être confondue avec `Infer.typeOf`.
+- `DependentChecker` dans ce même fichier reste un stub pour les opérations Pi/Sigma/Vec. Les capacités du TypeChecker dépendant dans `elab.zig` sont un autre chemin et ne rendent pas automatiquement ce stub opérationnel.
+
+Conséquence produit : l'interface doit qualifier les résultats actuels comme **inférence partielle / exploration**, et refuser de les utiliser seuls comme autorisation d'exécution ou certificat. Le statut « vérifié » doit provenir d'un checker dont les règles et obligations sont effectivement exécutées sur l'expression concernée.
+
+### Sous-jalons techniques avant R1
+
+| Sous-jalon | Travail | Tests de sortie |
+|---|---|---|
+| T0 | Inventorier et séparer les chemins `TypeEnv.infer`, `Infer.typeOf`, `TypeChecker.inferType` | tests d'API et documentation indiquant quel moteur est appelé |
+| T1 | Ajouter une unification avec occurs-check, application des substitutions et propagation des contraintes | identité polymorphe, composition, applications valides/invalides, variables fraîches indépendantes |
+| T2 | Rendre la portée lexicale transactionnelle pour lambda/bind et restaurer l'environnement après chaque branche | shadowing, variables non liées, deux lambdas successives, branches isolées |
+| T3 | Valider les opérandes et résultats des primitives selon leurs signatures | opérateurs numériques, booléens, chaînes, arité et erreurs négatives |
+| T4 | Connecter l'élaboration dépendante sans contourner ses obligations | Pi/Sigma, application dépendante multi-argument, substitution et contre-exemples |
+| T5 | Exposer les diagnostics structurés au REPL/IDE | type attendu/reçu, emplacement, cause, correction, statut exact |
+
+Aucun jalon R1 ne doit être déclaré terminé sur la seule base de l'affichage d'une chaîne de type. Les tests de propriétés et fuzzing doivent vérifier la stabilité des substitutions, l'absence de capture, les limites de profondeur et les invariants de portée.
+
 ## 9. État et dépendances
 
 Cette spécification s'appuie sur le chantier « Programmation pilotée par les types, les preuves et la sémantique » (`_proof_driven_development.md`), la feuille de route Web IDE (`_heaven_web_ide.md`) et l'architecture HDE (`_heaven_development_environment.md`). Elle ne remplace aucun de ces documents.
