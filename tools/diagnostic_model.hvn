@@ -114,12 +114,12 @@ ascii_code_char c = (or (ascii_upper c) (ascii_digit c))
 
 code_prefix_valid code i stop =
   (if (>= i stop) true
-    (and (ascii_code_char (string_char_at code i))
+    (and (ascii_code_char (peek_byte (string_ptr code) i))
          (code_prefix_valid code (+ i 1) stop)))
 
 code_suffix_digits code i end =
   (if (>= i end) true
-    (and (ascii_digit (string_char_at code i))
+    (and (ascii_digit (peek_byte (string_ptr code) i))
          (code_suffix_digits code (+ i 1) end)))
 
 code_suffix_valid code n suffix_len =
@@ -135,7 +135,7 @@ code_suffix_valid code n suffix_len =
 diagnostic_code_valid code =
   (let n (string_length code)
     (if (or (< n 5) (> n 13)) false
-      (if (ascii_upper (string_char_at code 0))
+      (if (ascii_upper (peek_byte (string_ptr code) 0))
         (or (code_suffix_valid code n 3)
             (or (code_suffix_valid code n 4)
                 (code_suffix_valid code n 5)))
