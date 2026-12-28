@@ -22,7 +22,7 @@ Chaque affirmation porte un statut : **lu** (dans le code ou un document du dép
 | Annotations `cost` | `_resources_analysis.md` §3 | proposition (`cost T <= …`), `cost-run` mesure T, A, D | lu |
 | Type de retour déclaré | `FunctionClause.return_type` | conservé par le moteur, non exploité par le MIR | lu |
 | Effets `perform` / `handle` | `_effects.md` | expérimental, sans capture de continuation | lu |
-| Capacités | `_capabilities_gap.md` | `cap_acquire` crée un handle Engine et `checkCap` vérifie plusieurs magics ; acquisition self-service, scope `any`, absence de linéarité/révocation et couverture incomplète empêchent d'en faire une frontière de sécurité | lu |
+| Capacités | `_capabilities_gap.md` | `cap_acquire` crée un handle Engine ; `checkCap` vérifie strictement kind et ressource sur les magics raccordées. Le kind universel `any` est retiré, mais l'acquisition reste self-service ; absence de grants hôte, linéarité et révocation, ainsi que couverture incomplète, empêchent d'en faire une frontière de sécurité | lu |
 | `requires` / `ensures` | — | **n'existe pas** dans le dépôt | lu (recherche textuelle) |
 
 ## 1. Principes
@@ -186,7 +186,7 @@ source avant d'entrer dans un document du dépôt.
 - Étendre le noyau au-delà des égalités de Peano (listes, ordre, quantificateurs).
 - Contrats d'ordre supérieur, contrats sur les acteurs et les messages.
 - Types dépendants complets ; un langage de spécification séparé du langage d'exécution.
-- Contrats sur les effets et capacités (C5) tant que `cap_acquire` est un no-op.
+- Contrats sur les effets et capacités (C5) tant que l'acquisition des capacités reste self-service et qu'aucune politique de grants hôte ne contrôle les droits accordés.
 
 ## 11. Limites de cette spec
 

@@ -1,3 +1,9 @@
+## 2026-12-28 — Correction du statut réel des capacités
+
+- Correction de la matrice des contrats : `cap_acquire` n'est pas un no-op et le kind universel `any` a été retiré.
+- La limite de sécurité restante est l'acquisition self-service sans politique de grants fournie par l'hôte ; ce mécanisme ne constitue donc pas un sandbox.
+- Les contrats sur les effets et capacités restent hors périmètre tant que l'autorité d'acquisition n'est pas imposée par l'hôte.
+
 ## 2026-12-28 — Audit des continuations et conformité WASI
 
 - Clarification des garanties réellement offertes par le prototype symbolique de capture/restauration : ni one-shot sûr ni multi-shot sûr, et aucune preuve de transfert d'ownership QTT.

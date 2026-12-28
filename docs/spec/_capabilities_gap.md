@@ -4,9 +4,12 @@
 
 ## Implémentation présente
 
-- `cap_acquire(scope)` parse un `kind[:resource]`, crée un identifiant
-  dans `Engine.capabilities` et met en cache le couple kind/ressource.
-  Une acquisition identique dans le même Engine renvoie le même ID.
+- `cap_acquire(scope)` accepte un kind explicite (par ex. `fs:read`,
+  `net:connect`, `tls:read`) et une ressource facultative séparée par un
+  `:` supplémentaire (par ex. `net:connect:example.org`). Il crée un
+  identifiant dans `Engine.capabilities` et met en cache le couple
+  kind/ressource ; une acquisition identique dans le même Engine renvoie
+  le même ID.
 - `checkCap(engine, id, kind, resource)` rejette les ID inconnus, les
   types incompatibles et les ressources hors du scope autorisé.
 - Les kinds sont désormais strictement typés : le kind universel `any`
