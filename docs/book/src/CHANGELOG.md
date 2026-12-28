@@ -1,3 +1,9 @@
+## 2026-12-28 — RDFS : budgets de parcours plus fidèles au coût réel
+
+- Les budgets `max_work` comptent désormais aussi les comparaisons de recherche des nœuds visités et les scans d'arêtes nécessaires à la détection des doublons, pas seulement les inspections de la boucle BFS.
+- La construction initiale de l'ensemble des arêtes reste explicitement bornée par `max_source_assertions`.
+- La spécification ontologique distingue ces unités de travail au lieu de présenter le compteur comme une mesure universelle du temps CPU.
+
 ## 2026-12-28 — RDFS9 : budget de travail réellement borné
 
 - Le budget RDFS9 inclut désormais les inspections d'arêtes et les scans du Store nécessaires pour ne pas réémettre un `rdf:type` déjà explicite.
