@@ -492,6 +492,8 @@ pub const TypedSsaMetadataValidationError = TypedMetadataValidationError || erro
     MissingCallResultMetadata,
     CallResultLogicalTypeMismatch,
     CallResultQuantityMismatch,
+    CallArgumentLogicalTypeMismatch,
+    CallArgumentQuantityMismatch,
 };
 
 fn logicalTypeMatchesDeclaredExpr(reference: mir_typed.LogicalTypeRef, declared: u32) bool {
@@ -511,6 +513,22 @@ pub fn validateTypedCallResults(function: anytype, store: anytype) TypedSsaMetad
             switch (instruction) {
                 .call_user, .extern_call => |call| {
                     const signature = store.functionSignature(call.name) orelse continue;
+                    // Check every argument for which both sides already expose
+                    // metadata. Missing legacy argument metadata is tolerated
+                    // during migration; it is never fabricated here.
+                    const checked_args = @min(call.args.len, signature.params.len);
+                    for (call.args[0..checked_args], signature.params[0..checked_args]) |argument, parameter| {
+                        if (function.typed_values.get(argument)) |argument_metadata| {
+                            if (parameter.ty) |parameter_type| {
+                                if (!logicalTypeMatchesDeclaredExpr(argument_metadata.logical_type, parameter_type))
+                                    return error.CallArgumentLogicalTypeMismatch;
+                            }
+                            if (parameter.quantity) |parameter_quantity| {
+                                if (argument_metadata.quantity != parameter_quantity)
+                                    return error.CallArgumentQuantityMismatch;
+                            }
+                        }
+                    }
                     const declared_type = signature.return_type;
                     const declared_quantity = signature.return_quantity;
                     if (declared_type == null and declared_quantity == null) continue;
