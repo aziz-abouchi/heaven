@@ -49,7 +49,7 @@ pub fn plan(task: Task, query: []const u8) Plan {
         .complete_hole, .infer_type, .diagnose_type_error, .discover_instance,
         .derive_api_usage, .synthesize_pattern, .explain_constraint, .plan_refactor,
         => constraints,
-        .generate_property => &.{ .relational_logic, .constraints },
+        .generate_property => constraints,
         .prove_obligation => theorem,
     };
     const preferred: []const reasoning.Engine = switch (task) {
@@ -376,11 +376,10 @@ pub const Validation = struct {
             std.mem.eql(u8, a.candidate_digest, b.candidate_digest);
     }
 
-    pub fn accepted(self: Validation, policy: Acceptance) bool {
+    pub fn accepted(self: Validation, policy: Acceptance, expected: GateReceipt) bool {
         if (policy == .proposal_only) return true;
         const typecheck = self.typecheck orelse return false;
-        if (typecheck.source_snapshot_id.len == 0 or typecheck.candidate_digest.len == 0)
-            return false;
+        if (!sameTarget(typecheck, expected)) return false;
         return switch (policy) {
             .proposal_only => true,
             .require_typecheck => true,
@@ -412,12 +411,12 @@ test "proof search cannot be accepted without the trusted kernel" {
     const p = plan(.prove_obligation, "goal: theorem commutative_add");
     try std.testing.expectEqual(Acceptance.require_kernel_proof, p.acceptance);
     const target = GateReceipt{ .source_snapshot_id = "snapshot-A", .candidate_digest = "candidate-A" };
-    try std.testing.expect(!(Validation{ .tests = target, .kernel = target }).accepted(p.acceptance));
+    try std.testing.expect(!(Validation{ .tests = target, .kernel = target }).accepted(p.acceptance, target));
     try std.testing.expect(!(Validation{ .typecheck = target, .kernel = .{
         .source_snapshot_id = "snapshot-B",
         .candidate_digest = "candidate-A",
-    } }).accepted(p.acceptance));
-    try std.testing.expect((Validation{ .typecheck = target, .kernel = target }).accepted(p.acceptance));
+    } }).accepted(p.acceptance, target));
+    try std.testing.expect((Validation{ .typecheck = target, .kernel = target }).accepted(p.acceptance, target));
 }
 
 test "test generation requires both typechecking and tests" {
