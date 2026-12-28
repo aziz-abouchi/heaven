@@ -1,3 +1,9 @@
+## 2026-12-28 — Correction des fixtures JSON du validateur LSP
+
+- Remplace les pseudo-chaînes multilignes Zig placées dans des arguments par des chaînes JSON ordinaires correctement échappées.
+- Corrige l'erreur de syntaxe détectée par la compilation native CI dans le test du contrat URI commun.
+- La correction doit encore être confirmée par une nouvelle exécution complète de la CI.
+
 ## 2026-12-28 — Validation uniforme des identifiants de document LSP
 
 - Centralise l'extraction et la validation de `textDocument.uri` dans un unique helper.
