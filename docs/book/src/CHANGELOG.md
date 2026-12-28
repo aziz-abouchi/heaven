@@ -1,3 +1,33 @@
+## 2026-12-27 — Précision du contrat d'allocateur Actor.sendOwned
+
+- Le buffer transféré doit être libérable par l'allocateur de la mailbox ; après succès, mailbox et destinataire utilisent cet allocateur.
+- En cas d'échec, l'appelant conserve le buffer et son allocateur d'origine. Si la compatibilité n'est pas garantie, utiliser l'API copiée `Actor.send`.
+
+## 2026-12-27 — Envoi Actor sans copie
+
+- Exposition de `Actor.sendOwned` en complément de `Actor.send` : transfert de propriété du buffer vers la mailbox sans copie du payload.
+- Le transfert n'a lieu qu'en cas de succès ; l'appelant conserve et libère son buffer si l'acteur est terminal ou si l'admission échoue.
+- Tests couvrant le transfert, la réception et les refus pour taille/quota et cycle de vie terminal.
+
+## 2026-12-27 — Première primitive WaitKey du scheduler
+
+- Ajout d'une clé d'attente `(task_slot, task_id, source_id, generation)` avec slot append-only pour résolution O(1), validation d'identité et génération monotone par tâche.
+- `beginWait`, `wakeWait`, `abortWait` et `cancelWait` réalisent les transitions blocked/ready/cancelled, restaurent l'état initial si l'inscription de source échoue, rejettent les clés obsolètes et empêchent le double réveil.
+- Annulation répétée idempotente ; slots invalides, TaskId incohérent, mauvaise source et overflow de génération refusés sans mutation incorrecte.
+- Les API historiques `wake`/`wakeActor` restent compatibles et invalident les clés actives.
+- Tests de régression ajoutés dans le module scheduler.
+- Limite : coordinateur sérialisé seulement ; pas encore de poller, de synchronisation multi-worker, de continuation capturée ni d'intégration I/O.
+
+## 2026-12-27 — Contrat event-driven pour streams async et processus légers
+
+- Précision des rôles OS worker / process / task / continuation / stream / event source.
+- Formalisation des attentes par clés opaques à génération, du réveil sans doublon et des courses wake/cancel/close.
+- Ajout des invariants de files d'événements bornées, batching, coalescence sûre et absence de busy-poll.
+- Comparaison stackless/fiber/thread explicitement soumise à mesure, sans contredire C1.
+- Workloads GREEN & FAST définis pour fan-in/fan-out, pipelines sous backpressure, réveils en rafale, cancellation races et transfert sans copie.
+- Correction de l'audit mailbox : `send` copie, `sendOwned` transfère la propriété sans copie.
+- Contrat architectural uniquement : aucun poller, registre WaitKey ou Stream asynchrone complet n'est revendiqué comme implémenté.
+
 ## 2026-12-27 — Lawcheck : lois algébriques et round-trips bidirectionnels
 
 - Ajout de combinateurs Heaven-native pour propriétés unaires/binaires, commutativité, associativité et involutions.
@@ -1638,3 +1668,8 @@ sont déjà intégrées dans les chapitres :
 - La documentation et les commentaires de type précisent que les nœuds de continuation sont possédés par la session projetée.
 - Les slices d'endpoints/labels et les identifiants Core restent empruntés au protocole source et au Store ; leurs durées de vie doivent couvrir celle de la session.
 - La libération utilise le même allocateur que la projection.
+
+## 2026-12-28 — Validation uniforme des clés d'attente
+
+- Une régression vérifie qu'une source falsifiée est rejetée sans consommer l'attente par `wakeWait`, `abortWait` et `cancelWait`.
+- La clé valide reste utilisable après les trois rejets ; l'état bloqué et l'enregistrement actif restent inchangés.
