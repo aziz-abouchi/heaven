@@ -60,12 +60,69 @@ pub const Policy = struct {
     }
 };
 
+/// Bounded, owned explanatory text. Copying an Explanation copies its
+/// contents, so a transaction never depends on mutable caller-owned slices.
+pub const ExplanationText = struct {
+    bytes: [512]u8 = [_]u8{0} ** 512,
+    len: u16 = 0,
+
+    pub fn init(value: []const u8) error{EmptyExplanation, ExplanationFieldTooLong}!ExplanationText {
+        if (value.len == 0) return error.EmptyExplanation;
+        if (value.len > 512) return error.ExplanationFieldTooLong;
+        var result = ExplanationText{};
+        @memcpy(result.bytes[0..value.len], value);
+        result.len = @intCast(value.len);
+        return result;
+    }
+
+    pub fn slice(self: *const ExplanationText) []const u8 {
+        return self.bytes[0..self.len];
+    }
+
+    fn valid(self: ExplanationText) bool {
+        return self.len > 0 and self.len <= self.bytes.len;
+    }
+};
+
+/// Explanation is part of the change proposal and is copied into the
+/// transaction. Claims are separated by epistemic status.
+pub const Explanation = struct {
+    problem_or_goal: ExplanationText = .{},
+    observed_facts: ExplanationText = .{},
+    inferences: ExplanationText = .{},
+    hypotheses: ExplanationText = .{},
+    formal_guarantees: ExplanationText = .{},
+    rationale: ExplanationText = .{},
+    alternatives: ExplanationText = .{},
+    expected_effects: ExplanationText = .{},
+    risks: ExplanationText = .{},
+    validation_plan: ExplanationText = .{},
+    evidence_digest: Digest = [_]u8{0} ** 32,
+    decision_digest: Digest = [_]u8{0} ** 32,
+
+    pub fn isComplete(self: Explanation) bool {
+        return self.problem_or_goal.valid() and
+            self.observed_facts.valid() and
+            self.inferences.valid() and
+            self.hypotheses.valid() and
+            self.formal_guarantees.valid() and
+            self.rationale.valid() and
+            self.alternatives.valid() and
+            self.expected_effects.valid() and
+            self.risks.valid() and
+            self.validation_plan.valid() and
+            !std.mem.eql(u8, &self.evidence_digest, &([_]u8{0} ** 32)) and
+            !std.mem.eql(u8, &self.decision_digest, &([_]u8{0} ** 32));
+    }
+};
+
 pub const Proposal = struct {
     source_digest: Digest,
     candidate_digest: Digest,
     base_revision: u64,
     scope: Scope = .heaven_self,
     objective: Objective = .correctness_fix,
+    explanation: Explanation = .{},
     patch_bytes: usize,
     max_patch_bytes: usize = 1024 * 1024,
     max_verification_steps: u64 = 1_000_000,
@@ -272,6 +329,7 @@ pub const Receipt = struct {
 pub const CommitAuthorization = struct {
     source_digest: Digest,
     candidate_digest: Digest,
+    explanation_digest: Digest,
     expected_revision: u64,
     // This is an authorization token for a separate transactional applier.
     // It is not evidence that the source tree has already been modified.
@@ -279,6 +337,7 @@ pub const CommitAuthorization = struct {
 
 pub const RepairError = error{
     InvalidProposal,
+    InvalidExplanation,
     ScopeNotAuthorized,
     PatchBudgetExceeded,
     VerificationBudgetExceeded,
@@ -303,6 +362,7 @@ pub const Transaction = struct {
 
     pub fn init(proposal: Proposal, policy: Policy) RepairError!Transaction {
         if (!policy.allows(proposal.scope)) return error.ScopeNotAuthorized;
+        if (!proposal.explanation.isComplete()) return error.InvalidExplanation;
         if (proposal.max_patch_bytes == 0 or
             proposal.max_verification_steps == 0)
             return error.InvalidProposal;
@@ -377,6 +437,7 @@ pub const Transaction = struct {
         return .{
             .source_digest = self.proposal.source_digest,
             .candidate_digest = self.proposal.candidate_digest,
+            .explanation_digest = self.proposal.explanation.decision_digest,
             .expected_revision = self.proposal.base_revision,
         };
     }
@@ -387,6 +448,23 @@ pub const Transaction = struct {
         self.state = .aborted;
     }
 };
+
+fn testExplanation() Explanation {
+    return .{
+        .problem_or_goal = ExplanationText.init("Resolve a reproducible test fixture.").catch unreachable,
+        .observed_facts = ExplanationText.init("The fixture records a stable failing input.").catch unreachable,
+        .inferences = ExplanationText.init("The failure is consistent with the targeted invariant.").catch unreachable,
+        .hypotheses = ExplanationText.init("The suspected cause remains to be independently confirmed.").catch unreachable,
+        .formal_guarantees = ExplanationText.init("No formal theorem is claimed by this fixture.").catch unreachable,
+        .rationale = ExplanationText.init("The candidate is the smallest scoped transformation.").catch unreachable,
+        .alternatives = ExplanationText.init("A broader rewrite was rejected as unnecessarily risky.").catch unreachable,
+        .expected_effects = ExplanationText.init("The regression fixture should pass after the change.").catch unreachable,
+        .risks = ExplanationText.init("Uncovered behavior may still regress.").catch unreachable,
+        .validation_plan = ExplanationText.init("Run typecheck, unit, differential and security gates.").catch unreachable,
+        .evidence_digest = digest(3),
+        .decision_digest = digest(4),
+    };
+}
 
 fn digest(byte: u8) Digest {
     return [_]u8{byte} ** 32;
@@ -402,6 +480,7 @@ fn complete(tx: *Transaction) !void {
 test "self-repair requires all independent mandatory gates" {
     var tx = try Transaction.init(.{
         .source_digest = digest(1),
+        .explanation = testExplanation(),
         .candidate_digest = digest(2),
         .base_revision = 7,
         .patch_bytes = 128,
