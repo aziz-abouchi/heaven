@@ -100,7 +100,7 @@
 
     // BroadcastChannel data is untrusted. Accept only finite non-negative counters.
     function isCounter(value) {
-      return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+      return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
     }
 
     if (typeof BroadcastChannel === 'function') {
