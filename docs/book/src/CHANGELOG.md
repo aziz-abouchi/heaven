@@ -1,3 +1,8 @@
+## 2026-12-28 — Endpoints locaux MPST P1
+
+- Ajoute des endpoints locaux typés par protocole au-dessus des mailboxes d'acteurs.
+- Vérifie à la réception le label attendu et rejette les messages mal formés ; les noms de types de payload restent des métadonnées (P2).
+
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
 - Lie les messages iframe à l'origine et à la fenêtre source attendues, sans cible `postMessage('*')`.
