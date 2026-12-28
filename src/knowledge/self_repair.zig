@@ -492,7 +492,10 @@ pub const Transaction = struct {
                 .lower_is_better => measurement.candidate_value < measurement.baseline_value,
                 .higher_is_better => measurement.candidate_value > measurement.baseline_value,
             };
-            if (!improves or !receipt.passed) return error.InvalidMeasurement;
+            if (!improves or !receipt.passed) {
+                self.state = .rejected;
+                return error.FailedVerification;
+            }
         }
         const index: usize = @intFromEnum(receipt.check);
         if (self.receipts[index] != null) return error.DuplicateReceipt;
