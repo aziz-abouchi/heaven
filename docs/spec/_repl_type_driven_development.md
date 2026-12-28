@@ -96,8 +96,8 @@ Le chemin actuel de `:type` ne constitue pas encore le checker complet visé par
 
 - `src/core/commands/meta.zig::typeOf` reconnaît certains littéraux directement, puis construit une expression et appelle `types.Infer.typeOf`.
 - `Infer.typeOf` couvre un sous-ensemble des primitives abaissées : littéraux, symboles présents dans son environnement local, lambdas, applications, bind et relations. Les extensions non abaissées sont refusées avec `ExtensionNotLowered`.
-- La branche de travail `feat/repl-hm-unification-2026-12-28` (PR #310, validation CI en cours) ajoute une unification récursive des symboles et applications, un occurs-check qui refuse prudemment les nœuds Core non pris en charge, la résolution des substitutions, les applications curryfiées multi-arguments de gauche à droite, les contraintes de fonctions d'ordre supérieur et la validation des deux opérandes des opérateurs arithmétiques (`Int`, arité 2). Cette tranche ne fournit pas encore les signatures complètes des primitives ni la couverture de toutes les formes Core ; `?` reste un résultat exploratoire, jamais une preuve de compatibilité.
-- Les bindings lambda sont restaurés lexicalement, mais l'environnement reste monomorphe sur la base de `main`. La PR #317 développe la généralisation HM des `bind` avec schémas de types séparés, calcul des variables libres après résolution et instanciation fraîche par occurrence ; elle ajoute les tests identité `Int`/`Bool` et monomorphisme des paramètres lambda. Cette tranche est en validation CI et ne doit pas être considérée comme livrée avant fusion.
+- La tranche d’unification de la PR #310, désormais fusionnée dans `main`, ajoute une unification récursive des symboles et applications, un occurs-check qui refuse prudemment les nœuds Core non pris en charge, la résolution des substitutions, les applications curryfiées multi-arguments de gauche à droite, les contraintes de fonctions d'ordre supérieur et la validation des deux opérandes des opérateurs arithmétiques (`Int`, arité 2). Cette tranche ne fournit pas encore les signatures complètes des primitives ni la couverture de toutes les formes Core ; `?` reste un résultat exploratoire, jamais une preuve de compatibilité.
+- Les bindings lambda sont restaurés lexicalement, mais l'environnement reste monomorphe sur la base de `main`. La PR #317 développe la généralisation HM des `bind` avec schémas de types séparés, calcul des variables libres après résolution et instanciation fraîche par occurrence ; elle ajoute les tests identité `Int`/`Bool`, monomorphisme des paramètres lambda, capture de variables libres, shadowing, applications curryfiées et fonctions d’ordre supérieur. Cette tranche reste non livrée jusqu’à réussite de la CI sur son SHA exact et fusion.
 - L'API distincte `TypeEnv.infer` dans `src/core/types.zig` reste un stub qui retourne `Int`. Elle ne doit pas être confondue avec `Infer.typeOf`.
 - `DependentChecker` dans ce même fichier reste un stub pour les opérations Pi/Sigma/Vec. Les capacités du TypeChecker dépendant dans `elab.zig` sont un autre chemin et ne rendent pas automatiquement ce stub opérationnel.
 
@@ -108,12 +108,12 @@ Conséquence produit : l'interface doit qualifier les résultats actuels comme *
 | Sous-jalon | Travail | Tests de sortie |
 |---|---|---|
 | T0 | Inventorier et séparer les chemins `TypeEnv.infer`, `Infer.typeOf`, `TypeChecker.inferType` | tests d'API et documentation indiquant quel moteur est appelé |
-| T1 | Unification avec occurs-check, substitutions et contraintes locales (tranche PR #310) | identité appliquée à un argument, arithmétique incompatible, occurs-check ; CI complète requise |
+| T1 | Unification avec occurs-check, substitutions et contraintes locales (PR #310 fusionnée dans `main`) | identité appliquée à un argument, arithmétique incompatible, occurs-check ; CI complète passée sur le SHA fusionné |
 | T2 | Schémas HM : généralisation des variables libres après résolution, puis instanciation fraîche par occurrence ; paramètres lambda monomorphes | `let id = \\x.x` utilisé avec `Int` et `Bool`, composition, shadowing, capture évitée, auto-application refusée |
 | T3 | Portée lexicale transactionnelle pour lambda/bind et restauration de l'environnement après chaque branche | shadowing, variables non liées, deux lambdas successives, branches isolées |
-| T3 | Valider les opérandes et résultats des primitives selon leurs signatures | opérateurs numériques, booléens, chaînes, arité et erreurs négatives |
-| T4 | Connecter l'élaboration dépendante sans contourner ses obligations | Pi/Sigma, application dépendante multi-argument, substitution et contre-exemples |
-| T5 | Exposer les diagnostics structurés au REPL/IDE | type attendu/reçu, emplacement, cause, correction, statut exact |
+| T4 | Valider les opérandes et résultats des primitives selon leurs signatures | opérateurs numériques, booléens, chaînes, arité et erreurs négatives |
+| T5 | Connecter l'élaboration dépendante sans contourner ses obligations | Pi/Sigma, application dépendante multi-argument, substitution et contre-exemples |
+| T6 | Exposer les diagnostics structurés au REPL/IDE | type attendu/reçu, emplacement, cause, correction, statut exact |
 
 Aucun jalon R1 ne doit être déclaré terminé sur la seule base de l'affichage d'une chaîne de type. Les tests de propriétés et fuzzing doivent vérifier la stabilité des substitutions, l'absence de capture, les limites de profondeur et les invariants de portée.
 
