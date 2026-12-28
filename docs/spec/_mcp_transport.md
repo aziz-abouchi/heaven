@@ -23,6 +23,12 @@
 - Notifications (requests without an ID) do not receive responses.
 - Heaven string results are decoded from their JSON representation before being embedded in MCP results.
 
+## Tool admission and schema validation
+
+- The authoritative Heaven registry decides whether a tool is declared, exposed and dispatchable; a schema fallback never grants permission to call a tool.
+- Argument validation uses the registry schema when present. For compiled-in native Zig tools only, the server may use the matching compiled schema if the registry export omits `inputSchema`.
+- Malformed schemas fail closed, and unknown or disabled tools remain rejected before execution.
+
 ## Remaining acceptance work
 
 - Add a process-level MCP echo test with quotes, backslashes, newlines and non-ASCII text and compare the exact returned string.
