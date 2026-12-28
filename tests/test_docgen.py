@@ -53,6 +53,37 @@ class DocgenSummaryTests(unittest.TestCase):
         self.assertIn("partial", output)
         self.assertIn("timed out", output)
 
+    def test_loads_complete_commit_bound_test_evidence(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "commit").write_text("abc123\\n", encoding="utf-8")
+            (root / "complete").touch()
+            fixtures = {
+                "zig-test": "zig-test.log",
+                "test-regression": "test-regression.log",
+                "test-files": "test-files.log",
+            }
+            for marker, filename in fixtures.items():
+                (root / f"{marker}.ok").touch()
+                (root / filename).write_text(f"{marker} output", encoding="utf-8")
+            git_result = subprocess.CompletedProcess(["git"], 0, stdout="abc123\\n")
+            with patch.object(DOCGEN.subprocess, "run", return_value=git_result):
+                loaded = DOCGEN.load_test_evidence(root)
+        self.assertEqual(set(loaded), set(fixtures))
+        self.assertEqual(loaded["zig-test"], "zig-test output")
+
+    def test_rejects_test_evidence_from_another_commit(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "commit").write_text("old-commit\\n", encoding="utf-8")
+            (root / "complete").touch()
+            git_result = subprocess.CompletedProcess(["git"], 0, stdout="current-commit\\n")
+            with patch.object(DOCGEN.subprocess, "run", return_value=git_result):
+                with self.assertRaisesRegex(ValueError, "different commit"):
+                    DOCGEN.load_test_evidence(root)
+
 
 if __name__ == "__main__":
     unittest.main()
