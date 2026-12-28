@@ -719,6 +719,30 @@ test "KnowledgeStore snapshot is projected identically into Prolog and miniKanre
     try std.testing.expectEqual(assertion.Status.imported, source.get(0).?.status);
 }
 
+test "RDF node encoding is typed, unambiguous and Prolog-token safe" {
+    const allocator = std.testing.allocator;
+    const uri = try encodeKnowledgeNode(allocator, .{ .resource = .{ .uri = "a,b (c)" } });
+    defer allocator.free(uri);
+    const literal = try encodeKnowledgeNode(allocator, .{ .literal = .{
+        .lexical = "a,b (c)",
+        .language = "en",
+    } });
+    defer allocator.free(literal);
+    const blank = try encodeKnowledgeNode(allocator, .{ .resource = .{ .blank = .{
+        .source_id = "dataset,one",
+        .revision = "r(1)",
+        .label = "node,2",
+    } } });
+    defer allocator.free(blank);
+
+    try std.testing.expectEqualStrings("u612c6220286329", uri);
+    try std.testing.expectEqualStrings("l612c6220286329_n_656e", literal);
+    try std.testing.expect(std.mem.startsWith(u8, blank, "b"));
+    try std.testing.expect(std.mem.indexOfAny(u8, uri, " ,()") == null);
+    try std.testing.expect(std.mem.indexOfAny(u8, literal, " ,()") == null);
+    try std.testing.expect(!std.mem.eql(u8, uri, literal));
+}
+
 test "KnowledgeStore logic projection rejects over-budget snapshots" {
     var source = knowledge_store.Store.init(std.testing.allocator);
     defer source.deinit();
