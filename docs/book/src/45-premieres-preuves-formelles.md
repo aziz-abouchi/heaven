@@ -182,7 +182,7 @@ effective avant toute revendication de preuve.
 
 | Affirmation | Statut |
 |---|---|
-| Lemmes 45.1 à 45.2 et théorèmes 45.3 à 45.4 pour ce STLC | **[PROVED-MATH]** |
+| Lemmes 45.1, 45.2 et 45.4, ainsi que théorèmes 45.3 et 45.5 pour ce STLC | **[PROVED-MATH]** |
 | Régressions De Bruijn du dépôt | **[TESTED]**, selon CI |
 | Soundness du noyau Zig actuel | **[PENDING]** |
 | Correction du noyau dépendant cubique complet | **[PENDING]** |
