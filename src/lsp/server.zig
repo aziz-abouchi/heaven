@@ -85,7 +85,7 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const uri = jsonStringField(document, "uri") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const opened = documents.get(uri) orelse break :blk handler.handleHover(allocator, id) catch null;
+                const opened = documents.get(uri) orelse break :blk handler.handleHoverEmpty(allocator, id) catch null;
                 const position = jsonObjectField(params, "position") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const line = jsonU32Field(position, "line") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 const col = jsonU32Field(position, "character") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
