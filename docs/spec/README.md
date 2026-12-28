@@ -89,8 +89,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Formalisation et interopérabilité
 
-- [`_bidirectional_duality.md`](./_bidirectional_duality.md) — distingue transformation aller-retour et dualité sémantique de rôles ; contrats de fidélité, provenance, pertes et garanties.
-
 - [`_mir_local_fold_certificate_v1.md`](./_mir_local_fold_certificate_v1.md) — vérificateur indépendant d'un témoin local de constant folding i64 ; liaison au pipeline à construire.
 
 - [`_formal_specification.md`](./_formal_specification.md) — contrat et trajectoire de spécification auto-hébergée de Heaven ; non implémenté comme chaîne complète.
@@ -139,6 +137,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_packages_deployment_node_lifecycle.md`](./_packages_deployment_node_lifecycle.md) — contrat cible pour packages, registre, lockfile, supply chain, déploiements versionnés, hot reload, rollback et cycle de vie/drainage des nœuds ; architecture proposée, non implémentée.
 
 ## Runtime, continuations et mémoire
+
+- [`_runtime_telemetry.md`](./_runtime_telemetry.md) — métriques bornées Engine/Store, buffer WASM sans allocation et contrat de publication HDE ; les valeurs de mémoire processus restent des estimations, pas du RSS.
 
 - [`_resource_aware_streams.md`](./_resource_aware_streams.md) — contrat cible unifié pour streams, backpressure, async, réactivité, budgets CPU/mémoire et observabilité Hab ; non implémenté intégralement.
 - [`_swarm_delivery.md`](./_swarm_delivery.md) — contrat de livraison des résultats Swarm, file de retry bornée et limites UDP. Retry local, pas de garantie durable.
