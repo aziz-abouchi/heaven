@@ -751,6 +751,8 @@ test "infer bind returns body type and restores shadowed binding" {
     try std.testing.expectEqualStrings("Int", inferred_name);
 
     const after = try infer.typeOf(body);
-    const after_name = store.getSym(after) orelse return error.TypeMismatch;
+    const after_node = store.get(after);
+    try std.testing.expectEqual(expr.Tag.sym, after_node.tag);
+    const after_name = store.interner.resolve(after_node.payload);
     try std.testing.expectEqualStrings("Bool", after_name);
 }
