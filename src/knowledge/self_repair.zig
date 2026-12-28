@@ -154,6 +154,50 @@ pub const MetricVector = struct {
     }
 };
 
+/// Hard guardrail for a metric vector. Cost metrics impose an upper
+/// bound; throughput imposes a lower bound. Missing evidence fails closed.
+pub const MetricVectorBounds = struct {
+    max_wall_time_ns: ?u64 = null,
+    max_cpu_time_ns: ?u64 = null,
+    max_latency_p99_ns: ?u64 = null,
+    min_throughput_ops_sec: ?u64 = null,
+    max_peak_memory_bytes: ?u64 = null,
+    max_allocated_bytes: ?u64 = null,
+    max_allocation_count: ?u64 = null,
+    max_energy_microjoules: ?u64 = null,
+    max_network_bytes: ?u64 = null,
+    max_io_bytes: ?u64 = null,
+
+    pub fn accepts(self: MetricVectorBounds, vector: MetricVector) bool {
+        inline for (std.meta.fields(MetricVectorBounds)) |field| {
+            if (@field(self, field.name)) |limit| {
+                const metric = metricForBound(field.name) orelse unreachable;
+                const actual = vector.values[@intFromEnum(metric)] orelse return false;
+                const accepted = switch (metric.preferredDirection()) {
+                    .lower_is_better => actual <= limit,
+                    .higher_is_better => actual >= limit,
+                };
+                if (!accepted) return false;
+            }
+        }
+        return true;
+    }
+};
+
+fn metricForBound(comptime name: []const u8) ?Metric {
+    if (std.mem.eql(u8, name, "max_wall_time_ns")) return .wall_time_ns;
+    if (std.mem.eql(u8, name, "max_cpu_time_ns")) return .cpu_time_ns;
+    if (std.mem.eql(u8, name, "max_latency_p99_ns")) return .latency_p99_ns;
+    if (std.mem.eql(u8, name, "min_throughput_ops_sec")) return .throughput_ops_sec;
+    if (std.mem.eql(u8, name, "max_peak_memory_bytes")) return .peak_memory_bytes;
+    if (std.mem.eql(u8, name, "max_allocated_bytes")) return .allocated_bytes;
+    if (std.mem.eql(u8, name, "max_allocation_count")) return .allocation_count;
+    if (std.mem.eql(u8, name, "max_energy_microjoules")) return .energy_microjoules;
+    if (std.mem.eql(u8, name, "max_network_bytes")) return .network_bytes;
+    if (std.mem.eql(u8, name, "max_io_bytes")) return .io_bytes;
+    return null;
+}
+
 pub const Measurement = struct {
     metric: Metric,
     baseline_value: u64,
@@ -608,6 +652,30 @@ test "performance receipt rejects missing or regressing measurements" {
     const regression = try Receipt.initPerformance(digest(1), digest(2), "benchmark-harness", .wall_time_ns, 100, 105, .lower_is_better);
     try std.testing.expectError(error.FailedVerification, tx.record(regression));
     try std.testing.expectEqual(State.rejected, tx.state);
+}
+
+test "metric vector hard bounds reject regressions and missing evidence" {
+    var vector = MetricVector{};
+    vector.set(.peak_memory_bytes, 96);
+    vector.set(.throughput_ops_sec, 1200);
+    const bounds = MetricVectorBounds{
+        .max_peak_memory_bytes = 100,
+        .min_throughput_ops_sec = 1100,
+    };
+    try std.testing.expect(bounds.accepts(vector));
+    vector.set(.peak_memory_bytes, 101);
+    try std.testing.expect(!bounds.accepts(vector));
+    vector.set(.peak_memory_bytes, 96);
+    vector.set(.throughput_ops_sec, 1099);
+    try std.testing.expect(!bounds.accepts(vector));
+    try std.testing.expect(!MetricVectorBounds{
+        .max_peak_memory_bytes = 100,
+        .max_cpu_time_ns = 50,
+    }.accepts(vector));
+}
+
+test "empty metric bounds accept any vector" {
+    try std.testing.expect(MetricVectorBounds{}.accepts(MetricVector{}));
 }
 
 test "Pareto comparison rejects incomplete vectors and preserves tradeoffs" {
