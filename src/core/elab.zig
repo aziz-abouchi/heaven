@@ -1497,6 +1497,39 @@ pub const TypeChecker = struct {
             .apply => {
                 const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
                 defer self.allocator.free(args);
+
+                // Π and Σ bind their first argument's name in the second
+                // argument only. The domain itself remains outside the scope.
+                const func_node = self.store.get(node.payload);
+                if (func_node.tag == .sym and args.len == 2) {
+                    const constructor = self.store.interner.resolve(func_node.payload);
+                    if (std.mem.eql(u8, constructor, "Pi") or std.mem.eql(u8, constructor, "Sigma")) {
+                        const binder_node = self.store.get(args[0]);
+                        if (binder_node.tag != .bind) return error.ExtensionNotLowered;
+                        const binder_children = try self.store.snapshotArgs(
+                            self.allocator,
+                            self.store.spanSliceConst(binder_node.span_a),
+                        );
+                        defer self.allocator.free(binder_children);
+                        if (binder_children.len != 2) return error.ExtensionNotLowered;
+
+                        const bound_name = self.store.interner.resolve(binder_node.payload);
+                        const new_domain = try self.substVar(binder_children[0], var_name, replacement);
+                        var codomain = args[1];
+                        var binder = binder_node.payload;
+                        if (!std.mem.eql(u8, bound_name, var_name)) {
+                            if (try self.hasFreeSymbol(replacement, bound_name)) {
+                                const fresh_id = try self.freshSubstitutionSymbol();
+                                codomain = try self.substVar(codomain, bound_name, fresh_id);
+                                binder = self.store.get(fresh_id).payload;
+                            }
+                            codomain = try self.substVar(codomain, var_name, replacement);
+                        }
+                        const new_binder = try self.store.bind(self.store.interner.resolve(binder), new_domain);
+                        return self.store.apply(node.payload, &.{ new_binder, codomain });
+                    }
+                }
+
                 const new_func = try self.substVar(node.payload, var_name, replacement);
                 var new_args: std.ArrayListUnmanaged(Id) = .{};
                 defer new_args.deinit(self.allocator);
@@ -2341,4 +2374,32 @@ test "TypeChecker substVar avoids capture under lambda binders" {
     const renamed_bound = store.get(args[1]);
     try std.testing.expectEqual(expr.Tag.sym, renamed_bound.tag);
     try std.testing.expectEqualStrings(new_binder, store.interner.resolve(renamed_bound.payload));
+}
+
+
+test "TypeChecker substVar respects the scope of dependent Pi binders" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const domain = try store.call("F", &.{x});
+    const codomain = try store.call("G", &.{x});
+    const pi = try store.pi("x", domain, codomain);
+
+    const substituted = try checker.substVar(pi, "x", y);
+    const pi_args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 2), pi_args.len);
+
+    const binder = store.get(pi_args[0]);
+    try std.testing.expectEqual(expr.Tag.bind, binder.tag);
+    const binder_children = store.spanSliceConst(binder.span_a);
+    const domain_args = store.applyArgs(store.get(binder_children[0]));
+    try std.testing.expectEqual(y, domain_args[0]);
+
+    // x is bound in the codomain and must not be replaced there.
+    const codomain_args = store.applyArgs(store.get(pi_args[1]));
+    try std.testing.expectEqual(x, codomain_args[0]);
 }
