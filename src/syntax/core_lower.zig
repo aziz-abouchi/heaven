@@ -171,7 +171,12 @@ pub const CoreLowerer = struct {
                 else
                     body_id;
                 const binding = try self.store.bind(fd.name, fn_val);
-                try self.store.setFunctionSignature(fd.name, signature_params, return_type);
+                try self.store.setFunctionSignatureWithReturnQuantity(
+                    fd.name,
+                    signature_params,
+                    return_type,
+                    if (fd.return_quantity) |quantity| lowerQuantity(quantity) else null,
+                );
                 return binding;
             },
             .theorem_decl => |td| {
@@ -254,6 +259,7 @@ test "CoreLowerer preserves declared function parameter types and all quantity s
         .params = &params,
         .body = .{ .int = 42 },
         .return_type = .{ .named = "Int" },
+        .return_quantity = .linear,
     };
 
     var lowerer = CoreLowerer.init(allocator, &store);
@@ -277,4 +283,5 @@ test "CoreLowerer preserves declared function parameter types and all quantity s
     const return_type_node = store.get(return_type_id);
     try std.testing.expectEqual(expr.Tag.sym, return_type_node.tag);
     try std.testing.expectEqualStrings("Int", store.interner.resolve(return_type_node.payload));
+    try std.testing.expectEqual(expr.Quantity.linear, signature.return_quantity.?);
 }
