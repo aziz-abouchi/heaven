@@ -1442,6 +1442,28 @@ pub const MirFunction = struct {
 // Tests
 // ═══════════════════════════════════════════════════
 
+test "mir — typed metadata is explicitly attached to allocated registers" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const reg = mir.newReg();
+    try mir.setValueMetadata(reg, .{
+        .logical_type = .{ .interned = 42 },
+        .quantity = .linear,
+        .representation = .{ .integer = .{ .bits = 32, .signed = true } },
+    });
+
+    const metadata = mir.valueMetadata(reg) orelse return error.TestUnexpectedResult;
+    try metadata.validateLogical();
+    try metadata.validateForLowering();
+    try std.testing.expectEqual(@as(u32, 42), metadata.logical_type.interned);
+    try std.testing.expectError(error.RegisterNotAllocated, mir.setValueMetadata(reg + 1, .{
+        .logical_type = .{ .interned = 43 },
+        .quantity = .omega,
+    }));
+}
+
 test "mir — uppercase pattern without engine is a variable" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
