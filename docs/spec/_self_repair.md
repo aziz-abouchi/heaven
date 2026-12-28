@@ -160,7 +160,7 @@ Le contrat `Explanation` distingue explicitement dix rubriques :
 9. risques et effets secondaires possibles ;
 10. plan de validation.
 
-Les textes sont bornés et possédés par la transaction : ils sont copiés dans la proposition, et non conservés comme des slices mutables appartenant à l'appelant. Un digest SHA-256 déterministe couvre les dix rubriques ainsi que le digest du dossier d'évidence. Le digest de décision est inclus dans l'autorisation de commit ; l'applicateur doit donc refuser un patch si l'explication ne correspond plus à celle qui a été autorisée.
+Les textes sont bornés et possédés par la transaction : ils sont copiés dans la proposition, et non conservés comme des slices mutables appartenant à l'appelant. Un digest SHA-256 déterministe couvre les dix rubriques ainsi que le digest du dossier d'évidence. Le digest de décision est capturé à la préparation, contrôlé à l'enregistrement de chaque reçu, à la vérification et juste avant l'autorisation de commit. Toute modification, même accompagnée d'un nouveau digest, rejette définitivement la transaction. Le digest capturé est inclus dans l'autorisation de commit ; l'applicateur doit donc refuser un patch si l'explication ne correspond plus à celle qui a été autorisée.
 
 Ce scellement garantit l'intégrité de l'explication par rapport à la proposition, pas la véracité de son contenu. Le digest d'évidence doit ultérieurement être résolu vers un dossier immuable contenant les traces, reproductions, benchmarks, rapports et certificats. Une hypothèse bien formulée reste une hypothèse ; une explication ne remplace ni les tests, ni le différentiel, ni une preuve kernel.
 
