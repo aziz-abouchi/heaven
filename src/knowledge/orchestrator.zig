@@ -500,6 +500,202 @@ fn discardResultsFrom(
 
 /// Context for the built-in RDFS adapter. The caller owns both this context
 /// and the read-only source store for at least as long as the registry uses it.
+
+/// Immutable, bounded projection of one KnowledgeStore snapshot into both
+/// relational engines. The engines receive the same canonical RDF triple
+/// relation; the source Store remains authoritative and unchanged.
+pub const MAX_LOGIC_IMPORT_ASSERTIONS: usize = 100_000;
+pub const MAX_LOGIC_IMPORT_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_LOGIC_NODE_FIELD_BYTES: usize = 1024 * 1024;
+
+pub const KnowledgeLogicSnapshot = struct {
+    allocator: Allocator,
+    core_store: expr.Store,
+    kanren: kanren_expr.Kanren,
+    prolog_engine: prolog.PrologEngine,
+    source_snapshot_id: assertion.SnapshotId,
+    assertion_count: usize,
+
+    pub fn init(allocator: Allocator, source: *const knowledge_store.Store) !KnowledgeLogicSnapshot {
+        return initBounded(allocator, source, MAX_LOGIC_IMPORT_ASSERTIONS, MAX_LOGIC_IMPORT_BYTES);
+    }
+
+    fn initBounded(allocator: Allocator, source: *const knowledge_store.Store, max_assertions: usize, max_bytes: usize) !KnowledgeLogicSnapshot {
+        if (source.count() > max_assertions) return error.LogicImportAssertionLimitExceeded;
+
+        var core_store = expr.Store.init(allocator);
+        errdefer core_store.deinit();
+        var kanren = kanren_expr.Kanren.init(&core_store, allocator);
+        errdefer kanren.deinit();
+        var prolog_engine = prolog.PrologEngine.init(allocator);
+        errdefer prolog_engine.deinit();
+
+        var imported_bytes: usize = 0;
+        for (source.assertions.items) |item| {
+            const subject = try encodeKnowledgeNode(allocator, item.triple.subject);
+            defer allocator.free(subject);
+            const predicate = try encodeKnowledgeNode(allocator, item.triple.predicate);
+            defer allocator.free(predicate);
+            const object = try encodeKnowledgeNode(allocator, item.triple.object);
+            defer allocator.free(object);
+
+            for (.{ subject, predicate, object }) |encoded| {
+                if (encoded.len > max_bytes - imported_bytes)
+                    return error.LogicImportByteLimitExceeded;
+                imported_bytes += encoded.len;
+            }
+
+            // One canonical relation is shared by the two engines. Lower-case
+            // hex atoms are constants in Prolog and symbols in Core/miniKanren.
+            const subject_id = try core_store.sym(subject);
+            const predicate_id = try core_store.sym(predicate);
+            const object_id = try core_store.sym(object);
+            const fact = try core_store.relation(
+                "rdf_triple",
+                &.{ subject_id, predicate_id, object_id },
+                &.{},
+            );
+            try kanren.assertFact(fact);
+            try prolog_engine.addFactDup("rdf_triple", &.{ subject, predicate, object });
+        }
+
+        return .{
+            .allocator = allocator,
+            .core_store = core_store,
+            .kanren = kanren,
+            .prolog_engine = prolog_engine,
+            .source_snapshot_id = source.snapshotId(),
+            .assertion_count = source.count(),
+        };
+    }
+
+    pub fn deinit(self: *KnowledgeLogicSnapshot) void {
+        self.kanren.deinit();
+        self.prolog_engine.deinit();
+        self.core_store.deinit();
+    }
+
+    /// Build a three-hole Core pattern for miniKanren's rdf_triple/3 relation.
+    /// The caller owns the returned pattern through this snapshot's Core Store.
+    pub fn triplePattern(self: *KnowledgeLogicSnapshot, subject_hole: u32, predicate_hole: u32, object_hole: u32) !expr.Id {
+        const subject = try self.core_store.hole(subject_hole);
+        const predicate = try self.core_store.hole(predicate_hole);
+        const object = try self.core_store.hole(object_hole);
+        return self.core_store.relation("rdf_triple", &.{ subject, predicate, object }, &.{});
+    }
+};
+
+fn appendHex(allocator: Allocator, output: *std.ArrayListUnmanaged(u8), bytes: []const u8) !void {
+    const digits = "0123456789abcdef";
+    for (bytes) |byte| {
+        try output.append(allocator, digits[byte >> 4]);
+        try output.append(allocator, digits[byte & 0x0f]);
+    }
+}
+
+fn encodeKnowledgeNode(allocator: Allocator, node: triple.Node) ![]u8 {
+    var output: std.ArrayListUnmanaged(u8) = .{};
+    errdefer output.deinit(allocator);
+    switch (node) {
+        .resource => |resource| switch (resource) {
+            .uri => |uri| {
+                if (uri.len > MAX_LOGIC_NODE_FIELD_BYTES) return error.LogicNodeFieldTooLarge;
+                try output.append(allocator, 'u');
+                try appendHex(allocator, &output, uri);
+            },
+            .blank => |blank| {
+                if (blank.source_id.len > MAX_LOGIC_NODE_FIELD_BYTES or
+                    blank.label.len > MAX_LOGIC_NODE_FIELD_BYTES or
+                    (blank.revision orelse "").len > MAX_LOGIC_NODE_FIELD_BYTES)
+                    return error.LogicNodeFieldTooLarge;
+                try output.append(allocator, 'b');
+                try appendHex(allocator, &output, blank.source_id);
+                try output.append(allocator, '_');
+                if (blank.revision) |revision| {
+                    try appendHex(allocator, &output, revision);
+                } else {
+                    try output.append(allocator, 'n');
+                }
+                try output.append(allocator, '_');
+                try appendHex(allocator, &output, blank.label);
+            },
+        },
+        .literal => |literal| {
+            if (literal.lexical.len > MAX_LOGIC_NODE_FIELD_BYTES or
+                (literal.datatype orelse "").len > MAX_LOGIC_NODE_FIELD_BYTES or
+                (literal.language orelse "").len > MAX_LOGIC_NODE_FIELD_BYTES)
+                return error.LogicNodeFieldTooLarge;
+            try output.append(allocator, 'l');
+            try appendHex(allocator, &output, literal.lexical);
+            try output.append(allocator, '_');
+            if (literal.datatype) |datatype| {
+                try appendHex(allocator, &output, datatype);
+            } else {
+                try output.append(allocator, 'n');
+            }
+            try output.append(allocator, '_');
+            if (literal.language) |language| {
+                try appendHex(allocator, &output, language);
+            } else {
+                try output.append(allocator, 'n');
+            }
+        },
+    }
+    return output.toOwnedSlice(allocator);
+}
+
+test "KnowledgeStore snapshot is projected identically into Prolog and miniKanren" {
+    var source = knowledge_store.Store.init(std.testing.allocator);
+    defer source.deinit();
+    _ = try source.add(.{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "https://example.test/alice" } },
+            .predicate = .{ .resource = .{ .uri = "https://example.test/name" } },
+            .object = .{ .literal = .{ .lexical = "Alice, A.", .language = "en" } },
+        },
+        .status = .imported,
+        .provenance = .{ .source = .rdf, .source_id = "fixture" },
+    });
+
+    var snapshot = try KnowledgeLogicSnapshot.init(std.testing.allocator, &source);
+    defer snapshot.deinit();
+    try std.testing.expectEqual(source.snapshotId().low, snapshot.source_snapshot_id.low);
+    try std.testing.expectEqual(@as(usize, 1), snapshot.assertion_count);
+
+    const goal = snapshot.prolog_engine.parseAtom("rdf_triple(S, P, O)") orelse return error.InvalidTestGoal;
+    var prolog_answers = try snapshot.prolog_engine.solveCheckedBounded(goal, std.testing.allocator, 10);
+    defer prolog_answers.deinit(std.testing.allocator);
+    try std.testing.expectEqual(@as(usize, 1), prolog_answers.items.len);
+    try std.testing.expect(std.mem.startsWith(u8, prolog_answers.items[0].resolve("S"), "u"));
+
+    const pattern = try snapshot.triplePattern(0, 1, 2);
+    var kanren_answers = try snapshot.kanren.queryPatternBounded(pattern, 10, 10);
+    defer kanren_answers.deinit();
+    try std.testing.expectEqual(@as(usize, 1), kanren_answers.len());
+
+    // Import is a read-only projection; no assertion or provenance is rewritten.
+    try std.testing.expectEqual(@as(usize, 1), source.count());
+    try std.testing.expectEqual(assertion.Status.imported, source.get(0).?.status);
+}
+
+test "KnowledgeStore logic projection rejects over-budget snapshots" {
+    var source = knowledge_store.Store.init(std.testing.allocator);
+    defer source.deinit();
+    _ = try source.add(.{
+        .triple = .{
+            .subject = .{ .resource = .{ .uri = "https://example.test/s" } },
+            .predicate = .{ .resource = .{ .uri = "https://example.test/p" } },
+            .object = .{ .resource = .{ .uri = "https://example.test/o" } },
+        },
+        .status = .asserted,
+        .provenance = .{ .source = .user },
+    });
+    try std.testing.expectError(
+        error.LogicImportAssertionLimitExceeded,
+        KnowledgeLogicSnapshot.initBounded(std.testing.allocator, &source, 0, MAX_LOGIC_IMPORT_BYTES),
+    );
+}
+
 pub const RdfsContext = struct {
     allocator: Allocator,
     store: *const knowledge_store.Store,
