@@ -41,32 +41,37 @@ pub const Serializer = struct {
         return .{ .buffer = buffer, .offset = 0, .allocator = allocator };
     }
 
+    fn ensureSpace(self: *const Serializer, len: usize) CodecError!void {
+        if (self.offset > self.buffer.len or len > self.buffer.len - self.offset)
+            return error.BufferTooSmall;
+    }
+
     pub fn writeU8(self: *Serializer, v: u8) CodecError!void {
-        if (self.offset + 1 > self.buffer.len) return error.BufferTooSmall;
+        try self.ensureSpace(1);
         self.buffer[self.offset] = v;
         self.offset += 1;
     }
 
     pub fn writeU16(self: *Serializer, v: u16) CodecError!void {
-        if (self.offset + 2 > self.buffer.len) return error.BufferTooSmall;
+        try self.ensureSpace(2);
         std.mem.writeInt(u16, self.buffer[self.offset..][0..2], v, .little);
         self.offset += 2;
     }
 
     pub fn writeU32(self: *Serializer, v: u32) CodecError!void {
-        if (self.offset + 4 > self.buffer.len) return error.BufferTooSmall;
+        try self.ensureSpace(4);
         std.mem.writeInt(u32, self.buffer[self.offset..][0..4], v, .little);
         self.offset += 4;
     }
 
     pub fn writeI64(self: *Serializer, v: i64) CodecError!void {
-        if (self.offset + 8 > self.buffer.len) return error.BufferTooSmall;
+        try self.ensureSpace(8);
         std.mem.writeInt(i64, self.buffer[self.offset..][0..8], v, .little);
         self.offset += 8;
     }
 
     pub fn writeBytes(self: *Serializer, data: []const u8) CodecError!void {
-        if (self.offset + data.len > self.buffer.len) return error.BufferTooSmall;
+        try self.ensureSpace(data.len);
         @memcpy(self.buffer[self.offset..][0..data.len], data);
         self.offset += data.len;
     }
@@ -88,42 +93,48 @@ pub const Deserializer = struct {
         return .{ .buffer = buffer, .offset = 0 };
     }
 
+    fn ensureSpace(self: *const Deserializer, len: usize) CodecError!void {
+        if (self.offset > self.buffer.len or len > self.buffer.len - self.offset)
+            return error.InvalidFormat;
+    }
+
     pub fn readU8(self: *Deserializer) CodecError!u8 {
-        if (self.offset + 1 > self.buffer.len) return error.InvalidFormat;
+        try self.ensureSpace(1);
         const v = self.buffer[self.offset];
         self.offset += 1;
         return v;
     }
 
     pub fn readU16(self: *Deserializer) CodecError!u16 {
-        if (self.offset + 2 > self.buffer.len) return error.InvalidFormat;
+        try self.ensureSpace(2);
         const v = std.mem.readInt(u16, self.buffer[self.offset..][0..2], .little);
         self.offset += 2;
         return v;
     }
 
     pub fn readU32(self: *Deserializer) CodecError!u32 {
-        if (self.offset + 4 > self.buffer.len) return error.InvalidFormat;
+        try self.ensureSpace(4);
         const v = std.mem.readInt(u32, self.buffer[self.offset..][0..4], .little);
         self.offset += 4;
         return v;
     }
 
     pub fn readI64(self: *Deserializer) CodecError!i64 {
-        if (self.offset + 8 > self.buffer.len) return error.InvalidFormat;
+        try self.ensureSpace(8);
         const v = std.mem.readInt(i64, self.buffer[self.offset..][0..8], .little);
         self.offset += 8;
         return v;
     }
 
     pub fn readBytes(self: *Deserializer, len: usize) CodecError![]const u8 {
-        if (self.offset + len > self.buffer.len) return error.InvalidFormat;
+        try self.ensureSpace(len);
         const data = self.buffer[self.offset..][0..len];
         self.offset += len;
         return data;
     }
 
     pub fn remaining(self: *const Deserializer) usize {
+        if (self.offset > self.buffer.len) return 0;
         return self.buffer.len - self.offset;
     }
 };
@@ -324,4 +335,21 @@ fn findClassForExpr(egraph: *const egraph_mod.EGraph, expr_id: expr_mod.Id) !usi
         }
     }
     return error.ExprNotFound;
+}
+
+
+test "Deserializer bounds checks cannot overflow on hostile lengths" {
+    var des = Deserializer.init(&.{0xAA});
+    des.offset = std.math.maxInt(usize);
+    try std.testing.expectError(error.InvalidFormat, des.readBytes(std.math.maxInt(usize)));
+    try std.testing.expectError(error.InvalidFormat, des.readU8());
+    try std.testing.expectEqual(@as(usize, 0), des.remaining());
+}
+
+test "Serializer bounds checks cannot overflow on corrupted offsets" {
+    var storage: [1]u8 = undefined;
+    var ser = Serializer.init(std.testing.allocator, &storage);
+    ser.offset = std.math.maxInt(usize);
+    try std.testing.expectError(error.BufferTooSmall, ser.writeBytes(&.{0xAA}));
+    try std.testing.expectError(error.BufferTooSmall, ser.writeU8(0xAA));
 }
