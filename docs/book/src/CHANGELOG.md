@@ -1,3 +1,9 @@
+## 2026-12-28 — Complétude des motifs relationnels miniKanren
+
+- Corrige `queryPatternBounded()` : la comparaison porte sur `span_a` et `span_b`, pas seulement sur le premier groupe d'arguments.
+- Ajoute un test à deux groupes d'arguments vérifiant les deux substitutions obtenues.
+- Rend `walk()` défensif face à une référence Core invalide introduite via l'API bas niveau `Subst.bind()`.
+
 ## 2026-12-28 — Sûreté de l'unification miniKanren
 
 - Ajoute un occurs-check itératif sur le graphe Core complet avant toute liaison de hole ; les termes infinis sont refusés.
