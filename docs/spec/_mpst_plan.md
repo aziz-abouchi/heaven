@@ -134,3 +134,27 @@ garantis par l'intégration River avant toute revendication de fidélité runtim
 Le merge externe accepte désormais deux projections qui commencent par une réception du même émetteur vers le même destinataire avec le même label. Il conserve cette réception commune et fusionne récursivement les continuations. Si la fusion d'une continuation échoue, l'ensemble est rejeté (`STInvalid`) au lieu de conserver un préfixe qui masquerait une divergence non mergeable. Lorsque les labels initiaux diffèrent mais que le pair est identique, le merge produit un `STOffer`.
 
 Cette règle améliore la couverture des choix externes imbriqués sans prétendre implémenter l'algorithme général de merge MPST. Les choix restent limités aux branches dont les premières actions observables permettent d'identifier le même pair ; les choix récursifs, payloads typés, contraintes de progression et sémantique d'échec distribuée restent distincts.
+
+
+## Runtime local endpoints — tranche P1 (2026-12-28)
+
+`stdlib/mpst_runtime.hvn` ajoute une façade d'endpoint local au-dessus des
+mailboxes d'acteurs :
+
+- `Endpoint` associe un PID local, un protocole local `STT` et un rôle ;
+- `ep_send` n'accepte que `STTSend`, envoie le label avec le payload et
+  retourne l'endpoint à l'état suivant ;
+- `ep_recv` n'accepte que `STTRecv`, vérifie désormais le label reçu et
+  rejette les messages mal formés ou portant un autre label ;
+- `ep_close` n'accepte que `STTEnd`.
+
+Les noms de types de payload dans `STTSend` et `STTRecv` restent des
+métadonnées : aucune vérification runtime du type de payload n'est revendiquée
+(P2). Cette tranche ne démontre ni progression globale, ni absence de deadlock,
+ni transport inter-processus. La discipline linéaire dépend encore de
+l'utilisation des bindings `linear` par l'appelant ; elle n'est pas une
+garantie de propriété réseau ou de sécurité d'isolation.
+
+Les tests couvrent l'envoi basique, le rejet d'un envoi sur un état de réception,
+la fermeture prématurée, l'acceptation d'un label attendu et le rejet d'un label
+incorrect ou d'un message mal formé.
