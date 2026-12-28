@@ -2701,10 +2701,12 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
             return total;
         },
         .lambda => {
+            const children = store.spanSliceConst(node.span_a);
+            if (children.len != 1) return std.math.maxInt(usize);
             const bound = store.interner.resolve(node.payload);
             if (std.mem.eql(u8, bound, name)) return 0;
             var total: usize = 0;
-            for (store.spanSliceConst(node.span_a)) |child| {
+            for (children) |child| {
                 total = addUsageCounts(total, countSymUses(store, child, name));
             }
             // A free occurrence inside a nested closure is a capture. Its
@@ -2715,7 +2717,7 @@ pub fn countSymUses(store: *const Store, id: Id, name: []const u8) usize {
         },
         .bind => {
             const children = store.spanSliceConst(node.span_a);
-            if (children.len == 0) return std.math.maxInt(usize);
+            if (children.len != 2) return std.math.maxInt(usize);
             var total = countSymUses(store, children[0], name);
             const bound = store.interner.resolve(node.payload);
             if (!std.mem.eql(u8, bound, name)) {
@@ -3391,6 +3393,38 @@ test "countSymUses fails closed on unsupported Core tags" {
     const x = try store.sym("x");
     const wrapped = try store.apply(x, &.{unknown});
     try std.testing.expectEqual(std.math.maxInt(usize), countSymUses(&store, wrapped, "x"));
+}
+
+test "countSymUses fails closed on malformed bind and lambda scopes" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const x = try store.interner.intern("x");
+    const value = try store.int(1);
+    const only_value = try store.singleSpan(value);
+    const malformed_bind = try store.addNode(.{
+        .tag = .bind,
+        .payload = x,
+        .aux = 0,
+        .span_a = only_value,
+        .span_b = Span.EMPTY,
+    });
+    try std.testing.expectEqual(
+        std.math.maxInt(usize),
+        countSymUses(&store, malformed_bind, "x"),
+    );
+
+    const malformed_lambda = try store.addNode(.{
+        .tag = .lambda,
+        .payload = x,
+        .aux = 0,
+        .span_a = Span.EMPTY,
+        .span_b = Span.EMPTY,
+    });
+    try std.testing.expectEqual(
+        std.math.maxInt(usize),
+        countSymUses(&store, malformed_lambda, "x"),
+    );
 }
 
 test "countSymUses fails closed on nested closure captures" {
