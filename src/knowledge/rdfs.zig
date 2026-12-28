@@ -213,14 +213,15 @@ pub const Reasoner = struct {
                     }
 
                     const premises = try self.allocator.alloc(usize, reverse_path.items.len + 1);
-                    errdefer self.allocator.free(premises);
                     premises[0] = type_index;
                     for (reverse_path.items, 0..) |_, path_index| {
                         premises[path_index + 1] = reverse_path.items[reverse_path.items.len - 1 - path_index];
                     }
 
-                    const premise_refs = try self.allocator.alloc(assertion.PremiseRef, premises.len);
-                    errdefer self.allocator.free(premise_refs);
+                    const premise_refs = self.allocator.alloc(assertion.PremiseRef, premises.len) catch |err| {
+                        self.allocator.free(premises);
+                        return err;
+                    };
                     for (premises, 0..) |premise_index, premise_index_in_path| {
                         premise_refs[premise_index_in_path] = .{
                             .snapshot_id = source_snapshot_id,
