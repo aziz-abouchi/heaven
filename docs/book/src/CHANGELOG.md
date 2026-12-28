@@ -1,3 +1,10 @@
+## 2026-12-28 — Durcissement de l'entrée WebRTC
+
+- Liaison du peer_id de l'enveloppe aux 16 octets du pair authentifié par le DataChannel.
+- Rejet des trames inconnues, trop courtes ou supérieures à 1 MiB.
+- Budget mémoire de 16 MiB et capacité de 1024 messages pour la file native et le chemin navigateur ; éviction des plus anciens éléments sous pression.
+- Les tests de CI couvrent les bornes, l'identité du pair et la comptabilité mémoire ; l'échange réel de bout en bout reste à valider.
+
 ## 2026-12-28 — Audit des continuations et conformité WASI
 
 - Clarification des garanties réellement offertes par le prototype symbolique de capture/restauration : ni one-shot sûr ni multi-shot sûr, et aucune preuve de transfert d'ownership QTT.
