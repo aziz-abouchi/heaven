@@ -1,11 +1,9 @@
--- B3.2 : Compilateur MIR étendu (décomposé en deux étapes)
+-- B3.2 : Compilateur MIR étendu (structure validée par diagnostic)
 
+-- Helpers (définis localement pour éviter les conflits)
 c2 a b = string_concat a b
-c3 a b c = string_concat (string_concat a b) c
-c4 a b c d = string_concat (string_concat (string_concat a b) c) d
-get_sp = @char_string 32
-get_comma = @char_string 44
 
+-- Types
 data Reg = Reg String
 data Label = Label String
 data BinOp = Add | Sub | Mul | Div
@@ -18,37 +16,33 @@ data MirInstr =
   | JnzMir Reg Label Label
   | RetMir Reg
 
--- Étape 1 : Extraction des valeurs (pattern matching à un seul niveau)
+-- Extracteurs à un seul niveau (comme le diagnostic)
 get_reg_name (Reg name) = name
 get_label_name (Label name) = name
 
--- Extraction depuis les instructions (un seul niveau de destructuration)
-get_jmp_label (JmpMir lbl) = lbl
-get_ret_reg (RetMir reg) = reg
 get_const_dst (ConstMir dst _) = dst
 get_const_val (ConstMir _ n) = n
 get_binop_op (BinopMir op _ _ _) = op
 get_binop_dst (BinopMir _ dst _ _) = dst
 get_binop_a (BinopMir _ _ a _) = a
 get_binop_b (BinopMir _ _ _ b) = b
+get_jmp_label (JmpMir lbl) = lbl
+get_ret_reg (RetMir reg) = reg
 
--- Étape 2 : Formatage (utilise les extracteurs)
-fmt_reg_name name = c2 "%" name
-fmt_label_name name = c2 "@" name
-
+-- Formatage des opérations
 fmt_binop Add = "add"
 fmt_binop Sub = "sub"
 fmt_binop Mul = "mul"
 fmt_binop Div = "div"
 
--- Émission : extraire puis formater
-emit_const instr = c4 (fmt_reg_name (get_reg_name (get_const_dst instr))) " = " "copy " (int_to_string (get_const_val instr))
+-- Émission : composition directe (comme le diagnostic)
+emit_const instr = c2 (c2 (c2 "%" (get_reg_name (get_const_dst instr))) " = copy ") (int_to_string (get_const_val instr))
 
-emit_binop instr = c4 (fmt_reg_name (get_reg_name (get_binop_dst instr))) " = " (c2 (fmt_binop (get_binop_op instr)) " w ") (c3 (fmt_reg_name (get_reg_name (get_binop_a instr))) get_comma (c2 get_sp (fmt_reg_name (get_reg_name (get_binop_b instr)))))
+emit_binop instr = c2 (c2 (c2 (c2 "%" (get_reg_name (get_binop_dst instr))) " = ") (c2 (fmt_binop (get_binop_op instr)) " w ")) (c2 (c2 "%" (get_reg_name (get_binop_a instr))) (c2 ", %" (get_reg_name (get_binop_b instr))))
 
-emit_jmp instr = c2 "jmp " (fmt_label_name (get_label_name (get_jmp_label instr)))
+emit_jmp instr = c2 "jmp @" (get_label_name (get_jmp_label instr))
 
-emit_ret instr = c2 "ret w " (fmt_reg_name (get_reg_name (get_ret_reg instr)))
+emit_ret instr = c2 "ret w %" (get_reg_name (get_ret_reg instr))
 
 -- Tests
 test "emit const": (emit_const (ConstMir (Reg "x") 42)) == "%x = copy 42"
