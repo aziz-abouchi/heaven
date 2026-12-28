@@ -492,7 +492,6 @@ test "WIT and C emitters share a validated scalar contract" {
     try std.testing.expect(std.mem.indexOf(u8, header, "double hvn_heaven_calculator_api_scale(float hvn_arg_value);") != null);
 }
 
-
 test "C identifier mangling is injective across package component boundaries" {
     const allocator = std.testing.allocator;
     const first = try cIdentifier(allocator, "foo-bar");
@@ -505,6 +504,13 @@ test "C identifier mangling is injective across package component boundaries" {
     defer allocator.free(fourth);
 
     try std.testing.expectEqualStrings("fooz2dbar", first);
+    const escape_marker = try cIdentifier(allocator, "z2d");
+    defer allocator.free(escape_marker);
+    const encoded_dash = try cIdentifier(allocator, "a-b");
+    defer allocator.free(encoded_dash);
+    try std.testing.expectEqualStrings("zz2d", escape_marker);
+    try std.testing.expectEqualStrings("az2db", encoded_dash);
+    try std.testing.expect(!std.mem.eql(u8, escape_marker, encoded_dash));
     try std.testing.expect(!std.mem.eql(u8, first, second));
     try std.testing.expect(!std.mem.eql(u8, third, fourth));
 
@@ -544,7 +550,7 @@ test "C header parameter names cannot collide with C keywords" {
     defer std.testing.allocator.free(header);
     try std.testing.expect(std.mem.indexOf(u8, header, "int32_t hvn_demo_api_f(int32_t hvn_arg_int, uint32_t hvn_arg_bool);") != null);
 }
- 
+
 test "unsupported ABI types are rejected, never approximated" {
     const source =
         \\{"package":"heaven:demo","world":"demo","interface":"api","direction":"export","functions":[{"name":"f","params":[{"name":"x","type":"decimal128"}],"result":null}]}
