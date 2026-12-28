@@ -1241,6 +1241,7 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                     try self.blocks.items[target_block.*].instrs.append(self.allocator, .{
                         .call_user = .{ .dest = dest, .name = ci.fn_sym, .args = slice },
                     });
+                    _ = try self.attachDeclaredCallResultMetadata(store, ci.fn_sym, dest);
                     return dest;
                 }
             }
