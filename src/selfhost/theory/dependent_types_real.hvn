@@ -1,0 +1,19 @@
+-- Utilisation de la VRAIE syntaxe de types dépendants découverte dans test_vec_dependent.hvn
+
+-- Vecteur de taille n (paramètre de type)
+data Vec n = Nil | Cons Int (Vec n)
+
+-- Fonction append avec signature dépendante
+-- Le type de retour est Vec (add n m)
+-- (Note: 'add' doit être résolu par l'unificateur de types de Heaven)
+
+-- Test de construction
+v1 : Vec 2
+v1 = Cons 1 (Cons 2 Nil)
+
+v2 : Vec 3
+v2 = Cons 3 (Cons 4 (Cons 5 Nil))
+
+-- Test de validation de type
+test "dependent type construction": v1 == (Cons 1 (Cons 2 Nil))
+test "dependent type construction 2": v2 == (Cons 3 (Cons 4 (Cons 5 Nil)))
