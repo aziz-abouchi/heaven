@@ -1418,7 +1418,20 @@ pub const TypeChecker = struct {
                 }
                 return false;
             },
-            else => return false,
+            .relation => {
+                const left = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(left);
+                for (left) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
+                }
+                const right = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_b));
+                defer self.allocator.free(right);
+                for (right) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
+                }
+                return false;
+            },
+            else => return error.ExtensionNotLowered,
         }
     }
 
@@ -1552,7 +1565,28 @@ pub const TypeChecker = struct {
                 const span = try self.store.pushSpan(&.{ new_value, new_body });
                 return self.store.addNode(.{ .tag = .letrec, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
             },
-            else => return expr_id,
+            .relation => {
+                const left = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(left);
+                const right = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_b));
+                defer self.allocator.free(right);
+                var new_left = std.ArrayListUnmanaged(Id){};
+                defer new_left.deinit(self.allocator);
+                var new_right = std.ArrayListUnmanaged(Id){};
+                defer new_right.deinit(self.allocator);
+                for (left) |child| try new_left.append(self.allocator, try self.substVar(child, var_name, replacement));
+                for (right) |child| try new_right.append(self.allocator, try self.substVar(child, var_name, replacement));
+                const left_span = try self.store.pushSpan(new_left.items);
+                const right_span = try self.store.pushSpan(new_right.items);
+                return self.store.addNode(.{
+                    .tag = .relation,
+                    .payload = node.payload,
+                    .aux = node.aux,
+                    .span_a = left_span,
+                    .span_b = right_span,
+                });
+            },
+            else => return error.ExtensionNotLowered,
         }
     }
 };
@@ -2519,4 +2553,26 @@ test "TypeChecker infers the universe of dependent Sigma types" {
     var checker = TypeChecker.init(allocator, &store);
     const inferred = try checker.inferType(&ctx, sigma);
     try std.testing.expectEqual(try checker.getUniverse(0), inferred);
+}
+
+
+test "TypeChecker substitution traverses both sides of Core relations" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+    var checker = TypeChecker.init(allocator, &store);
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const z = try store.sym("z");
+    const relation = try store.relation("R", &.{x}, &.{y});
+    const substituted = try checker.substVar(relation, "x", z);
+
+    const result = store.get(substituted);
+    try std.testing.expectEqual(expr.Tag.relation, result.tag);
+    try std.testing.expectEqualStrings("R", store.interner.resolve(result.payload));
+    const lhs = store.spanSliceConst(result.span_a);
+    const rhs = store.spanSliceConst(result.span_b);
+    try std.testing.expectEqual(z, lhs[0]);
+    try std.testing.expectEqual(y, rhs[0]);
 }
