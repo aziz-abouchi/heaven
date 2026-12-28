@@ -1,10 +1,3 @@
-## 2026-12-28 — Transport stdio MCP borné
-
-- Conserve les fragments JSON-RPC incomplets entre lectures stdin et traite plusieurs trames reçues dans un même bloc.
-- Limite chaque trame à 1 Mio ; EOF tronqué et dépassement ferment explicitement le transport.
-- Complète les écritures stdout jusqu'à consommation de tous les octets et traite l'absence de progrès comme une erreur.
-- Supprime les réponses aux notifications inconnues sans identifiant ; ajoute des tests de fragmentation, de batch, d'EOF et de taille maximale.
-
 ## 2026-12-28 — Télémétrie bornée du Runtime et du Store
 
 - Ajout d'un formateur sans allocation pour les compteurs Engine.Process et Store.
@@ -12,6 +5,20 @@
 - Publication same-origin vers HDE ; le panneau valide les compteurs avant affichage.
 - Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
 - Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
+
+## 2026-12-28 — Transport stdio MCP borné
+
+- Conserve les fragments JSON-RPC incomplets entre lectures stdin et traite plusieurs trames reçues dans un même bloc.
+- Limite chaque trame à 1 Mio ; EOF tronqué et dépassement ferment explicitement le transport.
+- Complète les écritures stdout jusqu'à consommation de tous les octets et traite l'absence de progrès comme une erreur.
+- Supprime les réponses aux notifications inconnues sans identifiant ; ajoute des tests de fragmentation, de batch, d'EOF et de taille maximale.
+
+## 2026-12-28 — Emprunts Store dans l'inférence HM
+
+- Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType`, `substInType` et `inferApply`, y compris le callee imbriqué.
+- Copie les IDs des opérandes arithmétiques, les enfants et le symbole du `bind` avant les opérations d'inférence susceptibles de faire croître `Store.pool` ou `Store.nodes`.
+- Ajoute des régressions qui réduisent la capacité et forcent la croissance dans les chemins HM imbriqués.
+- Maintient l'audit S0 #38 ouvert jusqu'à classification complète des emprunts.
 
 ## 2026-12-28 — Sécurisation des entrées Vessel et WebRTC
 
@@ -25,6 +32,7 @@
 - Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
 - Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
 - Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
+- Regroupe les erreurs de validation du lease sous `ContinuationLeaseError`, distinctes des erreurs du destructeur runtime. L'ancien nom public reste un alias de compatibilité.
 
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
