@@ -3,6 +3,8 @@ name: Book link integrity
 on:
   pull_request:
     paths:
+      - 'README.md'
+      - 'docs/spec/**'
       - 'docs/book/**'
       - 'docs/book-v2/**'
       - 'scripts/check_book_links.py'
