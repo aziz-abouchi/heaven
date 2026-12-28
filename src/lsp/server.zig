@@ -300,6 +300,11 @@ fn parseContentLengthHeader(header: []const u8) ContentLengthHeader {
     if (!std.ascii.eqlIgnoreCase(name, "Content-Length")) return .other;
     const value = std.mem.trim(u8, header[colon + 1 ..], " \t");
     if (value.len == 0) return .invalid;
+    // Content-Length is one or more decimal digits, without signs or
+    // embedded whitespace. Validate before calling the general integer parser.
+    for (value) |digit| {
+        if (!std.ascii.isDigit(digit)) return .invalid;
+    }
     const length = std.fmt.parseInt(usize, value, 10) catch return .invalid;
     if (length == 0 or length > maxLspMessageBytes) return .invalid;
     return .{ .value = length };
@@ -311,6 +316,9 @@ test "LSP Content-Length header parsing distinguishes unrelated and invalid head
     try std.testing.expectEqual(@as(usize, 42), parseContentLengthHeader(" CONTENT-LENGTH : 42 ").value);
     try std.testing.expect(parseContentLengthHeader("Content-Length: 0") == .invalid);
     try std.testing.expect(parseContentLengthHeader("Content-Length: nope") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: +42") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: -1") == .invalid);
+    try std.testing.expect(parseContentLengthHeader("Content-Length: 4 2") == .invalid);
     try std.testing.expect(parseContentLengthHeader("Content-Length: 16777217") == .invalid);
     try std.testing.expect(parseContentLengthHeader("X-Content-Length: 42") == .other);
 }
