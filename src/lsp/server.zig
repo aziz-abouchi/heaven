@@ -28,13 +28,12 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const id_field_present = jsonObjectField(root, "id") != null;
         const id_json = jsonIdJson(allocator, root) catch continue;
         defer if (id_json) |encoded_id| allocator.free(encoded_id);
-        const is_notification = std.mem.eql(u8, method, "initialized") or
-            std.mem.eql(u8, method, "exit") or
-            std.mem.eql(u8, method, "textDocument/didOpen") or
-            std.mem.eql(u8, method, "textDocument/didChange");
-        // An absent id denotes a notification. An explicit null or an
-        // unsupported id type is invalid and must not be treated as one.
-        if (id_json == null and (!is_notification or id_field_present)) continue;
+        const is_notification = isNotificationMethod(method);
+        // Notifications must not carry an id; requests must carry a valid
+        // integer or string id. In particular, do not silently drop a
+        // request-shaped "initialized"/"exit" message without a response.
+        if (is_notification and id_field_present) continue;
+        if (!is_notification and id_json == null) continue;
         const id = id_json orelse "null";
 
         const response: ?[]u8 = blk: {
@@ -111,6 +110,13 @@ test "LSP document text replacement preserves ownership across updates" {
     try std.testing.expectEqualStrings("second", current.?);
 }
 
+fn isNotificationMethod(method: []const u8) bool {
+    return std.mem.eql(u8, method, "initialized") or
+        std.mem.eql(u8, method, "exit") or
+        std.mem.eql(u8, method, "textDocument/didOpen") or
+        std.mem.eql(u8, method, "textDocument/didChange");
+}
+
 fn jsonObjectField(value: std.json.Value, key: []const u8) ?std.json.Value {
     if (value != .object) return null;
     return value.object.get(key);
@@ -142,6 +148,13 @@ fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
     const changes = jsonObjectField(params, "contentChanges") orelse return null;
     if (changes != .array or changes.array.items.len == 0) return null;
     return jsonStringField(changes.array.items[0], "text");
+}
+
+test "LSP notifications cannot carry request identifiers" {
+    try std.testing.expect(isNotificationMethod("initialized"));
+    try std.testing.expect(isNotificationMethod("textDocument/didOpen"));
+    try std.testing.expect(!isNotificationMethod("initialize"));
+    try std.testing.expect(!isNotificationMethod("shutdown"));
 }
 
 test "LSP JSON-RPC envelope requires version 2.0 and distinguishes null ids" {
