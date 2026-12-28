@@ -308,7 +308,7 @@ pub const Scheduler = struct {
         return .cancelled;
     }
 
-    pub const TaskLifecycleError = error{ InvalidTaskIndex, AlreadyTerminal };
+    pub const TaskLifecycleError = error{ InvalidTaskIndex, AlreadyTerminal, ContinuationOutstanding };
 
     /// Complete a task and invalidate any outstanding event wait atomically
     /// with the scheduler state transition. A delayed source callback can no
@@ -316,6 +316,9 @@ pub const Scheduler = struct {
     pub fn finishTask(self: *Scheduler, task_index: usize) TaskLifecycleError!void {
         const task = self.taskAt(task_index) orelse return TaskLifecycleError.InvalidTaskIndex;
         if (task.state == .finished or task.state == .cancelled) return TaskLifecycleError.AlreadyTerminal;
+        // A runtime-owned continuation must be restored or explicitly released
+        // by its owner before terminal transition; never orphan its handle.
+        if (task.continuation_id != null) return TaskLifecycleError.ContinuationOutstanding;
         if (task.active_wait != null) {
             task.active_wait = null;
             task.wait_previous_state = null;
@@ -329,6 +332,8 @@ pub const Scheduler = struct {
     pub fn cancelTask(self: *Scheduler, task_index: usize) TaskLifecycleError!void {
         const task = self.taskAt(task_index) orelse return TaskLifecycleError.InvalidTaskIndex;
         if (task.state == .finished or task.state == .cancelled) return TaskLifecycleError.AlreadyTerminal;
+        // Cancellation cannot silently discard a runtime-owned continuation.
+        if (task.continuation_id != null) return TaskLifecycleError.ContinuationOutstanding;
         if (task.active_wait != null) {
             task.active_wait = null;
             task.wait_previous_state = null;
@@ -889,3 +894,23 @@ test "scheduler continuation generation overflow leaves task runnable" {
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
 }
 
+
+ 
+test "task terminal transitions preserve an outstanding runtime continuation lease" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 704 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9002);
+
+    try std.testing.expectError(Scheduler.TaskLifecycleError.ContinuationOutstanding, scheduler.finishTask(0));
+    try std.testing.expectError(Scheduler.TaskLifecycleError.ContinuationOutstanding, scheduler.cancelTask(0));
+    const task = scheduler.taskAt(0).?;
+    try std.testing.expectEqual(TaskState.preempted, task.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 9002), task.continuation_id);
+
+    try scheduler.requeueRestoredContinuation(0, token);
+    try scheduler.cancelTask(0);
+    try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
+}
