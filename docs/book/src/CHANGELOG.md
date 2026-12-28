@@ -1,3 +1,10 @@
+## 2026-12-28 — Sécurisation des frontières WebRTC et Vessel
+
+- Rejet des trames RTC mal formées, inconnues ou supérieures à 1 MiB ; vérification de cohérence du peer ID de session.
+- Budget natif et navigateur de 1024 messages / 16 MiB ; buffer DataChannel sortant borné.
+- Validation des messages iframe same-origin/source exacte et entrée REPL plafonnée.
+- La cohérence du peer ID ne constitue pas une authentification cryptographique du pair.
+
 ## 2026-12-28 — Gates de maturité HoTT, OTP et MPST
 
 - Ajout de critères H0–H4 pour le noyau HoTT/Cubical, R0–R2 pour River/OTP et P0–P3 pour MPST.
