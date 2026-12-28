@@ -73,7 +73,38 @@ pub const Proposal = struct {
 
 pub const MetricDirection = enum { lower_is_better, higher_is_better };
 
+/// Metric identity prevents a scalar benchmark from being misrepresented as
+/// evidence for an unrelated resource or performance objective.
+pub const Metric = enum {
+    wall_time_ns,
+    cpu_time_ns,
+    latency_p99_ns,
+    throughput_ops_sec,
+    peak_memory_bytes,
+    allocated_bytes,
+    allocation_count,
+    energy_microjoules,
+    network_bytes,
+    io_bytes,
+
+    fn supportsPerformance(self: Metric) bool {
+        return switch (self) {
+            .wall_time_ns, .cpu_time_ns, .latency_p99_ns, .throughput_ops_sec => true,
+            else => false,
+        };
+    }
+
+    fn supportsResources(self: Metric) bool {
+        return switch (self) {
+            .peak_memory_bytes, .allocated_bytes, .allocation_count,
+            .energy_microjoules, .network_bytes, .io_bytes => true,
+            else => false,
+        };
+    }
+};
+
 pub const Measurement = struct {
+    metric: Metric,
     baseline_value: u64,
     candidate_value: u64,
     direction: MetricDirection,
@@ -112,6 +143,7 @@ pub const Receipt = struct {
         source_digest: Digest,
         candidate_digest: Digest,
         verifier: []const u8,
+        metric: Metric,
         baseline_value: u64,
         candidate_value: u64,
         direction: MetricDirection,
@@ -130,6 +162,7 @@ pub const Receipt = struct {
                 .higher_is_better => candidate_value > baseline_value,
             },
             .measurement = .{
+                .metric = metric,
                 .baseline_value = baseline_value,
                 .candidate_value = candidate_value,
                 .direction = direction,
@@ -164,6 +197,7 @@ pub const RepairError = error{
     MissingRequiredCheck,
     NonIndependentVerifiers,
     MissingPerformanceMeasurement,
+    InvalidPerformanceMetric,
 };
 
 pub const Transaction = struct {
@@ -197,8 +231,15 @@ pub const Transaction = struct {
         if (!std.mem.eql(u8, receipt.source_digest[0..], self.proposal.source_digest[0..]) or
             !std.mem.eql(u8, receipt.candidate_digest[0..], self.proposal.candidate_digest[0..]))
             return error.ReceiptForDifferentCandidate;
-        if (receipt.check == .performance and receipt.measurement == null)
-            return error.MissingPerformanceMeasurement;
+        if (receipt.check == .performance) {
+            const measurement = receipt.measurement orelse return error.MissingPerformanceMeasurement;
+            const metric_valid = switch (self.proposal.objective) {
+                .performance_optimization => measurement.metric.supportsPerformance(),
+                .resource_optimization => measurement.metric.supportsResources(),
+                .correctness_fix, .semantics_preserving_refactor => false,
+            };
+            if (!metric_valid) return error.InvalidPerformanceMetric;
+        }
         const index: usize = @intFromEnum(receipt.check);
         if (self.receipts[index] != null) return error.DuplicateReceipt;
         if (!receipt.passed) {
@@ -400,7 +441,7 @@ test "self-repair policy can deny mutation by code origin without denying analys
 
 fn completeOptimization(tx: *Transaction) !void {
     try complete(tx);
-    try tx.record(try Receipt.initPerformance(tx.proposal.source_digest, tx.proposal.candidate_digest, "benchmark-harness", 100, 90, .lower_is_better));
+    try tx.record(try Receipt.initPerformance(tx.proposal.source_digest, tx.proposal.candidate_digest, "benchmark-harness", .peak_memory_bytes, 100, 90, .lower_is_better));
 }
 
 test "optimization uses the same transaction but requires independent performance evidence" {
@@ -429,6 +470,21 @@ test "resource optimization requires measured resource evidence" {
     }, .{});
     try completeOptimization(&tx);
     try tx.verify();
+}
+
+test "optimization rejects evidence for the wrong metric family" {
+    var tx = try Transaction.init(.{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .objective = .resource_optimization,
+        .patch_bytes = 96,
+    }, .{});
+    const wrong_metric = try Receipt.initPerformance(
+        digest(1), digest(2), "benchmark-harness", .wall_time_ns, 100, 90, .lower_is_better,
+    );
+    try std.testing.expectError(error.InvalidPerformanceMetric, tx.record(wrong_metric));
+    try std.testing.expectEqual(State.prepared, tx.state);
 }
 
 test "performance receipt rejects missing or regressing measurements" {
