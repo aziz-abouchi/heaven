@@ -2354,7 +2354,7 @@ test "TypeChecker inferApply checks every argument against its corresponding Pi 
     const function_type = try store.pi("x", nat, second);
     try ctx.extend("f", function_type);
 
-    // The second argument is valid for Nat, but the first is not.
+    // The last argument matches the first domain, but the first argument is invalid.
     const application = try store.apply(function, &.{ truth, zero });
     var checker = TypeChecker.init(allocator, &store);
     try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, application));
@@ -2443,4 +2443,33 @@ test "TypeChecker substVar alpha-renames a dependent Pi binder to avoid capture"
     const renamed_occurrence = store.get(body_args[1]);
     try std.testing.expectEqual(expr.Tag.sym, renamed_occurrence.tag);
     try std.testing.expectEqualStrings(fresh_name, store.interner.resolve(renamed_occurrence.payload));
+}
+
+
+test "TypeChecker inferApply checks the later dependent Pi domain" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    var ctx = TypingContext.init(allocator);
+    defer ctx.deinit();
+
+    const type_sym = try store.sym("Type");
+    const nat = try store.sym("Nat");
+    const bool_ty = try store.sym("Bool");
+    const function = try store.sym("f");
+    const zero = try store.sym("zero");
+    try ctx.extend("Nat", type_sym);
+    try ctx.extend("Bool", type_sym);
+    try ctx.extend("zero", nat);
+
+    // f : Π(x:Nat). Π(y:Bool). Nat. The first argument is valid,
+    // but the second must be checked against Bool, not reused against Nat.
+    const second = try store.pi("y", bool_ty, nat);
+    const function_type = try store.pi("x", nat, second);
+    try ctx.extend("f", function_type);
+
+    const application = try store.apply(function, &.{ zero, zero });
+    var checker = TypeChecker.init(allocator, &store);
+    try std.testing.expectError(error.TypeMismatch, checker.inferType(&ctx, application));
 }
