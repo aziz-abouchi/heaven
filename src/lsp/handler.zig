@@ -291,3 +291,22 @@ test "LSP diagnostic JSON strings are escaped" {
     try writeJsonString(allocator, output.writer(allocator), "quote: \" and newline:\n");
     try std.testing.expectEqualStrings("\"quote: \\\" and newline:\\n\"", output.items);
 }
+
+
+test "LSP UTF-16 conversion handles BMP and supplementary characters" {
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn("", 0, 0));
+    try std.testing.expectEqual(@as(u32, 1), lspCharacterFromByteColumn("é", 0, 2));
+    try std.testing.expectEqual(@as(u32, 2), lspCharacterFromByteColumn("😀", 0, 4));
+    try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn("a😀b", 0, 5));
+}
+
+test "LSP UTF-16 conversion is line-local for CRLF documents" {
+    const source = "first\r\né😀z";
+    try std.testing.expectEqual(@as(u32, 3), lspCharacterFromByteColumn(source, 1, 6));
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn(source, 2, 0));
+}
+
+test "LSP UTF-16 conversion clamps byte columns to the line boundary" {
+    try std.testing.expectEqual(@as(u32, 4), lspCharacterFromByteColumn("aé😀", 0, 99));
+    try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn("abc", 1, 3));
+}
