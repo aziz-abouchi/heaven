@@ -57,6 +57,11 @@
 - Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
 - Regroupe les erreurs de validation du lease sous `ContinuationLeaseError`, distinctes des erreurs du destructeur runtime. L'ancien nom public reste un alias de compatibilité.
 
+## 2026-12-28 — Endpoints locaux MPST P1
+
+- Ajoute des endpoints locaux typés par protocole au-dessus des mailboxes d'acteurs.
+- Vérifie à la réception le label attendu et rejette les messages mal formés ; les noms de types de payload restent des métadonnées (P2).
+
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
 - Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
