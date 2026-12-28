@@ -594,6 +594,12 @@ pub const MirFunction = struct {
         return self.typed_values.get(reg);
     }
 
+    /// Validate logical metadata against this function's allocated register
+    /// range. This is deliberately separate from backend representation checks.
+    pub fn validateTypedMetadata(self: *const MirFunction) mir_validate.TypedMetadataValidationError!void {
+        try mir_validate.validateTypedMetadata(self);
+    }
+
     pub fn newReg(self: *MirFunction) Reg {
         const r = self.next_value;
         self.next_value += 1;
@@ -1454,6 +1460,32 @@ pub const MirFunction = struct {
 // ═══════════════════════════════════════════════════
 // Tests
 // ═══════════════════════════════════════════════════
+
+test "mir — typed metadata validation rejects unresolved logical types" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    const reg = mir.newReg();
+    try mir.setValueMetadata(reg, .{
+        .logical_type = .unresolved,
+        .quantity = .one,
+    });
+    try std.testing.expectError(error.InvalidLogicalMetadata, mir.validateTypedMetadata());
+}
+
+test "mir — typed metadata validation checks allocated register bounds" {
+    const allocator = std.testing.allocator;
+    var mir = MirFunction.init(allocator);
+    defer mir.deinit();
+
+    _ = mir.newReg();
+    try mir.typed_values.set(allocator, 1, .{
+        .logical_type = .{ .interned = 7 },
+        .quantity = .omega,
+    });
+    try std.testing.expectError(error.TypedMetadataRegisterOutOfRange, mir.validateTypedMetadata());
+}
 
 test "mir — typed metadata is explicitly attached to allocated registers" {
     const allocator = std.testing.allocator;
