@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from scorecard import bootstrap_median_ci, shuffled_rounds, run_scorecard_sample
+from scorecard import bootstrap_median_ci, checked_energy_delta, shuffled_rounds, run_scorecard_sample
 
 
 class ScorecardTests(unittest.TestCase):
@@ -21,6 +21,20 @@ class ScorecardTests(unittest.TestCase):
         orders = shuffled_rounds(["A", "B", "C", "D"], 12, 99)
         self.assertGreater(len({tuple(order) for order in orders}), 1)
 
+    def test_energy_counter_requires_stable_domain_and_range(self):
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 15, "max_uj": 1000, "domain": "package-0"}
+        self.assertEqual(checked_energy_delta(before, after), (25, "measured"))
+        changed_domain = dict(after, domain="package-1")
+        self.assertEqual(checked_energy_delta(before, changed_domain), (None, "invalid"))
+        changed_range = dict(after, max_uj=2000)
+        self.assertEqual(checked_energy_delta(before, changed_range), (None, "invalid"))
+        self.assertEqual(checked_energy_delta(None, after), (None, "unsupported"))
+
+    def test_energy_counter_rejects_out_of_range_values(self):
+        before = {"value_uj": 1000, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 5, "max_uj": 1000, "domain": "package-0"}
+        self.assertEqual(checked_energy_delta(before, after), (None, "invalid"))
     def test_bootstrap_interval_is_deterministic(self):
         values = [1.0, 1.1, 0.9, 1.05, 0.95, 1.02, 0.98]
         self.assertEqual(bootstrap_median_ci(values, 123), bootstrap_median_ci(values, 123))
