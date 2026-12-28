@@ -117,8 +117,8 @@ pub const McpServer = struct {
             self.registry_json_cache = null;
         }
         if (self.heaven) |h| {
+            // Heaven.deinit owns and destroys the Heaven allocation itself.
             h.deinit();
-            self.allocator.destroy(h);
             self.heaven = null;
         }
     }
