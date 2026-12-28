@@ -238,3 +238,23 @@ test "document store rejects invalid ranges without changing document" {
     try std.testing.expectEqualStrings("a😀b", store.get("file:///invalid.hvn").?.text);
     try std.testing.expectEqual(@as(i32, 1), store.get("file:///invalid.hvn").?.version);
 }
+
+test "document store supports insertion and rejects positions beyond document" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///insert.hvn", "ab\\ncd", 1);
+    try store.changeRange("file:///insert.hvn", .{
+        .start = .{ .line = 1, .character = 1 },
+        .end = .{ .line = 1, .character = 1 },
+    }, "X", 2);
+    try std.testing.expectEqualStrings("ab\\ncXd", store.get("file:///insert.hvn").?.text);
+
+    try std.testing.expectError(error.InvalidPosition, store.changeRange("file:///insert.hvn", .{
+        .start = .{ .line = 9, .character = 0 },
+        .end = .{ .line = 9, .character = 0 },
+    }, "!", 3));
+    try std.testing.expectEqualStrings("ab\\ncXd", store.get("file:///insert.hvn").?.text);
+    try std.testing.expectEqual(@as(i32, 2), store.get("file:///insert.hvn").?.version);
+}
