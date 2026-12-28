@@ -1,5 +1,6 @@
 const std = @import("std");
 const handler = @import("handler.zig");
+const DocumentStore = @import("document_store.zig").DocumentStore;
 const platform = @import("platform");
 const ts = platform.ts;
 
@@ -10,8 +11,8 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     defer ts.ts_parser_delete(parser);
     if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) return;
 
-    var doc_text: ?[]u8 = null;
-    defer if (doc_text) |t| allocator.free(t);
+    var documents = DocumentStore.init(allocator);
+    defer documents.deinit();
 
     while (true) {
         const content = readMessage(allocator) orelse break;
@@ -32,25 +33,36 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 break :blk handler.handleShutdown(allocator, id) catch null;
             } else if (std.mem.eql(u8, m, "exit")) {
                 return;
-            } else if (std.mem.eql(u8, m, "textDocument/didOpen") or std.mem.eql(u8, m, "textDocument/didChange")) {
+            } else if (std.mem.eql(u8, m, "textDocument/didOpen")) {
                 const uri = extractString(content, "uri") orelse break :blk null;
                 const text = extractText(content) orelse break :blk null;
-
-                if (doc_text) |t| allocator.free(t);
-                doc_text = allocator.dupe(u8, text) catch break :blk null;
-                break :blk handler.runDiagnostics(allocator, parser, uri, doc_text.?) catch null;
+                const version = extractVersion(content) orelse 0;
+                documents.open(uri, text, version) catch break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, documents.get(uri).?.text) catch null;
+            } else if (std.mem.eql(u8, m, "textDocument/didChange")) {
+                const uri = extractString(content, "uri") orelse break :blk null;
+                const text = extractText(content) orelse break :blk null;
+                const version = extractVersion(content) orelse break :blk null;
+                documents.change(uri, text, version) catch break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, documents.get(uri).?.text) catch null;
+            } else if (std.mem.eql(u8, m, "textDocument/didClose")) {
+                const uri = extractString(content, "uri") orelse break :blk null;
+                _ = documents.close(uri);
+                break :blk null;
             } else if (std.mem.eql(u8, m, "textDocument/hover")) {
-                if (doc_text) |text| {
+                const uri = extractString(content, "uri") orelse break :blk handler.handleHover(allocator, id) catch null;
+                if (documents.get(uri)) |document| {
                     const line = extractLine(content);
                     const col = extractChar(content);
-                    break :blk handler.handleHoverWithText(allocator, id, parser, text, line, col) catch null;
+                    break :blk handler.handleHoverWithText(allocator, id, parser, document.text, line, col) catch null;
                 }
                 break :blk handler.handleHover(allocator, id) catch null;
             } else if (std.mem.eql(u8, m, "textDocument/completion")) {
                 break :blk handler.handleCompletion(allocator, id) catch null;
             } else if (std.mem.eql(u8, m, "textDocument/documentSymbol")) {
-                if (doc_text) |text| {
-                    break :blk handler.handleDocumentSymbols(allocator, id, parser, text) catch null;
+                const uri = extractString(content, "uri") orelse break :blk null;
+                if (documents.get(uri)) |document| {
+                    break :blk handler.handleDocumentSymbols(allocator, id, parser, document.text) catch null;
                 }
                 break :blk null;
             } else {
@@ -168,6 +180,16 @@ fn extractText(json: []const u8) ?[]const u8 {
         end += 1;
     }
     return rest[0..end];
+}
+
+fn extractVersion(json: []const u8) ?i32 {
+    const needle = "\\"version\\":";
+    const pos = std.mem.indexOf(u8, json, needle) orelse return null;
+    const rest = std.mem.trimStart(u8, json[pos + needle.len ..], " \\t");
+    var end: usize = 0;
+    while (end < rest.len and rest[end] >= '0' and rest[end] <= '9') : (end += 1) {}
+    if (end == 0) return null;
+    return std.fmt.parseInt(i32, rest[0..end], 10) catch null;
 }
 
 fn extractLine(json: []const u8) u32 {
