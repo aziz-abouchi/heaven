@@ -30,4 +30,11 @@ doctor_json _ =
   let json12 = string_concat json11 (string_concat "," (doctor_json_entry "Security methodology" "docs/spec/_security_methodology.md")) in
   string_concat json12 "]}"
 
+-- CI probes keep each helper independently observable if evaluation fails.
+putsln (string_concat "probe: " "string_concat")
+putsln (entry_name "probe")
+putsln (entry_status_prefix "probe")
+putsln (entry_status "probe" "build.zig")
+putsln (entry_path_prefix "probe" "build.zig")
+putsln (doctor_json_entry "probe" "build.zig")
 putsln (doctor_json 0)
