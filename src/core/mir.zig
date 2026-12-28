@@ -1626,6 +1626,9 @@ test "mir — direct call argument metadata is checked against Core parameter co
         .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .call_user = .{ .dest = destination, .name = function_sym, .args = &.{argument} } }}) },
         .terminator = .fallthrough,
     });
+    // Legacy producers may not yet attach argument metadata; validation must
+    // tolerate absence rather than inventing a type or quantity.
+    try mir.validateTypedSsaMetadata();
     try std.testing.expectError(error.CallArgumentLogicalTypeMismatch, mir.validateTypedSsaMetadata());
 
     try mir.setValueMetadata(argument, .{
