@@ -128,7 +128,7 @@ Hab conserve son modèle de composants et ses transitions MVU en Heaven, et adop
 ## Benchmark comparatif GREEN & FAST
 
 Le scorecard natif compare actuellement Heaven/QBE, C, C++, Rust, Zig et Go
-sur des workloads communs de calcul entier et d'accès mémoire. Après le build,
+sur trois workloads communs : calcul entier, accès mémoire et récursion. Après le build,
 lancer :
 
 ```sh
