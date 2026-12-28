@@ -169,6 +169,7 @@ jobs:
           REQUIRE_WASM: "1"
         run: |
           zig build -Dnetwork=false
+          bash tests/mcp/stdio_framing.sh
           bash tests/diff/run.sh
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
