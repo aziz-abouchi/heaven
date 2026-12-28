@@ -37,7 +37,7 @@ required because the report includes a bootstrap interval for the median.
 
 The current scorecard has three workloads:
 
-1. Integer arithmetic and loop/control-flow overhead.
+1. Linear recursive exponentiation (3^30), with the same recurrence in all six languages.
 2. Allocation, sequential writes and reads over an 8 MiB buffer.
 3. Naive recursive Fibonacci(30), stressing recursive calls and branching.
 
@@ -59,6 +59,8 @@ RAPL package energy is a hardware-domain measurement and includes unrelated
 system activity. RSS is sampled and may miss short peaks. Missing metrics
 remain unavailable; they are never replaced with zero or inferred from
 another metric.
+
+Each workload is implemented with the same algorithmic recurrence or memory-access pattern in all six languages. This does not erase differences in compiler optimization, ABI, runtime startup or generated code, which are part of the measured implementation.
 
 The benchmark validates only the exact observable result of each fixture.
 It does not prove that the implementations have identical internal behavior,
