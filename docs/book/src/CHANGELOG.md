@@ -1759,3 +1759,9 @@ sont déjà intégrées dans les chapitres :
 - Les URI valides qui ne correspondent pas à un document ouvert continuent de produire un résultat vide, distinct d'une erreur de structure des paramètres.
 - Ajout d'un test du code d'erreur, de l'identifiant de requête et du message JSON décodé.
 - L'annulation et les erreurs d'enveloppe `InvalidRequest` restent à traiter.
+
+
+## 2026-12-28 — Résultat hover pour document fermé
+
+- Une requête hover visant une URI valide mais non ouverte renvoie désormais `result: null` au lieu d'un contenu fictif « type info coming soon ».
+- Ajoute un test de sérialisation vérifiant l'identifiant de requête et la valeur JSON `null`.
