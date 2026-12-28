@@ -388,7 +388,7 @@ pub const Infer = struct {
         defer new_args.deinit(self.env.allocator);
         for (self.store.applyArgs(node)) |arg|
             try new_args.append(self.env.allocator, try self.resolveDeep(arg));
-        return @constCast(self.store).apply(new_func, new_args.items) catch error.StoreCapacityExceeded;
+        return @constCast(self.store).apply(new_func, new_args.items) catch |err| return err;
     }
 
     fn generalize(self: *Infer, ty: Id) TypeError!TypeScheme {
@@ -435,7 +435,7 @@ pub const Infer = struct {
                 defer args.deinit(self.env.allocator);
                 for (self.store.applyArgs(node)) |arg|
                     try args.append(self.env.allocator, try self.substituteSchemeType(arg, replacements));
-                return @constCast(self.store).apply(new_func, args.items) catch error.StoreCapacityExceeded;
+                return @constCast(self.store).apply(new_func, args.items) catch |err| return err;
             },
             else => return resolved,
         }
