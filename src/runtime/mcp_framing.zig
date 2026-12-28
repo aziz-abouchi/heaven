@@ -3,6 +3,16 @@ const std = @import("std");
 
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 
+/// Complete a write even when the underlying stream accepts only a prefix.
+pub fn writeAll(writer: anytype, bytes: []const u8) !void {
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        const written = try writer.write(bytes[offset..]);
+        if (written == 0) return error.WriteZero;
+        offset += written;
+    }
+}
+
 pub const FrameBuffer = struct {
     allocator: std.mem.Allocator,
     pending: std.ArrayListUnmanaged(u8) = .{},
@@ -120,4 +130,40 @@ test "empty lines and CRLF are handled" {
     defer allocator.free(message);
     try std.testing.expectEqualStrings("{\"id\":3}", message);
     try frames.finish();
+}
+
+test "writeAll retries partial writes until the frame is complete" {
+    const PartialWriter = struct {
+        output: *std.ArrayListUnmanaged(u8),
+        allocator: std.mem.Allocator,
+        max_chunk: usize,
+        pub fn write(self: *@This(), bytes: []const u8) !usize {
+            const count = @min(bytes.len, self.max_chunk);
+            try self.output.appendSlice(self.allocator, bytes[0..count]);
+            return count;
+        }
+    };
+    const allocator = std.testing.allocator;
+    var output: std.ArrayListUnmanaged(u8) = .{};
+    defer output.deinit(allocator);
+    var writer = PartialWriter{ .output = &output, .allocator = allocator, .max_chunk = 2 };
+    try writeAll(&writer, "abcdef");
+    try std.testing.expectEqualStrings("abcdef", output.items);
+}
+
+test "writeAll fails closed on zero progress and stream errors" {
+    const ZeroWriter = struct {
+        pub fn write(_: *@This(), _: []const u8) !usize {
+            return 0;
+        }
+    };
+    const ErrorWriter = struct {
+        pub fn write(_: *@This(), _: []const u8) !usize {
+            return error.BrokenPipe;
+        }
+    };
+    var zero = ZeroWriter{};
+    var broken = ErrorWriter{};
+    try std.testing.expectError(error.WriteZero, writeAll(&zero, "x"));
+    try std.testing.expectError(error.BrokenPipe, writeAll(&broken, "x"));
 }
