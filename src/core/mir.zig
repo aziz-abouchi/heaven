@@ -1569,8 +1569,12 @@ test "mir — direct call result metadata is checked against its declared Core s
     var mir = MirFunction.initWithStore(allocator, &store);
     defer mir.deinit();
     const result = mir.newReg();
+    const external_result = mir.newReg();
     try mir.blocks.append(allocator, .{
-        .instrs = .{ .items = try allocator.dupe(Instr, &.{.{ .call_user = .{ .dest = result, .name = function_sym, .args = &.{} } }}) },
+        .instrs = .{ .items = try allocator.dupe(Instr, &.{
+            .{ .call_user = .{ .dest = result, .name = function_sym, .args = &.{} } },
+            .{ .extern_call = .{ .dest = external_result, .name = function_sym, .args = &.{} } },
+        }) },
         .terminator = .fallthrough,
     });
 
@@ -1588,6 +1592,11 @@ test "mir — direct call result metadata is checked against its declared Core s
     try std.testing.expectError(error.CallResultQuantityMismatch, mir.validateTypedSsaMetadata());
 
     try mir.setValueMetadata(result, .{
+        .logical_type = .{ .dependent_expr = result_type },
+        .quantity = .linear,
+    });
+    try std.testing.expectError(error.MissingCallResultMetadata, mir.validateTypedSsaMetadata());
+    try mir.setValueMetadata(external_result, .{
         .logical_type = .{ .dependent_expr = result_type },
         .quantity = .linear,
     });
