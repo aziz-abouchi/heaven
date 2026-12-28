@@ -509,7 +509,7 @@ pub fn validateTypedCallResults(function: anytype, store: anytype) TypedSsaMetad
     for (function.blocks.items) |block| {
         for (block.instrs.items) |instruction| {
             switch (instruction) {
-                .call_user => |call| {
+                .call_user, .extern_call => |call| {
                     const signature = store.functionSignature(call.name) orelse continue;
                     const declared_type = signature.return_type;
                     const declared_quantity = signature.return_quantity;
