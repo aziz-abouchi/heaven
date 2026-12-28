@@ -46,7 +46,7 @@ def permission_policy_errors(path, source):
         if not entries:
             errors.append("empty or unsupported permissions block")
         for scope, value in entries:
-            if value in ("write", "write-all"):
+            if value == "write":
                 allowed = (
                     Path(path).name == "deploy.yml"
                     and job_name == "deploy"
@@ -54,6 +54,8 @@ def permission_policy_errors(path, source):
                 )
                 if not allowed:
                     errors.append(f"unexpected write permission {scope}: {value}")
+            elif value == "write-all":
+                errors.append(f"unexpected write permission {scope}: {value}")
             elif value not in ("read", "none"):
                 errors.append(f"unsupported permission value {scope}: {value}")
         if any(scope == "<inline>" for scope, _ in entries):
