@@ -357,3 +357,12 @@ test "LSP UTF-16 conversion does not count a partial UTF-8 sequence" {
     try std.testing.expectEqual(@as(u32, 0), lspCharacterFromByteColumn("éx", 0, 1));
     try std.testing.expectEqual(@as(u32, 1), lspCharacterFromByteColumn("aéx", 0, 2));
 }
+
+test "LSP JSON string encoder escapes control characters and preserves UTF-8" {
+    const allocator = std.testing.allocator;
+    var output: std.ArrayListUnmanaged(u8) = .{};
+    defer output.deinit(allocator);
+
+    try writeJsonString(allocator, output.writer(allocator), "backslash: \\ tab:\t carriage:\r unicode: é😀");
+    try std.testing.expectEqualStrings("\"backslash: \\\\ tab:\\t carriage:\\r unicode: é😀\"", output.items);
+}
