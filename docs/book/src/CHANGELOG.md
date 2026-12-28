@@ -1588,3 +1588,8 @@ sont déjà intégrées dans les chapitres :
 - Une plage de zéro registre est désormais un no-op dans `ValueMetadataTable.copyRemappedRange`.
 - Un offset élevé associé à une plage vide ne peut plus provoquer l'agrandissement inutile de la table ni une consommation mémoire disproportionnée.
 - Test de régression sur `maxInt(u32)` et conservation des métadonnées existantes.
+
+## 2026-12-28 — Auto-remappage MIR vide
+
+- Les plages de zéro registre sont des no-op même lorsque la source et la destination sont la même table.
+- Le contrôle d'alias reste appliqué aux plages non vides ; aucune entrée sparse ni plage de copie n'est créée pour le cas vide.
