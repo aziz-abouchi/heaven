@@ -170,6 +170,41 @@ pub const Scheduler = struct {
         StaleContinuation,
     };
 
+    /// Runtime restoration callback. It must restore the continuation
+    /// transactionally and must not re-enter this scheduler.
+    pub const RestoreContinuationFn = *const fn (
+        context: *anyopaque,
+        continuation_id: scheduler_task.ContinuationId,
+    ) anyerror!void;
+
+    /// Restore the captured execution state before making its task runnable.
+    /// If restoration fails, the task remains preempted and retains its token.
+    /// The runtime coordinator must serialize this operation with task events.
+    pub fn restoreAndRequeueContinuation(
+        self: *Scheduler,
+        task_index: usize,
+        token: ContinuationToken,
+        context: *anyopaque,
+        restore: RestoreContinuationFn,
+    ) anyerror!void {
+        const task = self.taskAt(task_index) orelse return RequeueContinuationError.InvalidTaskIndex;
+        if (task.state != .preempted) return RequeueContinuationError.TaskNotPreempted;
+        if (task.id != token.task_id or
+            task.continuation_id == null or
+            task.continuation_id.? != token.continuation_id or
+            task.continuation_generation != token.generation)
+        {
+            return RequeueContinuationError.StaleContinuation;
+        }
+
+        try restore(context, token.continuation_id);
+
+        // No fallible operation may occur between successful restoration and
+        // this state transition. The token is consumed exactly once.
+        task.continuation_id = null;
+        task.state = .ready;
+    }
+
     /// Requeue only after the runtime has restored the matching continuation.
     /// A token is one-shot: successful requeue clears its task-side identity.
     pub fn requeueRestoredContinuation(
@@ -439,6 +474,62 @@ test "scheduler preemption requires a captured continuation and requeues it once
     try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
     try std.testing.expectError(Scheduler.RequeueContinuationError.TaskNotPreempted,
         scheduler.requeueRestoredContinuation(0, token));
+}
+
+const RestoreProbe = struct {
+    calls: u32 = 0,
+    restored_id: ?scheduler_task.ContinuationId = null,
+    fail: bool = false,
+
+    fn restore(raw: *anyopaque, continuation_id: scheduler_task.ContinuationId) anyerror!void {
+        const self: *RestoreProbe = @ptrCast(@alignCast(raw));
+        self.calls += 1;
+        if (self.fail) return error.RestoreFailed;
+        self.restored_id = continuation_id;
+    }
+};
+
+test "restoreAndRequeue leaves task preempted when restoration fails" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 40 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 9000);
+
+    var probe = RestoreProbe{ .fail = true };
+    try std.testing.expectError(error.RestoreFailed, scheduler.restoreAndRequeueContinuation(
+        0,
+        token,
+        @ptrCast(&probe),
+        RestoreProbe.restore,
+    ));
+    try std.testing.expectEqual(@as(u32, 1), probe.calls);
+    try std.testing.expectEqual(TaskState.preempted, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 9000), scheduler.taskAt(0).?.continuation_id);
+    try std.testing.expectEqual(@as(?usize, null), scheduler.next());
+}
+
+test "restoreAndRequeue consumes the lease only after successful restoration" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 39 });
+    try scheduler.start(0);
+    const token = try scheduler.registerCapturedContinuation(0, 8999);
+
+    var probe = RestoreProbe{};
+    try scheduler.restoreAndRequeueContinuation(
+        0,
+        token,
+        @ptrCast(&probe),
+        RestoreProbe.restore,
+    );
+    try std.testing.expectEqual(@as(u32, 1), probe.calls);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, 8999), probe.restored_id);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+    try std.testing.expectEqual(@as(?scheduler_task.ContinuationId, null), scheduler.taskAt(0).?.continuation_id);
+    try std.testing.expectError(Scheduler.RequeueContinuationError.TaskNotPreempted,
+        scheduler.restoreAndRequeueContinuation(0, token, @ptrCast(&probe), RestoreProbe.restore));
+    try std.testing.expectEqual(@as(u32, 1), probe.calls);
 }
 
 test "scheduler rejects stale or cross-task continuation tokens" {
