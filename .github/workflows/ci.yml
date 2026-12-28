@@ -206,6 +206,8 @@ jobs:
 
       - name: MCP registry lifecycle (blocking)
         run: bash tests/mcp/registry_lifecycle.sh
+      - name: MCP stdio framing and bounded transport (blocking)
+        run: bash tests/mcp/stdio_framing.sh
 
       - name: Check STATUS.md freshness (status_gen --check)
         run: python3 scripts/status_gen.py --check

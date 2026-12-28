@@ -20,6 +20,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
+## Protocoles et intégrations
+
+- [`_mcp_stdio_framing.md`](./_mcp_stdio_framing.md) — framing NDJSON MCP borné, conservation des fragments, EOF tronqué et écritures complètes.
+
 ## Exécution et machine virtuelle
 
 - [_heaven_vm_architecture.md](./_heaven_vm_architecture.md) : contrat proposé HVM/HBC, ISA SSA à registres, validation, sandbox de capacités, continuations et paliers d'exécution. Aucun moteur complet ni format stable revendiqué.

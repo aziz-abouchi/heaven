@@ -6,6 +6,13 @@
 - Le panneau peut demander un instantané immédiat à l'ouverture, sans attendre la prochaine commande REPL.
 - Clarification : la mémoire des processus est une estimation de capacités, pas un RSS ou une mesure OS.
 
+## 2026-12-28 — Transport stdio MCP borné
+
+- Conserve les fragments JSON-RPC incomplets entre lectures stdin et traite plusieurs trames reçues dans un même bloc.
+- Limite chaque trame à 1 Mio ; EOF tronqué et dépassement ferment explicitement le transport.
+- Réessaie les lectures/écritures interrompues ; complète stdout jusqu'à consommation de tous les octets et traite l'absence de progrès comme une erreur.
+- Supprime les réponses aux notifications inconnues sans identifiant ; ajoute des tests de fragmentation, de batch, d'EOF et de taille maximale.
+
 ## 2026-12-28 — Emprunts Store dans l'inférence HM
 
 - Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType`, `substInType` et `inferApply`, y compris le callee imbriqué.
