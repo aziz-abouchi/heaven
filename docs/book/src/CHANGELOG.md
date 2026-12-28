@@ -1613,3 +1613,8 @@ sont déjà intégrées dans les chapitres :
 
 - `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
 - Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
+
+## 2026-12-28 — Validation uniforme des clés d'attente
+
+- Une régression vérifie qu'une source falsifiée est rejetée sans consommer l'attente par `wakeWait`, `abortWait` et `cancelWait`.
+- La clé valide reste utilisable après les trois rejets ; l'état bloqué et l'enregistrement actif restent inchangés.
