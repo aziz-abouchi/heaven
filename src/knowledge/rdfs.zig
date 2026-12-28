@@ -49,7 +49,8 @@ pub const Reasoner = struct {
     }
 
     /// Bounded variant used by orchestration and untrusted query paths.
-    /// `max_work` counts edge inspections across all breadth-first traversals.
+    /// `max_work` counts edge inspections, visited-node membership comparisons,
+    /// and direct-edge scans across all breadth-first traversals.
     pub fn closeBounded(
         self: *const Reasoner,
         store: *const store_mod.Store,
@@ -94,7 +95,7 @@ pub const Reasoner = struct {
                 const current = nodes.items[cursor];
 
                 if (!current.eql(start.from) and
-                    !hasDirectEdge(edges.items, start.from, current))
+                    !(try hasDirectEdgeBounded(edges.items, start.from, current, &work, max_work)))
                 {
                     var reverse_path: std.ArrayListUnmanaged(usize) = .{};
                     defer reverse_path.deinit(self.allocator);
@@ -141,9 +142,10 @@ pub const Reasoner = struct {
                 }
 
                 for (edges.items) |edge| {
+                    if (work == max_work) return error.WorkLimitExceeded;
                     work += 1;
-                    if (work > max_work) return error.WorkLimitExceeded;
-                    if (!edge.from.eql(current) or edge.to.eql(start.from) or containsNode(nodes.items, edge.to)) continue;
+                    if (!edge.from.eql(current) or edge.to.eql(start.from) or
+                        (try containsNodeBounded(nodes.items, edge.to, &work, max_work))) continue;
                     try nodes.append(self.allocator, edge.to);
                     try parent_nodes.append(self.allocator, cursor);
                     try parent_edges.append(self.allocator, edge.assertion_index);
@@ -157,8 +159,8 @@ pub const Reasoner = struct {
     /// Applies the RDFS9 rule: if x rdf:type A and A rdfs:subClassOf B,
     /// infer x rdf:type B. The source Store remains immutable and each result
     /// references the exact source snapshot and ordered premise chain.
-    /// `max_work` counts both edge inspections and source assertions scanned
-    /// while suppressing already asserted type triples.
+    /// `max_work` counts edge inspections, visited-node membership comparisons,
+    /// and source assertions scanned while suppressing already asserted types.
     pub fn inferTypesBounded(
         self: *const Reasoner,
         store: *const store_mod.Store,
@@ -254,7 +256,8 @@ pub const Reasoner = struct {
                 for (edges.items) |edge| {
                     if (work == max_work) return error.WorkLimitExceeded;
                     work += 1;
-                    if (!edge.from.eql(current) or containsNode(nodes.items, edge.to)) continue;
+                    if (!edge.from.eql(current) or
+                        (try containsNodeBounded(nodes.items, edge.to, &work, max_work))) continue;
                     try nodes.append(self.allocator, edge.to);
                     try parent_nodes.append(self.allocator, cursor);
                     try parent_edges.append(self.allocator, edge.assertion_index);
@@ -396,15 +399,30 @@ fn isSubclassAssertion(value: assertion.Assertion) bool {
     };
 }
 
-fn containsNode(nodes: []const resource.Node, wanted: resource.Node) bool {
+fn containsNodeBounded(
+    nodes: []const resource.Node,
+    wanted: resource.Node,
+    work: *usize,
+    max_work: usize,
+) error{WorkLimitExceeded}!bool {
     for (nodes) |node| {
+        if (work.* == max_work) return error.WorkLimitExceeded;
+        work.* += 1;
         if (node.eql(wanted)) return true;
     }
     return false;
 }
 
-fn hasDirectEdge(edges: []const Edge, from: resource.Node, to: resource.Node) bool {
+fn hasDirectEdgeBounded(
+    edges: []const Edge,
+    from: resource.Node,
+    to: resource.Node,
+    work: *usize,
+    max_work: usize,
+) error{WorkLimitExceeded}!bool {
     for (edges) |edge| {
+        if (work.* == max_work) return error.WorkLimitExceeded;
+        work.* += 1;
         if (edge.from.eql(from) and edge.to.eql(to)) return true;
     }
     return false;
