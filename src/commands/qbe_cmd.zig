@@ -39,6 +39,59 @@ fn profileCompilePhase(enabled: bool, phase: []const u8, started_ns: i128) i128 
     }
     return now;
 }
+
+/// Per-invocation temporary workspace. A unique directory prevents concurrent
+/// compile-qbe/bench-qbe processes from overwriting one another's QBE files.
+const TempDir = struct {
+    parent: std.fs.Dir,
+    dir: std.fs.Dir,
+    name: []u8,
+
+    fn init(allocator: std.mem.Allocator) !TempDir {
+        var parent = try std.fs.cwd().makeOpenPath(".zig-qbe-tmp", .{});
+        errdefer parent.close();
+
+        var random_id: [16]u8 = undefined;
+        std.crypto.random.bytes(random_id[0..]);
+        const name = try std.fmt.allocPrint(
+            allocator,
+            "{x}",
+            .{std.mem.readInt(u128, &random_id, .little)},
+        );
+        errdefer allocator.free(name);
+
+        const dir = try parent.makeOpenPath(name, .{});
+        errdefer {
+            dir.close();
+            parent.deleteTree(name) catch {};
+        }
+        return .{ .parent = parent, .dir = dir, .name = name };
+    }
+
+    fn deinit(self: *TempDir, allocator: std.mem.Allocator) void {
+        self.dir.close();
+        self.parent.deleteTree(self.name) catch {};
+        self.parent.close();
+        allocator.free(self.name);
+    }
+};
+
+/// Stream-copy an artifact to its final path using an atomic destination file.
+/// Avoids reading the complete executable/assembly into a temporary heap buffer.
+fn copyOutputAtomically(
+    source_dir: std.fs.Dir,
+    source_path: []const u8,
+    output_path: []const u8,
+) !void {
+    const parent_path = std.fs.path.dirname(output_path) orelse ".";
+    const basename = std.fs.path.basename(output_path);
+    var destination_dir = if (std.fs.path.isAbsolute(parent_path))
+        try std.fs.openDirAbsolute(parent_path, .{})
+    else
+        try std.fs.cwd().openDir(parent_path, .{});
+    defer destination_dir.close();
+    try source_dir.copyFile(source_path, destination_dir, basename, .{});
+}
 /// Detecte une ligne de definition (fn, let, data, theorem) qui doit
 /// etre evaluee pour peupler engine.fns / engine.macros / etc., plutot
 /// que compilee directement en MIR.
@@ -333,8 +386,9 @@ pub fn runCompileQbe(
         return error.QbeNotFound;
     };
 
-    var tmp_dir = try std.fs.cwd().makeOpenPath(".zig-qbe-tmp", .{});
-    defer tmp_dir.close();
+    var temp = try TempDir.init(alloc);
+    defer temp.deinit(alloc);
+    const tmp_dir = temp.dir;
 
     try tmp_dir.writeFile(.{ .sub_path = "prog.ssa", .data = ssa });
 
@@ -350,9 +404,7 @@ pub fn runCompileQbe(
         // Cross-compilation : on s'arrete a l'assembleur.
         // Un cross-cc (gcc-aarch64-linux-gnu, gcc-riscv64-linux-gnu, ...)
         // est necessaire pour produire le binaire final. Non gere ici.
-        const asm_text = try tmp_dir.readFileAlloc(alloc, "prog.s", 32 * 1024 * 1024);
-        defer alloc.free(asm_text);
-        try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = asm_text });
+        try copyOutputAtomically(tmp_dir, "prog.s", out_path);
         _ = profileCompilePhase(profile, "assembly-output", phase_started);
         platform.debug.print(
             "[COMPILE-QBE] {s} -> {s} (asm pour target '{s}', pas de binaire)\n",
@@ -380,12 +432,12 @@ pub fn runCompileQbe(
     }
     phase_started = profileCompilePhase(profile, "native-link", phase_started);
 
-    // 8. Copier prog vers out_path, puis rendre executable
-    const bin = try tmp_dir.readFileAlloc(alloc, "prog", 32 * 1024 * 1024);
-    defer alloc.free(bin);
-    try std.fs.cwd().writeFile(.{ .sub_path = out_path, .data = bin });
-    // Le bit executable n'est pas conserve par writeFile.
-    const out_file = try std.fs.cwd().openFile(out_path, .{});
+    // 8. Copier prog vers out_path sans bufferiser le binaire complet.
+    try copyOutputAtomically(tmp_dir, "prog", out_path);
+    const out_file = if (std.fs.path.isAbsolute(out_path))
+        try std.fs.openFileAbsolute(out_path, .{})
+    else
+        try std.fs.cwd().openFile(out_path, .{});
     defer out_file.close();
     if (comptime @import("builtin").os.tag != .windows) {
         try out_file.chmod(0o755);
@@ -547,9 +599,10 @@ pub fn runBenchQbe(
     const n: u32 = if (iterations == 0) 100 else iterations;
     const m: u32 = if (loop_count == 0) 1 else loop_count;
 
-    // Repertoire temporaire pour le binaire.
-    var tmp_dir = try std.fs.cwd().makeOpenPath(".zig-qbe-tmp", .{});
-    defer tmp_dir.close();
+    // Workspace propre à cette invocation, sûr en présence de compilations parallèles.
+    var temp = try TempDir.init(alloc);
+    defer temp.deinit(alloc);
+    const tmp_dir = temp.dir;
 
     // 1. Compiler dans tmp_dir/prog-bench
     {
