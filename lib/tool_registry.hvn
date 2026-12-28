@@ -55,7 +55,6 @@ tool_dispatchable (Tool n d p e k) =
 
 -- Validation means a blocking MCP end-to-end discriminator exists.
 -- This is intentionally narrower than "stable" or "dispatchable".
-validated_for "mlcpd_equiv" = true
 validated_for "heaven_prove" = true
 validated_for _ = false
 
