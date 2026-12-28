@@ -1,0 +1,29 @@
+-- B3.1-b : Émission QBE partielle (validation des briques de base)
+
+data Reg = Reg String
+data Instr = Add Reg Reg | Ret Reg
+data InstrList = INil | ICons Instr InstrList
+data Block = Block String InstrList
+data MirFn = MirFn String String String Block
+
+fmt_reg (Reg name) = string_concat "%" name
+fmt_instr (Add r1 r2) = string_concat (string_concat "  %res = add w " (fmt_reg r1)) (string_concat ", " (fmt_reg r2))
+fmt_instr (Ret r) = string_concat "  ret w " (fmt_reg r)
+
+fmt_instrs INil = ""
+fmt_instrs (ICons i INil) = fmt_instr i
+fmt_instrs (ICons i rest) = string_concat (string_concat (fmt_instr i) "\n") (fmt_instrs rest)
+
+fmt_block (Block label instrs) = string_concat (string_concat (string_concat "@" label) ":\n") (fmt_instrs instrs)
+
+-- Tests de validation des briques de base
+test "fmt_reg": (fmt_reg (Reg "x")) == "%x"
+test "fmt_instr Add": (fmt_instr (Add (Reg "a") (Reg "b"))) == "  %res = add w %a, %b"
+test "fmt_instr Ret": (fmt_instr (Ret (Reg "x"))) == "  ret w %x"
+test "fmt_instrs vide": (fmt_instrs INil) == ""
+test "fmt_instrs single": (fmt_instrs (ICons (Ret (Reg "x")) INil)) == "  ret w %x"
+
+-- Test du bloc complet
+test "fmt_block":
+  let blk = Block "start" (ICons (Ret (Reg "x")) INil) in
+  (fmt_block blk) == "@start:\n  ret w %x\n"
