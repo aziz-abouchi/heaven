@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCTOR = ROOT / 'tools' / 'heaven-doctor.py'
 
 class DoctorTests(unittest.TestCase):
-    def run_doctor(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([sys.executable, str(DOCTOR), *args], capture_output=True, text=True, check=False)
+    def run_doctor(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([sys.executable, str(DOCTOR), *args], capture_output=True, text=True, check=False, env=env)
 
     def test_json_output_is_machine_readable(self) -> None:
         result = self.run_doctor('--json')
@@ -34,13 +35,23 @@ class DoctorTests(unittest.TestCase):
             root = Path(directory)
             for relative in ('build.zig', 'build.zig.zon', 'build.sh', 'src', 'core/test_suite.hvn'):
                 path = root / relative
-                path.mkdir(parents=True, exist_ok=True) if relative in ('src', 'core') else path.parent.mkdir(parents=True, exist_ok=True)
-                if relative not in ('src', 'core'):
+                if relative == 'src':
+                    path.mkdir(parents=True, exist_ok=True)
+                else:
+                    path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text('', encoding='utf-8')
-            normal = self.run_doctor('--root', directory, '--json')
-            strict = self.run_doctor('--root', directory, '--json', '--strict')
-            self.assertEqual(normal.returncode, 1 if json.loads(normal.stdout)['errors'] else 0)
+            bin_dir = root / 'bin'
+            bin_dir.mkdir()
+            zig = bin_dir / 'zig'
+            zig.write_text('#!/bin/sh\\necho 0.15.2\\n', encoding='utf-8')
+            zig.chmod(0o755)
+            env = os.environ.copy()
+            env['PATH'] = str(bin_dir) + os.pathsep + env.get('PATH', '')
+            normal = self.run_doctor('--root', directory, '--json', env=env)
+            strict = self.run_doctor('--root', directory, '--json', '--strict', env=env)
+            self.assertEqual(json.loads(normal.stdout)['errors'], 0)
+            self.assertGreater(json.loads(normal.stdout)['warnings'], 0)
+            self.assertEqual(normal.returncode, 0)
             self.assertEqual(strict.returncode, 1)
-
 if __name__ == '__main__':
     unittest.main()
