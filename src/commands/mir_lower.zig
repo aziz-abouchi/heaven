@@ -70,9 +70,11 @@ pub fn compileRoot(
 
     // Reject incomplete CFGs before any MIR consumer sees them.
     try mir.mir_validate.validate(&mf);
+    try mir.mir_validate.validateTypedSsaMetadata(&mf);
     var fn_it = mf.fn_defs.iterator();
     while (fn_it.next()) |entry_fn| {
         try mir.mir_validate.validate(&entry_fn.value_ptr.fn_mir);
+        try mir.mir_validate.validateTypedSsaMetadata(&entry_fn.value_ptr.fn_mir);
     }
 
     return mf;
