@@ -72,8 +72,7 @@ test "global_select_duality_of_local_endpoints" :
 
 test "global_projection_preserves_peer_order_for_middle_role" :
   M.project_mult "B" (M.proto_3 0) ==
-    M.STSeq
-      (M.STRecvFrom "A" "B" "Hello" M.STEnd)
+    M.STRecvFrom "A" "B" "Hello"
       (M.STSendTo "B" "C" "World" M.STEnd)
 
 test "global_projection_rejects_ambiguous_external_label" :
