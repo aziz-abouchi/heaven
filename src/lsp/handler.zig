@@ -90,7 +90,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     var result_buf: std.ArrayListUnmanaged(u8) = .{};
     defer result_buf.deinit(allocator);
     const result_writer = result_buf.writer(allocator);
-    try result_writer.writeAll("{\\\"contents\\\":{\\\"kind\\\":\\\"markdown\\\",\\\"value\\\":");
+    try result_writer.writeAll("{\"contents\":{\"kind\":\"markdown\",\"value\":");
     try writeJsonString(allocator, result_writer, msg);
     try result_writer.writeAll("}}");
 
