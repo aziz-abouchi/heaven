@@ -1,6 +1,6 @@
 # MCP stdio transport
 
-**Status:** bounded incremental newline-delimited framing and complete stdout writes are implemented; end-to-end echo fidelity and full protocol error-ID coverage remain open.
+**Status:** bounded incremental newline-delimited framing, complete stdout writes and process-level initialize/tools-list framing tests are implemented; end-to-end echo fidelity and full protocol error-ID coverage remain open.
 
 ## Framing contract
 
@@ -33,4 +33,4 @@
 
 - Add a process-level MCP echo test with quotes, backslashes, newlines and non-ASCII text and compare the exact returned string.
 - Preserve request IDs in protocol error responses and validate malformed ID types.
-- Exercise transport behavior through the actual stdin/stdout process boundary, not only unit tests.
+- Add process-level echo fidelity coverage with quotes, backslashes, newlines and non-ASCII text; the current process harness validates initialize, authoritative `tools/list`, fragmented/batched frames, notification suppression, truncated EOF and the frame budget.
