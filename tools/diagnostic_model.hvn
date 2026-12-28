@@ -113,14 +113,14 @@ ascii_digit c = (and (>= c 48) (<= c 57))
 ascii_code_char c = (or (ascii_upper c) (ascii_digit c))
 
 code_prefix_valid code i stop =
-  if (>= i stop) then true
-  else (and (ascii_code_char (string_char_at code i))
-            (code_prefix_valid code (+ i 1) stop))
+  (if (>= i stop) true
+    (and (ascii_code_char (string_char_at code i))
+         (code_prefix_valid code (+ i 1) stop)))
 
 code_suffix_digits code i end =
-  if (>= i end) then true
-  else (and (ascii_digit (string_char_at code i))
-            (code_suffix_digits code (+ i 1) end))
+  (if (>= i end) true
+    (and (ascii_digit (string_char_at code i))
+         (code_suffix_digits code (+ i 1) end)))
 
 code_suffix_valid code n suffix_len =
   (let prefix_end (- n suffix_len)
