@@ -79,6 +79,13 @@ class DocgenSummaryTests(unittest.TestCase):
             root = Path(temp)
             (root / "commit").write_text("old-commit\n", encoding="utf-8")
             (root / "complete").touch()
+            for marker, filename in (
+                ("zig-test", "zig-test.log"),
+                ("test-regression", "test-regression.log"),
+                ("test-files", "test-files.log"),
+            ):
+                (root / f"{marker}.ok").touch()
+                (root / filename).write_text("summary", encoding="utf-8")
             git_result = subprocess.CompletedProcess(["git"], 0, stdout="current-commit\n")
             with patch.object(DOCGEN.subprocess, "run", return_value=git_result):
                 with self.assertRaisesRegex(ValueError, "different commit"):
