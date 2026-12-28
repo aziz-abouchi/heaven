@@ -17,6 +17,7 @@
 
 const std = @import("std");
 const mcp_label = @import("mcp_label.zig");
+const mcp_framing = @import("mcp_framing.zig");
 const Allocator = std.mem.Allocator;
 const platform = @import("platform");
 const heaven_expr_mod = @import("heaven_expr");
@@ -58,6 +59,17 @@ fn jsonValueMatchesSchemaType(value: std.json.Value, schema_type: []const u8) bo
     if (std.mem.eql(u8, schema_type, "array")) return value == .array;
     if (std.mem.eql(u8, schema_type, "null")) return value == .null;
     return false;
+}
+
+const StdoutWriter = struct {
+    pub fn write(_: *@This(), bytes: []const u8) !usize {
+        return platform.writeStdout(bytes);
+    }
+};
+
+fn writeAllStdout(bytes: []const u8) !void {
+    var writer = StdoutWriter{};
+    try mcp_framing.writeAll(&writer, bytes);
 }
 
 pub const McpServer = struct {
@@ -105,33 +117,30 @@ pub const McpServer = struct {
             self.registry_json_cache = null;
         }
         if (self.heaven) |h| {
+            // Heaven.deinit owns and destroys the Heaven allocation itself.
             h.deinit();
-            self.allocator.destroy(h);
             self.heaven = null;
         }
     }
 
-    /// Boucle principale MCP: lit JSON-RPC sur stdin, répond sur stdout
+    /// Boucle principale MCP: assemble les frames JSON-RPC indépendamment
+    /// des frontières read(2), avec une limite stricte de 1 MiB par message.
     pub fn run(self: *McpServer) !void {
+        var frames = mcp_framing.FrameBuffer.init(self.allocator);
+        defer frames.deinit();
         var buf: [65536]u8 = undefined;
 
         while (true) {
-            const bytes_read = platform.readStdin(&buf) catch break;
-            if (bytes_read == 0) break;
-            const data = buf[0..bytes_read];
+            const bytes_read = platform.readStdin(&buf) catch return error.IoError;
+            if (bytes_read == 0) {
+                try frames.finish();
+                break;
+            }
+            try frames.append(buf[0..bytes_read]);
 
-            // Traiter chaque ligne JSON séparément (newline-delimited JSON-RPC)
-            var remaining = data;
-            while (remaining.len > 0) {
-                const newline_pos = std.mem.indexOfScalar(u8, remaining, '\n');
-                const line_end = newline_pos orelse remaining.len;
-                const line = std.mem.trim(u8, remaining[0..line_end], " \t\r");
-                remaining = if (newline_pos != null) remaining[line_end + 1 ..] else "";
-
+            while (try frames.popFrame()) |line| {
+                defer self.allocator.free(line);
                 if (line.len == 0) continue;
-
-                // notifications/initialized n'a pas de réponse
-                if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) continue;
 
                 const response = self.handleMessage(line) catch |err| {
                     const err_msg = switch (err) {
@@ -139,14 +148,14 @@ pub const McpServer = struct {
                         error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
                         else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
                     };
-                    _ = platform.writeStdout(err_msg) catch {};
+                    try writeAllStdout(err_msg);
                     continue;
                 };
 
                 if (response.len > 0) {
-                    _ = platform.writeStdout(response) catch {};
-                    _ = platform.writeStdout("\n") catch {};
-                    self.allocator.free(response);
+                    defer self.allocator.free(response);
+                    try writeAllStdout(response);
+                    try writeAllStdout("\n");
                 }
             }
         }
@@ -163,7 +172,12 @@ pub const McpServer = struct {
         if (method != .string) return error.InvalidJson;
         const method_str = method.string;
 
+        // JSON-RPC notifications have no id and must never receive a response.
+        if (std.mem.eql(u8, method_str, "notifications/initialized")) return "";
         const id = root.object.get("id");
+        if (id == null) return "";
+        if (id.? != .string and id.? != .integer and id.? != .float and id.? != .number_string)
+            return error.InvalidJson;
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -172,16 +186,13 @@ pub const McpServer = struct {
             );
         }
 
-        if (std.mem.eql(u8, method_str, "notifications/initialized")) {
-            return ""; // Pas de réponse pour les notifications
-        }
-
         if (std.mem.eql(u8, method_str, "tools/list")) {
             return try self.formatToolsList(id);
         }
 
         if (std.mem.eql(u8, method_str, "tools/call")) {
             const params = root.object.get("params") orelse return error.InvalidJson;
+            if (params != .object) return error.InvalidJson;
             const tool_name = params.object.get("name") orelse return error.InvalidJson;
             if (tool_name != .string) return error.InvalidJson;
             const args = params.object.get("arguments");
@@ -192,18 +203,19 @@ pub const McpServer = struct {
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
-        if (id) |i| {
-            if (i == .integer) {
-                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{d}}}", .{ result_json, i.integer });
+        if (id) |value| {
+            if (value == .integer or value == .float or value == .number_string or value == .string) {
+                const encoded_id = try std.json.Stringify.valueAlloc(self.allocator, value, .{});
+                defer self.allocator.free(encoded_id);
+                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{s}}}", .{ result_json, encoded_id });
             }
         }
         return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":null}}", .{result_json});
     }
 
     /// Dispatch un tool Heaven (kind=0) via `TT.run_tool`. Construit le
-    /// JSON body `{"name":"<name>","arguments":<args>}`, échappe les `"`
-    /// internes, et strippe les quotes externes du résultat (heaven.eval
-    /// retourne `"<result>"`). Session 46, B3.
+    /// JSON body, l'encode comme chaîne Heaven, puis décode la valeur JSON
+    /// retournée par `heaven.eval` avant de l'envelopper dans MCP.
     fn callHeavenTool(self: *McpServer, name: []const u8, args: ?std.json.Value) ![]u8 {
         var h = self.heaven.?;
         var buf = std.ArrayListUnmanaged(u8){};
@@ -230,11 +242,14 @@ pub const McpServer = struct {
             return try self.allocator.dupe(u8, "error: heaven tool call failed");
         defer self.allocator.free(res);
 
-        var body = res;
-        if (body.len >= 2 and body[0] == '"' and body[body.len - 1] == '"') {
-            body = body[1 .. body.len - 1];
+        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, res, .{}) catch {
+            return try self.allocator.dupe(u8, res);
+        };
+        defer decoded.deinit();
+        if (decoded.value == .string) {
+            return try self.allocator.dupe(u8, decoded.value.string);
         }
-        return try self.allocator.dupe(u8, body);
+        return try self.allocator.dupe(u8, res);
     }
 
     /// Charge (ou récupère du cache) le JSON du registre 16 tools.
@@ -250,10 +265,13 @@ pub const McpServer = struct {
             return empty;
         };
         defer self.allocator.free(raw);
-        var body = raw;
-        if (body.len >= 2 and body[0] == '"' and body[body.len - 1] == '"') {
-            body = body[1 .. body.len - 1];
-        }
+        const decoded = std.json.parseFromSlice(std.json.Value, self.allocator, raw, .{}) catch {
+            const fallback = try self.allocator.dupe(u8, "{\"tools\":[]}");
+            self.registry_json_cache = fallback;
+            return fallback;
+        };
+        defer decoded.deinit();
+        const body = if (decoded.value == .string) decoded.value.string else raw;
         const owned = try self.allocator.dupe(u8, body);
         self.registry_json_cache = owned;
         return owned;
@@ -283,7 +301,43 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
                 break;
             }
         }
-        const schema = schema_value orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        // Native Zig tools keep a compiled-in schema as a last-resort source
+        // when an older/incomplete registry export omits inputSchema. Registry
+        // dispatchability remains the admission gate in callTool; this fallback
+        // only validates arguments for tools already present in self.tools.
+        var nested_schema: ?std.json.Parsed(std.json.Value) = null;
+        defer if (nested_schema) |parsed_schema| parsed_schema.deinit();
+        var schema_field = schema_value;
+        if (schema_field == null) {
+            for (self.tools) |native_tool| {
+                if (std.mem.eql(u8, native_tool.name, name)) {
+                    nested_schema = try std.json.parseFromSlice(
+                        std.json.Value,
+                        self.allocator,
+                        native_tool.input_schema,
+                        .{},
+                    );
+                    schema_field = nested_schema.?.value;
+                    break;
+                }
+            }
+        }
+        const schema_value_final = schema_field orelse return try self.allocator.dupe(u8, "tool schema is missing");
+        // Accept an already-decoded schema object or decode a string schema
+        // before validating its shape.
+        const schema: std.json.Value = switch (schema_value_final) {
+            .object => schema_value_final,
+            .string => blk: {
+                nested_schema = try std.json.parseFromSlice(
+                    std.json.Value,
+                    self.allocator,
+                    schema_value_final.string,
+                    .{},
+                );
+                break :blk nested_schema.?.value;
+            },
+            else => return error.InvalidJson,
+        };
         if (schema != .object) return error.InvalidJson;
         const schema_kind = schema.object.get("type") orelse return error.InvalidJson;
         if (schema_kind != .string or !std.mem.eql(u8, schema_kind.string, "object")) return error.InvalidJson;
@@ -789,3 +843,41 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     try std.testing.expect(scalar != null);
     std.testing.allocator.free(scalar.?);
 }
+
+test "MCP formatResponse preserves string and integer request ids" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    const string_id = try server.formatResponse(.{ .string = "req-\"1" }, "null");
+    defer allocator.free(string_id);
+    const parsed_string = try std.json.parseFromSlice(std.json.Value, allocator, string_id, .{});
+    defer parsed_string.deinit();
+    try std.testing.expectEqualStrings("req-\"1", parsed_string.value.object.get("id").?.string);
+
+    const integer_id = try server.formatResponse(.{ .integer = 42 }, "[]");
+    defer allocator.free(integer_id);
+    const parsed_integer = try std.json.parseFromSlice(std.json.Value, allocator, integer_id, .{});
+    defer parsed_integer.deinit();
+    try std.testing.expectEqual(@as(i64, 42), parsed_integer.value.object.get("id").?.integer);
+}
+
+test "MCP notifications never produce a response" {
+    const allocator = std.testing.allocator;
+    var server = McpServer.init(allocator);
+    const response = try server.handleMessage("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{}}");
+    try std.testing.expectEqual(@as(usize, 0), response.len);
+}
+
+
+test "MCP rejects non-object tool-call params without panicking" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    try std.testing.expectError(error.InvalidJson, server.handleMessage("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":[]}"));
+}
+
+test "MCP notification detection is independent of JSON property order and whitespace" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    const response = try server.handleMessage("{ \"params\": {}, \"method\": \"notifications/progress\", \"jsonrpc\": \"2.0\" }");
+    try std.testing.expectEqual(@as(usize, 0), response.len);
+}
+
