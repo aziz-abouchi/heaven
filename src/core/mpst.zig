@@ -44,7 +44,7 @@ pub const SessionType = union(enum) {
             }
             var tail = entry;
             while (nextNode(tail).? != entry) tail = nextNode(tail).?;
-            tail.?.* = .end;
+            tail.* = .end;
         }
 
         var current = nextNode(self);
