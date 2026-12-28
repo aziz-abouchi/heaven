@@ -23,7 +23,7 @@ tools = {
     "echo": ({"text": "hello"}, ["text"]),
     "time_now": ({}, []),
     "time_ms": ({}, []),
-    "fs_read": ({"path": "src/core/test_data/age_check_python.json"}, ["path"]),
+    "fs_read": ({"path": "build.zig"}, ["path"]),
     "count_chars": ({"text": "hello"}, ["text"]),
     "heaven_eval": ({"expression": "1 + 2"}, ["expression"]),
     "heaven_derive": ({"expression": "x^2", "variable": "x"}, ["expression"]),
