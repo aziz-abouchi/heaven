@@ -233,3 +233,25 @@ L'inférence HM de `src/core/types.zig` conserve un `*const Store`, mais plusieu
 | `Infer.typeOf(.bind)` | L'inférence/généralisation de la valeur peut déplacer `Store.pool` et `Store.nodes` avant la lecture du corps ou du symbole de liaison. | Copie des IDs valeur/corps et du symbole du bind avant la récursion ; test forçant la croissance des deux tableaux. |
 
 Tests de croissance forcée : résolution profonde et substitution de schéma sur applications imbriquées, application d'ordre supérieur multi-arguments, opérateurs arithmétiques imbriqués et bind dont la valeur est une lambda. Cette tranche réduit le risque identifié ; l'audit S0 #38 reste ouvert pour les autres consommateurs et effets transitifs.
+
+
+### Audit complémentaire — consommateurs de slices classés (2026-12-28)
+
+Une revue ciblée des consommateurs de pool.items / span_a.slice a classé les chemins suivants à partir de leurs signatures et de leurs effets transitifs observés. Cette classification ne clôt pas l'inventaire global.
+
+| Chemin | Classification | Justification |
+|---|---|---|
+| canon.compareExpr | Lecture seule | *const Store, comparaison récursive uniquement ; aucun ajout de nœud/span. |
+| pattern.exprStructuralEq | Lecture seule | *const Store, comparaison récursive sans reconstruction. |
+| Rule.fromNode | Lecture seule | Extrait des IDs scalaires d'une relation et retourne sans mutation. |
+| proof.isPeanoTerm | Lecture seule | Parcours récursif et lecture de littéraux/symboles uniquement. |
+| proof.rewritePeano | Lecture jusqu'au retour | Vérifie les spans et retourne un ID scalaire ; aucune mutation pendant la durée de la slice. |
+| AstDiff.diffChildren | Lecture seule | Parcours récursif qui écrit uniquement dans le writer de sortie. |
+| commands.format.writeAst | Lecture seule du Store | La récursion fait croître le buffer de formatage, pas le Store. |
+| Transform.isArithmeticNode / exprEqual / findFirstSymbol | Lecture seule | Parcours du graphe sans création de nœuds. |
+| Transform.rewriteBottomUp | Snapshot + IDs scalaires | Snapshot des enfants avant la descente ; pour les règles, lhs et rhs sont copiés en scalaires avant substitutePattern, qui peut muter le Store. |
+| SimplifyEngine.isFullyNumeric | Lecture seule | Récursion sans mutation. |
+| SimplifyEngine.simplifyOnePass | IDs scalaires avant récursion | Copie les deux IDs d'arguments avant les appels récursifs susceptibles de reconstruire le Store. |
+| SimplifyEngine.simplifyRec | Snapshot | Copie les enfants avant toute réécriture récursive. |
+
+Les cas « lecture seule » sont valables pour les implémentations revues sur cette tête : toute modification future du graphe d'appels doit refaire cette classification. Une fonction appelée depuis un parcours peut invalider l'emprunt même si la fonction locale ne modifie pas directement le Store.
