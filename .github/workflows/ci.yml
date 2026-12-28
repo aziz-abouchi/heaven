@@ -113,8 +113,6 @@ jobs:
           grep -F "$WIT_BINDGEN_VERSION" "$RUNNER_TEMP/wit-bindgen-version.txt"
 
       - name: Prepare vendor + build (native + wasm)
-        env:
-          HEAVEN_SKIP_TESTS: "1"
         run: bash build.sh
       - name: Run first Heaven-native doctor
         run: |
