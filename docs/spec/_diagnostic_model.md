@@ -1,26 +1,24 @@
 # Heaven diagnostic model
 
-**Status:** source-level typed model and validation smoke test; full CLI/LSP adoption remains incremental.
+**Status:** Heaven-native field predicates and validation smoke test; the stable aggregate record type and full CLI/LSP adoption remain future work.
 
-## Data contract
+## Validated field groups
 
-A diagnostic carries a stable code, a severity from the closed `error`/`warning`/`info`/`hint` vocabulary, a human-readable message, source, optional URI and source range, a bounded related-information count, a proof status from a closed vocabulary, optional help text, and optional proof metadata.
+The current model validates diagnostic fields at the boundary rather than pretending that a single aggregate Heaven record is already supported. This is intentional: the present frontend's record/ADT construction and pattern-matching limits do not yet provide a reliable representation for the full diagnostic payload.
 
-Source positions use zero-based UTF-16 code units, matching LSP. Ranges must have non-negative coordinates and an end position that is not before the start. Optional strings, ranges and related information are validated before serialization or transport.
+- Severity is restricted to `error`, `warning`, `info` and `hint`.
+- Proof status is restricted to `not_applicable`, `tested`, `differentially_validated`, `trusted` and `proved`.
+- Diagnostic codes require an uppercase initial and a bounded length. Adapters remain responsible for validating the complete code grammar until the parser exposes the required safe string primitives.
+- Positions are zero-based UTF-16 coordinates. Each coordinate must be non-negative; an end position must not precede its start.
+- Related-information count is limited to 64.
+- A `proved` claim requires explicit evidence with non-empty kernel identity, kernel version and certificate digest. Other statuses cannot carry proof evidence.
 
-## Proof claims
+## Trust boundary
 
-Proof status is independent of diagnostic severity. A `proved` claim is valid only when evidence is present and contains non-empty kernel identity, kernel version and certificate digest. Other statuses must not carry proof evidence; this prevents an unverified claim from being promoted to a proof result.
+Proof status is independent of severity and message wording. A consumer must never infer a proof claim from display text. A producer must validate the concrete related-information entries, URI, source range and all serialized values before allocating or emitting an LSP/CLI payload.
 
-## Diagnostic codes
+The 25 CI probes exercise accepted and rejected field combinations. They do not establish that all CLI, LSP or runtime producers have migrated, and they are not a formal proof of the implementation.
 
-Codes use an uppercase initial, a bounded alphanumeric body and three to five trailing digits. The validator rejects malformed and out-of-range values.
+## Next step
 
-## Implementation boundary
-
-The Heaven-native model is deliberately data-only. Producers must validate values at their boundary; consumers must not infer proof validity from severity, wording or a display label. The current smoke test exercises representative valid and invalid values. The shared model is not yet a claim that every CLI, LSP or runtime path has migrated.
-
-
-## Resource bounds
-
-The Heaven-native model caps related information at 64 entries per diagnostic. The source-level model validates the already-counted number of related entries and clamps its bounded counter to the 65 sentinel; transport adapters remain responsible for validating concrete entries and enforcing the limit before allocating or serializing them. Enum-like severity and proof-status values are represented as strings because the current Heaven data parser does not yet support multi-constructor declarations.
+Introduce a compiler-supported immutable diagnostic record (or a validated constructor API) with bounded related entries and explicit proof evidence. Then migrate CLI, LSP and runtime producers through adapters and add end-to-end serialization tests.
