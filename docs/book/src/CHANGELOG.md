@@ -134,6 +134,12 @@
 - Renomme la variable de version du document ouvert pour éviter le masquage de la version JSON-RPC de l'enveloppe.
 - Aucun changement de protocole ou de comportement ; correction confirmée par une nouvelle compilation CI à venir.
 
+## 2026-12-28 — Sérialisation JSON-RPC sûre du LSP
+
+- Ajoute les réponses et erreurs JSON-RPC avec identifiants numériques ou textuels validés.
+- Échappe les URI dans `publishDiagnostics` et transporte la version du document lorsqu'elle est connue.
+- Ajoute des tests de sérialisation pour les identifiants, messages d'erreur et URI contenant des caractères spéciaux.
+
 ## 2026-12-28 — Transport LSP incrémental et cycle multi-documents
 
 - Parse les enveloppes JSON-RPC 2.0 et préserve les identifiants de requête entiers ou textuels.
