@@ -422,7 +422,7 @@ fn writeAllStdout(bytes: []const u8) bool {
 
 fn writeMessage(content: []const u8) void {
     var header_buf: [64]u8 = undefined;
-    const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\\r\\n\\r\\n", .{content.len}) catch return;
+    const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\r\n\r\n", .{content.len}) catch return;
     if (!writeAllStdout(header)) return;
     _ = writeAllStdout(content);
 }
