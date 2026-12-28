@@ -74,32 +74,81 @@ def parse_heaven_test_totals(output):
     return (passed_total, test_total) if test_total > 0 else None
 
 
-def extract_facts():
+def load_test_evidence(directory):
+    directory = Path(directory)
+    required = (
+        ("zig-test", "zig-test.log"),
+        ("test-regression", "test-regression.log"),
+        ("test-files", "test-files.log"),
+    )
+    if not (directory / "complete").is_file():
+        raise ValueError("test evidence is not marked complete")
+    for marker, _ in required:
+        if not (directory / f"{marker}.ok").is_file():
+            raise ValueError(f"missing successful-command marker: {marker}.ok")
+
+    commit_path = directory / "commit"
+    if not commit_path.is_file():
+        raise ValueError("test evidence has no commit identity")
+    expected_commit = commit_path.read_text(encoding="utf-8").strip()
+    try:
+        current = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+            check=True, timeout=3
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"cannot verify current Git commit: {exc}") from exc
+    if not expected_commit or expected_commit != current:
+        raise ValueError("test evidence belongs to a different commit")
+
+    outputs = {}
+    for key, filename in required:
+        path = directory / filename
+        if not path.is_file():
+            raise ValueError(f"missing test log: {filename}")
+        outputs[key] = path.read_text(encoding="utf-8", errors="replace")
+    return outputs
+
+
+def extract_facts(test_results_dir=None):
+    EXIT_CODES.clear()
     f = {}
     red = []
 
-    # Chaque commande doit réussir ET produire le résumé attendu. Un log vide
-    # ou un changement de format ne peut pas fabriquer un compteur « vert ».
-    out = sh("zig", "build", "test", "--summary", "all")
-    zig_totals = parse_zig_test_summary(out)
+    if test_results_dir is None:
+        # Standalone/local mode: execute the suites and inspect their output.
+        zig_out = sh("zig", "build", "test", "--summary", "all")
+        regression_out = sh("zig", "build", "-Dnetwork=false", "test-regression")
+        files_out = sh("zig", "build", "-Dnetwork=false", "test-files")
+    else:
+        # CI mode: reuse logs from suites that already completed successfully.
+        # The complete marker is written only after every command succeeds.
+        try:
+            evidence = load_test_evidence(test_results_dir)
+        except (OSError, ValueError) as exc:
+            red.append(f"test evidence invalid: {exc}")
+            evidence = {}
+        zig_out = evidence.get("zig-test", "")
+        regression_out = evidence.get("test-regression", "")
+        files_out = evidence.get("test-files", "")
+
+    zig_totals = parse_zig_test_summary(zig_out)
     if zig_totals is None:
         red.append("zig build test : résumé absent ou invalide")
         f["tests_zig"] = f["tests_zig_total"] = "?"
     else:
         f["tests_zig"], f["tests_zig_total"] = map(str, zig_totals)
 
-    out = sh("zig", "build", "-Dnetwork=false", "test-regression")
-    regression_totals = parse_heaven_test_totals(out)
-    n_reg_leaks = out.count("MEMORY LEAK DETECTED")
+    regression_totals = parse_heaven_test_totals(regression_out)
+    n_reg_leaks = regression_out.count("MEMORY LEAK DETECTED")
     if regression_totals is None:
         red.append("test-regression : résumé Total absent ou invalide")
         n_reg, n_reg_total = 0, 0
     else:
         n_reg, n_reg_total = regression_totals
 
-    out = sh("zig", "build", "-Dnetwork=false", "test-files")
-    files_totals = parse_heaven_test_totals(out)
-    n_files_leaks = out.count("MEMORY LEAK DETECTED")
+    files_totals = parse_heaven_test_totals(files_out)
+    n_files_leaks = files_out.count("MEMORY LEAK DETECTED")
     if files_totals is None:
         red.append("test-files : résumé Total absent ou invalide")
         n_files, n_files_total = 0, 0
@@ -144,10 +193,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true",
                     help="Ne pas écrire, échouer si divergence")
+    ap.add_argument("--test-results-dir", type=Path,
+                    help="Réutiliser les journaux des suites déjà validées")
     args = ap.parse_args()
 
     print("Extraction des faits...")
-    facts = extract_facts()
+    facts = extract_facts(args.test_results_dir)
     for k, v in sorted(facts.items()):
         print(f"  {k} = {v}")
 
