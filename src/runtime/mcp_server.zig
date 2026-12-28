@@ -538,8 +538,7 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
         const escaped = try escapeJson(self.allocator, result_text);
         defer self.allocator.free(escaped);
 
-        const is_error = std.mem.startsWith(u8, result_text, "error:") or
-                        std.mem.startsWith(u8, result_text, "{\"error\":");
+        const is_error = isToolErrorResult(result_text);
         const content = try std.fmt.allocPrint(self.allocator,
             \\{{"content":[{{"type":"text","text":"{s}"}}],"isError":{s}}}
         , .{ escaped, if (is_error) "true" else "false" });
@@ -548,6 +547,24 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
         return self.formatResponse(id, content);
     }
 };
+
+/// Tool failures may originate in Heaven-native tools with different casing
+/// ("ERROR:" vs "error:"). MCP isError must reflect the semantic failure,
+/// not the spelling chosen by the implementation.
+fn isToolErrorResult(result_text: []const u8) bool {
+    const trimmed = std.mem.trim(u8, result_text, " \\t\\r\\n");
+    if (trimmed.len >= 6 and std.ascii.eqlIgnoreCase(trimmed[0..6], "error:")) return true;
+    return std.mem.startsWith(u8, trimmed, "{\\\"error\\\":");
+}
+
+test "MCP tool error classification is case-insensitive and fail-closed" {
+    try std.testing.expect(isToolErrorResult("error: failed"));
+    try std.testing.expect(isToolErrorResult("ERROR: File not found"));
+    try std.testing.expect(isToolErrorResult("  Error: invalid input"));
+    try std.testing.expect(isToolErrorResult("{\\\"error\\\":\\\"failed\\\"}"));
+    try std.testing.expect(!isToolErrorResult("ERRORS: this is ordinary text"));
+    try std.testing.expect(!isToolErrorResult("file contents"));
+}
 
 fn isSafeToolName(name: []const u8) bool {
     if (name.len == 0) return false;
