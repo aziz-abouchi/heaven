@@ -250,7 +250,9 @@ if ! cc /tmp/qbe_smoke.s -o /tmp/qbe_smoke; then
     echo "[FORGE] ERROR: system linker failed on QBE smoke assembly" >&2
     exit 1
 fi
-if ! qbe_smoke_output=$(/tmp/qbe_smoke); then
+if qbe_smoke_output=$(/tmp/qbe_smoke); then
+    :
+else
     smoke_status=$?
     echo "[FORGE] ERROR: QBE smoke binary exited with status $smoke_status; output: $qbe_smoke_output" >&2
     exit "$smoke_status"
