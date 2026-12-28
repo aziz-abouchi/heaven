@@ -177,6 +177,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
+- [`_hde_control_plane.md`](./_hde_control_plane.md) — contrat commun d'identité, événements, commandes, métriques, capacités, permissions et composition des outils HDE ; architecture proposée, sans prétendre à un plan de contrôle déjà implémenté.
+
 - [`_hab_behavior_event_v1.md`](./_hab_behavior_event_v1.md) — prototype Behavior/Event sur Cells, Derived et transactions, avec sémantique de commit explicite.
 
 - [`_heaven_web_ide.md`](./_heaven_web_ide.md) — feuille de route H0–H4 de l'application Heaven Web IDE construite avec Hab ; Hab reste un framework web généraliste indépendant.
