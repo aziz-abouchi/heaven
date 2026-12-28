@@ -1,4 +1,4 @@
--- B3.2 : Compilateur MIR étendu (corrigé)
+-- B3.2 : Compilateur MIR étendu (pattern matching direct)
 
 c2 a b = string_concat a b
 c3 a b c = string_concat (string_concat a b) c
@@ -26,22 +26,14 @@ fmt_binop Sub = "sub"
 fmt_binop Mul = "mul"
 fmt_binop Div = "div"
 
--- Émission avec extraction explicite (évite les problèmes de pattern matching)
-emit_const instr = 
-  let (ConstMir (Reg dst) n) = instr in
-  c4 (c2 "%" dst) " = " "copy " (int_to_string n)
+-- Pattern matching direct (comme B3.1-e qui fonctionnait)
+emit_const (ConstMir (Reg dst) n) = c4 (c2 "%" dst) " = " "copy " (int_to_string n)
 
-emit_binop instr =
-  let (BinopMir op (Reg dst) (Reg a) (Reg b)) = instr in
-  c4 (c2 "%" dst) " = " (c2 (fmt_binop op) " w ") (c3 (c2 "%" a) get_comma (c2 get_sp (c2 "%" b)))
+emit_binop (BinopMir op (Reg dst) (Reg a) (Reg b)) = c4 (c2 "%" dst) " = " (c2 (fmt_binop op) " w ") (c3 (c2 "%" a) get_comma (c2 get_sp (c2 "%" b)))
 
-emit_jmp instr =
-  let (JmpMir (Label l)) = instr in
-  c2 "jmp @" l
+emit_jmp (JmpMir (Label l)) = c2 "jmp @" l
 
-emit_ret instr =
-  let (RetMir (Reg r)) = instr in
-  c2 "ret w %" r
+emit_ret (RetMir (Reg r)) = c2 "ret w %" r
 
 -- Tests
 test "emit const": (emit_const (ConstMir (Reg "x") 42)) == "%x = copy 42"
