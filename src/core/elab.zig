@@ -2239,6 +2239,21 @@ test "QTT function signature survives HIR to Core and informs TypeChecker" {
     var checker = TypeChecker.init(allocator, &store);
 
     const identity = try store.sym("identity");
+    const identity_type = try checker.inferType(&ctx, identity);
+    const identity_type_node = store.get(identity_type);
+    try std.testing.expectEqual(expr.Tag.apply, identity_type_node.tag);
+    const identity_head = store.get(identity_type_node.payload);
+    try std.testing.expectEqualStrings("QPi", store.interner.resolve(identity_head.payload));
+    const identity_type_args = store.applyArgs(identity_type_node);
+    try std.testing.expectEqual(@as(usize, 3), identity_type_args.len);
+    try std.testing.expectEqual(expr.Quantity.one, checker.quantityFromTypeTerm(identity_type_args[0]).?);
+
+    const qpi = try store.sym("QPi");
+    const qomega = try store.sym("Qomega");
+    const other_binder = try store.bind("x", param_type);
+    const omega_type = try store.apply(qpi, &.{ qomega, other_binder, return_type });
+    try std.testing.expect(!checker.typesEqual(identity_type, omega_type));
+
     const forty_two = try store.int(42);
     const call = try store.apply(identity, &.{forty_two});
     const inferred = try checker.inferType(&ctx, call);
@@ -2262,6 +2277,31 @@ test "typed equation annotations are rejected instead of discarded" {
     );
 }
 
+
+test "TypeChecker QPi substitution preserves its quantity and avoids capture" {
+    const allocator = std.testing.allocator;
+    var store = expr.Store.init(allocator);
+    defer store.deinit();
+
+    const qpi = try store.sym("QPi");
+    const qone = try store.sym("Q1");
+    const nat = try store.sym("Nat");
+    const f_sym = try store.sym("F");
+    const y = try store.sym("y");
+    const z = try store.sym("z");
+    const binder = try store.bind("x", nat);
+    const codomain = try store.apply(f_sym, &.{y});
+    const type_term = try store.apply(qpi, &.{ qone, binder, codomain });
+
+    var checker = TypeChecker.init(allocator, &store);
+    const substituted = try checker.substVar(type_term, "y", z);
+    const args = store.applyArgs(store.get(substituted));
+    try std.testing.expectEqual(@as(usize, 3), args.len);
+    try std.testing.expectEqualStrings("Q1", store.interner.resolve(store.get(args[0]).payload));
+    const substituted_codomain = store.get(args[2]);
+    try std.testing.expectEqual(expr.Tag.apply, substituted_codomain.tag);
+    try std.testing.expectEqual(z, store.applyArgs(substituted_codomain)[0]);
+}
 
 test "TypeChecker substitutions snapshot apply siblings across Store growth" {
     const allocator = std.testing.allocator;
