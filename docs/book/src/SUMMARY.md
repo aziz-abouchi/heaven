@@ -59,6 +59,8 @@
 - [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
 - [Acteurs distribués : Erlang/OTP, Pony et River](43-acteurs-distribues.md) — architecture d'interopérabilité proposée, non implémentée
 - [Compilation Target-Native First et intégrations bidirectionnelles](44-compilation-cibles.md) — politique d'architecture ; backends JVM/BEAM prospectifs
+- [Premières preuves formelles du noyau Heaven](45-premieres-preuves-formelles.md) — substitution, préservation et progression sur un fragment STLC, avec limites explicites
+- [Guide pédagogique et lignées](LEARNING_GUIDE.md) — parcours Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda
 
 ---
 

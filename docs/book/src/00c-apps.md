@@ -9,7 +9,7 @@ directement dans votre navigateur. Aucune installation requise.
 | **[IDE](/heaven/ide/)** | Éditeur complet |
 | **[Dashboard](/heaven/dashboard/)** | Métriques, swarm, E-Graph |
 | **[Tests](/heaven/test/)** | Suite de tests navigateur |
-| **[E-Graph](/heaven/egraph/)** | Visualiseur de graphes |
+| **E-Graph** | Visualiseur de graphes, non publié dans cette édition |
 | **[Process](/heaven/process/)** | Manager d'acteurs |
 | **[Debugger](/heaven/debugger/)** | Débogueur de session |
 | **[Docs API](/heaven/docs/)** | Documentation technique |

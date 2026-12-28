@@ -28,6 +28,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Check published book links
+        run: python3 scripts/check_book_links.py
+
       - name: Install Zig
         run: |
           cd /tmp
@@ -67,6 +70,8 @@ jobs:
         run: |
           mkdir -p site
           cp -r docs/book/book/* site/
+          test -s site/LEARNING_GUIDE.html
+          test -s site/45-premieres-preuves-formelles.html
           mkdir -p site/v2
           cp -r docs/book-v2/book/* site/v2/
           WASM=zig-out/bin/heaven-freestanding.wasm
