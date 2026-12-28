@@ -897,8 +897,8 @@ test "optimization rejects forged passing receipt with regressing values" {
         digest(1), digest(2), "benchmark-harness", .wall_time_ns, 100, 110, .lower_is_better,
     );
     forged.passed = true;
-    try std.testing.expectError(error.InvalidMeasurement, tx.record(forged));
-    try std.testing.expectEqual(State.prepared, tx.state);
+    try std.testing.expectError(error.FailedVerification, tx.record(forged));
+    try std.testing.expectEqual(State.rejected, tx.state);
 }
 
 test "optimization rejects caller-forged direction for an intrinsically lower metric" {
