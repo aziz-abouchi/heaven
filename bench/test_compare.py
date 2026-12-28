@@ -15,6 +15,17 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_unavailable_energy_stays_unavailable(self):
         self.assertIsNone(energy_delta(None, {"value_uj": 10}))
 
+    def test_energy_counter_domain_mismatch_is_unavailable(self):
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 15, "max_uj": 1000, "domain": "package-1"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_range_mismatch_is_unavailable(self):
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
+        after = {"value_uj": 15, "max_uj": 2000, "domain": "package"}
+        self.assertIsNone(energy_delta(before, after))
+
+
     def test_stdout_is_the_only_program_result(self):
         self.assertEqual(observed_output({"stdout": "42\n", "stderr": "warning"}), "42")
         self.assertEqual(observed_output({"stdout": " 42 \n", "stderr": "warning"}), " 42 ")

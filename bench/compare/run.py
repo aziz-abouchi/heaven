@@ -72,11 +72,26 @@ def rapl_counter():
 
 
 def energy_delta(before, after):
+    """Return a delta only when both samples describe the same counter domain."""
     if before is None or after is None:
         return None
-    delta = after["value_uj"] - before["value_uj"]
-    if delta < 0 and before.get("max_uj"):
-        delta += before["max_uj"]
+    if before.get("domain") != after.get("domain"):
+        return None
+    before_max = before.get("max_uj")
+    after_max = after.get("max_uj")
+    if before_max != after_max:
+        return None
+    try:
+        start = int(before["value_uj"])
+        end = int(after["value_uj"])
+        maximum = int(before_max) if before_max is not None else None
+    except (KeyError, TypeError, ValueError):
+        return None
+    delta = end - start
+    if delta < 0:
+        if maximum is None or maximum <= 0 or start >= maximum or end < 0:
+            return None
+        delta += maximum
     return delta if delta >= 0 else None
 
 
@@ -155,6 +170,19 @@ def run_measured(argv, timeout):
         "rss_peak_kib": peak_rss,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
+        "metric_provenance": {
+            "wall_seconds": {"availability": "measured", "scope": "process_lifecycle",
+                             "method": "perf_counter around child process"},
+            "cpu_seconds": {"availability": "measured" if cpu_seconds is not None else "unsupported",
+                            "scope": "process", "method": "sampled /proc/<pid>/stat"},
+            "rss_peak_kib": {"availability": "measured" if peak_rss is not None else "unsupported",
+                             "scope": "process", "method": "sampled VmHWM/VmRSS"},
+            "energy_package_uj": {
+                "availability": "measured" if energy_delta(before_energy, after_energy) is not None else "unsupported",
+                "scope": "device_domain", "domain": before_energy.get("domain") if before_energy else None,
+                "method": "Linux powercap counter; includes unrelated system activity",
+            },
+        },
         "stdout": stdout, "stderr": stderr,
     }
 
