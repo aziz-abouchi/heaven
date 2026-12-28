@@ -176,6 +176,8 @@ pub const McpServer = struct {
         if (std.mem.eql(u8, method_str, "notifications/initialized")) return "";
         const id = root.object.get("id");
         if (id == null) return "";
+        if (id.? != .string and id.? != .integer and id.? != .float and id.? != .number_string)
+            return error.InvalidJson;
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -184,16 +186,13 @@ pub const McpServer = struct {
             );
         }
 
-        if (std.mem.eql(u8, method_str, "notifications/initialized")) {
-            return ""; // Pas de réponse pour les notifications
-        }
-
         if (std.mem.eql(u8, method_str, "tools/list")) {
             return try self.formatToolsList(id);
         }
 
         if (std.mem.eql(u8, method_str, "tools/call")) {
             const params = root.object.get("params") orelse return error.InvalidJson;
+            if (params != .object) return error.InvalidJson;
             const tool_name = params.object.get("name") orelse return error.InvalidJson;
             if (tool_name != .string) return error.InvalidJson;
             const args = params.object.get("arguments");
@@ -215,9 +214,8 @@ pub const McpServer = struct {
     }
 
     /// Dispatch un tool Heaven (kind=0) via `TT.run_tool`. Construit le
-    /// JSON body `{"name":"<name>","arguments":<args>}`, échappe les `"`
-    /// internes, et strippe les quotes externes du résultat (heaven.eval
-    /// retourne `"<result>"`). Session 46, B3.
+    /// JSON body, l'encode comme chaîne Heaven, puis décode la valeur JSON
+    /// retournée par `heaven.eval` avant de l'envelopper dans MCP.
     fn callHeavenTool(self: *McpServer, name: []const u8, args: ?std.json.Value) ![]u8 {
         var h = self.heaven.?;
         var buf = std.ArrayListUnmanaged(u8){};
@@ -830,6 +828,20 @@ test "MCP notifications never produce a response" {
     const allocator = std.testing.allocator;
     var server = McpServer.init(allocator);
     const response = try server.handleMessage("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{}}");
+    try std.testing.expectEqual(@as(usize, 0), response.len);
+}
+
+
+test "MCP rejects non-object tool-call params without panicking" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    try std.testing.expectError(error.InvalidJson, server.handleMessage("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":[]}"));
+}
+
+test "MCP notification detection is independent of JSON property order and whitespace" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    const response = try server.handleMessage("{ \"params\": {}, \"method\": \"notifications/progress\", \"jsonrpc\": \"2.0\" }");
     try std.testing.expectEqual(@as(usize, 0), response.len);
 }
 
