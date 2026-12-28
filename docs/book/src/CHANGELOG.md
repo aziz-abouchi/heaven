@@ -12,6 +12,7 @@
 - Met à jour le wrapper DNS pour acquérir les deux capabilities distinctes.
 - Ajoute des tests négatifs de séparation des kinds et documente que les sockets UDP exposent encore des descripteurs OS bruts.
 
+
 ## 2026-12-28 — Emprunts Store dans l'inférence HM
 
 - Snapshotte les arguments avant les récursions de `resolveDeep`, `substituteSchemeType`, `substInType` et `inferApply`, y compris le callee imbriqué.
