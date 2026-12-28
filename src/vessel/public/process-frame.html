@@ -105,6 +105,7 @@
 
     if (typeof BroadcastChannel === 'function') {
       const metricsChannel = new BroadcastChannel('heaven-metrics');
+      metricsChannel.postMessage({ type: 'request-runtime-stats' });
       metricsChannel.onmessage = (event) => {
         const m = event.data;
         if (!m || typeof m !== 'object' || Array.isArray(m)) return;
