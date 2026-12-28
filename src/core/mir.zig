@@ -1601,6 +1601,38 @@ test "mir — phi metadata propagates only across identical logical QTT contract
     try std.testing.expect(mir.valueMetadata(rejected_destination) == null);
 }
 
+test "mir — compileIf carries matching branch metadata into its phi" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var mir = MirFunction.initWithStore(allocator, &store);
+    defer mir.deinit();
+
+    const left_reg = mir.newReg();
+    const right_reg = mir.newReg();
+    const left_expr = try store.sym("left_value");
+    const right_expr = try store.sym("right_value");
+    const left_sym = store.get(left_expr).payload;
+    const right_sym = store.get(right_expr).payload;
+
+    var locals = std.AutoHashMap(u32, Reg).init(allocator);
+    defer locals.deinit();
+    try locals.put(left_sym, left_reg);
+    try locals.put(right_sym, right_reg);
+
+    const logical_type = mir_typed.LogicalTypeRef{ .dependent_expr = 91 };
+    try mir.setValueMetadata(left_reg, .{ .logical_type = logical_type, .quantity = .linear });
+    try mir.setValueMetadata(right_reg, .{ .logical_type = logical_type, .quantity = .linear });
+
+    const entry = try mir.newBlock();
+    var current = entry;
+    const result = try mir.compileIf(&store, try store.int(1), left_expr, right_expr, entry, &current, locals);
+    const result_metadata = mir.valueMetadata(result) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 91), result_metadata.logical_type.dependent_expr);
+    try std.testing.expectEqual(expr_mod.Quantity.linear, result_metadata.quantity);
+}
+
 test "mir — typed metadata is explicitly attached to allocated registers" {
     const allocator = std.testing.allocator;
     var mir = MirFunction.init(allocator);
