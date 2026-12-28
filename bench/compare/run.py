@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from resource_probe import ResourceSampler
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -85,7 +86,7 @@ def observed_output(sample):
     return normalize_output(sample.get("stdout") or "")
 
 
-def run_measured(argv, timeout):
+def run_measured(argv, timeout, sample_interval_ms=25):
     """Measure a fresh child without a polling loop that perturbs short runs."""
     before_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
     before_energy = rapl_counter()
@@ -101,6 +102,8 @@ def run_measured(argv, timeout):
         )
     except OSError as exc:
         return {"status": "unavailable", "error": str(exc)}
+    sampler = ResourceSampler(process.pid, sample_interval_ms)
+    sampler.start()
     timed_out = False
     try:
         stdout, stderr = process.communicate(timeout=timeout)
@@ -112,6 +115,7 @@ def run_measured(argv, timeout):
             process.kill()
         stdout, stderr = process.communicate()
     elapsed = time.perf_counter() - started
+    sampled = sampler.stop()
     after_usage = resource.getrusage(resource.RUSAGE_CHILDREN) if resource else None
     after_energy = rapl_counter()
     cpu_seconds = (((after_usage.ru_utime - before_usage.ru_utime) +
@@ -140,6 +144,7 @@ def run_measured(argv, timeout):
         "rss_peak_kib": rss_peak_kib,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
+        **sampled,
         "stdout": stdout, "stderr": stderr,
     }
 
@@ -198,13 +203,14 @@ def main():
     parser.add_argument("--runs", type=int, default=7)
     parser.add_argument("--build-runs", type=int, default=3, help="Compiler invocations per implementation")
     parser.add_argument("--timeout", type=float, default=30)
+    parser.add_argument("--sample-interval-ms", type=float, default=25)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--output", type=Path, help="JSON report path")
     args = parser.parse_args()
-    if args.runs < 1 or args.build_runs < 1 or args.timeout <= 0:
-        parser.error("--runs, --build-runs and --timeout must be positive")
+    if args.runs < 1 or args.build_runs < 1 or args.timeout <= 0 or args.sample_interval_ms < 5:
+        parser.error("runs/build-runs/timeout must be positive and sample interval >= 5 ms")
 
     manifest_path = args.manifest.resolve()
     try:
@@ -254,24 +260,38 @@ def main():
                 values = {"root": str(ROOT), "source": str(source), "binary": binary}
                 build_samples = []
                 build_profile_samples = []
+                build_resource_samples = []
                 build = None
+                build_stdout = build_stderr = ""
+                build_returncode = None
                 build_error = None
                 for build_index in range(args.build_runs):
                     build_started = time.perf_counter()
                     try:
-                        build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
-                                               capture_output=True, text=True, timeout=args.timeout)
+                        build = subprocess.Popen(expand(impl["compile"], values), cwd=ROOT,
+                                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                                 start_new_session=(os.name == "posix"))
                     except FileNotFoundError as exc:
                         build_error = ("unavailable", str(exc))
                         break
+                    build_sampler = ResourceSampler(build.pid, args.sample_interval_ms)
+                    build_sampler.start()
+                    try:
+                        build_stdout, build_stderr = build.communicate(timeout=args.timeout)
                     except subprocess.TimeoutExpired:
+                        if os.name == "posix": os.killpg(build.pid, signal.SIGKILL)
+                        else: build.kill()
+                        build_stdout, build_stderr = build.communicate()
+                        build_resource_samples.append(build_sampler.stop())
                         build_samples.append(time.perf_counter() - build_started)
                         build_error = ("build_timeout", "compiler invocation timed out")
                         break
+                    build_resource_samples.append(build_sampler.stop())
                     build_samples.append(time.perf_counter() - build_started)
-                    build_profile_samples.append(parse_compile_profile(build.stderr))
-                    if build.returncode:
-                        build_error = ("build_failed", f"compiler exit {build.returncode}")
+                    build_profile_samples.append(parse_compile_profile(build_stderr))
+                    build_returncode = build.returncode
+                    if build_returncode:
+                        build_error = ("build_failed", f"compiler exit {build_returncode}")
                         break
                 if build_error:
                     status, error = build_error
@@ -281,8 +301,9 @@ def main():
                         "source_sha256": source_hash, "build_seconds": median(build_samples),
                         "build_samples_seconds": build_samples,
                         "compile_phase_samples_us": build_profile_samples, "error": error,
-                        "build_stdout": build.stdout[-4000:] if build else "",
-                        "build_stderr": build.stderr[-4000:] if build else "",
+                        "build_stdout": build_stdout[-4000:],
+                        "build_stderr": build_stderr[-4000:],
+                        "build_resource_samples": build_resource_samples,
                         "compiler_version": command_version(impl["compile"][0]),
                         "status": status, "runs": [],
                     }
@@ -304,17 +325,19 @@ def main():
                         phase: median([sample[phase] for sample in build_profile_samples if phase in sample])
                         for phase in sorted({phase for sample in build_profile_samples for phase in sample})
                     },
-                    "build_returncode": build.returncode,
-                    "build_stdout": build.stdout[-4000:],
-                    "build_stderr": build.stderr[-4000:],
+                    "build_returncode": build_returncode,
+                    "build_stdout": build_stdout[-4000:],
+                    "build_stderr": build_stderr[-4000:],
+                    "build_resource_samples": build_resource_samples,
+                    "build_resource_medians": {k: median([x.get(k) for x in build_resource_samples]) for k in ("peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic", "process_tree_cpu_sampled_seconds")},
                     "compiler_version": command_version(impl["compile"][0]),
                     "status": "built", "runs": [],
                 }
-                if build.returncode:
+                if build_returncode:
                     hard_failure = True
                     result["implementations"].append(row)
                     continue
-                warmup = run_measured(row["run_command"], args.timeout)
+                warmup = run_measured(row["run_command"], args.timeout, args.sample_interval_ms)
                 row["warmup_status"] = warmup["status"]
                 row["warmup_stdout"] = observed_output(warmup)
                 if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
@@ -341,6 +364,7 @@ def main():
                     "wall_p95_seconds": percentile(walls, 0.95),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
+                    "resource_medians": {k: median([x.get(k) for x in row["runs"] if x.get("output_matches")]) for k in ("peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic", "process_tree_cpu_sampled_seconds")},
                     "cpu_available": any(v is not None for v in cpus),
                     "rss_available": any(v is not None for v in rss),
                     "energy_available": any(v is not None for v in energy),
@@ -364,7 +388,7 @@ def main():
     columns = [
         "workload", "language", "compiler", "compiler_version", "status",
         "build_seconds", "build_p95_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
-        "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
+        "cpu_median_seconds", "rss_median_kib", "energy_median_uj", "peak_threads_sampled", "process_tree_rss_peak_sampled_kib", "process_tree_io_read_bytes", "process_tree_io_write_bytes", "host_network_rx_bytes_delta", "host_network_tx_bytes_delta", "thermal_peak_millic",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
         "source_sha256",
     ]
@@ -373,9 +397,8 @@ def main():
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
-                }})
+                flat = dict(row); flat.update(row.get("resource_medians") or {})
+                writer.writerow({"workload": workload["id"], **{key: flat.get(key) for key in columns if key != "workload"}})
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
