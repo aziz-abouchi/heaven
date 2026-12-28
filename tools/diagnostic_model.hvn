@@ -125,3 +125,6 @@ putsln "diagnostic probe 26"
 putsln (model_check_false (diagnostic_code_valid "HPR-01"))
 putsln "diagnostic probe 27"
 putsln (model_check_false (diagnostic_code_valid "HPR_01"))
+
+putsln "diagnostic probe 28"
+putsln (model_check_false (diagnostic_code_valid ""))
