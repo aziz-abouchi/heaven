@@ -311,39 +311,40 @@ pub const Infer = struct {
 
     fn inferApply(self: *Infer, apply_id: Id) !Id {
         const apply_node = self.store.get(apply_id);
-        const func_type_raw = try self.typeOf(apply_node.payload);
-        const func_type = try self.resolveType(func_type_raw);
-        if (func_type >= self.store.len()) return self.unknown();
-        const func_node = self.store.get(func_type);
-
-        // A still-unknown function is kept exploratory; it is not proof of callability.
-        if (func_node.tag == .sym and
-            std.mem.eql(u8, self.store.interner.resolve(func_node.payload), "?"))
-        {
-            return self.unknown();
-        }
-        if (func_node.tag != .apply) return error.TypeMismatch;
-
-        const arrow_node = self.store.get(func_node.payload);
-        if (arrow_node.tag != .sym) return error.TypeMismatch;
-        const arrow_name = self.store.interner.resolve(arrow_node.payload);
-        if (!std.mem.eql(u8, arrow_name, "->")) return error.TypeMismatch;
-
+        var current_type = try self.resolveType(try self.typeOf(apply_node.payload));
         // Store.apply encodes span_a as [function, arg0, ...]. Use the
         // canonical accessor so inference sees only actual operands.
-        const arrow_args = self.store.applyArgs(func_node);
-        const arrow_len = arrow_args.len;
-        if (arrow_len != 2 and arrow_len != 3) return error.ExtensionNotLowered;
-
-        const domain = if (arrow_len == 2) arrow_args[0] else arrow_args[1];
-        const codomain = arrow_args[arrow_len - 1];
-
         const app_args = self.store.applyArgs(apply_node);
-        if (app_args.len != 1) return error.ArityMismatch;
-        const arg_type = try self.typeOf(app_args[0]);
+        if (app_args.len == 0) return current_type;
 
-        try self.unify(domain, arg_type);
-        return try self.resolveType(codomain);
+        for (app_args) |arg| {
+            current_type = try self.resolveType(current_type);
+            if (current_type >= self.store.len()) return error.ExtensionNotLowered;
+            const func_node = self.store.get(current_type);
+
+            // An unknown function remains exploratory; it is not proof of callability.
+            if (func_node.tag == .sym and
+                std.mem.eql(u8, self.store.interner.resolve(func_node.payload), "?"))
+            {
+                return self.unknown();
+            }
+            if (func_node.tag != .apply) return error.TypeMismatch;
+
+            const arrow_node = self.store.get(func_node.payload);
+            if (arrow_node.tag != .sym) return error.TypeMismatch;
+            const arrow_name = self.store.interner.resolve(arrow_node.payload);
+            if (!std.mem.eql(u8, arrow_name, "->")) return error.TypeMismatch;
+
+            const arrow_args = self.store.applyArgs(func_node);
+            if (arrow_args.len != 2 and arrow_args.len != 3) return error.ExtensionNotLowered;
+            const domain = if (arrow_args.len == 2) arrow_args[0] else arrow_args[1];
+            const codomain = arrow_args[arrow_args.len - 1];
+
+            const arg_type = try self.typeOf(arg);
+            try self.unify(domain, arg_type);
+            current_type = try self.resolveType(codomain);
+        }
+        return current_type;
     }
 
     fn isTypeVariable(name: []const u8) bool {
@@ -857,6 +858,26 @@ test "infer application unifies a lambda parameter with its argument" {
     const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Int", rendered);
+}
+
+test "infer multi-argument application consumes curried arrows left to right" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const y = try store.sym("y");
+    const lambda = try store.lambdaNative(&.{"x", "y"}, y);
+    const one = try store.int(1);
+    const truth = try store.boolean(true);
+    const application = try store.apply(lambda, &.{ one, truth });
+    const lowered = try store.lowerRec(application);
+    const inferred = try infer.typeOf(lowered);
+    const rendered = try infer.typeStr(&infer.subst, inferred, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Bool", rendered);
 }
 
 test "infer arithmetic rejects incompatible operand types" {
