@@ -170,3 +170,34 @@ test "MPST projection keeps a role across later uninvolved protocol steps" {
     try std.testing.expect(projected == .send);
     try std.testing.expect(projected.send.next.* == .end);
 }
+
+
+test "MPST projected continuation owns and frees nested endpoint nodes" {
+    const allocator = std.testing.allocator;
+    var second = try allocator.create(GlobalProtocol);
+    second.* = .{
+        .from = "B",
+        .to = "C",
+        .label = "Next",
+        .ty = 0,
+        .next = null,
+    };
+    defer {
+        second.deinit(allocator);
+        allocator.destroy(second);
+    }
+
+    const first = GlobalProtocol{
+        .from = "A",
+        .to = "B",
+        .label = "Start",
+        .ty = 0,
+        .next = second,
+    };
+
+    var projected = try first.project("B", allocator);
+    defer projected.deinit(allocator);
+    try std.testing.expect(projected == .receive);
+    try std.testing.expect(projected.receive.next.* == .send);
+    try std.testing.expectEqualStrings("C", projected.receive.next.send.dest);
+}
