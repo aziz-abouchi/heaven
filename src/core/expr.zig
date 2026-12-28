@@ -3406,6 +3406,33 @@ test "Store.stats — longueurs, capacités et mémoire des buffers" {
 }
 
 
+test "Store function signatures preserve optional result quantities" {
+    var store = Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const result_ty = try store.sym("Result");
+    const x_sym = try store.interner.intern("x");
+    const params = [_]FunctionParamSignature{.{
+        .name = x_sym,
+        .quantity = .one,
+        .ty = result_ty,
+    }};
+
+    try store.setFunctionSignatureWithReturnQuantity("produce", &params, result_ty, .linear);
+    const name = store.interner.lookup("produce") orelse return error.MissingSymbol;
+    const signature = store.functionSignature(name) orelse return error.MissingSignature;
+    try std.testing.expectEqual(Quantity.linear, signature.return_quantity.?);
+
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignature("produce", &params, result_ty),
+    );
+    try std.testing.expectError(
+        error.SignatureConflict,
+        store.setFunctionSignatureWithReturnQuantity("produce", &params, result_ty, .omega),
+    );
+}
+
 test "Store function signatures own parameter metadata and reject conflicts" {
     var store = Store.init(std.testing.allocator);
     defer store.deinit();
