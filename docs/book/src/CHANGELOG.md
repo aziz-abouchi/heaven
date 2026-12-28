@@ -1,3 +1,19 @@
+## 2026-12-28 — MCP : validation du registre via le processus stdio
+
+- Ajoute un test de processus séparés pour les trames fragmentées et groupées, les notifications, EOF tronqué et dépassement de 1 MiB.
+- Vérifie que `tools/list` expose bien `heaven_eval` après initialisation, au travers du bootstrap réel du registre.
+- Les erreurs de bootstrap et de transport sont propagées par `main` afin de produire un code de sortie non nul ; le test d'écho exact reste à compléter.
+
+## 2026-12-28 — Transport MCP stdio borné
+
+- Assemble les trames JSON-RPC fragmentées entre lectures stdin et traite plusieurs trames par lecture.
+- Fixe une limite explicite de 1 MiB par trame ; un message trop long ou un EOF au milieu d'une trame ferme le transport.
+- Centralise les écritures stdout jusqu'à complétion ; une écriture nulle ou une erreur interrompt le serveur au lieu de poursuivre avec un flux tronqué.
+- Évite les déplacements répétés du tampon : le consommateur avance un curseur et compacte une seule fois avant la lecture suivante.
+- Préserve les IDs JSON-RPC chaîne et numériques, supprime les réponses aux notifications et décode les chaînes JSON retournées par Heaven.
+- Valide les arguments depuis le registre ; un schéma compilé de secours n'est utilisé que pour les outils Zig natifs et ne contourne jamais le contrôle d'admission.
+- Ajoute des tests unitaires de frontières de lecture, CRLF, lots, EOF incomplet, dépassement et écritures partielles/en erreur. Le test E2E echo avec caractères arbitraires reste à compléter.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.

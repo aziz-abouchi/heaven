@@ -229,6 +229,9 @@ jobs:
           HEAVEN_STRICT_QBE: "1"
         run: zig build -Dnetwork=false test
 
+      - name: MCP stdio framing and partial-write unit tests
+        run: zig test src/runtime/mcp_framing.zig
+
       - name: Differential suite (interpreteur vs QBE vs wasmtime) + rejets explicites
         # Les regressions natives silencieuses (QBE/WASM renvoyant 0, head -> tag)
         # passaient les tests Zig : seule cette suite les detecte. Bloquant.
@@ -236,6 +239,7 @@ jobs:
           REQUIRE_WASM: "1"
         run: |
           zig build -Dnetwork=false
+          bash tests/mcp/stdio_framing.sh
           bash tests/diff/run.sh
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
