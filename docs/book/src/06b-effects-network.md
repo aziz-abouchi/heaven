@@ -37,7 +37,7 @@ de cycle de vie.
 Le pont WebRTC expose maintenant un callback et décode une enveloppe
 contenant l'identifiant du pair, le type, un timestamp little-endian
 et le payload. Les enveloppes trop courtes et les types inconnus sont
-rejetés. Le peer_id embarqué est comparé à l'identité authentifiée
+rejetés. Le peer_id embarqué est comparé à l'identifiant de pair fourni par la session locale ; cette cohérence ne constitue pas, à elle seule, une authentification cryptographique
 du pair, les trames sont plafonnées à 1 MiB et la file applique une limite
 de 16 MiB de payload en plus de sa capacité en nombre de messages. Le
 payload est copié avant publication dans la file.
