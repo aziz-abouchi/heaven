@@ -44,7 +44,28 @@ pub fn decodePacket(data: []const u8) !DecodedPacket {
     };
 }
 
-pub fn peerIdMatches(remote_peer_id: []const u8, packet_peer_id: [16]u8) bool {
+fn hexNibble(value: u8) ?u8 {
+    if (value >= '0' and value <= '9') return value - '0';
+    if (value >= 'a' and value <= 'f') return value - 'a' + 10;
+    if (value >= 'A' and value <= 'F') return value - 'A' + 10;
+    return null;
+}
+
+/// Legacy rtc_init ABI carries a NUL-terminated 32-character hexadecimal ID.
+pub fn peerIdMatchesLegacyHex(remote_peer_id: [*c]const u8, packet_peer_id: [16]u8) bool {
+    if (remote_peer_id == null) return false;
+    var parsed: [16]u8 = undefined;
+    for (0..16) |i| {
+        const hi = hexNibble(remote_peer_id[i * 2]) orelse return false;
+        const lo = hexNibble(remote_peer_id[i * 2 + 1]) orelse return false;
+        parsed[i] = (hi << 4) | lo;
+    }
+    if (remote_peer_id[32] != 0) return false;
+    return std.mem.eql(u8, &parsed, &packet_peer_id);
+}
+
+/// Modern heaven_rtc_* ABI guarantees a raw 16-byte peer ID.
+pub fn peerIdMatchesBinary(remote_peer_id: []const u8, packet_peer_id: [16]u8) bool {
     return remote_peer_id.len == packet_peer_id.len and
         std.mem.eql(u8, remote_peer_id, &packet_peer_id);
 }
@@ -73,34 +94,11 @@ pub fn shutdown() void {
     accepting_messages = false;
 }
 
-/// Callback C : le Peer ID et le type proviennent de l'enveloppe binaire.
-pub export fn on_rtc_message(
-    remote_peer_id: [*c]const u8,
-    msg: [*c]const u8,
-    len: usize,
-) void {
-    if (remote_peer_id == null or msg == null or len < 25 or len > MAX_RTC_PACKET_BYTES) return;
-
-    bridge_mutex.lock();
-    defer bridge_mutex.unlock();
-
-    if (!accepting_messages) return;
-
-    const decoded = decodePacket(msg[0..len]) catch |err| {
-        platform.dbg("[RTC] Paquet invalide : {any}\n", .{err});
-        return;
-    };
-
-    if (!peerIdMatches(remote_peer_id[0..16], decoded.peer_id)) {
-        platform.dbg("[RTC] Peer ID envelope mismatch\n", .{});
-        return;
-    }
-
+fn enqueueDecoded(decoded: DecodedPacket) void {
     const payload = global_allocator.dupe(u8, decoded.payload) catch {
         platform.dbg("[RTC] Allocation payload impossible\n", .{});
         return;
     };
-
     global_queue.push(.{
         .msg_type = decoded.msg_type,
         .peer_id = decoded.peer_id,
@@ -110,6 +108,49 @@ pub export fn on_rtc_message(
         platform.dbg("[RTC] Erreur injection queue: {any}\n", .{err});
         global_allocator.free(payload);
     };
+}
+
+/// Legacy rtc_init callback: remote_peer_id is a bounded 32-hex C string.
+pub export fn on_rtc_message(
+    remote_peer_id: [*c]const u8,
+    msg: [*c]const u8,
+    len: usize,
+) void {
+    if (remote_peer_id == null or msg == null or len < 25 or len > MAX_RTC_PACKET_BYTES) return;
+    bridge_mutex.lock();
+    defer bridge_mutex.unlock();
+    if (!accepting_messages) return;
+    const decoded = decodePacket(msg[0..len]) catch |err| {
+        platform.dbg("[RTC] Paquet invalide : {any}\n", .{err});
+        return;
+    };
+    if (!peerIdMatchesLegacyHex(remote_peer_id, decoded.peer_id)) {
+        platform.dbg("[RTC] Legacy peer ID mismatch\n", .{});
+        return;
+    }
+    enqueueDecoded(decoded);
+}
+
+/// Modern HeavenRtcMessageCallback: peer_id is exactly 16 raw bytes.
+/// Keep this entry point separate from the legacy NUL-terminated C-string ABI.
+pub export fn on_heaven_rtc_message(
+    remote_peer_id: [*c]const u8,
+    msg: [*c]const u8,
+    len: usize,
+) void {
+    if (remote_peer_id == null or msg == null or len < 25 or len > MAX_RTC_PACKET_BYTES) return;
+    bridge_mutex.lock();
+    defer bridge_mutex.unlock();
+    if (!accepting_messages) return;
+    const decoded = decodePacket(msg[0..len]) catch |err| {
+        platform.dbg("[RTC] Paquet invalide : {any}\n", .{err});
+        return;
+    };
+    if (!peerIdMatchesBinary(remote_peer_id[0..16], decoded.peer_id)) {
+        platform.dbg("[RTC] Native peer ID mismatch\n", .{});
+        return;
+    }
+    enqueueDecoded(decoded);
 }
 
 test "decodePacket décode l'enveloppe RTC" {
@@ -157,4 +198,23 @@ test "peerIdMatches checks envelope identity against the session peer identifier
     other[15] = 0xCD;
     try std.testing.expect(!peerIdMatches(&expected, other));
     try std.testing.expect(!peerIdMatches(&expected[0..15], expected));
+}
+
+
+test "legacy RTC peer ID parser validates bounded hexadecimal C strings" {
+    const expected = [_]u8{ 0xAB, 0xCD, 0x00, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0, 0x11, 0x22, 0x33, 0x44, 0x55 };
+    const valid = "abcd00123456789abcdef01122334455";
+    const terminated = valid ++ "\x00";
+    try std.testing.expect(peerIdMatchesLegacyHex(terminated.ptr, expected));
+    try std.testing.expect(!peerIdMatchesLegacyHex("abcd00123456789abcdef0112233445g".ptr, expected));
+    try std.testing.expect(!peerIdMatchesLegacyHex("abcd".ptr, expected));
+}
+
+test "native RTC peer ID comparison requires exactly sixteen binary bytes" {
+    const expected = [_]u8{0xAB} ** 16;
+    try std.testing.expect(peerIdMatchesBinary(&expected, expected));
+    try std.testing.expect(!peerIdMatchesBinary(&expected[0..15], expected));
+    var other = expected;
+    other[15] = 0xCD;
+    try std.testing.expect(!peerIdMatchesBinary(&other, expected));
 }
