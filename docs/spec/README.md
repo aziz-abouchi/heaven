@@ -205,3 +205,5 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 ## Documents récents (2026-11-30)
 
 - `_leibniz_mir_plan.md` — décision d'architecture MIR (chemin d'exécution unique, phases P1→P6) et carte stratégique Leibniz.
+
+- [MIR typed metadata foundation](./_mir_typed_metadata_m1.md)
