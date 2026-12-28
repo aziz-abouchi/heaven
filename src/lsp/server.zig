@@ -21,7 +21,14 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         if (root != .object) continue;
 
         const method = jsonStringField(root, "method") orelse continue;
-        const id = jsonIntegerField(root, "id") orelse 0;
+        const id_json = jsonIdJson(allocator, root) catch continue;
+        defer if (id_json) |encoded_id| allocator.free(encoded_id);
+        const is_notification = std.mem.eql(u8, method, "initialized") or
+            std.mem.eql(u8, method, "exit") or
+            std.mem.eql(u8, method, "textDocument/didOpen") or
+            std.mem.eql(u8, method, "textDocument/didChange");
+        if (id_json == null and !is_notification) continue;
+        const id = id_json orelse "null";
 
         const response: ?[]u8 = blk: {
             if (std.mem.eql(u8, method, "initialize")) {
@@ -108,10 +115,13 @@ fn jsonStringField(value: std.json.Value, key: []const u8) ?[]const u8 {
     return field.string;
 }
 
-fn jsonIntegerField(value: std.json.Value, key: []const u8) ?i64 {
-    const field = jsonObjectField(value, key) orelse return null;
-    if (field != .integer) return null;
-    return field.integer;
+fn jsonIdJson(allocator: std.mem.Allocator, value: std.json.Value) !?[]u8 {
+    const field = jsonObjectField(value, "id") orelse return null;
+    return switch (field) {
+        .integer => |number| try std.fmt.allocPrint(allocator, "{d}", .{number}),
+        .string => |string| try std.json.Stringify.valueAlloc(allocator, string, .{}),
+        else => null,
+    };
 }
 
 fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
@@ -166,7 +176,13 @@ test "LSP JSON-RPC fields reject wrong types and negative positions" {
     defer parsed.deinit();
 
     try std.testing.expect(jsonStringField(parsed.value, "method") == null);
-    try std.testing.expect(jsonIntegerField(parsed.value, "id") == null);
+    try std.testing.expect((try jsonIdJson(allocator, parsed.value)) == null);
+    const string_id_source = "{\"id\":\"request-42\"}";
+    const string_id_parsed = try std.json.parseFromSlice(std.json.Value, allocator, string_id_source, .{});
+    defer string_id_parsed.deinit();
+    const encoded_id = (try jsonIdJson(allocator, string_id_parsed.value)).?;
+    defer allocator.free(encoded_id);
+    try std.testing.expectEqualStrings("\"request-42\"", encoded_id);
     const position = jsonObjectField(parsed.value, "position") orelse return error.TestUnexpectedResult;
     try std.testing.expect(jsonU32Field(position, "line") == null);
     try std.testing.expectEqual(@as(u32, 2), jsonU32Field(position, "character").?);
