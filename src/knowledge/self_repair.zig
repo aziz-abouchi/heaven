@@ -13,6 +13,12 @@ pub const Check = enum(u3) {
     kernel_proof,
 };
 
+pub const Scope = enum {
+    heaven_self,
+    generated_code,
+    submitted_code,
+};
+
 pub const State = enum {
     prepared,
     verified,
@@ -25,6 +31,17 @@ pub const Policy = struct {
     // These four gates are mandatory and cannot be disabled by a caller.
     // Kernel proof is required only when the change claims a formal proof.
     require_kernel_proof: bool = false,
+    allow_heaven_self: bool = true,
+    allow_generated_code: bool = true,
+    allow_submitted_code: bool = true,
+
+    fn allows(self: Policy, scope: Scope) bool {
+        return switch (scope) {
+            .heaven_self => self.allow_heaven_self,
+            .generated_code => self.allow_generated_code,
+            .submitted_code => self.allow_submitted_code,
+        };
+    }
 
     fn requires(self: Policy, check: Check) bool {
         return switch (check) {
@@ -293,4 +310,36 @@ test "self-repair abort is terminal and authorized transactions cannot abort" {
     try tx.abort();
     try std.testing.expectEqual(State.aborted, tx.state);
     try std.testing.expectError(error.WrongState, tx.verify());
+}
+
+test "self-repair applies one verification protocol to all code origins" {
+    const scopes = [_]Scope{ .heaven_self, .generated_code, .submitted_code };
+    for (scopes) |scope| {
+        var tx = try Transaction.init(.{
+            .source_digest = digest(1),
+            .candidate_digest = digest(2),
+            .base_revision = 7,
+            .scope = scope,
+            .patch_bytes = 64,
+        }, .{});
+        try complete(&tx);
+        try tx.verify();
+        _ = try tx.authorizeCommit(7);
+        try std.testing.expectEqual(State.authorized, tx.state);
+    }
+}
+
+test "self-repair policy can deny mutation by code origin without denying analysis" {
+    const proposal = Proposal{
+        .source_digest = digest(1),
+        .candidate_digest = digest(2),
+        .base_revision = 7,
+        .scope = .submitted_code,
+        .patch_bytes = 64,
+    };
+    try std.testing.expectError(error.ScopeNotAuthorized, Transaction.init(proposal, .{
+        .allow_submitted_code = false,
+    }));
+    // Analysis/proposal generation is outside this commit authorization gate:
+    // a denied write scope does not imply that submitted code cannot be inspected.
 }
