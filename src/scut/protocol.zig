@@ -99,7 +99,9 @@ test "diagnostic notification includes the document version when supplied" {
     defer parsed.deinit();
     const params = parsed.value.object.get("params") orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@as(i64, 42), params.object.get("version").?.integer);
-    try std.testing.expectEqualStrings("[]", try std.json.Stringify.valueAlloc(allocator, params.object.get("diagnostics").?, .{}));
+    const diagnostics = params.object.get("diagnostics") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(diagnostics == .array);
+    try std.testing.expectEqual(@as(usize, 0), diagnostics.array.items.len);
 }
 
 test "diagnostic notification JSON-escapes document URIs" {
