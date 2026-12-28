@@ -1874,6 +1874,7 @@ pub fn compileIf(self: *MirFunction, store: *Store, cond_id: Reg, then_id: Reg, 
         const incoming_copy = try self.allocator.dupe(PhiEntry, incoming.items);
         errdefer self.allocator.free(incoming_copy);
         try self.blocks.items[merge_block].instrs.append(self.allocator, .{ .phi = .{ .dest = phi_dest, .incoming = incoming_copy } });
+        _ = try self.propagatePhiMetadata(phi_dest, incoming.items);
     } else {
         try self.blocks.items[merge_block].instrs.append(self.allocator, .{ .const_int = .{ .dest = phi_dest, .value = 0 } });
     }
