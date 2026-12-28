@@ -368,8 +368,8 @@ def main():
                   f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
             if row.get("status") == "build_failed":
-                print("  build stdout:\\n" + (row.get("build_stdout") or "(empty)"))
-                print("  build stderr:\\n" + (row.get("build_stderr") or "(empty)"))
+                print("  build stdout:\n" + (row.get("build_stdout") or "(empty)"))
+                print("  build stderr:\n" + (row.get("build_stderr") or "(empty)"))
     return 1 if hard_failure or (args.require_all and missing_tool) else 0
 
 
