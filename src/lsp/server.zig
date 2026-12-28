@@ -79,7 +79,8 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 const document = jsonObjectField(params, "textDocument") orelse break :blk null;
                 const uri = jsonStringField(document, "uri") orelse break :blk null;
                 _ = documents.close(uri);
-                break :blk null;
+                // LSP clients must clear diagnostics when a document closes.
+                break :blk handler.runDiagnostics(allocator, parser, uri, "") catch null;
             } else if (std.mem.eql(u8, method, "textDocument/hover")) {
                 const params = jsonObjectField(root, "params") orelse break :blk handler.handleHover(allocator, id) catch null;
                 const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleHover(allocator, id) catch null;
