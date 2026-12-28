@@ -93,20 +93,20 @@ pub const McpServer = struct {
         if (self.heaven != null) return;
 
         const h = heaven_expr_mod.Heaven.init(self.allocator) catch |err| {
-            platform.debug.print("[mcp] error: Heaven initialization failed: {s}\\n", .{@errorName(err)});
+            platform.debug.print("[mcp] error: Heaven initialization failed: {s}\n", .{@errorName(err)});
             return error.RegistryUnavailable;
         };
         // Registry bootstrap is authoritative: do not publish a partially
         // initialized evaluator or silently continue with missing tools.
-        const registry_import = h.eval("import \\"lib/tool_registry.hvn\\" as TR") catch |err| {
-            platform.debug.print("[mcp] error: tool_registry import failed: {s}\\n", .{@errorName(err)});
+        const registry_import = h.eval("import \"lib/tool_registry.hvn\" as TR") catch |err| {
+            platform.debug.print("[mcp] error: tool_registry import failed: {s}\n", .{@errorName(err)});
             h.deinit();
             return error.RegistryUnavailable;
         };
         self.allocator.free(registry_import);
 
-        const tools_import = h.eval("import \\"lib/mcp/tools.hvn\\" as TT") catch |err| {
-            platform.debug.print("[mcp] error: mcp/tools import failed: {s}\\n", .{@errorName(err)});
+        const tools_import = h.eval("import \"lib/mcp/tools.hvn\" as TT") catch |err| {
+            platform.debug.print("[mcp] error: mcp/tools import failed: {s}\n", .{@errorName(err)});
             h.deinit();
             return error.RegistryUnavailable;
         };
@@ -265,7 +265,7 @@ pub const McpServer = struct {
         if (self.registry_json_cache) |c| return c;
         var h = self.heaven.?;
         const raw = h.eval("(TR.registry_to_json 0)") catch |err| {
-            platform.debug.print("[mcp] error: authoritative registry export failed: {s}\\n", .{@errorName(err)});
+            platform.debug.print("[mcp] error: authoritative registry export failed: {s}\n", .{@errorName(err)});
             return error.RegistryUnavailable;
         };
         defer self.allocator.free(raw);
@@ -278,7 +278,7 @@ pub const McpServer = struct {
         if (decoded) |parsed| {
             if (parsed.value == .string) body = parsed.value.string;
         } else {
-            const trimmed = std.mem.trim(u8, raw, " \\t\\r\\n");
+            const trimmed = std.mem.trim(u8, raw, " \t\r\n");
             if (trimmed.len < 2 or trimmed[0] != '"' or trimmed[trimmed.len - 1] != '"') {
                 platform.debug.print("[mcp] error: authoritative registry export is not valid JSON\\n", .{});
                 return error.InvalidJson;
@@ -286,7 +286,7 @@ pub const McpServer = struct {
             body = trimmed[1 .. trimmed.len - 1];
         }
         const validated = std.json.parseFromSlice(std.json.Value, self.allocator, body, .{}) catch |err| {
-            platform.debug.print("[mcp] error: decoded registry payload is invalid: {s}\\n", .{@errorName(err)});
+            platform.debug.print("[mcp] error: decoded registry payload is invalid: {s}\n", .{@errorName(err)});
             return error.InvalidJson;
         };
         defer validated.deinit();
@@ -557,7 +557,7 @@ fn validateToolArguments(self: *McpServer, name: []const u8, args: ?std.json.Val
                         // evalProve retourne Ok("✓ …") sur succès et
                         // Ok("✗ …") sur échec. Un '✗' ne doit PAS être
                         // traduit en proved:true (faux positif — bug 2026-11-10).
-                        const trimmed = std.mem.trim(u8, result, " \t\r\n");
+            const trimmed = std.mem.trim(u8, raw, " \t\r\n");
                         const accepted = trimmed.len > 0 and std.mem.startsWith(u8, trimmed, "✓");
                         const kernel_proved = accepted and std.mem.startsWith(u8, trimmed, "✓ [PROOF_STATUS:kernel_certified]");
                         const method_raw = mcp_label.labelFromEvalProve(trimmed);
