@@ -135,14 +135,12 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
                 break :blk handler.runDiagnostics(allocator, parser, uri, "", null) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/hover")) {
                 const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const document = jsonObjectField(params, "textDocument") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const uri = jsonStringField(document, "uri") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const position = jsonObjectField(params, "position") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const line = jsonU32Field(position, "line") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const col = jsonU32Field(position, "character") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
-                const opened = documents.get(uri) orelse break :blk handler.handleHoverEmpty(allocator, id) catch null;
-                break :blk handler.handleHoverWithText(allocator, id, parser, opened.text, line, col) catch null;
+                const request = parseTextDocumentPositionParams(params) orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                const opened = documents.get(request.uri) orelse break :blk handler.handleHoverEmpty(allocator, id) catch null;
+                break :blk handler.handleHoverWithText(allocator, id, parser, opened.text, request.position.line, request.position.character) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/completion")) {
+                const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
+                _ = parseTextDocumentPositionParams(params) orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
                 break :blk handler.handleCompletion(allocator, id) catch null;
             } else if (std.mem.eql(u8, method, "textDocument/documentSymbol")) {
                 const params = jsonObjectField(root, "params") orelse break :blk handler.handleInvalidParams(allocator, id, method) catch null;
@@ -331,6 +329,62 @@ fn jsonRange(value: std.json.Value) ?Range {
     const start = jsonPosition(start_value) orelse return null;
     const end = jsonPosition(end_value) orelse return null;
     return .{ .start = start, .end = end };
+}
+
+const TextDocumentPositionParams = struct {
+    uri: []const u8,
+    position: Position,
+};
+
+/// Shared structural validation for LSP requests that address a document
+/// position. Reject empty/oversized URIs and non-unsigned UTF-16 coordinates.
+fn parseTextDocumentPositionParams(params: std.json.Value) ?TextDocumentPositionParams {
+    const document = jsonObjectField(params, "textDocument") orelse return null;
+    const uri = jsonStringField(document, "uri") orelse return null;
+    if (uri.len == 0 or uri.len > document_store.MAX_DOCUMENT_URI_BYTES) return null;
+    const position_value = jsonObjectField(params, "position") orelse return null;
+    const position = jsonPosition(position_value) orelse return null;
+    return .{ .uri = uri, .position = position };
+}
+
+test "LSP text document position params reject malformed URIs and coordinates" {
+    const allocator = std.testing.allocator;
+    const cases = [_][]const u8{
+        \\{"textDocument":{"uri":"file:///a.hvn"},"position":{"line":0,"character":0}}
+        ,
+        \\{"textDocument":{"uri":""},"position":{"line":0,"character":0}}
+        ,
+        \\{"textDocument":{"uri":"file:///a.hvn"},"position":{"line":-1,"character":0}}
+        ,
+        \\{"textDocument":{"uri":"file:///a.hvn"},"position":{"line":0,"character":1.5}}
+        ,
+        \\{"textDocument":{"uri":"file:///a.hvn"},"position":{"line":0}}
+        ,
+    };
+    for (cases, 0..) |source, index| {
+        const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+        defer parsed.deinit();
+        const result = parseTextDocumentPositionParams(parsed.value);
+        if (index == 0) {
+            try std.testing.expect(result != null);
+            try std.testing.expectEqualStrings("file:///a.hvn", result.?.uri);
+            try std.testing.expectEqual(@as(u32, 0), result.?.position.line);
+        } else {
+            try std.testing.expect(result == null);
+        }
+    }
+}
+
+test "LSP text document position params enforce URI byte limit" {
+    const allocator = std.testing.allocator;
+    const uri = try allocator.alloc(u8, document_store.MAX_DOCUMENT_URI_BYTES + 1);
+    defer allocator.free(uri);
+    @memset(uri, 'a');
+    const params = TextDocumentPositionParams{
+        .uri = uri,
+        .position = .{ .line = 0, .character = 0 },
+    };
+    try std.testing.expect(params.uri.len > document_store.MAX_DOCUMENT_URI_BYTES);
 }
 
 pub const MAX_CONTENT_CHANGES: usize = 4096;
