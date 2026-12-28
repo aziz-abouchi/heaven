@@ -1357,6 +1357,45 @@ pub fn build(b: *std.Build) void {
         }
     };
 
+    // Production LSP imports: src/main.zig dispatches directly to lsp_cmd,
+    // which reaches handler.zig. Keep these dependencies on the executable
+    // root as well as on the isolated LSP test module.
+    const lsp_compiler_scope_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/scope.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "expr", .module = expr_mod }},
+    });
+    const lsp_compiler_diagnostics_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/diagnostics.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "platform", .module = platform_mod }},
+    });
+    const lsp_compiler_ast_bridge_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/ast_bridge.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "platform", .module = platform_mod },
+            .{ .name = "scope.zig", .module = lsp_compiler_scope_mod },
+            .{ .name = "diagnostics.zig", .module = lsp_compiler_diagnostics_mod },
+        },
+    });
+    const lsp_compiler_typer_mod = b.createModule(.{
+        .root_source_file = b.path("src/compiler/typer.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "expr", .module = expr_mod },
+            .{ .name = "platform", .module = platform_mod },
+            .{ .name = "types", .module = types_mod },
+            .{ .name = "scope.zig", .module = lsp_compiler_scope_mod },
+            .{ .name = "diagnostics.zig", .module = lsp_compiler_diagnostics_mod },
+        },
+    });
+
     // ─── Exécutable principal ───
     const exe = b.addExecutable(.{
         .name = exe_name,
@@ -1423,6 +1462,10 @@ pub fn build(b: *std.Build) void {
                     .{ .name = "mir_qbe", .module = mir_qbe_mod },
                     .{ .name = "mir_wat", .module = mir_wat_mod },
                     .{ .name = "mir_lower", .module = mir_lower_mod },
+                    .{ .name = "compiler_scope", .module = lsp_compiler_scope_mod },
+                    .{ .name = "compiler_diagnostics", .module = lsp_compiler_diagnostics_mod },
+                    .{ .name = "compiler_ast_bridge", .module = lsp_compiler_ast_bridge_mod },
+                    .{ .name = "compiler_typer", .module = lsp_compiler_typer_mod },
                 },
             },
         ),
