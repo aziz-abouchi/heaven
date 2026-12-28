@@ -378,8 +378,7 @@ pub const Infer = struct {
             .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), variable),
             .apply => {
                 if (try self.occurs(variable, node.payload)) return true;
-                const args = node.span_a.slice(self.store.pool.items);
-                for (args) |arg| {
+                for (self.store.applyArgs(node)) |arg| {
                     if (try self.occurs(variable, arg)) return true;
                 }
                 return false;
@@ -430,8 +429,8 @@ pub const Infer = struct {
         }
         if (an.tag == .apply) {
             try self.unify(an.payload, bn.payload);
-            const aa = an.span_a.slice(self.store.pool.items);
-            const ba = bn.span_a.slice(self.store.pool.items);
+            const aa = self.store.applyArgs(an);
+            const ba = self.store.applyArgs(bn);
             if (aa.len != ba.len) return error.TypeMismatch;
             for (aa, ba) |x, y| try self.unify(x, y);
             return;
