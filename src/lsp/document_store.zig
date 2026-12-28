@@ -125,16 +125,7 @@ pub const DocumentStore = struct {
         if (uri.len == 0 or uri.len > MAX_DOCUMENT_URI_BYTES) return error.InvalidDocumentUri;
         try checkDocumentSize(text.len);
 
-        if (self.documents.getPtr(uri)) |existing| {
-            const old_len = existing.text.len;
-            try checkTotalSize(self.total_bytes, old_len, text.len);
-            const owned_text = try self.allocator.dupe(u8, text);
-            self.total_bytes = self.total_bytes - old_len + owned_text.len;
-            self.allocator.free(existing.text);
-            existing.text = owned_text;
-            existing.version = version;
-            return;
-        }
+        if (self.documents.contains(uri)) return error.DocumentAlreadyOpen;
 
         if (self.documents.count() >= MAX_DOCUMENT_COUNT) return error.TooManyDocuments;
         try checkTotalSize(self.total_bytes, 0, text.len);
@@ -244,6 +235,18 @@ test "document store isolates documents by URI" {
     try std.testing.expectEqual(@as(usize, 2), store.count());
     try std.testing.expectEqualStrings("a", store.get("file:///a.hvn").?.text);
     try std.testing.expectEqualStrings("b", store.get("file:///b.hvn").?.text);
+}
+
+test "document store rejects duplicate opens without replacing document state" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///duplicate.hvn", "original", 1);
+    try std.testing.expectError(error.DocumentAlreadyOpen, store.open("file:///duplicate.hvn", "replacement", 2));
+    try std.testing.expectEqualStrings("original", store.get("file:///duplicate.hvn").?.text);
+    try std.testing.expectEqual(@as(i32, 1), store.get("file:///duplicate.hvn").?.version);
+    try std.testing.expectEqual(@as(usize, 8), store.total_bytes);
 }
 
 test "document store rejects stale and unknown changes transactionally" {
