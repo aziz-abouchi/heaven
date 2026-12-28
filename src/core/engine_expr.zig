@@ -3686,10 +3686,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         errdefer engine.allocator.free(resource_copy);
         const key_copy = try engine.allocator.dupe(u8, key);
         errdefer engine.allocator.free(key_copy);
+        // Allocate the return value before publishing either map entry, so
+        // no fallible operation remains after the transaction commits.
+        const handle_value = try store.lit(.{ .int = @intCast(id) });
 
         // Publish the capability and cache entry as one logical transaction.
         // If the second map insertion fails, remove the first entry; the
-        // errdefer above releases its owned resource and cache key.
+        // errdefers above release the owned resource and cache key.
         try engine.capabilities.put(engine.allocator, id, .{
             .kind = kind,
             .resource = resource_copy,
@@ -3698,7 +3701,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         try engine.cap_cache.put(engine.allocator, key_copy, id);
 
         engine.next_cap_id += 1;
-        return try store.lit(.{ .int = @intCast(id) });
+        return handle_value;
     }
 
     if (std.mem.eql(u8, op, "@egraph_snapshot")) {
