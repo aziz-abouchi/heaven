@@ -1,4 +1,5 @@
 pub const TaskId = u64;
+pub const ContinuationId = u64;
 pub const ActorId = u64;
 pub const Time = u64;
 
@@ -56,6 +57,12 @@ pub const Task = struct {
     cpu_consumed_ns: Time = 0,
     /// Optional energy allowance; consumption is not yet measured here.
     energy_budget_pj: ?u64 = null,
+
+    /// Opaque handle of a continuation captured by the execution runtime.
+    /// The scheduler stores identity only; it does not own or serialize it.
+    continuation_id: ?ContinuationId = null,
+    /// Monotone per-task generation, preventing replay of stale continuation tokens.
+    continuation_generation: u64 = 0,
 
     // ─── D8 3a-3-c : corps executables ───
     /// Fonction `state -> valeur | (perform "yield")`.
