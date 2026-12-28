@@ -37,7 +37,10 @@ de cycle de vie.
 Le pont WebRTC expose maintenant un callback et décode une enveloppe
 contenant l'identifiant du pair, le type, un timestamp little-endian
 et le payload. Les enveloppes trop courtes et les types inconnus sont
-rejetés. Le payload est copié avant publication dans la file.
+rejetés. Le peer_id embarqué est comparé à l'identité authentifiée
+du pair, les trames sont plafonnées à 1 MiB et la file applique une limite
+de 16 MiB de payload en plus de sa capacité en nombre de messages. Le
+payload est copié avant publication dans la file.
 
 **Frontière de validation :** le backend natif libdatachannel est
 intégré sous Linux et son linkage est validé. Il est optionnel : sans
