@@ -193,6 +193,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Applications natives et Hab
 
+- [`_hab_web_backend.md`](./_hab_web_backend.md) — contrat du Hab Web Target, manifeste versionné, runtime navigateur et garanties de déploiement ; cible distincte du framework Hab généraliste.
+
 - [`_hab_frp.md`](./_hab_frp.md) — sémantique cible FRP Event/Behavior, propagation transactionnelle sans glitches et intégration River ; proposition, non implémentée intégralement.
 - [`_hab_production_readiness.md`](./_hab_production_readiness.md) — audit de livrabilité Hab, inventaire des briques présentes et critères de qualification production ; audit documentaire, pas certification.
 
