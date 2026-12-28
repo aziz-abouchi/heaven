@@ -117,3 +117,10 @@ Les composants de confiance (kernel, vérificateur de certificats, règles de si
 - Une optimisation doit préserver le comportement observable et justifier un gain mesuré au-delà du bruit expérimental.
 - Une correction doit satisfaire la spécification ; elle ne doit pas être rejetée au seul motif qu'elle diffère du comportement défectueux antérieur.
 - Aucun composant ne peut modifier la base de confiance et se déclarer lui-même digne de confiance.
+
+
+## Identité des métriques d'optimisation
+
+Un reçu de performance doit identifier la métrique mesurée, pas seulement transporter deux entiers. Le contrat distingue les métriques de performance (temps mural, temps CPU, latence p99, débit) des métriques de ressources (mémoire maximale, octets alloués, nombre d'allocations, énergie, octets réseau et E/S). Une transaction de performance ne peut pas être autorisée par une mesure mémoire isolée ; une transaction de ressources ne peut pas l'être par une mesure de temps isolée.
+
+Cette vérification de famille de métriques empêche une preuve portant sur une grandeur d'être réutilisée pour un autre objectif. Elle ne constitue pas encore une optimisation multiobjectif complète : chaque transaction porte actuellement une mesure scalaire. La suite doit introduire des vecteurs de métriques, des contraintes dures et une frontière de Pareto, avec des règles explicites pour les régressions secondaires. Les mesures devront aussi être liées au corpus, à l'environnement, au harness et à la dispersion statistique.
