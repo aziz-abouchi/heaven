@@ -422,7 +422,7 @@ test "proof search cannot be accepted without the trusted kernel" {
 test "test generation requires both typechecking and tests" {
     const p = plan(.generate_property, "property associativity");
     const target = GateReceipt{ .source_snapshot_id = "snapshot-A", .candidate_digest = "candidate-A" };
-    try std.testing.expect(!(Validation{ .typecheck = target }).accepted(p.acceptance));
+    try std.testing.expect(!(Validation{ .typecheck = target }).accepted(p.acceptance, target));
     try std.testing.expect(!(Validation{ .typecheck = target, .tests = .{
         .source_snapshot_id = "snapshot-A",
         .candidate_digest = "candidate-B",
