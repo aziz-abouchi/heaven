@@ -140,11 +140,13 @@ role_in role (MTSelect chooser a b) =
 
 merge_local left right =
   if left == right then left else merge_external left right
-merge_external (STRecvFrom sender left_label left_rest)
-               (STRecvFrom sender right_label right_rest) =
-  if left_label == right_label then STInvalid
-  else STOffer (STRecvFrom sender left_label left_rest)
-               (STRecvFrom sender right_label right_rest)
+merge_external (STRecvFrom left_sender left_label left_rest)
+               (STRecvFrom right_sender right_label right_rest) =
+  if left_sender == right_sender then
+    if left_label == right_label then STInvalid
+    else STOffer (STRecvFrom left_sender left_label left_rest)
+                 (STRecvFrom right_sender right_label right_rest)
+  else STInvalid
 merge_external _ _ = STInvalid
 
 project_mult role protocol =
