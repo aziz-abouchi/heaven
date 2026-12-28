@@ -1,3 +1,9 @@
+## 2026-12-28 — Turtle : refus explicite des échappements non décodés
+
+- Le parseur rejette désormais les échappements de littéraux (`UnsupportedEscape`) au lieu de conserver silencieusement leur syntaxe encodée comme valeur lexicale.
+- Les IRI de datatype relatives sont refusées ; les tags de langue vides sont rejetés.
+- Des tests documentent ces limites du MVP. Le décodage complet des échappements Turtle reste un chantier distinct.
+
 ## 2026-12-28 — RDFS : budgets de parcours plus fidèles au coût réel
 
 - Les budgets `max_work` comptent désormais aussi les comparaisons de recherche des nœuds visités et les scans d'arêtes nécessaires à la détection des doublons, pas seulement les inspections de la boucle BFS.
