@@ -557,7 +557,11 @@ pub const Infer = struct {
                 }
                 return false;
             },
-            else => return false,
+            // Type terms are restricted to symbols and applications. A Core
+            // expression node (hole/evar/lambda/...) in a type position is
+            // not an absent occurrence: reject it rather than silently
+            // accepting an incomplete occurs check.
+            else => return error.ExtensionNotLowered,
         }
     }
 
