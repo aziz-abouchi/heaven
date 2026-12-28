@@ -85,7 +85,7 @@
     console.log = function(...args) {
       originalLog(...args);
       if (window.parent) {
-        window.parent.postMessage({ type: 'log', text: args.join(' ') }, '*');
+        window.parent.postMessage({ type: 'log', text: args.join(' ') }, window.location.origin);
       }
     };
 
@@ -101,18 +101,57 @@
     } catch(e) {}
     let histIdx = -1;
     let messageQueue = [];
-    let messageMetadata = {};
+    let messageMetadata = Object.create(null);
+    let queuedMessageBytes = 0;
+    let pendingMessageCount = 0;
+    let nextMessageId = 1;
+    const MAX_RTC_PACKET_BYTES = 1024 * 1024;
+    const MAX_PENDING_RTC_MESSAGES = 1024;
+    const MAX_PENDING_RTC_BYTES = 16 * 1024 * 1024;
     let ws = null;
     let peerList = [];
     let peerConnections = {};
 
     function onRTCMessage(peerId, data) {
-      const view = new Uint8Array(data);
-      const peer_id = view.slice(0, 16);
+      let view;
+      if (data instanceof ArrayBuffer) {
+        view = new Uint8Array(data);
+      } else if (ArrayBuffer.isView(data)) {
+        view = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      } else {
+        return;
+      }
+      if (view.byteLength < 25 || view.byteLength > MAX_RTC_PACKET_BYTES) return;
+      if (!/^[0-9a-f]{32}$/i.test(peerId)) return;
+      const expectedPeer = new Uint8Array(16);
+      for (let i = 0; i < expectedPeer.length; i++) {
+        expectedPeer[i] = Number.parseInt(peerId.slice(i * 2, i * 2 + 2), 16);
+      }
+      for (let i = 0; i < 16; i++) if (view[i] !== expectedPeer[i]) return;
       const msg_type = view[16];
+      if (msg_type < 1 || msg_type > 6) return;
+      const payloadLength = view.byteLength - 25;
+      if (pendingMessageCount >= MAX_PENDING_RTC_MESSAGES ||
+          queuedMessageBytes + payloadLength > MAX_PENDING_RTC_BYTES) return;
+
+      let id = 0;
+      for (let attempts = 0; attempts < MAX_PENDING_RTC_MESSAGES; attempts++) {
+        const candidate = nextMessageId;
+        nextMessageId = nextMessageId >= 0xffffffff ? 1 : nextMessageId + 1;
+        if (!messageMetadata[candidate] &&
+            !messageQueue.some(message => message.id === candidate)) {
+          id = candidate;
+          break;
+        }
+      }
+      if (id === 0) return;
+
+      const peer_id = view.slice(0, 16);
       const timestamp = new DataView(view.buffer, view.byteOffset + 17, 8).getBigUint64(0, true);
       const payload = view.slice(25);
-      messageQueue.push({ id: Date.now(), peer_id, msg_type, timestamp, payload });
+      messageQueue.push({ id, peer_id, msg_type, timestamp, payload });
+      queuedMessageBytes += payload.length;
+      pendingMessageCount++;
     }
 
     const swarmChannel = new BroadcastChannel('heaven-swarm');
@@ -197,10 +236,12 @@
       if (peerConnections[peerId]) return;
       const pc = new RTCPeerConnection(rtcConfig);
       const dc = pc.createDataChannel('heaven-swarm', { ordered: false });
+      dc.binaryType = 'arraybuffer';
       dc.onopen = () => console.log('[RTC] Data channel open');
       dc.onmessage = (e) => onRTCMessage(peerId, e.data);
       pc.ondatachannel = (event) => {
         const channel = event.channel;
+        channel.binaryType = 'arraybuffer';
         channel.onmessage = (e) => onRTCMessage(peerId, e.data);
       };
       pc.onicecandidate = (e) => {
@@ -274,7 +315,13 @@
         return ptr;
       },
       js_get_payload_len: (msgId) => messageMetadata[msgId]?.payload.length || 0,
-      js_free_message: (msgId) => { delete messageMetadata[msgId]; },
+      js_free_message: (msgId) => {
+        const meta = messageMetadata[msgId];
+        if (!meta) return;
+        queuedMessageBytes -= meta.payload.length;
+        pendingMessageCount--;
+        delete messageMetadata[msgId];
+      },
       js_ollama_query: (promptPtr, promptLen, outPtr, outMax) => {
           if (globalThis.heavenHostCapabilities?.localLlmQuery !== true) return 0;
         const prompt = readWasmString(promptPtr, promptLen);
@@ -354,6 +401,19 @@
     // TRAITEMENT DES ENTRÉES (VERSION AVEC ENVOI IMMÉDIAT)
     // ═══════════════════════════════════════════
     async function processInput(line) {
+      if (typeof line !== 'string') {
+        addLine('✗ REPL input must be text', 'error');
+        return;
+      }
+      if (line.length > 4096) {
+        addLine('✗ REPL input exceeds the 4096-byte WASM input buffer', 'error');
+        return;
+      }
+      const bytes = new TextEncoder().encode(line);
+      if (bytes.length > 4096) {
+        addLine('✗ REPL input exceeds the 4096-byte WASM input buffer', 'error');
+        return;
+      }
       console.log('[processInput] line =', line);
       if (!line.trim()) return;
 
@@ -384,8 +444,6 @@
         return;
       }
       try {
-        const encoder = new TextEncoder();
-        const bytes = encoder.encode(line);
         const ptr = wasm.getInputPtr();
         new Uint8Array(memory.buffer).set(bytes, ptr);
         const outLen = wasm.dispatch(bytes.length, 0);
@@ -443,10 +501,11 @@
     });
 
     window.addEventListener('message', (e) => {
-      console.log('repl-frame received message', JSON.stringify(e.data));
-      if (e.data && e.data.type === 'eval') {
-        processInput(e.data.code);
-      }
+      if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      const data = e.data;
+      if (!data || typeof data !== 'object' || data.type !== 'eval') return;
+      if (typeof data.code !== 'string') return;
+      processInput(data.code);
     });
 
     function js_broadcast_proof_request(ptr, len) {
@@ -461,7 +520,7 @@
     }
 
     if (window.parent) {
-      window.parent.postMessage({ type: 'repl-ready' }, '*');
+      window.parent.postMessage({ type: 'repl-ready' }, window.location.origin);
     }
 
     setInterval(() => {
