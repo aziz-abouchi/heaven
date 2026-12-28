@@ -90,11 +90,11 @@ Un certificat local peut être un petit arbre de dérivation. Exemple :
 Entrée : add(const 2, const 3)
 Sortie : const 5
 Règle  : fold.add.i64
-Hypothèse : arithmétique i64 du profil, sans effet observable d'overflow
+Hypothèse : profil MIR i64 modulo 2^64, sans trap d'overflow
 Preuve : le validateur recalcule 2 + 3 = 5
 ~~~
 
-Cet exemple ne généralise pas la règle à une sémantique entière arbitraire. Pour overflow, divisions, NaN, exceptions, effets, allocations ou appels externes, la règle doit être différente ou refuser la transformation.
+Cet exemple ne généralise pas la règle à une sémantique entière arbitraire. Le profil MIR courant définit add/sub/mul modulo 2^64 ; une source où le dépassement déclenche un trap exige une règle distincte ou un rejet. Les divisions, NaN, exceptions, effets, allocations et appels externes exigent également des règles propres ou un rejet.
 
 ## 5. Ne pas aplatir les sémantiques des langages sources
 
@@ -208,3 +208,16 @@ Le planner BCE ne certifie pas les providers qu'il sélectionne. Il vérifie uni
 5. conservation de la provenance du provider, de sa version et de ses artefacts.
 
 Un provider sélectionné par le planner reste donc `declared`, pas `verified`. Les statuts de preuve de ce document s'appliquent aux adaptateurs BCE sans raccourci : un test différentiel n'est pas une preuve formelle et une déclaration du fournisseur n'est pas une validation indépendante.
+
+
+## 10. Première règle locale vérifiée : constant folding MIR
+
+Le prototype `src/core/mir/constant_fold_certificate.zig` vérifie maintenant un témoin liant deux définitions `const_int`, une instruction binaire et son remplacement `const_int`. Il contrôle les identités de registres, l'opcode et le résultat recalculé indépendamment.
+
+La sémantique suit le contrat MIR : arithmétique i64 modulo 2^64, division tronquée vers zéro, opérations bitwise et comparaisons 0/1. La division par zéro et `minInt / -1` sont rejetés ; le reste `minInt % -1` vaut zéro. Les comptes de décalage sont masqués sur six bits, conformément à l'interpréteur MIR.
+
+**Portée exacte :** le vérificateur établit la validité locale de cette réécriture sur les quatre instructions fournies. Il ne prouve pas encore qu'elles appartiennent au même bloc/fonction, qu'elles ont été sélectionnées par une passe correcte, ni que les usages, effets, chemins CFG ou propriétés QTT du programme sont préservés. Il ne reçoit pas encore de hash canonique d'artefact.
+
+Le contrôle est O(1), sans allocation, et destiné au chemin de certification/tests. Il ne doit pas être inséré dans le chemin d'exécution normal. Cette tranche est une première obligation locale vérifiable, pas une compilation certifiée de bout en bout et pas encore un statut `kernel_certified`.
+
+Étapes suivantes : lier le témoin à un bloc et une fonction MIR identifiés, vérifier la dominance et l'absence d'alias d'identité, puis généraliser le format aux transformations CFG et aux opérations typées/QTT.

@@ -83,6 +83,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Formalisation et interopérabilité
 
+- [`_mir_local_fold_certificate_v1.md`](./_mir_local_fold_certificate_v1.md) — vérificateur indépendant d'un témoin local de constant folding i64 ; liaison au pipeline à construire.
+
 - [`_formal_specification.md`](./_formal_specification.md) — contrat et trajectoire de spécification auto-hébergée de Heaven ; non implémenté comme chaîne complète.
 - [`_peano_kernel_semantics.md`](./_peano_kernel_semantics.md) — inventaire descriptif du noyau Peano actif, de ses garanties et de ses limites.
 - [`_actor_interop_otp_pony.md`](./_actor_interop_otp_pony.md) — contrats d'interopérabilité River avec Erlang/OTP et Pony ; passerelles et mobilité non implémentées.
