@@ -98,6 +98,8 @@ def parse_extra_stats(output, record):
         record["temp_start_c"] = start
         record["temp_end_c"] = end
         record["temp_delta_c"] = delta
+    elif re.search(r"temp\s*:\s*indisponible", output, re.I):
+        record["temperature_available"] = False
 
 
 def run_backend(backend, program, runs, loop, timeout):
