@@ -165,21 +165,21 @@ data STMulti = MTEnd
 -- projections doivent être identiques (merge conservateur) ; sinon rejet.
 role_in role MTEnd = false
 role_in role (MTStep from to label rest) =
-  if (from == role) true (if (to == role) true (role_in role rest))
+  if (= from role) true (if (= to role) true (role_in role rest))
 role_in role (MTSeq a b) =
   if (role_in role a) true (role_in role b)
 role_in role (MTChoice a b) =
   if (role_in role a) true (role_in role b)
 role_in role (MTSelect chooser a b) =
-  if (chooser == role) true (if (role_in role a) true (role_in role b))
+  if (= chooser role) true (if (role_in role a) true (role_in role b))
 
 merge_local left right =
   if left == right then left else merge_external left right
 merge_external (STRecvFrom left_from left_to left_label left_rest)
                (STRecvFrom right_from right_to right_label right_rest) =
-  if left_from == right_from then
-    if left_to == right_to then
-      if left_label == right_label then STInvalid
+  if (= left_from right_from) then
+    if (= left_to right_to) then
+      if (= left_label right_label) then STInvalid
       else STOffer (STRecvFrom left_from left_to left_label left_rest)
                    (STRecvFrom right_from right_to right_label right_rest)
     else STInvalid
@@ -191,8 +191,8 @@ project_mult role protocol =
 
 project_mult_known role MTEnd = STEnd
 project_mult_known role (MTStep from to label rest) =
-  if from == role then STSendTo from to label (project_mult_known role rest)
-  else if to == role then STRecvFrom from to label (project_mult_known role rest)
+  if (= from role) then STSendTo from to label (project_mult_known role rest)
+  else if (= to role) then STRecvFrom from to label (project_mult_known role rest)
   else project_mult_known role rest
 project_mult_known role (MTSeq a b) =
   project_seq_local (project_mult_known role a) (project_mult_known role b)
@@ -201,7 +201,7 @@ project_seq_local _ STInvalid = STInvalid
 project_seq_local left right = STSeq left right
 project_mult_known role (MTChoice a b) = STInvalid
 project_mult_known role (MTSelect chooser a b) =
-  if chooser == role then
+  if (= chooser role) then
     select_local (project_mult_known role a) (project_mult_known role b)
   else
     merge_local (project_mult_known role a) (project_mult_known role b)
