@@ -67,7 +67,7 @@ if "sha256sum --check -" not in ci or "WASMTIME_SHA256" not in ci:
     errors.append("CI: Wasmtime archive must be SHA256-verified before extraction")
 if "curl -fsSL https://wasmtime.dev/install.sh | bash" in ci:
     errors.append("CI: mutable remote Wasmtime installer scripts are forbidden")
-if 'wasmtime --version | grep -F ' not in ci:
+if not re.search(r"(?m)^\s*wasmtime --version \| grep -Fx?\s+", ci):
     errors.append("CI: Wasmtime installation must verify the installed version")
 if any(pattern not in ci for pattern in ("build.sh", "vendor/manifest.lock", "lib/**/*.hvn", "tests/**/*.hvn")):
     errors.append("CI: Zig cache key must include build script, vendor pins, libraries and tests")
