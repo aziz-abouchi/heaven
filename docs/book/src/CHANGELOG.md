@@ -1558,3 +1558,9 @@ sont déjà intégrées dans les chapitres :
 
 - `Store.lowerRec` met à jour `Node.payload` lorsqu'un callee `.apply` non primitif est abaissé ; `payload` et `span_a[0]` restent synchronisés.
 - Un test couvre l'abaissement d'un callee `.tuple` sous une application parent.
+
+## 2026-12-28 — Contrôle des permissions GitHub Actions par job
+
+- Le contrôle CI inspecte les permissions globales et celles de chaque job.
+- Les permissions d'écriture sont refusées hors du seul job Pages `deploy`, limité à `pages: write` et `id-token: write`.
+- Ajout de tests adversariaux pour `contents: write`, `write-all` et les permissions Pages déplacées.
