@@ -69,3 +69,30 @@ Pour une interaction binaire isolée, la projection locale de l'émetteur et cel
 Les fonctions auxiliaires `labels` et `project_side` de `stdlib/mpst.hvn` traversent les deux branches de `STSelect` et `STOffer`, sans modifier les fonctions historiques de `stdlib/mpst.hvn`. Elles agrègent les labels possibles des branches sans effacer la polarité du protocole lui-même. Cette agrégation est un inventaire de labels, pas une trace exécutable ni une preuve de compatibilité globale.
 
 La projection multipartite conserve encore `MTChoice` non polarisé : sans identité explicite du rôle qui décide et sans merge des projections des autres rôles, elle ne peut pas produire un `STSelect`/`STOffer` globalement correct. Le support de choix globaux polarisés est donc explicitement hors de cette tranche.
+
+
+## MPST Core Zig — garde-fous de projection et ownership (2026-12-28)
+
+Le module `src/core/mpst.zig` contient une représentation distincte
+`GlobalProtocol` / `SessionType`, plus limitée que l'algèbre .hvn : une
+chaîne linéaire de messages typés, sans choix ni récursion.
+
+Deux défauts de frontière sont corrigés dans l'incrément associé :
+
+- `GlobalProtocol.project` vérifie maintenant que le rôle apparaît dans le
+  protocole complet. Un rôle absent produit `RoleNotInProtocol`, au lieu
+  d'être silencieusement ramené à `SessionType.end`.
+- La récursion utilise un helper interne qui ne répète pas ce contrôle sur
+  chaque suffixe. Un rôle présent uniquement dans une étape antérieure reste
+  donc projetable lorsque les étapes suivantes ne le concernent pas.
+- `SessionType.deinit` libère récursivement les nœuds alloués par projection.
+- Si l'allocation d'un nœud de projection échoue après la construction de son
+  suffixe, le suffixe est libéré via `errdefer`.
+
+Tests ajoutés : rejet d'un rôle absent et conservation de la projection d'un
+rôle qui n'apparaît pas dans les étapes suivantes.
+
+Cette tranche ne rend pas encore le GlobalProtocol Zig multiparti avec choix :
+il reste linéaire et sans branchement. Elle ne constitue pas un runtime MPST
+et ne prouve ni progression ni absence de deadlock. L'exécution des tests
+Zig doit être confirmée par CI.
