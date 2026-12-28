@@ -172,7 +172,7 @@ pub const GlobalProtocol = struct {
             return .{ .send = .{ .dest = self.to, .label = self.label, .ty = self.ty, .next = ptr } };
         } else if (std.mem.eql(u8, self.to, role)) {
             var next_st = if (self.next) |n|
-                try n.projectKnownRole(role, allocator)
+                try n.projectKnownRole(role, allocator, depth + 1)
             else
                 SessionType.end;
             errdefer next_st.deinit(allocator);
