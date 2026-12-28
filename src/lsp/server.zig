@@ -534,7 +534,7 @@ test "LSP JSON-RPC envelope requires version 2.0 and distinguishes null ids" {
 test "LSP JSON-RPC parser decodes document text escapes" {
     const allocator = std.testing.allocator;
     const source =
-        \\{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///tmp/a.hvn","text":"line one\\nline two\\t\\\"quoted\\\" \\\\ 😀"}}}
+        \\{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///tmp/a.hvn","text":"line one\nline two\t\"quoted\" \\ 😀"}}}
     ;
     const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
     defer parsed.deinit();
@@ -551,7 +551,7 @@ test "LSP JSON-RPC parser decodes document text escapes" {
 test "LSP JSON-RPC parser reads full document change payload" {
     const allocator = std.testing.allocator;
     const source =
-        \\{"params":{"textDocument":{"uri":"file:///tmp/a.hvn"},"contentChanges":[{"text":"x\\ny"}]}}
+        \\{"params":{"textDocument":{"uri":"file:///tmp/a.hvn"},"contentChanges":[{"text":"x\ny"}]}}
     ;
     const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
     defer parsed.deinit();
@@ -572,7 +572,7 @@ test "LSP JSON-RPC fields reject wrong types and negative positions" {
     try std.testing.expect(jsonStringField(parsed.value, "method") == null);
     const preserved_id = (try jsonIdJson(allocator, parsed.value)).?;
     defer allocator.free(preserved_id);
-    try std.testing.expectEqualStrings("\\\"request\\\"", preserved_id);
+    try std.testing.expectEqualStrings("\"request\"", preserved_id);
     const string_id_source = "{\"id\":\"request-42\"}";
     const string_id_parsed = try std.json.parseFromSlice(std.json.Value, allocator, string_id_source, .{});
     defer string_id_parsed.deinit();
