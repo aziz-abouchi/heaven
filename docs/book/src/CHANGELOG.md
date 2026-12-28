@@ -9,6 +9,7 @@
 
 - Remplace les pseudo-énumérations multi-constructeurs par des valeurs textuelles, compatibles avec les capacités actuelles du parseur `data`.
 - Le modèle source vérifie un compteur borné d'informations liées ; les adaptateurs restent responsables de valider les entrées concrètes.
+- Valide également les vocabulaires fermés de sévérité et de statut de preuve ; les valeurs inconnues sont rejetées.
 - Maintient les 25 sondes CI sans assouplir les invariants de validation.
 
 
