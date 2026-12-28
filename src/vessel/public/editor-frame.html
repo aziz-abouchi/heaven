@@ -310,22 +310,7 @@
         swarmChannel.postMessage({ type: 'eval', code: code });
         console.log('eval sent via swarm channel');
     }
-    /*
-    function sendToRepl(code) {
-      console.log('sendToRepl called, code length:', code.length);
-      const replFrame = parent.document.getElementById('repl-frame');
-      console.log('replFrame found:', !!replFrame);
-      if (replFrame) {
-        console.log('replFrame contentWindow:', !!replFrame.contentWindow);
-      }
-      if (replFrame && replFrame.contentWindow) {
-        replFrame.contentWindow.postMessage({ type: 'eval', code: code }, '*');
-        console.log('postMessage sent');
-      } else {
-        console.error('replFrame not ready');
-      }
-    }
-    */
+    // REPL evaluation uses the same-origin BroadcastChannel above.
 
     // ═══════════════════════════════════════════
     // RUN AUTONOME (WASM)
@@ -474,12 +459,13 @@
     // RÉCEPTION DE COMMANDES DEPUIS L'IDE PARENT
     // ═══════════════════════════════════════════
     window.addEventListener('message', (e) => {
-      if (e.data && e.data.type) {
-        switch (e.data.type) {
-          case 'run': runCode(); break;
-          case 'prove': proveTheorem(); break;
-          case 'save': saveFile(); break;
-        }
+      if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      const data = e.data;
+      if (!data || typeof data !== 'object') return;
+      switch (data.type) {
+        case 'run': runCode(); break;
+        case 'prove': proveTheorem(); break;
+        case 'save': saveFile(); break;
       }
     });
 
