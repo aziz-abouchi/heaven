@@ -564,9 +564,9 @@ const TestWriter = struct {
     }
 };
 
-test "LSP transport write-all retries short writes until complete" {
+test "LSP transport frame writer retries short writes across header and body" {
     var writer = TestWriter{ .max_chunk = 2 };
-    try writeAllTo(&writer, "Content-Length: 4\r\n\r\nbody");
+    try writeMessageTo(&writer, "body");
     try std.testing.expectEqualStrings("Content-Length: 4\r\n\r\nbody", writer.storage[0..writer.len]);
 }
 
@@ -581,9 +581,15 @@ test "LSP transport write-all propagates writer failures after partial output" {
     try std.testing.expectEqualStrings("abcd", writer.storage[0..writer.len]);
 }
 
-fn writeMessage(content: []const u8) bool {
+fn writeMessageTo(writer: anytype, content: []const u8) !void {
     var header_buf: [64]u8 = undefined;
-    const header = std.fmt.bufPrint(&header_buf, "Content-Length: {d}\r\n\r\n", .{content.len}) catch return false;
-    if (!writeAllStdout(header)) return false;
-    return writeAllStdout(content);
+    const header = try std.fmt.bufPrint(&header_buf, "Content-Length: {d}\r\n\r\n", .{content.len});
+    try writeAllTo(writer, header);
+    try writeAllTo(writer, content);
+}
+
+fn writeMessage(content: []const u8) bool {
+    var writer = StdoutWriter{};
+    writeMessageTo(&writer, content) catch return false;
+    return true;
 }
