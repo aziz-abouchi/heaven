@@ -91,7 +91,15 @@ fn checkTotalSize(current_total: usize, old_size: usize, new_size: usize) !void 
         return error.TotalDocumentBudgetExceeded;
 }
 
-fn rangeResultLength(source: []const u8, range: Range, replacement_text: []const u8) !usize {
+const RangeEditPlan = struct {
+    start: usize,
+    end: usize,
+    result_len: usize,
+};
+
+/// Resolve UTF-16 positions once, before allocating the replacement buffer.
+/// Reusing this plan avoids rescanning the document for the same range.
+fn planRangeEdit(source: []const u8, range: Range, replacement_text: []const u8) !RangeEditPlan {
     const start = try byteOffsetAtPosition(source, range.start);
     const end = try byteOffsetAtPosition(source, range.end);
     if (end < start) return error.InvalidRange;
@@ -99,17 +107,19 @@ fn rangeResultLength(source: []const u8, range: Range, replacement_text: []const
     if (replacement_text.len > std.math.maxInt(usize) - retained) return error.DocumentTooLarge;
     const result_len = retained + replacement_text.len;
     try checkDocumentSize(result_len);
-    return result_len;
+    return .{ .start = start, .end = end, .result_len = result_len };
 }
 
-fn applyRangeToText(allocator: std.mem.Allocator, source: []const u8, range: Range, replacement_text: []const u8) ![]u8 {
-    const result_len = try rangeResultLength(source, range, replacement_text);
-    const start = try byteOffsetAtPosition(source, range.start);
-    const end = try byteOffsetAtPosition(source, range.end);
-    const updated = try allocator.alloc(u8, result_len);
-    @memcpy(updated[0..start], source[0..start]);
-    @memcpy(updated[start .. start + replacement_text.len], replacement_text);
-    @memcpy(updated[start + replacement_text.len ..], source[end..]);
+fn applyRangeToText(
+    allocator: std.mem.Allocator,
+    source: []const u8,
+    plan: RangeEditPlan,
+    replacement_text: []const u8,
+) ![]u8 {
+    const updated = try allocator.alloc(u8, plan.result_len);
+    @memcpy(updated[0..plan.start], source[0..plan.start]);
+    @memcpy(updated[plan.start .. plan.start + replacement_text.len], replacement_text);
+    @memcpy(updated[plan.start + replacement_text.len ..], source[plan.end..]);
     return updated;
 }
 
@@ -188,17 +198,19 @@ pub const DocumentStore = struct {
         var working = try self.allocator.dupe(u8, document.text);
         errdefer self.allocator.free(working);
         for (changes) |change_item| {
-            const next_len = if (change_item.range) |range|
-                try rangeResultLength(working, range, change_item.text)
-            else blk: {
+            const edit_plan: ?RangeEditPlan = if (change_item.range) |range|
+                try planRangeEdit(working, range, change_item.text)
+            else
+                null;
+            const next_len = if (edit_plan) |plan| plan.result_len else blk: {
                 try checkDocumentSize(change_item.text.len);
                 break :blk change_item.text.len;
             };
             if (next_len > work_budget - work_used) return error.ChangeBatchWorkBudgetExceeded;
             work_used += next_len;
 
-            const next = if (change_item.range) |range|
-                try applyRangeToText(self.allocator, working, range, change_item.text)
+            const next = if (edit_plan) |plan|
+                try applyRangeToText(self.allocator, working, plan, change_item.text)
             else
                 try self.allocator.dupe(u8, change_item.text);
             self.allocator.free(working);
@@ -392,6 +404,21 @@ test "document store rolls back a batch when a later content change is invalid" 
     try std.testing.expectError(error.InvalidPosition, store.changeMany("file:///rollback.hvn", &changes, 2));
     try std.testing.expectEqualStrings("abc", store.get("file:///rollback.hvn").?.text);
     try std.testing.expectEqual(@as(i32, 1), store.get("file:///rollback.hvn").?.version);
+}
+
+test "range edit planning resolves UTF-16 offsets and final size once" {
+    const source = "a😀bc";
+    const range = Range{
+        .start = .{ .line = 0, .character = 3 },
+        .end = .{ .line = 0, .character = 4 },
+    };
+    const plan = try planRangeEdit(source, range, "XYZ");
+    try std.testing.expectEqual(@as(usize, 5), plan.start);
+    try std.testing.expectEqual(@as(usize, 6), plan.end);
+    try std.testing.expectEqual(@as(usize, 7), plan.result_len);
+    const updated = try applyRangeToText(std.testing.allocator, source, plan, "XYZ");
+    defer std.testing.allocator.free(updated);
+    try std.testing.expectEqualStrings("a😀XYZc", updated);
 }
 
 test "document store rejects change batches exceeding cumulative copy budget transactionally" {
