@@ -35,7 +35,7 @@ Les références dépendantes sont conservées comme identités d'expressions. E
 
 ## Portée réelle de cet incrément
 
-Cet ajout est une fondation additive. Il n'a pas encore :
+Cet ajout est une fondation additive. Une table sparse autonome indexée par Reg est désormais disponible, avec des trous explicites et une primitive de copie/remappage qui refuse les plages qui se chevauchent. Elle n'est pas encore portée par `MirFunction`. Il n'a pas encore :
 - ajouté une table `Reg -> ValueMetadata` à `MirFunction` ;
 - typé les définitions, paramètres de blocs, phi, appels ou instructions mémoire ;
 - migré l'interpréteur, QBE ou WASM ;
@@ -49,7 +49,8 @@ Le module contient des tests couvrant :
 - indépendance entre type logique et représentation ;
 - conservation d'une référence de type dépendant ;
 - rejet d'une représentation entière de largeur nulle ;
-- alignement non puissance de deux et offsets hors objet.
+- alignement non puissance de deux et offsets hors objet ;
+- trous explicites et remappage de plages de registres sans écrasement.
 
 Ces tests sont présents dans le code. Leur exécution reste à confirmer par CI.
 
