@@ -238,7 +238,8 @@ cat > /tmp/qbe_smoke.ssa <<'SMOKE'
 export function $main() {
 @start
     %r =l call $printf(l $fmt, l 42)
-    ret
+    %zero =w copy 0
+    ret %zero
 }
 data $fmt = { b "smoke %ld\n", b 0 }
 SMOKE
