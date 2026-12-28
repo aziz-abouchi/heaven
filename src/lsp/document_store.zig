@@ -4,6 +4,7 @@ pub const MAX_DOCUMENT_COUNT: usize = 256;
 pub const MAX_DOCUMENT_URI_BYTES: usize = 4096;
 pub const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_TOTAL_DOCUMENT_BYTES: usize = 32 * 1024 * 1024;
+pub const MAX_CHANGE_BATCH_WORK_BYTES: usize = 64 * 1024 * 1024;
 
 pub const Document = struct {
     text: []u8,
@@ -90,14 +91,22 @@ fn checkTotalSize(current_total: usize, old_size: usize, new_size: usize) !void 
         return error.TotalDocumentBudgetExceeded;
 }
 
-fn applyRangeToText(allocator: std.mem.Allocator, source: []const u8, range: Range, replacement_text: []const u8) ![]u8 {
+fn rangeResultLength(source: []const u8, range: Range, replacement_text: []const u8) !usize {
     const start = try byteOffsetAtPosition(source, range.start);
     const end = try byteOffsetAtPosition(source, range.end);
     if (end < start) return error.InvalidRange;
     const retained = source.len - (end - start);
     if (replacement_text.len > std.math.maxInt(usize) - retained) return error.DocumentTooLarge;
-    try checkDocumentSize(retained + replacement_text.len);
-    const updated = try allocator.alloc(u8, retained + replacement_text.len);
+    const result_len = retained + replacement_text.len;
+    try checkDocumentSize(result_len);
+    return result_len;
+}
+
+fn applyRangeToText(allocator: std.mem.Allocator, source: []const u8, range: Range, replacement_text: []const u8) ![]u8 {
+    const result_len = try rangeResultLength(source, range, replacement_text);
+    const start = try byteOffsetAtPosition(source, range.start);
+    const end = try byteOffsetAtPosition(source, range.end);
+    const updated = try allocator.alloc(u8, result_len);
     @memcpy(updated[0..start], source[0..start]);
     @memcpy(updated[start .. start + replacement_text.len], replacement_text);
     @memcpy(updated[start + replacement_text.len ..], source[end..]);
@@ -158,19 +167,40 @@ pub const DocumentStore = struct {
     /// interpreted against the result of the preceding change, as required by
     /// the LSP. A failure leaves both text and version untouched.
     pub fn changeMany(self: *DocumentStore, uri: []const u8, changes: []const ContentChange, version: i32) !void {
+        return self.changeManyWithBudget(uri, changes, version, MAX_CHANGE_BATCH_WORK_BYTES);
+    }
+
+    /// The work budget bounds cumulative bytes copied while applying a batch.
+    /// The initial snapshot and every intermediate result count toward it.
+    fn changeManyWithBudget(
+        self: *DocumentStore,
+        uri: []const u8,
+        changes: []const ContentChange,
+        version: i32,
+        work_budget: usize,
+    ) !void {
         const document = self.documents.getPtr(uri) orelse return error.UnknownDocument;
         if (version <= document.version) return error.StaleVersion;
         if (changes.len == 0) return error.EmptyChanges;
+        if (document.text.len > work_budget) return error.ChangeBatchWorkBudgetExceeded;
 
+        var work_used = document.text.len;
         var working = try self.allocator.dupe(u8, document.text);
         errdefer self.allocator.free(working);
         for (changes) |change_item| {
-            const next = if (change_item.range) |range|
-                try applyRangeToText(self.allocator, working, range, change_item.text)
+            const next_len = if (change_item.range) |range|
+                try rangeResultLength(working, range, change_item.text)
             else blk: {
                 try checkDocumentSize(change_item.text.len);
-                break :blk try self.allocator.dupe(u8, change_item.text);
+                break :blk change_item.text.len;
             };
+            if (next_len > work_budget - work_used) return error.ChangeBatchWorkBudgetExceeded;
+            work_used += next_len;
+
+            const next = if (change_item.range) |range|
+                try applyRangeToText(self.allocator, working, range, change_item.text)
+            else
+                try self.allocator.dupe(u8, change_item.text);
             self.allocator.free(working);
             working = next;
         }
@@ -362,6 +392,25 @@ test "document store rolls back a batch when a later content change is invalid" 
     try std.testing.expectError(error.InvalidPosition, store.changeMany("file:///rollback.hvn", &changes, 2));
     try std.testing.expectEqualStrings("abc", store.get("file:///rollback.hvn").?.text);
     try std.testing.expectEqual(@as(i32, 1), store.get("file:///rollback.hvn").?.version);
+}
+
+test "document store rejects change batches exceeding cumulative copy budget transactionally" {
+    const allocator = std.testing.allocator;
+    var store = DocumentStore.init(allocator);
+    defer store.deinit();
+
+    try store.open("file:///budget.hvn", "abc", 1);
+    const changes = [_]ContentChange{
+        .{ .range = null, .text = "1234" },
+        .{ .range = null, .text = "5678" },
+    };
+    try std.testing.expectError(
+        error.ChangeBatchWorkBudgetExceeded,
+        store.changeManyWithBudget("file:///budget.hvn", &changes, 2, 10),
+    );
+    try std.testing.expectEqualStrings("abc", store.get("file:///budget.hvn").?.text);
+    try std.testing.expectEqual(@as(i32, 1), store.get("file:///budget.hvn").?.version);
+    try std.testing.expectEqual(@as(usize, 3), store.total_bytes);
 }
 
 test "document store supports insertion and rejects positions beyond document" {
