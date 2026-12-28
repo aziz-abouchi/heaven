@@ -4,8 +4,6 @@ const platform = @import("platform");
 const ts = platform.ts;
 
 pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
-    // platform.debug.print("Heaven LSP starting...\n", .{});
-
     const parser = ts.ts_parser_new() orelse return;
     defer ts.ts_parser_delete(parser);
     if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) return;
@@ -17,38 +15,53 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
         const content = readMessage(allocator) orelse break;
         defer allocator.free(content);
 
-        const id = extractId(content);
-        const method = extractString(content, "method");
+        const parsed = std.json.parseFromSlice(std.json.Value, allocator, content, .{}) catch continue;
+        defer parsed.deinit();
+        const root = parsed.value;
+        if (root != .object) continue;
 
-        if (method == null) continue;
-        const m = method.?;
+        const method = jsonStringField(root, "method") orelse continue;
+        const id = jsonIntegerField(root, "id") orelse 0;
 
         const response: ?[]u8 = blk: {
-            if (std.mem.eql(u8, m, "initialize")) {
+            if (std.mem.eql(u8, method, "initialize")) {
                 break :blk handler.handleInitialize(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "initialized")) {
+            } else if (std.mem.eql(u8, method, "initialized")) {
                 break :blk null;
-            } else if (std.mem.eql(u8, m, "shutdown")) {
+            } else if (std.mem.eql(u8, method, "shutdown")) {
                 break :blk handler.handleShutdown(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "exit")) {
+            } else if (std.mem.eql(u8, method, "exit")) {
                 return;
-            } else if (std.mem.eql(u8, m, "textDocument/didOpen") or std.mem.eql(u8, m, "textDocument/didChange")) {
-                const uri = extractString(content, "uri") orelse break :blk null;
-                const text = extractText(content) orelse break :blk null;
+            } else if (std.mem.eql(u8, method, "textDocument/didOpen")) {
+                const params = jsonObjectField(root, "params") orelse break :blk null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
+                const uri = jsonStringField(document, "uri") orelse break :blk null;
+                const text = jsonStringField(document, "text") orelse break :blk null;
 
-                if (doc_text) |t| allocator.free(t);
+                if (doc_text) |previous| allocator.free(previous);
                 doc_text = allocator.dupe(u8, text) catch break :blk null;
                 break :blk handler.runDiagnostics(allocator, parser, uri, doc_text.?) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/hover")) {
+            } else if (std.mem.eql(u8, method, "textDocument/didChange")) {
+                const params = jsonObjectField(root, "params") orelse break :blk null;
+                const document = jsonObjectField(params, "textDocument") orelse break :blk null;
+                const uri = jsonStringField(document, "uri") orelse break :blk null;
+                const text = jsonFirstChangeText(params) orelse break :blk null;
+
+                if (doc_text) |previous| allocator.free(previous);
+                doc_text = allocator.dupe(u8, text) catch break :blk null;
+                break :blk handler.runDiagnostics(allocator, parser, uri, doc_text.?) catch null;
+            } else if (std.mem.eql(u8, method, "textDocument/hover")) {
                 if (doc_text) |text| {
-                    const line = extractLine(content);
-                    const col = extractChar(content);
+                    const params = jsonObjectField(root, "params") orelse break :blk handler.handleHover(allocator, id) catch null;
+                    const position = jsonObjectField(params, "position") orelse break :blk handler.handleHover(allocator, id) catch null;
+                    const line = jsonU32Field(position, "line") orelse break :blk handler.handleHover(allocator, id) catch null;
+                    const col = jsonU32Field(position, "character") orelse break :blk handler.handleHover(allocator, id) catch null;
                     break :blk handler.handleHoverWithText(allocator, id, parser, text, line, col) catch null;
                 }
                 break :blk handler.handleHover(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/completion")) {
+            } else if (std.mem.eql(u8, method, "textDocument/completion")) {
                 break :blk handler.handleCompletion(allocator, id) catch null;
-            } else if (std.mem.eql(u8, m, "textDocument/documentSymbol")) {
+            } else if (std.mem.eql(u8, method, "textDocument/documentSymbol")) {
                 if (doc_text) |text| {
                     break :blk handler.handleDocumentSymbols(allocator, id, parser, text) catch null;
                 }
@@ -65,6 +78,79 @@ pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     }
 }
 
+fn jsonObjectField(value: std.json.Value, key: []const u8) ?std.json.Value {
+    if (value != .object) return null;
+    return value.object.get(key);
+}
+
+fn jsonStringField(value: std.json.Value, key: []const u8) ?[]const u8 {
+    const field = jsonObjectField(value, key) orelse return null;
+    if (field != .string) return null;
+    return field.string;
+}
+
+fn jsonIntegerField(value: std.json.Value, key: []const u8) ?i64 {
+    const field = jsonObjectField(value, key) orelse return null;
+    if (field != .integer) return null;
+    return field.integer;
+}
+
+fn jsonU32Field(value: std.json.Value, key: []const u8) ?u32 {
+    const field = jsonObjectField(value, key) orelse return null;
+    if (field != .integer or field.integer < 0) return null;
+    return std.math.cast(u32, field.integer);
+}
+
+fn jsonFirstChangeText(params: std.json.Value) ?[]const u8 {
+    const changes = jsonObjectField(params, "contentChanges") orelse return null;
+    if (changes != .array or changes.array.items.len == 0) return null;
+    return jsonStringField(changes.array.items[0], "text");
+}
+
+test "LSP JSON-RPC parser decodes document text escapes" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///tmp/a.hvn","text":"line one\\nline two\\t\\\"quoted\\\" \\\\ 😀"}}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+
+    const params = jsonObjectField(parsed.value, "params") orelse return error.TestUnexpectedResult;
+    const document = jsonObjectField(params, "textDocument") orelse return error.TestUnexpectedResult;
+    const uri = jsonStringField(document, "uri") orelse return error.TestUnexpectedResult;
+    const text = jsonStringField(document, "text") orelse return error.TestUnexpectedResult;
+
+    try std.testing.expectEqualStrings("file:///tmp/a.hvn", uri);
+    try std.testing.expectEqualStrings("line one\nline two\t\"quoted\" \\ 😀", text);
+}
+
+test "LSP JSON-RPC parser reads full document change payload" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"params":{"textDocument":{"uri":"file:///tmp/a.hvn"},"contentChanges":[{"text":"x\\ny"}]}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+
+    const params = jsonObjectField(parsed.value, "params") orelse return error.TestUnexpectedResult;
+    const text = jsonFirstChangeText(params) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("x\ny", text);
+}
+
+test "LSP JSON-RPC fields reject wrong types and negative positions" {
+    const allocator = std.testing.allocator;
+    const source =
+        \\{"method":7,"id":"request","position":{"line":-1,"character":2}}
+    ;
+    const parsed = try std.json.parseFromSlice(std.json.Value, allocator, source, .{});
+    defer parsed.deinit();
+
+    try std.testing.expect(jsonStringField(parsed.value, "method") == null);
+    try std.testing.expect(jsonIntegerField(parsed.value, "id") == null);
+    const position = jsonObjectField(parsed.value, "position") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(jsonU32Field(position, "line") == null);
+    try std.testing.expectEqual(@as(u32, 2), jsonU32Field(position, "character").?);
+}
 fn readMessage(allocator: std.mem.Allocator) ?[]u8 {
     var content_len: usize = 0;
     var header_buf: [256]u8 = undefined;
