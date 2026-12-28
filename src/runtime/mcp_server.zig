@@ -61,6 +61,15 @@ fn jsonValueMatchesSchemaType(value: std.json.Value, schema_type: []const u8) bo
     return false;
 }
 
+fn writeAllStdout(bytes: []const u8) !void {
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        const written = try platform.writeStdout(bytes[offset..]);
+        if (written == 0) return error.WriteZero;
+        offset += written;
+    }
+}
+
 pub const McpServer = struct {
     allocator: Allocator,
     heaven: ?*heaven_expr_mod.Heaven,
@@ -161,7 +170,10 @@ pub const McpServer = struct {
         if (method != .string) return error.InvalidJson;
         const method_str = method.string;
 
+        // JSON-RPC notifications have no id and must never receive a response.
+        if (std.mem.eql(u8, method_str, "notifications/initialized")) return "";
         const id = root.object.get("id");
+        if (id == null) return "";
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -190,9 +202,11 @@ pub const McpServer = struct {
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
-        if (id) |i| {
-            if (i == .integer) {
-                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{d}}}", .{ result_json, i.integer });
+        if (id) |value| {
+            if (value == .integer or value == .float or value == .number_string or value == .string) {
+                const encoded_id = try std.json.Stringify.valueAlloc(self.allocator, value, .{});
+                defer self.allocator.free(encoded_id);
+                return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":{s}}}", .{ result_json, encoded_id });
             }
         }
         return std.fmt.allocPrint(self.allocator, "{{\"jsonrpc\":\"2.0\",\"result\":{s},\"id\":null}}", .{result_json});
