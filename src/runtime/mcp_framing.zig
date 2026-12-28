@@ -51,8 +51,8 @@ pub const FrameBuffer = struct {
         if (frame.len > 0 and frame[frame.len - 1] == '\r') {
             frame = frame[0 .. frame.len - 1];
         }
-        frame = std.mem.trim(u8, frame, " \t\r");
-        const owned = try self.allocator.dupe(u8, frame);
+        const trimmed = std.mem.trim(u8, frame, " \t\r");
+        const owned = try self.allocator.dupe(u8, trimmed);
 
         const consumed = newline + 1;
         const remaining = self.pending.items.len - consumed;
