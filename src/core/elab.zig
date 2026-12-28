@@ -1423,110 +1423,147 @@ pub const TypeChecker = struct {
         return self.checkType(&new_ctx, body_to_check, type_b);
     }
 
+    fn hasFreeSymbol(self: *TypeChecker, expr_id: Id, name: []const u8) !bool {
+        const node = self.store.get(expr_id);
+        switch (node.tag) {
+            .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), name),
+            .lit => return false,
+            .apply => {
+                if (try self.hasFreeSymbol(node.payload, name)) return true;
+                const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
+                defer self.allocator.free(args);
+                for (args) |arg| {
+                    if (try self.hasFreeSymbol(arg, name)) return true;
+                }
+                return false;
+            },
+            .lambda => {
+                const bound = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound, name)) return false;
+                const body = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(body);
+                for (body) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
+                }
+                return false;
+            },
+            .bind, .let => {
+                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(children);
+                if (children.len != 2) return error.ExtensionNotLowered;
+                if (try self.hasFreeSymbol(children[0], name)) return true;
+                const bound = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound, name)) return false;
+                return self.hasFreeSymbol(children[1], name);
+            },
+            .letrec => {
+                const bound = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound, name)) return false;
+                const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(children);
+                for (children) |child| {
+                    if (try self.hasFreeSymbol(child, name)) return true;
+                }
+                return false;
+            },
+            else => return false,
+        }
+    }
+
+    fn freshSubstitutionSymbol(self: *TypeChecker) !Id {
+        var serial: usize = self.store.interner.list.items.len;
+        while (true) : (serial += 1) {
+            const candidate = try std.fmt.allocPrint(self.allocator, "__heaven_subst_{d}", .{serial});
+            defer self.allocator.free(candidate);
+            if (self.store.interner.lookup(candidate) == null) return self.store.sym(candidate);
+        }
+    }
+
+    /// Substitution capture-avoiding : une variable libre du remplacement
+    /// ne doit jamais devenir liée par un lambda/let traversé.
     pub fn substVar(self: *TypeChecker, expr_id: Id, var_name: []const u8, replacement: Id) !Id {
         const node = self.store.get(expr_id);
-
         switch (node.tag) {
             .sym => {
                 const name = self.store.interner.resolve(node.payload);
-                // platform.debug.print("substVar: comparing {s} with {s}\n", .{ name, var_name });
-                if (std.mem.eql(u8, name, var_name)) {
-                    // platform.debug.print("substVar: replacing {s} with {}\n", .{ name, replacement });
-                    return replacement;
-                }
-                return expr_id;
+                return if (std.mem.eql(u8, name, var_name)) replacement else expr_id;
             },
-            .lit => return expr_id, // Literals and universes have no variables
-
+            .lit => return expr_id,
             .apply => {
-                // Snapshot sibling arguments before substituting the callee or any child.
                 const args = try self.store.snapshotArgs(self.allocator, self.store.applyArgs(node));
                 defer self.allocator.free(args);
                 const new_func = try self.substVar(node.payload, var_name, replacement);
                 var new_args: std.ArrayListUnmanaged(Id) = .{};
                 defer new_args.deinit(self.allocator);
-                for (args) |arg| {
-                    try new_args.append(self.allocator, try self.substVar(arg, var_name, replacement));
-                }
+                for (args) |arg| try new_args.append(self.allocator, try self.substVar(arg, var_name, replacement));
                 return self.store.apply(new_func, new_args.items);
             },
-
-            .bind => {
-                // bind(x, value, body): substitute in both children,
-                // while respecting shadowing.
+            .lambda => {
                 const bound_name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, bound_name, var_name)) {
-                    // Variable is shadowed.
-                    return expr_id;
+                if (std.mem.eql(u8, bound_name, var_name)) return expr_id;
+                const body = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
+                defer self.allocator.free(body);
+                var binder = node.payload;
+                var source_body = body;
+                var renamed_body: ?[]Id = null;
+                defer if (renamed_body) |items| self.allocator.free(items);
+                if (try self.hasFreeSymbol(replacement, bound_name)) {
+                    const fresh_id = try self.freshSubstitutionSymbol();
+                    var renamed = std.ArrayListUnmanaged(Id){};
+                    defer renamed.deinit(self.allocator);
+                    for (body) |child| try renamed.append(self.allocator, try self.substVar(child, bound_name, fresh_id));
+                    renamed_body = try self.allocator.dupe(Id, renamed.items);
+                    source_body = renamed_body.?;
+                    binder = self.store.get(fresh_id).payload;
                 }
-
+                var new_body = std.ArrayListUnmanaged(Id){};
+                defer new_body.deinit(self.allocator);
+                for (source_body) |child| try new_body.append(self.allocator, try self.substVar(child, var_name, replacement));
+                const span = try self.store.pushSpan(new_body.items);
+                return self.store.addNode(.{ .tag = .lambda, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
+            },
+            .bind, .let => {
                 const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
                 defer self.allocator.free(children);
                 if (children.len != 2) return error.ExtensionNotLowered;
-
-                var new_children: std.ArrayListUnmanaged(Id) = .{};
-                defer new_children.deinit(self.allocator);
-
-                for (children) |child| {
-                    try new_children.append(
-                        self.allocator,
-                        try self.substVar(child, var_name, replacement),
-                    );
-                }
-
-                const sa = try self.store.pushSpan(new_children.items);
-
-                return self.store.addNode(.{
-                    .tag = .bind,
-                    .payload = node.payload,
-                    .aux = 0,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
-                });
-            },
-
-            .lambda => {
-                // λx.body or let x = val in body
                 const bound_name = self.store.interner.resolve(node.payload);
-
-                // Substitute in value (for let_in, node.aux is the value)
-                const new_aux = if (node.tag == .bind)
-                    try self.substVar(node.aux, var_name, replacement)
-                else
-                    node.aux; // lambda has no value part
-
-                // Check for shadowing in body
+                const new_value = try self.substVar(children[0], var_name, replacement);
                 if (std.mem.eql(u8, bound_name, var_name)) {
-                    // Variable is shadowed, no substitution in body
-                    const sa = node.span_a;
-                    return self.store.addNode(.{
-                        .tag = node.tag,
-                        .payload = node.payload,
-                        .aux = new_aux,
-                        .span_a = sa,
-                        .span_b = expr.Span.EMPTY,
-                    });
+                    const span = try self.store.pushSpan(&.{ new_value, children[1] });
+                    return self.store.addNode(.{ .tag = node.tag, .payload = node.payload, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
                 }
-
-                // Substitute in body
+                var binder = node.payload;
+                var body = children[1];
+                if (try self.hasFreeSymbol(replacement, bound_name)) {
+                    const fresh_id = try self.freshSubstitutionSymbol();
+                    body = try self.substVar(body, bound_name, fresh_id);
+                    binder = self.store.get(fresh_id).payload;
+                }
+                const new_body = try self.substVar(body, var_name, replacement);
+                const span = try self.store.pushSpan(&.{ new_value, new_body });
+                return self.store.addNode(.{ .tag = node.tag, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
+            },
+            .letrec => {
                 const children = try self.store.snapshotArgs(self.allocator, self.store.spanSliceConst(node.span_a));
                 defer self.allocator.free(children);
-                var new_body: std.ArrayListUnmanaged(Id) = .{};
-                defer new_body.deinit(self.allocator);
-                for (children) |child| {
-                    try new_body.append(self.allocator, try self.substVar(child, var_name, replacement));
+                if (children.len != 2) return error.ExtensionNotLowered;
+                const bound_name = self.store.interner.resolve(node.payload);
+                if (std.mem.eql(u8, bound_name, var_name)) return expr_id;
+                var binder = node.payload;
+                var value = children[0];
+                var body = children[1];
+                if (try self.hasFreeSymbol(replacement, bound_name)) {
+                    const fresh_id = try self.freshSubstitutionSymbol();
+                    value = try self.substVar(value, bound_name, fresh_id);
+                    body = try self.substVar(body, bound_name, fresh_id);
+                    binder = self.store.get(fresh_id).payload;
                 }
-                const sa = try self.store.pushSpan(new_body.items);
-                return self.store.addNode(.{
-                    .tag = node.tag,
-                    .payload = node.payload,
-                    .aux = new_aux,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
-                });
+                const new_value = try self.substVar(value, var_name, replacement);
+                const new_body = try self.substVar(body, var_name, replacement);
+                const span = try self.store.pushSpan(&.{ new_value, new_body });
+                return self.store.addNode(.{ .tag = .letrec, .payload = binder, .aux = node.aux, .span_a = span, .span_b = expr.Span.EMPTY });
             },
-
-            else => return expr_id, // Unknown tags: return as-is
+            else => return expr_id,
         }
     }
 };
