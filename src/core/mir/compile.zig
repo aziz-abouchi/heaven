@@ -150,6 +150,9 @@ pub fn precompileUserFns(self: *MirFunction) !void {
             .param_regs = param_regs,
             .signature = declaredSignatureBinding(store, name_sym, param_names, needsDesugar(store, &fn_def_user)),
         });
+        if (self.fn_defs.getPtr(name_sym)) |def| {
+            try def.attachTypedSignatureParameters(store);
+        }
     }
 
     // Passe 2 : compiler les corps. Tous les noms sont deja dans
@@ -421,6 +424,9 @@ fn compileReachableUserFn(
         .param_regs = param_regs.?,
         .signature = declaredSignatureBinding(store, name_sym, param_names.?, needsDesugar(store, &user_def)),
     });
+    if (self.fn_defs.getPtr(name_sym)) |def| {
+        try def.attachTypedSignatureParameters(store);
+    }
 
     transferred = true;
     return true;
