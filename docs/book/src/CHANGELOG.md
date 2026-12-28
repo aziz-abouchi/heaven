@@ -5,6 +5,12 @@
 - Réduit la profondeur des validateurs en petits prédicats pour éviter les limites d'évaluation des expressions imbriquées.
 - Ajoute un smoke test CI et une spécification explicite des limites d'intégration actuelles.
 
+## 2026-12-28 — Libération sûre des continuations River
+
+- Ajoute `releaseContinuation` avec callback destructeur pour les handles runtime capturés.
+- Un échec de destruction conserve le lease et l'état préempté ; une destruction réussie libère le handle avant annulation/terminaison.
+- Ajoute une régression couvrant échec de destruction, conservation du lease et annulation après libération.
+
 ## 2026-12-28 — Dualité et transformations bidirectionnelles
 
 - Distingue les transformations aller-retour des dualités de rôles définies par une règle sémantique.
