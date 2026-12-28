@@ -1,3 +1,11 @@
+## 2026-12-28 — RDFS9 : propagation bornée de rdf:type
+
+- Ajout de `Reasoner.inferTypesBounded` : `x rdf:type A` et `A rdfs:subClassOf B` produisent `x rdf:type B`.
+- Chaque conclusion conserve l'assertion de type initiale et le chemin de sous-classe ordonné, référencés au snapshot source.
+- Les budgets de source, d'inspections d'arêtes et de résultats sont explicites ; le KnowledgeStore source reste inchangé.
+- Tests de propagation multi-niveaux, de provenance exacte et de dépassement des trois budgets.
+- Les justifications restent des références de prémisses, pas des preuves formelles du noyau.
+
 ## 2026-12-28 — RDF/Turtle : refus des IRI relatives sans base
 
 - Le parseur refuse les IRI relatives en forme `<...>`, les namespaces `@prefix` relatifs et les tokens nus sans préfixe déclaré.
