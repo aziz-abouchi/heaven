@@ -345,6 +345,23 @@ test "exact interval multiplication narrows only final extrema" {
     try std.testing.expect(product.upper_si.eql(rational.Rational.one));
 }
 
+test "exact interval division narrows only final extrema" {
+    const p = @as(u64, 1) << 63;
+    const a = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.zero,
+        try rational.Rational.init(1, p),
+        q.SI.one,
+    );
+    const b = try ExactBoundedQuantity.fromBounds(
+        rational.Rational.one,
+        rational.Rational.fromInt(2),
+        q.SI.one,
+    );
+    const quotient = try ExactBoundedQuantity.div(a, b);
+    try std.testing.expect(quotient.lower_si.eql(rational.Rational.zero));
+    try std.testing.expect(quotient.upper_si.eql(try rational.Rational.init(1, p)));
+}
+
 test "exact interval division rejects zero and handles negative denominator" {
     const numerator = try ExactBoundedQuantity.fromBounds(
         rational.Rational.fromInt(4), rational.Rational.fromInt(8), q.SI.metre,
