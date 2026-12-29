@@ -472,3 +472,19 @@ Validation rejects:
 - quality claims attached to unavailable values (unavailable is represented as `partial`, never as exact or estimated).
 
 The provenance field is a digest supplied by the collector, not proof of authenticity. Authentication, provider identity/version, canonical HVP2 wire encoding, bounded decoding, ProfileTree aggregation and HVP1 compatibility remain follow-up work in #517. No ProfileTree insertion is performed by this tranche.
+
+
+## HVP2 bounded wire codec (first implementation tranche)
+
+`src/platform/abi/profile_envelope_ser.zig` implements a fixed-capacity HVP2 encoder/decoder for up to 64 envelopes. The wire header is:
+
+| Field | Width | Encoding |
+|---|---:|---|
+| Magic | 4 bytes | ASCII `HVP2` |
+| Version | 2 bytes | unsigned little-endian, currently 2 |
+| Total length | 4 bytes | unsigned little-endian |
+| Envelope count | 2 bytes | unsigned little-endian |
+
+Each envelope is 70 bytes, with explicit little-endian scalar fields, stable v2 enum tags, a metric tag/value pair and a 32-byte provenance field. The encoder and decoder use fixed-size storage and perform no heap allocation. The decoder requires the declared length, computed length and input length to agree exactly; it rejects truncation, trailing bytes, unknown tags, excessive counts and envelopes failing the current semantic validator.
+
+This tranche does **not** yet define cross-record temporal ordering, clock-origin comparability, authenticated provenance, ProfileTree aggregation, or HVP1 conversion. In particular, a single envelope's timestamp is not sufficient evidence that two observations share a clock epoch. Those semantics must be specified before temporal aggregation is enabled. HVP1 remains unchanged.
