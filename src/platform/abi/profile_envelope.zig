@@ -113,9 +113,10 @@ pub fn assessAttribution(
                 if (envelope.source != .engine_counter or envelope.clock_domain != .thread_cpu) {
                     break :blk .incompatible_source_or_clock;
                 }
-                if (evidence.subject_id == null or evidence.worker_id == null or
-                    evidence.task_id == null or !evidence.exclusive_window or
-                    !evidence.worker_task_binding or !evidence.provenance_bound)
+                if (envelope.window_ns == 0 or evidence.subject_id == null or
+                    evidence.worker_id == null or evidence.task_id == null or
+                    !evidence.exclusive_window or !evidence.worker_task_binding or
+                    !evidence.provenance_bound)
                 {
                     break :blk .insufficient_evidence;
                 }
@@ -129,12 +130,13 @@ pub fn assessAttribution(
                 }
                 break :blk .direct;
             },
-            .process => if ((envelope.source == .profiler or envelope.source == .operating_system) and
+            .process => if (envelope.window_ns != 0 and
+                (envelope.source == .profiler or envelope.source == .operating_system) and
                 envelope.clock_domain == .process_cpu and evidence.provenance_bound)
                 .process_scoped
             else
                 .incompatible_source_or_clock,
-            .node => if (envelope.source == .remote_agent and
+            .node => if (envelope.window_ns != 0 and envelope.source == .remote_agent and
                 (envelope.clock_domain == .monotonic or envelope.clock_domain == .realtime) and
                 evidence.provenance_bound)
                 .remote_reported
@@ -146,7 +148,7 @@ pub fn assessAttribution(
 
     if (envelope.kind == .energy) {
         if (target != .hardware_domain) return .incompatible_source_or_clock;
-        return if (envelope.source == .hardware_counter and
+        return if (envelope.window_ns != 0 and envelope.source == .hardware_counter and
             envelope.clock_domain == .device and evidence.subject_id != null and
             evidence.provenance_bound)
             .hardware_scoped
@@ -324,4 +326,27 @@ test "attribution does not infer non-CPU task attribution from source alone" {
         .provenance_bound = true,
     };
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, evidence));
+}
+
+test "attribution rejects zero-length observation windows" {
+    const evidence = AttributionEvidence{
+        .subject_id = 7, .worker_id = 2, .task_id = 7,
+        .exclusive_window = true, .worker_task_binding = true,
+        .provenance_bound = true,
+    };
+    const task_cpu = Envelope{
+        .kind = .cpu_time, .unit = .nanoseconds, .scope = .task,
+        .source = .engine_counter, .value = .{ .measured = 120 },
+        .clock_domain = .thread_cpu, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(task_cpu, .task, evidence));
+
+    const process_cpu = Envelope{
+        .kind = .cpu_time, .unit = .nanoseconds, .scope = .process,
+        .source = .profiler, .value = .{ .measured = 120 },
+        .clock_domain = .process_cpu, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(process_cpu, .process, .{ .provenance_bound = true }));
 }
