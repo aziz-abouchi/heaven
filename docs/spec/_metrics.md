@@ -800,8 +800,10 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
 - Une baisse sous politique `wraps` est calculée selon la largeur déclarée,
   avec validation de la plage et arithmétique bornée.
 - Une baisse sous une politique autorisant un reset renvoie
-  `reset_detected` et réinitialise la baseline. Elle ne devient jamais un
-  delta négatif.
+  `counter_discontinuity` et réinitialise la baseline. La baisse seule ne
+  permet pas de conclure à un reset : elle ne devient jamais un delta négatif.
+  La confirmation causale d'un reset exige une preuve d'événement typée, suivie
+  dans #564.
 - Une baisse sous `never` est une régression et renvoie une erreur.
 - Un changement de contrat ou d'origine d'horloge est rejeté ; l'appelant
   doit réinitialiser explicitement le tracker pour commencer une nouvelle
