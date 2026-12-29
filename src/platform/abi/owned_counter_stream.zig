@@ -16,6 +16,13 @@ pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
 pub const BoundObservation = observation_mod.BoundObservation;
 
+/// Sequence is paired with its validated observation. Clock identity remains
+/// stream-owned so a caller cannot substitute another clock origin per sample.
+pub const BoundCounterSample = struct {
+    sequence: u64,
+    observation: BoundObservation,
+};
+
 pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue };
 
 pub const OwnedCounterStream = struct {
@@ -38,6 +45,12 @@ pub const OwnedCounterStream = struct {
     pub fn observe(self: *OwnedCounterStream, token: Token, sequence: u64, value: u64) StreamError!ObservationResult {
         try self.lease.validate(token);
         return self.tracker.observe(self.contract, self.clock, sequence, value);
+    }
+
+    /// Preferred typed ingestion path: sequence and validated observation
+    /// travel together; clock origin is fixed by this stream's construction.
+    pub fn observeSample(self: *OwnedCounterStream, token: Token, sample: BoundCounterSample) StreamError!ObservationResult {
+        return self.observeBound(token, sample.sequence, sample.observation);
     }
 
     /// Validates a contract-bound envelope before extracting its cumulative
@@ -257,4 +270,15 @@ test "owned stream preserves sampled quality on bound observations" {
     const second = try fixtureBound(contract, .{ .measured = 125 }, .sampled);
     const result = try initialized.stream.observeBound(initialized.token, 2, second);
     try std.testing.expectEqual(tracker_mod.DeltaQuality.sampled, result.delta.quality);
+}
+
+test "owned stream accepts typed bound counter sample" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{35} ** 16, .epoch = 4 };
+    var initialized = try OwnedCounterStream.init([_]u8{35} ** 16, 305, fixtureContract(), clock);
+    const bound = try fixtureBound(fixtureContract(), .{ .measured = 77 }, .exact);
+    const sample = BoundCounterSample{ .sequence = 1, .observation = bound };
+    try std.testing.expectEqual(
+        @as(std.meta.Tag(ObservationResult), .baseline),
+        std.meta.activeTag(try initialized.stream.observeSample(initialized.token, sample)),
+    );
 }
