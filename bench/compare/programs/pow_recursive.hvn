@@ -1,3 +1,4 @@
 -- Same linear recursive exponentiation as the other language fixtures.
-fn pow(base, exponent) = (if (< exponent 1) 1 (* base (pow base (- exponent 1))))
-(pow 3 30)
+-- Use a distinct identifier to avoid colliding with any prelude/operator name.
+fn power_recursive(base, exponent) = (if (< exponent 1) 1 (* base (power_recursive base (- exponent 1))))
+(power_recursive 3 30)
