@@ -391,3 +391,28 @@ test "bound replay identity survives transfer and clears on release" {
     try std.testing.expect(initialized.stream.last_bound_observation == null);
     try std.testing.expect(!initialized.stream.tracker.initialized);
 }
+
+
+test "deterministic bounded stream replay properties" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA1} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA1} ** 16, 0xA1, fixtureContract(), clock);
+    var sequence: u64 = 1;
+    while (sequence <= 64) : (sequence += 1) {
+        const value = sequence * 10;
+        const bound = try fixtureBound(fixtureContract(), .{ .measured = value }, .exact);
+        const result = try initialized.stream.observeBound(initialized.token, sequence, bound);
+        if (sequence == 1) {
+            try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(result));
+        } else {
+            try std.testing.expectEqual(@as(u64, 10), result.delta.value);
+        }
+        const replay = try initialized.stream.observeBound(initialized.token, sequence, bound);
+        try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .duplicate), std.meta.activeTag(replay));
+
+        var conflict = bound;
+        conflict.envelope.provenance[0] ^= 0x01;
+        try std.testing.expectError(error.BoundReplayConflict, initialized.stream.observeBound(initialized.token, sequence, conflict));
+        try std.testing.expectEqual(sequence, initialized.stream.tracker.last_sequence);
+        try std.testing.expectEqual(value, initialized.stream.tracker.previous);
+    }
+}
