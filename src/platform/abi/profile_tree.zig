@@ -398,21 +398,37 @@ test "ProfileTree : refuses to overwrite different content on id collision" {
 }
 
 
-test "ProfileTree : deduplicates identical NaN payload by bit identity" {
+test "ProfileTree content equality compares NaN payloads by bits" {
+    const nan_a: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    const nan_a_copy: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    const nan_b: f64 = @bitCast(@as(u64, 0x7ff8000000000002));
+
+    var first = emptyProfile();
+    first.energy = .{ .measured = nan_a };
+    var same = emptyProfile();
+    same.energy = .{ .measured = nan_a_copy };
+    var different = emptyProfile();
+    different.energy = .{ .measured = nan_b };
+
+    // Invalid-domain profiles are not inserted into ProfileTree, but the
+    // collision comparator must still use canonical bit identity.
+    try testing.expect(profileContentEqual(first, same));
+    try testing.expect(!profileContentEqual(first, different));
+}
+
+test "ProfileTree: signed zero energy identities remain distinct" {
     var tree = ProfileTree.init(testing.allocator);
     defer tree.deinit();
 
-    const nan_value: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
-    var first = emptyProfile();
-    first.energy = .{ .measured = nan_value };
-    const first_id = try tree.add(first);
+    var positive = emptyProfile();
+    positive.energy = .{ .measured = 0.0 };
+    var negative = emptyProfile();
+    negative.energy = .{ .measured = -0.0 };
 
-    var second = emptyProfile();
-    second.energy = .{ .measured = nan_value };
-    const second_id = try tree.add(second);
-
-    try testing.expectEqual(first_id, second_id);
-    try testing.expectEqual(@as(u32, 1), tree.count());
+    const positive_id = try tree.add(positive);
+    const negative_id = try tree.add(negative);
+    try testing.expect(positive_id != negative_id);
+    try testing.expectEqual(@as(u32, 2), tree.count());
 }
 
 
