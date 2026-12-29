@@ -77,7 +77,29 @@ pub const DerivedRate = struct {
     /// Stable non-cryptographic identity; it is not an authenticity proof.
     pub fn computeId(self: DerivedRate) u64 {
         var h = std.hash.Wyhash.init(0);
+        // Include semantic fields directly as well as the source aggregate ID:
+        // a collision in that non-cryptographic ID must not erase distinctions
+        // visible in this derived value.
         hashU64(&h, self.aggregate_id);
+        hashU64(&h, @intFromEnum(self.kind));
+        hashU64(&h, @intFromEnum(self.numerator_unit));
+        hashU64(&h, @intFromEnum(self.scope));
+        hashU64(&h, @intFromEnum(self.source));
+        hashU64(&h, self.method_id);
+        hashU64(&h, @intFromEnum(self.clock.domain));
+        h.update(&self.clock.instance);
+        hashU64(&h, self.clock.epoch);
+        hashU64(&h, self.bounding_window.start_ns);
+        hashU64(&h, self.bounding_window.end_ns);
+        hashU64(&h, self.covered_ns);
+        hashU64(&h, self.span_ns);
+        h.update(&[_]u8{
+            @intFromBool(self.has_gaps),
+            @intFromEnum(self.precision),
+            @intFromBool(self.quality.sampled),
+            @intFromBool(self.quality.estimated),
+            @intFromBool(self.quality.partial),
+        });
         hashU64(&h, self.rate.amount);
         hashU64(&h, self.rate.duration_ns);
         return h.final();
