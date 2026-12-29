@@ -805,7 +805,9 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
   permet pas de conclure à un reset : elle ne devient jamais un delta négatif.
   La confirmation causale d'un reset exige une preuve d'événement typée, suivie
   dans #564.
-- Une baisse sous `never` est une régression et renvoie une erreur.
+- Une baisse sous `never` est une régression et renvoie une erreur sans modifier
+  l'état précédemment accepté. La séquence rejetée n'est pas consommée ; un
+  échantillon ultérieur qui saute cette séquence provoque un rebasage sans delta.
 - Un changement de contrat ou d'origine d'horloge est rejeté ; l'appelant
   doit réinitialiser explicitement le tracker pour commencer une nouvelle
   série.
@@ -825,8 +827,9 @@ par CI sur la tête exacte de la PR.
 
 Contrôles supplémentaires : la largeur déclarée est vérifiée sur chaque
 valeur, y compris la baseline et les valeurs croissantes. Une régression
-sous `never` invalide l'état courant du tracker ; il faut établir une
-nouvelle baseline explicitement. Le tracker conserve aussi la structure
+sous `never` est rejetée de façon atomique : baseline et dernière séquence
+acceptée restent inchangées. Si un échantillon ultérieur saute la séquence
+rejetée, le tracker rebase sans delta. Le tracker conserve aussi la structure
 complète du contrat en mémoire et compare son contenu, en plus de son ID
 64 bits, afin qu'une collision Wyhash ne puisse pas faire accepter un
 contrat différent comme identique.
