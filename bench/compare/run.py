@@ -263,6 +263,24 @@ def percentile(values, fraction):
     return clean[rank - 1]
 
 
+def counterbalanced_round_order(base_order, round_index):
+    """Rotate a seeded base order; reverse direction every full cycle.
+
+    Every implementation occupies every position once per len(base_order) rounds.
+    The caller records the resulting order for audit and reproducibility.
+    """
+    if round_index < 0:
+        raise ValueError("round_index must be non-negative")
+    items = list(base_order)
+    if not items:
+        return []
+    width = len(items)
+    cycle, offset = divmod(round_index, width)
+    if cycle % 2:
+        items.reverse()
+    return items[offset:] + items[:offset]
+
+
 def median_absolute_deviation(values):
     clean = [v for v in values if isinstance(v, (int, float))]
     if not clean:
@@ -526,23 +544,7 @@ def main():
                     hard_failure = True
                     result["implementations"].append(row)
                     continue
-                warmup_samples = []
-                warmup_failed = False
-                for warmup_index in range(args.warmups):
-                    warmup = run_measured(row["run_command"], args.timeout)
-                    warmup["index"] = warmup_index
-                    warmup["output_matches"] = (warmup["status"] == "success" and
-                        observed_output(warmup) == normalize_output(workload["expected_stdout"]))
-                    warmup_samples.append(warmup)
-                    if not warmup["output_matches"]:
-                        warmup_failed = True
-                        break
-                row["warmups"] = warmup_samples
-                row["warmup_status"] = "success" if not warmup_failed else warmup_samples[-1]["status"]
-                if warmup_failed:
-                    row["status"] = "wrong_output_or_runtime_failure"
-                    hard_failure = True
-                    result["implementations"].append(row)
+                result["implementations"].append(row)
                     continue
                 for index in range(args.runs):
                     sample = run_measured(row["run_command"], args.timeout)
@@ -582,6 +584,73 @@ def main():
                     "copied_bytes": None,
                 })
                 result["implementations"].append(row)
+        # Build every implementation before measuring any of them. Then sample in
+        # balanced cyclic rounds so thermal/frequency drift is not confounded with
+        # one language being measured only at the beginning or end.
+        built_rows = [row for row in result["implementations"] if row.get("status") == "built"]
+        sampling_base_order = list(built_rows)
+        result["sample_order_strategy"] = "balanced_cyclic_round_robin"
+        result["sample_round_orders"] = []
+        for warmup_index in range(args.warmups):
+            order = counterbalanced_round_order(sampling_base_order, warmup_index)
+            for position, row in enumerate(order):
+                warmup = run_measured(row["run_command"], args.timeout)
+                warmup["index"] = warmup_index
+                warmup["round_order_index"] = position
+                warmup["output_matches"] = (warmup["status"] == "success" and
+                    observed_output(warmup) == normalize_output(workload["expected_stdout"]))
+                row.setdefault("warmups", []).append(warmup)
+                if not warmup["output_matches"]:
+                    row["status"] = "wrong_output_or_runtime_failure"
+                    hard_failure = True
+        active_rows = [row for row in built_rows if row.get("status") == "built"]
+        for round_index in range(args.runs):
+            order = counterbalanced_round_order(sampling_base_order, round_index)
+            result["sample_round_orders"].append([row["language"] for row in order])
+            for position, row in enumerate(order):
+                if row not in active_rows:
+                    continue
+                sample = run_measured(row["run_command"], args.timeout)
+                sample["index"] = round_index
+                sample["round_order_index"] = position
+                actual = observed_output(sample)
+                sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
+                if not sample["output_matches"]:
+                    row["status"] = "invalid_result"
+                    hard_failure = True
+                row.setdefault("runs", []).append(sample)
+        for row in built_rows:
+            if row.get("status") not in ("built", "invalid_result"):
+                continue
+            walls = [x.get("wall_seconds") for x in row.get("runs", []) if x.get("output_matches")]
+            cpus = [x.get("cpu_seconds") for x in row.get("runs", []) if x.get("output_matches")]
+            rss = [x.get("rss_peak_kib") for x in row.get("runs", []) if x.get("output_matches")]
+            energy = [x.get("energy_package_uj") for x in row.get("runs", []) if x.get("output_matches")]
+            row.update({
+                "wall_median_seconds": median(walls),
+                "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
+                "throughput_units_per_second": semantic_throughput(work_units_per_invocation, median(walls)),
+                "work_units_per_invocation": work_units_per_invocation,
+                "work_unit_name": work_unit_name,
+                "invocations_requested": args.runs,
+                "invocations_effective": len(walls),
+                "wall_min_seconds": min(walls) if walls else None,
+                "wall_max_seconds": max(walls) if walls else None,
+                "wall_mad_seconds": median_absolute_deviation(walls),
+                "wall_p90_seconds": percentile(walls, 0.90),
+                "wall_p95_seconds": percentile(walls, 0.95),
+                "wall_p99_seconds": percentile(walls, 0.99),
+                "wall_median_bootstrap_ci95_seconds": bootstrap_median_ci(
+                    walls, args.bootstrap_iterations, 0.95, args.seed + row["implementation_order_index"]),
+                "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
+                "energy_median_uj": median(energy),
+                "cpu_available": any(v is not None for v in cpus),
+                "rss_available": any(v is not None for v in rss),
+                "energy_available": any(v is not None for v in energy),
+                "status": row["status"] if row["status"] != "built" else "success",
+                "allocation_count": None, "allocated_bytes": None,
+                "copied_bytes": None,
+            })
         rows = result["implementations"]
         shared_axes = pareto_axes(rows)
         for row in rows:
