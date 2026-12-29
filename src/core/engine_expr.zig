@@ -2373,11 +2373,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const token_id = try store.int(@intCast(token));
         const body_call = try store.apply(body_fn, &.{token_id});
         const env_clone = try env.clone(engine.allocator);
-        errdefer env_clone.unref();
+        var capture_published = false;
+        errdefer if (!capture_published) env_clone.unref();
         try engine.captures.put(engine.allocator, token, .{
             .prompt = my_prompt,
             .env = env_clone,
         });
+        capture_published = true;
         engine.commitCaptureId(token);
         defer {
             if (engine.captures.fetchRemove(token)) |kv| {
@@ -5841,6 +5843,75 @@ test "engine evaluates lowered expression" {
     const lowered = try engine.store.lowerRec(frontend);
     try engine.store.assertCoreExpr(lowered);
     _ = try engine.eval(lowered);
+}
+
+test "engine capture ids: final id is used once and exhaustion is stable" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    engine.next_capture_id = std.math.maxInt(u32);
+    const last_id = try engine.captureIdCandidate();
+    try std.testing.expectEqual(std.math.maxInt(u32), last_id);
+    try std.testing.expectEqual(std.math.maxInt(u32), engine.next_capture_id);
+    engine.commitCaptureId(last_id);
+    try std.testing.expect(engine.capture_ids_exhausted);
+    try std.testing.expectError(error.CaptureIdExhausted, engine.captureIdCandidate());
+}
+
+test "engine capture ids: collision does not advance the counter" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const clone = try env.clone(allocator);
+    try engine.captures.put(allocator, 0, .{ .prompt = 1, .env = clone });
+    try std.testing.expectError(error.CaptureIdCollision, engine.captureIdCandidate());
+    try std.testing.expectEqual(@as(u32, 0), engine.next_capture_id);
+}
+
+test "engine process ids: final id is used once and exhaustion is stable" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const value = try store.int(7);
+    engine.next_process_id = std.math.maxInt(u32);
+    const pid_value = try engine.createProcess(value, value);
+    try std.testing.expect(engine.processes.contains(std.math.maxInt(u32)));
+    try std.testing.expectEqual(@as(u32, 0), engine.next_process_id);
+    try std.testing.expect(engine.process_ids_exhausted);
+    _ = pid_value;
+    try std.testing.expectError(error.ProcessIdExhausted, engine.createProcess(value, value));
+    try std.testing.expectEqual(@as(usize, 1), engine.processes.count());
+}
+
+test "engine process ids: collision does not overwrite an existing process" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const value = try store.int(7);
+    try engine.processes.put(allocator, 0, .{ .handler = value, .state = value });
+    try std.testing.expectError(error.ProcessIdCollision, engine.createProcess(value, value));
+    try std.testing.expectEqual(@as(u32, 0), engine.next_process_id);
+    try std.testing.expectEqual(@as(usize, 1), engine.processes.count());
 }
 
 test "TLS rejects unknown handles for read write and close" {
