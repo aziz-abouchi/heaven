@@ -9,12 +9,69 @@ mk_page title body = (R.node "html" (cons
     nil))
   (cons body nil)))
 
--- ─── IDE ───
+-- ─── IDE / Studio workbench ───
+-- Les panneaux restent des vues isolées ; les capacités non connectées
+-- (contrôle du debugger, processus natifs) doivent rester explicitement absentes.
 ide_body _ = (R.node "body" (cons
-  (R.node "h1" (cons (R.leaf "HEAVEN IDE (Hab)") nil))
-  (cons
-    (R.leaf "<nav><a href=/hab/>Index</a> <a href=/hab/repl>REPL</a> <a href=/hab/dashboard>Dashboard</a> <a href=/hab/docs>Docs</a></nav>")
-    (cons (R.leaf "<iframe src=/editor-frame.html class=full></iframe>") nil))))
+  (R.leaf "<style>
+    html,body{height:100%;margin:0;overflow:hidden;background:#090d12;color:#dce6ef;font:13px system-ui,sans-serif}
+    .studio{height:100%;display:flex;flex-direction:column}
+    .studio-top{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#111923;border-bottom:1px solid #263545}
+    .studio-top strong{color:#7ee787;letter-spacing:.08em}
+    .studio-nav{display:flex;gap:12px;margin-left:12px}.studio-nav a{color:#9fb3c8;text-decoration:none}
+    .studio-actions{display:flex;gap:6px;margin-left:auto}
+    .studio button{background:#1b2a38;color:#dce6ef;border:1px solid #35495d;border-radius:4px;padding:5px 10px;cursor:pointer}
+    .studio button:hover,.studio button[aria-pressed=true]{border-color:#7ee787;color:#7ee787}
+    .studio-toolbar{display:flex;gap:6px;padding:6px 12px;background:#0e151e;border-bottom:1px solid #263545}
+    .studio-workspace{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:1px;background:#263545}
+    .studio-panel{min-width:0;min-height:0;background:#090d12;display:flex;flex-direction:column}
+    .studio-panel[hidden]{display:none}
+    .studio-panel iframe{width:100%;height:100%;border:0;display:block;background:#090d12}
+    .studio-panel-head{height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 9px;background:#111923;color:#9fb3c8;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+    .studio-panel-head small{color:#71869b;text-transform:none;letter-spacing:0}
+    .studio-editor{grid-column:1;grid-row:1}.studio-repl{grid-column:2;grid-row:1}.studio-debug{grid-column:1;grid-row:2}.studio-process{grid-column:2;grid-row:2}
+    .studio-workspace.only-one{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+    .studio-workspace.only-one .studio-panel{grid-column:1;grid-row:1}
+    @media(max-width:850px){html,body{overflow:auto}.studio{min-height:100%;height:auto}.studio-workspace{display:flex;flex-direction:column}.studio-panel{height:42vh;min-height:260px}.studio-editor{height:65vh}.studio-top{flex-wrap:wrap}.studio-actions{margin-left:0}}
+  </style>
+  <div class=studio>
+    <header class=studio-top><strong>HEAVEN STUDIO</strong><nav class=studio-nav><a href=/hab/>Home</a><a href=/hab/repl>REPL</a><a href=/hab/dashboard>Runtime</a><a href=/hab/docs>Docs</a></nav><div class=studio-actions><button type=button data-command=save>Save</button><button type=button data-command=run>▶ Run</button><button type=button data-command=prove>Prove</button></div></header>
+    <div class=studio-toolbar aria-label=Workbench panels><button type=button data-panel=editor aria-pressed=true>Editor</button><button type=button data-panel=repl aria-pressed=true>REPL</button><button type=button data-panel=debug aria-pressed=true>Debugger</button><button type=button data-panel=process aria-pressed=true>Processes &amp; memory</button><span id=studio-build style='margin-left:auto;color:#71869b'>WASM build: awaiting module metadata</span></div>
+    <main class=studio-workspace id=studio-workspace>
+      <section class='studio-panel studio-editor' data-panel-view=editor><div class=studio-panel-head><span>Editor</span><small>Heaven source</small></div><iframe title='Heaven editor' id=studio-editor-frame src=/editor-frame.html></iframe></section>
+      <section class='studio-panel studio-repl' data-panel-view=repl><div class=studio-panel-head><span>REPL</span><small>WASM evaluation</small></div><iframe title='Heaven REPL' id=studio-repl-frame src=/repl-frame.html></iframe></section>
+      <section class='studio-panel studio-debug' data-panel-view=debug><div class=studio-panel-head><span>Debugger</span><small>Trace view · execution controls unavailable until a debug session is connected</small></div><iframe title='Heaven debugger' id=studio-debug-frame src=/debugger-frame.html></iframe></section>
+      <section class='studio-panel studio-process' data-panel-view=process><div class=studio-panel-head><span>Processes &amp; resources</span><small>WASM telemetry</small></div><iframe title='Heaven process and memory telemetry' id=studio-process-frame src=/process-frame.html></iframe></section>
+    </main>
+  </div>
+  <script>
+    (() => {
+      const root=document.querySelector('.studio');
+      const workspace=document.getElementById('studio-workspace');
+      const frames={editor:document.getElementById('studio-editor-frame'),repl:document.getElementById('studio-repl-frame'),debug:document.getElementById('studio-debug-frame'),process:document.getElementById('studio-process-frame')};
+      root.querySelectorAll('[data-panel]').forEach(button=>button.addEventListener('click',()=>{
+        const key=button.dataset.panel, panel=root.querySelector('[data-panel-view='+key+']');
+        if(!panel)return;
+        panel.hidden=!panel.hidden;
+        button.setAttribute('aria-pressed',String(!panel.hidden));
+        const visible=Object.values(frames).filter(frame=>!frame.closest('[data-panel-view]').hidden).length;
+        workspace.classList.toggle('only-one',visible===1);
+      }));
+      root.querySelectorAll('[data-command]').forEach(button=>button.addEventListener('click',()=>{
+        const frame=frames.editor;
+        if(frame&&frame.contentWindow)frame.contentWindow.postMessage({type:button.dataset.command},window.location.origin);
+      }));
+      window.addEventListener('message',event=>{
+        if(event.origin!==window.location.origin||event.source!==frames.repl.contentWindow)return;
+        const data=event.data;
+        if(!data||typeof data!=='object')return;
+        if(data.type==='wasm-build-info'&&typeof data.timestampUtc==='string'&&Number.isSafeInteger(data.timestamp)&&data.timestamp>0){
+          document.getElementById('studio-build').textContent='WASM build: '+data.timestampUtc;
+        }
+      });
+    })();
+  </script>")
+    nil)))
 
 ide_tree u = (mk_page "Heaven IDE" (ide_body u))
 
