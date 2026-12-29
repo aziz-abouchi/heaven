@@ -343,7 +343,7 @@ test "allocation counters use monotonic windows rather than CPU clocks" {
 }
 
 test "RSS attribution requires an identified observation time" {
-    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true };
+    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true, .timestamp_present = true };
     const rss = Envelope{
         .kind = .rss, .unit = .bytes, .scope = .process,
         .source = .operating_system, .value = .{ .measured = 4096 },
