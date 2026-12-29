@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" role="img" aria-labelledby="title desc">
+  <title id="title">Décompte des appels de Fibonacci récursif</title>
+  <desc id="desc">Arbre d'appels de fib(5), chaque n supérieur ou égal à deux produit fib(n moins un) et fib(n moins deux). Les feuilles sont les cas de base.</desc>
+  <rect width="900" height="420" rx="20" fill="#fbfcfe"/>
+  <text x="42" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#182230">Un appel récursif produit deux sous-appels</text>
+  <text x="42" y="82" font-family="sans-serif" font-size="15" fill="#526174">Exemple réduit : fib(5). Le workload mesuré utilise n = 30.</text>
+  <g stroke="#8291a3" stroke-width="2" fill="none">
+    <path d="M450 132 L270 205 M450 132 L630 205"/>
+    <path d="M270 245 L160 315 M270 245 L360 315"/>
+    <path d="M630 245 L540 315 M630 245 L750 315"/>
+  </g>
+  <g font-family="sans-serif" text-anchor="middle">
+    <rect x="395" y="105" width="110" height="48" rx="10" fill="#dbeafe" stroke="#4779b5" stroke-width="2"/>
+    <text x="450" y="136" font-size="20" font-weight="700" fill="#173c67">fib(5)</text>
+    <rect x="215" y="205" width="110" height="48" rx="10" fill="#e8f1fb" stroke="#4779b5" stroke-width="2"/>
+    <text x="270" y="236" font-size="20" font-weight="700" fill="#173c67">fib(4)</text>
+    <rect x="575" y="205" width="110" height="48" rx="10" fill="#e8f1fb" stroke="#4779b5" stroke-width="2"/>
+    <text x="630" y="236" font-size="20" font-weight="700" fill="#173c67">fib(3)</text>
+    <rect x="105" y="315" width="110" height="48" rx="10" fill="#f2f4f7" stroke="#8291a3"/>
+    <text x="160" y="346" font-size="20" fill="#344054">fib(3)</text>
+    <rect x="305" y="315" width="110" height="48" rx="10" fill="#f2f4f7" stroke="#8291a3"/>
+    <text x="360" y="346" font-size="20" fill="#344054">fib(2)</text>
+    <rect x="485" y="315" width="110" height="48" rx="10" fill="#f2f4f7" stroke="#8291a3"/>
+    <text x="540" y="346" font-size="20" fill="#344054">fib(2)</text>
+    <rect x="695" y="315" width="110" height="48" rx="10" fill="#f2f4f7" stroke="#8291a3"/>
+    <text x="750" y="346" font-size="20" fill="#344054">fib(1)</text>
+  </g>
+  <text x="42" y="395" font-family="sans-serif" font-size="14" fill="#526174">Chaque nœud compte un appel, même lorsque son résultat est un cas de base.</text>
+</svg>
