@@ -246,6 +246,14 @@ test "derived rate can be validated after transport or direct construction" {
     try std.testing.expectError(error.InvalidCoverage, derived.validate());
 }
 
+test "derived rate identity includes semantic quality metadata" {
+    const base = try DerivedRate.fromAggregate(fixtureAggregate());
+    var changed = fixtureAggregate();
+    changed.quality.sampled = true;
+    const sampled = try DerivedRate.fromAggregate(changed);
+    try std.testing.expect(base.computeId() != sampled.computeId());
+}
+
 test "derived rate rejects inconsistent coverage metadata" {
     var aggregate = fixtureAggregate();
     aggregate.covered_ns -= 1;
