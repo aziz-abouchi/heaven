@@ -1,6 +1,6 @@
 # Allocation des identifiants monotones
 
-**Statut :** contrat appliqué aux holes Core et aux tâches Green couvertes par cette tranche. Ce document ne décrit pas un allocateur global partagé par tous les sous-systèmes.
+**Statut :** contrat appliqué aux holes Core, aux nœuds Matrix et aux tâches Green couverts par cette tranche. Ce document ne décrit pas un allocateur global partagé par tous les sous-systèmes.
 
 ## Invariants
 
@@ -18,6 +18,8 @@ Les espaces n'ont pas tous la même convention :
 
 - HoleState commence à zéro ; zéro est donc un identifiant valide. L'épuisement est mémorisé séparément dans le champ ids_exhausted.
 - GreenScheduler commence à un ; zéro est réservé. L'épuisement est également mémorisé séparément afin que maxInt(u32) reste utilisable.
+- Matrix commence à zéro ; zéro est valide. L'épuisement est séparé du compteur et la sérialisation delta doit inclure le dernier identifiant sans calculer maxInt(u32) + 1.
+- Matrix.clear() peut réinitialiser les identifiants uniquement parce qu'il vide simultanément les nœuds, les index et les messages qui référencent les anciens identifiants.
 
 Il serait incorrect d'imposer une sentinelle commune sans examiner le domaine sémantique de chaque type.
 
