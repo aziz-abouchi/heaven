@@ -259,3 +259,35 @@ test "HVP2 rejects nonzero payload for unavailable metric" {
     encoded.bytes[19] = 1;
     try std.testing.expectError(error.InvalidEnvelope, decode(encoded.slice()));
 }
+
+
+test "HVP2 empty payload matches canonical golden vector" {
+    const encoded = try encode(&.{});
+    const expected = [_]u8{
+        'H', 'V', 'P', '2',
+        2, 0,
+        12, 0, 0, 0,
+        0, 0,
+    };
+    try std.testing.expectEqualSlices(u8, &expected, encoded.slice());
+}
+
+test "HVP2 maximum envelope count stays within fixed capacity" {
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .{ .measured = 1 },
+        .clock_domain = .thread_cpu,
+        .quality = .exact,
+        .availability_reason = .none,
+    };
+    var items: [MAX_ENVELOPES]Envelope = undefined;
+    @memset(&items, e);
+    const encoded = try encode(&items);
+    try std.testing.expectEqual(MAX_BYTES, encoded.len);
+    const decoded = try decode(encoded.slice());
+    try std.testing.expectEqual(MAX_ENVELOPES, decoded.count);
+    try std.testing.expectError(error.TooManyEnvelopes, encode(&([_]Envelope{e} ** (MAX_ENVELOPES + 1))));
+}
