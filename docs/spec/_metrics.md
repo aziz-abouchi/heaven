@@ -497,3 +497,18 @@ domaines. Elle ne modifie pas les champs ni les octets HVP2 v2. Le codec v2
 ne sérialise pas encore `ClockIdentity` : son transport exige une version
 ultérieure ou un conteneur versionné distinct. Aucune comparaison inter-origines
 n'est autorisée par `Window.compareStart`.
+
+
+### Validation des fenêtres avant comparaison
+
+La tranche #534 a été durcie dans #536 : `Window.validate()` rejette
+également une origine `unavailable`. `durationNs()` ne produit donc pas une durée
+à partir de timestamps dont l'origine n'est pas identifiée. `compareStart()`
+valide les deux fenêtres avant toute comparaison ; une fenêtre inversée ou
+non identifiée produit une erreur, tandis que deux fenêtres valides d'origines
+différentes produisent `null`. Une absence de comparabilité n'est ainsi pas
+confondue avec une fenêtre mal formée.
+
+Les identifiants d'instance et d'époque restent des assertions du collecteur,
+pas une preuve d'authenticité. Le contrat ne valide pas non plus la synchronisation
+entre horloges distinctes.
