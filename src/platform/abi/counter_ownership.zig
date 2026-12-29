@@ -66,6 +66,8 @@ pub const Lease = struct {
     pub fn beginTransfer(self: *Lease, token: Token, next_owner: u64) LeaseError!TransferTicket {
         try self.validate(token);
         if (next_owner == self.owner_id) return error.InvalidTransfer;
+        // Reserve the generation increment before freezing the current owner.
+        if (self.generation == std.math.maxInt(u64)) return error.GenerationExhausted;
         if (self.transfer_serial == std.math.maxInt(u64)) return error.TransferIdExhausted;
         self.transfer_serial += 1;
         self.active_transfer_id = self.transfer_serial;
@@ -194,6 +196,14 @@ test "cancelled transfer ticket cannot replay into a later transfer" {
     const second = try lease.beginTransfer(token, 81);
     try std.testing.expectError(error.InvalidTransfer, lease.commitTransfer(first));
     _ = try lease.commitTransfer(second);
+}
+
+test "generation exhaustion cannot leave a transfer permanently pending" {
+    var lease = Lease{};
+    const token = try lease.claim([_]u8{9} ** 16, 90);
+    lease.generation = std.math.maxInt(u64);
+    try std.testing.expectError(error.GenerationExhausted, lease.beginTransfer(token, 91));
+    try std.testing.expect(!lease.transfer_pending);
 }
 
 test "generation exhaustion fails closed" {
