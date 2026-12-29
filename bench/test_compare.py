@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import (energy_delta, is_dominated, observed_output, pareto_axes, percentile,\n                 run_measured, validate_workload)
+from run import (energy_delta, is_dominated, observed_output, pareto_axes, percentile,
+                 run_measured, validate_workload)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
