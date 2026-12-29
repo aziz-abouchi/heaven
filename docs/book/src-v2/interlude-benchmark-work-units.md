@@ -4,6 +4,8 @@ Un benchmark ne mesure pas seulement une durée. Il doit aussi dire **quel trava
 
 Deux programmes peuvent chacun terminer en une milliseconde sans effectuer la même quantité de travail. Comparer leurs « opérations par seconde » sans définir une opération serait une précision de façade.
 
+![Du nombre d'invocations au débit sémantique](images/benchmark-work-units.svg)
+
 ## Deux unités, deux workloads
 
 Le manifeste GREEN & FAST déclare maintenant une unité sémantique par workload.
