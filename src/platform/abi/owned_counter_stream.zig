@@ -6,14 +6,17 @@ const lease_mod = @import("counter_ownership.zig");
 const tracker_mod = @import("counter_tracker.zig");
 const contract_mod = @import("provider_contract.zig");
 const clock_mod = @import("clock_identity.zig");
+const observation_mod = @import("provider_observation.zig");
+const envelope_mod = @import("profile_envelope.zig");
 
 pub const Token = lease_mod.Token;
 pub const TransferTicket = lease_mod.TransferTicket;
 pub const ObservationResult = tracker_mod.ObservationResult;
 pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
+pub const BoundObservation = observation_mod.BoundObservation;
 
-pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || error{InvalidContract};
+pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue };
 
 pub const OwnedCounterStream = struct {
     lease: lease_mod.Lease = .{},
@@ -34,6 +37,29 @@ pub const OwnedCounterStream = struct {
     /// The lease is checked before any tracker mutation.
     pub fn observe(self: *OwnedCounterStream, token: Token, sequence: u64, value: u64) StreamError!ObservationResult {
         try self.lease.validate(token);
+        return self.tracker.observe(self.contract, self.clock, sequence, value);
+    }
+
+    /// Validates a contract-bound envelope before extracting its cumulative
+    /// value. Quality is not silently promoted by the legacy raw-value tracker.
+    pub fn observeBound(self: *OwnedCounterStream, token: Token, sequence: u64, bound: BoundObservation) StreamError!ObservationResult {
+        try self.lease.validate(token);
+        try bound.matches(self.contract);
+
+        const expected_quality: envelope_mod.Quality = switch (self.contract.sampling) {
+            .exact => .exact,
+            .sampled => .sampled,
+            .multiplexed => return error.UnsupportedSampling,
+            .unknown => return error.InvalidContract,
+        };
+        if (bound.envelope.quality != expected_quality)
+            return error.UnsupportedObservationQuality;
+
+        const value = switch (bound.envelope.value) {
+            .measured => |measured| measured,
+            .estimated => return error.EstimatedCounterValue,
+            .unavailable => return error.UnavailableCounterValue,
+        };
         return self.tracker.observe(self.contract, self.clock, sequence, value);
     }
 
@@ -164,4 +190,70 @@ test "owned stream makes exact observation replay idempotent" {
     try std.testing.expectEqual(@as(u64, 120), initialized.stream.tracker.previous);
     const next = try initialized.stream.observe(initialized.token, 3, 125);
     try std.testing.expectEqual(@as(u64, 5), next.delta.value);
+}
+
+fn fixtureBound(contract: ProviderContract, value: @import("profile_envelope.zig").Metric(u64), quality: @import("profile_envelope.zig").Quality) observation_mod.BindingError!BoundObservation {
+    const envelope = @import("profile_envelope.zig").Envelope{
+        .kind = contract.kind,
+        .unit = contract.unit,
+        .scope = contract.scope,
+        .source = contract.source,
+        .value = value,
+        .clock_domain = contract.clock_domain,
+        .observed_at_ns = 0,
+        .window_ns = 10,
+        .quality = quality,
+        .availability_reason = if (value.isAvailable()) .none else .not_collected,
+        .provenance = [_]u8{0x77} ** 32,
+    };
+    return BoundObservation.init(contract, envelope, true);
+}
+
+test "owned stream consumes bound cumulative observations without quality promotion" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{31} ** 16, .epoch = 4 };
+    var initialized = try OwnedCounterStream.init([_]u8{31} ** 16, 301, fixtureContract(), clock);
+    const first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(try initialized.stream.observeBound(initialized.token, 1, first)));
+    const second = try fixtureBound(fixtureContract(), .{ .measured = 145 }, .exact);
+    const result = try initialized.stream.observeBound(initialized.token, 2, second);
+    try std.testing.expectEqual(@as(u64, 45), result.delta.value);
+}
+
+test "owned stream rejects bound observation quality and value it cannot preserve" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{32} ** 16, .epoch = 4 };
+    var initialized = try OwnedCounterStream.init([_]u8{32} ** 16, 302, fixtureContract(), clock);
+
+    const partial = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .partial);
+    try std.testing.expectError(error.UnsupportedObservationQuality, initialized.stream.observeBound(initialized.token, 1, partial));
+    try std.testing.expect(!initialized.stream.tracker.initialized);
+
+    const estimated = try fixtureBound(fixtureContract(), .{ .estimated = 100 }, .estimated);
+    try std.testing.expectError(error.UnsupportedObservationQuality, initialized.stream.observeBound(initialized.token, 1, estimated));
+    try std.testing.expect(!initialized.stream.tracker.initialized);
+
+    const unavailable = try fixtureBound(fixtureContract(), .unavailable, .partial);
+    try std.testing.expectError(error.UnavailableCounterValue, initialized.stream.observeBound(initialized.token, 1, unavailable));
+    try std.testing.expect(!initialized.stream.tracker.initialized);
+}
+
+test "owned stream rejects bound observations from another provider contract atomically" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{33} ** 16, .epoch = 4 };
+    var initialized = try OwnedCounterStream.init([_]u8{33} ** 16, 303, fixtureContract(), clock);
+    var other = fixtureContract();
+    other.provider_version += 1;
+    const bound = try fixtureBound(other, .{ .measured = 100 }, .exact);
+    try std.testing.expectError(error.ContractMismatch, initialized.stream.observeBound(initialized.token, 1, bound));
+    try std.testing.expect(!initialized.stream.tracker.initialized);
+}
+
+test "owned stream preserves sampled quality on bound observations" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{34} ** 16, .epoch = 4 };
+    var contract = fixtureContract();
+    contract.sampling = .sampled;
+    var initialized = try OwnedCounterStream.init([_]u8{34} ** 16, 304, contract, clock);
+    const first = try fixtureBound(contract, .{ .measured = 100 }, .sampled);
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+    const second = try fixtureBound(contract, .{ .measured = 125 }, .sampled);
+    const result = try initialized.stream.observeBound(initialized.token, 2, second);
+    try std.testing.expectEqual(tracker_mod.DeltaQuality.sampled, result.delta.quality);
 }
