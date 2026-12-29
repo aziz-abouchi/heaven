@@ -783,3 +783,37 @@ La liaison d'une observation vérifie aussi la famille Source, en plus de
 Kind/Unit/Scope/ClockDomain. Cela reste une vérification déclarative :
 sans liaison authentifiée, un provider peut mentir sur son identité ou ses
 capacités.
+
+
+### Suivi borné des compteurs cumulatifs
+
+`CounterTracker` est un état local borné, sans allocation dynamique. Il ne
+traite que les contrats `cumulative` et refuse les providers `multiplexed`
+tant qu'une correction de multiplexage fiable n'est pas spécifiée.
+
+- Le premier échantillon établit une baseline et ne produit aucun delta.
+- Un delta est calculé uniquement pour le même identifiant de contrat et la
+  même origine d'horloge (domaine, instance, époque).
+- Les séquences doivent être strictement croissantes. Un trou sans preuve
+  explicite de continuité abandonne l'ancien intervalle et établit une
+  nouvelle baseline, sans calculer de delta.
+- Une baisse sous politique `wraps` est calculée selon la largeur déclarée,
+  avec validation de la plage et arithmétique bornée.
+- Une baisse sous une politique autorisant un reset renvoie
+  `reset_detected` et réinitialise la baseline. Elle ne devient jamais un
+  delta négatif.
+- Une baisse sous `never` est une régression et renvoie une erreur.
+- Un changement de contrat ou d'origine d'horloge est rejeté ; l'appelant
+  doit réinitialiser explicitement le tracker pour commencer une nouvelle
+  série.
+
+Les résultats conservent la distinction `exact` / `sampled`. Les valeurs
+multiplexées sont refusées : aucun facteur de correction n'est inventé.
+Le tracker ne prouve pas l'honnêteté du provider ni la continuité déclarée
+par le collecteur. L'argument `continuity_proven` reste une assertion de
+l'appelant, pas une attestation cryptographique.
+
+Les tests couvrent baseline, delta, wrap 8 bits, reset, régression, trou de
+séquence, continuité explicitement déclarée, changement de contrat/époque,
+sémantique non cumulative et multiplexage. Leur exécution reste à confirmer
+par CI sur la tête exacte de la PR.
