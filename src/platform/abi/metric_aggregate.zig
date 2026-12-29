@@ -545,6 +545,9 @@ test "sumDeltas preserves estimated precision" {
     const b = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 5, 10, .{ .estimated = 30 }, .delta);
     const result = try sumDeltas(a, b);
     try std.testing.expectEqual(Precision.estimated, result.value.precision());
+    try std.testing.expect(result.quality.estimated);
+    try std.testing.expect(!result.quality.sampled);
+    try std.testing.expect(!result.quality.partial);
     try std.testing.expectEqual(@as(u64, 50), result.value.valueOrNull().?);
 }
 
