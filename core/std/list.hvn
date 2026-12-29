@@ -124,7 +124,7 @@ lookup _ nil = none
 lookup k (cons p rest) =
   let key = (fst p) in
   let val = (snd p) in
-  (if (eq k key) then (some val) else (lookup k rest))
+  (if (int_eq k key) then (some val) else (lookup k rest))
 
 -- ─── Index d'un element ───
 -- elemIndex x xs : Some i du premier i ou (xs[i] == x), None sinon.
@@ -135,7 +135,7 @@ elemIndex x xs  = elemIndex_from x xs 0
 
 elemIndex_from _ nil _ = none
 elemIndex_from x (cons y rest) i =
-  (if (eq x y) then (some i) else (elemIndex_from x rest (i + 1)))
+  (if (int_eq x y) then (some i) else (elemIndex_from x rest (i + 1)))
 
 -- ─── concatMap ───
 -- concatMap f xs = concat (map f xs).
