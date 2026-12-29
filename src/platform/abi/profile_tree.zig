@@ -25,6 +25,8 @@ pub const TreeError = error{
     CycleDetected,
     /// A 64-bit content identifier is already occupied by different content.
     HashCollision,
+    /// A profile contains a metric outside its declared physical domain.
+    InvalidMetricDomain,
 };
 
 pub const ProfileTree = struct {
@@ -48,6 +50,7 @@ pub const ProfileTree = struct {
     /// addressed). Le parent doit deja exister ou etre null (racine).
     pub fn add(self: *Self, p_: Profile) !ProfileId {
         var p = p_;
+        p.validateDomain() catch return TreeError.InvalidMetricDomain;
         _ = p.computeId();
 
         if (p.parent) |parent_id| {
@@ -410,4 +413,15 @@ test "ProfileTree : deduplicates identical NaN payload by bit identity" {
 
     try testing.expectEqual(first_id, second_id);
     try testing.expectEqual(@as(u32, 1), tree.count());
+}
+
+
+test "ProfileTree: invalid energy domain is rejected before insertion" {
+    var tree = ProfileTree.init(testing.allocator);
+    defer tree.deinit();
+
+    var invalid = emptyProfile();
+    invalid.energy = .{ .measured = -1.0 };
+    try testing.expectError(TreeError.InvalidMetricDomain, tree.add(invalid));
+    try testing.expectEqual(@as(u32, 0), tree.count());
 }
