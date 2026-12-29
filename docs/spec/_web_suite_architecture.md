@@ -184,7 +184,7 @@ Chaque jalon doit avoir des tests, une preuve de provenance, une documentation m
 - [Heaven Web IDE](./_heaven_web_ide.md)
 - [HDE](./_heaven_development_environment.md)
 - [Décisions architecturales](./_decisions.md)
-- [Contrat HDE snapshots/deltas](./_hde_snapshots.md)
+- [Architecture HDE](./_heaven_development_environment.md) et suivi des snapshots/deltas (#691)
 - [Orchestrateur de raisonnement](./_reasoning_orchestrator.md)
 - [Évidence de raisonnement](./_reasoning_evidence.md)
 - [Ontologie](./_ontology.md)
