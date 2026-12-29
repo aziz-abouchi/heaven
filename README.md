@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-25.** Les capacités évoluent avec le
+> **État éditorial du README : 2026-12-29.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
@@ -180,6 +180,7 @@ les fixtures et le script `tests/diff/run.sh`.
 - [Décisions d'architecture](docs/DECISIONS.md) : décisions et constats
   historiques à relire avec leur date.
 - [Spécifications](docs/spec/) : contrats et limites par sous-système.
+- [Discipline de mesure et d'amélioration](docs/spec/_engineering_evidence.md) : baseline, mesures, correction, optimisation, preuves et synchronisation documentaire.
 - [Exemples](examples/) : petits programmes et parcours reproductibles.
 
 ## Priorités de conception : infix, Green & Fast
