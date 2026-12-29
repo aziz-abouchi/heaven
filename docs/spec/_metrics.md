@@ -783,3 +783,34 @@ La liaison d'une observation vérifie aussi la famille Source, en plus de
 Kind/Unit/Scope/ClockDomain. Cela reste une vérification déclarative :
 sans liaison authentifiée, un provider peut mentir sur son identité ou ses
 capacités.
+
+
+### Évidence typée de continuité (v1, additive)
+
+Le module `continuity_evidence.zig` définit un enregistrement borné et
+versionné pour décrire un intervalle de séquence : contrat provider canonique,
+identité/version provider, origine complète de l'horloge, bornes de séquence,
+nombre d'observations et de pertes, identité/époque du collecteur, méthode,
+raison de perte, événement de reset et état d'authentification.
+
+La validation contrôle les identités non nulles, la concordance entre horloge et contrat, la
+présence déclarée des deux échantillons de bord, les bornes strictes, les
+débordements, la cohérence
+`observed_count + missing_count = intervalle`, la concordance du compteur
+de pertes, les méthodes compatibles avec un trou et l'absence de reset sur
+un intervalle prétendument continu. `matches` lie l'enregistrement au
+`ProviderContract.computeId()`, à l'identité/version du provider et au
+`ClockIdentity` complet.
+
+**Limite de confiance :** `validate` et `hasGap` sont purement structurels. `hasGap` rapporte seulement
+si l'intervalle déclare des séquences manquantes ; il ne qualifie ni le niveau
+de confiance ni l'autorisation de produire un delta. Les niveaux `verification_claim` et `verified_claim` restent des déclarations
+portées par l'enregistrement. Seul un vérificateur de confiance, exécuté à
+la frontière d'autorité, peut établir qu'une attestation est valide et
+admissible. Les noms des champs ne constituent jamais cette vérification. Cette première
+version ne permet donc pas encore à `CounterTracker` de franchir un trou.
+Le tracker reste conservateur et rebase sans delta. L'intégration d'une
+évidence vérifiée à #565 est distincte.
+
+Le modèle est fixe et sans allocation dynamique. Il ne modifie pas HVP2 v2 ;
+sa sérialisation éventuelle nécessitera un format versionné distinct.
