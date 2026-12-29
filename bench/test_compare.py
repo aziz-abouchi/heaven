@@ -3,10 +3,15 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import energy_delta, expand, is_dominated, observed_output, pareto_axes, percentile, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
+    def test_expands_classes_directory_for_jvm_adapters(self):
+        command = expand(["javac", "-d", "{classes}", "{source}"],
+                         {"classes": "/tmp/classes", "source": "/tmp/Main.java"})
+        self.assertEqual(command, ["javac", "-d", "/tmp/classes", "/tmp/Main.java"])
+
     def test_energy_counter_wraparound(self):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
         after = {"value_uj": 15, "max_uj": 1000, "domain": "package"}
