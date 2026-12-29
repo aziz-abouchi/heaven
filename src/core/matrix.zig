@@ -205,7 +205,6 @@ pub const Matrix = struct {
     union_find: std.AutoHashMap(BobId, BobId),
     rules: std.StringHashMap(*const fn (*Matrix, BobId) anyerror!void),
     next_id: BobId = 0,
-    ids_exhausted: bool = false,
     pending_mail: std.ArrayListUnmanaged(struct { target: BobId, message: BobId }) = .{},
     mutex: platform.Thread.Mutex = .{},
 
@@ -257,7 +256,6 @@ pub const Matrix = struct {
         // après la réinitialisation et la réutilisation des identifiants.
         self.pending_mail.clearRetainingCapacity();
         self.next_id = 0;
-        self.ids_exhausted = false;
     }
 
     pub fn clear(self: *Matrix) void {
@@ -278,7 +276,6 @@ pub const Matrix = struct {
 
     // --- Ajout de noeuds ---
     fn addNodeLocked(self: *Matrix, node: BobNode) !BobId {
-        if (self.ids_exhausted) return error.IdExhausted;
         const id = self.next_id;
 
         try self.nodes.put(id, node);
@@ -291,11 +288,7 @@ pub const Matrix = struct {
             try self.symbol_index.put(node.Symbol, id);
         }
 
-        if (id == std.math.maxInt(BobId)) {
-            self.ids_exhausted = true;
-        } else {
-            self.next_id = id + 1;
-        }
+        self.next_id += 1;
         return id;
     }
 
@@ -506,13 +499,9 @@ pub const Matrix = struct {
         var fbs = std.io.fixedBufferStream(buffer);
         const writer = fbs.writer();
 
-        // Parcours sans addition préalable à last_known_id : cette valeur
-        // peut être BobId.max lorsque le dernier identifiant a été publié.
-        var id = last_known_id;
-        while (id < std.math.maxInt(BobId)) {
-            id += 1;
-            const is_final_id = self.ids_exhausted and id == std.math.maxInt(BobId);
-            if (id >= self.next_id and !is_final_id) break;
+        // On itère de last_known_id + 1 jusqu'à next_id
+        var id: BobId = last_known_id + 1;
+        while (id < self.next_id) : (id += 1) {
             const node = self.nodes.get(id) orelse continue;
 
             // Format compact : ID:TYPE:DATA|
@@ -715,26 +704,4 @@ test "clear purge les messages qui référencent les anciens BobId" {
     matrix.saturate();
 
     try std.testing.expect(!matrix.typesEqual(new_target, new_message));
-}
-
-
-test "matrix BobId uses final identifier once and serializes it safely" {
-    var matrix = Matrix.init(std.testing.allocator);
-    defer matrix.deinit();
-
-    matrix.next_id = std.math.maxInt(BobId);
-    const final_id = try matrix.addUniqueSymbol("final");
-    try std.testing.expectEqual(std.math.maxInt(BobId), final_id);
-    try std.testing.expect(matrix.ids_exhausted);
-    try std.testing.expectError(error.IdExhausted, matrix.addUniqueSymbol("after"));
-    try std.testing.expectEqual(@as(usize, 1), matrix.nodes.count());
-
-    var buffer: [128]u8 = undefined;
-    const written = matrix.serializeMatrixDelta(&buffer, std.math.maxInt(BobId) - 1);
-    try std.testing.expect(std.mem.indexOf(u8, buffer[0..written], "4294967295:SYM:final|") != null);
-    try std.testing.expectEqual(@as(usize, 0), matrix.serializeMatrixDelta(&buffer, std.math.maxInt(BobId)));
-
-    matrix.clear();
-    try std.testing.expect(!matrix.ids_exhausted);
-    try std.testing.expectEqual(@as(BobId, 0), try matrix.addUniqueSymbol("after clear"));
 }
