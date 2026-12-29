@@ -882,9 +882,9 @@ pub const Engine = struct {
     fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) EvalError!TcpSocketRegistration {
         if (fd < 0) return error.InvalidInput;
         const handle = try self.tcpHandleCandidate();
-        const value = try self.store.lit(.{ .int = @intCast(handle) });
         const owned_resource = try self.allocator.dupe(u8, resource);
         errdefer self.allocator.free(owned_resource);
+        const value = try self.store.lit(.{ .int = @intCast(handle) });
         try self.tcp_sockets.put(self.allocator, handle, .{
             .fd = fd,
             .role = role,
