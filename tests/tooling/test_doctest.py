@@ -21,25 +21,25 @@ class DoctestExtractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = self.write_markdown(
                 Path(tmp),
-                "    heaven> add 1 2\\n"
-                "      |> show\\n"
-                "    heaven> add 3 4\\n",
+                "    heaven> add 1 2\n"
+                "      |> show\n"
+                "    heaven> add 3 4\n",
             )
             self.assertEqual(
                 DOCTEST.extract_commands(path),
-                ["add 1 2\\n|> show", "add 3 4"],
+                ["add 1 2\n|> show", "add 3 4"],
             )
 
     def test_skip_range_excludes_commands_until_closing_marker(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self.write_markdown(
                 Path(tmp),
-                "    heaven> first\\n"
-                "<!-- doctest: skip -->\\n"
-                "    heaven> skipped_one\\n"
-                "    heaven> skipped_two\\n"
-                "<!-- /doctest -->\\n"
-                "    heaven> last\\n",
+                "    heaven> first\n"
+                "<!-- doctest: skip -->\n"
+                "    heaven> skipped_one\n"
+                "    heaven> skipped_two\n"
+                "<!-- /doctest -->\n"
+                "    heaven> last\n",
             )
             self.assertEqual(DOCTEST.extract_commands(path), ["first", "last"])
 
@@ -47,8 +47,8 @@ class DoctestExtractionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = self.write_markdown(
                 Path(tmp),
-                "<!-- doctest: skip-file -->\\n"
-                "    heaven> not_run\\n",
+                "<!-- doctest: skip-file -->\n"
+                "    heaven> not_run\n",
             )
             self.assertEqual(DOCTEST.extract_commands(path), [])
 
