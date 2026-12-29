@@ -7,6 +7,8 @@ pub const TypeError = error{
     TypeMismatch,
     UnboundVariable,
     OutOfMemory,
+    UnsupportedUniverseLevel,
+    UniverseLevelOverflow,
 };
 
 pub const Context = std.ArrayList(ast.Term);
@@ -60,12 +62,22 @@ pub const TypeChecker = struct {
             .prop => true, // Prop <= Type_i
             .type_sort => |l1| switch (super) {
                 .prop => false,
-                .type_sort => |l2| {
-                    const c1 = l1.getConcrete() orelse 0;
-                    const c2 = l2.getConcrete() orelse 0;
-                    return c1 <= c2;
+                .type_sort => |l2| blk: {
+                    if (universeLevelsEqual(l1, l2)) break :blk true;
+                    const c1 = l1.getConcrete() orelse break :blk false;
+                    const c2 = l2.getConcrete() orelse break :blk false;
+                    break :blk c1 <= c2;
                 },
             },
+        };
+    }
+
+    fn universeLevelsEqual(a: ast.UniverseLevel, b: ast.UniverseLevel) bool {
+        if (std.meta.activeTag(a) != std.meta.activeTag(b)) return false;
+        return switch (a) {
+            .concrete => |level| level == b.concrete,
+            .max => |m| universeLevelsEqual(m.a.*, b.max.a.*) and
+                universeLevelsEqual(m.b.*, b.max.b.*),
         };
     }
 
@@ -74,8 +86,10 @@ pub const TypeChecker = struct {
             .sort => |s| switch (s) {
                 .prop => ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } }, // Prop : Type_0
                 .type_sort => |l| switch (l) {
-                    .concrete => |c| ast.Term{ .sort = .{ .type_sort = .{ .concrete = c + 1 } } }, // Type_i : Type_{i+1}
-                    .max => ast.Term{ .sort = .{ .type_sort = .{ .concrete = 1 } } },
+                    .concrete => |c| ast.Term{ .sort = .{ .type_sort = .{ .concrete = std.math.add(u32, c, 1) catch return TypeError.UniverseLevelOverflow } } }, // Type_i : Type_{i+1}
+                    // The AST has no successor constructor for symbolic levels.
+                    // Refuse to approximate max(u,v)+1 by a fixed universe.
+                    .max => return TypeError.UnsupportedUniverseLevel,
                 },
             },
             .variable => |idx| {
@@ -202,4 +216,40 @@ test "kernel - refl typechecks to Eq A a a" {
         },
         else => return error.TestUnexpectedResult,
     }
+}
+
+
+test "kernel - symbolic universe comparisons fail closed" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
+
+    const u = ast.UniverseLevel{ .concrete = 2 };
+    const v = ast.UniverseLevel{ .concrete = 3 };
+    const max_uv = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    const max_uv_copy = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    const max_vu = ast.UniverseLevel{ .max = .{ .a = &v, .b = &u } };
+
+    try std.testing.expect(tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = max_uv_copy }));
+    try std.testing.expect(!tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = max_vu }));
+    try std.testing.expect(!tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = .{ .concrete = 4 } }));
+}
+
+test "kernel - symbolic universe successor is rejected instead of approximated" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
+
+    const u = ast.UniverseLevel{ .concrete = 0 };
+    const v = ast.UniverseLevel{ .concrete = 1 };
+    const symbolic = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    try std.testing.expectError(TypeError.UnsupportedUniverseLevel, tc.infer(.{ .sort = .{ .type_sort = symbolic } }));
+}
+
+test "kernel - concrete universe successor rejects overflow" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
+
+    try std.testing.expectError(TypeError.UniverseLevelOverflow, tc.infer(.{ .sort = .{ .type_sort = .{ .concrete = std.math.maxInt(u32) } } }));
 }
