@@ -101,4 +101,5 @@ Le profilage guide les optimisations, mais ne les prouve pas. Une transformation
 - _benchmark_methodology.md : comparabilité et statistiques.
 - _benchmark_matrix.md : matrice des langages et workloads.
 - Issue #638 : optimisation sur profils mesurés.
+- Issue #731 : call graphs échantillonnés et correspondance symboles → Heaven/MIR/QBE.
 - Issue #635 : ressources de compilation et builds cold/warm/incrémentaux.
