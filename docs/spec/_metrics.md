@@ -580,3 +580,17 @@ Les consommateurs doivent valider l'attribution et la provenance en amont.
 de réduction déterministe d'une collection, pas de dédoublonnage, pas de
 fusion d'histogrammes, pas de moyenne, pas de gestion d'incertitude et pas
 d'authentification cryptographique de provenance. HVP2 v2 n'est pas modifié.
+
+
+### Identité déterministe des agrégats
+
+Chaque `AggregateResult` expose `computeId()`. L'identité est calculée à partir
+des métadonnées typées, de l'origine et de la fenêtre d'horloge, de la couverture,
+de la précision, de la valeur et des identifiants d'entrée triés. Ainsi, inverser
+l'ordre des deux échantillons ne change pas l'identité de l'agrégat.
+
+Cette identité est un identifiant de contenu déterministe non cryptographique.
+Elle ne prouve ni l'authenticité des mesures, ni l'indépendance des sources, ni
+la véracité de l'attribution. Les collisions restent théoriquement possibles ;
+un consommateur qui stocke les agrégats doit comparer le contenu en cas de
+collision au lieu d'écraser silencieusement une entrée existante.
