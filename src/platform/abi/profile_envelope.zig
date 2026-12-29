@@ -180,6 +180,9 @@ fn assessHardwareMetric(envelope: Envelope, target: Scope, evidence: Attribution
     if (envelope.source == .hardware_counter and envelope.clock_domain == .device and
         evidence.subject_id != null and evidence.provenance_bound)
     {
+        // Every hardware observation needs an identified observation time.
+        // Energy is an interval delta; temperature/frequency are point samples.
+        if (envelope.observed_at_ns == 0) return .insufficient_evidence;
         if ((envelope.kind == .energy and envelope.window_ns == 0) or
             (envelope.kind != .energy and envelope.window_ns != 0))
             return .insufficient_evidence;
@@ -276,7 +279,7 @@ test "attribution accepts hardware temperature and frequency without process rel
     const temperature = Envelope{
         .kind = .temperature, .unit = .millidegrees_celsius, .scope = .hardware_domain,
         .source = .hardware_counter, .value = .{ .measured = 65000 },
-        .clock_domain = .device, .window_ns = 100,
+        .clock_domain = .device, .observed_at_ns = 100, .window_ns = 0,
         .quality = .exact, .availability_reason = .none,
     };
     try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(temperature, .hardware_domain, evidence));
@@ -285,6 +288,9 @@ test "attribution accepts hardware temperature and frequency without process rel
     frequency.kind = .frequency;
     frequency.unit = .hertz;
     try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(frequency, .hardware_domain, evidence));
+    var undated = temperature;
+    undated.observed_at_ns = 0;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(undated, .hardware_domain, evidence));
 }
 
 test "attribution accepts task allocation counters only with exclusive worker binding" {
