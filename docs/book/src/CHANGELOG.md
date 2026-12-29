@@ -1,3 +1,10 @@
+## 2026-12-29 — Propagation des erreurs Matrix et validation des identifiants
+
+- Les fusions et saturations Matrix propagent les erreurs d'allocation au lieu de les ignorer.
+- Les identifiants de nœuds inconnus sont rejetés avant mutation de l'union-find ; les égalités sur des identifiants inconnus renvoient false.
+- La mailbox conserve son curseur lorsqu'une fusion échoue, afin de ne pas perdre l'événement en attente.
+- Les erreurs des callbacks de règles et les publications partielles du graphe de synthèse nécessitent encore un contrat transactionnel et observable ; suivi dans #492.
+
 ## 2026-12-29 — Traduction du code externe vers Heaven selon les gains mesurés
 
 - Formalise le choix local entre FFI, adaptateur et traduction vers Core/MIR Heaven.
