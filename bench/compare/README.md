@@ -59,7 +59,7 @@ Ne mélangez jamais ces profils dans un même classement. Une sortie égale ne p
 
 ## Extensions et chantiers
 
-- [#721](https://github.com/aziz-abouchi/heaven/issues/721) : compiler cold/warm/incrémental, premier diagnostic, CPU/RSS du compilateur et séparation des phases.
+- [#635](https://github.com/aziz-abouchi/heaven/issues/635) : compiler cold/warm/incrémental, premier diagnostic, CPU/RSS du compilateur et séparation des phases.
 - [#719](https://github.com/aziz-abouchi/heaven/issues/719) : acteurs, mailboxes, streams, backpressure et latences.
 - [#638](https://github.com/aziz-abouchi/heaven/issues/638) : optimisation du compilateur et du runtime pilotée par des profils mesurés.
 - [#465](https://github.com/aziz-abouchi/heaven/issues/465) : matrice des 15 langages et profils d'exécution distincts.
