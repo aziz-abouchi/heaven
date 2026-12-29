@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import energy_availability, energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -14,6 +14,48 @@ class GreenFastHarnessTests(unittest.TestCase):
 
     def test_unavailable_energy_stays_unavailable(self):
         self.assertIsNone(energy_delta(None, {"value_uj": 10}))
+
+    def test_energy_counter_domain_mismatch_is_unavailable(self):
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 15, "max_uj": 1000, "domain": "package-1"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_range_mismatch_is_unavailable(self):
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
+        after = {"value_uj": 15, "max_uj": 2000, "domain": "package"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_availability_distinguishes_invalid_from_unsupported(self):
+        self.assertEqual(energy_availability(None, {"value_uj": 1}), "unsupported")
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 15, "max_uj": 1000, "domain": "package-1"}
+        self.assertEqual(energy_availability(before, after), "invalid")
+
+    def test_energy_rejects_out_of_range_counter_samples(self):
+        invalid_samples = [
+            ({"value_uj": -1, "max_uj": 1000, "domain": "package"},
+             {"value_uj": 10, "max_uj": 1000, "domain": "package"}),
+            ({"value_uj": 10, "max_uj": 1000, "domain": "package"},
+             {"value_uj": 1000, "max_uj": 1000, "domain": "package"}),
+            ({"value_uj": 10, "max_uj": 0, "domain": "package"},
+             {"value_uj": 20, "max_uj": 0, "domain": "package"}),
+        ]
+        for before, after in invalid_samples:
+            with self.subTest(before=before, after=after):
+                self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_rejects_missing_or_empty_domain(self):
+        for domain in (None, ""):
+            with self.subTest(domain=domain):
+                before = {"value_uj": 1, "max_uj": 100, "domain": domain}
+                after = {"value_uj": 2, "max_uj": 100, "domain": domain}
+                self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_without_wrap_range_accepts_only_monotonic_samples(self):
+        before = {"value_uj": 10, "max_uj": None, "domain": "package"}
+        self.assertEqual(energy_delta(before, {**before, "value_uj": 15}), 5)
+        self.assertIsNone(energy_delta(before, {**before, "value_uj": 2}))
+
 
     def test_stdout_is_the_only_program_result(self):
         self.assertEqual(observed_output({"stdout": "42\n", "stderr": "warning"}), "42")
