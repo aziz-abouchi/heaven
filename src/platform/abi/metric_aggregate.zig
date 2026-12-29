@@ -619,7 +619,7 @@ test "guarded batch checks evidence cardinality and every sample before reductio
 test "guarded aggregation rejects requested scope different from sample scope" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{26} ** 16, .epoch = 4 };
     const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 0, 5, .{ .measured = 2 }, .delta);
-    const p1 = sample(.cpu_time, .nanoseconds, .process, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 5, 10, .{ .measured = 3 }, .delta);
     const evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
     try std.testing.expectError(
         error.AttributionRejected,
