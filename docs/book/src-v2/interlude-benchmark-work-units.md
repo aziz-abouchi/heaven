@@ -1,0 +1,45 @@
+# Mesurer le travail utile
+
+Un benchmark ne mesure pas seulement une durée. Il doit aussi dire **quel travail a été accompli**.
+
+Deux programmes peuvent chacun terminer en une milliseconde sans effectuer la même quantité de travail. Comparer leurs « opérations par seconde » sans définir une opération serait une précision de façade.
+
+## Deux unités, deux workloads
+
+Le manifeste GREEN & FAST déclare maintenant une unité sémantique par workload.
+
+| Workload | Unité | Travail par invocation |
+|---|---|---:|
+| `sum_squares_3m` | terme | 3 000 000 |
+| `memory_touch_1m` | accès d'élément | 2 000 000 |
+
+Pour le workload mémoire, le compte comprend un million d'écritures et un million de lectures. Ce n'est pas un compteur d'instructions CPU : c'est le travail utile défini par la fixture.
+
+## Deux débits à ne pas confondre
+
+Le runner publie deux valeurs :
+
+`invocations_per_second = 1 / durée_médiane`
+
+`throughput_units_per_second = unités_par_invocation / durée_médiane`
+
+La première compte les programmes terminés. La seconde compte les unités de travail déclarées par seconde.
+
+Le warmup est exclu. Le rapport indique aussi le nombre de répétitions demandé et le nombre d'échantillons valides réellement retenus. Un échantillon dont le résultat est faux ne contribue pas au débit.
+
+## Quand une comparaison est-elle valable ?
+
+Les implémentations d'un même workload doivent effectuer le même travail, sur les mêmes entrées, et produire le résultat attendu. Le nombre d'unités doit être vérifiable dans les fixtures, pas déduit du temps mesuré.
+
+Ces unités ne remplacent pas les mesures de latence, CPU, mémoire ou énergie. Elles les complètent. La durée du runner reste une latence de processus frais qui inclut son démarrage et sa terminaison.
+
+## Exercice
+
+Pour un workload qui traite 500 000 messages par invocation et dont la durée médiane est de 0,25 seconde :
+
+- débit d'invocations : 4 invocations/s ;
+- débit sémantique : 2 000 000 messages/s.
+
+Vérifier que le compte de messages correspond au travail réellement réalisé avant de comparer deux langages.
+
+**État :** le contrat des unités et le calcul sont implémentés dans le runner. L'extension du manifeste à d'autres workloads et langages reste progressive.
