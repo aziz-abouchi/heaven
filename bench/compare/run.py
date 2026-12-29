@@ -364,12 +364,13 @@ def main():
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
         print(f"\n{workload['id']} — {workload.get('unit')}")
-        print("Langage | build s | exécution médiane ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
+        print("Langage | build s | médiane ms | p95 ms | p99 ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
         for row in workload["implementations"]:
             def fmt(key, scale=1):
                 value = row.get(key)
                 return "n/d" if value is None else f"{value * scale:.3f}"
             print(f"{row['language']} | {fmt('build_seconds')} | {fmt('wall_median_seconds',1000)} | "
+                  f"{fmt('wall_p95_seconds',1000)} | {fmt('wall_p99_seconds',1000)} | "
                   f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
     return 1 if hard_failure or (args.require_all and missing_tool) else 0
