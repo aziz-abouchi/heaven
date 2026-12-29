@@ -5809,6 +5809,47 @@ test "engine evaluates lowered expression" {
     _ = try engine.eval(lowered);
 }
 
+test "scheduler task ids: final id is used once and exhaustion is stable" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const value = try store.int(7);
+    engine.next_task_id = std.math.maxInt(u64);
+
+    const last_id = try engine.addScheduledTask(value, value);
+    try std.testing.expectEqual(std.math.maxInt(u64), last_id);
+    try std.testing.expectEqual(@as(u64, 0), engine.next_task_id);
+    try std.testing.expectError(error.TaskIdExhausted, engine.addScheduledTask(value, value));
+    try std.testing.expectEqual(@as(usize, 1), engine.scheduler.tasks.items.len);
+}
+
+test "scheduler task ids: failed admission does not consume an id" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const value = try store.int(7);
+    try engine.scheduler.add(.{
+        .id = 1,
+        .body_fn = @intCast(value),
+        .current_state = @intCast(value),
+        .state = .ready,
+    });
+
+    try std.testing.expectError(error.DuplicateTaskId, engine.addScheduledTask(value, value));
+    try std.testing.expectEqual(@as(u64, 1), engine.next_task_id);
+    try std.testing.expectEqual(@as(usize, 1), engine.scheduler.tasks.items.len);
+}
+
 test "TLS rejects unknown handles for read write and close" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
