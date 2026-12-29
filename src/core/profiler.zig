@@ -72,8 +72,8 @@ fn measuredOrUnavailable(comptime T: type, value: ?T) abi_mod.Metric(T) {
 }
 
 /// Projects only fields whose current contract establishes process scope.
-/// current RSS (not supplied), hardware counters with unspecified attribution,
-/// intentionally excluded rather than being assigned a misleading scope.
+/// Current RSS is not supplied; hardware counters have unspecified attribution.
+/// Both are excluded rather than assigned a misleading scope.
 pub fn toProfileSnapshot(metrics: ResourceMetrics) ResourceProfileSnapshot {
     var profile = abi_mod.Profile.empty();
     profile.scope = .local;
