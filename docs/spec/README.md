@@ -4,6 +4,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
+- [`_learning_path_contract.md`](./_learning_path_contract.md) — contrat du parcours progressif, des exemples rejouables et de leur traçabilité.
 - [`_theory_map_heaven.md`](./_theory_map_heaven.md) — cartographie de théories utiles : HoTT cubique, QTT, Iris, effets, MPST, CALM/CRDT, e-graphs, interprétation abstraite, SMT et dataflow différentiel ; recherche et propositions, pas implémentations revendiquées.
 
 - [`_hcf_store.md`](./_hcf_store.md) — contrat d'admission atomique et bornée du futur ContentStore HCF.
