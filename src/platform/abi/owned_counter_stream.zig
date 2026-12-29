@@ -23,7 +23,7 @@ pub const BoundCounterSample = struct {
     observation: BoundObservation,
 };
 
-pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue, BoundReplayConflict, BoundReplayIdentityUnavailable };
+pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue, BoundReplayConflict, BoundReplayIdentityUnavailable, MissingObservationClock };
 
 pub const OwnedCounterStream = struct {
     lease: lease_mod.Lease = .{},
@@ -65,6 +65,7 @@ pub const OwnedCounterStream = struct {
     pub fn observeBound(self: *OwnedCounterStream, token: Token, sequence: u64, bound: BoundObservation) StreamError!ObservationResult {
         try self.lease.validate(token);
         try bound.matches(self.contract);
+        _ = bound.observation_clock orelse return error.MissingObservationClock;
 
         const value = switch (bound.envelope.value) {
             .measured => |measured| measured,
@@ -243,7 +244,8 @@ fn fixtureBound(contract: ProviderContract, value: @import("profile_envelope.zig
         .availability_reason = if (value.isAvailable()) .none else .not_collected,
         .provenance = [_]u8{0x77} ** 32,
     };
-    return BoundObservation.init(contract, envelope, true);
+    const observation_clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{0x99} ** 16, .epoch = 1 };
+    return BoundObservation.initAt(contract, envelope, observation_clock);
 }
 
 test "owned stream consumes bound cumulative observations without quality promotion" {
@@ -328,6 +330,18 @@ test "bound replay requires complete observation identity" {
 
     const changed_value = try fixtureBound(fixtureContract(), .{ .measured = 101 }, .exact);
     try std.testing.expectError(error.SequenceConflict, initialized.stream.observeBound(initialized.token, 1, changed_value));
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
+}
+
+test "bound replay with a different collection clock is rejected" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{44} ** 16, .epoch = 5 };
+    var initialized = try OwnedCounterStream.init([_]u8{44} ** 16, 404, fixtureContract(), clock);
+    const first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+    var changed_clock = first;
+    changed_clock.observation_clock.?.epoch += 1;
+    try std.testing.expectError(error.BoundReplayConflict, initialized.stream.observeBound(initialized.token, 1, changed_clock));
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
     try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
 }
 
