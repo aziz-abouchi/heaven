@@ -246,3 +246,8 @@ Au 2026-12-29, les sources actives examinées montrent que le serveur vérifie d
 Les scénarios de sécurité multi-nœuds ne doivent pas dépendre de pairs publics ni de sleeps réels fragiles. Le laboratoire #716 prévoit des nœuds virtuels isolés, un scheduler déterministe, une horloge monotone virtuelle, des liens simulant latence/perte/duplication/réordonnancement/partition/reconnexion, des pairs adversariaux configurables, la capture et minimisation de traces, et des rapports CI reproductibles. Il réutilisera QuickCheck/Fuzzer/Loadtest Heaven lorsque cela convient.
 
 Les oracles vérifient les invariants (aucune admission non authentifiée, aucune escalade de rôle, anti-rejeu, révocation, budgets globaux, intégrité des preuves) plutôt que la simple présence de réponses attendues. Les rapports distinguent passé, échoué, non supporté, non testé et budget épuisé. Un test simulé réussi n'est jamais présenté comme une preuve de sécurité cryptographique.
+
+
+### Mitigation initiale proposée
+
+La PR #717 propose un plafond global initial de 128 workers actifs, vérifié immédiatement après accept et avant allocation du Worker, de la Session logique, de la file sortante et des threads reader/writer. Les sockets excédentaires sont fermés sans atteindre le handler. Cette mesure borne le nombre de connexions concurrentes dans l'architecture actuelle ; elle ne remplace ni les deadlines, ni les quotas par source, ni les budgets agrégés, ni un pool borné. Le plafond devra être calibré par mesures et tests adversariaux. Tant que la PR n'est pas validée et intégrée, ce contrôle reste une correction proposée, pas une protection présente sur main.
