@@ -73,6 +73,7 @@
   </div>
   <div id="status">
     <span id="st-engine">engine: loading</span>
+    <span id="st-build" title="Timestamp UTC du build du module WASM">WASM build: unavailable</span>
     <span id="st-rules">rules: 0</span>
     <span id="st-mem">mem: 0KB</span>
     <span id="st-peers">peers: 0</span>
@@ -415,6 +416,33 @@
         console.log('WASM exports:', Object.keys(wasm).filter(k => k.includes('proof')));
         window.heavenEngine = wasm;
         memory = wasm.memory;
+
+        // La date provient du module instancié, jamais de l'horloge du navigateur.
+        // getBuildTimestamp est un export historique en secondes Unix (u32).
+        const buildTimestamp = typeof wasm.getBuildTimestamp === 'function'
+          ? wasm.getBuildTimestamp() : 0;
+        const buildStatus = document.getElementById('st-build');
+        if (Number.isSafeInteger(buildTimestamp) && buildTimestamp > 0) {
+          const buildDate = new Date(buildTimestamp * 1000);
+          if (!Number.isNaN(buildDate.getTime())) {
+            const utc = buildDate.toISOString().replace('.000Z', 'Z');
+            const local = buildDate.toLocaleString();
+            buildStatus.textContent = 'WASM build: ' + utc;
+            buildStatus.title = 'Build UTC: ' + utc + ' | Local: ' + local;
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({
+                type: 'wasm-build-info',
+                timestamp: buildTimestamp,
+                timestampUtc: utc
+              }, window.location.origin);
+            }
+          } else {
+            buildStatus.textContent = 'WASM build: invalid metadata';
+          }
+        } else {
+          buildStatus.textContent = 'WASM build: unavailable';
+        }
+
         // HEAVEN:VFS_INIT - prepare imports avant wasm.init()
         window._heavenVfsImports = window.HeavenVFS.makeVfsImports(() => memory);
         await window.HeavenVFS.vfsInit('.');
