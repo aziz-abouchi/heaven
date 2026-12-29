@@ -84,6 +84,7 @@ test "rate limit rejects incompatible metric dimensions and scope" {
     limit.scope = .task;
     try std.testing.expectError(error.MetadataMismatch, limit.evaluate(observed));
     limit.scope = .process;
+    limit.kind = .network_bytes;
     limit.numerator_unit = .bytes;
     try std.testing.expectError(error.MetadataMismatch, limit.evaluate(observed));
 }
