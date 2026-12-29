@@ -817,3 +817,12 @@ Les tests couvrent baseline, delta, wrap 8 bits, reset, régression, trou de
 séquence, continuité explicitement déclarée, changement de contrat/époque,
 sémantique non cumulative et multiplexage. Leur exécution reste à confirmer
 par CI sur la tête exacte de la PR.
+
+
+Contrôles supplémentaires : la largeur déclarée est vérifiée sur chaque
+valeur, y compris la baseline et les valeurs croissantes. Une régression
+sous `never` invalide l'état courant du tracker ; il faut établir une
+nouvelle baseline explicitement. Le tracker conserve aussi la structure
+complète du contrat en mémoire et compare son contenu, en plus de son ID
+64 bits, afin qu'une collision Wyhash ne puisse pas faire accepter un
+contrat différent comme identique.
