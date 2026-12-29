@@ -13,7 +13,7 @@ mem_kb is retained for compatibility and is derived from the same process-capaci
 
 ## Typed local snapshot API
 
-`Engine.runtimeTelemetrySnapshot()` returns schema version 1 with a saturating monotonic sequence and the same Engine/Store counter domains as the legacy formatter. Process reserved bytes remain an estimate. Host RSS, task CPU, hardware energy and temperature availability flags default to false until attributable providers are implemented. The snapshot is a local in-process value; it does not imply remote node telemetry or adaptive placement.
+`Engine.runtimeTelemetrySnapshot()` returns schema version 1 with a saturating nondecreasing sequence and the same Engine/Store counter domains as the legacy formatter. Process reserved bytes remain an estimate. Host RSS, task CPU, hardware energy and temperature availability states default to `not_attributable` until attributable providers are implemented. The snapshot is a local in-process value; it does not imply remote node telemetry or adaptive placement.
 
 ## Resource and transport guarantees
 
