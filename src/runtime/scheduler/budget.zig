@@ -5,7 +5,7 @@
 //! A scope mismatch is rejected rather than silently charged to a task.
 
 const std = @import("std");
-const precision_mod = @import("platform").abi.precision;
+const precision_mod = @import("precision");
 
 pub const Metric = precision_mod.Metric;
 pub const Precision = precision_mod.Precision;
