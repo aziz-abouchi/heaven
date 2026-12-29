@@ -1,19 +1,22 @@
-# GREEN & FAST — comparaison native inter-langages
+# GREEN & FAST : comparaison native inter-langages
 
-Ce banc compare des **exécutables natifs compilés**. Heaven est mesuré via QBE natif. L'interpréteur Heaven, WASM/WASI, JVM, JavaScript et BEAM sont des profils séparés : leurs résultats ne doivent pas être mélangés.
+Ce banc compare des exécutables natifs compilés. Heaven est mesuré via QBE natif. L'interpréteur Heaven, WASM/WASI, JVM, JavaScript et BEAM sont des profils séparés et ne doivent pas être mélangés.
 
-## Baseline intégrée à `main`
+## Baseline intégrée à main
 
-Le manifeste `manifest.json` couvre actuellement deux workloads et quatre implémentations :
+Le manifeste `manifest.json` contient actuellement **trois workloads** et **quatre implémentations** : Heaven/QBE, C, Rust et Zig.
 
-| Workload | Travail utile | Résultat exact |
+| Workload | Travail utile déclaré | Résultat exact |
 |---|---|---:|
-| `sum_squares_3m` | Somme des carrés de 1 à 3 000 000 | `9000004500000500000` |
-| `memory_touch_1m` | Buffer 8 MiB, un million d'écritures puis lectures | `499999500000` |
+| `sum_squares_3m` | 3 000 000 termes | `9000004500000500000` |
+| `memory_touch_1m` | 1 000 000 écritures + 1 000 000 lectures | `499999500000` |
+| `fib_recursive_30` | Fibonacci naïf récursif, n=30 | `832040` |
 
-Langages : Heaven/QBE, C, Rust et Zig. La CI exécute actuellement un smoke de trois répétitions ; c'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
+Les deux premiers workloads sont idiomatiques et utilisent des stratégies différentes selon le langage. Fibonacci est déclaré algorithmiquement contrôlé avec la stratégie récursive non terminale commune. Cette étiquette est un contrat à auditer, pas une preuve d'équivalence du code machine.
 
-## Lancer la baseline
+La CI exécute un smoke benchmark de trois répétitions. Il vérifie la disponibilité des toolchains, les sorties et l'exécution du runner. Trois répétitions ne constituent pas une campagne statistique suffisante pour publier un classement.
+
+## Lancer une campagne
 
 Depuis la racine du dépôt, après avoir construit Heaven :
 
@@ -22,56 +25,66 @@ zig build -Doptimize=ReleaseFast
 python3 bench/compare/run.py --runs 31 --require-all
 ```
 
-Le runner conserve JSON et CSV. `--language` permet d'isoler une implémentation ; `--manifest` sélectionne un autre manifeste ; `--timeout` borne les commandes. Une campagne publiée doit garder les fichiers bruts et les métadonnées, pas seulement la sortie console.
+Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--language` permet d'isoler une implémentation, `--manifest` de sélectionner un manifeste et `--timeout` de borner les commandes. Une campagne publiable doit conserver les données brutes, les versions, les flags, les hashes et le profil de l'hôte.
 
-## Mesures et limites de la baseline
+## Mesures réellement collectées
 
-- Temps de build mesuré une fois par implémentation, séparément du runtime. Il est sensible au cache et reste exploratoire.
-- Un warmup est exclu, puis chaque mesure relance un processus frais. Le temps mural inclut startup, exécution, capture stdout/stderr et terminaison.
-- Le runner actuel échantillonne CPU/RSS via `/proc` à intervalles de 1 ms. Il peut manquer les pics RSS des programmes très courts et le polling peut peser sur les charges extrêmement brèves.
-- L'énergie RAPL est celle d'un domaine matériel package, pas une énergie attribuée au processus.
-- Les métriques indisponibles restent `null`. RSS n'est pas le nombre d'octets alloués ; les allocations et copies ne sont pas déduites.
-- Sortie exacte exigée avant acceptation d'un échantillon. Seul stdout constitue le résultat ; stderr reste diagnostique.
+| Mesure | Source | Portée | Limite |
+|---|---|---|---|
+| Temps mural d'exécution | Horloge monotone | Lancement, exécution, capture et terminaison | Inclut le coût de lancement |
+| CPU | POSIX `wait4` | Processus enfant direct | Les descendants ne sont pas automatiquement inclus |
+| Pic RSS | POSIX `wait4` | Processus enfant direct | Ce n'est ni les allocations cumulées ni les octets copiés |
+| Énergie | RAPL package, si disponible | Domaine matériel | Pas d'attribution au processus |
+| Temps de compilation | Horloge du runner | Commande de build | Un seul échantillon par implémentation dans le protocole actuel, donc exploratoire |
 
-Pour une campagne plus robuste, la PR [#442](https://github.com/aziz-abouchi/heaven/pull/442) ajoute un scorecard v2 : six langages (Heaven/QBE, C, C++, Rust, Zig, Go), trois workloads, 31 échantillons, ordre contrebalancé, bootstrap CI95 et mesure CPU par `getrusage(RUSAGE_CHILDREN)`. Cette PR est encore séparée de `main`. Son sampler n'attribue pas de RSS par processus et ne publie pas d'énergie quand le compteur est indisponible. Voir les résultats mesurés dans [l'interlude du livre](../../docs/book/src-v2/interlude-benchmarks-green-fast.md) et la [matrice de référence](../../docs/spec/_benchmark_matrix.md).
+Les métriques indisponibles restent `null`. RAPL package ne doit jamais être présenté comme énergie du processus. Le runner utilise `wait4` pour collecter CPU et pic RSS du processus enfant direct, au lieu de l'ancien polling `/proc` à 1 ms. Il ne prétend pas mesurer CPU/RSS du compilateur séparément de ses éventuels sous-processus.
 
-## Deux profils, deux interprétations
+## Lire les chiffres sans les surinterpréter
 
-- **Idiomatique** : chaque langage est écrit dans un style naturel et compétent.
-  C'est utile pour comparer l'expérience pratique, mais les stratégies peuvent
-  différer.
-- **Algorithmiquement contrôlé** : les implémentations partagent un algorithme
-  et une définition du travail utile. C'est plus informatif sur le coût de
-  compilation/exécution à stratégie comparable.
+- **Compilation** : durée de la commande de build, séparée de l'exécution. Le protocole actuel ne suffit pas à comparer proprement les builds cold, warm et incrémentaux.
+- **Startup** : le temps mural d'un processus frais inclut son lancement et son initialisation.
+- **Warmup** : un warmup est exclu avant les répétitions d'exécution.
+- **Steady-state** : il n'est pas mesuré par les processus frais actuels ; il exige un protocole long-vivant distinct.
+- **Ressources** : CPU/RSS du processus enfant direct lorsque disponibles ; énergie package avec portée matérielle explicite.
+- **Débit utile** : le débit d'unités sémantiques déclarées est distinct du débit d'invocations. Le compte déclaré doit être audité.
 
-Ne mélangez jamais ces deux profils dans le même classement. Une sortie égale
-ne prouve pas que deux programmes réalisent le même travail interne. Un
-identifiant de profil algorithmique est un contrat à auditer, pas une preuve
-d'équivalence machine.
+Une médiane n'est pas une explication causale. Si Heaven est plus lent sur une fixture, il faut d'abord examiner le profil CPU, les appels, les branches, le lowering QBE, les copies, les allocations et la localité mémoire. Ne pas optimiser à l'aveugle.
 
-La PR [#671](https://github.com/aziz-abouchi/heaven/pull/671) propose le premier
-workload récursif apparié `fib_recursive_30`. Il ne devient pas une partie de
-la baseline de `main` avant fusion. Les workloads existants de somme et de
-mémoire restent des comparaisons idiomatiques aux stratégies différentes.
-Le chantier [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les
-paires contrôlées et la séparation des rapports.
+## Profils de comparaison
 
-## Équité expérimentale
+- **Idiomatique** : chaque langage utilise une solution naturelle et compétente. Les stratégies peuvent différer.
+- **Algorithmiquement contrôlé** : les implémentations partagent un algorithme, les entrées, la sortie et une définition du travail utile.
 
-- Même travail utile, mêmes entrées et sorties vérifiées.
-- Options de production compétentes et enregistrées pour chaque langage.
-- Séparer variantes idiomatiques et variantes algorithmique-contrôlées.
-- Contrebalancer l'ordre des implémentations et enregistrer les versions, flags, hashes et profil hôte.
-- Distinguer cold startup, warmup, steady-state et durée end-to-end.
-- Ne pas présenter un écart sur deux micro-workloads comme une supériorité générale.
+Ne mélangez jamais ces profils dans un même classement. Une sortie égale ne prouve pas que deux programmes réalisent le même travail interne. Un identifiant de profil algorithmique est une déclaration revue, pas une preuve formelle.
 
-## Prochaines extensions
+## Extensions et chantiers
 
-Les chantiers [#633](https://github.com/aziz-abouchi/heaven/issues/633), [#635](https://github.com/aziz-abouchi/heaven/issues/635) et [#636](https://github.com/aziz-abouchi/heaven/issues/636) couvrent respectivement les workloads appariés/JIT long-vivant, les ressources et builds cold/warm/incrémentaux, puis l'archivage des campagnes. L'issue [#638](https://github.com/aziz-abouchi/heaven/issues/638) transforme les écarts mesurés en travail d'optimisation profilé du compilateur et du backend.
+- [#635](https://github.com/aziz-abouchi/heaven/issues/635) : compiler cold/warm/incrémental, premier diagnostic, CPU/RSS du compilateur et séparation des phases.
+- [#719](https://github.com/aziz-abouchi/heaven/issues/719) : acteurs, mailboxes, streams, backpressure et latences.
+- [#638](https://github.com/aziz-abouchi/heaven/issues/638) : optimisation du compilateur et du runtime pilotée par des profils mesurés.
+- [#465](https://github.com/aziz-abouchi/heaven/issues/465) : matrice des 15 langages et profils d'exécution distincts.
+- [#632](https://github.com/aziz-abouchi/heaven/pull/632) : adaptateurs Java/JVM et JavaScript/Node, encore séparés de la baseline main tant que la PR n'est pas intégrée.
 
-La matrice des langages cibles est spécifiée dans [`_benchmark_matrix.md`](../../docs/spec/_benchmark_matrix.md). Un langage inscrit dans cette matrice n'est pas nécessairement déjà implémenté dans le runner.
+## Règles de publication
+
+1. Vérifier les résultats avant de chronométrer.
+2. Épingler les versions, commits, flags, dépendances, cibles et hashes.
+3. Contrebalancer l'ordre des mesures et conserver les échantillons bruts.
+4. Séparer build, load, startup, warmup, steady-state et teardown.
+5. Mesurer CPU, RSS, allocations, énergie, réseau et température uniquement avec une méthode documentée.
+6. Publier les toolchains indisponibles et les métriques absentes, sans les remplacer par zéro.
+7. Ne jamais annoncer un speedup sans comparer le même travail utile avec des configurations compétentes.
+8. Ne pas transformer des profils hétérogènes en score universel.
+
+Pour le contrat d'attribution, voir [`_benchmark_accounting.md`](../../docs/spec/_benchmark_accounting.md). Pour la matrice cible et les statuts de couverture, voir [`_benchmark_matrix.md`](../../docs/spec/_benchmark_matrix.md).
 
 
-## Attribution et unités de travail
+## Profilage CPU Linux
 
-Le runner utilise `wait4` pour le CPU et le pic RSS du processus enfant direct lorsque disponible. Les unités sémantiques déclarées sont distinctes des instructions machine. Voir [`docs/spec/_benchmark_accounting.md`](../../docs/spec/_benchmark_accounting.md) et l'interlude [Mesurer le travail utile](../../docs/book/src-v2/interlude-benchmark-work-units.md).
+Le runner comparatif mesure wall/CPU/RSS du processus enfant direct, mais ne révèle pas à lui seul les causes d'un coût. Pour un diagnostic ciblé, l'outil facultatif `profile_perf.py` exécute une commande sous Linux `perf stat` et conserve les compteurs bruts : cycles, instructions, branches, cache misses, context switches et page faults lorsque disponibles.
+
+    python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --output perf-report.json -- ./zig-out/bin/heaven run workload.hvn
+
+Le rapport inclut le coût du wrapper perf dans le temps mural et n'est pas une scorecard. Les événements indisponibles restent visibles dans les données brutes. Les permissions du noyau peuvent empêcher la collecte. Voir [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) pour l'interprétation et le cycle mesure → diagnostic → transformation → vérification.
+
+![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
