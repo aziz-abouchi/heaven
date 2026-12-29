@@ -23,7 +23,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "737c4e4683bbff3abdf251d07d02caa004122186"
+          "source_git_blob_sha1": "737c4e4683bbff3abdf251d07d02caa004122186",
+          "algorithmic_strategy": "tail_recursive"
         },
         {
           "language": "C",
@@ -41,7 +42,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "1ef035101a9f7fd067d8e8fe6b1e7772548b4339"
+          "source_git_blob_sha1": "1ef035101a9f7fd067d8e8fe6b1e7772548b4339",
+          "algorithmic_strategy": "iterative_loop"
         },
         {
           "language": "Rust",
@@ -60,7 +62,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "c672688499ea77d1ba9c0e05e639625144b268e8"
+          "source_git_blob_sha1": "c672688499ea77d1ba9c0e05e639625144b268e8",
+          "algorithmic_strategy": "iterative_loop"
         },
         {
           "language": "Zig",
@@ -78,7 +81,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "80be6cb438cc1dae583a31c4f8016a2eb8912e6e"
+          "source_git_blob_sha1": "80be6cb438cc1dae583a31c4f8016a2eb8912e6e",
+          "algorithmic_strategy": "iterative_loop"
         }
       ],
       "work_unit_name": "terms",
@@ -104,7 +108,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "5927a2aa0ed1f694d5a3dbe9aa522cbbc14e9d36"
+          "source_git_blob_sha1": "5927a2aa0ed1f694d5a3dbe9aa522cbbc14e9d36",
+          "algorithmic_strategy": "recursive_two_pass"
         },
         {
           "language": "C",
@@ -122,7 +127,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "a45be39c1c428537212fa225a7bc3e0a51b4b8e1"
+          "source_git_blob_sha1": "a45be39c1c428537212fa225a7bc3e0a51b4b8e1",
+          "algorithmic_strategy": "iterative_two_pass"
         },
         {
           "language": "Rust",
@@ -141,7 +147,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "b99aba2c52f851c4808307182bd83ddcd3318e00"
+          "source_git_blob_sha1": "b99aba2c52f851c4808307182bd83ddcd3318e00",
+          "algorithmic_strategy": "iterative_two_pass"
         },
         {
           "language": "Zig",
@@ -159,7 +166,8 @@
           "run": [
             "{binary}"
           ],
-          "source_git_blob_sha1": "0a8ac83f34381e8a950ced2084a53b222cfcc520"
+          "source_git_blob_sha1": "0a8ac83f34381e8a950ced2084a53b222cfcc520",
+          "algorithmic_strategy": "iterative_two_pass"
         }
       ],
       "work_unit_name": "element_accesses",
