@@ -1,0 +1,250 @@
+//! Conservative aggregation for additive metric deltas.
+//! This module does not aggregate gauges or cumulative counters.
+const std = @import("std");
+const envelope_mod = @import("profile_envelope.zig");
+const clock_mod = @import("clock_identity.zig");
+
+pub const Envelope = envelope_mod.Envelope;
+pub const Kind = envelope_mod.Kind;
+pub const Unit = envelope_mod.Unit;
+pub const Scope = envelope_mod.Scope;
+pub const Source = envelope_mod.Source;
+pub const ClockIdentity = clock_mod.ClockIdentity;
+pub const Window = clock_mod.Window;
+pub const Metric = envelope_mod.Metric;
+pub const Precision = envelope_mod.Precision;
+
+pub const ValueSemantics = enum {
+    delta,
+    cumulative_counter,
+    gauge,
+    rate,
+};
+
+pub const AggregateError = error{
+    InvalidEnvelope,
+    InvalidWindow,
+    EmptyWindow,
+    WindowLengthMismatch,
+    UnsupportedKind,
+    SemanticsMismatch,
+    MetadataMismatch,
+    DifferentClockOrigin,
+    OverlappingWindows,
+    UnavailableInput,
+    Overflow,
+};
+
+pub const Sample = struct {
+    envelope: Envelope,
+    window: Window,
+    semantics: ValueSemantics,
+
+    pub fn validate(self: Sample) AggregateError!void {
+        self.envelope.validate() catch return error.InvalidEnvelope;
+        self.window.validate() catch return error.InvalidWindow;
+        const duration = self.window.durationNs() catch return error.InvalidWindow;
+        if (duration == 0) return error.EmptyWindow;
+        if (duration != self.envelope.window_ns) return error.WindowLengthMismatch;
+        if (self.envelope.clock_domain != self.window.clock.domain) return error.MetadataMismatch;
+        if (!isAdditiveKind(self.envelope.kind)) return error.UnsupportedKind;
+        if (self.semantics != .delta) return error.SemanticsMismatch;
+        if (!self.envelope.value.isAvailable()) return error.UnavailableInput;
+    }
+};
+
+pub const AggregateResult = struct {
+    kind: Kind,
+    unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    window: Window,
+    /// Sum of the input window lengths, excluding gaps.
+    covered_ns: u64,
+    /// Bounding interval length. May exceed covered_ns when there are gaps.
+    span_ns: u64,
+    has_gaps: bool,
+    value: Metric(u64),
+    /// Sorted to make aggregate identity independent of input order.
+    input_ids: [2]u64,
+};
+
+/// Sum two non-overlapping deltas only when their measurement contracts match.
+/// The result retains both source identities and the weaker input precision.
+pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
+    try a.validate();
+    try b.validate();
+
+    if (a.envelope.kind != b.envelope.kind or
+        a.envelope.unit != b.envelope.unit or
+        a.envelope.scope != b.envelope.scope or
+        a.envelope.source != b.envelope.source or
+        a.envelope.method_id != b.envelope.method_id)
+    {
+        return error.MetadataMismatch;
+    }
+    if (!a.window.clock.sameOrigin(b.window.clock)) return error.DifferentClockOrigin;
+    const overlap = (Window.overlaps(a.window, b.window) catch return error.InvalidWindow) orelse
+        return error.DifferentClockOrigin;
+    if (overlap) return error.OverlappingWindows;
+
+    const av = a.envelope.value.valueOrNull() orelse return error.UnavailableInput;
+    const bv = b.envelope.value.valueOrNull() orelse return error.UnavailableInput;
+    const total = std.math.add(u64, av, bv) catch return error.Overflow;
+    const precision = Precision.combine(a.envelope.value.precision(), b.envelope.value.precision());
+    const value: Metric(u64) = switch (precision) {
+        .measured => .{ .measured = total },
+        .estimated => .{ .estimated = total },
+        .unavailable => .unavailable,
+    };
+
+    const start_ns = @min(a.window.start_ns, b.window.start_ns);
+    const end_ns = @max(a.window.end_ns, b.window.end_ns);
+    const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
+    const span_ns = end_ns - start_ns;
+    const a_id = a.envelope.computeId();
+    const b_id = b.envelope.computeId();
+    return .{
+        .kind = a.envelope.kind,
+        .unit = a.envelope.unit,
+        .scope = a.envelope.scope,
+        .source = a.envelope.source,
+        .method_id = a.envelope.method_id,
+        .clock = a.window.clock,
+        .window = .{ .clock = a.window.clock, .start_ns = start_ns, .end_ns = end_ns },
+        .covered_ns = covered_ns,
+        .span_ns = span_ns,
+        .has_gaps = covered_ns != span_ns,
+        .value = value,
+        .input_ids = if (a_id <= b_id) .{ a_id, b_id } else .{ b_id, a_id },
+    };
+}
+
+fn isAdditiveKind(kind: Kind) bool {
+    return switch (kind) {
+        .wall_time, .cpu_time, .energy, .instructions, .allocations, .network_bytes => true,
+        .rss, .peak_rss, .temperature, .frequency => false,
+    };
+}
+
+fn sample(
+    kind: Kind,
+    unit: Unit,
+    scope: Scope,
+    source: Source,
+    clock: ClockIdentity,
+    start_ns: u64,
+    end_ns: u64,
+    value: Metric(u64),
+    semantics: ValueSemantics,
+) Sample {
+    const duration = end_ns - start_ns;
+    return .{
+        .envelope = .{
+            .kind = kind,
+            .unit = unit,
+            .scope = scope,
+            .source = source,
+            .value = value,
+            .clock_domain = clock.domain,
+            .window_ns = duration,
+            .quality = if (value.precision() == .estimated) .estimated else if (value.precision() == .measured) .exact else .partial,
+            .availability_reason = if (value.isAvailable()) .none else .not_collected,
+        },
+        .window = .{ .clock = clock, .start_ns = start_ns, .end_ns = end_ns },
+        .semantics = semantics,
+    };
+}
+
+test "sumDeltas sums adjacent compatible measured windows" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{1} ** 16, .epoch = 4 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 10, .{ .measured = 12 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 18 }, .delta);
+    const result = try sumDeltas(a, b);
+    try std.testing.expectEqual(@as(u64, 30), result.value.valueOrNull().?);
+    try std.testing.expectEqual(@as(u64, 20), result.covered_ns);
+    try std.testing.expectEqual(@as(u64, 20), result.span_ns);
+    try std.testing.expect(!result.has_gaps);
+    try std.testing.expectEqual(@min(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[0]);
+    try std.testing.expectEqual(@max(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[1]);
+}
+
+test "sumDeltas preserves estimated precision" {
+    const clock = ClockIdentity{ .domain = .device, .instance = [_]u8{2} ** 16, .epoch = 1 };
+    const a = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 0, 5, .{ .measured = 20 }, .delta);
+    const b = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 5, 10, .{ .estimated = 30 }, .delta);
+    const result = try sumDeltas(a, b);
+    try std.testing.expectEqual(Precision.estimated, result.value.precision());
+    try std.testing.expectEqual(@as(u64, 50), result.value.valueOrNull().?);
+}
+
+test "sumDeltas rejects overlapping windows" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{3} ** 16, .epoch = 1 };
+    const a = sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 10, .{ .measured = 20 }, .delta);
+    const b = sample(.network_bytes, .bytes, .node, .remote_agent, clock, 9, 20, .{ .measured = 30 }, .delta);
+    try std.testing.expectError(error.OverlappingWindows, sumDeltas(a, b));
+}
+
+test "sumDeltas rejects different clock origins" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{4} ** 16, .epoch = 1 };
+    var other = clock;
+    other.epoch += 1;
+    const a = sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 10, .{ .measured = 20 }, .delta);
+    const b = sample(.network_bytes, .bytes, .node, .remote_agent, other, 10, 20, .{ .measured = 30 }, .delta);
+    try std.testing.expectError(error.DifferentClockOrigin, sumDeltas(a, b));
+}
+
+test "sumDeltas rejects gauges counters and non-additive kinds" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{5} ** 16, .epoch = 1 };
+    const gauge = sample(.rss, .bytes, .process, .operating_system, clock, 0, 10, .{ .measured = 20 }, .delta);
+    try std.testing.expectError(error.UnsupportedKind, sumDeltas(gauge, gauge));
+    const counter = sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 10, .{ .measured = 20 }, .cumulative_counter);
+    try std.testing.expectError(error.SemanticsMismatch, sumDeltas(counter, counter));
+}
+
+test "sumDeltas rejects incompatible scopes and metadata" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{6} ** 16, .epoch = 1 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 10, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .actor, .engine_counter, clock, 10, 20, .{ .measured = 3 }, .delta);
+    try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
+}
+
+test "sumDeltas detects unsigned overflow" {
+    const clock = ClockIdentity{ .domain = .device, .instance = [_]u8{7} ** 16, .epoch = 1 };
+    const a = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 0, 10, .{ .measured = std.math.maxInt(u64) }, .delta);
+    const b = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 10, 20, .{ .measured = 1 }, .delta);
+    try std.testing.expectError(error.Overflow, sumDeltas(a, b));
+}
+
+test "sumDeltas rejects unavailable values and empty windows" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{8} ** 16, .epoch = 1 };
+    const unavailable = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 10, .unavailable, .delta);
+    try std.testing.expectError(error.UnavailableInput, sumDeltas(unavailable, unavailable));
+    const empty = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 10, .{ .measured = 1 }, .delta);
+    try std.testing.expectError(error.EmptyWindow, sumDeltas(empty, empty));
+}
+
+test "sumDeltas reports gaps instead of claiming full interval coverage" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{9} ** 16, .epoch = 1 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 15, .{ .measured = 3 }, .delta);
+    const ab = try sumDeltas(a, b);
+    const ba = try sumDeltas(b, a);
+    try std.testing.expectEqual(@as(u64, 10), ab.covered_ns);
+    try std.testing.expectEqual(@as(u64, 15), ab.span_ns);
+    try std.testing.expect(ab.has_gaps);
+    try std.testing.expectEqual(ab.input_ids, ba.input_ids);
+}
+
+test "sumDeltas rejects different source and method metadata" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{10} ** 16, .epoch = 1 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 10, .{ .measured = 2 }, .delta);
+    var b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 3 }, .delta);
+    b.envelope.source = .profiler;
+    try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
+    b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 3 }, .delta);
+    b.envelope.method_id = 1;
+    try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
+}
