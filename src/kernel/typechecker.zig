@@ -424,3 +424,85 @@ test "kernel - dependent substitution shifts free variables under nested binders
         else => return error.TestUnexpectedResult,
     }
 }
+
+
+test "kernel - de Bruijn shiftUp satisfies bounded index property" {
+    // Deterministic bounded corpus: every index/cutoff/amount triple in the
+    // selected finite domain is checked against the arithmetic specification.
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var tc = TypeChecker.init(arena.allocator());
+
+    for (0..12) |idx| {
+        for (0..8) |cutoff| {
+            for (0..5) |amount| {
+                const input = ast.Term{ .variable = idx };
+                const actual = try tc.shiftUp(input, cutoff, amount);
+                const expected_index = if (idx >= cutoff)
+                    try std.math.add(usize, idx, amount)
+                else
+                    idx;
+                try std.testing.expect(ast.termsStructurallyEqual(
+                    actual,
+                    .{ .variable = expected_index },
+                ));
+            }
+        }
+    }
+}
+
+test "kernel - top substitution satisfies bounded de Bruijn index property" {
+    // Reference rule for substitution at binder depth d:
+    // i < d  => i
+    // i = d  => shift(replacement, d)
+    // i > d  => i - 1
+    // The replacement is a free variable, so shifting has a closed-form oracle.
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var tc = TypeChecker.init(arena.allocator());
+
+    const replacement_index: usize = 3;
+    const replacement = ast.Term{ .variable = replacement_index };
+
+    for (0..10) |idx| {
+        for (0..7) |depth| {
+            const input = ast.Term{ .variable = idx };
+            const actual = try tc.substituteTop(input, replacement, depth);
+            const expected_index = if (idx < depth)
+                idx
+            else if (idx == depth)
+                replacement_index + depth
+            else
+                idx - 1;
+            try std.testing.expect(ast.termsStructurallyEqual(
+                actual,
+                .{ .variable = expected_index },
+            ));
+        }
+    }
+}
+
+test "kernel - de Bruijn shifting rejects index overflow" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var tc = TypeChecker.init(arena.allocator());
+
+    const input = ast.Term{ .variable = std.math.maxInt(usize) };
+    try std.testing.expectError(
+        TypeError.TermIndexOverflow,
+        tc.shiftUp(input, 0, 1),
+    );
+}
+
+test "kernel - top substitution rejects replacement shift overflow" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var tc = TypeChecker.init(arena.allocator());
+
+    const input = ast.Term{ .variable = 0 };
+    const replacement = ast.Term{ .variable = std.math.maxInt(usize) };
+    try std.testing.expectError(
+        TypeError.TermIndexOverflow,
+        tc.substituteTop(input, replacement, 1),
+    );
+}
