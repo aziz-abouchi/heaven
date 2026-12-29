@@ -449,6 +449,28 @@ test "collection clock origin change is rejected atomically" {
     try std.testing.expectEqual(@as(u64, 10), initialized.stream.last_observation_instant.?.timestamp_ns);
 }
 
+test "counter reset discontinuity rebases collection instant without delta" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA6} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA6} ** 16, 0xA6, fixtureContract(), clock);
+
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.envelope.observed_at_ns = 100;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    var reset = try fixtureBound(fixtureContract(), .{ .measured = 5 }, .exact);
+    reset.envelope.observed_at_ns = 110;
+    const discontinuity = try initialized.stream.observeBound(initialized.token, 2, reset);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .counter_discontinuity), std.meta.activeTag(discontinuity));
+    try std.testing.expectEqual(@as(u64, 5), initialized.stream.tracker.previous);
+    try std.testing.expectEqual(@as(u64, 110), initialized.stream.last_observation_instant.?.timestamp_ns);
+
+    var next = try fixtureBound(fixtureContract(), .{ .measured = 9 }, .exact);
+    next.envelope.observed_at_ns = 120;
+    const delta = try initialized.stream.observeBound(initialized.token, 3, next);
+    try std.testing.expectEqual(@as(u64, 4), delta.delta.value);
+    try std.testing.expectEqual(@as(u64, 120), initialized.stream.last_observation_instant.?.timestamp_ns);
+}
+
 test "sequence gap rebases counter and collection time without bridging delta" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA5} ** 16, .epoch = 9 };
     var initialized = try OwnedCounterStream.init([_]u8{0xA5} ** 16, 0xA5, fixtureContract(), clock);
