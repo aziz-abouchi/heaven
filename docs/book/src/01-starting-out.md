@@ -238,6 +238,8 @@ le REPL. `"42" + 1` produit une erreur de type.*
   et des explications bas niveau.
 - Une **fonction** est un concept (Frege) : une règle qui prend
   un argument et rend un résultat.
+- Les **équations ordonnées et les motifs** : plusieurs clauses décrivent
+  les cas d'une fonction ; les motifs spécifiques précèdent le cas général.
 - La **récursion** : une définition qui s'appelle elle-même,
   avec un cas de base pour s'arrêter.
 - Les **types** sont des catégories (Aristote) : des grilles pour
