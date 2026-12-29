@@ -57,15 +57,20 @@ pub const ProviderContract = struct {
 
         if (!semanticsCompatible(self.kind, self.semantics)) return error.SemanticsMismatch;
 
-        const counter = self.semantics == .delta or self.semantics == .cumulative;
-        if (counter) {
-            if (self.reset == .not_applicable) return error.ResetPolicyRequired;
-            if (self.reset == .wraps) {
-                if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
-            } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
-        } else {
-            if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
-            if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+        switch (self.semantics) {
+            .cumulative => {
+                if (self.reset == .not_applicable) return error.ResetPolicyRequired;
+                if (self.reset == .wraps) {
+                    if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
+                } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+            },
+            .delta, .gauge, .high_water_mark => {
+                // A delta is already an interval quantity, not a raw counter.
+                // Reset/wrap rules belong to the upstream counter, not this value.
+                if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
+                if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+            },
+            .unknown, .rate => unreachable,
         }
 
         if ((self.kind == .temperature or self.kind == .frequency) and self.calibration_id == null)
