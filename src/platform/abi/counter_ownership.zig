@@ -13,6 +13,7 @@ pub const TransferTicket = struct {
     from_owner: u64,
     to_owner: u64,
     generation: u64,
+    transfer_id: u64,
 };
 
 pub const LeaseError = error{
@@ -32,6 +33,8 @@ pub const Lease = struct {
     generation: u64 = 0,
     transfer_pending: bool = false,
     transfer_to: u64 = 0,
+    transfer_serial: u64 = 0,
+    active_transfer_id: u64 = 0,
 
     /// Claim an unowned lease. Generation is never reset on release.
     pub fn claim(self: *Lease, stream_id: [16]u8, owner_id: u64) LeaseError!Token {
@@ -43,6 +46,7 @@ pub const Lease = struct {
         self.owner_id = owner_id;
         self.transfer_pending = false;
         self.transfer_to = 0;
+        self.active_transfer_id = 0;
         return self.token();
     }
 
@@ -59,6 +63,9 @@ pub const Lease = struct {
     pub fn beginTransfer(self: *Lease, token: Token, next_owner: u64) LeaseError!TransferTicket {
         try self.validate(token);
         if (next_owner == self.owner_id) return error.InvalidTransfer;
+        if (self.transfer_serial == std.math.maxInt(u64)) return error.GenerationExhausted;
+        self.transfer_serial += 1;
+        self.active_transfer_id = self.transfer_serial;
         self.transfer_pending = true;
         self.transfer_to = next_owner;
         return .{
@@ -66,6 +73,7 @@ pub const Lease = struct {
             .from_owner = self.owner_id,
             .to_owner = next_owner,
             .generation = self.generation,
+            .transfer_id = self.active_transfer_id,
         };
     }
 
@@ -77,6 +85,7 @@ pub const Lease = struct {
         self.owner_id = ticket.to_owner;
         self.transfer_pending = false;
         self.transfer_to = 0;
+        self.active_transfer_id = 0;
         return self.token();
     }
 
@@ -97,12 +106,13 @@ pub const Lease = struct {
         self.owner_id = 0;
         self.transfer_pending = false;
         self.transfer_to = 0;
+        self.active_transfer_id = 0;
     }
 
     fn validateTicket(self: *const Lease, ticket: TransferTicket) LeaseError!void {
         if (!self.initialized or !self.transfer_pending) return error.InvalidTransfer;
         if (!std.mem.eql(u8, &self.stream_id, &ticket.stream_id)) return error.StreamMismatch;
-        if (self.owner_id != ticket.from_owner or self.transfer_to != ticket.to_owner or self.generation != ticket.generation)
+        if (self.owner_id != ticket.from_owner or self.transfer_to != ticket.to_owner or self.generation != ticket.generation or self.active_transfer_id != ticket.transfer_id)
             return error.InvalidTransfer;
     }
 
@@ -157,6 +167,16 @@ test "transfer ticket is one-shot and cannot target another stream or owner" {
     try std.testing.expectError(error.InvalidTransfer, lease.commitTransfer(altered));
     _ = try lease.commitTransfer(ticket);
     try std.testing.expectError(error.InvalidTransfer, lease.commitTransfer(ticket));
+}
+
+test "cancelled transfer ticket cannot replay into a later transfer" {
+    var lease = Lease{};
+    const token = try lease.claim([_]u8{8} ** 16, 80);
+    const first = try lease.beginTransfer(token, 81);
+    _ = try lease.cancelTransfer(first);
+    const second = try lease.beginTransfer(token, 81);
+    try std.testing.expectError(error.InvalidTransfer, lease.commitTransfer(first));
+    _ = try lease.commitTransfer(second);
 }
 
 test "generation exhaustion fails closed" {
