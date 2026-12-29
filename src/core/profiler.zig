@@ -56,6 +56,15 @@ pub const ResourceProfileScope = enum { process };
 pub const ResourceProfileSnapshot = struct {
     profile: abi_mod.Profile,
     scope: ResourceProfileScope = .process,
+    /// Scope-aware identity; Profile.id alone does not encode process scope.
+    id: u64,
+
+    pub fn computeId(self: ResourceProfileSnapshot) u64 {
+        var hasher = std.hash.Wyhash.init(0);
+        hasher.update(std.mem.asBytes(&self.profile.id));
+        hasher.update(std.mem.asBytes(&self.scope));
+        return hasher.final();
+    }
 };
 
 fn measuredOrUnavailable(comptime T: type, value: ?T) abi_mod.Metric(T) {
@@ -76,7 +85,9 @@ pub fn toProfileSnapshot(metrics: ResourceMetrics) ResourceProfileSnapshot {
     // rss means current RSS, which ResourceMetrics does not provide.
     // energy is package/domain energy and is not process-attributable.
     _ = profile.computeId();
-    return .{ .profile = profile, .scope = .process };
+    var snapshot = ResourceProfileSnapshot{ .profile = profile, .scope = .process, .id = 0 };
+    snapshot.id = snapshot.computeId();
+    return snapshot;
 }
 
 pub const Profiler = struct {
@@ -215,6 +226,7 @@ test "resource metrics project only process-attributable fields into Profile" {
         .temperature_millicelsius = 51000,
     });
     try std.testing.expectEqual(ResourceProfileScope.process, snapshot.scope);
+    try std.testing.expectEqual(snapshot.id, snapshot.computeId());
     try std.testing.expectEqual(@as(?u64, 120), snapshot.profile.wall_time.valueOrNull());
     try std.testing.expectEqual(@as(?u64, 75), snapshot.profile.cpu_time.valueOrNull());
     try std.testing.expectEqual(@as(?u64, 4096), snapshot.profile.peak_rss.valueOrNull());
@@ -228,6 +240,7 @@ test "resource metrics projection preserves unavailable fields and stable profil
     const a = toProfileSnapshot(.{});
     const b = toProfileSnapshot(.{});
     try std.testing.expectEqual(a.profile.id, b.profile.id);
+    try std.testing.expectEqual(a.id, b.id);
     try std.testing.expectEqual(@as(u8, 0), a.profile.availableCount());
     try std.testing.expectEqual(ResourceProfileScope.process, a.scope);
 }
