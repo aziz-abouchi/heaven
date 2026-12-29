@@ -46,5 +46,5 @@ La CI exécute les tests Python sous `bench/test_*.py`. Ces tests valident le co
 - Fait observé : l'ancien runner échantillonnait procfs à 1 ms et pouvait manquer les processus courts.
 - Choix : `wait4` sur POSIX pour collecter les ressources du processus enfant exact.
 - Alternative écartée : `RUSAGE_CHILDREN` cumulatif, car son maximum RSS n'est pas un delta attribuable à un enfant individuel.
-- Risque résiduel : les enfants descendants et les plateformes sans wait4 ne sont pas attribués.
+- Risque résiduel : les enfants descendants ne sont pas attribués ; les unités RSS non documentées restent indisponibles. Une interruption système de `wait4` est retentée ; une erreur terminale déclenche une tentative de terminaison et de reap avant retour `wait_failed`.
 - Changement lié : PR de remplacement du prélèvement procfs par `wait4`.
