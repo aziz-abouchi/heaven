@@ -89,6 +89,10 @@ pub const Env = expr.Env;
 pub const EvalError = error{
     SuspendRequested,
     InvalidCapture,
+    CaptureIdExhausted,
+    CaptureIdCollision,
+    ProcessIdExhausted,
+    ProcessIdCollision,
     NotSupported,
     TypeError,
     ArityMismatch,
@@ -659,6 +663,7 @@ pub const Engine = struct {
     /// Table des thunks actifs (laziness v0, D12).
     thunks: std.AutoHashMapUnmanaged(Id, ThunkState) = .{},
     next_process_id: u32 = 0,
+    process_ids_exhausted: bool = false,
     green_call_count: u32 = 0,
     green_mode: bool = false,
     last_performed: ?expr.Id = null,
@@ -716,6 +721,7 @@ pub const Engine = struct {
     /// Token (Int/u32) -> CaptureRecord. One-shot.
     captures: std.AutoHashMapUnmanaged(u32, CaptureRecord) = .{},
     next_capture_id: u32 = 0,
+    capture_ids_exhausted: bool = false,
     capabilities: std.AutoHashMapUnmanaged(u32, struct { kind: CapKind, resource: []const u8 }) = .{},
     /// Reverse cache idempotent : "kind_id:resource" -> cap id.
     /// Evite la croissance illimitee de `capabilities` sur N requetes
@@ -732,6 +738,52 @@ pub const Engine = struct {
     /// Scheduler cooperatif (D8 3a-3-c).
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
+
+    /// Return the next capture id without mutating allocator state.
+    /// The caller commits it only after the capture record is published.
+    fn captureIdCandidate(self: *Engine) EvalError!u32 {
+        if (self.capture_ids_exhausted) return error.CaptureIdExhausted;
+        const id = self.next_capture_id;
+        if (self.captures.contains(id)) return error.CaptureIdCollision;
+        return id;
+    }
+
+    fn commitCaptureId(self: *Engine, id: u32) void {
+        if (id == std.math.maxInt(u32)) {
+            self.capture_ids_exhausted = true;
+        } else {
+            self.next_capture_id = id + 1;
+        }
+    }
+
+    /// Return the next process id without mutating allocator state.
+    fn processIdCandidate(self: *Engine) EvalError!u32 {
+        if (self.process_ids_exhausted) return error.ProcessIdExhausted;
+        const id = self.next_process_id;
+        if (self.processes.contains(id)) return error.ProcessIdCollision;
+        return id;
+    }
+
+    fn commitProcessId(self: *Engine, id: u32) void {
+        if (id == std.math.maxInt(u32)) {
+            self.process_ids_exhausted = true;
+        } else {
+            self.next_process_id = id + 1;
+        }
+    }
+
+    /// Create a process atomically with respect to fallible allocation:
+    /// prepare its public PID value, publish the record, then consume the ID.
+    fn createProcess(self: *Engine, handler: Id, initial_state: Id) EvalError!Id {
+        const pid = try self.processIdCandidate();
+        const pid_value = try self.store.int(@intCast(pid));
+        try self.processes.put(self.allocator, pid, .{
+            .handler = handler,
+            .state = initial_state,
+        });
+        self.commitProcessId(pid);
+        return pid_value;
+    }
 
     fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) !u32 {
         if (fd < 0) return error.InvalidInput;
@@ -2317,14 +2369,16 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const my_prompt = try engine.prompts.push();
         defer _ = engine.prompts.pop();
 
-        const token = engine.next_capture_id;
-        engine.next_capture_id += 1;
-
+        const token = try engine.captureIdCandidate();
+        const token_id = try store.int(@intCast(token));
+        const body_call = try store.apply(body_fn, &.{token_id});
         const env_clone = try env.clone(engine.allocator);
+        errdefer env_clone.unref();
         try engine.captures.put(engine.allocator, token, .{
             .prompt = my_prompt,
             .env = env_clone,
         });
+        engine.commitCaptureId(token);
         defer {
             if (engine.captures.fetchRemove(token)) |kv| {
                 // Same double-free pattern as thunks (Engine.deinit): unref()
@@ -2333,10 +2387,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             }
         }
 
-        // Appeler la lambda avec le token.
-        const token_id = try store.int(@intCast(token));
-        const body_call = try store.apply(body_fn, &.{token_id});
-
+        // Appeler la lambda avec le token déjà préparé avant publication.
         const result = evaluate(store, env, engine, body_call, depth + 1) catch |err| {
             if (err != error.SuspendRequested) return err;
             const cap = engine.pending_capture orelse return err;
@@ -3214,13 +3265,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const handler_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const init_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
-        const pid = engine.next_process_id;
-        engine.next_process_id += 1;
-        try engine.processes.put(engine.allocator, pid, .{
-            .handler = handler_val,
-            .state = init_val,
-        });
-        return try store.int(@intCast(pid));
+        return try engine.createProcess(handler_val, init_val);
     }
 
     if (std.mem.eql(u8, op, "tell")) {
