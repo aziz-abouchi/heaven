@@ -60,7 +60,7 @@ class FixtureContractTests(unittest.TestCase):
 
     def test_semantic_workload_contract_rejects_invalid_counts(self):
         valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
-                 "implementations": [{"source": "fixture.hvn", "source_git_blob_sha1": "0" * 40}]}
+                 "expected_stdout": "10", "implementations": [{"source": "fixture.hvn", "algorithmic_strategy": "iterative_loop", "source_git_blob_sha1": "0" * 40}]}
         self.assertEqual(RUNNER.validate_workload(valid), ("terms", 10))
         for count in (0, -1, True, 1.5, None):
             with self.assertRaises(ValueError):
@@ -92,7 +92,9 @@ class FixtureContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RUNNER.validate_workload(dict(base, implementations=[None]))
         with self.assertRaises(ValueError):
-            RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn"}]))
+            RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn", "algorithmic_strategy": "iterative_loop"}]))
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn", "source_git_blob_sha1": "0" * 40}]))
 
 
     def test_fixture_paths_must_remain_inside_repository(self):
