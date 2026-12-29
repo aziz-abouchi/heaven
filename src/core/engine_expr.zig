@@ -5846,6 +5846,26 @@ test "engine evaluates lowered expression" {
     _ = try engine.eval(lowered);
 }
 
+test "@throw rejects negative and out-of-range capture tokens" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    const throw_sym = try store.sym("@throw");
+    const value = try store.int(1);
+    const negative = try store.int(-1);
+    const negative_call = try store.apply(throw_sym, &.{ negative, value });
+    try std.testing.expectError(error.InvalidCapture, engine.eval(negative_call));
+
+    const too_large = try store.int(@as(i64, std.math.maxInt(u32)) + 1);
+    const large_call = try store.apply(throw_sym, &.{ too_large, value });
+    try std.testing.expectError(error.InvalidCapture, engine.eval(large_call));
+}
+
 test "engine capture ids: final id is used once and exhaustion is stable" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
