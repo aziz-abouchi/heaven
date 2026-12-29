@@ -35,6 +35,27 @@ Le runner conserve JSON et CSV. `--language` permet d'isoler une implémentation
 
 Pour une campagne plus robuste, la PR [#442](https://github.com/aziz-abouchi/heaven/pull/442) ajoute un scorecard v2 : six langages (Heaven/QBE, C, C++, Rust, Zig, Go), trois workloads, 31 échantillons, ordre contrebalancé, bootstrap CI95 et mesure CPU par `getrusage(RUSAGE_CHILDREN)`. Cette PR est encore séparée de `main`. Son sampler n'attribue pas de RSS par processus et ne publie pas d'énergie quand le compteur est indisponible. Voir les résultats mesurés dans [l'interlude du livre](../../docs/book/src-v2/interlude-benchmarks-green-fast.md) et la [matrice de référence](../../docs/spec/_benchmark_matrix.md).
 
+## Deux profils, deux interprétations
+
+- **Idiomatique** : chaque langage est écrit dans un style naturel et compétent.
+  C'est utile pour comparer l'expérience pratique, mais les stratégies peuvent
+  différer.
+- **Algorithmiquement contrôlé** : les implémentations partagent un algorithme
+  et une définition du travail utile. C'est plus informatif sur le coût de
+  compilation/exécution à stratégie comparable.
+
+Ne mélangez jamais ces deux profils dans le même classement. Une sortie égale
+ne prouve pas que deux programmes réalisent le même travail interne. Un
+identifiant de profil algorithmique est un contrat à auditer, pas une preuve
+d'équivalence machine.
+
+La PR [#671](https://github.com/aziz-abouchi/heaven/pull/671) propose le premier
+workload récursif apparié `fib_recursive_30`. Il ne devient pas une partie de
+la baseline de `main` avant fusion. Les workloads existants de somme et de
+mémoire restent des comparaisons idiomatiques aux stratégies différentes.
+Le chantier [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les
+paires contrôlées et la séparation des rapports.
+
 ## Équité expérimentale
 
 - Même travail utile, mêmes entrées et sorties vérifiées.
