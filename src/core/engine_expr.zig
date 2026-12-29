@@ -637,16 +637,6 @@ const TlsConnectionRecord = struct {
     resource: []const u8,
 };
 
-/// Availability is explicit so missing data is never conflated with a zero.
-pub const TelemetryAvailability = enum {
-    available,
-    unsupported,
-    permission_denied,
-    stale,
-    provider_error,
-    not_attributable,
-};
-
 /// Typed, versioned local telemetry view. Values preserve their original scope:
 /// process memory is an Engine-side capacity estimate, not OS RSS.
 pub const RuntimeTelemetrySnapshot = struct {
@@ -669,11 +659,6 @@ pub const RuntimeTelemetrySnapshot = struct {
     store_reserved_buffer_bytes: u64,
     store_interned_string_bytes: u64,
 
-    /// These are deliberately not attributable until real providers exist.
-    host_rss: TelemetryAvailability = .not_attributable,
-    task_cpu: TelemetryAvailability = .not_attributable,
-    hardware_energy: TelemetryAvailability = .not_attributable,
-    temperature: TelemetryAvailability = .not_attributable,
 };
 
 pub const Engine = struct {
