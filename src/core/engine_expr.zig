@@ -3157,6 +3157,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (actor_node.tag != .lit) return error.ActorIdNotLiteral;
         const actor_id_lit = store.lits.items[actor_node.aux];
         if (actor_id_lit != .int) return error.ActorIdNotLiteral;
+        if (actor_id_lit.int < 0 or actor_id_lit.int > std.math.maxInt(u32))
+            return error.ActorIdNotLiteral;
         const actor_id_u32: u32 = @intCast(actor_id_lit.int);
         const actor_ptr0 = engine.actors.getPtr(actor_id_u32) orelse return error.ActorNotFound;
         const handler_id = actor_ptr0.handler;
@@ -3644,6 +3646,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (actor_node.tag != .lit) return error.ActorIdNotLiteral;
         const actor_id_lit = store.lits.items[actor_node.aux];
         if (actor_id_lit != .int) return error.ActorIdNotLiteral;
+        if (actor_id_lit.int < 0 or actor_id_lit.int > std.math.maxInt(u32))
+            return error.ActorIdNotLiteral;
         const actor_ptr = engine.actors.getPtr(@intCast(actor_id_lit.int)) orelse return error.ActorNotFound;
         // platform.dbg("[DEBUG STATE] returning state: {d}\n", .{actor_ptr.state});
         return actor_ptr.state;
