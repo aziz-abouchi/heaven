@@ -120,7 +120,11 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "068f82968679883f8b0cc8d3d4820bf26cdf8ea1",
-          "algorithmic_strategy": "iterative_loop"
+          "algorithmic_strategy": "iterative_loop",
+          "version_command": [
+            "go",
+            "version"
+          ]
         }
       ],
       "work_unit_name": "terms",
@@ -245,7 +249,11 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "226c05bf9c1ff82df87bdb26b0fe031032ae2cb1",
-          "algorithmic_strategy": "managed_slice_two_pass"
+          "algorithmic_strategy": "managed_slice_two_pass",
+          "version_command": [
+            "go",
+            "version"
+          ]
         }
       ],
       "work_unit_name": "element_accesses",
@@ -372,7 +380,11 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "c66896673a6f933080b4ceee833a843386e1d5f2",
-          "algorithmic_strategy": "non_tail_recursive"
+          "algorithmic_strategy": "non_tail_recursive",
+          "version_command": [
+            "go",
+            "version"
+          ]
         }
       ],
       "comparison_profile": "algorithmically_controlled",
