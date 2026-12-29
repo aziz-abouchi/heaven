@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
 from run import (energy_delta, is_dominated, observed_output, pareto_axes, percentile,
-                 run_measured, validate_workload)
+                 run_measured, semantic_throughput, validate_workload)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -17,6 +17,11 @@ class GreenFastHarnessTests(unittest.TestCase):
             broken = dict(workload, work_units_per_invocation=invalid)
             with self.assertRaises(ValueError):
                 validate_workload(broken)
+
+    def test_semantic_throughput_uses_declared_work_and_median_duration(self):
+        self.assertEqual(semantic_throughput(2_000_000, 0.5), 4_000_000)
+        self.assertIsNone(semantic_throughput(2_000_000, None))
+        self.assertIsNone(semantic_throughput(2_000_000, 0))
 
     def test_workload_requires_named_unit_and_implementation(self):
         base = {"work_unit_name": "items", "work_units_per_invocation": 10,
