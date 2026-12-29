@@ -281,7 +281,8 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "cpu_source": "wait4 rusage for the exact direct child on POSIX; null where unavailable",\n            "rss_source": "wait4 ru_maxrss for the exact direct child on POSIX; units normalized to KiB",
+            "cpu_source": "wait4 rusage for the exact direct child on POSIX; null where unavailable",
+            "rss_source": "wait4 ru_maxrss for the exact direct child on POSIX; units normalized to KiB",
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
