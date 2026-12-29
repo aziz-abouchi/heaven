@@ -723,3 +723,15 @@ les gauges matérielles exigent cette déclaration, mais acceptent
 Cette déclaration reste non authentifiée. Une future version du wire format
 devra encoder la présence de façon native plutôt que dépendre d'un booléen
 hors enveloppe.
+
+
+### Scope cible explicite des agrégations gardées
+
+Les API `sumDeltasGuarded` et `aggregateBatchGuarded` reçoivent un
+`target_scope` explicite. L'appelant exprime ainsi le scope attendu, et
+chaque enveloppe est évaluée contre cette cible via `assessAttribution`.
+Le scope de l'enveloppe n'est plus réutilisé comme cible implicite. Une
+mesure processus demandée au scope tâche/acteur, ou une mesure hardware
+demandée au scope processus, est rejetée avant toute réduction. Les
+primitives non gardées restent disponibles pour les consommateurs qui
+assument explicitement la validation d'attribution en amont.

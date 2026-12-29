@@ -125,9 +125,10 @@ fn attributionAccepted(decision: envelope_mod.AttributionDecision) bool {
     };
 }
 
-/// Guarded pair aggregation. Each sample is assessed at its declared scope
-/// before arithmetic; evidence remains a collector/runtime claim.
+/// Guarded pair aggregation. Each sample is assessed against the caller's
+/// explicit target scope before arithmetic; evidence remains a collector/runtime claim.
 pub fn sumDeltasGuarded(
+    target_scope: Scope,
     a: Sample,
     evidence_a: envelope_mod.AttributionEvidence,
     b: Sample,
@@ -135,8 +136,8 @@ pub fn sumDeltasGuarded(
 ) AggregateError!AggregateResult {
     try a.validate();
     try b.validate();
-    if (!attributionAccepted(envelope_mod.assessAttribution(a.envelope, a.envelope.scope, evidence_a)) or
-        !attributionAccepted(envelope_mod.assessAttribution(b.envelope, b.envelope.scope, evidence_b)))
+    if (!attributionAccepted(envelope_mod.assessAttribution(a.envelope, target_scope, evidence_a)) or
+        !attributionAccepted(envelope_mod.assessAttribution(b.envelope, target_scope, evidence_b)))
     {
         return error.AttributionRejected;
     }
@@ -146,6 +147,7 @@ pub fn sumDeltasGuarded(
 /// Guarded bounded batch aggregation. Evidence is positionally paired with
 /// samples and every entry is assessed before deduplication or reduction.
 pub fn aggregateBatchGuarded(
+    target_scope: Scope,
     samples: []const Sample,
     evidence: []const envelope_mod.AttributionEvidence,
 ) AggregateError!BatchAggregateResult {
@@ -156,7 +158,7 @@ pub fn aggregateBatchGuarded(
         try candidate.validate();
         if (!attributionAccepted(envelope_mod.assessAttribution(
             candidate.envelope,
-            candidate.envelope.scope,
+            target_scope,
             proof,
         ))) return error.AttributionRejected;
     }
@@ -468,7 +470,7 @@ test "sumDeltas rejects an exact duplicate instead of double counting" {
     };
     try std.testing.expectError(
         error.DuplicateInput,
-        sumDeltasGuarded(repeated, evidence, repeated, evidence),
+        sumDeltasGuarded(.task, repeated, evidence, repeated, evidence),
     );
 }
 
@@ -588,12 +590,12 @@ test "guarded aggregation requires task attribution evidence" {
         .worker_task_binding = true,
         .provenance_bound = true,
     };
-    const result = try sumDeltasGuarded(a, evidence, b, evidence);
+    const result = try sumDeltasGuarded(.task, a, evidence, b, evidence);
     try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
 
     var weak = evidence;
     weak.exclusive_window = false;
-    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(a, weak, b, evidence));
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.task, a, weak, b, evidence));
 }
 
 test "guarded batch checks evidence cardinality and every sample before reduction" {
@@ -605,13 +607,32 @@ test "guarded batch checks evidence cardinality and every sample before reductio
         .{ .subject_id = 1, .worker_id = 2, .task_id = 1, .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true },
         .{ .subject_id = 3, .worker_id = 2, .task_id = 3, .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true },
     };
-    const result = try aggregateBatchGuarded(&inputs, &evidence);
+    const result = try aggregateBatchGuarded(.task, &inputs, &evidence);
     try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
-    try std.testing.expectError(error.EvidenceCountMismatch, aggregateBatchGuarded(&inputs, evidence[0..1]));
+    try std.testing.expectError(error.EvidenceCountMismatch, aggregateBatchGuarded(.task, &inputs, evidence[0..1]));
 
     var rejected = evidence;
     rejected[1].provenance_bound = false;
-    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(&inputs, &rejected));
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(.task, &inputs, &rejected));
+}
+
+test "guarded aggregation rejects requested scope different from sample scope" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{26} ** 16, .epoch = 4 };
+    const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.task, p0, evidence, p1, evidence));
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.hardware_domain, p0, evidence, p1, evidence));
+}
+
+test "guarded batch rejects target scope mismatch before aggregation" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{27} ** 16, .epoch = 4 };
+    const inputs = [_]Sample{
+        sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 0, 5, .{ .measured = 2 }, .delta),
+        sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 5, 10, .{ .measured = 3 }, .delta),
+    };
+    const evidence = [_]envelope_mod.AttributionEvidence{ .{ .provenance_bound = true }, .{ .provenance_bound = true } };
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(.task, &inputs, &evidence));
 }
 
 test "guarded aggregation never upgrades process CPU to task CPU" {
@@ -622,7 +643,7 @@ test "guarded aggregation never upgrades process CPU to task CPU" {
         .subject_id = 7, .worker_id = 1, .task_id = 7,
         .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
     };
-    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(forged_task, task_claim, forged_task, task_claim));
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.task, forged_task, task_claim, forged_task, task_claim));
 }
 
 
@@ -631,13 +652,50 @@ test "guarded aggregation preserves process and hardware scopes" {
     const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta);
     const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta);
     const process_evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
-    const process_result = try sumDeltasGuarded(p0, process_evidence, p1, process_evidence);
+    const process_result = try sumDeltasGuarded(.process, p0, process_evidence, p1, process_evidence);
     try std.testing.expectEqual(Scope.process, process_result.scope);
 
     const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{25} ** 16, .epoch = 3 };
     const e0 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta);
     const e1 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta);
     const energy_evidence = envelope_mod.AttributionEvidence{ .subject_id = 4, .provenance_bound = true };
-    const energy_result = try sumDeltasGuarded(e0, energy_evidence, e1, energy_evidence);
+    const energy_result = try sumDeltasGuarded(.hardware_domain, e0, energy_evidence, e1, energy_evidence);
     try std.testing.expectEqual(Scope.hardware_domain, energy_result.scope);
+}
+
+
+test "guarded aggregation rejects process-to-actor and hardware-to-process requests" {
+    const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{31} ** 16, .epoch = 5 };
+    const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta);
+    const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta);
+    const process_evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.actor, p0, process_evidence, p1, process_evidence));
+
+    const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{32} ** 16, .epoch = 5 };
+    const e0 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta);
+    const e1 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta);
+    const hardware_evidence = envelope_mod.AttributionEvidence{ .subject_id = 4, .provenance_bound = true };
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.process, e0, hardware_evidence, e1, hardware_evidence));
+}
+
+test "guarded batch rejects process-to-actor and hardware-to-process requests" {
+    const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{33} ** 16, .epoch = 5 };
+    const process_inputs = [_]Sample{
+        sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta),
+        sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta),
+    };
+    const process_evidence = [_]envelope_mod.AttributionEvidence{
+        .{ .provenance_bound = true }, .{ .provenance_bound = true },
+    };
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(.actor, &process_inputs, &process_evidence));
+
+    const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{34} ** 16, .epoch = 5 };
+    const hardware_inputs = [_]Sample{
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta),
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta),
+    };
+    const hardware_evidence = [_]envelope_mod.AttributionEvidence{
+        .{ .subject_id = 4, .provenance_bound = true }, .{ .subject_id = 4, .provenance_bound = true },
+    };
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(.process, &hardware_inputs, &hardware_evidence));
 }
