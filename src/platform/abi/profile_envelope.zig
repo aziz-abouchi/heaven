@@ -37,6 +37,9 @@ pub const Envelope = struct {
         } else if (self.availability_reason == .none) return error.MissingAvailabilityReason;
         if (self.quality == .exact and self.value.precision() != .measured) return error.QualityPrecisionMismatch;
         if (self.quality == .estimated and self.value.precision() != .estimated) return error.QualityPrecisionMismatch;
+        // An unavailable value has no sampling result to qualify. Keep the
+        // canonical unavailable representation explicitly partial.
+        if (!self.value.isAvailable() and self.quality != .partial) return error.QualityPrecisionMismatch;
     }
 
     /// Content identity uses explicit little-endian scalar encoding, never native struct layout.
@@ -106,6 +109,12 @@ test "envelope identity includes scope window and provenance" {
 test "envelope unavailable is distinct from measured zero" {
     const unavailable = Envelope{ .kind = .cpu_time, .unit = .nanoseconds, .scope = .task, .source = .profiler, .value = .unavailable, .availability_reason = .not_attributable };
     try unavailable.validate();
+    var invalid_unavailable = unavailable;
+    invalid_unavailable.quality = .exact;
+    try std.testing.expectError(error.QualityPrecisionMismatch, invalid_unavailable.validate());
+    invalid_unavailable.quality = .estimated;
+    try std.testing.expectError(error.QualityPrecisionMismatch, invalid_unavailable.validate());
+
     var zero = unavailable; zero.value = .{ .measured = 0 }; zero.clock_domain = .thread_cpu; zero.quality = .exact; zero.availability_reason = .none;
     try zero.validate();
     try std.testing.expect(unavailable.computeId() != zero.computeId());
