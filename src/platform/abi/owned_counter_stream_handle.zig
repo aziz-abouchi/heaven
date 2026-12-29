@@ -163,6 +163,17 @@ test "opaque handle uses caller storage without hidden allocation" {
     try std.testing.expectError(error.InvalidHandle, initialized.handle.destroy(initialized.token));
 }
 
+test "opaque handle transfer preserves lease checks" {
+    var storage: [STORAGE_SIZE]u8 align(STORAGE_ALIGNMENT) = undefined;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{6} ** 16, .epoch = 1 };
+    const initialized = try OwnedCounterStreamHandle.init(storage[0..], [_]u8{11} ** 16, 11, fixtureContract(), clock);
+    const ticket = try initialized.handle.beginTransfer(initialized.token, 12);
+    try std.testing.expectError(error.TransferPending, initialized.handle.beginTransfer(initialized.token, 13));
+    const next = try initialized.handle.commitTransfer(ticket);
+    try std.testing.expectError(error.StaleToken, initialized.handle.beginTransfer(initialized.token, 13));
+    try initialized.handle.destroy(next);
+}
+
 test "opaque handle can be destroyed after explicit release" {
     var storage: [STORAGE_SIZE]u8 align(STORAGE_ALIGNMENT) = undefined;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 1 };
