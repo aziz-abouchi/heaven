@@ -263,6 +263,10 @@ def git_blob_sha1(data):
 
 def validate_workload(workload):
     """Validate declared work units and pinned source fixtures before builds."""
+    if not isinstance(workload, dict):
+        raise ValueError("each workload must be an object")
+    if not isinstance(workload.get("id"), str) or not workload["id"].strip():
+        raise ValueError("workload requires a non-empty id")
     name = workload.get("work_unit_name")
     count = workload.get("work_units_per_invocation")
     implementations = workload.get("implementations")
@@ -273,12 +277,39 @@ def validate_workload(workload):
     if not isinstance(implementations, list) or not implementations:
         raise ValueError("workload requires at least one implementation")
     for impl in implementations:
+        if not isinstance(impl, dict):
+            raise ValueError("each implementation must be an object")
+        source = impl.get("source")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("each implementation requires a source path")
+        source_path = Path(source)
+        if source_path.is_absolute() or ".." in source_path.parts:
+            raise ValueError("implementation source must stay inside the repository")
         expected = impl.get("source_git_blob_sha1")
         if not isinstance(expected, str) or len(expected) != 40 or any(
             char not in "0123456789abcdef" for char in expected
         ):
             raise ValueError("each implementation requires a lowercase Git blob SHA-1")
     return name, count
+
+
+def validate_manifest(manifest):
+    """Reject malformed or empty benchmark manifests before doing any work."""
+    if not isinstance(manifest, dict) or type(manifest.get("schema_version")) is not int:
+        raise ValueError("manifest must be an object with integer schema_version")
+    if manifest["schema_version"] != 1:
+        raise ValueError("unsupported manifest schema_version")
+    workloads = manifest.get("workloads")
+    if not isinstance(workloads, list) or not workloads:
+        raise ValueError("manifest requires at least one workload")
+    seen = set()
+    for workload in workloads:
+        validate_workload(workload)
+        workload_id = workload["id"]
+        if workload_id in seen:
+            raise ValueError(f"duplicate workload id: {workload_id}")
+        seen.add(workload_id)
+    return workloads
 
 
 def semantic_throughput(work_units, median_wall_seconds):
@@ -305,11 +336,8 @@ def main():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         parser.error(f"Cannot read manifest {manifest_path}: {exc}")
-    if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
-        parser.error("Unsupported manifest: expected schema_version=1 and workloads[]")
     try:
-        for workload in manifest["workloads"]:
-            validate_workload(workload)
+        validate_manifest(manifest)
     except ValueError as exc:
         parser.error(f"Invalid workload contract: {exc}")
 
