@@ -500,7 +500,7 @@ La validation explicite est portée par `Profile.validateDomain()`.
 Règles de cette tranche :
 
 - `energy` mesurée ou estimée doit être finie et non négative ;
-- NaN, +Inf, -Inf et les valeurs finies strictement négatives sont rejetés ;
+- NaN, +Inf, -Inf et toutes les valeurs finies strictement négatives, y compris les subnormaux, sont rejetés ;
 - +0.0 et -0.0 restent acceptés comme valeurs numériques nulles ; leur
   représentation binaire demeure distincte dans l'identité canonique ;
 - une énergie indisponible reste valide et n'est jamais convertie en zéro ;
