@@ -38,7 +38,7 @@ class ScorecardTests(unittest.TestCase):
         self.assertTrue(validate_manifest([]))
 
     def test_observed_output_uses_stdout_and_not_stderr(self):
-        sample = {"stdout": "", "stderr": "832040\\n"}
+        sample = {"stdout": "", "stderr": "832040\n"}
         self.assertEqual(observed_output(sample), "")
         sample["stdout"] = "832040\\n"
         self.assertEqual(observed_output(sample), "832040")
