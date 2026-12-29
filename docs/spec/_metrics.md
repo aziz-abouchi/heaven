@@ -486,8 +486,9 @@ réinterprétée et aucun octet supplémentaire n'est ajouté au wire format.
 Règles conservatrices implémentées :
 
 - **CPU tâche/acteur** : exige `engine_counter`, horloge `thread_cpu`,
-  identifiants de sujet, worker et tâche, fenêtre exclusive et provenance
-  liée par le collecteur. En l'absence d'un de ces éléments, le résultat est
+  identifiants de sujet, worker et tâche, liaison explicite worker/tâche,
+  fenêtre exclusive et provenance liée par le collecteur. Au scope acteur,
+  une preuve déclarée d'appartenance tâche/acteur est également exigée. En l'absence d'un de ces éléments, le résultat est
   `insufficient_evidence`.
 - **CPU processus** : accepte uniquement `profiler` ou `operating_system`
   avec horloge `process_cpu`, et conserve le scope `process`.
