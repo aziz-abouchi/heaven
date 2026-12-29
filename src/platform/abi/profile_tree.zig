@@ -354,7 +354,7 @@ test "ProfileTree : dedup content-addressed" {
     p2.wall_time = .{ .measured = 100 };
     const id2 = try tree.add(p2);
 
-    // Meme contenu -> meme id -> une seule entree (put ecrase).
+    // Meme contenu -> meme id -> une seule entree (insertion idempotente).
     try testing.expectEqual(id1, id2);
     try testing.expectEqual(@as(u32, 1), tree.count());
 }
