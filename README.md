@@ -166,6 +166,8 @@ les fixtures et le script `tests/diff/run.sh`.
   [Sommaire source](docs/book/src-v2/SUMMARY.md).
 - [Guide de démarrage](docs/GETTING_STARTED.md) : installation, premier
   programme, exécution, compilation et limites.
+- [Apprendre le langage Heaven](docs/HEAVEN_LANGUAGE.md) : ordre de lecture,
+  progression pédagogique, pipeline et statuts des fonctionnalités.
 - [Guide pédagogique et lignées](https://aziz-abouchi.github.io/heaven/LEARNING_GUIDE.html) : parcours Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda.
 
 ### Documents de référence
