@@ -3,7 +3,7 @@
 Ce guide permet de suivre le premier cycle de développement : écrire un fichier
 `.hvn`, l'exécuter, l'abaisser en MIR, puis produire un exécutable natif avec QBE.
 
-**État au 24 décembre 2026 :** le compilateur de ce dépôt est encore construit
+**État au 29 décembre 2026 :** le compilateur de ce dépôt est encore construit
 avec Zig 0.15.2. La commande `compile-qbe` produit un binaire natif en s'appuyant
 sur QBE et le compilateur système `cc`. L'indépendance vis-à-vis de Zig est un
 objectif distinct, non atteint.
@@ -50,18 +50,19 @@ elles partagent `zig-out/`, `.zig-cache/` et les répertoires temporaires.
 
 ## 3. Écrire un programme
 
-Créer `fib.hvn` :
+Le parcours de départ utilise les équations et le pattern matching. Le fichier
+`examples/fib.hvn` contient :
 
 ```heaven
-fn fib(n) = (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2))))
+fib 0 = 0
+fib 1 = 1
+fib n = fib (n - 1) + fib (n - 2)
 
-(fib 25)
+fib 25
 ```
 
-Le même exemple est versionné dans `examples/fib.hvn`.
-
-Un fichier compilable contient les définitions nécessaires, puis une
-expression finale. Cette dernière devient le corps du programme natif.
+Les clauses sont ordonnées : les cas de base sont placés avant le cas général.
+Le dernier terme du fichier est l'expression évaluée.
 
 ## 4. Exécuter avec les moteurs disponibles
 
@@ -74,36 +75,34 @@ Depuis la racine du dépôt :
 
 - `run` utilise l'interpréteur AST de référence.
 - `run-mir` abaisse le programme en MIR et l'exécute avec l'interpréteur MIR.
-- Ces deux commandes utilisent des moteurs distincts. Leur comparaison est
-  couverte par `tests/diff/run.sh` sur le corpus de régression.
+- Les deux chemins ont des couvertures distinctes ; un succès dans l'un ne
+  garantit pas que toute construction soit prise en charge par l'autre.
 
-Résultat attendu pour cet exemple : `75025`.
+Résultat attendu : `75025`.
 
 ## 5. Compiler et exécuter en natif
 
+Le backend MIR/QBE ne compile pas encore toutes les fonctions à clauses
+paramétrées. L'exemple `examples/fib_qbe.hvn` utilise volontairement une
+forme conditionnelle appartenant au sous-ensemble natif actuel :
+
 ```sh
-./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
+./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
 ./fib
 ```
 
 Résultat attendu : `75025`.
 
-La commande compile la dernière expression non vide du fichier :
-
-1. parse les déclarations et l'expression ;
-2. construit l'expression Core ;
-3. abaisse en MIR ;
-4. émet du QBE IL ;
-5. invoque QBE, puis `cc` pour produire le binaire natif.
-
-Le chemin natif dépend donc encore de QBE et du compilateur C système.
-Sur Linux x86-64, le binaire produit est natif pour la machine courante.
+La commande compile la dernière expression non vide du fichier : parse,
+construction Core, lowering MIR, émission QBE IL, puis invocation de QBE et
+du compilateur C système `cc`. Ce parcours natif est distinct du premier
+exemple pédagogique ; il ne définit pas la syntaxe recommandée du langage.
 
 ## 6. Mesurer
 
 ```sh
-./zig-out/bin/heaven bench-qbe examples/fib.hvn 10
-./zig-out/bin/heaven cost-run examples/fib.hvn
+./zig-out/bin/heaven bench-qbe examples/fib_qbe.hvn 10
+./zig-out/bin/heaven cost-run examples/fib_qbe.hvn
 ```
 
 - `bench-qbe` compile puis mesure plusieurs exécutions du binaire natif.
