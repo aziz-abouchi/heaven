@@ -200,8 +200,9 @@ test "cancelled transfer ticket cannot replay into a later transfer" {
 
 test "generation exhaustion cannot leave a transfer permanently pending" {
     var lease = Lease{};
-    const token = try lease.claim([_]u8{9} ** 16, 90);
+    var token = try lease.claim([_]u8{9} ** 16, 90);
     lease.generation = std.math.maxInt(u64);
+    token.generation = std.math.maxInt(u64);
     try std.testing.expectError(error.GenerationExhausted, lease.beginTransfer(token, 91));
     try std.testing.expect(!lease.transfer_pending);
 }
