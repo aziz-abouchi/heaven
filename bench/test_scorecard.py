@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
 from scorecard import bootstrap_median_ci, checked_energy_delta, shuffled_rounds, run_scorecard_sample, validate_manifest
+from run import observed_output
 
 
 class ScorecardTests(unittest.TestCase):
@@ -35,6 +36,12 @@ class ScorecardTests(unittest.TestCase):
 
     def test_manifest_validation_rejects_non_object_root(self):
         self.assertTrue(validate_manifest([]))
+
+    def test_observed_output_uses_stdout_and_not_stderr(self):
+        sample = {"stdout": "", "stderr": "832040\\n"}
+        self.assertEqual(observed_output(sample), "")
+        sample["stdout"] = "832040\\n"
+        self.assertEqual(observed_output(sample), "832040")
 
     def test_round_order_is_reproducible(self):
         names = ["Heaven", "C", "C++", "Rust", "Zig", "Go"]
