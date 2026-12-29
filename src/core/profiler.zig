@@ -61,8 +61,11 @@ pub const ResourceProfileSnapshot = struct {
 
     pub fn computeId(self: ResourceProfileSnapshot) u64 {
         var hasher = std.hash.Wyhash.init(0);
-        hasher.update(std.mem.asBytes(&self.profile.id));
-        hasher.update(std.mem.asBytes(&self.scope));
+        var profile_id_bytes: [8]u8 = undefined;
+        std.mem.writeInt(u64, &profile_id_bytes, self.profile.id, .little);
+        hasher.update(&profile_id_bytes);
+        const scope_tag: u8 = @intFromEnum(self.scope);
+        hasher.update(&.{scope_tag});
         return hasher.final();
     }
 };
