@@ -100,10 +100,9 @@ pub fn assessAttribution(
     target: Scope,
     evidence: AttributionEvidence,
 ) AttributionDecision {
-    if (envelope.scope != target) return .scope_mismatch;
     if (!envelope.value.isAvailable()) return .unavailable;
 
-    return switch (envelope.kind) {
+    const decision = switch (envelope.kind) {
         .cpu_time, .allocations => assessCounter(envelope, target, evidence),
         // Instruction counters are provider-specific (multiplexing, sampling,
         // privilege filters and reset semantics); v2 evidence is insufficient.
@@ -115,6 +114,17 @@ pub fn assessAttribution(
         // retransmission/framing semantics before they can be safely attributed.
         .network_bytes => .insufficient_evidence,
     };
+
+    // Preserve the more specific impossibility result when a metric family
+    // cannot ever be attributed to the requested target. Otherwise report the
+    // declared-scope mismatch rather than upgrading an observation's scope.
+    if (envelope.scope != target) {
+        return switch (decision) {
+            .incompatible_source_or_clock, .unavailable => decision,
+            else => .scope_mismatch,
+        };
+    }
+    return decision;
 }
 
 fn assessCounter(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
