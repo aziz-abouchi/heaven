@@ -878,5 +878,7 @@ Cette composition est une primitive locale et synchrone. Elle ne rend pas
 les accès concurrents thread-safe : le handle complet doit être sérialisé
 par un propriétaire d'exécution. Elle ne fournit ni persistance, ni fencing
 après redémarrage, ni transfert inter-processus. Ces garanties restent
-distinctement suivies dans #563 et #569. Une restauration après crash devra
-établir une baseline conservatrice.
+distinctement suivies dans #563 et #569. La libération efface également la baseline locale après invalidation du token,
+ce qui empêche une éventuelle réutilisation du handle de relier deux périodes
+de possession séparées. Une restauration après crash devra établir une
+baseline conservatrice.
