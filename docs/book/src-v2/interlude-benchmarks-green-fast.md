@@ -12,7 +12,7 @@ Le manifeste `bench/compare/manifest.json` de la branche principale contient tro
 
 Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Les métriques indisponibles restent nulles.
 
-La CI exécute trois répétitions de smoke. Cela valide l'exécutabilité et les contrats de sortie, mais ne constitue pas une campagne statistique. Le CPU/RSS du compilateur, les builds cold/warm/incrémentaux, le premier diagnostic et le steady-state long-vivant ne sont pas encore couverts par le runner. Ces mesures sont suivies dans #721.
+La CI exécute trois répétitions de smoke. Cela valide l'exécutabilité et les contrats de sortie, mais ne constitue pas une campagne statistique. Le CPU/RSS du compilateur, les builds cold/warm/incrémentaux, le premier diagnostic et le steady-state long-vivant ne sont pas encore couverts par le runner. Ces mesures sont suivies dans #635.
 
 Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
 
