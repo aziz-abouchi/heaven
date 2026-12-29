@@ -38,6 +38,14 @@ class PerfOutputTests(unittest.TestCase):
         self.assertEqual(sample["status"], "failed")
         self.assertEqual(sample["returncode"], 7)
 
+    def test_run_command_kills_process_group_on_timeout(self):
+        import sys
+        sample = PROFILE.run_command(
+            [sys.executable, "-c", "import time; time.sleep(2)"], 0.02
+        )
+        self.assertEqual(sample["status"], "timeout")
+        self.assertIsNotNone(sample["returncode"])
+
     def test_run_command_captures_output(self):
         import sys
         sample = PROFILE.run_command([sys.executable, "-c", "print('ready')"], 5)
