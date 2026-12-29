@@ -214,6 +214,13 @@ def validate_workload(workload):
     return name, count
 
 
+def semantic_throughput(work_units, median_wall_seconds):
+    """Return declared semantic work per second, or None without a valid duration."""
+    if median_wall_seconds is None or median_wall_seconds <= 0:
+        return None
+    return work_units / median_wall_seconds
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
@@ -338,9 +345,9 @@ def main():
                 row.update({
                     "wall_median_seconds": median(walls),
                     "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
-                    "throughput_units_per_second": (
-                        work_units_per_invocation / median(walls)
-                    ) if median(walls) else None,
+                    "throughput_units_per_second": semantic_throughput(
+                        work_units_per_invocation, median(walls)
+                    ),
                     "work_units_per_invocation": work_units_per_invocation,
                     "work_unit_name": work_unit_name,
                     "invocations_requested": args.runs,
