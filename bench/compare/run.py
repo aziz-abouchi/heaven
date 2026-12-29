@@ -88,6 +88,7 @@ def run_measured(argv, timeout):
     err_file = tempfile.TemporaryFile()
     before_energy = rapl_counter()
     started = time.perf_counter()
+    deadline = started + timeout
     if hasattr(os, "fork") and hasattr(os, "wait4"):
         try:
             pid = os.fork()
@@ -109,7 +110,6 @@ def run_measured(argv, timeout):
         timed_out = False
         status = None
         usage = None
-        deadline = started + timeout
         while status is None:
             try:
                 waited, child_status, child_usage = os.wait4(pid, os.WNOHANG)
@@ -189,7 +189,8 @@ def run_measured(argv, timeout):
         return {"status": "unavailable", "error": str(exc)}
     timed_out = False
     try:
-        process.wait(timeout=timeout)
+        remaining = max(0.0, deadline - time.perf_counter())
+        process.wait(timeout=remaining)
     except subprocess.TimeoutExpired:
         timed_out = True
         process.kill()
