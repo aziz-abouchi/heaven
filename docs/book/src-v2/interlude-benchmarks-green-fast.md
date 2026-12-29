@@ -24,7 +24,7 @@ Cette illustration est un schéma de phases, pas une échelle temporelle. Les du
 
 Un artefact réel est disponible pour la PR [#442](https://github.com/aziz-abouchi/heaven/pull/442), run CI [52463896835](https://github.com/aziz-abouchi/heaven/actions/runs/52463896835), commit de merge `c53f6d8502fceb792bada5571d81d606c84d39a9`. Cette campagne n'est **pas encore intégrée à main**. Elle a comparé six implémentations natives sur trois workloads, avec 31 échantillons valides par implémentation, un warmup exclu, ordre de mesure mélangé à chaque round, et vérification exacte de stdout.
 
-<text>Hôte : AMD EPYC 7763, Linux 7.0.0-1020-azure, 4 CPU visibles. Les temps incluent le démarrage du processus, le calcul, la capture de sortie et la terminaison.</text>
+Hôte : AMD EPYC 7763, Linux 7.0.0-1020-azure, 4 CPU visibles. Les temps incluent le démarrage du processus, le calcul, la capture de sortie et la terminaison.
 
 | Workload (médiane, ms) | Heaven/QBE | C | C++ | Rust | Zig | Go |
 |---|---:|---:|---:|---:|---:|---:|
