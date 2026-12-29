@@ -5,13 +5,15 @@ pub const Metric = precision_mod.Metric;
 pub const Precision = precision_mod.Precision;
 pub const CURRENT_VERSION: u16 = 2;
 
-pub const Kind = enum(u8) { wall_time, cpu_time, rss, peak_rss, energy, instructions, allocations, network_bytes, temperature, frequency };
-pub const Unit = enum(u8) { nanoseconds, bytes, picojoules, count, millidegrees_celsius, hertz };
-pub const Scope = enum(u8) { task, actor, process, runtime, node, device, hardware_domain };
-pub const Source = enum(u8) { engine_counter, profiler, operating_system, hardware_counter, remote_agent, deterministic_test };
-pub const ClockDomain = enum(u8) { monotonic, realtime, process_cpu, thread_cpu, device, unavailable };
-pub const Quality = enum(u8) { exact, sampled, estimated, partial };
-pub const AvailabilityReason = enum(u8) { none, unsupported, permission_denied, stale, provider_failed, malformed, not_attributable, not_collected };
+// Numeric tags are part of the v2 identity/wire contract. Append new tags;
+// never reorder or reuse an existing value.
+pub const Kind = enum(u8) { wall_time = 0, cpu_time = 1, rss = 2, peak_rss = 3, energy = 4, instructions = 5, allocations = 6, network_bytes = 7, temperature = 8, frequency = 9 };
+pub const Unit = enum(u8) { nanoseconds = 0, bytes = 1, picojoules = 2, count = 3, millidegrees_celsius = 4, hertz = 5 };
+pub const Scope = enum(u8) { task = 0, actor = 1, process = 2, runtime = 3, node = 4, device = 5, hardware_domain = 6 };
+pub const Source = enum(u8) { engine_counter = 0, profiler = 1, operating_system = 2, hardware_counter = 3, remote_agent = 4, deterministic_test = 5 };
+pub const ClockDomain = enum(u8) { monotonic = 0, realtime = 1, process_cpu = 2, thread_cpu = 3, device = 4, unavailable = 5 };
+pub const Quality = enum(u8) { exact = 0, sampled = 1, estimated = 2, partial = 3 };
+pub const AvailabilityReason = enum(u8) { none = 0, unsupported = 1, permission_denied = 2, stale = 3, provider_failed = 4, malformed = 5, not_attributable = 6, not_collected = 7 };
 
 pub const Envelope = struct {
     version: u16 = CURRENT_VERSION,
@@ -118,4 +120,16 @@ test "envelope unavailable is distinct from measured zero" {
     var zero = unavailable; zero.value = .{ .measured = 0 }; zero.clock_domain = .thread_cpu; zero.quality = .exact; zero.availability_reason = .none;
     try zero.validate();
     try std.testing.expect(unavailable.computeId() != zero.computeId());
+}
+
+
+test "envelope v2 enum tags are stable" {
+    try std.testing.expectEqual(@as(u8, 0), @intFromEnum(Kind.wall_time));
+    try std.testing.expectEqual(@as(u8, 9), @intFromEnum(Kind.frequency));
+    try std.testing.expectEqual(@as(u8, 0), @intFromEnum(Unit.nanoseconds));
+    try std.testing.expectEqual(@as(u8, 6), @intFromEnum(Scope.hardware_domain));
+    try std.testing.expectEqual(@as(u8, 5), @intFromEnum(Source.deterministic_test));
+    try std.testing.expectEqual(@as(u8, 5), @intFromEnum(ClockDomain.unavailable));
+    try std.testing.expectEqual(@as(u8, 3), @intFromEnum(Quality.partial));
+    try std.testing.expectEqual(@as(u8, 7), @intFromEnum(AvailabilityReason.not_collected));
 }
