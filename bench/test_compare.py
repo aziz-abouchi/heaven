@@ -1,10 +1,11 @@
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, expand, interleaved_rounds, is_dominated, observed_output, pareto_axes, percentile, randomized_order, read_text_optional, run_measured
+from run import energy_delta, expand, host_state_snapshot, interleaved_rounds, is_dominated, observed_output, pareto_axes, percentile, randomized_order, read_text_optional, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -46,6 +47,38 @@ class GreenFastHarnessTests(unittest.TestCase):
 
     def test_optional_host_metadata_does_not_fail_when_unavailable(self):
         self.assertIsNone(read_text_optional("/definitely/not/a/real/heaven-benchmark-file"))
+
+    def test_host_snapshot_records_load_frequency_and_thermal_context(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            proc = root / "proc"
+            sysroot = root / "sys"
+            freq = sysroot / "devices/system/cpu/cpu0/cpufreq"
+            thermal = sysroot / "class/thermal/thermal_zone0"
+            freq.mkdir(parents=True)
+            thermal.mkdir(parents=True)
+            (proc / "loadavg").parent.mkdir(parents=True, exist_ok=True)
+            (proc / "loadavg").write_text("0.42 0.31 0.20 2/100 1234", encoding="utf-8")
+            (freq / "scaling_cur_freq").write_text("2400000", encoding="utf-8")
+            (freq / "scaling_min_freq").write_text("800000", encoding="utf-8")
+            (freq / "scaling_max_freq").write_text("3600000", encoding="utf-8")
+            (freq / "scaling_governor").write_text("schedutil", encoding="utf-8")
+            (thermal / "type").write_text("x86_pkg_temp", encoding="utf-8")
+            (thermal / "temp").write_text("51000", encoding="utf-8")
+            snapshot = host_state_snapshot(proc, sysroot)
+            self.assertEqual(snapshot["load_average"]["1m"], 0.42)
+            self.assertEqual(snapshot["cpu0_frequency"]["current_khz"], 2400000)
+            self.assertEqual(snapshot["cpu0_frequency"]["governor"], "schedutil")
+            self.assertEqual(snapshot["thermal_zones"][0]["temp_millic"], 51000)
+            self.assertEqual(snapshot["thermal_zones"][0]["type"], "x86_pkg_temp")
+
+    def test_host_snapshot_keeps_missing_sensors_null(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            snapshot = host_state_snapshot(Path(temporary) / "proc",
+                                           Path(temporary) / "sys")
+            self.assertIsNone(snapshot["load_average"])
+            self.assertIsNone(snapshot["cpu0_frequency"])
+            self.assertIsNone(snapshot["thermal_zones"])
 
     def test_randomized_order_is_reproducible_and_does_not_mutate_manifest(self):
         implementations = [{"language": name} for name in ("Heaven", "C", "Rust", "Zig", "Java", "Node")]
