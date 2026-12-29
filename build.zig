@@ -347,6 +347,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "platform", .module = platform_mod },
+            .{ .name = "abi", .module = abi_mod },
         },
     });
 
