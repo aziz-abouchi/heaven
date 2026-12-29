@@ -94,6 +94,15 @@ class FixtureContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn"}]))
 
+
+    def test_fixture_paths_must_remain_inside_repository(self):
+        with self.assertRaises(ValueError):
+            RUNNER.resolve_fixture_path("../outside.c")
+        with self.assertRaises(ValueError):
+            RUNNER.resolve_fixture_path("/tmp/outside.c")
+        self.assertEqual(RUNNER.resolve_fixture_path("bench/compare/programs/sum_squares.c"),
+                         (RUNNER.ROOT / "bench/compare/programs/sum_squares.c").resolve())
+
     def test_changed_fixture_has_different_identity(self):
         self.assertNotEqual(RUNNER.git_blob_sha1(b"reviewed\n"),
                             RUNNER.git_blob_sha1(b"changed\n"))
