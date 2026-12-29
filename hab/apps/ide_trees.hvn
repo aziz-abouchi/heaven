@@ -29,7 +29,7 @@ ide_body _ = (R.node "body" (cons
     .studio-panel iframe{width:100%;height:100%;border:0;display:block;background:#090d12}
     .studio-panel-head{height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 9px;background:#111923;color:#9fb3c8;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
     .studio-panel-head small{color:#71869b;text-transform:none;letter-spacing:0}
-    .studio-editor{grid-column:1;grid-row:1 / span 2}.studio-repl{grid-column:2;grid-row:1}.studio-debug{grid-column:2;grid-row:2}
+    .studio-editor{grid-column:1;grid-row:1}.studio-repl{grid-column:2;grid-row:1}.studio-debug{grid-column:1;grid-row:2}
     .studio-workspace.only-one{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
     .studio-workspace.only-one .studio-panel{grid-column:1;grid-row:1}
     @media(max-width:850px){html,body{overflow:auto}.studio{min-height:100%;height:auto}.studio-workspace{display:flex;flex-direction:column}.studio-panel{height:42vh;min-height:260px}.studio-editor{height:65vh}.studio-top{flex-wrap:wrap}.studio-actions{margin-left:0}}
