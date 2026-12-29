@@ -11,6 +11,7 @@ pub const ResourceUsage = struct {
     stime: TimeVal = .{},
     maxrss: u64 = 0,
     max_rss_bytes: usize = 0,
+    cpu_time_available: bool = false,
 };
 
 extern "kernel32" fn GetProcessTimes(
@@ -42,6 +43,7 @@ pub fn getResourceUsage() ResourceUsage {
             .utime = filetimeToTimeVal(user),
             .stime = filetimeToTimeVal(kernel),
             .maxrss = 0,
+            .cpu_time_available = true,
         };
     }
 
