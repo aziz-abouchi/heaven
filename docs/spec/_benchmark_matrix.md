@@ -174,3 +174,12 @@ La documentation CLBG 25.02 décrit BenchExec, cgroups Linux pour suivre les gro
 Heaven ne doit pas copier aveuglément le choix « meilleur temps » : nous publierons médiane, dispersion et intervalles bootstrap, en conservant toutes les mesures brutes. Les environnements isolés et les workloads de production sont deux profils distincts. La documentation CLBG recommande aussi d'examiner les séquences, réordonnancements, lag plots et autocorrélations ; un warmup fixe ne garantit pas une amélioration JIT. Notre campagne v3 randomise l'ordre des implémentations, mais les répétitions d'une même implémentation restent groupées. L'analyse de dérive et le contrebalancement par blocs restent à implémenter.
 
 Références : [méthode de mesure CLBG](https://benchmarksgame-team.pages.debian.net/benchmarksgame/how-programs-are-measured.html), [pourquoi les toy benchmarks](https://benchmarksgame-team.pages.debian.net/benchmarksgame/why-measure-toy-benchmark-programs.html).
+
+
+### Interprétation des tailles d'échantillon
+
+- 101 observations permettent une première estimation robuste de la médiane et un intervalle bootstrap exploratoire ; elles ne suffisent pas à caractériser finement les queues.
+- Avec 101 observations et la convention nearest-rank, p99 correspond au maximum observé. Il ne faut donc pas le présenter comme une estimation stable du 99e percentile.
+- Pour les microbenchmarks courts et stables, viser au moins 501 répétitions ; pour publier un p99 exploitable, viser 1 001 observations ou davantage, et calculer un intervalle de confiance du quantile.
+- Pour les services, produire des milliers de mesures de latence par scénario et publier l'histogramme, p50/p95/p99 et les erreurs. Le nombre de requêtes ne remplace pas le nombre de répétitions indépendantes de la campagne.
+- Les intervalles bootstrap décrivent la variabilité de l'échantillon observé ; ils ne corrigent pas une dérive thermique, une autocorrélation, un biais d'ordre ou l'interférence d'un hôte partagé.
