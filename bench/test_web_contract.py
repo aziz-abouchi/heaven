@@ -54,9 +54,10 @@ class WebContractTests(unittest.TestCase):
     def test_run_id_is_content_deterministic(self):
         report = sample_report()
         self.assertEqual(normalize_report(report)["run_id"], normalize_report(report)["run_id"])
-        report["commit"] = "different"
-        self.assertEqual(normalize_report(sample_report())["run_id"],
-                         normalize_report(sample_report())["run_id"])
+        changed = sample_report()
+        changed["environment"]["commit"] = "different"
+        self.assertNotEqual(normalize_report(report)["run_id"],
+                            normalize_report(changed)["run_id"])
 
     def test_rejects_unknown_runner_schema(self):
         with self.assertRaises(ValueError):
