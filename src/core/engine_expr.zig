@@ -637,6 +637,45 @@ const TlsConnectionRecord = struct {
     resource: []const u8,
 };
 
+/// Availability is explicit so missing data is never conflated with a zero.
+pub const TelemetryAvailability = enum {
+    available,
+    unsupported,
+    permission_denied,
+    stale,
+    provider_error,
+    not_attributable,
+};
+
+/// Typed, versioned local telemetry view. Values preserve their original scope:
+/// process memory is an Engine-side capacity estimate, not OS RSS.
+pub const RuntimeTelemetrySnapshot = struct {
+    pub const schema_version: u16 = 1;
+
+    sequence: u64,
+    process_count: u64,
+    process_reserved_bytes_estimate: u64,
+    store_nodes_len: u64,
+    store_nodes_capacity: u64,
+    store_literals_len: u64,
+    store_literals_capacity: u64,
+    store_pool_len: u64,
+    store_pool_capacity: u64,
+    store_symbols_len: u64,
+    store_symbols_capacity: u64,
+    store_interner_map_len: u64,
+    store_interner_map_capacity: u64,
+    store_used_buffer_bytes: u64,
+    store_reserved_buffer_bytes: u64,
+    store_interned_string_bytes: u64,
+
+    /// These are deliberately not attributable until real providers exist.
+    host_rss: TelemetryAvailability = .not_attributable,
+    task_cpu: TelemetryAvailability = .not_attributable,
+    hardware_energy: TelemetryAvailability = .not_attributable,
+    temperature: TelemetryAvailability = .not_attributable,
+};
+
 pub const Engine = struct {
     allocator: std.mem.Allocator,
     store: *Store,
@@ -732,6 +771,7 @@ pub const Engine = struct {
     /// Scheduler cooperatif (D8 3a-3-c).
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
+    runtime_telemetry_sequence: u64 = 0,
 
     fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) !u32 {
         if (fd < 0) return error.InvalidInput;
@@ -924,6 +964,41 @@ pub const Engine = struct {
                 store_stats.interned_string_bytes,
             },
         ) catch error.StoreCapacityExceeded;
+    }
+
+    /// Returns a typed local snapshot without allocating or mutating Store.
+    /// Sequence saturates rather than wrapping, preserving nondecreasing ordering.
+    pub fn runtimeTelemetrySnapshot(self: *Engine) RuntimeTelemetrySnapshot {
+        const process_count = self.processes.count();
+        var total_bytes: usize = 0;
+        var it = self.processes.valueIterator();
+        while (it.next()) |process| {
+            total_bytes +|= @sizeOf(Process);
+            total_bytes +|= process.mailbox.capacity *| @sizeOf(expr.Id);
+            total_bytes +|= process.trace.capacity *| @sizeOf(expr.Sym);
+            total_bytes +|= process.links.capacity *| @sizeOf(u32);
+        }
+        const store_stats = self.store.stats();
+        const sequence = self.runtime_telemetry_sequence;
+        self.runtime_telemetry_sequence +|= 1;
+        return .{
+            .sequence = sequence,
+            .process_count = @intCast(process_count),
+            .process_reserved_bytes_estimate = @intCast(total_bytes),
+            .store_nodes_len = @intCast(store_stats.nodes_len),
+            .store_nodes_capacity = @intCast(store_stats.nodes_capacity),
+            .store_literals_len = @intCast(store_stats.lits_len),
+            .store_literals_capacity = @intCast(store_stats.lits_capacity),
+            .store_pool_len = @intCast(store_stats.pool_len),
+            .store_pool_capacity = @intCast(store_stats.pool_capacity),
+            .store_symbols_len = @intCast(store_stats.symbols_len),
+            .store_symbols_capacity = @intCast(store_stats.symbols_capacity),
+            .store_interner_map_len = @intCast(store_stats.interner_map_len),
+            .store_interner_map_capacity = @intCast(store_stats.interner_map_capacity),
+            .store_used_buffer_bytes = @intCast(store_stats.used_buffer_bytes),
+            .store_reserved_buffer_bytes = @intCast(store_stats.reserved_buffer_bytes),
+            .store_interned_string_bytes = @intCast(store_stats.interned_string_bytes),
+        };
     }
 
     pub fn eval(self: *Engine, id: Id) EvalError!Id {
