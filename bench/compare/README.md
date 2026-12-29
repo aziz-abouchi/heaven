@@ -94,3 +94,8 @@ Le rapport inclut le coût du wrapper perf dans le temps mural et n'est pas une 
 ### Ordonnancement contrebalancé
 
 Le runner utilise un ordre cyclique équilibré par rounds : une permutation de base est fixée par la seed, chaque round la fait tourner d'une position, puis le sens est inversé au cycle suivant. Sur chaque cycle complet de N implémentations, chacune occupe chaque position une fois. Les ordres effectifs sont enregistrés dans `sample_round_orders`. Cela réduit la confusion entre identité du langage et dérive temporelle, mais ne supprime ni l'autocorrélation ni les effets de carry-over ; les séries temporelles restent à examiner.
+
+
+### Provenance des versions
+
+Le runner ne conserve une chaîne `compiler_version` que si `--version` retourne réellement une version avec un code de sortie nul. Les réponses d'erreur ou d'aide comme `Unknown option: --version` sont désormais représentées par `null`, pas par une fausse version. Le commit source, le hash de fixture, les commandes et les flags restent les éléments de provenance obligatoires. Pour Heaven, une commande de version native stable devra être ajoutée au CLI ; jusque-là, l'absence de version est explicite.
