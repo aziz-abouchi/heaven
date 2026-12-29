@@ -97,8 +97,12 @@ def parse_version_output(stdout, stderr, returncode):
 
 
 def command_version(command):
+    """Run an explicit version command, or fall back to COMMAND --version."""
+    argv = list(command) if isinstance(command, (list, tuple)) else [command, "--version"]
+    if not argv:
+        return None
     try:
-        proc = subprocess.run([command, "--version"], cwd=ROOT, capture_output=True, text=True, timeout=3)
+        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=3)
         return parse_version_output(proc.stdout, proc.stderr, proc.returncode)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -549,7 +553,7 @@ def main():
                     "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
                     "build_returncode": build.returncode,
                     "build_stderr": build.stderr[-4000:],
-                    "compiler_version": command_version(impl["compile"][0]),
+                    "compiler_version": command_version(impl.get("version_command", impl["compile"][0])),
                     "status": "build_failed" if build.returncode else "built",
                     "runs": [],
                 }
