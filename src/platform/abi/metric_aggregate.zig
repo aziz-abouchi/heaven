@@ -33,6 +33,9 @@ pub const AggregateError = error{
     OverlappingWindows,
     UnavailableInput,
     Overflow,
+    EmptyBatch,
+    TooManyInputs,
+    HashCollision,
 };
 
 pub const Sample = struct {
@@ -94,6 +97,152 @@ pub const AggregateResult = struct {
         return h.final();
     }
 };
+
+pub const MAX_BATCH_SAMPLES: usize = 64;
+
+pub const BatchAggregateResult = struct {
+    kind: Kind,
+    unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    window: Window,
+    covered_ns: u64,
+    span_ns: u64,
+    has_gaps: bool,
+    value: Metric(u64),
+    input_ids: [MAX_BATCH_SAMPLES]u64,
+    input_count: u8,
+
+    /// Deterministic non-cryptographic identity over the canonical sorted inputs.
+    pub fn computeId(self: BatchAggregateResult) u64 {
+        var h = std.hash.Wyhash.init(0);
+        hashU64(&h, @intFromEnum(self.kind));
+        hashU64(&h, @intFromEnum(self.unit));
+        hashU64(&h, @intFromEnum(self.scope));
+        hashU64(&h, @intFromEnum(self.source));
+        hashU64(&h, self.method_id);
+        hashU64(&h, @intFromEnum(self.clock.domain));
+        h.update(&self.clock.instance);
+        hashU64(&h, self.clock.epoch);
+        hashU64(&h, self.window.start_ns);
+        hashU64(&h, self.window.end_ns);
+        hashU64(&h, self.covered_ns);
+        hashU64(&h, self.span_ns);
+        hashU64(&h, @intFromBool(self.has_gaps));
+        hashU64(&h, @intFromEnum(self.value.precision()));
+        hashU64(&h, self.value.valueOrNull() orelse 0);
+        hashU64(&h, self.input_count);
+        for (self.input_ids[0..self.input_count]) |id| hashU64(&h, id);
+        return h.final();
+    }
+};
+
+/// Bounded, permutation-independent reduction. Exact duplicate samples are
+/// ignored; a 64-bit identity collision with different sample content fails.
+pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResult {
+    if (samples.len == 0) return error.EmptyBatch;
+    if (samples.len > MAX_BATCH_SAMPLES) return error.TooManyInputs;
+
+    var unique: [MAX_BATCH_SAMPLES]Sample = undefined;
+    var ids: [MAX_BATCH_SAMPLES]u64 = undefined;
+    var count: usize = 0;
+    var total: u64 = 0;
+    var covered: u64 = 0;
+    var precision: Precision = .measured;
+    var start_ns: u64 = std.math.maxInt(u64);
+    var end_ns: u64 = 0;
+
+    for (samples) |candidate| {
+        try candidate.validate();
+        const id = sampleId(candidate);
+        var duplicate = false;
+        for (0..count) |i| {
+            if (ids[i] == id) {
+                if (!std.meta.eql(unique[i], candidate)) return error.HashCollision;
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate) continue;
+        if (count == MAX_BATCH_SAMPLES) return error.TooManyInputs;
+
+        if (count > 0) {
+            const first = unique[0].envelope;
+            if (candidate.envelope.kind != first.kind or
+                candidate.envelope.unit != first.unit or
+                candidate.envelope.scope != first.scope or
+                candidate.envelope.source != first.source or
+                candidate.envelope.method_id != first.method_id)
+            {
+                return error.MetadataMismatch;
+            }
+            if (!candidate.window.clock.sameOrigin(unique[0].window.clock)) return error.DifferentClockOrigin;
+            for (unique[0..count]) |prior| {
+                const overlaps = (Window.overlaps(candidate.window, prior.window) catch return error.InvalidWindow) orelse
+                    return error.DifferentClockOrigin;
+                if (overlaps) return error.OverlappingWindows;
+            }
+        }
+
+        const amount = candidate.envelope.value.valueOrNull() orelse return error.UnavailableInput;
+        total = std.math.add(u64, total, amount) catch return error.Overflow;
+        covered = std.math.add(u64, covered, try candidate.window.durationNs()) catch return error.Overflow;
+        precision = Precision.combine(precision, candidate.envelope.value.precision());
+        start_ns = @min(start_ns, candidate.window.start_ns);
+        end_ns = @max(end_ns, candidate.window.end_ns);
+
+        unique[count] = candidate;
+        ids[count] = id;
+        count += 1;
+    }
+
+    if (count == 0) return error.EmptyBatch;
+    // Insertion-sort the fixed-size identity prefix. No allocator or unbounded sort.
+    for (1..count) |i| {
+        const key = ids[i];
+        var j = i;
+        while (j > 0 and ids[j - 1] > key) : (j -= 1) ids[j] = ids[j - 1];
+        ids[j] = key;
+    }
+
+    const span = end_ns - start_ns;
+    const value: Metric(u64) = switch (precision) {
+        .measured => .{ .measured = total },
+        .estimated => .{ .estimated = total },
+        .unavailable => .unavailable,
+    };
+    var canonical_ids = [_]u64{0} ** MAX_BATCH_SAMPLES;
+    @memcpy(canonical_ids[0..count], ids[0..count]);
+    return .{
+        .kind = unique[0].envelope.kind,
+        .unit = unique[0].envelope.unit,
+        .scope = unique[0].envelope.scope,
+        .source = unique[0].envelope.source,
+        .method_id = unique[0].envelope.method_id,
+        .clock = unique[0].window.clock,
+        .window = .{ .clock = unique[0].window.clock, .start_ns = start_ns, .end_ns = end_ns },
+        .covered_ns = covered,
+        .span_ns = span,
+        .has_gaps = covered != span,
+        .value = value,
+        .input_ids = canonical_ids,
+        .input_count = @intCast(count),
+    };
+}
+
+fn sampleId(sample_value: Sample) u64 {
+    var h = std.hash.Wyhash.init(0);
+    hashU64(&h, sample_value.envelope.computeId());
+    hashU64(&h, @intFromEnum(sample_value.window.clock.domain));
+    h.update(&sample_value.window.clock.instance);
+    hashU64(&h, sample_value.window.clock.epoch);
+    hashU64(&h, sample_value.window.start_ns);
+    hashU64(&h, sample_value.window.end_ns);
+    hashU64(&h, @intFromEnum(sample_value.semantics));
+    return h.final();
+}
 
 /// Sum two non-overlapping deltas only when their measurement contracts match.
 /// The result retains both source identities and the weaker input precision.
@@ -212,6 +361,34 @@ test "aggregate identity is deterministic and input-order independent" {
     var changed = ab;
     changed.covered_ns += 1;
     try std.testing.expect(ab.computeId() != changed.computeId());
+}
+
+test "aggregateBatch deduplicates exact repeats and is permutation independent" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{12} ** 16, .epoch = 3 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const input = [_]Sample{ a, b, a };
+    const reversed = [_]Sample{ b, a };
+    const result = try aggregateBatch(&input);
+    const other = try aggregateBatch(&reversed);
+    try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
+    try std.testing.expectEqual(@as(u8, 2), result.input_count);
+    try std.testing.expectEqual(result.computeId(), other.computeId());
+}
+
+test "aggregateBatch rejects empty oversized incompatible and overlapping batches" {
+    try std.testing.expectError(error.EmptyBatch, aggregateBatch(&.{}));
+    var too_many: [MAX_BATCH_SAMPLES + 1]Sample = undefined;
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{13} ** 16, .epoch = 1 };
+    const one = sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 1, .{ .measured = 1 }, .delta);
+    @memset(&too_many, one);
+    try std.testing.expectError(error.TooManyInputs, aggregateBatch(&too_many));
+
+    const overlap = [_]Sample{
+        sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 5, .{ .measured = 1 }, .delta),
+        sample(.network_bytes, .bytes, .node, .remote_agent, clock, 4, 8, .{ .measured = 1 }, .delta),
+    };
+    try std.testing.expectError(error.OverlappingWindows, aggregateBatch(&overlap));
 }
 
 test "sumDeltas preserves estimated precision" {
