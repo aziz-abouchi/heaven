@@ -89,6 +89,17 @@ def command_version(command):
         return None
 
 
+def command_output(command):
+    """Return the first output line from an exact version/probe command."""
+    try:
+        proc = subprocess.run(command, cwd=ROOT, capture_output=True,
+                              text=True, timeout=5)
+        lines = (proc.stdout or proc.stderr).strip().splitlines()
+        return lines[0] if proc.returncode == 0 and lines else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def normalize_output(value):
     """Remove at most one terminal line ending; preserve all other bytes."""
     if value.endswith("\r\n"):
@@ -298,6 +309,8 @@ def main():
                     "access_semantics": impl.get("access_semantics"),
                     "implementation_strategy": impl.get("implementation_strategy"),
                     "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
+                    "runtime_engine": impl.get("runtime_engine"),
+                    "runtime_engine_version": command_output(impl["engine_version_command"]) if impl.get("engine_version_command") else None,
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "build_seconds": build_time,
@@ -360,7 +373,7 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "profile", "comparison_class", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "numeric_representation", "memory_management", "access_semantics", "implementation_strategy", "status",
+        "workload", "profile", "comparison_class", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "runtime_engine", "runtime_engine_version", "numeric_representation", "memory_management", "access_semantics", "implementation_strategy", "status",
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "wall_p99_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
