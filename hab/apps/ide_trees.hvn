@@ -29,7 +29,7 @@ ide_body _ = (R.node "body" (cons
     .studio-panel iframe{width:100%;height:100%;border:0;display:block;background:#090d12}
     .studio-panel-head{height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 9px;background:#111923;color:#9fb3c8;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
     .studio-panel-head small{color:#71869b;text-transform:none;letter-spacing:0}
-    .studio-editor{grid-column:1;grid-row:1}.studio-repl{grid-column:2;grid-row:1}.studio-debug{grid-column:1;grid-row:2}
+    .studio-editor{grid-column:1;grid-row:1}.studio-repl{grid-column:2;grid-row:1}.studio-debug{grid-column:1;grid-row:2}.studio-process{grid-column:2;grid-row:2}
     .studio-workspace.only-one{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
     .studio-workspace.only-one .studio-panel{grid-column:1;grid-row:1}
     @media(max-width:850px){html,body{overflow:auto}.studio{min-height:100%;height:auto}.studio-workspace{display:flex;flex-direction:column}.studio-panel{height:42vh;min-height:260px}.studio-editor{height:65vh}.studio-top{flex-wrap:wrap}.studio-actions{margin-left:0}}
@@ -41,7 +41,7 @@ ide_body _ = (R.node "body" (cons
       <section class='studio-panel studio-editor' data-panel-view=editor><div class=studio-panel-head><span>Editor</span><small>Heaven source</small></div><iframe title='Heaven editor' id=studio-editor-frame src=/editor-frame.html></iframe></section>
       <section class='studio-panel studio-repl' data-panel-view=repl><div class=studio-panel-head><span>REPL</span><small>WASM evaluation</small></div><iframe title='Heaven REPL' id=studio-repl-frame src=/repl-frame.html></iframe></section>
       <section class='studio-panel studio-debug' data-panel-view=debug><div class=studio-panel-head><span>Debugger</span><small>Trace view · execution controls unavailable until a debug session is connected</small></div><iframe title='Heaven debugger' id=studio-debug-frame src=/debugger-frame.html></iframe></section>
-      <section class=studio-panel data-panel-view=process><div class=studio-panel-head><span>Processes &amp; resources</span><small>WASM telemetry</small></div><iframe title='Heaven process and memory telemetry' id=studio-process-frame src=/process-frame.html></iframe></section>
+      <section class='studio-panel studio-process' data-panel-view=process><div class=studio-panel-head><span>Processes &amp; resources</span><small>WASM telemetry</small></div><iframe title='Heaven process and memory telemetry' id=studio-process-frame src=/process-frame.html></iframe></section>
     </main>
   </div>
   <script>
