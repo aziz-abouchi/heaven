@@ -78,8 +78,8 @@ pub const CounterTracker = struct {
         }
         if (id != self.contract_id) return error.ContractChanged;
         if (!ClockIdentity.sameOrigin(clock, self.clock)) return error.ClockOriginChanged;
-        if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
         if (self.last_sequence == std.math.maxInt(u64)) return error.SequenceExhausted;
+        if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
 
         const contiguous = sequence == self.last_sequence + 1;
         if (!contiguous and !continuity_proven) {
@@ -154,7 +154,7 @@ test "counter tracker establishes baseline then emits exact deltas" {
     var tracker = CounterTracker{};
     try std.testing.expect((try tracker.observe(contract, clock, 1, 100, false)) == .baseline);
     const next = try tracker.observe(contract, clock, 2, 145, false);
-    try std.testing.expectEqual(@as(u64, 45), next.delta.value.value);
+    try std.testing.expectEqual(@as(u64, 45), next.delta.value);
     try std.testing.expectEqual(DeltaQuality.exact, next.delta.value.quality);
 }
 
@@ -166,7 +166,7 @@ test "counter tracker handles explicit wrap width without overflow" {
     var tracker = CounterTracker{};
     _ = try tracker.observe(contract, clock, 10, 250, false);
     const wrapped = try tracker.observe(contract, clock, 11, 5, false);
-    try std.testing.expectEqual(@as(u64, 11), wrapped.delta.value.value);
+    try std.testing.expectEqual(@as(u64, 11), wrapped.delta.value);
     try std.testing.expect(wrapped.delta.value.wrapped);
 }
 
@@ -177,7 +177,7 @@ test "counter tracker refuses unexplained regression and rebases on reset" {
     _ = try tracker.observe(contract, clock, 1, 900, false);
     try std.testing.expect((try tracker.observe(contract, clock, 2, 12, false)) == .reset_detected);
     const next = try tracker.observe(contract, clock, 3, 20, false);
-    try std.testing.expectEqual(@as(u64, 8), next.delta.value.value);
+    try std.testing.expectEqual(@as(u64, 8), next.delta.value);
 
     var never = contract;
     never.reset = .never;
@@ -193,12 +193,12 @@ test "counter tracker breaks continuity on sequence gap unless proven" {
     _ = try tracker.observe(contract, clock, 1, 10, false);
     try std.testing.expect((try tracker.observe(contract, clock, 3, 40, false)) == .continuity_lost);
     const next = try tracker.observe(contract, clock, 4, 45, false);
-    try std.testing.expectEqual(@as(u64, 5), next.delta.value.value);
+    try std.testing.expectEqual(@as(u64, 5), next.delta.value);
 
     tracker.reset();
     _ = try tracker.observe(contract, clock, 1, 10, false);
     const bridged = try tracker.observe(contract, clock, 3, 40, true);
-    try std.testing.expectEqual(@as(u64, 30), bridged.delta.value.value);
+    try std.testing.expectEqual(@as(u64, 30), bridged.delta.value);
 }
 
 test "counter tracker rejects contract and clock origin changes" {
