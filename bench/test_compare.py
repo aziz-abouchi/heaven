@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, expand, is_dominated, observed_output, pareto_axes, percentile, randomized_order, run_measured
+from run import energy_delta, expand, is_dominated, observed_output, pareto_axes, percentile, randomized_order, read_text_optional, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -32,6 +32,9 @@ class GreenFastHarnessTests(unittest.TestCase):
         command = expand(["javac", "-d", "{classes}", "{source}"],
                          {"classes": "/tmp/classes", "source": "/tmp/Main.java"})
         self.assertEqual(command, ["javac", "-d", "/tmp/classes", "/tmp/Main.java"])
+
+    def test_optional_host_metadata_does_not_fail_when_unavailable(self):
+        self.assertIsNone(read_text_optional("/definitely/not/a/real/heaven-benchmark-file"))
 
     def test_randomized_order_is_reproducible_and_does_not_mutate_manifest(self):
         implementations = [{"language": name} for name in ("Heaven", "C", "Rust", "Zig", "Java", "Node")]
