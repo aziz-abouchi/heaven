@@ -300,8 +300,15 @@ fn fieldDiff(comptime T: type, m1: Metric(T), m2: Metric(T)) FieldStatus {
     // Memes precisions : comparer valeurs.
     const v1 = m1.valueOrNull().?;
     const v2 = m2.valueOrNull().?;
-    if (v1 == v2) return .identical;
+    if (scalarEqual(T, v1, v2)) return .identical;
     return .changed;
+}
+
+/// Profile identity and ProfileDiff use the same bitwise equality for f64.
+/// This keeps signed zero and NaN payload semantics consistent.
+fn scalarEqual(comptime T: type, a: T, b: T) bool {
+    if (T == f64) return @as(u64, @bitCast(a)) == @as(u64, @bitCast(b));
+    return a == b;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -332,6 +339,33 @@ test "diff : valeurs differentes -> changed" {
     p2.rss = .{ .measured = 8192 };
     const d = diff(p1, p2);
     try std.testing.expectEqual(FieldStatus.changed, d.rss);
+}
+
+test "diff : f64 signed zero follows canonical bit identity" {
+    var positive = Profile.empty();
+    var negative = Profile.empty();
+    positive.energy = .{ .measured = 0.0 };
+    negative.energy = .{ .measured = -0.0 };
+    try std.testing.expectEqual(FieldStatus.changed, diff(positive, negative).energy);
+}
+
+test "diff : equal NaN payloads are identical" {
+    const nan: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    var left = Profile.empty();
+    var right = Profile.empty();
+    left.energy = .{ .measured = nan };
+    right.energy = .{ .measured = nan };
+    try std.testing.expectEqual(FieldStatus.identical, diff(left, right).energy);
+}
+
+test "diff : distinct NaN payloads are changed" {
+    const nan_a: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    const nan_b: f64 = @bitCast(@as(u64, 0x7ff8000000000002));
+    var left = Profile.empty();
+    var right = Profile.empty();
+    left.energy = .{ .measured = nan_a };
+    right.energy = .{ .measured = nan_b };
+    try std.testing.expectEqual(FieldStatus.changed, diff(left, right).energy);
 }
 
 test "diff : precisions differentes -> precision_changed" {
