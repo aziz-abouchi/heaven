@@ -1,78 +1,82 @@
-# Heaven Language Documentation
+# Apprendre le langage Heaven
 
-## Overview
-Heaven is a functional programming language with pattern matching, built on top of the Heaven expression engine. It supports Peano arithmetic and recursive function definitions.
+> **Page d'orientation.** Cette page remplace l'ancien aperçu syntaxique, devenu
+> trop incomplet pour servir de référence. Elle oriente vers les documents
+> canoniques et distingue le langage disponible des objectifs de recherche.
 
-## Syntax
+## Commencer
 
-### Function Definition
-function_name pattern1 pattern2 ... = body
+1. Lire le [README](../README.md) pour comprendre l'état réel du dépôt et
+   exécuter le premier programme.
+2. Suivre le [guide de démarrage](GETTING_STARTED.md) pour installer le
+   compilateur, lancer les moteurs et compiler le sous-ensemble natif.
+3. Utiliser la [carte des commandes et mots-clés](COMMANDS.md) pour distinguer
+   syntaxe du langage, commandes REPL et commandes shell.
+4. Explorer les [exemples versionnés](../examples/) et modifier un exemple
+   avant d'écrire un programme plus grand.
+5. Consulter les [spécifications](spec/) seulement lorsque le concept étudié
+   demande une définition précise ou une limite d'implémentation.
 
-Patterns can be:
-- Variables: lowercase letters (e.g., n, m, x)
-- Constructors: uppercase or mixed case (e.g., zero, succ)
-- Compound patterns: (constructor pattern) (e.g., (succ n))
+## Première expérience
 
-### Function Calls
-function_name arg1 arg2 ...
+Le programme suivant est celui du parcours de démarrage :
 
-Or with parentheses:
-function_name(arg1, arg2, ...)
+```heaven
+fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
 
-### Peano Arithmetic
+fib 25
+```
 
-Numbers:
-- zero = 0
-- succ zero = 1
-- succ (succ zero) = 2
-- etc.
+Depuis la racine du dépôt :
 
-Operations:
-- add n m - addition
-- mul n m - multiplication
-- sub n m - subtraction
-- div n m - integer division
+```sh
+./zig-out/bin/heaven run examples/fib.hvn
+./zig-out/bin/heaven run-mir examples/fib.hvn
+./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
+./fib
+```
 
-## Examples
+Résultat attendu : `75025`. Les trois chemins n'ont pas la même couverture :
+un programme accepté par l'interpréteur AST peut encore être refusé par MIR/QBE.
+Un rejet explicite est une limite du backend, pas une exécution réussie.
 
-### Factorial
-factorial zero = succ zero
-factorial (succ n) = mul (succ n) (factorial n)
+## Carte conceptuelle du pipeline
 
-factorial (succ (succ (succ zero)))  # Returns 6
+```mermaid
+flowchart TD
+    A["Source .hvn"] --> B["Frontend : parse et élaboration"]
+    B --> C["Core IR"]
+    C --> D["MIR"]
+    D --> E["Interpréteur MIR"]
+    D --> F["Émission QBE"]
+    F --> G["Binaire natif"]
+    C -. "autres transformations selon leur contrat" .-> H["Autres backends"]
+```
 
-### Addition
-add zero n = n
-add (succ n) m = succ (add n m)
+Le diagramme décrit les grandes frontières du dépôt, pas une garantie que
+toute construction du langage traverse chaque étape. Les contrats et limites
+sont décrits dans [BACKENDS.md](BACKENDS.md) et [MIR_CONTRACT.md](MIR_CONTRACT.md).
 
-add (succ (succ zero)) (succ (succ (succ zero)))  # Returns 5
+## Progression recommandée
 
-### Fibonacci
-fib zero = zero
-fib (succ zero) = succ zero
-fib (succ (succ n)) = add (fib (succ n)) (fib n)
+| Étape | Notions | Référence |
+|---|---|---|
+| 1. Écrire | expressions, appels, définitions, opérateurs infixes | [GETTING_STARTED](GETTING_STARTED.md) |
+| 2. Structurer | équations, motifs, types de données, modules | [COMMANDS](COMMANDS.md), [exemples](../examples/) |
+| 3. Comprendre l'exécution | AST, Core, MIR, backends | [MIR_CONTRACT](MIR_CONTRACT.md) |
+| 4. Programmer avec effets | effets, I/O, limites du natif | [spécifications](spec/) |
+| 5. Étudier les garanties | types, QTT, preuves et trust base | [spécifications](spec/) |
+| 6. Contribuer | tests, fuzzing, benchmarks, documentation | [guide de contribution](../CONTRIBUTING.md) |
 
-fib (succ (succ (succ (succ (succ zero)))))  # Returns 5
+## Conventions de lecture
 
-## REPL Commands
+- **Disponible** : implémenté dans le dépôt et couvert par un contrat ou des tests identifiables.
+- **Partiel** : seules certaines formes ou certains backends sont pris en charge.
+- **Expérimental** : prototype ou mécanisme dont les garanties et la stabilité sont limitées.
+- **Prévu** : objectif de roadmap, pas une capacité livrée.
+- **Prouvé** : réservé à un résultat accompagné d'un certificat accepté par le noyau de confiance. Un test réussi n'est pas une preuve formelle.
 
-- help - Show help
-- stats - Show statistics
-- load <file> - Load a .hvn file
-- quit - Exit the REPL
-
-## Architecture
-
-Heaven is built on:
-- Expression Engine: Core evaluation and pattern matching
-- Pattern Matching: Structural pattern matching with variable binding
-- Peano Evaluation: Automatic conversion of Peano numbers to integers
-- Recursive Substitution: Proper handling of recursive function calls
-
-## Future Features
-
-- Type system
-- Module system
-- More built-in functions
-- Performance optimizations
-- WebAssembly improvements
+Pour les statuts courants, consulter [STATUS.md](STATUS.md). Pour les garanties
+et hypothèses, consulter les spécifications du sous-système concerné. Les
+anciens exemples de cette page ne doivent pas être considérés comme une
+spécification indépendante.
