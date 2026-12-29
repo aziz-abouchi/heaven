@@ -38,6 +38,7 @@ pub const AggregateError = error{
     HashCollision,
     EvidenceCountMismatch,
     AttributionRejected,
+    DuplicateInput,
 };
 
 pub const Sample = struct {
@@ -274,6 +275,13 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     try a.validate();
     try b.validate();
 
+    const a_id = computeSampleId(a);
+    const b_id = computeSampleId(b);
+    if (a_id == b_id) {
+        if (!std.meta.eql(a, b)) return error.HashCollision;
+        return error.DuplicateInput;
+    }
+
     if (a.envelope.kind != b.envelope.kind or
         a.envelope.unit != b.envelope.unit or
         a.envelope.scope != b.envelope.scope or
@@ -301,8 +309,6 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     const end_ns = @max(a.window.end_ns, b.window.end_ns);
     const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
     const span_ns = end_ns - start_ns;
-    const a_id = computeSampleId(a);
-    const b_id = computeSampleId(b);
     return .{
         .kind = a.envelope.kind,
         .unit = a.envelope.unit,
@@ -448,6 +454,22 @@ test "aggregateBatch rejects empty oversized incompatible and overlapping batche
         sample(.network_bytes, .bytes, .node, .remote_agent, clock, 4, 8, .{ .measured = 1 }, .delta),
     };
     try std.testing.expectError(error.OverlappingWindows, aggregateBatch(&overlap));
+}
+
+test "sumDeltas rejects an exact duplicate instead of double counting" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{26} ** 16, .epoch = 1 };
+    const repeated = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock,
+        0, 10, .{ .measured = 7 }, .delta);
+    try std.testing.expectError(error.DuplicateInput, sumDeltas(repeated, repeated));
+
+    const evidence = envelope_mod.AttributionEvidence{
+        .subject_id = 1, .worker_id = 2, .task_id = 1,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    try std.testing.expectError(
+        error.DuplicateInput,
+        sumDeltasGuarded(repeated, evidence, repeated, evidence),
+    );
 }
 
 test "sumDeltas preserves estimated precision" {
