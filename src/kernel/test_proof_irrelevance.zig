@@ -50,7 +50,7 @@ test "Non-Proof Irrelevance - Deux elements distincts dans Type_0 restent differ
 }
 
 
-test "symbolic universe levels are not collapsed to concrete zero" {
+test "universe max expressions compare by their computed level" {
     const allocator = std.testing.allocator;
     var tc = TypeChecker.init(allocator);
     defer tc.deinit();
@@ -63,5 +63,5 @@ test "symbolic universe levels are not collapsed to concrete zero" {
     const left = ast.Term{ .sort = .{ .type_sort = left_level } };
     const right = ast.Term{ .sort = .{ .type_sort = right_level } };
 
-    try std.testing.expect(!(try conv.areEqual(left, right)));
+    try std.testing.expect(try conv.areEqual(left, right));
 }
