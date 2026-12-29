@@ -512,18 +512,23 @@ test "scheduler wakes the unique live blocked task for an actor after mailbox de
     try std.testing.expectEqual(@as(TaskId, 10), scheduler.taskAt(selected).?.id);
 }
 
-test "scheduler actor wake rejects missing, runnable, and ambiguous tasks transactionally" {
+test "scheduler rejects duplicate live actor tasks and preserves wake state" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
     try scheduler.add(.{ .id = 1, .actor_id = 1, .state = .ready });
     try scheduler.add(.{ .id = 2, .actor_id = 2, .state = .blocked });
-    try scheduler.add(.{ .id = 3, .actor_id = 2, .state = .blocked });
+    try std.testing.expectError(Scheduler.AddError.DuplicateLiveActorTask, scheduler.add(.{
+        .id = 3,
+        .actor_id = 2,
+        .state = .blocked,
+    }));
     try std.testing.expectError(Scheduler.ActorWakeError.ActorTaskNotFound, scheduler.wakeActor(99));
     try std.testing.expectError(Scheduler.ActorWakeError.ActorTaskNotBlocked, scheduler.wakeActor(1));
-    try std.testing.expectError(Scheduler.ActorWakeError.AmbiguousActorTasks, scheduler.wakeActor(2));
+    const index = try scheduler.wakeActor(2);
+    try std.testing.expectEqual(@as(usize, 1), index);
+    try std.testing.expectEqual(@as(usize, 2), scheduler.tasks.items.len);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
-    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
-    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(2).?.state);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(1).?.state);
 }
 
 test "scheduler clock advances monotonically" {
@@ -753,13 +758,13 @@ test "wait registration rejects invalid states and generation overflow transacti
     try std.testing.expectError(Scheduler.WaitError.InvalidTaskIndex, scheduler.beginWait(2, 3));
 }
 
-test "wait resolution uses stable task slots without scanning or misrouting duplicate IDs" {
+test "wait resolution uses stable task slots with distinct task identities" {
     var scheduler = Scheduler.init(std.testing.allocator);
     defer scheduler.deinit();
 
     try scheduler.add(.{ .id = 47, .state = .ready });
     const key = try scheduler.beginWait(0, 300);
-    try scheduler.add(.{ .id = 47, .state = .blocked });
+    try scheduler.add(.{ .id = 48, .state = .blocked });
 
     try scheduler.wakeWait(key);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
