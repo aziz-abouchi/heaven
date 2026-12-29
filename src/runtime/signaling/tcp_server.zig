@@ -4,6 +4,15 @@ const server_mod = @import("server.zig");
 const worker_mod = @import("connection_worker.zig");
 const client_mod = @import("tcp_client.zig");
 
+/// Hard ceiling for accepted signaling workers, including pre-auth sessions.
+/// Keep this conservative until the bounded-pool implementation replaces
+/// the current one-reader/one-writer-thread-per-connection model.
+pub const MAX_ACTIVE_WORKERS: usize = 128;
+
+fn canAdmitWorker(active_workers: usize) bool {
+    return active_workers < MAX_ACTIVE_WORKERS;
+}
+
 const Worker = struct {
     allocator: std.mem.Allocator,
     server: *server_mod.Server,
@@ -113,6 +122,14 @@ pub const TcpServer = struct {
                 }
                 return err;
             };
+
+            // Enforce the global cap before allocating a Worker, Session,
+            // outbound queue or reader/writer threads. Excess sockets are
+            // closed immediately; they never reach the signaling handler.
+            if (!canAdmitWorker(workers.items.len)) {
+                connection.stream.close();
+                continue;
+            }
 
             platform.setNonBlocking(connection.stream.handle) catch {
                 connection.stream.close();
@@ -524,4 +541,12 @@ test "routage TCP entre deux pairs distincts" {
     try std.testing.expectEqual(@as(usize, 0), server.server.sessionCount());
     try std.testing.expectEqual(@as(usize, 0), server.server.peerCount());
     try std.testing.expect(thread_context.failure == null);
+}
+
+
+test "le plafond de workers refuse toute connexion supplémentaire" {
+    try std.testing.expect(canAdmitWorker(0));
+    try std.testing.expect(canAdmitWorker(MAX_ACTIVE_WORKERS - 1));
+    try std.testing.expect(!canAdmitWorker(MAX_ACTIVE_WORKERS));
+    try std.testing.expect(!canAdmitWorker(MAX_ACTIVE_WORKERS + 1));
 }
