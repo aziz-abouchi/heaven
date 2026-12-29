@@ -6,6 +6,7 @@
 ## Parcours de lecture recommandé
 
 - [Guide de lecture et prérequis](README.md) — ordre conseillé pour débuter.
+- [Carte d'apprentissage](00d-carte-apprentissage.md) — parcours visuel, prérequis et progression.
 - [Guide pédagogique et lignées](LEARNING_GUIDE.md) — approfondissement comparatif et parcours avancé.
 
 ## Partie I — Découverte (lecteur littéraire bienvenu)
