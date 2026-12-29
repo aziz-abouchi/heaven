@@ -1032,3 +1032,10 @@ Cette propagation est conservative, mais ne constitue pas un modèle d'incertitu
 ### Portée cible explicite pour l'agrégation guarded
 
 Les API `sumDeltasGuarded` et `aggregateBatchGuarded` exigent une `target_scope` fournie par l'appelant. Chaque enveloppe est évaluée contre cette portée avant toute déduplication ou réduction. Comparer une enveloppe à sa propre portée ne constitue pas un contrôle d'attribution ; l'ancienne forme tautologique est supprimée. Les primitives non guarded restent disponibles pour les appels bas niveau qui assument explicitement la responsabilité de la portée. Les éléments d'évidence restent des déclarations structurelles, pas une authentification. Suivi dans #595, en lien avec #552 et #543.
+
+
+### Fenêtres de collecte des deltas liés
+
+Le `Delta` du `CounterTracker` reste compact et ne porte aucun champ temporel : le tracker brut ne connaît pas les timestamps de collecte. Le `Delta` exposé par `OwnedCounterStream` ajoute `collection_window: ?Window`. Le chemin `observe` brut laisse ce champ à `null`; `observeBound` le remplit uniquement lorsqu'un delta contigu est produit entre deux observations liées acceptées de même origine de collecte. La fenêtre est half-open `[previous_observed_at, current_observed_at)` dans l'horloge de collecte. Un timestamp identique donne une fenêtre vide explicite : le delta numérique reste valide, mais un taux ne peut pas être calculé sur une durée nulle.
+
+Les gaps et resets n'émettent pas de delta ; une observation brute efface l'instant précédent, donc le delta suivant n'a pas de fenêtre liée. `collection_window` est distinct de `Envelope.window_ns`, qui représente la durée de mesure déclarée par le provider. L'intervalle de collecte ne prouve pas la durée réelle de mesure. Voir #609 et la sémantique globale #583.
