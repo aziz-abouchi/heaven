@@ -47,7 +47,7 @@ jobs:
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
         run: |
           node <<'NODE'
-          const fs = require("node:fs");
+          import fs from "node:fs";
           const repo = process.env.GH_REPOSITORY;
           const [owner, name] = repo.split("/");
           const currentNumber = Number(process.env.PR_NUMBER);
