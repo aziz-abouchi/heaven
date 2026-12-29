@@ -60,10 +60,15 @@ pub const Profile = struct {
         hashField(&hasher, "energy", self.energy);
         hashField(&hasher, "instructions", self.instructions);
         hashField(&hasher, "allocations", self.allocations);
+        // Canonical identity: explicit tags and little-endian integers.
+        // Never hash native struct memory or host-endian representations.
         if (self.parent) |p| {
-            hasher.update(std.mem.asBytes(&p));
+            hashInt(&hasher, u8, 1);
+            hashInt(&hasher, u64, p);
+        } else {
+            hashInt(&hasher, u8, 0);
         }
-        hasher.update(std.mem.asBytes(&self.scope));
+        hashInt(&hasher, u8, @intFromEnum(self.scope));
         self.id = hasher.final();
         return self.id;
     }
@@ -87,17 +92,32 @@ fn hashField(hasher: *std.hash.Wyhash, name: []const u8, m: anytype) void {
     hasher.update(name);
     switch (m) {
         .measured => |v| {
-            hasher.update(&[_]u8{1});
-            hasher.update(std.mem.asBytes(&v));
+            hashInt(hasher, u8, 1);
+            hashMetricValue(hasher, v);
         },
         .estimated => |v| {
-            hasher.update(&[_]u8{2});
-            hasher.update(std.mem.asBytes(&v));
+            hashInt(hasher, u8, 2);
+            hashMetricValue(hasher, v);
         },
         .unavailable => {
-            hasher.update(&[_]u8{3});
+            hashInt(hasher, u8, 3);
         },
     }
+}
+
+fn hashMetricValue(hasher: *std.hash.Wyhash, value: anytype) void {
+    const T = @TypeOf(value);
+    if (T == f64) {
+        hashInt(hasher, u64, @as(u64, @bitCast(value)));
+    } else {
+        hashInt(hasher, T, value);
+    }
+}
+
+fn hashInt(hasher: *std.hash.Wyhash, comptime T: type, value: T) void {
+    var encoded: [@sizeOf(T)]u8 = undefined;
+    std.mem.writeInt(T, &encoded, value, .little);
+    hasher.update(&encoded);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -478,4 +498,25 @@ test "wallTimeWithFallback : u64" {
     const r = wallTimeWithFallback(p);
     try std.testing.expect(r.isMeasured());
     try std.testing.expectEqual(@as(u64, 1234), r.value.?);
+}
+
+
+test "Profile : computeId encodes parent and metrics canonically" {
+    var root = Profile.empty();
+    root.wall_time = .{ .measured = 0x0102030405060708 };
+    root.energy = .{ .estimated = 42.5 };
+    const root_id = root.computeId();
+
+    var equivalent = Profile.empty();
+    equivalent.wall_time = .{ .measured = 0x0102030405060708 };
+    equivalent.energy = .{ .estimated = 42.5 };
+    try std.testing.expectEqual(root_id, equivalent.computeId());
+
+    var child_a = Profile.empty();
+    child_a.parent = root_id;
+    child_a.scope = .nested;
+    var child_b = child_a;
+    try std.testing.expectEqual(child_a.computeId(), child_b.computeId());
+    child_b.parent = root_id +% 1;
+    try std.testing.expect(child_a.id != child_b.computeId());
 }
