@@ -69,6 +69,27 @@ La durée murale des processus frais inclut lancement, exécution, capture de so
 
 Cette table est un registre de travail, pas une déclaration que tous les adaptateurs existent. Une entrée non qualifiée reste `unverified` ou `unavailable`.
 
+## Deux types de comparaison
+
+Un benchmark peut répondre à deux questions différentes. Le profil
+**idiomatique** compare des solutions naturelles, même si leurs algorithmes
+diffèrent. Le profil **contrôlé** compare des implémentations qui partagent un
+algorithme et une définition du travail utile.
+
+![Comparaison entre profils idiomatiques et algorithmiquement contrôlés](images/benchmark-comparison-profiles.svg)
+
+Exemple : comparer une récursion terminale Heaven à une boucle C mesure des
+solutions idiomatiques différentes. Comparer la même récursion non terminale
+dans Heaven, C, Rust et Zig est plus contrôlé. Cela ne prouve toujours pas
+l'équivalence des instructions machine : il faut examiner les sources, les
+options, les sorties et les profils générés.
+
+La PR [#671](https://github.com/aziz-abouchi/heaven/pull/671) ajoute
+`fib_recursive_30`, premier workload récursif apparié. La baseline de
+`main` ne change qu'après fusion et validation. L'issue
+[#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les variantes
+appariées pour les autres familles.
+
 ## Workloads à ajouter
 
 1. Calcul entier, récursion et pattern matching.

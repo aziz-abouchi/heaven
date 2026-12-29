@@ -41,6 +41,32 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 - RSS et énergie package sont indisponibles dans cet artefact ; CPU est mesuré par delta `getrusage(RUSAGE_CHILDREN)`. Le temps de compilation n'a qu'un échantillon par implémentation et reste exploratoire.
 - La scorecard #442 ne doit pas être fusionnée avec les chiffres du smoke courant sur main : manifestes, workloads et protocoles diffèrent. Les deux micro-workloads actuels ne permettent aucune conclusion de supériorité globale.
 
+## Profils de comparaison : idiomatique et contrôlé
+
+Un profil d'exécution (natif, JVM, BEAM, WASI) ne suffit pas à caractériser
+l'équité algorithmique. Chaque workload doit aussi déclarer un profil de
+comparaison :
+
+- `idiomatic` : chaque langage utilise une solution naturelle et compétente.
+  Le résultat répond à la question « quel coût pour une solution idiomatique ? ».
+- `algorithmically_controlled` : les implémentations partagent un algorithme,
+  les mêmes entrées, la même sortie et une définition commune du travail.
+  Le résultat répond à la question « quel coût à stratégie comparable ? ».
+
+Ces profils ne partagent jamais un classement. Même un identifiant
+`algorithm_profile` identique reste une déclaration de contrat à auditer,
+pas une preuve que les compilateurs produisent les mêmes instructions.
+
+La PR #671 ajoute `fib_recursive_30` comme premier workload récursif apparié
+entre Heaven, C, Rust et Zig. Il ne fait pas encore partie de la baseline
+intégrée à `main` tant que la PR n'est pas fusionnée. Les deux workloads
+historiques `sum_squares_3m` et `memory_touch_1m` conservent leurs stratégies
+différentes et doivent rester explicitement idiomatiques/non causaux.
+
+Le chantier [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit
+l'ajout des paires contrôlées, la validation des profils dans le manifeste,
+les rapports séparés et l'archivage des campagnes.
+
 ## Profils d'exécution séparés
 
 ### Natif AOT
