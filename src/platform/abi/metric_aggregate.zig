@@ -61,7 +61,13 @@ pub const AggregateResult = struct {
     method_id: u32,
     clock: ClockIdentity,
     window: Window,
+    /// Sum of the input window lengths, excluding gaps.
+    covered_ns: u64,
+    /// Bounding interval length. May exceed covered_ns when there are gaps.
+    span_ns: u64,
+    has_gaps: bool,
     value: Metric(u64),
+    /// Sorted to make aggregate identity independent of input order.
     input_ids: [2]u64,
 };
 
@@ -96,6 +102,10 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
 
     const start_ns = @min(a.window.start_ns, b.window.start_ns);
     const end_ns = @max(a.window.end_ns, b.window.end_ns);
+    const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
+    const span_ns = end_ns - start_ns;
+    const a_id = a.envelope.computeId();
+    const b_id = b.envelope.computeId();
     return .{
         .kind = a.envelope.kind,
         .unit = a.envelope.unit,
@@ -104,8 +114,11 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
         .method_id = a.envelope.method_id,
         .clock = a.window.clock,
         .window = .{ .clock = a.window.clock, .start_ns = start_ns, .end_ns = end_ns },
+        .covered_ns = covered_ns,
+        .span_ns = span_ns,
+        .has_gaps = covered_ns != span_ns,
         .value = value,
-        .input_ids = .{ a.envelope.computeId(), b.envelope.computeId() },
+        .input_ids = if (a_id <= b_id) .{ a_id, b_id } else .{ b_id, a_id },
     };
 }
 
@@ -151,7 +164,9 @@ test "sumDeltas sums adjacent compatible measured windows" {
     const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 18 }, .delta);
     const result = try sumDeltas(a, b);
     try std.testing.expectEqual(@as(u64, 30), result.value.valueOrNull().?);
-    try std.testing.expectEqual(@as(u64, 20), try result.window.durationNs());
+    try std.testing.expectEqual(@as(u64, 20), result.covered_ns);
+    try std.testing.expectEqual(@as(u64, 20), result.span_ns);
+    try std.testing.expect(!result.has_gaps);
     try std.testing.expectEqual(a.envelope.computeId(), result.input_ids[0]);
     try std.testing.expectEqual(b.envelope.computeId(), result.input_ids[1]);
 }
@@ -206,7 +221,19 @@ test "sumDeltas detects unsigned overflow" {
 test "sumDeltas rejects unavailable values and empty windows" {
     const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{8} ** 16, .epoch = 1 };
     const unavailable = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 10, .unavailable, .delta);
-    try std.testing.expectError(error.InvalidEnvelope, sumDeltas(unavailable, unavailable));
+    try std.testing.expectError(error.UnavailableInput, sumDeltas(unavailable, unavailable));
     const empty = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 10, .{ .measured = 1 }, .delta);
     try std.testing.expectError(error.EmptyWindow, sumDeltas(empty, empty));
+}
+
+test "sumDeltas reports gaps instead of claiming full interval coverage" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{9} ** 16, .epoch = 1 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 15, .{ .measured = 3 }, .delta);
+    const ab = try sumDeltas(a, b);
+    const ba = try sumDeltas(b, a);
+    try std.testing.expectEqual(@as(u64, 10), ab.covered_ns);
+    try std.testing.expectEqual(@as(u64, 15), ab.span_ns);
+    try std.testing.expect(ab.has_gaps);
+    try std.testing.expectEqual(ab.input_ids, ba.input_ids);
 }
