@@ -3,7 +3,7 @@ const ast = @import("ast.zig");
 const TypeChecker = @import("typechecker.zig").TypeChecker;
 const Conversion = @import("conversion.zig").Conversion;
 
-test "Proof Irrelevance - Deux preuves distinctes dans Prop sont egales" {
+test "Proof irrelevance is not definitional equality" {
     const allocator = std.testing.allocator;
     var tc = TypeChecker.init(allocator);
     defer tc.deinit();
@@ -21,9 +21,10 @@ test "Proof Irrelevance - Deux preuves distinctes dans Prop sont egales" {
     const proof1 = ast.Term{ .variable = 1 }; // p1
     const proof2 = ast.Term{ .variable = 0 }; // p2
 
-    // p1 et p2 ont des variables différentes mais habitent Prop -> ÉGAUX
+    // p1 et p2 ont des variables distinctes. Proof irrelevance ne doit pas
+    // les identifier par conversion définitionnelle.
     const is_equal = try conv.areEqual(proof1, proof2);
-    try std.testing.expect(is_equal);
+    try std.testing.expect(!is_equal);
 }
 
 test "Non-Proof Irrelevance - Deux elements distincts dans Type_0 restent differents" {
@@ -46,4 +47,21 @@ test "Non-Proof Irrelevance - Deux elements distincts dans Type_0 restent differ
     // a1 et a2 habitent Type_0 -> DIFFÉRENTS
     const is_equal = try conv.areEqual(elem1, elem2);
     try std.testing.expect(!is_equal);
+}
+
+
+test "universe max expressions compare by their computed level" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
+    var conv = Conversion.init(allocator, &tc);
+
+    const u = ast.UniverseLevel{ .concrete = 1 };
+    const v = ast.UniverseLevel{ .concrete = 2 };
+    const left_level = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    const right_level = ast.UniverseLevel{ .max = .{ .a = &v, .b = &u } };
+    const left = ast.Term{ .sort = .{ .type_sort = left_level } };
+    const right = ast.Term{ .sort = .{ .type_sort = right_level } };
+
+    try std.testing.expect(try conv.areEqual(left, right));
 }
