@@ -75,6 +75,37 @@
           "run": [
             "{binary}"
           ]
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "SumSquares"
+          ],
+          "compile_kind": "compile"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (version recorded; syntax check then fresh-process execution)",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "compile_kind": "syntax_check_only"
         }
       ]
     },
@@ -150,6 +181,37 @@
           "run": [
             "{binary}"
           ]
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "MemoryTouch"
+          ],
+          "compile_kind": "compile"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (version recorded; syntax check then fresh-process execution)",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "compile_kind": "syntax_check_only"
         }
       ]
     }
