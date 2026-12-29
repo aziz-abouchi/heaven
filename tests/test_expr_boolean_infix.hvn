@@ -1,0 +1,21 @@
+-- Regression: and/or must be recognized as infix operators and parsed
+-- by the native Pratt parser (and binds more tightly than or).
+
+test "and_infix":
+  (true and false) == false
+
+test "or_infix":
+  (false or true) == true
+
+test "and_binds_tighter_than_or":
+  (true or false and false) == true
+
+test "parentheses_override_boolean_precedence":
+  ((true or false) and false) == false
+
+-- The RHS must not be evaluated when the LHS determines the result.
+test "and_short_circuits_false":
+  (false and (1 / 0)) == false
+
+test "or_short_circuits_true":
+  (true or (1 / 0)) == true
