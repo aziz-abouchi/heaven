@@ -72,3 +72,6 @@ Le manifeste exige `algorithmic_strategy` pour chaque implémentation. Le runner
 
 
 Le chantier de fixtures appariées (boucle contre boucle, récursion contre récursion, puis profils idiomatiques séparés) est suivi dans [#667](https://github.com/aziz-abouchi/heaven/issues/667). Les étiquettes de stratégie du manifeste sont une première traçabilité, pas un substitut à ces fixtures contrôlées.
+
+
+Le validateur du manifeste exige maintenant, pour chaque implémentation, un nom de langage, un compilateur, un chemin source, une commande de compilation, une commande d'exécution, une stratégie algorithmique et une empreinte Git blob. `expected_stdout` doit être une chaîne, mais peut être vide : un programme silencieux est un résultat valide si le contrat du workload le prévoit. Les tests de `ru_maxrss` respectent les unités documentées par plateforme ; sur les autres systèmes POSIX, la valeur reste indisponible plutôt que supposée en KiB.
