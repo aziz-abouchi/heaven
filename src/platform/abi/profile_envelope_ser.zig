@@ -1,0 +1,199 @@
+//! Canonical bounded HVP2 wire codec for per-metric evidence envelopes.
+//!
+//! Layout (all integers little-endian):
+//!   magic[4] | version:u16 | total_len:u32 | count:u16 | envelopes[count]
+//! Each envelope is exactly 70 bytes. No allocation is performed.
+//! This first codec tranche deliberately does not define cross-sample
+//! temporal ordering; clock/window semantics remain a separate validation layer.
+
+const std = @import("std");
+const envelope_mod = @import("profile_envelope.zig");
+
+pub const Envelope = envelope_mod.Envelope;
+pub const MAGIC: [4]u8 = .{ 'H', 'V', 'P', '2' };
+pub const VERSION: u16 = 2;
+pub const ENVELOPE_BYTES: usize = 70;
+pub const HEADER_BYTES: usize = 12;
+pub const MAX_ENVELOPES: usize = 64;
+pub const MAX_BYTES: usize = HEADER_BYTES + MAX_ENVELOPES * ENVELOPE_BYTES;
+
+pub const EncodeError = error{TooManyEnvelopes, OutputTooSmall};
+pub const DecodeError = error{
+    BadMagic,
+    UnsupportedVersion,
+    LengthMismatch,
+    TooManyEnvelopes,
+    UnexpectedEof,
+    InvalidTag,
+    InvalidEnvelope,
+};
+
+pub const Encoded = struct {
+    bytes: [MAX_BYTES]u8 = undefined,
+    len: usize = 0,
+
+    pub fn slice(self: *const Encoded) []const u8 {
+        return self.bytes[0..self.len];
+    }
+};
+
+pub const Decoded = struct {
+    envelopes: [MAX_ENVELOPES]Envelope = undefined,
+    count: usize = 0,
+
+    pub fn slice(self: *const Decoded) []const Envelope {
+        return self.envelopes[0..self.count];
+    }
+};
+
+pub fn encode(envelopes: []const Envelope) EncodeError!Encoded {
+    if (envelopes.len > MAX_ENVELOPES) return error.TooManyEnvelopes;
+
+    var out = Encoded{};
+    var pos: usize = 0;
+    putBytes(&out.bytes, &pos, &MAGIC);
+    putInt(&out.bytes, &pos, u16, VERSION);
+    const total_len: u32 = @intCast(HEADER_BYTES + envelopes.len * ENVELOPE_BYTES);
+    putInt(&out.bytes, &pos, u32, total_len);
+    putInt(&out.bytes, &pos, u16, @intCast(envelopes.len));
+
+    for (envelopes) |e| {
+        e.validate() catch return error.OutputTooSmall;
+        putInt(&out.bytes, &pos, u16, e.version);
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.kind));
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.unit));
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.scope));
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.source));
+        switch (e.value) {
+            .unavailable => { putInt(&out.bytes, &pos, u8, 0); putInt(&out.bytes, &pos, u64, 0); },
+            .measured => |v| { putInt(&out.bytes, &pos, u8, 1); putInt(&out.bytes, &pos, u64, v); },
+            .estimated => |v| { putInt(&out.bytes, &pos, u8, 2); putInt(&out.bytes, &pos, u64, v); },
+        }
+        putInt(&out.bytes, &pos, u32, e.method_id);
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.clock_domain));
+        putInt(&out.bytes, &pos, u64, e.observed_at_ns);
+        putInt(&out.bytes, &pos, u64, e.window_ns);
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.quality));
+        putInt(&out.bytes, &pos, u8, @intFromEnum(e.availability_reason));
+        putBytes(&out.bytes, &pos, &e.provenance);
+    }
+    out.len = pos;
+    return out;
+}
+
+pub fn decode(bytes: []const u8) DecodeError!Decoded {
+    if (bytes.len < HEADER_BYTES) return error.UnexpectedEof;
+    if (!std.mem.eql(u8, bytes[0..4], &MAGIC)) return error.BadMagic;
+
+    var pos: usize = 4;
+    const version = try readInt(bytes, &pos, u16);
+    if (version != VERSION) return error.UnsupportedVersion;
+    const total_len = try readInt(bytes, &pos, u32);
+    const count: usize = try readInt(bytes, &pos, u16);
+    if (count > MAX_ENVELOPES) return error.TooManyEnvelopes;
+    const expected = HEADER_BYTES + count * ENVELOPE_BYTES;
+    if (total_len != expected or bytes.len != expected) return error.LengthMismatch;
+
+    var result = Decoded{ .count = count };
+    for (0..count) |i| {
+        var e: Envelope = undefined;
+        e.version = try readInt(bytes, &pos, u16);
+        e.kind = try readEnum(envelope_mod.Kind, bytes, &pos);
+        e.unit = try readEnum(envelope_mod.Unit, bytes, &pos);
+        e.scope = try readEnum(envelope_mod.Scope, bytes, &pos);
+        e.source = try readEnum(envelope_mod.Source, bytes, &pos);
+        const metric_tag = try readInt(bytes, &pos, u8);
+        const metric_value = try readInt(bytes, &pos, u64);
+        e.value = switch (metric_tag) {
+            0 => .unavailable,
+            1 => .{ .measured = metric_value },
+            2 => .{ .estimated = metric_value },
+            else => return error.InvalidTag,
+        };
+        e.method_id = try readInt(bytes, &pos, u32);
+        e.clock_domain = try readEnum(envelope_mod.ClockDomain, bytes, &pos);
+        e.observed_at_ns = try readInt(bytes, &pos, u64);
+        e.window_ns = try readInt(bytes, &pos, u64);
+        e.quality = try readEnum(envelope_mod.Quality, bytes, &pos);
+        e.availability_reason = try readEnum(envelope_mod.AvailabilityReason, bytes, &pos);
+        if (pos + e.provenance.len > bytes.len) return error.UnexpectedEof;
+        @memcpy(&e.provenance, bytes[pos .. pos + e.provenance.len]);
+        pos += e.provenance.len;
+        e.validate() catch return error.InvalidEnvelope;
+        result.envelopes[i] = e;
+    }
+    if (pos != bytes.len) return error.LengthMismatch;
+    return result;
+}
+
+fn putBytes(dst: []u8, pos: *usize, src: []const u8) void {
+    @memcpy(dst[pos.* .. pos.* + src.len], src);
+    pos.* += src.len;
+}
+
+fn putInt(dst: []u8, pos: *usize, comptime T: type, value: T) void {
+    std.mem.writeInt(T, dst[pos.* .. pos.* + @sizeOf(T)][0..@sizeOf(T)], value, .little);
+    pos.* += @sizeOf(T);
+}
+
+fn readInt(bytes: []const u8, pos: *usize, comptime T: type) DecodeError!T {
+    if (pos.* + @sizeOf(T) > bytes.len) return error.UnexpectedEof;
+    const value = std.mem.readInt(T, bytes[pos.* .. pos.* + @sizeOf(T)][0..@sizeOf(T)], .little);
+    pos.* += @sizeOf(T);
+    return value;
+}
+
+fn readEnum(comptime T: type, bytes: []const u8, pos: *usize) DecodeError!T {
+    const tag = try readInt(bytes, pos, u8);
+    return std.meta.intToEnum(T, tag) catch error.InvalidTag;
+}
+
+test "HVP2 empty and populated roundtrip" {
+    const empty = try encode(&.{});
+    const empty_decoded = try decode(empty.slice());
+    try std.testing.expectEqual(@as(usize, 0), empty_decoded.count);
+
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .{ .measured = 123 },
+        .clock_domain = .thread_cpu,
+        .observed_at_ns = 900,
+        .window_ns = 20,
+        .quality = .exact,
+        .availability_reason = .none,
+    };
+    const encoded = try encode(&.{e});
+    try std.testing.expectEqual(HEADER_BYTES + ENVELOPE_BYTES, encoded.len);
+    const decoded = try decode(encoded.slice());
+    try std.testing.expectEqual(@as(usize, 1), decoded.count);
+    try std.testing.expectEqual(e.computeId(), decoded.envelopes[0].computeId());
+}
+
+test "HVP2 rejects truncated and trailing data" {
+    const encoded = try encode(&.{});
+    try std.testing.expectError(error.UnexpectedEof, decode(encoded.slice()[0 .. encoded.len - 1]));
+    var with_trailing: [HEADER_BYTES + 1]u8 = undefined;
+    @memcpy(with_trailing[0..HEADER_BYTES], encoded.slice());
+    with_trailing[HEADER_BYTES] = 0;
+    try std.testing.expectError(error.LengthMismatch, decode(&with_trailing));
+}
+
+test "HVP2 rejects invalid enum and metric tags" {
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .{ .measured = 1 },
+        .clock_domain = .thread_cpu,
+        .quality = .exact,
+        .availability_reason = .none,
+    };
+    var encoded = try encode(&.{e});
+    // First envelope kind tag begins after the 12-byte header and version.
+    encoded.bytes[14] = 255;
+    try std.testing.expectError(error.InvalidTag, decode(encoded.slice()));
+}
