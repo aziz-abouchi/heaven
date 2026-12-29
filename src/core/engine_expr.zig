@@ -3353,12 +3353,13 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const a_id: u32 = @intCast(a_lit.int);
         const b_id: u32 = @intCast(b_lit.int);
 
-        // A self-link is an idempotent no-op.
+        // Resolve the first endpoint before handling a self-link: idempotence
+        // must not make a nonexistent PID appear valid.
+        const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
         if (a_id == b_id) return try store.unitLit();
 
         // Resolve both endpoints before mutating either one. Reserve both
         // sides first so OOM cannot leave a half-installed asymmetric link.
-        const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
         const pb = engine.processes.getPtr(b_id) orelse return error.ProcessNotFound;
         var has_b = false;
         for (pa.links.items) |x| {
