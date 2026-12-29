@@ -9,6 +9,7 @@ import math
 import os
 import platform
 import random
+import shutil
 import statistics
 import subprocess
 import sys
@@ -279,7 +280,7 @@ def main():
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
-            "execution": "one warmup excluded, then N fresh-process runs; implementation order randomized per workload from measurement_seed; samples within an implementation remain contiguous",
+            "execution": "one warmup per implementation, then N fresh-process rounds; each round randomizes and interleaves one sample from every available implementation; round order is persisted",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
             "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
         },
@@ -295,15 +296,20 @@ def main():
                     if not args.language or impl["language"].lower() in {x.lower() for x in args.language}]
         selected = randomized_order(selected, rng.randrange(0, 2**63))
         result["measurement_order"] = [impl["language"] for impl in selected]
-        for impl in selected:
-            language = impl["language"]
-            source = (ROOT / impl["source"]).resolve()
-            if not source.is_file():
-                result["implementations"].append({"language": language, "status": "missing_source"})
-                hard_failure = True
-                continue
-            source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
-            with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
+        prepared = []
+        temp_dirs = []
+        result["build_order"] = [impl["language"] for impl in selected]
+        try:
+            for impl in selected:
+                language = impl["language"]
+                source = (ROOT / impl["source"]).resolve()
+                if not source.is_file():
+                    result["implementations"].append({"language": language, "status": "missing_source"})
+                    hard_failure = True
+                    continue
+                source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+                temp = tempfile.mkdtemp(prefix="heaven-green-fast-")
+                temp_dirs.append(temp)
                 binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
                 classes = Path(temp) / "classes"
                 classes.mkdir()
@@ -315,16 +321,14 @@ def main():
                                             capture_output=True, text=True, timeout=args.timeout)
                     build_time = time.perf_counter() - build_started
                 except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
-                           "error": str(exc), "source_sha256": source_hash}
-                    result["implementations"].append(row)
+                    result["implementations"].append({"language": language, "status": "unavailable",
+                        "error": str(exc), "source_sha256": source_hash})
                     missing_tool = True
                     continue
                 except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
-                           "build_seconds": time.perf_counter() - build_started,
-                           "source_sha256": source_hash}
-                    result["implementations"].append(row)
+                    result["implementations"].append({"language": language, "status": "build_timeout",
+                        "build_seconds": time.perf_counter() - build_started,
+                        "source_sha256": source_hash})
                     hard_failure = True
                     continue
                 row = {
@@ -353,14 +357,27 @@ def main():
                     hard_failure = True
                     result["implementations"].append(row)
                     continue
-                for index in range(args.runs):
+                prepared.append({"row": row, "language": language})
+
+            measurement_rounds = []
+            for round_index in range(args.runs):
+                round_items = randomized_order(prepared, rng.randrange(0, 2**63))
+                measurement_rounds.append([item["language"] for item in round_items])
+                for position, item in enumerate(round_items):
+                    row = item["row"]
                     sample = run_measured(row["run_command"], args.timeout)
                     actual = observed_output(sample)
                     sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
+                    sample["round"] = round_index
+                    sample["position_in_round"] = position
                     if not sample["output_matches"]:
                         row["status"] = "invalid_result"
                         hard_failure = True
                     row["runs"].append(sample)
+
+            result["measurement_rounds"] = measurement_rounds
+            for item in prepared:
+                row = item["row"]
                 walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")]
                 cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")]
                 rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")]
@@ -380,6 +397,9 @@ def main():
                     "copied_bytes": None,
                 })
                 result["implementations"].append(row)
+        finally:
+            for temp in temp_dirs:
+                shutil.rmtree(temp, ignore_errors=True)
         rows = result["implementations"]
         shared_axes = pareto_axes(rows)
         for row in rows:
