@@ -1,0 +1,194 @@
+//! Provider-aware metric semantics. Additive metadata; does not alter HVP2 v2.
+const envelope = @import("profile_envelope.zig");
+
+pub const ValueSemantics = enum(u8) {
+    unknown = 0,
+    delta = 1,
+    cumulative = 2,
+    gauge = 3,
+    high_water_mark = 4,
+    rate = 5,
+};
+
+pub const ResetBehavior = enum(u8) {
+    unknown = 0,
+    not_applicable = 1,
+    never = 2,
+    process_restart = 3,
+    runtime_restart = 4,
+    device_reset = 5,
+    wraps = 6,
+};
+
+pub const Sampling = enum(u8) {
+    unknown = 0,
+    exact = 1,
+    sampled = 2,
+    multiplexed = 3,
+};
+
+pub const ProviderContract = struct {
+    provider_id: [16]u8,
+    provider_version: u32,
+    kind: envelope.Kind,
+    unit: envelope.Unit,
+    scope: envelope.Scope,
+    clock_domain: envelope.ClockDomain,
+    semantics: ValueSemantics,
+    reset: ResetBehavior,
+    sampling: Sampling,
+    wrap_bits: u8 = 0,
+    timestamp_required: bool = false,
+    calibration_id: ?u32 = null,
+
+    pub fn validate(self: ProviderContract) ContractError!void {
+        if (allZero(&self.provider_id)) return error.MissingProviderIdentity;
+        if (self.provider_version == 0) return error.MissingProviderVersion;
+        if (!unitMatches(self.kind, self.unit)) return error.UnitMismatch;
+        if (self.clock_domain == .unavailable) return error.ClockUnavailable;
+        if (self.semantics == .unknown or self.sampling == .unknown or self.reset == .unknown)
+            return error.IncompleteSemantics;
+
+        if (!semanticsCompatible(self.kind, self.semantics)) return error.SemanticsMismatch;
+
+        const counter = self.semantics == .delta or self.semantics == .cumulative;
+        if (counter) {
+            if (self.reset == .not_applicable) return error.ResetPolicyRequired;
+            if (self.reset == .wraps) {
+                if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
+            } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+        } else {
+            if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
+            if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+        }
+
+        if ((self.kind == .temperature or self.kind == .frequency) and self.calibration_id == null)
+            return error.CalibrationRequired;
+        if (self.timestamp_required == false and
+            (self.kind == .rss or self.kind == .peak_rss or self.kind == .temperature or self.kind == .frequency))
+            return error.TimestampRequired;
+    }
+};
+
+pub const ContractError = error{
+    MissingProviderIdentity,
+    MissingProviderVersion,
+    UnitMismatch,
+    ClockUnavailable,
+    IncompleteSemantics,
+    SemanticsMismatch,
+    ResetPolicyRequired,
+    ResetPolicyMismatch,
+    InvalidWrapWidth,
+    UnexpectedWrapWidth,
+    CalibrationRequired,
+    TimestampRequired,
+};
+
+fn allZero(bytes: []const u8) bool {
+    for (bytes) |byte| if (byte != 0) return false;
+    return true;
+}
+
+fn unitMatches(kind: envelope.Kind, unit: envelope.Unit) bool {
+    return switch (kind) {
+        .wall_time, .cpu_time => unit == .nanoseconds,
+        .rss, .peak_rss, .network_bytes => unit == .bytes,
+        .energy => unit == .picojoules,
+        .instructions, .allocations => unit == .count,
+        .temperature => unit == .millidegrees_celsius,
+        .frequency => unit == .hertz,
+    };
+}
+
+fn semanticsCompatible(kind: envelope.Kind, semantics: ValueSemantics) bool {
+    return switch (kind) {
+        .wall_time, .cpu_time, .energy, .instructions, .allocations, .network_bytes =>
+            semantics == .delta or semantics == .cumulative,
+        .rss, .temperature, .frequency => semantics == .gauge,
+        .peak_rss => semantics == .high_water_mark,
+    };
+}
+
+test "provider contract requires explicit identity and complete semantics" {
+    const valid = ProviderContract{
+        .provider_id = [_]u8{1} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .process,
+        .clock_domain = .process_cpu,
+        .semantics = .cumulative,
+        .reset = .process_restart,
+        .sampling = .exact,
+    };
+    try valid.validate();
+
+    var missing_id = valid;
+    missing_id.provider_id = [_]u8{0} ** 16;
+    try @import("std").testing.expectError(error.MissingProviderIdentity, missing_id.validate());
+
+    var unknown = valid;
+    unknown.sampling = .unknown;
+    try @import("std").testing.expectError(error.IncompleteSemantics, unknown.validate());
+}
+
+test "provider contract enforces reset and wraparound declarations" {
+    const base = ProviderContract{
+        .provider_id = [_]u8{2} ** 16,
+        .provider_version = 1,
+        .kind = .instructions,
+        .unit = .count,
+        .scope = .process,
+        .clock_domain = .process_cpu,
+        .semantics = .cumulative,
+        .reset = .wraps,
+        .sampling = .multiplexed,
+        .wrap_bits = 48,
+    };
+    try base.validate();
+    var invalid = base;
+    invalid.wrap_bits = 0;
+    try @import("std").testing.expectError(error.InvalidWrapWidth, invalid.validate());
+    invalid = base;
+    invalid.wrap_bits = 65;
+    try @import("std").testing.expectError(error.InvalidWrapWidth, invalid.validate());
+}
+
+test "provider contract requires calibration and timestamp for hardware gauges" {
+    const base = ProviderContract{
+        .provider_id = [_]u8{3} ** 16,
+        .provider_version = 2,
+        .kind = .temperature,
+        .unit = .millidegrees_celsius,
+        .scope = .hardware_domain,
+        .clock_domain = .device,
+        .semantics = .gauge,
+        .reset = .not_applicable,
+        .sampling = .sampled,
+        .timestamp_required = true,
+        .calibration_id = 7,
+    };
+    try base.validate();
+    var no_calibration = base;
+    no_calibration.calibration_id = null;
+    try @import("std").testing.expectError(error.CalibrationRequired, no_calibration.validate());
+    var no_timestamp = base;
+    no_timestamp.timestamp_required = false;
+    try @import("std").testing.expectError(error.TimestampRequired, no_timestamp.validate());
+}
+
+test "provider contract rejects metric semantics mismatch" {
+    const base = ProviderContract{
+        .provider_id = [_]u8{4} ** 16,
+        .provider_version = 1,
+        .kind = .rss,
+        .unit = .bytes,
+        .scope = .process,
+        .clock_domain = .monotonic,
+        .semantics = .delta,
+        .reset = .never,
+        .sampling = .exact,
+    };
+    try @import("std").testing.expectError(error.SemanticsMismatch, base.validate());
+}
