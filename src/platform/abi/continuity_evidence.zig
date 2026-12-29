@@ -266,7 +266,7 @@ test "reset boundary cannot be used to bridge a counter interval" {
     try std.testing.expectError(error.ResetBoundary, evidence.validate());
 }
 
-test "authenticated claim requires explicit verifier and reference" {
+test "verification claim requires explicit verifier and reference" {
     var evidence = fixture();
     evidence.level = .verification_claim;
     try std.testing.expectError(error.AuthenticationRequired, evidence.validate());
