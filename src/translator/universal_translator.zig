@@ -142,16 +142,23 @@ pub const MlcpdToHeaven = struct {
     }
 
     pub fn convert(self: *MlcpdToHeaven, parsed: *mlcpd_mod.ParsedFile) !Id {
-        // A failed import must not leave a partially usable Expr graph in the
-        // caller's Store. The interner is a monotonic canonical-string cache;
-        // its extra entries remain harmless until Store.deinit.
+        // Failed imports must leave no partial Core data or interned symbols
+        // in the caller's Store. Restore all append-only Store buffers.
         const initial_nodes = self.store.nodes.items.len;
         const initial_pool = self.store.pool.items.len;
         const initial_lits = self.store.lits.items.len;
+        const initial_symbols = self.store.interner.list.items.len;
         errdefer {
             self.store.nodes.items = self.store.nodes.items[0..initial_nodes];
             self.store.pool.items = self.store.pool.items[0..initial_pool];
             self.store.lits.items = self.store.lits.items[0..initial_lits];
+            while (self.store.interner.list.items.len > initial_symbols) {
+                const last = self.store.interner.list.items[self.store.interner.list.items.len - 1];
+                _ = self.store.interner.map.remove(last);
+                self.store.allocator.free(last);
+                self.store.interner.list.items =
+                    self.store.interner.list.items[0 .. self.store.interner.list.items.len - 1];
+            }
         }
 
         platform.dbg("[MlcpdToHeaven] Converting {d} nodes (bottom-up)\n", .{parsed.nodes.items.len});
@@ -581,6 +588,7 @@ test "MLCPD conversion fails closed and rolls back partial Store nodes" {
     const initial_nodes = store.nodes.items.len;
     const initial_pool = store.pool.items.len;
     const initial_lits = store.lits.items.len;
+    const initial_symbols = store.interner.list.items.len;
 
     var parsed = mlcpd_mod.ParsedFile.init(allocator);
     defer parsed.deinit();
@@ -608,8 +616,8 @@ test "MLCPD conversion fails closed and rolls back partial Store nodes" {
         .id = 1,
         .node_type = "integer_literal",
         .category = .expression,
-        .role = .literal_expr,
-        .code_snippet = "42",
+        .role = .identifier_expr,
+        .code_snippet = "temporary_symbol",
         .parent_id = 0,
         .children_start = 3,
         .children_count = 0,
@@ -642,4 +650,5 @@ test "MLCPD conversion fails closed and rolls back partial Store nodes" {
     try std.testing.expectEqual(initial_nodes, store.nodes.items.len);
     try std.testing.expectEqual(initial_pool, store.pool.items.len);
     try std.testing.expectEqual(initial_lits, store.lits.items.len);
+    try std.testing.expectEqual(initial_symbols, store.interner.list.items.len);
 }
