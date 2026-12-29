@@ -1,36 +1,51 @@
 # GREEN & FAST — comparaison native inter-langages
 
-Ce banc compare des **programmes compilés**, pas des interpréteurs à des exécutables natifs. Deux workloads communs sont disponibles : `sum_squares(3_000_000)` pour le calcul CPU et `memory_touch(1_000_000)` pour allouer, écrire, relire et libérer un buffer de 8 MiB. Chaque binaire Heaven/C/Rust/Zig doit produire exactement la sortie attendue sur stdout (un seul saut de ligne final est normalisé) avant que ses mesures soient acceptées ; stderr reste réservé aux diagnostics et ne peut pas valider un résultat.
+Ce banc compare des **exécutables natifs compilés**. Heaven est mesuré via QBE natif. L'interpréteur Heaven, WASM/WASI, JVM, JavaScript et BEAM sont des profils séparés : leurs résultats ne doivent pas être mélangés.
 
-## Lancer
+## Baseline intégrée à `main`
+
+Le manifeste `manifest.json` couvre actuellement deux workloads et quatre implémentations :
+
+| Workload | Travail utile | Résultat exact |
+|---|---|---:|
+| `sum_squares_3m` | Somme des carrés de 1 à 3 000 000 | `9000004500000500000` |
+| `memory_touch_1m` | Buffer 8 MiB, un million d'écritures puis lectures | `499999500000` |
+
+Langages : Heaven/QBE, C, Rust et Zig. La CI exécute actuellement un smoke de trois répétitions ; c'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
+
+## Lancer la baseline
 
 Depuis la racine du dépôt, après avoir construit Heaven :
 
 ```sh
 zig build -Doptimize=ReleaseFast
-python3 bench/compare/run.py --runs 9 --require-all
+python3 bench/compare/run.py --runs 31 --require-all
 ```
 
-Sans `--require-all`, un compilateur absent est signalé `unavailable` et les autres langages sont tout de même mesurés. Pour isoler un langage : `--language Heaven`, `--language C`, `--language Rust` ou `--language Zig`. Le nombre de répétitions est réglable avec `--runs`, le timeout avec `--timeout`, et le manifeste avec `--manifest`.
+Le runner conserve JSON et CSV. `--language` permet d'isoler une implémentation ; `--manifest` sélectionne un autre manifeste ; `--timeout` borne les commandes. Une campagne publiée doit garder les fichiers bruts et les métadonnées, pas seulement la sortie console.
 
-## Mesures
+## Mesures et limites de la baseline
 
-- **FAST** : durée murale par exécution, médiane et p95 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
-- **GREEN** : temps CPU du processus et RSS haut-water mark via procfs quand disponible ; énergie package RAPL avant/après quand lisible.
-- Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions et mesures brutes sont conservés dans le JSON.
-- Les compteurs non disponibles restent `null`. Les allocations, octets alloués et octets copiés ne sont pas déduits du RSS : ils restent explicitement indisponibles jusqu'à instrumentation dédiée.
-- L'énergie package inclut le bruit des autres processus de la machine. Elle est une mesure système indicative, pas une attribution parfaite au processus. Utiliser une machine au repos, répéter les campagnes et conserver les résultats bruts.
-- Le RSS est échantillonné à 1 ms et peut manquer le pic d'un programme extrêmement court. La source et cette limite sont inscrites dans le rapport.
-- Le front de Pareto utilise les axes mesurés en commun par toutes les implémentations réussies (durée, RSS, énergie). Il exige au moins deux axes partagés ; les axes utilisés sont consignés dans le JSON/CSV.
+- Temps de build mesuré une fois par implémentation, séparément du runtime. Il est sensible au cache et reste exploratoire.
+- Un warmup est exclu, puis chaque mesure relance un processus frais. Le temps mural inclut startup, exécution, capture stdout/stderr et terminaison.
+- Le runner actuel échantillonne CPU/RSS via `/proc` à intervalles de 1 ms. Il peut manquer les pics RSS des programmes très courts et le polling peut peser sur les charges extrêmement brèves.
+- L'énergie RAPL est celle d'un domaine matériel package, pas une énergie attribuée au processus.
+- Les métriques indisponibles restent `null`. RSS n'est pas le nombre d'octets alloués ; les allocations et copies ne sont pas déduites.
+- Sortie exacte exigée avant acceptation d'un échantillon. Seul stdout constitue le résultat ; stderr reste diagnostique.
 
-La durée murale mesurée par échantillon inclut le lancement du processus et sa terminaison (ainsi que la capture de sa sortie) : c'est une mesure de latence « processus frais », pas une mesure isolée du corps de la fonction. Une exécution de chauffe est exclue, puis chaque répétition démarre un nouveau processus. Pour les microcharges, publier aussi des lots suffisamment longs ou un mode boucle dédié avant d'interpréter de petits écarts.
+Pour une campagne plus robuste, la PR [#442](https://github.com/aziz-abouchi/heaven/pull/442) ajoute un scorecard v2 : six langages (Heaven/QBE, C, C++, Rust, Zig, Go), trois workloads, 31 échantillons, ordre contrebalancé, bootstrap CI95 et mesure CPU par `getrusage(RUSAGE_CHILDREN)`. Cette PR est encore séparée de `main`. Son sampler n'attribue pas de RSS par processus et ne publie pas d'énergie quand le compteur est indisponible. Voir les résultats mesurés dans [l'interlude du livre](../../docs/book/src-v2/interlude-benchmarks-green-fast.md) et la [matrice de référence](../../docs/spec/_benchmark_matrix.md).
 
-## Équité et limites
+## Équité expérimentale
 
-Les implémentations effectuent le même calcul, sur la même entrée, avec la même sortie attendue et des binaires optimisés pour la machine hôte. Les versions et options restent visibles. Le workload initial est volontairement étroit : il valide la chaîne comparative, pas un classement universel des langages. Ajouter des workloads de croissance/réallocation, chaînes, parsing, I/O et concurrence avant toute conclusion générale. Le workload mémoire actuel mesure le RSS de processus mais pas encore les compteurs d'allocations/copies.
+- Même travail utile, mêmes entrées et sorties vérifiées.
+- Options de production compétentes et enregistrées pour chaque langage.
+- Séparer variantes idiomatiques et variantes algorithmique-contrôlées.
+- Contrebalancer l'ordre des implémentations et enregistrer les versions, flags, hashes et profil hôte.
+- Distinguer cold startup, warmup, steady-state et durée end-to-end.
+- Ne pas présenter un écart sur deux micro-workloads comme une supériorité générale.
 
-Les résultats Heaven doivent être comparés au chemin **QBE natif compilé**. Le temps de compilation est séparé du temps d'exécution. L'interpréteur Heaven et WASM restent des profils distincts et ne sont pas mélangés à ce classement natif.
+## Prochaines extensions
 
-## Extension
+Les chantiers [#633](https://github.com/aziz-abouchi/heaven/issues/633), [#635](https://github.com/aziz-abouchi/heaven/issues/635) et [#636](https://github.com/aziz-abouchi/heaven/issues/636) couvrent respectivement les workloads appariés/JIT long-vivant, les ressources et builds cold/warm/incrémentaux, puis l'archivage des campagnes. L'issue [#638](https://github.com/aziz-abouchi/heaven/issues/638) transforme les écarts mesurés en travail d'optimisation profilé du compilateur et du backend.
 
-Ajouter un workload dans `manifest.json` avec source, commande de compilation, commande d'exécution et sortie exacte attendue. Garder les sources de chaque langage côte à côte et documenter les différences de stratégie. Toute modification du workload doit préserver le même travail utile et la même sémantique observable.
+La matrice des langages cibles est spécifiée dans [`_benchmark_matrix.md`](../../docs/spec/_benchmark_matrix.md). Un langage inscrit dans cette matrice n'est pas nécessairement déjà implémenté dans le runner.
