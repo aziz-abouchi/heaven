@@ -59,6 +59,8 @@ Ne mélangez jamais ces profils dans un même classement. Une sortie égale ne p
 
 ## Extensions et chantiers
 
+Les workloads de service doivent être mesurés en régimes idle, nominal, burst, saturation et long-run, avec p50/p95/p99, erreurs/timeouts, coût CPU par requête et énergie package brute. Les ratios énergétiques par requête sont seulement amortis au niveau package. Voir la section « Profils de charge opérationnels et consommation » dans la matrice. Les call graphs échantillonnés et le mapping symboles → Heaven/MIR/QBE sont suivis dans [#731](https://github.com/aziz-abouchi/heaven/issues/731).
+
 - [#635](https://github.com/aziz-abouchi/heaven/issues/635) : compiler cold/warm/incrémental, premier diagnostic, CPU/RSS du compilateur et séparation des phases.
 - [#719](https://github.com/aziz-abouchi/heaven/issues/719) : acteurs, mailboxes, streams, backpressure et latences.
 - [#638](https://github.com/aziz-abouchi/heaven/issues/638) : optimisation du compilateur et du runtime pilotée par des profils mesurés.
