@@ -119,7 +119,7 @@ remove_all _ nil = nil
 remove_all x (cons y rest)  = if (eq x y) then (remove_all x rest) else (cons y (remove_all x rest))
 
 -- ─── Recherche dans une liste de paires ───
--- lookup k [(k1, v1), (k2, v2)] = Some vi si k == ki, sinon None.
+-- lookup k [(k1, v1), (k2, v2)] = Some vi si int_eq k ki (clés Int).
 lookup _ nil = none
 lookup k (cons p rest) =
   let key = (fst p) in
