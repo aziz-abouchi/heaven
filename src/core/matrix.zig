@@ -206,6 +206,7 @@ pub const Matrix = struct {
     rules: std.StringHashMap(*const fn (*Matrix, BobId) anyerror!void),
     next_id: BobId = 0,
     pending_mail: std.ArrayListUnmanaged(struct { target: BobId, message: BobId }) = .{},
+    pending_mail_cursor: usize = 0,
     mutex: platform.Thread.Mutex = .{},
 
     pub fn init(allocator: std.mem.Allocator) Matrix {
@@ -255,6 +256,7 @@ pub const Matrix = struct {
         // Les messages référencent les anciens BobId : ne pas les conserver
         // après la réinitialisation et la réutilisation des identifiants.
         self.pending_mail.clearRetainingCapacity();
+        self.pending_mail_cursor = 0;
         self.next_id = 0;
     }
 
@@ -363,6 +365,7 @@ pub const Matrix = struct {
     }
 
     fn typesEqualLocked(self: *Matrix, a: BobId, b: BobId) bool {
+        if (!self.nodes.contains(a) or !self.nodes.contains(b)) return false;
         return self.findCanonicalLocked(a) == self.findCanonicalLocked(b);
     }
     pub fn typesEqual(self: *Matrix, a: BobId, b: BobId) bool {
@@ -371,47 +374,51 @@ pub const Matrix = struct {
         return self.typesEqualLocked(a, b);
     }
 
-    fn saturateLocked(self: *Matrix) void {
-        // PHASE 0 : Traitement intelligent des Mailboxes
-        for (self.pending_mail.items) |mail| {
-            // 1. Unification structurelle (comportement par défaut)
-            self.fuseNodesLocked(mail.target, mail.message);
+    fn saturateLocked(self: *Matrix) !void {
+        // PHASE 0 : mailbox. The cursor prevents already processed messages
+        // and callbacks from being replayed after an allocation failure.
+        while (self.pending_mail_cursor < self.pending_mail.items.len) {
+            const mail = self.pending_mail.items[self.pending_mail_cursor];
+            try self.fuseNodesLocked(mail.target, mail.message);
 
-            // 2. Déclenchement de réaction
-            // Si le destinataire a une règle spécifique (ex: un Agent ou une Task)
-            const node = self.nodes.get(mail.target) orelse continue;
+            const node = self.nodes.get(mail.target) orelse {
+                self.pending_mail_cursor += 1;
+                continue;
+            };
             switch (node) {
                 .Spawn => |s| {
-                    // Un message envoyé à un Spawn pourrait relancer la tâche
                     platform.dbg("[REACTION] Message reçu par Task {d}\n", .{s.task});
                 },
                 .Symbol => |name| {
-                    // ATTENTION : self.mutex est tenu à ce point. Toute fonction enregistrée dans
-                    // self.rules qui rappellerait une méthode PUBLIQUE de Matrix (verrouillée)
-                    // sur ce même self provoquerait un deadlock. Les callbacks doivent utiliser
-                    // exclusivement les variantes `xxxLocked`.
-
-                    // Si le symbole est enregistré dans 'rules', on appelle la fonction
+                    // Matrix's mutex is held. Callbacks must use only Locked
+                    // helpers; errors are surfaced in telemetry and do not
+                    // cause the same callback to be replayed.
                     if (self.rules.get(name)) |func| {
-                        func(self, mail.message) catch {};
+                        func(self, mail.message) catch |err| {
+                            platform.dbg("[MATRIX] Rule callback failed: {s}\n", .{@errorName(err)});
+                        };
                     }
                 },
                 else => {},
             }
+            self.pending_mail_cursor += 1;
         }
         self.pending_mail.clearRetainingCapacity();
+        self.pending_mail_cursor = 0;
 
-        // --- PHASE 1 : Saturation des égalités (ton code actuel) ---
+        // --- PHASE 1 : saturation des égalités ---
         var changed = true;
         while (changed) : (changed = false) {
             var it = self.nodes.iterator();
             while (it.next()) |e| {
                 if (e.value_ptr.* == .Eq) {
                     const eq = e.value_ptr.Eq;
+                    if (!self.nodes.contains(eq.left) or !self.nodes.contains(eq.right))
+                        return error.UnknownNode;
                     const root_left = self.findCanonicalLocked(eq.left);
                     const root_right = self.findCanonicalLocked(eq.right);
                     if (root_left != root_right) {
-                        self.union_find.put(root_left, root_right) catch {};
+                        try self.union_find.put(root_left, root_right);
                         changed = true;
                     }
                 }
@@ -424,7 +431,7 @@ pub const Matrix = struct {
             e.value_ptr.* = self.findCanonicalLocked(e.key_ptr.*);
         }
     }
-    pub fn saturate(self: *Matrix) void {
+    pub fn saturate(self: *Matrix) !void {
         self.mutex.lock();
         defer self.mutex.unlock();
         return self.saturateLocked();
@@ -471,6 +478,7 @@ pub const Matrix = struct {
     }
 
     fn unifyLocked(self: *Matrix, a: BobId, b: BobId) !void {
+        if (!self.nodes.contains(a) or !self.nodes.contains(b)) return error.UnknownNode;
         var root_a = a;
         while (true) {
             const parent = self.union_find.get(root_a) orelse break;
@@ -702,7 +710,7 @@ test "clear purge les messages qui référencent les anciens BobId" {
     try std.testing.expectEqual(old_message, new_message);
     try std.testing.expect(!matrix.typesEqual(new_target, new_message));
 
-    matrix.saturate();
+    try matrix.saturate();
 
     try std.testing.expect(!matrix.typesEqual(new_target, new_message));
 }
@@ -722,4 +730,31 @@ test "matrix fusion rejects unknown nodes without creating union-find entries" {
     try std.testing.expect(!matrix.nodes.contains(unknown));
     try std.testing.expect(!matrix.union_find.contains(unknown));
     try std.testing.expect(matrix.typesEqual(left, right));
+}
+
+
+test "matrix unify and equality reject unknown node identities" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    const left = try matrix.addUniqueSymbol("left");
+    const unknown = std.math.maxInt(BobId);
+    try std.testing.expectError(error.UnknownNode, matrix.unify(left, unknown));
+    try std.testing.expect(!matrix.typesEqual(left, unknown));
+    try std.testing.expect(!matrix.typesEqual(unknown, unknown));
+    try std.testing.expect(!matrix.union_find.contains(unknown));
+}
+
+test "matrix saturation preserves pending mailbox cursor on fusion failure" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    const target = try matrix.addUniqueSymbol("target");
+    const message = try matrix.addUniqueSymbol("message");
+    try matrix.postMessage(target, message);
+    // Force the pending message's target to be invalid after admission.
+    _ = matrix.nodes.remove(target);
+    try std.testing.expectError(error.UnknownNode, matrix.saturate());
+    try std.testing.expectEqual(@as(usize, 0), matrix.pending_mail_cursor);
+    try std.testing.expectEqual(@as(usize, 1), matrix.pending_mail.items.len);
 }
