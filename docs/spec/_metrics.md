@@ -806,3 +806,8 @@ Cinq tests couvrent les champs incompatibles, le timestamp présent à zéro,
 la mutation d'identifiant, la comparaison du snapshot complet et la stabilité
 de l'identité de liaison. Leur exécution reste à confirmer par CI sur la
 tête exacte.
+
+
+#### Cohérence sampling / qualité d'observation
+
+Le contrat provider décrit le chemin de collecte (`exact`, `sampled`, `multiplexed`), tandis que l'enveloppe décrit la qualité de cette observation (`exact`, `sampled`, `estimated`, `partial`). Ces dimensions ne sont pas synonymes. La validation interdit à un provider déclaré sampled ou multiplexed de publier une qualité `exact`. Un provider déclaré exact peut néanmoins produire une observation `estimated` ou `partial` lorsque d'autres limites de mesure le justifient. Aucune qualité supérieure n'est déduite automatiquement ; une correction du multiplexage nécessiterait un mécanisme explicite et documenté. Cette règle structurelle ne prouve pas la conformité réelle du provider.
