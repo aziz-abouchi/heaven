@@ -268,10 +268,13 @@ def validate_workload(workload):
     name = workload.get("work_unit_name")
     count = workload.get("work_units_per_invocation")
     implementations = workload.get("implementations")
+    expected_stdout = workload.get("expected_stdout")
     if not isinstance(name, str) or not name.strip():
         raise ValueError("workload requires a non-empty work_unit_name")
     if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
         raise ValueError("work_units_per_invocation must be a positive integer")
+    if not isinstance(expected_stdout, str) or not expected_stdout.strip():
+        raise ValueError("workload requires a non-empty expected_stdout")
     if not isinstance(implementations, list) or not implementations:
         raise ValueError("workload requires at least one implementation")
     for impl in implementations:
@@ -279,6 +282,9 @@ def validate_workload(workload):
             raise ValueError("each implementation must be an object")
         if not isinstance(impl.get("source"), str) or not impl["source"].strip():
             raise ValueError("each implementation requires a non-empty source path")
+        strategy = impl.get("algorithmic_strategy")
+        if not isinstance(strategy, str) or not strategy.strip():
+            raise ValueError("each implementation requires an algorithmic_strategy")
         expected = impl.get("source_git_blob_sha1")
         if not isinstance(expected, str) or len(expected) != 40 or any(
             char not in "0123456789abcdef" for char in expected
@@ -364,6 +370,7 @@ def main():
                   "implementations": []}
         for impl in workload["implementations"]:
             language = impl["language"]
+            algorithmic_strategy = impl["algorithmic_strategy"]
             if args.language and language.lower() not in {x.lower() for x in args.language}:
                 continue
             source = resolve_fixture_path(impl["source"])
@@ -377,7 +384,7 @@ def main():
             expected_blob = impl["source_git_blob_sha1"]
             if actual_blob != expected_blob:
                 result["implementations"].append({
-                    "language": language, "status": "fixture_contract_mismatch",
+                    "language": language, "algorithmic_strategy": algorithmic_strategy, "status": "fixture_contract_mismatch",
                     "source_git_blob_sha1_expected": expected_blob,
                     "source_git_blob_sha1_actual": actual_blob,
                     "source_sha256": source_hash,
