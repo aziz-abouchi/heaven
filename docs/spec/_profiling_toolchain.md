@@ -1,6 +1,6 @@
 # Outils de profiling et d'optimisation GREEN & FAST
 
-**Statut :** première tranche outillage diagnostic Linux livrée sur branche ; intégration et validation CI en attente. Le profiler interne et l'ABI Profile restent les modèles canoniques. Cette spécification ne revendique pas une collecte exhaustive.
+**Statut :** outil diagnostic Linux `perf stat` fusionné dans main ; correction en cours du contrat d'indisponibilité des compteurs CPU dans le profiler interne. Cette spécification ne revendique pas une collecte exhaustive.
 
 ## Objectif
 
@@ -15,7 +15,7 @@ Relier les observations reproductibles aux transformations du compilateur et du 
 
 | Couche | Source | Mesures possibles | Portée et limites |
 |---|---|---|---|
-| Instrumentation Heaven | src/core/profiler.zig | wall, CPU, peak RSS, énergie/température si provider | Principalement processus ; énergie RAPL hardware-domain |
+| Instrumentation Heaven | src/core/profiler.zig | wall, CPU process si backend disponible, peak RSS, énergie/température si provider | Principalement processus ; CPU indisponible reste null ; énergie RAPL hardware-domain |
 | Comptabilité enfant | wait4 du runner | wall, user/system CPU, peak RSS | Enfant direct ; pas l'arbre de processus garanti |
 | Compteurs Linux | perf stat via profile_perf.py | task-clock, cycles, instructions, branches, branch-misses, cache events, context switches, migrations, page faults | Portée perf stat de la commande ; héritage et permissions dépendent du noyau et de perf |
 | Énergie | powercap/RAPL | delta package en µJ | Domaine matériel, jamais attribué au processus |
@@ -89,9 +89,9 @@ Le profilage guide les optimisations, mais ne les prouve pas. Une transformation
 
 ## État de livraison
 
-- src/core/profiler.zig : wall, CPU process, peak RSS, énergie et température optionnelle ; compteurs CPU matériels, allocations, réseau et task scope non collectés par ce module.
+- src/core/profiler.zig : wall, CPU process selon disponibilité du backend, peak RSS, énergie et température optionnelle ; compteurs CPU matériels, allocations, réseau et task scope non collectés par ce module. Les backends sans CPU time déclarent explicitement cette indisponibilité, plutôt que d'émettre un zéro trompeur.
 - bench/compare/run.py : runner comparatif natif avec wait4 pour le processus enfant direct, build wall time, warmup et exécutions fraîches.
-- bench/compare/profile_perf.py : outil diagnostic Linux facultatif, compteurs perf bruts conservés.
+- bench/compare/profile_perf.py : outil diagnostic Linux facultatif, compteurs perf bruts conservés. Il ne fait pas partie du langage Heaven et reste un adaptateur de bootstrap.
 - Profile / ProfileTree / MetricEnvelope : ABI et provenance en cours de consolidation dans les PRs de la série ABI.
 - profile {} dans Heaven, instrumentation MIR/QBE intégrée, flamegraphs/trace spans, profils par tâche/acteur et optimisation automatique coût-guidée : non livrés par cette tranche.
 
