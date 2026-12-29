@@ -75,6 +75,7 @@ pub const DerivedRate = struct {
         if (self.has_gaps != (self.covered_ns != self.span_ns)) return error.InvalidCoverage;
         if (self.rate.duration_ns != self.covered_ns) return error.InvalidCoverage;
         if (self.precision == .unavailable) return error.UnavailableValue;
+        if (self.quality.estimated != (self.precision == .estimated)) return error.InvalidAggregate;
     }
 
     /// Stable non-cryptographic identity; it is not an authenticity proof.
