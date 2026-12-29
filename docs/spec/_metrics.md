@@ -802,7 +802,7 @@ un intervalle prétendument continu. `matches` lie l'enregistrement au
 `ProviderContract.computeId()`, à l'identité/version du provider et au
 `ClockIdentity` complet.
 
-**Limite de confiance :** `validate` et `structurallyCoversGap` ne sont
+**Limite de confiance :** `validate` et `describesGap` ne sont
 pas des vérificateurs cryptographiques. Le niveau `authenticated_claim`
 reste une déclaration structurée tant qu'un vérificateur de confiance n'a
 pas authentifié la référence et l'identité du vérificateur. Cette première
