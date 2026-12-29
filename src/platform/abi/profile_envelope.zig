@@ -295,7 +295,7 @@ test "attribution accepts task allocation counters only with exclusive worker bi
     const allocations = Envelope{
         .kind = .allocations, .unit = .count, .scope = .task,
         .source = .engine_counter, .value = .{ .measured = 8 },
-        .clock_domain = .thread_cpu, .window_ns = 10,
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 10,
         .quality = .exact, .availability_reason = .none,
     };
     try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(allocations, .task, evidence));
