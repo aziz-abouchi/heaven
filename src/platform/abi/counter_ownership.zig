@@ -25,6 +25,7 @@ pub const LeaseError = error{
     GenerationExhausted,
     TransferIdExhausted,
     StreamMismatch,
+    MissingIdentity,
 };
 
 pub const Lease = struct {
@@ -40,6 +41,7 @@ pub const Lease = struct {
     /// Claim an unowned lease. Generation is never reset on release.
     pub fn claim(self: *Lease, stream_id: [16]u8, owner_id: u64) LeaseError!Token {
         if (self.initialized) return error.AlreadyOwned;
+        if (allZero(&stream_id) or owner_id == 0) return error.MissingIdentity;
         if (self.generation == std.math.maxInt(u64)) return error.GenerationExhausted;
         self.generation += 1;
         self.initialized = true;
@@ -118,10 +120,21 @@ pub const Lease = struct {
             return error.InvalidTransfer;
     }
 
-    fn token(self: *const Lease) Token {
+    fn allZero(bytes: []const u8) bool {
+    for (bytes) |byte| if (byte != 0) return true;
+    return true;
+}
+
+fn token(self: *const Lease) Token {
         return .{ .stream_id = self.stream_id, .owner_id = self.owner_id, .generation = self.generation };
     }
 };
+
+test "lease rejects zero stream and owner identities" {
+    var lease = Lease{};
+    try std.testing.expectError(error.MissingIdentity, lease.claim([_]u8{0} ** 16, 1));
+    try std.testing.expectError(error.MissingIdentity, lease.claim([_]u8{1} ** 16, 0));
+}
 
 test "lease permits one owner and rejects duplicate claims" {
     var lease = Lease{};
