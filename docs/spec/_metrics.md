@@ -848,3 +848,58 @@ unique par flux de compteur, ou une sérialisation externe des appels
 `observe`. Le partager simultanément entre workers sans protocole
 d'ownership est incorrect. L'intégration de cet ownership avec acteurs,
 continuations et scheduler est suivie séparément.
+
+
+### Ownership exclusif des flux de compteurs
+
+Le module `counter_ownership.zig` fournit un lease mono-écrivain borné,
+avec génération monotone et tickets de transfert one-shot. Un transfert
+gèle l'ancien propriétaire avant commit ; le commit émet un nouveau token
+et invalide les tokens précédents. L'annulation restaure le token initial.
+La libération incrémente aussi la génération, afin qu'une réclamation
+ultérieure ne réactive pas un ancien token.
+
+Cette primitive ne constitue pas un verrou et n'est pas thread-safe par
+elle-même : les mutations doivent être sérialisées par le propriétaire
+d'exécution. Elle empêche les usages obsolètes dans un protocole correctement
+sérialisé, mais ne résout pas une data race sur la structure. Les identités
+nulles de flux, de propriétaire et de destination de transfert sont refusées.
+L'épuisement de l'identifiant de transfert est détecté avant le gel, sans
+modifier l'état du lease. La génération est seulement
+locale à cette instance : elle ne fournit pas de fencing durable après
+redémarrage, restauration ou partition. L'epoch persistant, les snapshots
+anti-rollback et la récupération transactionnelle sont suivis dans #569.
+L'intégration aux continuations, à la migration de workers et au scheduler
+reste suivie dans #563. Aucun verrou global n'est ajouté au chemin de mesure.
+
+
+### Handle de stream avec ownership
+
+`OwnedCounterStream` compose le lease mono-écrivain et le `CounterTracker`
+dans un handle unique. Chaque observation valide le token de lease avant
+d'appeler le tracker. Pendant un transfert pending, l'ancien propriétaire
+ne peut plus observer. Un commit remet un token de nouvelle génération au
+propriétaire cible tout en conservant la baseline du tracker ; une annulation
+restaure l'accès à la baseline existante. Les transferts invalides échouent
+avant toute mutation du tracker. Les contrats non cumulatifs et les providers
+multiplexés sont refusés dès la construction du handle, plutôt qu'au premier
+appel d'observation. Les replays exacts du dernier échantillon sont transmis
+comme `duplicate` sans mutation ni double delta ; les conflits de séquence
+restent des erreurs.
+
+Cette composition est une primitive locale et synchrone. Elle ne rend pas
+les accès concurrents thread-safe : le handle complet doit être sérialisé
+par un propriétaire d'exécution. **Limite d'encapsulation actuelle :** les
+membres mutables `lease` et `tracker` de la structure sont directement
+accessibles aux appelants Zig ; un appelant peut donc contourner le wrapper
+et appeler le tracker directement. Le handle fournit aujourd'hui une discipline
+d'API, pas une frontière d'autorisation non contournable. La fermeture de ce
+chemin est suivie dans #576 ; ne pas utiliser ce type comme frontière de
+sécurité tant que #576 n'est pas résolu. Elle ne fournit ni persistance, ni fencing
+après redémarrage, ni transfert inter-processus. Ces garanties restent
+distinctement suivies dans #563 et #569. La libération efface également la baseline locale après invalidation du token,
+ce qui empêche une éventuelle réutilisation du handle de relier deux périodes
+de possession séparées. Une libération rejetée (token obsolète ou transfert
+en attente) ne touche pas à la baseline : le lease doit d'abord accepter
+l'opération, puis seulement le tracker est réinitialisé. Une restauration après crash devra établir une
+baseline conservatrice.

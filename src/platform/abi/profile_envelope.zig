@@ -100,7 +100,15 @@ pub fn assessAttribution(
     target: Scope,
     evidence: AttributionEvidence,
 ) AttributionDecision {
-    if (envelope.scope != target) return .scope_mismatch;
+    // RSS and hardware readings have fixed attribution families. A request
+    // to relabel them to another scope is intrinsically incompatible; for
+    // multi-scope families, a different declared scope is a scope mismatch.
+    if (envelope.scope != target) {
+        return switch (envelope.kind) {
+            .rss, .peak_rss, .energy, .temperature, .frequency => .incompatible_source_or_clock,
+            else => .scope_mismatch,
+        };
+    }
     if (!envelope.value.isAvailable()) return .unavailable;
 
     return switch (envelope.kind) {
@@ -169,18 +177,20 @@ fn assessWallTime(envelope: Envelope, target: Scope, evidence: AttributionEviden
 
 fn assessProcessGauge(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
     if (target != .process) return .incompatible_source_or_clock;
-    if ((envelope.source == .operating_system or envelope.source == .profiler) and
-        envelope.clock_domain == .monotonic and evidence.timestamp_present and
-        envelope.window_ns == 0 and evidence.subject_id != null and evidence.provenance_bound)
+    if ((envelope.source != .operating_system and envelope.source != .profiler) or
+        envelope.clock_domain != .monotonic)
+        return .incompatible_source_or_clock;
+    if (evidence.timestamp_present and envelope.window_ns == 0 and
+        evidence.subject_id != null and evidence.provenance_bound)
         return .process_scoped;
     return .insufficient_evidence;
 }
 
 fn assessHardwareMetric(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
     if (target != .hardware_domain and target != .device) return .incompatible_source_or_clock;
-    if (envelope.source == .hardware_counter and envelope.clock_domain == .device and
-        evidence.subject_id != null and evidence.provenance_bound)
-    {
+    if (envelope.source != .hardware_counter or envelope.clock_domain != .device)
+        return .incompatible_source_or_clock;
+    if (evidence.subject_id != null and evidence.provenance_bound) {
         // Energy is an interval delta; temperature/frequency are point samples.
         // Point samples need an explicit timestamp; energy carries a non-empty window.
         if ((envelope.kind == .energy and envelope.window_ns == 0) or
