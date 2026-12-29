@@ -147,12 +147,17 @@ pub const OwnedCounterStream = struct {
         switch (result) {
             .delta => |delta| {
                 var enriched = delta;
+                // Only a monotonic collection clock can support an elapsed-time
+                // interval. Realtime may jump forward after clock correction;
+                // retaining its timestamp must not turn that jump into a rate.
                 if (previous_instant) |previous| {
-                    enriched.collection_window = .{
-                        .clock = observation_clock,
-                        .start_ns = previous.timestamp_ns,
-                        .end_ns = bound.envelope.observed_at_ns,
-                    };
+                    if (observation_clock.domain == .monotonic) {
+                        enriched.collection_window = .{
+                            .clock = observation_clock,
+                            .start_ns = previous.timestamp_ns,
+                            .end_ns = bound.envelope.observed_at_ns,
+                        };
+                    }
                 }
                 result = .{ .delta = enriched };
             },
@@ -534,6 +539,25 @@ test "bound counter delta carries collection window" {
         result.delta.collection_window.?,
     );
     try std.testing.expectEqual(@as(u64, 25), try result.delta.collection_window.?.durationNs());
+}
+
+test "realtime collection clock does not produce elapsed delta window" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA9} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA9} ** 16, 0xA9, fixtureContract(), clock);
+    const collection_clock = ClockIdentity{ .domain = .realtime, .instance = [_]u8{0xB9} ** 16, .epoch = 2 };
+
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.observation_clock = collection_clock;
+    first.envelope.observed_at_ns = 1_000;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    var second = try fixtureBound(fixtureContract(), .{ .measured = 125 }, .exact);
+    second.observation_clock = collection_clock;
+    second.envelope.observed_at_ns = 9_000_000_000;
+    const result = try initialized.stream.observeBound(initialized.token, 2, second);
+
+    try std.testing.expectEqual(@as(u64, 25), result.delta.value);
+    try std.testing.expect(result.delta.collection_window == null);
 }
 
 test "equal collection timestamps yield an explicit empty delta window" {
