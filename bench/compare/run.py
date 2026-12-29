@@ -283,12 +283,17 @@ def validate_workload(workload):
         raise ValueError("workload requires expected_stdout as a string")
     if not isinstance(implementations, list) or not implementations:
         raise ValueError("workload requires at least one implementation")
+    seen_languages = set()
     for impl in implementations:
         if not isinstance(impl, dict):
             raise ValueError("each implementation must be an object")
         for field in ("language", "compiler", "source"):
             if not isinstance(impl.get(field), str) or not impl[field].strip():
                 raise ValueError(f"each implementation requires a non-empty {field}")
+        language_key = impl["language"].casefold()
+        if language_key in seen_languages:
+            raise ValueError("workload contains duplicate implementation languages")
+        seen_languages.add(language_key)
         for field in ("compile", "run"):
             command = impl.get(field)
             if not isinstance(command, list) or not command or any(
