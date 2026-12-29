@@ -106,6 +106,14 @@ class FixtureContractTests(unittest.TestCase):
             RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn", "algorithmic_strategy": "iterative_loop"}]))
         with self.assertRaises(ValueError):
             RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn", "source_git_blob_sha1": "0" * 40}]))
+        malformed = dict(base, implementations=[dict(base["implementations"][0], language="C", compiler="cc")])
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload(malformed)
+        malformed = dict(base, implementations=[dict(base["implementations"][0], compile=["cc"], run=[])])
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload(malformed)
+        empty_output = dict(base, expected_stdout="")
+        self.assertEqual(RUNNER.validate_workload(empty_output), ("terms", 3))
 
 
     def test_fixture_paths_must_remain_inside_repository(self):
