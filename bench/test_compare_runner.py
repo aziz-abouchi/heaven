@@ -55,3 +55,26 @@ class Wait4AccountingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FixtureContractTests(unittest.TestCase):
+    def test_git_blob_hash_matches_known_fixture(self):
+        self.assertEqual(RUNNER.git_blob_sha1(b"fixture\\n"),
+                         "ee8c1ee49b4799bbd170233915a897c19e3b55e1")
+
+    def test_semantic_workload_contract_rejects_invalid_counts(self):
+        valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
+                 "implementations": [{"source_git_blob_sha1": "0" * 40}]}
+        self.assertEqual(RUNNER.validate_workload(valid), ("terms", 10))
+        for count in (0, -1, True, 1.5, None):
+            with self.assertRaises(ValueError):
+                RUNNER.validate_workload(dict(valid, work_units_per_invocation=count))
+
+    def test_semantic_throughput_is_distinct_from_invocation_rate(self):
+        self.assertEqual(RUNNER.semantic_throughput(2_000_000, 0.5), 4_000_000)
+        self.assertIsNone(RUNNER.semantic_throughput(2_000_000, None))
+        self.assertIsNone(RUNNER.semantic_throughput(2_000_000, 0))
+
+    def test_changed_fixture_has_different_identity(self):
+        self.assertNotEqual(RUNNER.git_blob_sha1(b"reviewed\\n"),
+                            RUNNER.git_blob_sha1(b"changed\\n"))
