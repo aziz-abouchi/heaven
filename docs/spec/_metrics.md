@@ -826,3 +826,10 @@ nouvelle baseline explicitement. Le tracker conserve aussi la structure
 complète du contrat en mémoire et compare son contenu, en plus de son ID
 64 bits, afin qu'une collision Wyhash ne puisse pas faire accepter un
 contrat différent comme identique.
+
+
+Le tracker est mutable et n'embarque aucun verrou. Il exige un propriétaire
+unique par flux de compteur, ou une sérialisation externe des appels
+`observe`. Le partager simultanément entre workers sans protocole
+d'ownership est incorrect. L'intégration de cet ownership avec acteurs,
+continuations et scheduler est suivie séparément.
