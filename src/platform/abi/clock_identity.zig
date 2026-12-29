@@ -25,7 +25,10 @@ pub const ClockIdentity = struct {
     }
 };
 
-pub const WindowError = error{ ReversedWindow };
+pub const WindowError = error{
+    ReversedWindow,
+    UnidentifiedClock,
+};
 
 /// Half-open interval [start_ns, end_ns) in one identified clock origin.
 /// Zero-length windows are valid but contain no elapsed time.
@@ -35,6 +38,7 @@ pub const Window = struct {
     end_ns: u64,
 
     pub fn validate(self: Window) WindowError!void {
+        if (!self.clock.isIdentified()) return error.UnidentifiedClock;
         if (self.end_ns < self.start_ns) return error.ReversedWindow;
     }
 
@@ -43,8 +47,11 @@ pub const Window = struct {
         return self.end_ns - self.start_ns;
     }
 
-    /// Returns null unless both windows share an exact clock origin.
-    pub fn compareStart(a: Window, b: Window) ?std.math.Order {
+    /// Returns null for distinct origins. Invalid or unidentified windows
+    /// return an error rather than yielding a misleading ordering.
+    pub fn compareStart(a: Window, b: Window) WindowError!?std.math.Order {
+        try a.validate();
+        try b.validate();
         if (!a.clock.sameOrigin(b.clock)) return null;
         return std.math.order(a.start_ns, b.start_ns);
     }
@@ -80,11 +87,22 @@ test "window comparison refuses different clock origins" {
     b_clock.epoch = 2;
     const a = Window{ .clock = a_clock, .start_ns = 10, .end_ns = 20 };
     const b = Window{ .clock = b_clock, .start_ns = 1, .end_ns = 2 };
-    try std.testing.expect(Window.compareStart(a, b) == null);
+    try std.testing.expect((try Window.compareStart(a, b)) == null);
 }
 
-test "unavailable clock domain never establishes a comparable origin" {
+test "window comparison rejects malformed windows before ordering" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{3} ** 16, .epoch = 2 };
+    const valid = Window{ .clock = clock, .start_ns = 10, .end_ns = 20 };
+    const reversed = Window{ .clock = clock, .start_ns = 30, .end_ns = 20 };
+    try std.testing.expectError(error.ReversedWindow, Window.compareStart(reversed, valid));
+    try std.testing.expectError(error.ReversedWindow, Window.compareStart(valid, reversed));
+}
+
+test "unidentified clock windows cannot produce durations or ordering" {
     const unknown = ClockIdentity{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 };
     try std.testing.expect(!unknown.isIdentified());
     try std.testing.expect(!unknown.sameOrigin(unknown));
+    const window = Window{ .clock = unknown, .start_ns = 1, .end_ns = 2 };
+    try std.testing.expectError(error.UnidentifiedClock, window.durationNs());
+    try std.testing.expectError(error.UnidentifiedClock, Window.compareStart(window, window));
 }
