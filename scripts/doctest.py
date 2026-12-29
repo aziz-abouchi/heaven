@@ -69,6 +69,11 @@ def extract_commands(md_path):
     return cmds
 
 
+def missing_targets(targets):
+    """Return explicitly requested paths that do not exist."""
+    return [path for path in targets if not path.is_file()]
+
+
 def run_session(commands, timeout=30):
     """Un seul subprocess pour tout le fichier (les definitions
     persistent). Chaque erreur est associee a la commande a laquelle
@@ -128,9 +133,17 @@ def main():
     total_errors = 0
     failed_files = []
 
+    missing = missing_targets(targets)
+    for md in missing:
+        if args.files and args.check and not args.warn_only:
+            print(f"✗ {md} (fichier explicitement demandé mais absent)")
+            failed_files.append(str(md))
+            total_errors += 1
+        else:
+            print(f"SKIP {md} (absent)")
+
     for md in targets:
         if not md.exists():
-            print(f"SKIP {md} (absent)")
             continue
         cmds = extract_commands(md)
         if not cmds:
