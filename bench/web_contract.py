@@ -70,7 +70,7 @@ def _scope_from_source(source: str | None) -> str | None:
     if not source:
         return None
     items = source.split(", ")
-    if all("direct_child" in item or "/proc/<pid>" in item for item in items):
+    if all("direct_child" in item for item in items):
         return "direct_child_process"
     return None
 
