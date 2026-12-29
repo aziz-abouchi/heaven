@@ -27,7 +27,7 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 - Les quatre implémentations du manifeste sont Heaven/QBE, C, Rust et Zig.
 - Les deux premiers workloads sont idiomatiques avec stratégies différentes. Fibonacci est déclaré `algorithmically_controlled` avec l'identifiant `naive_recursive_fibonacci_v1` et la stratégie `non_tail_recursive`.
 - La CI exécute un smoke de trois répétitions. C'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
-- Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS de compilation, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent à implémenter (#721).
+- Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS de compilation, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent à implémenter (#635).
 - Java/JVM et JavaScript/Node sont développés dans la PR #632, encore ouverte, et ne sont pas intégrés à la baseline de main.
 - La campagne historique de la PR #442 a comparé six langages sur trois workloads avec 31 échantillons valides par implémentation. Elle reste une campagne distincte et ne doit pas être confondue avec la baseline actuelle.
 
