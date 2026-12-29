@@ -171,6 +171,8 @@ jobs:
 
       - name: Prepare vendor + build (native + wasm)
         run: bash build.sh
+      - name: Smoke-test native GREEN & FAST fixtures
+        run: python3 bench/compare/run.py --runs 1 --require-all --output "$RUNNER_TEMP/heaven-green-fast-smoke.json"
       - name: Run first Heaven-native doctor
         run: |
           set -euo pipefail
