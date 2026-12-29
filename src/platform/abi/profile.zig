@@ -642,8 +642,13 @@ test "Profile domain: NaN and infinities are rejected" {
     const nan: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
     p.energy = .{ .measured = nan };
     try std.testing.expectError(error.NonFiniteEnergy, p.validateDomain());
-    p.energy = .{ .estimated = std.math.inf(f64) };
+    const positive_inf: f64 = @bitCast(@as(u64, 0x7ff0000000000000));
+    const negative_inf: f64 = @bitCast(@as(u64, 0xfff0000000000000));
+    p.energy = .{ .estimated = positive_inf };
     try std.testing.expectError(error.NonFiniteEnergy, p.validateDomain());
-    p.energy = .{ .measured = -std.math.inf(f64) };
+    p.energy = .{ .measured = negative_inf };
     try std.testing.expectError(error.NonFiniteEnergy, p.validateDomain());
+    const negative_subnormal: f64 = @bitCast(@as(u64, 0x8000000000000001));
+    p.energy = .{ .measured = negative_subnormal };
+    try std.testing.expectError(error.NegativeEnergy, p.validateDomain());
 }
