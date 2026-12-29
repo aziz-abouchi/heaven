@@ -259,3 +259,5 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [Charte de performance](./_performance_charter.md) : règles Green & Fast.
 - [Benchmark](./_bench.md) : contrat historique du banc de mesure.
 - [Matrice de benchmarks GREEN & FAST](./_benchmark_matrix.md) : registre, profils, workloads et limites de comparaison.
+
+- [`_learning_example_coverage.md`](./_learning_example_coverage.md) — séparation entre syntaxe recommandée du langage et couverture effective des moteurs AST/MIR/QBE dans les exemples pédagogiques.
