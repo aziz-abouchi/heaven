@@ -206,7 +206,7 @@ test "counter tracker always breaks continuity on a sequence gap without typed e
     try std.testing.expectEqual(@as(u64, 5), next.delta.value);
 
     tracker.reset();
-    _ = try tracker.observe(contract, clock, 1, 10, false);
+    _ = try tracker.observe(contract, clock, 1, 10);
     const bridged = try tracker.observe(contract, clock, 3, 40);
     try std.testing.expectEqual(@as(u64, 30), bridged.delta.value);
 }
@@ -215,13 +215,13 @@ test "counter tracker rejects contract and clock origin changes" {
     const contract = fixtureContract();
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 1, 10, false);
+    _ = try tracker.observe(contract, clock, 1, 10);
     var changed = contract;
     changed.provider_version = 2;
     try std.testing.expectError(error.ContractChanged, tracker.observe(changed, clock, 2, 20));
     var other_clock = clock;
     other_clock.epoch += 1;
-    try std.testing.expectError(error.ClockOriginChanged, tracker.observe(contract, other_clock, 2, 20, true));
+    try std.testing.expectError(error.ClockOriginChanged, tracker.observe(contract, other_clock, 2, 20));
 }
 
 test "counter tracker rejects unsupported semantics and multiplexed sampling" {
@@ -229,10 +229,10 @@ test "counter tracker rejects unsupported semantics and multiplexed sampling" {
     contract.semantics = .delta;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{6} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    try std.testing.expectError(error.UnsupportedSemantics, tracker.observe(contract, clock, 1, 10, false));
+    try std.testing.expectError(error.UnsupportedSemantics, tracker.observe(contract, clock, 1, 10));
     contract.semantics = .cumulative;
     contract.sampling = .multiplexed;
-    try std.testing.expectError(error.UnsupportedSampling, tracker.observe(contract, clock, 1, 10, false));
+    try std.testing.expectError(error.UnsupportedSampling, tracker.observe(contract, clock, 1, 10));
 }
 
 test "counter tracker rejects values outside declared wrap width" {
@@ -242,8 +242,8 @@ test "counter tracker rejects values outside declared wrap width" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{7} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
     try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 1, 300));
-    _ = try tracker.observe(contract, clock, 1, 250, false);
-    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 2, 300, false));
+    _ = try tracker.observe(contract, clock, 1, 250);
+    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 2, 300));
     const valid = try tracker.observe(contract, clock, 2, 4);
     try std.testing.expectEqual(@as(u64, 10), valid.delta.value);
 }
@@ -254,7 +254,7 @@ test "counter tracker supports full-width 64-bit wrap" {
     contract.wrap_bits = 64;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{9} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 1, std.math.maxInt(u64) - 2, false);
+    _ = try tracker.observe(contract, clock, 1, std.math.maxInt(u64) - 2);
     const wrapped = try tracker.observe(contract, clock, 2, 3);
     try std.testing.expectEqual(@as(u64, 6), wrapped.delta.value);
     try std.testing.expect(wrapped.delta.wrapped);
@@ -265,7 +265,7 @@ test "counter tracker preserves sampled quality" {
     contract.sampling = .sampled;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{10} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 1, 10, false);
+    _ = try tracker.observe(contract, clock, 1, 10);
     const next = try tracker.observe(contract, clock, 2, 15);
     try std.testing.expectEqual(DeltaQuality.sampled, next.delta.quality);
 }
