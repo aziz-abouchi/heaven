@@ -65,9 +65,10 @@ pub fn emitQbe(allocator: std.mem.Allocator, root: *const MirFunction) ![]u8 {
 }
 
 /// Variante avec boucle dans le wrapper $main. Genere un binaire qui
-/// execute le corps `loop_count` fois avant de printf. Utile pour
-/// amortir le cout de fork+exec quand on mesure l'energie ou la
-/// temperature (qui bougent a l'echelle de la seconde, pas de la ms).
+/// execute le corps `loop_count` fois avant de printf. Pour compatibilite,
+/// `loop_count == 0` est normalise au meme comportement que `1` : une
+/// execution. Les mesures doivent donc enregistrer le compte effectif.
+/// Utile pour amortir fork+exec lors des mesures energie/temperature.
 pub fn emitQbeLoop(
     allocator: std.mem.Allocator,
     root: *const MirFunction,
