@@ -530,3 +530,12 @@ adjacentes ou de longueur nulle). Les deux opérandes sont validés avant
 calcul. Cette opération est une primitive géométrique sur les fenêtres ;
 elle ne signifie pas que les valeurs métriques associées sont additives,
 ni qu'une observation peut être découpée sans règle propre au fournisseur.
+
+
+La comparabilité de deux fenêtres exige l'égalité des trois composantes de
+`ClockIdentity` : domaine, identifiant d'instance et epoch. L'égalité du seul
+`ClockDomain` (par exemple `monotonic`) ne suffit pas : deux horloges
+monotones distinctes, ou deux sessions de la même horloge après redémarrage,
+ne partagent pas nécessairement une origine. Les tests de `compareStart`
+exercent l'ordre total des timestamps uniquement dans le cas d'une origine
+identique et refusent les comparaisons entre instances ou domaines différents.
