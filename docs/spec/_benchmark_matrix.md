@@ -41,6 +41,27 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 - RSS et énergie package sont indisponibles dans cet artefact ; CPU est mesuré par delta `getrusage(RUSAGE_CHILDREN)`. Le temps de compilation n'a qu'un échantillon par implémentation et reste exploratoire.
 - La scorecard #442 ne doit pas être fusionnée avec les chiffres du smoke courant sur main : manifestes, workloads et protocoles diffèrent. Les deux micro-workloads actuels ne permettent aucune conclusion de supériorité globale.
 
+## Extension proposée dans la PR #671
+
+La branche de consolidation ajoute une troisième fixture au manifeste courant :
+
+| Workload | Stratégie Heaven | Stratégie C/Rust/Zig | Unité déclarée |
+|---|---|---|---:|
+| `fib_recursive_30` | récursion non terminale | récursion non terminale (`noinline`) | 2 692 537 appels source |
+
+Sortie attendue : `832040`. Le nombre d'appels provient de
+`C(0)=C(1)=1`, `C(n)=1+C(n-1)+C(n-2)`, soit
+`C(n)=2F(n+1)-1`. Il compte le travail au niveau source et ne constitue
+pas un compteur d'appels machine. Les deux workloads existants restent
+stratégiquement non alignés (récursion Heaven contre boucles C/Rust/Zig).
+
+La même PR remplace le polling procfs par `wait4` pour CPU et pic RSS du
+processus enfant direct, renforce le schéma du manifeste et corrige les
+fixtures Zig afin que leur résultat soit écrit sur stdout. Les tests de
+sortie exacte restent stricts ; les diagnostics stderr ne valident pas un
+résultat. La CI exécute le smoke natif et conserve ses artefacts, mais trois
+répétitions de smoke ne constituent pas une campagne comparative statistique.
+
 ## Profils d'exécution séparés
 
 ### Natif AOT
