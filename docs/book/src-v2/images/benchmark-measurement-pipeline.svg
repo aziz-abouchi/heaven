@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Pipeline de mesure et de décision GREEN & FAST</title>
+  <desc id="desc">Sept étapes : définir le workload, vérifier la correction, isoler et mesurer, analyser les distributions, profiler, modifier et vérifier la sémantique, puis comparer et accepter ou annuler.</desc>
+  <defs>
+    <style>
+      .node{fill:#f4f6fa;stroke:#334155;stroke-width:2}
+      .accent{fill:#e8f3ee;stroke:#166534;stroke-width:2}
+      .text{font:600 19px sans-serif;fill:#172033;text-anchor:middle}
+      .small{font:15px sans-serif;fill:#334155;text-anchor:middle}
+      .arrow{stroke:#475569;stroke-width:3;fill:none;marker-end:url(#a)}
+    </style>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6 Z" fill="#475569"/></marker>
+  </defs>
+  <rect x="25" y="35" width="150" height="105" rx="14" class="node"/>
+  <text x="100" y="75" class="text">Workload</text><text x="100" y="103" class="small">défini + hashé</text>
+  <rect x="195" y="35" width="150" height="105" rx="14" class="node"/>
+  <text x="270" y="75" class="text">Correction</text><text x="270" y="103" class="small">sortie + exit</text>
+  <rect x="365" y="35" width="150" height="105" rx="14" class="node"/>
+  <text x="440" y="75" class="text">Isolation</text><text x="440" y="103" class="small">cgroup + host</text>
+  <rect x="535" y="35" width="150" height="105" rx="14" class="node"/>
+  <text x="610" y="75" class="text">Mesure</text><text x="610" y="103" class="small">raw samples</text>
+  <rect x="705" y="35" width="150" height="105" rx="14" class="node"/>
+  <text x="780" y="75" class="text">Analyse</text><text x="780" y="103" class="small">dispersion + drift</text>
+  <rect x="875" y="35" width="150" height="105" rx="14" class="node"/>
+  <text x="950" y="75" class="text">Profiling</text><text x="950" y="103" class="small">cause candidate</text>
+  <rect x="1045" y="35" width="130" height="105" rx="14" class="accent"/>
+  <text x="1110" y="75" class="text">Patch</text><text x="1110" y="103" class="small">hypothèse</text>
+  <path d="M175 88 H190 M345 88 H360 M515 88 H530 M685 88 H700 M855 88 H870 M1025 88 H1040" class="arrow"/>
+  <rect x="370" y="235" width="205" height="115" rx="14" class="accent"/>
+  <text x="472" y="275" class="text">Vérification</text><text x="472" y="303" class="small">différentiel + preuves</text><text x="472" y="325" class="small">sémantique préservée</text>
+  <rect x="625" y="235" width="205" height="115" rx="14" class="accent"/>
+  <text x="727" y="275" class="text">Re-mesure</text><text x="727" y="303" class="small">même protocole</text><text x="727" y="325" class="small">avant / après</text>
+  <rect x="880" y="235" width="250" height="115" rx="14" class="node"/>
+  <text x="1005" y="275" class="text">Décision</text><text x="1005" y="303" class="small">gain supérieur au bruit ?</text><text x="1005" y="325" class="small">accepter ou rollback</text>
+  <path d="M1110 140 V190 H472 V230 M575 292 H620 M830 292 H875" class="arrow"/>
+  <text x="600" y="395" class="small">Chaque étape conserve provenance, limites et résultats bruts.</text>
+</svg>
