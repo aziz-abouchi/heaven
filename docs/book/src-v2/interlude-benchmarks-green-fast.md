@@ -129,3 +129,40 @@ Commande indicative depuis la racine du dépôt :
     python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --output perf-report.json -- ./zig-out/bin/heaven run workload.hvn
 
 Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique et ne doit pas être comparé directement au runner de benchmark. La spécification [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) décrit les scopes, les limites et l'interprétation des compteurs.
+
+## Lire les mesures avant de vouloir gagner
+
+Un benchmark produit des observations, pas un verdict sur un langage. Avant d'interpréter un chiffre, pose trois questions : quel travail a été réalisé, quelle partie du système a été mesurée, et dans quelles conditions ?
+
+### Le pipeline expérimental
+
+![Pipeline de mesure et de décision](images/benchmark-measurement-pipeline.svg)
+
+Le temps mural inclut tout ce que le protocole place entre le début et la fin de la mesure : lancement, initialisation, calcul, sortie, terminaison. Le temps CPU cumule du temps processeur sur le scope indiqué. Un programme multithread peut donc consommer deux secondes CPU en une seconde murale. Le pic RSS décrit la mémoire résidente maximale, pas le volume total alloué.
+
+Les compteurs de cycles, instructions et cache misses aident à formuler des hypothèses. Ils ne sont pas des explications automatiques : les événements disponibles dépendent du processeur, peuvent être multiplexés et doivent être interprétés avec le profil et le code généré.
+
+L'énergie RAPL est généralement celle d'un domaine matériel, par exemple le package CPU. Elle inclut potentiellement le runner et d'autres activités. Ne jamais la présenter comme une énergie propre à Heaven. La température est un indicateur thermique, pas une mesure de puissance dissipée.
+
+### Pourquoi 501 répétitions ?
+
+Trois répétitions suffisent à détecter une panne d'exécution ou une sortie incorrecte. 101 répétitions donnent une première distribution exploitable pour les régressions courantes. 501 observations renforcent l'analyse des quantiles et de la dispersion des workloads courts, mais ne corrigent ni une machine perturbée ni une autocorrélation. Pour un serveur, une campagne de charge prolongée et des fenêtres temporelles sont plus pertinentes qu'une multiplication aveugle des micro-runs.
+
+### Une optimisation doit expliquer son gain
+
+Ne commence pas par réécrire une boucle. Commence par identifier le coût dominant :
+
+- instructions et cycles : algorithme, appels, branches, lowering, spécialisation ;
+- cache misses : localité, layout, parcours et copies ;
+- wall time élevé avec CPU faible : I/O, locks, scheduler, backpressure ou attente ;
+- mémoire élevée : RSS, allocations, durée de vie, fragmentation et copies doivent être distingués ;
+- p99 dégradé : files d'attente, contention, GC/JIT, saturation et pauses ;
+- démarrage lent : chargement, linking, initialisation et dépendances.
+
+Une modification doit annoncer l'hypothèse, la métrique attendue, les risques et les contrôles de correction. Après le patch, refaire le même protocole, comparer les distributions et conserver les résultats bruts. Un gain inférieur au bruit de mesure n'est pas un gain établi.
+
+### Pour aller plus loin
+
+- [Spécification complète de la méthodologie CLBG et GREEN & FAST](../../spec/_clbg_methodology.md)
+- [Matrice des workloads et des profils](../../spec/_benchmark_matrix.md)
+- [Outils de profiling](../../spec/_profiling_toolchain.md)
