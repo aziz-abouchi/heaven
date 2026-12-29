@@ -7,7 +7,7 @@ const [manifestText, html] = await Promise.all([
     readFile(new URL('src/platform/wasm32_host_abi.json', root), 'utf8'),
     readFile(new URL('src/vessel/public/test.html', root), 'utf8')
 ]);
-const manifest = JSON.parse(manifestText);
+const manifest = JSON.parse(manifestText); // canonical ABI inventory, not inferred imports
 
 function declaredNames(blockName) {
     const match = html.match(new RegExp('const ' + blockName + ' = \\{([\\s\\S]*?)\\n\\s*\\};'));
