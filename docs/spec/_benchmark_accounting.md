@@ -9,7 +9,7 @@ Le runner mesure chaque exécutable comme un processus enfant direct distinct.
 | Mesure | Source POSIX | Portée | Limite |
 |---|---|---|---|
 | Temps CPU | `wait4(2)` / `rusage.ru_utime + ru_stime` | enfant direct | descendants non suivis exclus |
-| Pic RSS | `wait4(2)` / `rusage.ru_maxrss` | enfant direct | unité native normalisée en KiB |
+| Pic RSS | `wait4(2)` / `rusage.ru_maxrss` | enfant direct | KiB sur Linux, octets convertis en KiB sur macOS, sinon `null` |
 | Temps mural | horloge monotone du runner | lancement, exécution, capture et terminaison | inclut le coût de lancement |
 | Énergie | compteur RAPL package | domaine matériel | bruit des autres processus, pas attribution processus |
 
