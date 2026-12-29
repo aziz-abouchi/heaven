@@ -116,6 +116,6 @@ La roadmap peut être ambitieuse ; les affirmations de disponibilité doivent re
 - [Sécurité Zero Trust P2P](../../spec/_p2p_zero_trust.md)
 - [Hab et Heaven Web](25-hab.md)
 - [Réseau](24-reseau.md)
-- [Knowledge](../book/src/11-knowledge.md)
-- [CAS et E-Graph](../book/src/21-cas.md)
+- [Knowledge et ontologie](../../spec/_ontology.md)
+- [CAS et E-Graph](../../transform.md) et [moteurs logiques](../../spec/_logic.md)
 - [Décisions architecturales](../../spec/_decisions.md)
