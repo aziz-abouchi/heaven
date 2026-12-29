@@ -59,12 +59,37 @@ class FixtureContractTests(unittest.TestCase):
                          "ee8c1ee49b4799bbd170233915a897c19e3b55e1")
 
     def test_semantic_workload_contract_rejects_invalid_counts(self):
-        valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
-                 "implementations": [{"source_git_blob_sha1": "0" * 40}]}
+        valid = {"id": "sample", "work_unit_name": "terms",
+                 "work_units_per_invocation": 10,
+                 "implementations": [{"source": "bench/example.c",
+                                      "source_git_blob_sha1": "0" * 40}]}
         self.assertEqual(RUNNER.validate_workload(valid), ("terms", 10))
         for count in (0, -1, True, 1.5, None):
             with self.assertRaises(ValueError):
                 RUNNER.validate_workload(dict(valid, work_units_per_invocation=count))
+
+    def test_manifest_rejects_empty_duplicate_and_malformed_workloads(self):
+        with self.assertRaises(ValueError):
+            RUNNER.validate_manifest({"schema_version": 1, "workloads": []})
+        valid = {"id": "sample", "work_unit_name": "terms",
+                 "work_units_per_invocation": 10,
+                 "implementations": [{"source": "bench/example.c",
+                                      "source_git_blob_sha1": "0" * 40}]}
+        with self.assertRaises(ValueError):
+            RUNNER.validate_manifest({"schema_version": 1,
+                                      "workloads": [valid, valid]})
+        with self.assertRaises(ValueError):
+            RUNNER.validate_manifest({"schema_version": True, "workloads": [valid]})
+        with self.assertRaises(ValueError):
+            RUNNER.validate_manifest({"schema_version": 1, "workloads": [None]})
+
+    def test_manifest_rejects_source_paths_outside_repository(self):
+        valid = {"id": "sample", "work_unit_name": "terms",
+                 "work_units_per_invocation": 10,
+                 "implementations": [{"source": "../outside.c",
+                                      "source_git_blob_sha1": "0" * 40}]}
+        with self.assertRaises(ValueError):
+            RUNNER.validate_manifest({"schema_version": 1, "workloads": [valid]})
 
     def test_semantic_throughput_is_distinct_from_invocation_rate(self):
         self.assertEqual(RUNNER.semantic_throughput(2_000_000, 0.5), 4_000_000)
