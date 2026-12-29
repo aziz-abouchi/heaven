@@ -521,3 +521,12 @@ ne se chevauchent pas, et une fenêtre vide ne chevauche aucune fenêtre.
 Cette primitive permet aux futurs agrégateurs de refuser l'addition naïve
 de fenêtres qui se recouvrent ; elle ne prouve pas que deux fenêtres
 constituent une partition ni que leurs mesures sont additives.
+
+
+`Window.intersection(a, b)` calcule l'intersection non vide de deux
+fenêtres valides partageant la même origine. Elle retourne `null` si les
+origines diffèrent ou si l'intersection est vide (fenêtres disjointes,
+adjacentes ou de longueur nulle). Les deux opérandes sont validés avant
+calcul. Cette opération est une primitive géométrique sur les fenêtres ;
+elle ne signifie pas que les valeurs métriques associées sont additives,
+ni qu'une observation peut être découpée sans règle propre au fournisseur.
