@@ -61,6 +61,7 @@
 ## Interludes de mesure et de méthode
 
 - [Mesurer Heaven : Green & Fast sans classement artificiel](interlude-benchmarks-green-fast.md) — profils de comparaison, méthodologie, couverture réelle et limites des mesures.
+- [Mesurer le travail utile](interlude-benchmark-work-units.md) — unités sémantiques, débit, répétitions effectives, récursion et comparabilité.
 
 ## Guides et parcours de recherche
 
