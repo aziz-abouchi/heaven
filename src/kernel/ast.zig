@@ -24,6 +24,7 @@ pub const UniverseLevel = union(enum) {
             }
         }
         const a_ptr = try allocator.create(UniverseLevel);
+        errdefer allocator.destroy(a_ptr);
         const b_ptr = try allocator.create(UniverseLevel);
         a_ptr.* = self;
         b_ptr.* = other;
