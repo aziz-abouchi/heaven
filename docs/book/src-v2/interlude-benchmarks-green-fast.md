@@ -16,6 +16,10 @@ Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Le 
 
 Java/JVM et JavaScript/Node ont des fixtures et adaptateurs développés séparément dans la PR #632, mais cette PR est encore ouverte. Ils ne doivent pas être comptés comme couverture intégrée de la branche principale avant intégration et exécution des campagnes.
 
+![Phases de mesure selon le profil d'exécution](images/benchmark-lifecycle.svg)
+
+Cette illustration est un schéma de phases, pas une échelle temporelle. Les durées doivent être mesurées indépendamment pour chaque runtime.
+
 ## Lire les résultats
 
 - **Compilation** : temps de build et artefact, séparés de l'exécution.
@@ -70,4 +74,4 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 
 ## Carte de lecture
 
-Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465 et #627.
+Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627 et #633.
