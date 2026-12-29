@@ -62,6 +62,19 @@ pub const DerivedRate = struct {
     }
 
     /// Stable non-cryptographic identity; it is not an authenticity proof.
+    pub fn validate(self: DerivedRate) DerivedRateError!void {
+        self.bounding_window.validate() catch return error.InvalidAggregate;
+        if (!self.clock.sameOrigin(self.bounding_window.clock)) return error.InvalidAggregate;
+        if (self.clock.domain != .monotonic) return error.NonMonotonicClock;
+        const span = self.bounding_window.durationNs() catch return error.InvalidAggregate;
+        if (span == 0 or self.covered_ns == 0) return error.EmptyCoverage;
+        if (span != self.span_ns or self.covered_ns > self.span_ns) return error.InvalidCoverage;
+        if (self.has_gaps != (self.covered_ns != self.span_ns)) return error.InvalidCoverage;
+        if (self.rate.duration_ns != self.covered_ns) return error.InvalidCoverage;
+        if (self.precision == .unavailable) return error.UnavailableValue;
+    }
+
+    /// Stable non-cryptographic identity; it is not an authenticity proof.
     pub fn computeId(self: DerivedRate) u64 {
         var h = std.hash.Wyhash.init(0);
         hashU64(&h, self.aggregate_id);
@@ -95,7 +108,7 @@ fn fromParts(
     if (has_gaps != (covered_ns != span_ns)) return error.InvalidCoverage;
     const amount = metric.valueOrNull() orelse return error.UnavailableValue;
     const exact_rate = Rate{ .amount = amount, .duration_ns = covered_ns };
-    return .{
+    const derived: DerivedRate = .{
         .kind = kind,
         .numerator_unit = numerator_unit,
         .scope = scope,
@@ -111,6 +124,8 @@ fn fromParts(
         .quality = quality,
         .aggregate_id = aggregate_id,
     };
+    try derived.validate();
+    return derived;
 }
 
 fn hashU64(h: *std.hash.Wyhash, value: u64) void {
@@ -174,6 +189,13 @@ test "derived rate rejects nonmonotonic clock and unavailable value" {
     aggregate = fixtureAggregate();
     aggregate.value = .unavailable;
     try std.testing.expectError(error.UnavailableValue, DerivedRate.fromAggregate(aggregate));
+}
+
+test "derived rate can be validated after transport or direct construction" {
+    var derived = try DerivedRate.fromAggregate(fixtureAggregate());
+    try derived.validate();
+    derived.rate.duration_ns += 1;
+    try std.testing.expectError(error.InvalidCoverage, derived.validate());
 }
 
 test "derived rate rejects inconsistent coverage metadata" {
