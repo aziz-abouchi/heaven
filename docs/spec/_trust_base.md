@@ -1,6 +1,6 @@
 # Base de confiance Heaven
 
-> Contrat d'audit. Version initiale : 2026-12-24.
+> Contrat d'audit. Version initiale : 2026-12-24. Révision : 2026-12-29.
 > Ce document distingue les propriétés observées, les vérifications exécutées
 > et les garanties formelles. Il ne transforme pas une présence de code ou un
 > test vert en preuve mathématique.
@@ -105,6 +105,25 @@ ne modifie pas l'environnement d'évaluation et ne retourne aucune réussite.
 La réactivation exige un test positif, un test négatif et une liaison
 explicite source -> terme -> type vérifié.
 
+### 2.4 Prototype de typage dépendant (hors chemin de certification Peano)
+
+Le module `src/kernel/typechecker.zig` définit un prototype séparé de
+vérification de termes dépendants, avec variables de De Bruijn, produits
+Π, abstractions et applications. La PR #458 a ajouté l'élimination Π
+dépendante : après vérification de l'argument, le codomaine est instancié
+par substitution de cet argument. Le contrôle de conversion utilisé par
+l'application reste une égalité structurelle conservative, et non la
+conversion définitionnelle générale du calcul.
+
+Ce module n'est pas le vérificateur Peano décrit en 2.1, n'est pas relié
+de bout en bout au statut `kernel_certified`, et ne constitue pas un
+noyau CIC/HoTT complet. Les tests de #458 couvrent des cas ciblés ; #482
+ajoute des propriétés bornées sur l'arithmétique des indices, mais sa CI
+doit être consultée avant d'en déclarer les tests validés. La durée de vie
+des termes construits et les allocations partielles en cas d'échec restent
+à auditer dans #466. Aucun résultat de ce prototype ne doit être affiché
+comme [PROVED].
+
 ## 3. Statuts et affichage
 
 Le type unique est src/core/proof_status.zig :
@@ -145,6 +164,7 @@ pas une source d'autorité. Le statut explicite fait foi.
 |---|---|---|---|
 | Parser, élaboration, Core | testé | suites de tests et chemins d'exécution présents en CI | absence de bugs, préservation générale de la sémantique |
 | Noyau Peano | testé | tests unitaires du vérificateur et de ses règles | soundness démontrée mathématiquement ou vérification du code Zig |
+| Prototype TypeChecker dépendant | expérimental / testé sur cas ciblés | Π-application dépendante et substitution De Bruijn structurelle ; voir #458 et #482 | conversion définitionnelle générale, ownership/OOM complet, soundness formelle ou certification HoTT |
 | Pont Core → Peano | testé sur un sous-ensemble | cas isolés lit/sym/apply et rejets explicites | traduction de tout programme ou liaison de chaque énoncé à son type noyau |
 | Orchestration simplify/rewrite | testé | discriminateurs positifs/négatifs sur les cas de la suite | certification par le noyau |
 | Orchestration induction | prototype désactivé | aucun succès revendiqué ; chemin fermé par défaut | induction générique |
