@@ -581,6 +581,23 @@ test "TCP handle allocator uses final ID once then reports exhaustion" {
     try std.testing.expectError(error.HandleIdExhausted, engine.registerTcpSocket(2, .connected, "next"));
 }
 
+test "resource handle allocators reject reserved zero" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    engine.next_cap_id = 0;
+    engine.next_tcp_handle = 0;
+    engine.next_tls_handle = 0;
+    try std.testing.expectError(error.HandleIdExhausted, engine.capIdCandidate());
+    try std.testing.expectError(error.HandleIdExhausted, engine.tcpHandleCandidate());
+    try std.testing.expectError(error.HandleIdExhausted, engine.tlsHandleCandidate());
+}
+
 test "resource handle candidates reject occupied identifiers" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
@@ -812,6 +829,7 @@ pub const Engine = struct {
     fn capIdCandidate(self: *Engine) EvalError!u32 {
         if (self.cap_ids_exhausted) return error.HandleIdExhausted;
         const id = self.next_cap_id;
+        if (id == 0) return error.HandleIdExhausted;
         if (self.capabilities.contains(id)) return error.HandleIdCollision;
         return id;
     }
@@ -827,6 +845,7 @@ pub const Engine = struct {
     fn tcpHandleCandidate(self: *Engine) EvalError!u32 {
         if (self.tcp_handles_exhausted) return error.HandleIdExhausted;
         const id = self.next_tcp_handle;
+        if (id == 0) return error.HandleIdExhausted;
         if (self.tcp_sockets.contains(id)) return error.HandleIdCollision;
         return id;
     }
@@ -842,6 +861,7 @@ pub const Engine = struct {
     fn tlsHandleCandidate(self: *Engine) EvalError!u32 {
         if (self.tls_handles_exhausted) return error.HandleIdExhausted;
         const id = self.next_tls_handle;
+        if (id == 0) return error.HandleIdExhausted;
         if (self.tls_connections.contains(id)) return error.HandleIdCollision;
         return id;
     }
