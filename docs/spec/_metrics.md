@@ -676,3 +676,16 @@ Les API par paire et par lot appliquent désormais la même règle aux répétit
 - les API gardées effectuent l'évaluation d'attribution avant cette décision.
 
 Cette distinction évite le double comptage silencieux sans inventer une sémantique de réduction pour une paire qui ne contient qu'une observation distincte. L'identifiant reste non cryptographique ; l'égalité de contenu est vérifiée en cas de collision.
+
+
+### Première extension de l'attribution par famille métrique
+
+Le contrat d'attribution couvre maintenant quelques familles supplémentaires sans modifier le format HVP2 v2 :
+
+- `wall_time` : processus (profiler/OS, horloge monotone ou realtime, fenêtre non nulle) et nœud distant (agent distant, fenêtre non nulle, provenance déclarée).
+- `rss` et `peak_rss` : uniquement observations ponctuelles de processus provenant du profiler ou de l'OS ; elles ne sont pas rendues additives.
+- `temperature` et `frequency` : uniquement scope device/hardware_domain avec compteur matériel et horloge device ; aucune requalification en métrique processus.
+- `cpu_time`, `instructions` et `allocations` : chemin de compteurs conservateur ; scope tâche/acteur exige un compteur moteur, une horloge thread CPU, une fenêtre exclusive et les liaisons worker/tâche/acteur. Le scope processus exige une source profiler/OS et une horloge process CPU.
+- `network_bytes` reste refusé : HVP2 v2 ne porte pas la direction, l'identité interface/socket, ni les sémantiques retransmission/framing nécessaires pour éviter le double comptage.
+
+Cette première tranche est une politique d'acceptation, pas une preuve d'exactitude du collecteur. Les booléens et identifiants d'évidence restent des déclarations non authentifiées. Les métriques RSS/peak RSS restent des gauges/high-water marks et ne sont pas admissibles dans les primitives additives existantes. Les compteurs allocations/instructions ne sont acceptés que si le provider fournit le contrat de compteur correspondant ; la matrice devra encore être affinée par provider avant toute attribution plus fine.
