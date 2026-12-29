@@ -314,6 +314,7 @@ pub const Matrix = struct {
     }
 
     fn addEdgeLocked(self: *Matrix, source: BobId, target: BobId, label: []const u8) !void {
+        if (!self.nodes.contains(source) or !self.nodes.contains(target)) return error.UnknownNode;
         const owned_label = try self.allocator.dupe(u8, label);
         errdefer self.allocator.free(owned_label);
         _ = try self.addNodeLocked(.{ .Edge = .{ .source = source, .target = target, .label = owned_label } });
@@ -757,4 +758,28 @@ test "matrix saturation preserves pending mailbox cursor on fusion failure" {
     try std.testing.expectError(error.UnknownNode, matrix.saturate());
     try std.testing.expectEqual(@as(usize, 0), matrix.pending_mail_cursor);
     try std.testing.expectEqual(@as(usize, 1), matrix.pending_mail.items.len);
+}
+
+
+test "matrix addEdge rejects unknown endpoints without publishing an edge" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    const source = try matrix.addUniqueSymbol("source");
+    const target = try matrix.addUniqueSymbol("target");
+    const initial_next_id = matrix.next_id;
+    const initial_nodes = matrix.nodes.count();
+    const unknown = std.math.maxInt(BobId);
+
+    try std.testing.expectError(error.UnknownNode, matrix.addEdge(source, unknown, "INVALID_TARGET"));
+    try std.testing.expectEqual(initial_next_id, matrix.next_id);
+    try std.testing.expectEqual(initial_nodes, matrix.nodes.count());
+
+    try std.testing.expectError(error.UnknownNode, matrix.addEdge(unknown, target, "INVALID_SOURCE"));
+    try std.testing.expectEqual(initial_next_id, matrix.next_id);
+    try std.testing.expectEqual(initial_nodes, matrix.nodes.count());
+
+    try matrix.addEdge(source, target, "VALID");
+    try std.testing.expectEqual(initial_next_id + 1, matrix.next_id);
+    try std.testing.expectEqual(initial_nodes + 1, matrix.nodes.count());
 }
