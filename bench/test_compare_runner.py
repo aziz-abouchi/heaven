@@ -85,8 +85,8 @@ class FixtureContractTests(unittest.TestCase):
 
 
     def test_workload_contract_rejects_non_object_implementations(self):
-        base = {"work_unit_name": "terms", "work_units_per_invocation": 3,
-                "implementations": [{"source": "x.hvn", "source_git_blob_sha1": "0" * 40}]}
+        base = {"work_unit_name": "terms", "work_units_per_invocation": 3, "expected_stdout": "3",
+                "implementations": [{"source": "x.hvn", "algorithmic_strategy": "iterative_loop", "source_git_blob_sha1": "0" * 40}]}
         with self.assertRaises(ValueError):
             RUNNER.validate_workload([])
         with self.assertRaises(ValueError):
