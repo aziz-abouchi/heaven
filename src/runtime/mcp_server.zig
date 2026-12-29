@@ -178,7 +178,8 @@ pub const McpServer = struct {
         const method_str = method.string;
 
         // JSON-RPC notifications have no id and must never receive a response.
-        if (std.mem.eql(u8, method_str, "notifications/initialized")) return "";
+        // Notifications are identified by the absence of an ID; a method name
+        // alone must not suppress a response to a request carrying an ID.
         const id = root.object.get("id");
         if (id == null) return "";
         if (id.? != .string and id.? != .integer and id.? != .float and id.? != .number_string)
@@ -1008,4 +1009,14 @@ test "MCP maps invalid request and params to distinct JSON-RPC errors" {
     defer std.testing.allocator.free(invalid_params);
     try std.testing.expect(std.mem.indexOf(u8, invalid_params, "\"code\":-32602") != null);
     try std.testing.expect(std.mem.indexOf(u8, invalid_params, "\"id\":7") != null);
+}
+
+
+test "MCP initialized notification with an ID is not silently discarded" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    try std.testing.expectError(
+        error.UnknownMethod,
+        server.handleMessage("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"notifications/initialized\"}"),
+    );
 }
