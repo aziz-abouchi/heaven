@@ -55,6 +55,8 @@ test "exit_oversized_pid_rejected": assert_err (exit 4294967296)
 test "run_oversized_pid_rejected": assert_err (run 4294967296)
 test "mpst_trace_negative_pid_rejected": assert_err (mpst_trace -1)
 test "mpst_trace_oversized_pid_rejected": assert_err (mpst_trace 4294967296)
+test "tell_dead_process_rejected": (let many p = (spawn (lambda x x) 0) in (let many _exit = (exit p) in (assert_err (tell p 42))))
+test "recv_dead_process_rejected": (let many p = (spawn (lambda x x) 0) in (let many _exit = (exit p) in (assert_err (recv p))))
 
 # --- Scoped effects (docs/spec/_effects.md) ---
 test "scoped_bracket_returns_body": (bracket 0 42 99) == 42
