@@ -30,6 +30,9 @@ pub const OwnedCounterStream = struct {
     tracker: tracker_mod.CounterTracker = .{},
     contract: ProviderContract,
     clock: ClockIdentity,
+    /// Full identity of the last accepted typed observation. Null means the
+    /// baseline was created or most recently advanced through the raw API.
+    last_bound_observation: ?BoundObservation = null,
 
     pub fn init(stream_id: [16]u8, owner_id: u64, contract: ProviderContract, clock: ClockIdentity) StreamError!struct { stream: OwnedCounterStream, token: Token } {
         contract.validate() catch return error.InvalidContract;
@@ -113,6 +116,7 @@ pub const OwnedCounterStream = struct {
     pub fn release(self: *OwnedCounterStream, token: Token) StreamError!void {
         try self.lease.release(token);
         self.tracker.reset();
+        self.last_bound_observation = null;
     }
 };
 
