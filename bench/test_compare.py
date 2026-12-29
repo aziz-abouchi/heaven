@@ -20,6 +20,11 @@ class GreenFastHarnessTests(unittest.TestCase):
         after = {"value_uj": 150, "max_uj": 1000, "domain": "package-1"}
         self.assertIsNone(energy_delta(before, after))
 
+    def test_energy_counter_requires_identified_domain(self):
+        before = {"value_uj": 100, "max_uj": 1000, "domain": None}
+        after = {"value_uj": 150, "max_uj": 1000, "domain": None}
+        self.assertIsNone(energy_delta(before, after))
+
     def test_energy_counter_rejects_changed_or_missing_wrap_range(self):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
         changed = {"value_uj": 15, "max_uj": 2000, "domain": "package-0"}
