@@ -13,7 +13,7 @@ mem_kb is retained for compatibility and is derived from the same process-capaci
 
 ## Typed local snapshot API
 
-`Engine.runtimeTelemetrySnapshot()` returns schema version 1 with a saturating nondecreasing sequence and the same Engine/Store counter domains as the legacy formatter. Process reserved bytes remain an estimate. Host RSS, task CPU, hardware energy and temperature availability states default to `not_attributable` until attributable providers are implemented. The snapshot is a local in-process value; it does not imply remote node telemetry or adaptive placement.
+`Engine.runtimeTelemetrySnapshot()` returns schema version 1 with a saturating nondecreasing sequence and the same Engine/Store counter domains as the legacy formatter. Process reserved bytes remain an estimate. This snapshot is a runtime-counter view, not a second profiler schema. The existing `Profile`/`ProfileTree` and `Precision`/`Metric` ABI remains canonical for profiling artefacts; a scope-safe adapter between runtime snapshots, profiler samples and budgets is tracked separately in #508. Host RSS, task CPU, hardware energy and temperature are not fabricated by this snapshot. The snapshot is local and does not imply remote node telemetry or adaptive placement.
 
 ## Resource and transport guarantees
 
