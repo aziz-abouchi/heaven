@@ -837,22 +837,21 @@ test "QBE backend rejects unresolved fallthrough" {
 }
 
 
-test "QBE loop wrapper prints the final result and returns success" {
+test "QBE loop wrapper treats zero and one as a single execution" {
     const allocator = std.testing.allocator;
     var mf = MirFunction.init(allocator);
     defer mf.deinit();
 
     _ = try mf.newBlock();
-    try mf.blocks.items[0].instrs.append(allocator, .{
-        .const_int = .{ .dest = 0, .value = 42 },
-    });
     mf.blocks.items[0].terminator = .{ .ret = 0 };
 
-    const qbe = try emitQbeLoop(allocator, &mf, 2);
-    defer allocator.free(qbe);
+    const zero = try emitQbeLoop(allocator, &mf, 0);
+    defer allocator.free(zero);
+    const one = try emitQbeLoop(allocator, &mf, 1);
+    defer allocator.free(one);
 
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "%loop_r =l call $heaven_main()") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r =l copy %loop_r") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "call $printf(l $fmt, l %loop_r)") != null);
-    try std.testing.expect(std.mem.indexOf(u8, qbe, "ret 0") != null);
+    try std.testing.expect(std.mem.indexOf(u8, zero, "%r =l call $heaven_main()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, one, "%r =l call $heaven_main()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, zero, "%loop_cond") == null);
+    try std.testing.expect(std.mem.indexOf(u8, one, "%loop_cond") == null);
 }
