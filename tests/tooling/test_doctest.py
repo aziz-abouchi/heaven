@@ -2,6 +2,7 @@
 import importlib.util
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "doctest.py"
@@ -64,6 +65,16 @@ class DoctestExtractionTests(unittest.TestCase):
             present = Path(tmp) / "present.md"
             present.write_text("no commands", encoding="utf-8")
             self.assertEqual(DOCTEST.missing_targets([present]), [])
+
+    def test_nonzero_repl_exit_is_a_failure_even_without_error_marker(self):
+        completed = DOCTEST.subprocess.CompletedProcess(
+            args=["heaven", "repl"], returncode=7, stdout="unexpected exit", stderr=""
+        )
+        with patch.object(DOCTEST.subprocess, "run", return_value=completed):
+            output, errors = DOCTEST.run_session(["1 + 1"])
+        self.assertEqual(output, "unexpected exit")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("status 7", errors[0][2])
 
 
 if __name__ == "__main__":
