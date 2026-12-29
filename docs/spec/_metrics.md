@@ -699,3 +699,8 @@ Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtr
 #### Refus conservateur des compteurs d'instructions
 
 Le compteur `instructions` reste `insufficient_evidence` dans la matrice v2 actuelle, y compris au scope processus. Les providers de compteurs d'instructions peuvent multiplex(er) des événements, échantillonner, appliquer des filtres de privilège ou exposer des règles de reset différentes. Le couple source/horloge générique de HVP2 v2 ne suffit pas à caractériser ces propriétés. L'acceptation est différée à un contrat provider-aware versionné (issue #550), plutôt que déduite d'une source OS ou d'une horloge CPU.
+
+
+#### Limite de représentation de la température dans HVP2 v2
+
+HVP2 v2 encode la valeur numérique sous forme non signée `u64`. Pour `temperature/millidegrees_celsius`, cela ne représente donc que les valeurs supérieures ou égales à zéro. Les températures négatives ne peuvent pas être encodées fidèlement dans cette version. Elles ne doivent pas être décalées implicitement vers une autre échelle ni converties en Kelvin sans que l'unité et la transformation soient explicites. Le futur contrat signé de #537 devra prendre en charge les valeurs négatives avec des tags et unités versionnés. La matrice d'attribution v2 ne lève pas cette limitation de représentation.
