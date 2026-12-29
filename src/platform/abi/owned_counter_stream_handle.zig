@@ -110,7 +110,13 @@ pub const OwnedCounterStreamHandle = opaque {
     /// the handle live and retryable. The backing bytes remain caller-owned.
     pub fn destroy(self: *OwnedCounterStreamHandle, token: Token) HandleError!void {
         const state = try self.getState();
-        try state.stream.release(token);
+        // A prior explicit release already invalidated the lease and reset
+        // the tracker. Destroy must still be able to end the storage lifetime.
+        if (state.stream.lease.initialized) {
+            try state.stream.release(token);
+        } else if (state.stream.lease.transfer_pending) {
+            return error.TransferPending;
+        }
         state.magic = 0;
     }
 };
@@ -157,21 +163,36 @@ test "opaque handle uses caller storage without hidden allocation" {
     try std.testing.expectError(error.InvalidHandle, initialized.handle.destroy(initialized.token));
 }
 
+test "opaque handle can be destroyed after explicit release" {
+    var storage: [STORAGE_SIZE]u8 align(STORAGE_ALIGNMENT) = undefined;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 1 };
+    const initialized = try OwnedCounterStreamHandle.init(storage[0..], [_]u8{10} ** 16, 10, fixtureContract(), clock);
+    try initialized.handle.release(initialized.token);
+    try initialized.handle.destroy(initialized.token);
+    try std.testing.expectError(error.InvalidHandle, initialized.handle.release(initialized.token));
+}
+
 test "opaque handle rejects undersized storage before writing" {
-    var storage: [STORAGE_SIZE - 1]u8 align(STORAGE_ALIGNMENT) = undefined;
+    var storage: [STORAGE_SIZE - 1]u8 align(STORAGE_ALIGNMENT) = [_]u8{0xAA} ** (STORAGE_SIZE - 1);
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{3} ** 16, .epoch = 1 };
     try std.testing.expectError(
         error.StorageTooSmall,
         OwnedCounterStreamHandle.init(storage[0..], [_]u8{8} ** 16, 8, fixtureContract(), clock),
     );
+    for (storage) |byte| try std.testing.expectEqual(@as(u8, 0xAA), byte);
 }
 
 test "opaque handle rejects misaligned storage before writing" {
     if (STORAGE_ALIGNMENT <= 1) return error.SkipZigTest;
-    var storage: [STORAGE_SIZE + STORAGE_ALIGNMENT]u8 align(1) = undefined;
+    var storage: [STORAGE_SIZE + STORAGE_ALIGNMENT]u8 align(1) = [_]u8{0xBB} ** (STORAGE_SIZE + STORAGE_ALIGNMENT);
+    const base = @intFromPtr(&storage);
+    const offset: usize = if (base % STORAGE_ALIGNMENT == 0) 1 else 0;
+    try std.testing.expect(base + offset < base + STORAGE_ALIGNMENT);
+    const before = storage;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 1 };
     try std.testing.expectError(
         error.StorageMisaligned,
-        OwnedCounterStreamHandle.init(storage[1..], [_]u8{9} ** 16, 9, fixtureContract(), clock),
+        OwnedCounterStreamHandle.init(storage[offset..], [_]u8{9} ** 16, 9, fixtureContract(), clock),
     );
+    try std.testing.expectEqualSlices(u8, &before, &storage);
 }
