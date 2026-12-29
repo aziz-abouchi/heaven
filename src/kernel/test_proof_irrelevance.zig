@@ -48,3 +48,20 @@ test "Non-Proof Irrelevance - Deux elements distincts dans Type_0 restent differ
     const is_equal = try conv.areEqual(elem1, elem2);
     try std.testing.expect(!is_equal);
 }
+
+
+test "symbolic universe levels are not collapsed to concrete zero" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
+    var conv = Conversion.init(allocator, &tc);
+
+    const u = ast.UniverseLevel{ .concrete = 1 };
+    const v = ast.UniverseLevel{ .concrete = 2 };
+    const left_level = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    const right_level = ast.UniverseLevel{ .max = .{ .a = &v, .b = &u } };
+    const left = ast.Term{ .sort = .{ .type_sort = left_level } };
+    const right = ast.Term{ .sort = .{ .type_sort = right_level } };
+
+    try std.testing.expect(!(try conv.areEqual(left, right)));
+}
