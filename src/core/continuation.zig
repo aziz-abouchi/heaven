@@ -474,3 +474,26 @@ test "throwCont releases discarded frames and owns restored frames" {
     try std.testing.expectEqual(@as(u32, 5), env.refs);
     try std.testing.expectEqual(@as(u32, 2), stack.depth());
 }
+
+test "captureCont allocation failure preserves stack and Env ownership" {
+    const env = try expr.Env.create(std.testing.allocator);
+    defer env.unref();
+
+    var stack = CaptureStack.init(std.testing.allocator);
+    defer stack.deinit();
+    try stack.push(.{ .prompt = 7, .position = 0, .env = env });
+    try stack.push(.{ .prompt = 7, .position = 1, .env = env });
+
+    const refs_before = env.refs;
+    const depth_before = stack.depth();
+    var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+    failing.fail_index = failing.alloc_index;
+
+    try std.testing.expectError(
+        error.OutOfMemory,
+        captureCont(&stack, 7, failing.allocator()),
+    );
+    try std.testing.expectEqual(depth_before, stack.depth());
+    try std.testing.expectEqual(refs_before, env.refs);
+    try std.testing.expect(failing.has_induced_failure);
+}
