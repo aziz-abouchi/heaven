@@ -87,10 +87,10 @@ class GreenFastHarnessTests(unittest.TestCase):
             counterbalanced_round_order(["A"], -1)
 
     def test_version_parser_rejects_successful_unknown_option_diagnostic(self):
-        self.assertIsNone(parse_version_output("Unknown option: --version\\n", "", 0))
-        self.assertIsNone(parse_version_output("usage: tool\\n", "", 0))
-        self.assertIsNone(parse_version_output("tool 1.2\\n", "", 2))
-        self.assertEqual(parse_version_output("tool 1.2\\n", "", 0), "tool 1.2")
+        self.assertIsNone(parse_version_output("Unknown option: --version\n", "", 0))
+        self.assertIsNone(parse_version_output("usage: tool\n", "", 0))
+        self.assertIsNone(parse_version_output("tool 1.2\n", "", 2))
+        self.assertEqual(parse_version_output("tool 1.2\n", "", 0), "tool 1.2")
 
     def test_p95_uses_nearest_rank(self):
         self.assertEqual(percentile(list(range(1, 21)), 0.95), 19)
