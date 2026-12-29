@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">Ordonnancement contrebalancé des benchmarks</title>
+  <desc id="desc">Quatre implémentations sont exécutées dans quatre ordres cycliques, puis le sens est inversé au cycle suivant. Chaque implémentation occupe chaque position une fois par cycle.</desc>
+  <rect x="1" y="1" width="958" height="518" rx="18" fill="#ffffff" stroke="#d1d5db"/>
+  <text x="36" y="48" font-family="sans-serif" font-size="25" font-weight="700" fill="#111827">Mesurer sans confondre langage et dérive temporelle</text>
+  <text x="36" y="78" font-family="sans-serif" font-size="15" fill="#4b5563">Permutation seedée, rotation par round, inversion du sens à chaque cycle complet</text>
+  <g font-family="sans-serif" font-size="16" fill="#111827">
+    <text x="42" y="139" font-weight="700">Round</text>
+    <text x="225" y="139" font-weight="700">Position 1</text>
+    <text x="405" y="139" font-weight="700">Position 2</text>
+    <text x="585" y="139" font-weight="700">Position 3</text>
+    <text x="765" y="139" font-weight="700">Position 4</text>
+  </g>
+  <g stroke="#e5e7eb" fill="none">
+    <path d="M36 155H924M36 225H924M36 295H924M36 365H924M36 435H924"/>
+  </g>
+  <g font-family="sans-serif" font-size="16" fill="#111827" text-anchor="middle">
+    <text x="70" y="198" font-weight="700">1</text><text x="70" y="268" font-weight="700">2</text><text x="70" y="338" font-weight="700">3</text><text x="70" y="408" font-weight="700">4</text>
+  </g>
+  <g font-family="sans-serif" font-size="17" font-weight="600" text-anchor="middle">
+    <rect x="155" y="164" width="140" height="44" rx="9" fill="#dbeafe"/><text x="225" y="192" fill="#1e3a8a">C</text>
+    <rect x="335" y="164" width="140" height="44" rx="9" fill="#dcfce7"/><text x="405" y="192" fill="#14532d">Zig</text>
+    <rect x="515" y="164" width="140" height="44" rx="9" fill="#fef3c7"/><text x="585" y="192" fill="#78350f">Rust</text>
+    <rect x="695" y="164" width="140" height="44" rx="9" fill="#f3e8ff"/><text x="765" y="192" fill="#581c87">Heaven</text>
+    <rect x="155" y="234" width="140" height="44" rx="9" fill="#dcfce7"/><text x="225" y="262" fill="#14532d">Zig</text>
+    <rect x="335" y="234" width="140" height="44" rx="9" fill="#fef3c7"/><text x="405" y="262" fill="#78350f">Rust</text>
+    <rect x="515" y="234" width="140" height="44" rx="9" fill="#f3e8ff"/><text x="585" y="262" fill="#581c87">Heaven</text>
+    <rect x="695" y="234" width="140" height="44" rx="9" fill="#dbeafe"/><text x="765" y="262" fill="#1e3a8a">C</text>
+    <rect x="155" y="304" width="140" height="44" rx="9" fill="#fef3c7"/><text x="225" y="332" fill="#78350f">Rust</text>
+    <rect x="335" y="304" width="140" height="44" rx="9" fill="#f3e8ff"/><text x="405" y="332" fill="#581c87">Heaven</text>
+    <rect x="515" y="304" width="140" height="44" rx="9" fill="#dbeafe"/><text x="585" y="332" fill="#1e3a8a">C</text>
+    <rect x="695" y="304" width="140" height="44" rx="9" fill="#dcfce7"/><text x="765" y="332" fill="#14532d">Zig</text>
+    <rect x="155" y="374" width="140" height="44" rx="9" fill="#f3e8ff"/><text x="225" y="402" fill="#581c87">Heaven</text>
+    <rect x="335" y="374" width="140" height="44" rx="9" fill="#fef3c7"/><text x="405" y="402" fill="#78350f">Rust</text>
+    <rect x="515" y="374" width="140" height="44" rx="9" fill="#dcfce7"/><text x="585" y="402" fill="#14532d">Zig</text>
+    <rect x="695" y="374" width="140" height="44" rx="9" fill="#dbeafe"/><text x="765" y="402" fill="#1e3a8a">C</text>
+  </g>
+  <text x="36" y="475" font-family="sans-serif" font-size="14" fill="#4b5563">Cycle suivant : ordre inversé, puis rotations. Les ordres effectifs sont archivés avec chaque campagne.</text>
+  <text x="36" y="498" font-family="sans-serif" font-size="13" fill="#6b7280">Équilibrer les positions réduit le biais d'ordre ; cela ne supprime pas l'autocorrélation ni la dérive thermique.</text>
+</svg>
