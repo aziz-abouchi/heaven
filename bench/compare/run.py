@@ -72,12 +72,32 @@ def rapl_counter():
 
 
 def energy_delta(before, after):
+    """Return a wrap-aware delta only for the same identified RAPL domain.
+
+    Counter values from different domains or counter ranges are incomparable.
+    Missing/invalid wrap metadata must remain unavailable, never be guessed.
+    """
     if before is None or after is None:
         return None
-    delta = after["value_uj"] - before["value_uj"]
-    if delta < 0 and before.get("max_uj"):
-        delta += before["max_uj"]
-    return delta if delta >= 0 else None
+    if before.get("domain") != after.get("domain"):
+        return None
+    before_max = before.get("max_uj")
+    after_max = after.get("max_uj")
+    if before_max != after_max:
+        return None
+    start = before.get("value_uj")
+    end = after.get("value_uj")
+    if not isinstance(start, int) or not isinstance(end, int):
+        return None
+    if start < 0 or end < 0:
+        return None
+    if end >= start:
+        return end - start
+    if not isinstance(before_max, int) or before_max <= 0:
+        return None
+    if start >= before_max or end >= before_max:
+        return None
+    return (before_max - start) + end
 
 
 def command_version(command):
