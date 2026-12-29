@@ -36,6 +36,14 @@ class Wait4AccountingTests(unittest.TestCase):
         self.assertIsNotNone(sample["cpu_seconds"])
         self.assertIsNotNone(sample["rss_peak_kib"])
 
+    def test_child_reaped_after_deadline_is_still_a_timeout(self):
+        sample = RUNNER.run_measured([
+            sys.executable, "-c", "import time; time.sleep(0.08)"
+        ], 0.02)
+        self.assertEqual(sample["status"], "timeout")
+        self.assertEqual(sample["cpu_source"], "wait4_rusage_direct_child")
+        self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child_linux_kib")
+
     def test_nonzero_exit_is_not_reported_as_success(self):
         sample = RUNNER.run_measured([
             sys.executable, "-c", "import sys; print('bad'); sys.exit(7)"
