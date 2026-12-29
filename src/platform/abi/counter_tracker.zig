@@ -178,6 +178,7 @@ test "counter tracker establishes baseline then emits exact deltas" {
     const next = try tracker.observe(contract, clock, 2, 145);
     try std.testing.expectEqual(@as(u64, 45), next.delta.value);
     try std.testing.expectEqual(DeltaQuality.exact, next.delta.quality);
+    try std.testing.expect(next.delta.collection_window == null);
 }
 
 test "counter tracker handles explicit wrap width without overflow" {
