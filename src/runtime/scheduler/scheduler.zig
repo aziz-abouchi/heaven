@@ -1089,3 +1089,47 @@ test "task terminal transitions preserve an outstanding runtime continuation lea
     try scheduler.cancelTask(0);
     try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
 }
+
+test "timed wait abort and cancellation both clear deadlines" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 805, .state = .running });
+    try scheduler.add(.{ .id = 806, .state = .ready });
+
+    const aborted = try scheduler.beginTimedWait(0, 7005, 50);
+    try scheduler.abortWait(aborted);
+    try std.testing.expectEqual(TaskState.running, scheduler.taskAt(0).?.state);
+    try std.testing.expect(scheduler.taskAt(0).?.wait_deadline_ns == null);
+    try std.testing.expectEqual(WaitResolution.aborted, scheduler.taskAt(0).?.last_wait_resolution);
+
+    const cancelled = try scheduler.beginTimedWait(1, 7006, 75);
+    try std.testing.expectEqual(Scheduler.CancelWaitOutcome.cancelled, try scheduler.cancelWait(cancelled));
+    try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(1).?.state);
+    try std.testing.expect(scheduler.taskAt(1).?.wait_deadline_ns == null);
+    try std.testing.expectEqual(WaitResolution.cancelled, scheduler.taskAt(1).?.last_wait_resolution);
+    try scheduler.tick(100);
+    try std.testing.expectEqual(@as(usize, 0), scheduler.expireTimedWaits());
+}
+
+test "timed wait expiry resolves all due tasks but preserves later deadlines" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 807, .state = .ready });
+    try scheduler.add(.{ .id = 808, .state = .running });
+    try scheduler.add(.{ .id = 809, .state = .ready });
+
+    _ = try scheduler.beginTimedWait(0, 7007, 10);
+    _ = try scheduler.beginTimedWait(1, 7008, 20);
+    _ = try scheduler.beginTimedWait(2, 7009, 10);
+    try scheduler.tick(10);
+
+    try std.testing.expectEqual(@as(usize, 2), scheduler.expireTimedWaits());
+    try std.testing.expectEqual(WaitResolution.timed_out, scheduler.taskAt(0).?.last_wait_resolution);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
+    try std.testing.expectEqual(@as(?u64, 20), scheduler.taskAt(1).?.wait_deadline_ns);
+    try std.testing.expectEqual(WaitResolution.timed_out, scheduler.taskAt(2).?.last_wait_resolution);
+
+    try scheduler.tick(10);
+    try std.testing.expectEqual(@as(usize, 1), scheduler.expireTimedWaits());
+    try std.testing.expectEqual(WaitResolution.timed_out, scheduler.taskAt(1).?.last_wait_resolution);
+}
