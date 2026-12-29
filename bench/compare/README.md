@@ -15,7 +15,7 @@ Sans `--require-all`, un compilateur absent est signalé `unavailable` et les au
 
 ## Mesures
 
-- **FAST** : durée murale par exécution, médiane et p95 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
+- **FAST** : durée murale par exécution, médiane et p95 (nearest-rank) des répétitions. Le rapport distingue invocations/s et unités de travail sémantiques/s. La durée de compilation est enregistrée séparément.
 - **GREEN** : temps CPU utilisateur+système et RSS maximal du processus enfant direct via `wait4(2)`/`rusage` sur POSIX ; énergie package RAPL avant/après quand lisible. Sur les plateformes sans `wait4`, durée et sortie restent mesurées, mais CPU/RSS sont `null`.
 - Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions, mesures brutes et méthodes/scope d'attribution CPU/RSS sont conservés dans le JSON.
 - Les compteurs non disponibles restent `null`. Les allocations, octets alloués et octets copiés ne sont pas déduits du RSS : ils restent explicitement indisponibles jusqu'à instrumentation dédiée.
@@ -24,6 +24,10 @@ Sans `--require-all`, un compilateur absent est signalé `unavailable` et les au
 - Le front de Pareto utilise les axes mesurés en commun par toutes les implémentations réussies (durée, RSS, énergie). Il exige au moins deux axes partagés ; les axes utilisés sont consignés dans le JSON/CSV.
 
 La durée murale mesurée par échantillon inclut le lancement du processus et sa terminaison (ainsi que la capture de sa sortie) : c'est une mesure de latence « processus frais », pas une mesure isolée du corps de la fonction. Une exécution de chauffe est exclue, puis chaque répétition démarre un nouveau processus. Pour les microcharges, publier aussi des lots suffisamment longs ou un mode boucle dédié avant d'interpréter de petits écarts.
+
+## Contrat des fixtures et unités de travail
+
+Chaque workload déclare un nom d'unité et un nombre d'unités par invocation. Le débit métier est calculé à partir de ce compte déclaré, tandis que le débit d'invocations reste séparé. Chaque source de fixture est épinglée par son identifiant Git blob SHA-1 ; le runner refuse de compiler une source modifiée tant que le manifeste n'a pas été révisé. Cette empreinte détecte une dérive de fichier, mais ne prouve pas à elle seule l'équivalence sémantique entre langages : le compte doit toujours être audité et les sorties exactes comparées.
 
 ## Équité et limites
 
