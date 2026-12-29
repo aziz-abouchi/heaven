@@ -35,6 +35,8 @@ jobs:
         run: node tests/hab_runtime_error_detection.js
       - name: Check WASM host ABI inventory against Zig externs
         run: node tests/wasm_host_abi_contract.js
+      - name: Check native Heaven HTTP entrypoint
+        run: node --test tests/web/test_native_http_entrypoint.mjs
       - name: Check Hab Web Components adapter contract
         run: node tests/hab_web_components_contract.js
       - name: Check Hab Web Target manifest contract
