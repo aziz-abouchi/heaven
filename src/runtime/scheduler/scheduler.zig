@@ -74,7 +74,7 @@ pub const Scheduler = struct {
             .unavailable;
         return budget_mod.evaluateTaskCpu(
             .{ .cpu_ns = task.cpu_budget_ns },
-            .{ .value = value, .scope = .task },
+            .{ .value = value, .scope = .task, .kind = .cpu_time_ns },
         );
     }
     /// Advances the monotonic scheduler clock without allowing wraparound.
