@@ -34,52 +34,43 @@ compteurs d'allocations, températures multi-capteurs, puissance
 instantanée et budgets effectivement appliqués par le scheduler. Les
 mesures globales de `/proc/net/dev` ne devront jamais être présentées
 comme une attribution à un processus.
-## Constat
+## État courant et diagnostic historique
 
-`src/core/profiler.zig` implémente `Profiler{start, stop}`
-retournant un `ResourceMetrics`. Depuis le 2026-12-25, les mesures
-non disponibles sont représentées par `null` et non par zéro ; les
-champs non collectés (cycles, instructions, allocations, réseau)
-restent explicitement indisponibles. Le pic RSS est normalisé en octets
-et la température n'est lue que si l'appelant choisit explicitement
-une zone thermique. L'énergie RAPL reste une mesure du domaine matériel
-(package), pas une attribution au processus :
+Le diagnostic ci-dessous décrit l'état initial de la conception, pas
+l'état actuel du code. Il est conservé comme historique de décision
+pour expliquer les corrections apportées depuis septembre 2026.
 
-    ResourceMetrics {
-        energy_joules            : ?f64,
-        memory_peak_bytes        : ?u64,
-        cpu_cycles               : ?u64,
-        cpu_instructions         : ?u64,
-        memory_allocations       : ?u64,
-        memory_bytes             : ?u64,
-        network_bytes_sent       : ?u64,
-        network_bytes_recv       : ?u64,
-        wall_time_ns             : ?u64,
-        cpu_time_ns              : ?u64,
-        cpu_usage_percent        : ?f64,
-        temperature_millicelsius : ?i64,
-    }
+À l'origine, `src/core/profiler.zig` exposait des scalaires nus,
+l'accès RAPL n'était pas suffisamment qualifié, et certaines erreurs
+de lecture pouvaient être confondues avec une valeur nulle. Ces
+constats ont motivé l'introduction de `Metric(T)`, de
+`Precision`, des scopes d'observation et des enveloppes de preuve.
+Ils ne doivent plus être lus comme une description de l'implémentation
+actuelle.
 
-`src/platform/profiler_linux.zig` lit RAPL directement :
-`/sys/class/powercap/intel-rapl/intel-rapl:0/energy_uj`, sans
-capability, sans distinguer mesure de l'estimation. Un appelant qui
-reçoit `energy_joules = 0.0` ne peut pas savoir si :
-- l'énergie mesurée est réellement 0 (impossible physiquement),
-- RAPL n'existe pas sur cette machine,
-- la lecture a échoué silencieusement (`catch 0`).
+État vérifiable dans les modules ABI et profiler :
 
-Quatre problèmes structurants :
+- `Metric(T)` distingue une valeur mesurée, estimée ou indisponible ;
+  une indisponibilité n'est pas encodée par zéro.
+- `Profile` et `ProfileTree` fournissent une identité canonique et
+  rejettent les collisions de contenu.
+- `MetricEnvelope` porte kind, unité, scope, source, horloge,
+  fenêtre, qualité et provenance.
+- HVP2 sérialise un nombre borné d'enveloppes sans allocation.
+- L'évaluation d'attribution est séparée de la validation structurelle
+  de l'enveloppe. Elle reste conservatrice et dépend des preuves
+  d'attribution fournies par le collecteur.
+- Les fenêtres identifiées et les taux exacts refusent les horloges
+  non monotones, non identifiées ou de durée nulle.
+- Le profiler natif expose encore principalement des mesures de scope
+  processus. Les compteurs énergie RAPL restent de scope domaine
+  matériel et ne doivent pas être attribués au processus ou à une tâche.
 
-1. **Pas de précision typée**. `f64` et `u64` nus — contrairement
-   à `_platform.md` P3.
-2. **Pas de capability**. La lecture RAPL est un accès device qui
-   exige `EnergyCap` (`_platform.md` P1).
-3. **Pas scopé**. `start()` / `stop()` manuels violent la
-   contrainte 1 de `_runtime.md` : `Profile` doit être un effet
-   scopé (`bracket`).
-4. **Pas un terme**. `ResourceMetrics` est un struct C non
-   réifiable : impossible de le hasher, comparer, stocker, ou
-   l'injecter dans un `EGraph`.
+Les limites restantes sont réelles : la collecte exhaustive, les
+providers multi-plateformes, l'attribution CPU au worker/tâche, le
+réseau par processus et l'enforcement effectif des budgets ne sont
+pas tous implémentés. Les primitives d'évaluation de budget ne
+constituent pas à elles seules une préemption du scheduler.
 
 ## Décision structurante — `Profile` est un terme
 
