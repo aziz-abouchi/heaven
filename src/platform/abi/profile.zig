@@ -529,3 +529,29 @@ test "Profile : computeId preserves distinct IEEE-754 signed zero bit patterns" 
 
     try std.testing.expect(positive_id != negative_id);
 }
+
+
+test "Profile : computeId preserves distinct NaN payloads without validating physical domain" {
+    const nan_a: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    const nan_b: f64 = @bitCast(@as(u64, 0x7ff8000000000002));
+
+    var first = Profile.empty();
+    first.energy = .{ .measured = nan_a };
+    const first_id = first.computeId();
+
+    var second = Profile.empty();
+    second.energy = .{ .measured = nan_b };
+    const second_id = second.computeId();
+
+    try std.testing.expect(first_id != second_id);
+}
+
+test "Profile : computeId distinguishes positive and negative infinity" {
+    var positive = Profile.empty();
+    positive.energy = .{ .measured = std.math.inf(f64) };
+
+    var negative = Profile.empty();
+    negative.energy = .{ .measured = -std.math.inf(f64) };
+
+    try std.testing.expect(positive.computeId() != negative.computeId());
+}
