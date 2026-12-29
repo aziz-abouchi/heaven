@@ -83,6 +83,17 @@ class FixtureContractTests(unittest.TestCase):
                 self.assertEqual(RUNNER.git_blob_sha1(source.read_bytes()),
                                  impl["source_git_blob_sha1"], impl["source"])
 
+
+    def test_workload_contract_rejects_non_object_implementations(self):
+        base = {"work_unit_name": "terms", "work_units_per_invocation": 3,
+                "implementations": [{"source": "x.hvn", "source_git_blob_sha1": "0" * 40}]}
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload([])
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload(dict(base, implementations=[None]))
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn"}]))
+
     def test_changed_fixture_has_different_identity(self):
         self.assertNotEqual(RUNNER.git_blob_sha1(b"reviewed\n"),
                             RUNNER.git_blob_sha1(b"changed\n"))
