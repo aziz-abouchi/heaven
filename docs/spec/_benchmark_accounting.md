@@ -48,3 +48,12 @@ La CI exécute les tests Python sous `bench/test_*.py`. Ces tests valident le co
 - Alternative écartée : `RUSAGE_CHILDREN` cumulatif, car son maximum RSS n'est pas un delta attribuable à un enfant individuel.
 - Risque résiduel : les enfants descendants ne sont pas attribués ; les unités RSS non documentées restent indisponibles. Une interruption système de `wait4` est retentée ; une erreur terminale déclenche une tentative de terminaison et de reap avant retour `wait_failed`.
 - Changement lié : PR de remplacement du prélèvement procfs par `wait4`.
+
+
+## Contrat des fixtures et unités sémantiques
+
+Chaque implémentation du manifeste porte un identifiant Git blob SHA-1 de sa source. Avant compilation, le runner recalcule cet identifiant et refuse la mesure en cas de divergence. Cela empêche qu'une modification de fixture conserve silencieusement l'ancien compte de travail.
+
+Le manifeste déclare aussi `work_unit_name` et `work_units_per_invocation`. Le rapport distingue `invocations_per_second`, nombre d'exécutions de processus par seconde, de `throughput_units_per_second`, unités sémantiques déclarées par seconde. Il expose également `invocations_requested` et `invocations_effective`.
+
+**Limite épistémique :** le hash prouve seulement l'identité des octets de la fixture par rapport au manifeste. Il ne prouve ni le compte sémantique ni l'équivalence entre implémentations. Ces derniers exigent un audit du code, les mêmes résultats observables et, lorsque possible, des tests de contrat propres à chaque workload. Une modification de source nécessite une revue explicite du compte de travail et la mise à jour coordonnée du manifeste.
