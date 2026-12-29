@@ -175,14 +175,39 @@ def run_measured(argv, timeout):
             "stdout": stdout, "stderr": stderr,
         }
 
-    # Portable fallback: procfs sampling is explicitly weaker and may miss
-    # short-lived children. Unsupported metrics remain null.
+    # Portable fallback: retain wall-time and output validation, but do not
+    # invent per-child CPU/RSS attribution when the platform lacks wait4.
+    try:
+        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file)
+    except OSError as exc:
+        out_file.close()
+        err_file.close()
+        return {"status": "unavailable", "error": str(exc)}
+    timed_out = False
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        process.kill()
+        process.wait()
+    elapsed = time.perf_counter() - started
+    after_energy = rapl_counter()
+    out_file.seek(0)
+    err_file.seek(0)
+    stdout = out_file.read().decode("utf-8", "replace")
+    stderr = err_file.read().decode("utf-8", "replace")
     out_file.close()
     err_file.close()
-    return {"status": "unavailable",
-            "error": "per-child wait4 accounting is unavailable on this platform",
-            "wall_seconds": None, "cpu_seconds": None, "rss_peak_kib": None,
-            "cpu_source": None, "rss_source": None}
+    returncode = process.returncode
+    return {
+        "status": "timeout" if timed_out else ("success" if returncode == 0 else "failed"),
+        "returncode": returncode, "wall_seconds": elapsed,
+        "cpu_seconds": None, "rss_peak_kib": None,
+        "cpu_source": None, "rss_source": None,
+        "energy_package_uj": energy_delta(before_energy, after_energy),
+        "energy_domain": before_energy.get("domain") if before_energy else None,
+        "stdout": stdout, "stderr": stderr,
+    }
 
 
 def expand(argv, values):
