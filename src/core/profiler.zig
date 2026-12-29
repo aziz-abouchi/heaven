@@ -62,8 +62,8 @@ fn measuredOrUnavailable(comptime T: type, value: ?T) abi_mod.Metric(T) {
     return if (value) |v| .{ .measured = v } else .unavailable;
 }
 
-/// Projects only process-attributable fields. Hardware-domain energy,
-/// current RSS (not supplied), CPU cycles, network and temperature are
+/// Projects only fields whose current contract establishes process scope.
+/// current RSS (not supplied), hardware counters with unspecified attribution,
 /// intentionally excluded rather than being assigned a misleading scope.
 pub fn toProfileSnapshot(metrics: ResourceMetrics) ResourceProfileSnapshot {
     var profile = abi_mod.Profile.empty();
@@ -71,7 +71,7 @@ pub fn toProfileSnapshot(metrics: ResourceMetrics) ResourceProfileSnapshot {
     profile.wall_time = measuredOrUnavailable(u64, metrics.wall_time_ns);
     profile.cpu_time = measuredOrUnavailable(u64, metrics.cpu_time_ns);
     profile.peak_rss = measuredOrUnavailable(u64, metrics.memory_peak_bytes);
-    profile.instructions = measuredOrUnavailable(u64, metrics.cpu_instructions);
+    // Hardware instruction counters have no explicit process attribution yet.
     profile.allocations = measuredOrUnavailable(u64, metrics.memory_allocations);
     // rss means current RSS, which ResourceMetrics does not provide.
     // energy is package/domain energy and is not process-attributable.
@@ -218,7 +218,7 @@ test "resource metrics project only process-attributable fields into Profile" {
     try std.testing.expectEqual(@as(?u64, 120), snapshot.profile.wall_time.valueOrNull());
     try std.testing.expectEqual(@as(?u64, 75), snapshot.profile.cpu_time.valueOrNull());
     try std.testing.expectEqual(@as(?u64, 4096), snapshot.profile.peak_rss.valueOrNull());
-    try std.testing.expectEqual(@as(?u64, 900), snapshot.profile.instructions.valueOrNull());
+    try std.testing.expect(!snapshot.profile.instructions.isAvailable());
     try std.testing.expectEqual(@as(?u64, 12), snapshot.profile.allocations.valueOrNull());
     try std.testing.expect(!snapshot.profile.rss.isAvailable());
     try std.testing.expect(!snapshot.profile.energy.isAvailable());
