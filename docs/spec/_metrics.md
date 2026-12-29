@@ -903,3 +903,30 @@ de possession séparées. Une libération rejetée (token obsolète ou transfert
 en attente) ne touche pas à la baseline : le lease doit d'abord accepter
 l'opération, puis seulement le tracker est réinitialisé. Une restauration après crash devra établir une
 baseline conservatrice.
+
+
+### Ingestion de BoundObservation dans OwnedCounterStream
+
+Le chemin `observeBound` relie désormais l'enveloppe validée au compteur cumulatif
+et à son lease. Il vérifie le token avant toute mutation, valide le snapshot
+complet du contrat, puis extrait la valeur mesurée depuis l'enveloppe. Le
+contrat lié doit être identique à celui du stream ; une simple égalité de hash
+n'est pas suffisante.
+
+Le tracker actuel ne sait représenter que des deltas `exact` ou `sampled`.
+Le chemin lié accepte donc uniquement la paire cohérente :
+`sampling = exact` avec `quality = exact`, ou `sampling = sampled` avec
+`quality = sampled`. Les valeurs estimées, indisponibles, partielles et les
+qualités qui ne peuvent pas être conservées sont rejetées avant mutation.
+Cette restriction est volontaire : elle évite de transformer silencieusement
+une observation estimée/partielle en delta exact. L'API brute `observe`
+reste disponible pour compatibilité, mais ne transporte pas la provenance
+de l'enveloppe ; le chemin lié est préférable pour l'ingestion provider.
+
+Les tests vérifient la baseline et le delta lié, le refus de contrat différent,
+la préservation de la qualité sampled et le rejet atomique des valeurs ou
+qualités non représentables. Ce contrôle reste structurel : il ne prouve ni
+l'authenticité du provider, ni la vérité de ses déclarations, ni la continuité
+cryptographiquement attestée. Les accès concurrents restent soumis à la
+sérialisation externe et l'encapsulation des champs mutables est suivie dans
+#576. Exécution locale/CI à confirmer sur le SHA exact.
