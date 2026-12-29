@@ -3464,7 +3464,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             defer new_env.unref();
             try new_env.bindings.ensureTotalCapacity(
                 engine.allocator,
-                new_env.bindings.count() + @as(usize, @intCast(@min(clause.num_patterns, 2))),
+                new_env.bindings.count() + @as(u32, @intCast(@min(clause.num_patterns, 2))),
             );
 
             const msg_val = proc_cur.mailbox.orderedRemove(0);
