@@ -55,6 +55,15 @@ pub const Window = struct {
         if (!a.clock.sameOrigin(b.clock)) return null;
         return std.math.order(a.start_ns, b.start_ns);
     }
+
+    /// Returns null for distinct origins. Half-open adjacent or empty
+    /// windows do not overlap. Both operands are validated first.
+    pub fn overlaps(a: Window, b: Window) WindowError!?bool {
+        try a.validate();
+        try b.validate();
+        if (!a.clock.sameOrigin(b.clock)) return null;
+        return a.start_ns < b.end_ns and b.start_ns < a.end_ns;
+    }
 };
 
 test "clock identity requires domain instance and epoch equality" {
@@ -105,4 +114,27 @@ test "unidentified clock windows cannot produce durations or ordering" {
     const window = Window{ .clock = unknown, .start_ns = 1, .end_ns = 2 };
     try std.testing.expectError(error.UnidentifiedClock, window.durationNs());
     try std.testing.expectError(error.UnidentifiedClock, Window.compareStart(window, window));
+}
+
+test "window overlap respects half-open boundaries and empty windows" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{4} ** 16, .epoch = 3 };
+    const left = Window{ .clock = clock, .start_ns = 0, .end_ns = 10 };
+    const adjacent = Window{ .clock = clock, .start_ns = 10, .end_ns = 20 };
+    const nested = Window{ .clock = clock, .start_ns = 2, .end_ns = 8 };
+    const empty = Window{ .clock = clock, .start_ns = 10, .end_ns = 10 };
+    try std.testing.expect((try Window.overlaps(left, adjacent)) == false);
+    try std.testing.expect((try Window.overlaps(left, nested)) == true);
+    try std.testing.expect((try Window.overlaps(left, empty)) == false);
+    try std.testing.expect((try Window.overlaps(empty, empty)) == false);
+}
+
+test "window overlap refuses distinct origins and malformed windows" {
+    const a_clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{5} ** 16, .epoch = 3 };
+    var b_clock = a_clock;
+    b_clock.epoch += 1;
+    const a = Window{ .clock = a_clock, .start_ns = 0, .end_ns = 10 };
+    const b = Window{ .clock = b_clock, .start_ns = 2, .end_ns = 8 };
+    try std.testing.expect((try Window.overlaps(a, b)) == null);
+    const reversed = Window{ .clock = a_clock, .start_ns = 9, .end_ns = 8 };
+    try std.testing.expectError(error.ReversedWindow, Window.overlaps(a, reversed));
 }
