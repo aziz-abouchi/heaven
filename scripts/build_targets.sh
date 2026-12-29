@@ -54,8 +54,8 @@ should_parallelize() {
 
 parallel_mode="${HEAVEN_PARALLEL_BUILDS:-auto}"
 case "$parallel_mode" in
-    1|true|yes) parallel_enabled=1 ;;
-    0|false|no) parallel_enabled=0 ;;
+    1) parallel_enabled=1 ;;
+    0) parallel_enabled=0 ;;
     auto)
         if should_parallelize; then parallel_enabled=1; else parallel_enabled=0; fi
         ;;
