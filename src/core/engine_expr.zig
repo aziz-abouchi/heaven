@@ -776,11 +776,14 @@ pub const Engine = struct {
     /// prepare its public PID value, publish the record, then consume the ID.
     fn createProcess(self: *Engine, handler: Id, initial_state: Id) EvalError!Id {
         const pid = try self.processIdCandidate();
-        const pid_value = try self.store.int(@intCast(pid));
         try self.processes.put(self.allocator, pid, .{
             .handler = handler,
             .state = initial_state,
         });
+        const pid_value = self.store.int(@intCast(pid)) catch |err| {
+            _ = self.processes.remove(pid);
+            return err;
+        };
         self.commitProcessId(pid);
         return pid_value;
     }
