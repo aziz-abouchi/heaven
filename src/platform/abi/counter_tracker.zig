@@ -76,7 +76,7 @@ pub const CounterTracker = struct {
 
         const id = contract.computeId();
         if (!self.initialized) {
-            self.store(id, clock, sequence, value);
+            self.store(contract, id, clock, sequence, value);
             return .baseline;
         }
         if (id != self.contract_id or self.contract_value == null or !std.meta.eql(contract, self.contract_value.?)) return error.ContractChanged;
@@ -114,7 +114,7 @@ pub const CounterTracker = struct {
         return .reset_detected;
     }
 
-    fn store(self: *CounterTracker, id: u64, clock: ClockIdentity, sequence: u64, value: u64) void {
+    fn store(self: *CounterTracker, contract: ProviderContract, id: u64, clock: ClockIdentity, sequence: u64, value: u64) void {
         self.initialized = true;
         self.contract_id = id;
         self.contract_value = contract;
