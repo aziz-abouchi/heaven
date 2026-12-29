@@ -12,6 +12,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 
 - [`_interop_codegen.md`](./_interop_codegen.md) : première tranche exécutable de contrats ABI neutres vers WIT et C ; générateur scalaire limité, sans prétendre produire un composant WASM.
+- [`_foreign_source_translation.md`](./_foreign_source_translation.md) : contrat de traduction du code externe vers Heaven lorsque les gains FAST/GREEN sont mesurés ; FFI conservée en fallback sûr, plan/proposition non encore implémenté.
 
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes des composants et gates Correctness/GREEN/FAST.

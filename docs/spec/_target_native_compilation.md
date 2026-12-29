@@ -24,6 +24,12 @@ Each capability use is assigned one strategy in the target capability plan:
 
 The choice is per capability and may differ within one program. A backend can reuse native scheduling while implementing a Heaven-specific ownership check, for example. It must not classify a whole runtime as either reusable or unusable.
 
+### Source translation versus target-native lowering
+
+The four strategies above describe how a Heaven capability is realized on a selected target. They do not by themselves decide whether an imported foreign implementation should remain behind an ABI boundary or be translated into Heaven source/Core first.
+
+That earlier decision is local to the imported unit and uses the separate `Reuse/FFI`, `Adapt`, `Translate` or `Reject` contract in [`_foreign_source_translation.md`](./_foreign_source_translation.md). Translation is eligible only when source semantics, ownership and effects are modeled and differential validation passes; it is selected automatically only when measured FAST and/or GREEN gains justify it, including the translation/compile amortization cost. If evidence is insufficient, keep the declared FFI path or reject the import. The selected Heaven Core is then lowered using the target-native strategies in this document.
+
 ## 3. Target Capability Analysis
 
 A target profile records, at minimum:
