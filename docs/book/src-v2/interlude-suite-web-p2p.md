@@ -119,3 +119,22 @@ La roadmap peut être ambitieuse ; les affirmations de disponibilité doivent re
 - [Knowledge et ontologie](../../spec/_ontology.md)
 - [CAS et E-Graph](../../transform.md) et [moteurs logiques](../../spec/_logic.md)
 - [Décisions architecturales](../../spec/_decisions.md)
+
+
+## Les rôles ne sont pas des niveaux de confiance
+
+Dans un domaine Heaven, un nœud ne reçoit jamais « la confiance » en bloc. Son identité cryptographique prouve seulement quelle clé contrôle la connexion. Un credential signé établit son appartenance au domaine. Une politique lui attribue ensuite des capacités limitées. Enfin, les résultats qu'il produit restent à vérifier indépendamment.
+
+On peut distinguer plusieurs rôles : l'autorité racine (protégée et rarement en ligne), l'administrateur de sécurité (enrôlement et révocation), l'opérateur (drain et santé), le worker (jobs assignés), le relay (acheminement), le publisher (publication d'artefacts), le verifier (exécution d'un checker) et l'observer (lecture). Ces rôles ne s'héritent pas automatiquement. Un relay ne peut pas admettre un pair ; un worker ne peut pas devenir administrateur ; un publisher ne peut pas certifier son artefact ; un verifier ne peut pas certifier sa propre sortie.
+
+Chaque commande est autorisée par le destinataire, selon la capacité exacte, le domaine, la ressource, le budget, l'expiration et la politique courante. Une interface qui masque un bouton n'est pas une barrière de sécurité. Le serveur natif vérifie à nouveau le droit à chaque opération sensible, y compris au renouvellement d'un job long.
+
+## Protéger les messages et survivre aux incidents
+
+Un message P2P doit être lié à une version de protocole, un domaine, un émetteur, un destinataire, une session authentifiée, un numéro de séquence, un nonce, une échéance et un contenu canonique borné. Cela empêche qu'un message valide dans un domaine soit rejoué dans un autre, ou qu'une ancienne commande soit rejouée après révocation. Les octets signés doivent avoir une représentation canonique non ambiguë. Le choix des algorithmes reste confié à un fournisseur cryptographique éprouvé ; Heaven ne réimplémente pas la cryptographie.
+
+Il faut aussi anticiper les pairs Sybil, l'isolation de découverte (*eclipse*), l'empoisonnement des routes, les relais malveillants, l'équivoque, les floods et les workers compromis. Les limites de connexions, files, CPU, mémoire, stockage et vérification s'appliquent avant et après authentification. La disponibilité d'un pair ne prouve pas son honnêteté.
+
+En cas de compromission, le domaine doit pouvoir préserver les traces, mettre le pair en quarantaine, révoquer ses credentials et capacités, renouveler les clés concernées, drainer ses jobs, invalider les résultats affectés, restaurer un état vérifié puis ré-enrôler le nœud. Le Studio doit rendre visibles séparément identité, adhésion, rôle, capacités, révocation, quotas et état de vérification — jamais un simple voyant « trusted ».
+
+La matrice des rôles, le format des messages, les scénarios d'attaque et les runbooks sont spécifiés dans [la sécurité Zero Trust P2P](../../spec/_p2p_zero_trust.md) et suivis dans [#713](https://github.com/aziz-abouchi/heaven/issues/713).
