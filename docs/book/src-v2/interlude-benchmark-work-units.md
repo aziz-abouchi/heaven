@@ -55,3 +55,6 @@ Deux programmes peuvent traiter le même million d'éléments et produire la mê
 ### Décrire la stratégie d'une fixture
 
 Le manifeste doit préciser si une implémentation utilise une boucle, une récursion terminale, une récursion non terminale ou plusieurs passes. Cette étiquette permet d'interpréter le résultat même lorsque le compilateur n'est pas installé. Elle reste déclarative : elle doit être revue avec la source et ne remplace pas l'inspection du code généré.
+
+
+Le chantier de fixtures appariées (boucle contre boucle, récursion contre récursion, puis profils idiomatiques séparés) est suivi dans [#667](https://github.com/aziz-abouchi/heaven/issues/667). Les étiquettes de stratégie du manifeste sont une première traçabilité, pas un substitut à ces fixtures contrôlées.
