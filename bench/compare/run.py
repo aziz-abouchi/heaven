@@ -287,6 +287,20 @@ def validate_workload(workload):
     return name, count
 
 
+def resolve_fixture_path(relative_path):
+    """Resolve a manifest fixture without allowing absolute or escaping paths."""
+    if not isinstance(relative_path, str) or not relative_path.strip():
+        raise ValueError("fixture source path must be a non-empty string")
+    candidate = Path(relative_path)
+    if candidate.is_absolute():
+        raise ValueError("fixture source path must be repository-relative")
+    resolved = (ROOT / candidate).resolve()
+    try:
+        resolved.relative_to(ROOT.resolve())
+    except ValueError as exc:
+        raise ValueError("fixture source path escapes the repository root") from exc
+    return resolved
+
 def semantic_throughput(work_units, median_wall_seconds):
     """Return declared semantic work per second, or None without a valid duration."""
     if median_wall_seconds is None or median_wall_seconds <= 0:
@@ -352,7 +366,7 @@ def main():
             language = impl["language"]
             if args.language and language.lower() not in {x.lower() for x in args.language}:
                 continue
-            source = (ROOT / impl["source"]).resolve()
+            source = resolve_fixture_path(impl["source"])
             if not source.is_file():
                 result["implementations"].append({"language": language, "status": "missing_source"})
                 hard_failure = True
