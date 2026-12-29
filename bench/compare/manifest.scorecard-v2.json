@@ -4,15 +4,15 @@
   "description": "Counterbalanced native scorecard. Results are comparable only within each workload and the recorded host/compiler profile.",
   "workloads": [
     {
-      "id": "pow_recursive_3_30",
-      "description": "Linear recursive exponentiation 3^30 with the same recurrence and integer width in each implementation.",
-      "expected_stdout": "205891132094649",
-      "unit": "one pow(3,30) evaluation",
+      "id": "sum_squares_3m",
+      "description": "Sum of squares from 1 through 3,000,000: Heaven uses tail recursion; the other implementations use their idiomatic native loops. The mathematical workload and integer result are identical.",
+      "expected_stdout": "9000004500000500000",
+      "unit": "one sum of squares from 1 through 3,000,000",
       "implementations": [
         {
           "language": "Heaven",
           "compiler": "heaven-qbe",
-          "source": "bench/compare/programs/pow_recursive.hvn",
+          "source": "bench/compare/programs/sum_squares.hvn",
           "compile": [
             "./zig-out/bin/heaven",
             "compile-qbe",
@@ -27,7 +27,7 @@
         {
           "language": "C",
           "compiler": "cc -O3 -DNDEBUG -march=native",
-          "source": "bench/compare/programs/pow_recursive.c",
+          "source": "bench/compare/programs/sum_squares.c",
           "compile": [
             "cc",
             "-O3",
@@ -44,7 +44,7 @@
         {
           "language": "C++",
           "compiler": "c++ -O3 -DNDEBUG -march=native",
-          "source": "bench/compare/programs/pow_recursive.cpp",
+          "source": "bench/compare/programs/sum_squares.cpp",
           "compile": [
             "c++",
             "-O3",
@@ -61,7 +61,7 @@
         {
           "language": "Rust",
           "compiler": "rustc -C opt-level=3 -C target-cpu=native",
-          "source": "bench/compare/programs/pow_recursive.rs",
+          "source": "bench/compare/programs/sum_squares.rs",
           "compile": [
             "rustc",
             "-C",
@@ -79,7 +79,7 @@
         {
           "language": "Zig",
           "compiler": "zig build-exe -O ReleaseFast -mcpu=native",
-          "source": "bench/compare/programs/pow_recursive.zig",
+          "source": "bench/compare/programs/sum_squares.zig",
           "compile": [
             "zig",
             "build-exe",
@@ -96,7 +96,7 @@
         {
           "language": "Go",
           "compiler": "go build -trimpath -ldflags=-s -w",
-          "source": "bench/compare/programs/pow_recursive.go",
+          "source": "bench/compare/programs/sum_squares.go",
           "compile": [
             "go",
             "build",
