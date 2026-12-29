@@ -1,5 +1,8 @@
 ## 2026-12-29 — Propagation des erreurs Matrix et validation des identifiants
 
+- Les identifiants `BobId` ne rebouclent plus après `maxInt(u32)` : le dernier identifiant est attribué une seule fois, puis `IdExhausted` est retourné ; `clear` réinitialise explicitement l'état d'épuisement.
+
+
 - Les fusions et saturations Matrix propagent les erreurs d'allocation au lieu de les ignorer.
 - Les identifiants de nœuds inconnus sont rejetés avant mutation de l'union-find ; les égalités sur des identifiants inconnus renvoient false.
 - Les arêtes refusent les endpoints inconnus avant publication ; la synthèse distingue `NodeNotFound` de `OutOfMemory`.
