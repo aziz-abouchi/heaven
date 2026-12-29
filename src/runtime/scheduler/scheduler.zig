@@ -40,7 +40,8 @@ pub const Scheduler = struct {
         for (self.tasks.items) |existing| {
             if (existing.id == task.id) return AddError.DuplicateTaskId;
             if (task.actor_id) |actor_id| {
-                if (existing.actor_id != actor_id) continue;
+                const existing_actor_id = existing.actor_id orelse continue;
+                if (existing_actor_id != actor_id) continue;
                 if (existing.state == .finished or existing.state == .cancelled) continue;
                 if (task.state == .finished or task.state == .cancelled) continue;
                 return AddError.DuplicateLiveActorTask;
