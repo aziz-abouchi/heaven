@@ -889,7 +889,13 @@ restent des erreurs.
 
 Cette composition est une primitive locale et synchrone. Elle ne rend pas
 les accès concurrents thread-safe : le handle complet doit être sérialisé
-par un propriétaire d'exécution. Elle ne fournit ni persistance, ni fencing
+par un propriétaire d'exécution. **Limite d'encapsulation actuelle :** les
+membres mutables `lease` et `tracker` de la structure sont directement
+accessibles aux appelants Zig ; un appelant peut donc contourner le wrapper
+et appeler le tracker directement. Le handle fournit aujourd'hui une discipline
+d'API, pas une frontière d'autorisation non contournable. La fermeture de ce
+chemin est suivie dans #576 ; ne pas utiliser ce type comme frontière de
+sécurité tant que #576 n'est pas résolu. Elle ne fournit ni persistance, ni fencing
 après redémarrage, ni transfert inter-processus. Ces garanties restent
 distinctement suivies dans #563 et #569. La libération efface également la baseline locale après invalidation du token,
 ce qui empêche une éventuelle réutilisation du handle de relier deux périodes
