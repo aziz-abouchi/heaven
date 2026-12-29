@@ -235,6 +235,28 @@ test "counter tracker always breaks continuity on a sequence gap without typed e
     try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(unproven));
 }
 
+test "counter tracker never infers wrap across a sequence gap" {
+    var contract = fixtureContract();
+    contract.reset = .wraps;
+    contract.wrap_bits = 8;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{12} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 250);
+    const gap = try tracker.observe(contract, clock, 3, 5);
+    try std.testing.expectEqual(
+        @as(std.meta.Tag(ObservationResult), .continuity_lost),
+        std.meta.activeTag(gap),
+    );
+    const after_rebase = try tracker.observe(contract, clock, 4, 9);
+    try std.testing.expectEqual(@as(u64, 4), after_rebase.delta.value);
+
+    tracker.reset();
+    _ = try tracker.observe(contract, clock, 1, 250);
+    const adjacent = try tracker.observe(contract, clock, 2, 5);
+    try std.testing.expectEqual(@as(u64, 11), adjacent.delta.value);
+    try std.testing.expect(adjacent.delta.wrapped);
+}
+
 test "counter tracker treats exact latest replay as an idempotent duplicate" {
     const contract = fixtureContract();
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{15} ** 16, .epoch = 1 };
