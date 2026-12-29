@@ -20,20 +20,10 @@ pub const Conversion = struct {
 
     /// Vérifie l'égalité définitionnelle t1 == t2
     pub fn areEqual(self: *Conversion, t1: ast.Term, t2: ast.Term) ConversionError!bool {
-        // Proof irrelevance SUSPENDUE : l'ancienne forme retournait true
-        // dès que t1 était une preuve — sans vérifier t2 ni que les deux
-        // Proof irrelevance : deux termes qui habitent Prop sont égaux.
-        // Réactivé 2026-10-19 (après vérif : test_proof_irrelevance passe,
-        // 402+ tests kernel + test-files restent verts). Audit β/ι reste
-        // à faire pour les cas marginaux (hcomp, Glue) — non présents.
-        if ((self.isProof(t1) and self.isProof(t2))) return true;
+        // Proof irrelevance is not definitional equality. In particular,
+        // identifying arbitrary inhabitants of Prop would collapse distinct
+        // identity proofs and silently introduce UIP-like behavior.
         return self.alphaBetaEqual(t1, t2);
-    }
-
-    fn isProof(self: *Conversion, t: ast.Term) bool {
-        const type_t = self.tc.infer(t) catch return false;
-        const sort_t = self.tc.inferSort(type_t) catch return false;
-        return sort_t == .prop;
     }
 
     fn alphaBetaEqual(self: *Conversion, t1: ast.Term, t2: ast.Term) ConversionError!bool {
@@ -71,8 +61,20 @@ pub const Conversion = struct {
             .prop => s2 == .prop,
             .type_sort => |l1| switch (s2) {
                 .prop => false,
-                .type_sort => |l2| (l1.getConcrete() orelse 0) == (l2.getConcrete() orelse 0),
+                .type_sort => |l2| universeLevelsEqual(l1, l2),
             },
+        };
+    }
+
+    fn universeLevelsEqual(a: ast.UniverseLevel, b: ast.UniverseLevel) bool {
+        if (a.getConcrete()) |left| {
+            if (b.getConcrete()) |right| return left == right;
+        }
+        if (std.meta.activeTag(a) != std.meta.activeTag(b)) return false;
+        return switch (a) {
+            .concrete => |level| level == b.concrete,
+            .max => |m| universeLevelsEqual(m.a.*, b.max.a.*) and
+                universeLevelsEqual(m.b.*, b.max.b.*),
         };
     }
 
@@ -87,6 +89,7 @@ pub const Conversion = struct {
                     .lift => |l| switch (arg_red) {
                         .class => |c| {
                             const app_term = try self.allocator.create(ast.Term);
+                            errdefer self.allocator.destroy(app_term);
                             const arg_ptr = try self.allocator.create(ast.Term);
                             app_term.* = l.func_f.*;
                             arg_ptr.* = c.element.*;
@@ -104,6 +107,7 @@ pub const Conversion = struct {
                 }
 
                 const func_ptr = try self.allocator.create(ast.Term);
+                errdefer self.allocator.destroy(func_ptr);
                 const arg_ptr = try self.allocator.create(ast.Term);
                 func_ptr.* = fn_red;
                 arg_ptr.* = arg_red;
