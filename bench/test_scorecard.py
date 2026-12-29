@@ -8,7 +8,7 @@ from scorecard import bootstrap_median_ci, checked_energy_delta, shuffled_rounds
 
 class ScorecardTests(unittest.TestCase):
     def test_manifest_validation_accepts_unique_workloads_and_languages(self):
-        manifest = {"schema_version": 1, "workloads": [{
+        manifest = {"schema_version": 1, "suite": "test-suite", "workloads": [{
             "id": "w1", "expected_stdout": "42", "implementations": [{
                 "language": "C", "source": "bench/a.c",
                 "compile": ["cc", "a.c"], "run": ["./a"]
@@ -26,6 +26,12 @@ class ScorecardTests(unittest.TestCase):
         errors = validate_manifest(manifest)
         self.assertTrue(any("unique" in error for error in errors))
         self.assertTrue(any("repository-relative" in error for error in errors))
+
+    def test_manifest_validation_rejects_missing_or_blank_suite(self):
+        base = {"schema_version": 1, "workloads": [{"id": "w1", "expected_stdout": "42", "implementations": [{"language": "C", "source": "bench/a.c", "compile": ["cc", "a.c"], "run": ["./a"]}]}]}
+        self.assertTrue(any("suite" in error for error in validate_manifest(base)))
+        base["suite"] = "   "
+        self.assertTrue(any("suite" in error for error in validate_manifest(base)))
 
     def test_manifest_validation_rejects_non_object_root(self):
         self.assertTrue(validate_manifest([]))
