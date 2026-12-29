@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+  <title>Boucle d'observabilité et d'optimisation native de Heaven</title>
+  <desc>Cycle en six étapes : observer, diagnostiquer, proposer, vérifier, mesurer, accepter ou revenir en arrière. Les preuves et les mesures brutes accompagnent chaque décision.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+    <style>
+      .node{fill:#f8fafc;stroke:#334155;stroke-width:2;rx:16}
+      .label{font:600 22px sans-serif;fill:#0f172a;text-anchor:middle}
+      .sub{font:15px sans-serif;fill:#475569;text-anchor:middle}
+      .edge{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+      .note{font:16px sans-serif;fill:#334155;text-anchor:middle}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1198" height="418" rx="20" fill="#ffffff" stroke="#cbd5e1"/>
+  <g>
+    <rect class="node" x="35" y="75" width="165" height="100"/>
+    <text class="label" x="117" y="115">Observer</text><text class="sub" x="117" y="143">mesures brutes</text>
+    <rect class="node" x="245" y="75" width="165" height="100"/>
+    <text class="label" x="327" y="115">Diagnostiquer</text><text class="sub" x="327" y="143">faits / hypothèses</text>
+    <rect class="node" x="455" y="75" width="165" height="100"/>
+    <text class="label" x="537" y="115">Proposer</text><text class="sub" x="537" y="143">candidats + risques</text>
+    <rect class="node" x="665" y="75" width="165" height="100"/>
+    <text class="label" x="747" y="115">Vérifier</text><text class="sub" x="747" y="143">sémantique / preuves</text>
+    <rect class="node" x="875" y="75" width="165" height="100"/>
+    <text class="label" x="957" y="115">Mesurer</text><text class="sub" x="957" y="143">avant / après</text>
+    <rect class="node" x="875" y="260" width="165" height="100"/>
+    <text class="label" x="957" y="300">Décider</text><text class="sub" x="957" y="328">accepter / rollback</text>
+    <path class="edge" d="M200 125 H240"/><path class="edge" d="M410 125 H450"/><path class="edge" d="M620 125 H660"/><path class="edge" d="M830 125 H870"/><path class="edge" d="M957 175 V255"/>
+    <path class="edge" d="M875 310 H790 V385 H117 V180"/>
+    <text class="note" x="595" y="405">Chaque décision conserve contexte, patch, métriques, risques et statut de preuve.</text>
+    <text class="sub" x="830" y="292">rollback si échec</text>
+  </g>
+</svg>
