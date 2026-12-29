@@ -95,8 +95,8 @@ class FixtureContractTests(unittest.TestCase):
         self.assertEqual(workload["work_unit_name"], "recursive_calls")
         self.assertEqual(workload["work_units_per_invocation"], 2_692_537)
         self.assertEqual(len(workload["implementations"]), 4)
-        self.assertTrue(all(item["algorithmic_strategy"].startswith("non_tail_recursive")
-                            for item in workload["implementations"]))
+        self.assertEqual({item["algorithmic_strategy"] for item in workload["implementations"]},
+                         {"non_tail_recursive"})
 
     def test_manifest_pins_every_current_fixture(self):
         import json
