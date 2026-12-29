@@ -26,6 +26,7 @@ pub const HandleError = stream_mod.StreamError || error{
     StorageMisaligned,
     InvalidHandle,
     LeaseNotActive,
+    LeaseStillActive,
 };
 
 /// Opaque handle. The caller owns the backing storage for the full handle
