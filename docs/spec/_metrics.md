@@ -539,3 +539,44 @@ monotones distinctes, ou deux sessions de la même horloge après redémarrage,
 ne partagent pas nécessairement une origine. Les tests de `compareStart`
 exercent l'ordre total des timestamps uniquement dans le cas d'une origine
 identique et refusent les comparaisons entre instances ou domaines différents.
+
+
+## Agrégation conservative des deltas (première tranche)
+
+Le module `metric_aggregate.zig` expose `sumDeltas(a, b)`, une primitive
+volontairement limitée à deux deltas non chevauchants. Elle n'agrège pas les
+gauge (RSS, température, fréquence) ni les compteurs cumulatifs, qui exigent
+respectivement une règle de sélection/échantillonnage ou un calcul de delta
+entre observations ordonnées.
+
+Chaque entrée doit :
+- être une enveloppe structurellement valide et disponible ;
+- porter une fenêtre identifiée, non vide, dont la durée égale `window_ns` ;
+- avoir un `ClockDomain` égal à celui de l'origine de sa fenêtre ;
+- utiliser une sémantique `delta` explicite et un Kind additif autorisé.
+
+Les deux entrées doivent partager Kind, Unit, Scope, Source et MethodId, et
+leurs fenêtres doivent avoir la même origine d'horloge sans se chevaucher.
+Les fenêtres adjacentes sont admises. Les additions utilisent une opération
+vérifiée : un dépassement retourne `Overflow`, jamais un wraparound.
+
+La précision résultante est la moins forte des deux précisions : une entrée
+estimée rend le résultat estimé. Une entrée indisponible est rejetée et n'est
+jamais assimilée à zéro. Les identifiants des deux enveloppes d'entrée sont
+conservés et triés pour rendre l'ordre des arguments sans effet sur cette
+partie de l'identité.
+
+Le résultat expose séparément :
+- `covered_ns`, somme des durées effectivement couvertes ;
+- `span_ns`, durée de l'intervalle englobant ;
+- `has_gaps`, vrai si l'intervalle englobant contient des trous.
+
+Cette distinction évite de présenter deux fenêtres disjointes comme une
+couverture continue. Elle ne constitue pas encore une preuve d'exhaustivité,
+d'indépendance statistique ou d'attribution correcte au Scope annoncé.
+Les consommateurs doivent valider l'attribution et la provenance en amont.
+
+**Limites de cette tranche :** pas d'agrégation de plus de deux entrées, pas
+de réduction déterministe d'une collection, pas de dédoublonnage, pas de
+fusion d'histogrammes, pas de moyenne, pas de gestion d'incertitude et pas
+d'authentification cryptographique de provenance. HVP2 v2 n'est pas modifié.
