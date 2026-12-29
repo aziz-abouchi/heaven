@@ -92,7 +92,8 @@
             "SumSquares"
           ],
           "compile_kind": "compile",
-          "runtime": "java"
+          "runtime": "java",
+          "source": "bench/compare/programs/sum_squares.java"
         },
         {
           "language": "JavaScript (Node.js)",
@@ -107,7 +108,8 @@
             "{source}"
           ],
           "compile_kind": "syntax_check_only",
-          "runtime": "node"
+          "runtime": "node",
+          "source": "bench/compare/programs/sum_squares.js"
         }
       ]
     },
@@ -200,7 +202,8 @@
             "MemoryTouch"
           ],
           "compile_kind": "compile",
-          "runtime": "java"
+          "runtime": "java",
+          "source": "bench/compare/programs/memory_touch.java"
         },
         {
           "language": "JavaScript (Node.js)",
@@ -215,7 +218,8 @@
             "{source}"
           ],
           "compile_kind": "syntax_check_only",
-          "runtime": "node"
+          "runtime": "node",
+          "source": "bench/compare/programs/memory_touch.js"
         }
       ]
     }
