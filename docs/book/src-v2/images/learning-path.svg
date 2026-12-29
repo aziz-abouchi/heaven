@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="300" viewBox="0 0 1120 300" role="img" aria-labelledby="title desc">
+  <title id="title">Parcours d'apprentissage de Heaven</title>
+  <desc id="desc">Neuf étapes progressives, du premier programme à l'exploration des fondements, reliées par une flèche.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3 z" fill="#64748b"/></marker>
+    <style>
+      .box{fill:#f8fafc;stroke:#64748b;stroke-width:1.5;rx:12}
+      .t{font:600 15px system-ui,sans-serif;fill:#0f172a}
+      .s{font:12px system-ui,sans-serif;fill:#334155}
+      .n{font:700 12px system-ui,sans-serif;fill:#475569}
+    </style>
+  </defs>
+  <path d="M80 142 H1040" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <g transform="translate(20 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">01</text><text class="t" x="14" y="55">Découvrir</text><text class="s" x="14" y="82">Installer</text><text class="s" x="14" y="100">REPL</text></g>
+  <g transform="translate(142 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">02</text><text class="t" x="14" y="55">Exprimer</text><text class="s" x="14" y="82">Fonctions</text><text class="s" x="14" y="100">Motifs</text></g>
+  <g transform="translate(264 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">03</text><text class="t" x="14" y="55">Composer</text><text class="s" x="14" y="82">Types</text><text class="s" x="14" y="100">Modules</text></g>
+  <g transform="translate(386 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">04</text><text class="t" x="14" y="55">Calculer</text><text class="s" x="14" y="82">Pureté</text><text class="s" x="14" y="100">Effets</text></g>
+  <g transform="translate(508 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">05</text><text class="t" x="14" y="55">Ressources</text><text class="s" x="14" y="82">Ownership</text><text class="s" x="14" y="100">QTT</text></g>
+  <g transform="translate(630 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">06</text><text class="t" x="14" y="55">Raisonner</text><text class="s" x="14" y="82">Types dep.</text><text class="s" x="14" y="100">Preuves</text></g>
+  <g transform="translate(752 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">07</text><text class="t" x="14" y="55">Systèmes</text><text class="s" x="14" y="82">Acteurs</text><text class="s" x="14" y="100">Protocoles</text></g>
+  <g transform="translate(874 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">08</text><text class="t" x="14" y="55">Compiler</text><text class="s" x="14" y="82">Core / MIR</text><text class="s" x="14" y="100">Backends</text></g>
+  <g transform="translate(996 78)"><rect class="box" width="112" height="126"/><text class="n" x="14" y="24">09</text><text class="t" x="14" y="55">Explorer</text><text class="s" x="14" y="82">HoTT</text><text class="s" x="14" y="100">Cubical</text></g>
+  <text class="s" x="560" y="250" text-anchor="middle">Chaque étape renvoie à un exemple exécutable, un exercice et une spécification de référence.</text>
+</svg>
