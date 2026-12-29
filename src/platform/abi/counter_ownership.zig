@@ -121,7 +121,9 @@ pub const Lease = struct {
     }
 
     fn allZero(bytes: []const u8) bool {
-    for (bytes) |byte| if (byte != 0) return true;
+    for (bytes) |byte| {
+        if (byte != 0) return false;
+    }
     return true;
 }
 
