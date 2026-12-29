@@ -1,5 +1,8 @@
 ## 2026-12-29 — Initialisation fallible du Scope et du Typer
 
+- Les chemins LSP hover et diagnostics propagent désormais les erreurs de construction du bridge AST au lieu de poursuivre avec un Store partiel après un échec d'allocation.
+
+
 - L'initialisation du Scope échoue maintenant si le frame global obligatoire ne peut pas être créé ; elle ne publie plus un scope vide.
 - L'initialisation du Typer propage les échecs d'insertion des bindings intégrés et nettoie son état partiel.
 - Les points d'entrée CLI et LSP propagent les erreurs d'initialisation.
