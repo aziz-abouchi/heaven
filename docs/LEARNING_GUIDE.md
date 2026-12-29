@@ -222,7 +222,7 @@ Tutoriels pilotes : « un chemin est-il une fonction ? », « transport dans une
 Le lecteur doit pouvoir avancer sans commencer par l'architecture interne. Le chemin recommandé est :
 
 1. Installer Heaven, exécuter un exemple et ouvrir le REPL.
-2. Lire et écrire des expressions infixes, des fonctions et des équations par motifs.
+2. Lire et écrire les expressions infixes et fonctions effectivement prises en charge ; introduire motifs et équations multi-clauses selon leur statut réel dans le chapitre.
 3. Construire des types, parcourir des structures et composer des fonctions.
 4. Comprendre pureté, paresse explicite, effets et handlers.
 5. Comprendre ownership et QTT avant les API qui transfèrent des ressources.
