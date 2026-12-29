@@ -191,6 +191,32 @@ test "derived rate rejects nonmonotonic clock and unavailable value" {
     try std.testing.expectError(error.UnavailableValue, DerivedRate.fromAggregate(aggregate));
 }
 
+test "derived rate accepts canonical batch aggregate" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{0x72} ** 16, .epoch = 5 };
+    var ids = [_]u64{0} ** aggregate_mod.MAX_BATCH_SAMPLES;
+    ids[0] = 77;
+    const batch = BatchAggregateResult{
+        .kind = .instructions,
+        .unit = .count,
+        .scope = .process,
+        .source = .profiler,
+        .method_id = 18,
+        .clock = clock,
+        .window = .{ .clock = clock, .start_ns = 0, .end_ns = 1_000_000_000 },
+        .covered_ns = 1_000_000_000,
+        .span_ns = 1_000_000_000,
+        .has_gaps = false,
+        .value = .{ .measured = 42 },
+        .quality = .{ .sampled = true },
+        .input_ids = ids,
+        .input_count = 1,
+    };
+    const derived = try DerivedRate.fromBatch(batch);
+    try std.testing.expectEqual(@as(u64, 42), derived.rate.amount);
+    try std.testing.expectEqual(@as(u64, 1_000_000_000), derived.rate.duration_ns);
+    try std.testing.expect(derived.quality.sampled);
+}
+
 test "derived rate can be validated after transport or direct construction" {
     var derived = try DerivedRate.fromAggregate(fixtureAggregate());
     try derived.validate();
