@@ -1,0 +1,183 @@
+//! Typed rate projection preserving aggregate semantics and evidence dimensions.
+//! The scalar Rate remains the sole arithmetic implementation.
+const std = @import("std");
+const aggregate_mod = @import("metric_aggregate.zig");
+const rate_mod = @import("metric_rate.zig");
+const precision_mod = @import("precision.zig");
+const envelope_mod = @import("profile_envelope.zig");
+const clock_mod = @import("clock_identity.zig");
+
+pub const Rate = rate_mod.Rate;
+pub const Precision = precision_mod.Precision;
+pub const QualitySummary = aggregate_mod.QualitySummary;
+pub const AggregateResult = aggregate_mod.AggregateResult;
+pub const BatchAggregateResult = aggregate_mod.BatchAggregateResult;
+pub const Kind = envelope_mod.Kind;
+pub const Unit = envelope_mod.Unit;
+pub const Scope = envelope_mod.Scope;
+pub const Source = envelope_mod.Source;
+pub const ClockIdentity = clock_mod.ClockIdentity;
+pub const Window = clock_mod.Window;
+
+pub const DerivedRateError = error{
+    InvalidAggregate,
+    UnavailableValue,
+    NonMonotonicClock,
+    EmptyCoverage,
+    InvalidCoverage,
+} || rate_mod.RateError;
+
+/// A typed rate view over an aggregate. `rate.duration_ns` is covered time,
+/// not the bounding span when the aggregate contains gaps.
+pub const DerivedRate = struct {
+    kind: Kind,
+    numerator_unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    bounding_window: Window,
+    covered_ns: u64,
+    span_ns: u64,
+    has_gaps: bool,
+    rate: Rate,
+    precision: Precision,
+    quality: QualitySummary,
+    aggregate_id: u64,
+
+    pub fn fromAggregate(value: AggregateResult) DerivedRateError!DerivedRate {
+        return fromParts(
+            value.kind, value.unit, value.scope, value.source, value.method_id,
+            value.clock, value.window, value.covered_ns, value.span_ns, value.has_gaps,
+            value.value, value.quality, value.computeId(),
+        );
+    }
+
+    pub fn fromBatch(value: BatchAggregateResult) DerivedRateError!DerivedRate {
+        return fromParts(
+            value.kind, value.unit, value.scope, value.source, value.method_id,
+            value.clock, value.window, value.covered_ns, value.span_ns, value.has_gaps,
+            value.value, value.quality, value.computeId(),
+        );
+    }
+
+    /// Stable non-cryptographic identity; it is not an authenticity proof.
+    pub fn computeId(self: DerivedRate) u64 {
+        var h = std.hash.Wyhash.init(0);
+        hashU64(&h, self.aggregate_id);
+        hashU64(&h, self.rate.amount);
+        hashU64(&h, self.rate.duration_ns);
+        return h.final();
+    }
+};
+
+fn fromParts(
+    kind: Kind,
+    numerator_unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    window: Window,
+    covered_ns: u64,
+    span_ns: u64,
+    has_gaps: bool,
+    metric: precision_mod.Metric(u64),
+    quality: QualitySummary,
+    aggregate_id: u64,
+) DerivedRateError!DerivedRate {
+    window.validate() catch return error.InvalidAggregate;
+    if (!clock.sameOrigin(window.clock)) return error.InvalidAggregate;
+    if (clock.domain != .monotonic) return error.NonMonotonicClock;
+    const span = window.durationNs() catch return error.InvalidAggregate;
+    if (span == 0 or covered_ns == 0) return error.EmptyCoverage;
+    if (span != span_ns or covered_ns > span_ns) return error.InvalidCoverage;
+    if (has_gaps != (covered_ns != span_ns)) return error.InvalidCoverage;
+    const amount = metric.valueOrNull() orelse return error.UnavailableValue;
+    const exact_rate = Rate{ .amount = amount, .duration_ns = covered_ns };
+    return .{
+        .kind = kind,
+        .numerator_unit = numerator_unit,
+        .scope = scope,
+        .source = source,
+        .method_id = method_id,
+        .clock = clock,
+        .bounding_window = window,
+        .covered_ns = covered_ns,
+        .span_ns = span_ns,
+        .has_gaps = has_gaps,
+        .rate = exact_rate,
+        .precision = metric.precision(),
+        .quality = quality,
+        .aggregate_id = aggregate_id,
+    };
+}
+
+fn hashU64(h: *std.hash.Wyhash, value: u64) void {
+    const bytes = [8]u8{
+        @truncate(value), @truncate(value >> 8), @truncate(value >> 16), @truncate(value >> 24),
+        @truncate(value >> 32), @truncate(value >> 40), @truncate(value >> 48), @truncate(value >> 56),
+    };
+    h.update(&bytes);
+}
+
+fn fixtureAggregate() AggregateResult {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{0x71} ** 16, .epoch = 4 };
+    return .{
+        .kind = .instructions, .unit = .count, .scope = .process, .source = .profiler,
+        .method_id = 17, .clock = clock,
+        .window = .{ .clock = clock, .start_ns = 100, .end_ns = 2_000_000_100 },
+        .covered_ns = 2_000_000_000, .span_ns = 2_000_000_000, .has_gaps = false,
+        .value = .{ .measured = 3 }, .quality = .{}, .input_ids = .{ 11, 12 },
+    };
+}
+
+test "derived rate preserves aggregate semantics and exact rational" {
+    const derived = try DerivedRate.fromAggregate(fixtureAggregate());
+    try std.testing.expectEqual(Kind.instructions, derived.kind);
+    try std.testing.expectEqual(Unit.count, derived.numerator_unit);
+    try std.testing.expectEqual(Scope.process, derived.scope);
+    try std.testing.expectEqual(Source.profiler, derived.source);
+    try std.testing.expectEqual(Precision.measured, derived.precision);
+    try std.testing.expectEqual(@as(u64, 3), derived.rate.amount);
+    try std.testing.expectEqual(@as(u64, 2_000_000_000), derived.rate.duration_ns);
+    try std.testing.expectEqual(@as(u64, 1), try derived.rate.floorPerSecond());
+}
+
+test "derived rate uses covered time and preserves gaps" {
+    var aggregate = fixtureAggregate();
+    aggregate.window.end_ns = 3_000_000_100;
+    aggregate.span_ns = 3_000_000_000;
+    aggregate.covered_ns = 2_000_000_000;
+    aggregate.has_gaps = true;
+    const derived = try DerivedRate.fromAggregate(aggregate);
+    try std.testing.expect(derived.has_gaps);
+    try std.testing.expectEqual(@as(u64, 2_000_000_000), derived.rate.duration_ns);
+    try std.testing.expectEqual(@as(u64, 3_000_000_000), derived.span_ns);
+}
+
+test "derived rate preserves estimated precision and partial quality" {
+    var aggregate = fixtureAggregate();
+    aggregate.value = .{ .estimated = 9 };
+    aggregate.quality = .{ .sampled = true, .partial = true };
+    const derived = try DerivedRate.fromAggregate(aggregate);
+    try std.testing.expectEqual(Precision.estimated, derived.precision);
+    try std.testing.expect(derived.quality.sampled);
+    try std.testing.expect(derived.quality.partial);
+}
+
+test "derived rate rejects nonmonotonic clock and unavailable value" {
+    var aggregate = fixtureAggregate();
+    aggregate.clock.domain = .realtime;
+    aggregate.window.clock.domain = .realtime;
+    try std.testing.expectError(error.NonMonotonicClock, DerivedRate.fromAggregate(aggregate));
+    aggregate = fixtureAggregate();
+    aggregate.value = .unavailable;
+    try std.testing.expectError(error.UnavailableValue, DerivedRate.fromAggregate(aggregate));
+}
+
+test "derived rate rejects inconsistent coverage metadata" {
+    var aggregate = fixtureAggregate();
+    aggregate.covered_ns -= 1;
+    try std.testing.expectError(error.InvalidCoverage, DerivedRate.fromAggregate(aggregate));
+}
