@@ -4,7 +4,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
-- [`_learning_path_contract.md`](./_learning_path_contract.md) — contrat du parcours progressif, des exemples rejouables et de leur traçabilité.
 - [`_theory_map_heaven.md`](./_theory_map_heaven.md) — cartographie de théories utiles : HoTT cubique, QTT, Iris, effets, MPST, CALM/CRDT, e-graphs, interprétation abstraite, SMT et dataflow différentiel ; recherche et propositions, pas implémentations revendiquées.
 
 - [`_hcf_store.md`](./_hcf_store.md) — contrat d'admission atomique et bornée du futur ContentStore HCF.
@@ -65,6 +64,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
 - [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
+
+## Profiling et optimisation
+
+- [`_profiling_toolchain.md`](./_profiling_toolchain.md) — couches de profiling, outil Linux perf stat, scopes, interprétation des compteurs et protocole d'optimisation ; première tranche outillage diagnostic, intégration CI en attente.
 
 ## Outils de validation
 
