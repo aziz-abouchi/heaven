@@ -12,7 +12,19 @@ Le manifeste `bench/compare/manifest.json` de la branche principale contient tro
 
 Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Le runner rejette les deltas si le domaine ou la plage du compteur change, ou si une lecture est hors plage. Les métriques indisponibles restent nulles. Le delta RAPL n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon il reste indisponible.
 
-La CI générale conserve un smoke court. Le runner de campagne accepte maintenant 101 répétitions valides par implémentation et trois warmups exclus, avec ordre des implémentations randomisé, seed enregistrée, MAD, p90/p95/p99 et intervalle bootstrap à 95 % de la médiane. Cette campagne longue n'a pas encore produit de nouvel artefact mesuré dans cette version du chapitre : le protocole est implémenté, mais les résultats restent à collecter. Les répétitions d'une implémentation restent groupées ; un contrebalancement par blocs et une analyse de dérive/autocorrélation restent nécessaires.
+La CI générale conserve un smoke court. La campagne longue [run 52632170688](https://github.com/aziz-abouchi/heaven/actions/runs/52632170688) a produit l'artefact [18192550461](https://github.com/aziz-abouchi/heaven/actions/runs/52632170688). Elle contient 101 observations valides par implémentation, trois warmups exclus, et les douze couples workload/implémentation ont réussi.
+
+| Workload, médiane en ms | Heaven/QBE | C | Rust | Zig |
+|---|---:|---:|---:|---:|
+| Somme des carrés, 3 M | 3,528 | 2,468 | 2,463 | 1,403 |
+| Accès mémoire, 8 MiB | 5,622 | 4,523 | 4,530 | 4,524 |
+| Fibonacci récursif(30) | 7,810 | 3,542 | 4,598 | 3,565 |
+
+Sur cette campagne, Heaven est 2,52× plus lent que Zig sur la somme, environ 24 % plus lent que les solutions natives sur l'accès mémoire et 2,21× plus lent que C sur Fibonacci. Ce sont des résultats propres à ces fixtures, à leurs stratégies et à cet hôte, pas un classement universel. Le profil de somme et le profil mémoire sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est le premier workload contrôlé algorithmiquement.
+
+**Réserve de provenance :** le rapport marque l'arbre comme dirty parce que `docs/STATUS.md` a été régénéré par le bootstrap. Le fichier `post-build-git-status.txt` confirme cette seule modification résiduelle après restauration de `README.md`. Le workflow a été corrigé pour restaurer aussi `docs/STATUS.md` ; une nouvelle campagne devra confirmer un état propre. Les fixtures restent identifiées par hashes. RAPL n'a fourni aucune mesure d'énergie ; les valeurs restent nulles. Le RSS est le pic du processus enfant direct, pas les allocations cumulées.
+
+La campagne initiale exécutait les 101 répétitions d'une implémentation à la suite. Le runner est maintenant modifié dans la branche de campagne pour compiler d'abord toutes les implémentations puis exécuter warmups et mesures en rounds contrebalancés. Une permutation de base est tournée à chaque round, avec inversion du sens à chaque cycle complet. Le JSON conserve les ordres réellement utilisés. Cette méthode équilibre la position, sans prétendre éliminer autocorrélation ou dérive thermique ; la validation CI et une nouvelle campagne restent nécessaires.
 
 Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
 
