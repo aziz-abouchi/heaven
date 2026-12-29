@@ -34,6 +34,9 @@ check_dies() {  # nom source
 # une meme fonction : l'AST les distingue par le nom, le MIR par le tag seul. La clause de
 # l'un captait les valeurs de l'autre et rendait 20 au lieu de 30. Refus attendu.
 check ctor_tag_collision $'data A = A0 | A1 x y\ndata B = B0 x y | B1 x y\nf (A1 a b) = 10\nf (B1 a b) = 20\n(+ (f (B1 1 2)) (f (A1 1 2)))'
+# Egalite entre deux resultats de fonction qui renvoient un parametre non scalaire :
+# `idf x = x` rend ce qu'on lui donne, donc `(idf s)` n'est pas un scalaire connu. Refus.
+check eq_fn_returns_param $'idf x = x\ng s = (= (idf s) (idf s))\n(g "a")'
 check_dies nocatch       $'g 0 = 1\ng 1 = 2\n(g 5)'
 check_dies nocatch2      $'g 0 a = 1\ng 1 a = 2\n(g 5 0)'
 check_dies guard_nocatch $'h n | n > 0 = 1\nh n | n < 0 = 2\n(h 0)'

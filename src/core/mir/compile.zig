@@ -1368,7 +1368,8 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
 
             if (args.len == 2 and (std.mem.eql(u8, op_name, "=") or std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "eq") or std.mem.eql(u8, op_name, "neq"))) {
                 if (!eqKnownScalarImpl(self, store, args[0]) and !eqKnownScalarImpl(self, store, args[1]) and
-                    localKind(self, store, args[0], locals) != .int and localKind(self, store, args[1], locals) != .int)
+                    localKind(self, store, args[0], locals) != .int and localKind(self, store, args[1], locals) != .int and
+                    !self.deepScalar(store, args[0], &locals) and !self.deepScalar(store, args[1], &locals))
                 {
                     // Option consciente : comparer comme des entiers (comportement T16 historique).
                     const eq_as_int = platform.getenv("HEAVEN_EQ_AS_INT") orelse "";
@@ -2045,7 +2046,7 @@ pub fn compilePow(
 /// Vrai si l'expression est statiquement un scalaire (entier, booleen, constructeur nullaire,
 /// resultat d'une operation arithmetique ou d'une comparaison). Comparer un tel operande a
 /// n'importe quelle valeur par `cmp_eq` est correct : un scalaire n'est egal qu'a lui-meme.
-fn eqKnownScalarImpl(self: *MirFunction, store: *Store, id: Id) bool {
+pub fn eqKnownScalarImpl(self: *MirFunction, store: *Store, id: Id) bool {
     const n = store.get(id);
     switch (n.tag) {
         .lit => return switch (store.lits.items[n.aux]) {

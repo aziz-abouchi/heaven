@@ -1,0 +1,10 @@
+sq n = n * n
+pick c a b = (if c a b)
+sumto n = (if (< n 1) 0 (+ n (sumto (- n 1))))
+fibx n = (if (< n 2) n (+ (fibx (- n 1)) (fibx (- n 2))))
+data T = TC | TA x
+w t = (if (= (sq 3) (pick (< 1 2) (sq 3) 7)) 1 0)
+v n = (if (= (fibx (% n 12)) (fibx 5)) 10 0)
+u n = (if (= (sumto n) (sumto 4)) 100 0)
+fz n = (+ (w TC) (+ (v 5) (u 4)))
+(fz 0)

@@ -895,6 +895,167 @@ pub const MirFunction = struct {
         return true;
     }
 
+    /// Resultat de l'analyse de nature : `ok` = scalaire sous reserve que chaque
+    /// parametre du masque soit scalaire a l'appel ; `!ok` = inconnu.
+    pub const ScalarSrc = struct {
+        ok: bool,
+        mask: u8 = 0,
+
+        const scalar: ScalarSrc = .{ .ok = true };
+        const unknown: ScalarSrc = .{ .ok = false };
+
+        fn join(a: ScalarSrc, b: ScalarSrc) ScalarSrc {
+            return .{ .ok = a.ok and b.ok, .mask = a.mask | b.mask };
+        }
+    };
+
+    const ScalarEnvEntry = struct { sym: expr_mod.Sym, src: ScalarSrc };
+
+    const ScalarCtx = struct {
+        /// Fonctions en cours d'analyse (recursion : hypothese optimiste, justifiee
+        /// par recurrence sur la profondeur d'appel pour une fonction qui termine).
+        stack: [8][]const u8 = undefined,
+        depth: usize = 0,
+        /// Nombre maximal de noeuds visites : borne le cout, y compris sur une
+        /// recursion mutuelle large.
+        budget: u32 = 4000,
+    };
+
+    /// Vrai si l'expression est statiquement un scalaire (entier, booleen, constructeur
+    /// sans champ) par une analyse plus fine que `eqKnownScalarImpl` : `if` dont les deux
+    /// branches sont scalaires, `let`, et appel d'une fonction utilisateur dont les
+    /// resultats sont scalaires ou renvoient un parametre dont l'argument est scalaire.
+    /// En cas de doute : `false`. Un faux `true` rendrait une egalite fausse en silence.
+    pub fn deepScalar(self: *MirFunction, store: *Store, id: Id, locals: *const std.AutoHashMap(u32, Reg)) bool {
+        var ctx: ScalarCtx = .{};
+        const r = self.scalarSrc(store, id, &.{}, locals, &ctx);
+        return r.ok and r.mask == 0;
+    }
+
+    fn scalarSrc(
+        self: *MirFunction,
+        store: *Store,
+        id: Id,
+        env: []const ScalarEnvEntry,
+        locals: ?*const std.AutoHashMap(u32, Reg),
+        ctx: *ScalarCtx,
+    ) ScalarSrc {
+        if (ctx.budget == 0) return ScalarSrc.unknown;
+        ctx.budget -= 1;
+        if (mir_compile.eqKnownScalarImpl(self, store, id)) return ScalarSrc.scalar;
+        const n = store.get(id);
+        switch (n.tag) {
+            .sym => {
+                var k = env.len;
+                while (k > 0) {
+                    k -= 1;
+                    if (env[k].sym == n.payload) return env[k].src;
+                }
+                if (locals) |ls| {
+                    if (ls.get(n.payload)) |reg| {
+                        if (self.reg_kinds.get(reg)) |kd| {
+                            if (kd == .int) return ScalarSrc.scalar;
+                        }
+                    }
+                }
+                return ScalarSrc.unknown;
+            },
+            .bind => {
+                const span = n.span_a.slice(store.pool.items);
+                if (span.len < 2) return ScalarSrc.unknown;
+                const val = span[0];
+                const body = span[1];
+                if (env.len >= 16) return ScalarSrc.unknown;
+                var buf: [16]ScalarEnvEntry = undefined;
+                @memcpy(buf[0..env.len], env);
+                buf[env.len] = .{ .sym = n.payload, .src = self.scalarSrc(store, val, env, locals, ctx) };
+                return self.scalarSrc(store, body, buf[0 .. env.len + 1], locals, ctx);
+            },
+            .apply => {
+                var abuf: [8]Id = undefined;
+                const u = unwindCurriedApply(store, id, &abuf) orelse return ScalarSrc.unknown;
+                const head = store.interner.resolve(u.head_sym);
+                const args = abuf[0..u.len];
+                if (std.mem.eql(u8, head, "if") and args.len == 3) {
+                    const a = self.scalarSrc(store, args[1], env, locals, ctx);
+                    if (!a.ok) return ScalarSrc.unknown;
+                    return a.join(self.scalarSrc(store, args[2], env, locals, ctx));
+                }
+                return self.callScalarSrc(store, head, args, env, locals, ctx);
+            },
+            else => return ScalarSrc.unknown,
+        }
+    }
+
+    fn callScalarSrc(
+        self: *MirFunction,
+        store: *Store,
+        name: []const u8,
+        args: []const Id,
+        env: []const ScalarEnvEntry,
+        locals: ?*const std.AutoHashMap(u32, Reg),
+        ctx: *ScalarCtx,
+    ) ScalarSrc {
+        const eng = self.engine orelse return ScalarSrc.unknown;
+        const fd = eng.fns.get(name) orelse return ScalarSrc.unknown;
+        if (fd.ctor_arity != null or fd.num_clauses == 0) return ScalarSrc.unknown;
+        if (fd.clauses[0].num_patterns != args.len or args.len > 8) return ScalarSrc.unknown;
+        // Type de retour declare : cru, comme les types de champs de `data`.
+        if (fd.clauses[0].return_type) |rt| {
+            const rn = store.get(rt);
+            if (rn.tag == .sym) {
+                const tn = store.interner.resolve(rn.payload);
+                if (std.mem.eql(u8, tn, "Int") or std.mem.eql(u8, tn, "Bool")) return ScalarSrc.scalar;
+            }
+        }
+        for (ctx.stack[0..ctx.depth]) |active| {
+            // Appel recursif : hypothese optimiste, sans contrainte sur les parametres.
+            if (std.mem.eql(u8, active, name)) return ScalarSrc.scalar;
+        }
+        if (ctx.depth >= ctx.stack.len) return ScalarSrc.unknown;
+        ctx.stack[ctx.depth] = name;
+        ctx.depth += 1;
+        defer ctx.depth -= 1;
+
+        var summary: ScalarSrc = .{ .ok = true };
+        for (0..fd.num_clauses) |ci| {
+            const c = fd.clauses[ci];
+            if (c.num_patterns != args.len) return ScalarSrc.unknown;
+            var buf: [16]ScalarEnvEntry = undefined;
+            var ne: usize = 0;
+            for (0..c.num_patterns) |pi| {
+                const pid = c.patterns[pi];
+                if (self.isVarPattern(store, pid)) {
+                    const pn = store.get(pid);
+                    if (pn.tag == .sym and ne < buf.len) {
+                        buf[ne] = .{ .sym = pn.payload, .src = .{ .ok = true, .mask = @as(u8, 1) << @intCast(pi) } };
+                        ne += 1;
+                    }
+                } else if (self.naryCtorPattern(store, pid)) |nc| {
+                    for (0..nc.len) |fi| {
+                        const sub = nc.args[fi];
+                        const sn = store.get(sub);
+                        if (sn.tag == .sym and self.isVarPattern(store, sub) and ne < buf.len) {
+                            buf[ne] = .{ .sym = sn.payload, .src = if (nc.kinds[fi] == .int) ScalarSrc.scalar else ScalarSrc.unknown };
+                            ne += 1;
+                        }
+                    }
+                }
+            }
+            const body = store.lowerRec(c.body) catch return ScalarSrc.unknown;
+            summary = summary.join(self.scalarSrc(store, body, buf[0..ne], null, ctx));
+            if (!summary.ok) return ScalarSrc.unknown;
+        }
+        // Chaque parametre renvoye tel quel doit recevoir un argument scalaire.
+        var result: ScalarSrc = ScalarSrc.scalar;
+        for (0..args.len) |j| {
+            if (summary.mask & (@as(u8, 1) << @intCast(j)) == 0) continue;
+            result = result.join(self.scalarSrc(store, args[j], env, locals, ctx));
+            if (!result.ok) return ScalarSrc.unknown;
+        }
+        return result;
+    }
+
     const CtorInfo = struct {
         name: []const u8,
         /// 255 pour `cons`/`pair` (disposition sans tag : pas de test de tag).
