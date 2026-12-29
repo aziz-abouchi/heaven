@@ -3,7 +3,7 @@ const ast = @import("ast.zig");
 const TypeChecker = @import("typechecker.zig").TypeChecker;
 const Conversion = @import("conversion.zig").Conversion;
 
-test "Proof Irrelevance - Deux preuves distinctes dans Prop sont egales" {
+test "Proof irrelevance is not definitional equality" {
     const allocator = std.testing.allocator;
     var tc = TypeChecker.init(allocator);
     defer tc.deinit();
@@ -21,9 +21,10 @@ test "Proof Irrelevance - Deux preuves distinctes dans Prop sont egales" {
     const proof1 = ast.Term{ .variable = 1 }; // p1
     const proof2 = ast.Term{ .variable = 0 }; // p2
 
-    // p1 et p2 ont des variables différentes mais habitent Prop -> ÉGAUX
+    // p1 et p2 ont des variables distinctes. Proof irrelevance ne doit pas
+    // les identifier par conversion définitionnelle.
     const is_equal = try conv.areEqual(proof1, proof2);
-    try std.testing.expect(is_equal);
+    try std.testing.expect(!is_equal);
 }
 
 test "Non-Proof Irrelevance - Deux elements distincts dans Type_0 restent differents" {
