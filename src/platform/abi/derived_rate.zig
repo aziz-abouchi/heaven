@@ -75,6 +75,7 @@ pub const DerivedRate = struct {
         if (self.has_gaps != (self.covered_ns != self.span_ns)) return error.InvalidCoverage;
         if (self.rate.duration_ns != self.covered_ns) return error.InvalidCoverage;
         if (self.precision == .unavailable) return error.UnavailableValue;
+        if (self.quality.estimated != (self.precision == .estimated)) return error.InvalidAggregate;
     }
 
     /// Stable non-cryptographic identity; it is not an authenticity proof.
@@ -274,6 +275,17 @@ test "derived rate identity includes semantic quality metadata" {
     changed.quality.sampled = true;
     const sampled = try DerivedRate.fromAggregate(changed);
     try std.testing.expect(base.computeId() != sampled.computeId());
+}
+
+test "derived rate rejects inconsistent estimated quality and precision" {
+    var aggregate = fixtureAggregate();
+    aggregate.value = .{ .estimated = 9 };
+    aggregate.quality.estimated = false;
+    try std.testing.expectError(error.InvalidAggregate, DerivedRate.fromAggregate(aggregate));
+
+    aggregate = fixtureAggregate();
+    aggregate.quality.estimated = true;
+    try std.testing.expectError(error.InvalidAggregate, DerivedRate.fromAggregate(aggregate));
 }
 
 test "derived rate rejects incompatible numerator unit after direct construction" {
