@@ -427,3 +427,16 @@ le libèrent avec cet allocateur. En cas d'échec, l'appelant conserve le buffer
 et le libère avec son allocateur d'origine. Si cette compatibilité n'est pas
 garantie, utiliser `Actor.send`, qui copie les octets dans l'allocateur de la
 mailbox.
+
+
+### 12.3 Timed wait primitive (scheduler layer)
+
+The scheduler exposes a deterministic timed-wait transition:
+
+- `beginTimedWait(task, source, timeout_ns)` computes a checked absolute deadline from the scheduler's monotonic `now_ns` and blocks the task.
+- `tick(delta_ns)` advances that clock without wraparound.
+- `expireTimedWaits()` resolves every due wait as `timed_out` and makes its task ready. The deadline is inclusive (`now_ns >= deadline`).
+- Event wake, timeout, cancellation and termination compete through serialized scheduler transitions; only the first valid resolution wins. Stale event keys cannot revive an expired task.
+- Deadline overflow is rejected before the task is mutated. Ordinary event waits remain untimed.
+
+This is a scheduler primitive, not yet an end-to-end asynchronous timeout: the runtime coordinator must feed it a real monotonic clock and poll or arm the next timer, and the evaluator must own a resumable continuation before blocking. MPST `ep_recv_timeout` must not claim wall-clock timeout semantics until those integrations and cross-target tests exist.
