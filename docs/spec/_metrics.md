@@ -1027,3 +1027,8 @@ La précision numérique (`Metric`: measured/estimated/unavailable), la qualité
 `AggregateResult` et `BatchAggregateResult` portent un `QualitySummary` qui conserve séparément la présence d'entrées `sampled`, `estimated` et `partial`. `exact` n'ajoute aucun marqueur. La précision numérique reste portée par `Metric`, tandis que les trous restent décrits par la couverture temporelle. Le résumé participe à l'identité canonique ; pair et batch doivent converger pour les mêmes entrées.
 
 Cette propagation est conservative, mais ne constitue pas un modèle d'incertitude numérique : elle ne fournit ni intervalle ni borne d'erreur, et n'autorise pas à soustraire des valeurs estimées. Elle ne prouve pas l'authenticité des données. Un digest stable n'est pas une signature. Les évolutions de budget et de profil devront consommer ces dimensions explicitement, sans promotion silencieuse. Suivi dans #593 et #585.
+
+
+### Portée cible explicite pour l'agrégation guarded
+
+Les API `sumDeltasGuarded` et `aggregateBatchGuarded` exigent une `target_scope` fournie par l'appelant. Chaque enveloppe est évaluée contre cette portée avant toute déduplication ou réduction. Comparer une enveloppe à sa propre portée ne constitue pas un contrôle d'attribution ; l'ancienne forme tautologique est supprimée. Les primitives non guarded restent disponibles pour les appels bas niveau qui assument explicitement la responsabilité de la portée. Les éléments d'évidence restent des déclarations structurelles, pas une authentification. Suivi dans #595, en lien avec #552 et #543.
