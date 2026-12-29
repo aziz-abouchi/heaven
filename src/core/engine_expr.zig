@@ -3257,6 +3257,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
+        if (!proc.alive) return error.ProcessDead;
         try proc.mailbox.append(engine.allocator, msg_val);
         // MPST : si msg = literal string, append a la trace.
         const msg_node = store.get(msg_val);
@@ -3280,6 +3281,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
+        if (!proc.alive) return error.ProcessDead;
         if (proc.mailbox.items.len == 0) return error.MailboxEmpty;
         const m = proc.mailbox.orderedRemove(0);
         // MPST : si le message poppe est un literal string, append.
