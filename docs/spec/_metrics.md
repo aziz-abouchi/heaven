@@ -1034,6 +1034,15 @@ Cette propagation est conservative, mais ne constitue pas un modèle d'incertitu
 Les API `sumDeltasGuarded` et `aggregateBatchGuarded` exigent une `target_scope` fournie par l'appelant. Chaque enveloppe est évaluée contre cette portée avant toute déduplication ou réduction. Comparer une enveloppe à sa propre portée ne constitue pas un contrôle d'attribution ; l'ancienne forme tautologique est supprimée. Les primitives non guarded restent disponibles pour les appels bas niveau qui assument explicitement la responsabilité de la portée. Les éléments d'évidence restent des déclarations structurelles, pas une authentification. Suivi dans #595, en lien avec #552 et #543.
 
 
+
+### Dérivation exacte des taux
+
+Le module `metric_rate.zig` fournit une dérivation commune des taux à partir d'une valeur de delta et d'une `Window` identifiée. Il n'accepte que le domaine d'horloge `monotonic` et une durée strictement positive. Les fenêtres absentes doivent être traitées par l'appelant comme une absence de taux, jamais remplacées par zéro.
+
+La représentation canonique `Rate` conserve le rationnel exact `amount / duration_ns`, sans flottant ni allocation. `floorPerSecond()` est une projection explicitement avec perte, arrondie vers le bas, utilisant un intermédiaire `u128` et un contrôle de débordement avant conversion en `u64`. Elle ne prouve ni l'exactitude de la mesure source ni l'adéquation du compteur à une interprétation physique particulière.
+
+Les horloges `realtime`, `process_cpu`, `thread_cpu` et `device` ne sont pas acceptées pour cette dérivation elapsed-time. Le contrat ne modifie pas HVP2 v2.
+
 ### Fenêtres de collecte des deltas liés
 
 Le `Delta` du `CounterTracker` reste compact et ne porte aucun champ temporel : le tracker brut ne connaît pas les timestamps de collecte. Le `Delta` exposé par `OwnedCounterStream` ajoute `collection_window: ?Window`. Le chemin `observe` brut laisse ce champ à `null`; `observeBound` le remplit uniquement lorsqu'un delta contigu est produit entre deux observations liées acceptées de même origine de collecte. La fenêtre est half-open `[previous_observed_at, current_observed_at)` et n'est publiée que si l'horloge de collecte est `monotonic`. Une horloge `realtime` peut subir des corrections ou des sauts vers l'avant ; ses timestamps restent liés et contrôlés, mais ne produisent pas de `collection_window`. Un timestamp identique sur une horloge monotone donne une fenêtre vide explicite : le delta numérique reste valide, mais un taux ne peut pas être calculé sur une durée nulle.
