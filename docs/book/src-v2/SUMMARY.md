@@ -58,6 +58,10 @@
 - [Compilation certifiée et validation indépendante](interlude-compilation-certifiee.md) — proposition d'architecture, pas encore implémentée.
 - [Target-Native First et compilation bidirectionnelle](interlude-target-native-first.md) — politique d'architecture ; JVM/BEAM prospectifs.
 
+## Interludes de mesure et de méthode
+
+- [Mesurer Heaven : Green & Fast sans classement artificiel](interlude-benchmarks-green-fast.md) — profils de comparaison, méthodologie, couverture réelle et limites des mesures.
+
 ## Guides et parcours de recherche
 
 - [Guide comparatif des lignées](../../LEARNING_GUIDE.md) — Haskell, Erlang/OTP, Idris 2, Lys, Rattle/AnTT et Cubical Agda.
