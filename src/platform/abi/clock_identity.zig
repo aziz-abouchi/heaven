@@ -14,8 +14,13 @@ pub const ClockIdentity = struct {
     instance: [16]u8,
     epoch: u64,
 
+    pub fn isIdentified(self: ClockIdentity) bool {
+        return self.domain != .unavailable;
+    }
+
     pub fn sameOrigin(a: ClockIdentity, b: ClockIdentity) bool {
-        return a.domain == b.domain and a.epoch == b.epoch and
+        return a.isIdentified() and b.isIdentified() and
+            a.domain == b.domain and a.epoch == b.epoch and
             std.mem.eql(u8, &a.instance, &b.instance);
     }
 };
@@ -76,4 +81,10 @@ test "window comparison refuses different clock origins" {
     const a = Window{ .clock = a_clock, .start_ns = 10, .end_ns = 20 };
     const b = Window{ .clock = b_clock, .start_ns = 1, .end_ns = 2 };
     try std.testing.expect(Window.compareStart(a, b) == null);
+}
+
+test "unavailable clock domain never establishes a comparable origin" {
+    const unknown = ClockIdentity{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 };
+    try std.testing.expect(!unknown.isIdentified());
+    try std.testing.expect(!unknown.sameOrigin(unknown));
 }
