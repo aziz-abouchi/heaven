@@ -37,6 +37,8 @@ jobs:
         run: node tests/wasm_host_abi_contract.js
       - name: Test fail-closed Heaven browser runner
         run: node --test tests/web/test_heaven_runner.mjs
+      - name: Check explicit WASM browser test host imports
+        run: node --test tests/web/test_heaven_host_imports.mjs
       - name: Check Hab Web Components adapter contract
         run: node tests/hab_web_components_contract.js
       - name: Check Hab Web Target manifest contract
