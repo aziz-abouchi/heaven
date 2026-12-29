@@ -1,12 +1,12 @@
 -- Allocate, initialize, read and free 1,000,000 i64 values (8 MiB).
 -- The same one-buffer/two-pass workload is implemented in C, Rust and Zig.
 fill_values ptr i n =
-  (if (= i n) 0
+  (if (int_eq i n) 0
     (let ignored (poke_int64 ptr i i)
       (fill_values ptr (+ i 1) n)))
 
 sum_values ptr i n acc =
-  (if (= i n) acc
+  (if (int_eq i n) acc
     (sum_values ptr (+ i 1) n (+ acc (peek_int64 ptr i))))
 
 memory_work n =
