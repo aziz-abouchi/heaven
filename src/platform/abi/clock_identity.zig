@@ -25,6 +25,25 @@ pub const ClockIdentity = struct {
     }
 };
 
+/// An instant is meaningful only together with the identity of the clock
+/// that produced its timestamp. This clock need not be the metric's clock.
+pub const Instant = struct {
+    clock: ClockIdentity,
+    timestamp_ns: u64,
+
+    pub fn validate(self: Instant) WindowError!void {
+        if (!self.clock.isIdentified()) return error.UnidentifiedClock;
+    }
+
+    /// Returns null when instants come from distinct clock origins.
+    pub fn compare(a: Instant, b: Instant) WindowError!?std.math.Order {
+        try a.validate();
+        try b.validate();
+        if (!a.clock.sameOrigin(b.clock)) return null;
+        return std.math.order(a.timestamp_ns, b.timestamp_ns);
+    }
+};
+
 pub const WindowError = error{
     ReversedWindow,
     UnidentifiedClock,
