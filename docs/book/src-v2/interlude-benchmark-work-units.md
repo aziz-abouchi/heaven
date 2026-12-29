@@ -45,3 +45,8 @@ Pour un workload qui traite 500 000 messages par invocation et dont la durée m�
 Vérifier que le compte de messages correspond au travail réellement réalisé avant de comparer deux langages.
 
 **État :** le contrat des unités et le calcul sont implémentés dans le runner. L'extension du manifeste à d'autres workloads et langages reste progressive.
+
+
+### Compter le travail n'est pas compter le coût
+
+Deux programmes peuvent traiter le même million d'éléments et produire la même somme tout en utilisant des stratégies différentes : boucle, récursion terminale, appels de fonctions ou accès mémoire indirects. Le compte d'unités rend le travail observable explicite ; il ne rend pas les coûts internes identiques. Un rapport honnête doit conserver la stratégie algorithmique de chaque fixture et proposer des comparaisons alignées lorsque l'on veut isoler le coût du langage.
