@@ -57,15 +57,20 @@ pub const ProviderContract = struct {
 
         if (!semanticsCompatible(self.kind, self.semantics)) return error.SemanticsMismatch;
 
-        const counter = self.semantics == .delta or self.semantics == .cumulative;
-        if (counter) {
-            if (self.reset == .not_applicable) return error.ResetPolicyRequired;
-            if (self.reset == .wraps) {
-                if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
-            } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
-        } else {
-            if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
-            if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+        switch (self.semantics) {
+            .cumulative => {
+                if (self.reset == .not_applicable) return error.ResetPolicyRequired;
+                if (self.reset == .wraps) {
+                    if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
+                } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+            },
+            .delta, .gauge, .high_water_mark => {
+                // A delta is already an interval quantity, not a raw counter.
+                // Reset/wrap rules belong to the upstream counter, not this value.
+                if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
+                if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+            },
+            .unknown, .rate => unreachable,
         }
 
         if ((self.kind == .temperature or self.kind == .frequency) and self.calibration_id == null)
@@ -273,7 +278,7 @@ test "provider contract rejects incompatible scope and clock families" {
         .clock_domain = .thread_cpu,
         .source = .engine_counter,
         .semantics = .delta,
-        .reset = .runtime_restart,
+        .reset = .not_applicable,
         .sampling = .exact,
     };
     try base.validate();
@@ -307,4 +312,39 @@ test "provider contract version is distinct from provider version" {
     changed = base;
     changed.contract_version = 0;
     try std.testing.expectError(error.MissingContractVersion, changed.validate());
+}
+
+test "provider contract separates delta values from cumulative reset policy" {
+    const delta = ProviderContract{
+        .provider_id = [_]u8{9} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .clock_domain = .thread_cpu,
+        .source = .engine_counter,
+        .semantics = .delta,
+        .reset = .not_applicable,
+        .sampling = .exact,
+    };
+    try delta.validate();
+
+    var invalid = delta;
+    invalid.reset = .never;
+    try std.testing.expectError(error.ResetPolicyMismatch, invalid.validate());
+    invalid = delta;
+    invalid.reset = .wraps;
+    invalid.wrap_bits = 32;
+    try std.testing.expectError(error.ResetPolicyMismatch, invalid.validate());
+    invalid = delta;
+    invalid.wrap_bits = 32;
+    try std.testing.expectError(error.UnexpectedWrapWidth, invalid.validate());
+
+    var cumulative = delta;
+    cumulative.semantics = .cumulative;
+    cumulative.reset = .not_applicable;
+    try std.testing.expectError(error.ResetPolicyRequired, cumulative.validate());
+    cumulative.reset = .wraps;
+    cumulative.wrap_bits = 32;
+    try cumulative.validate();
 }

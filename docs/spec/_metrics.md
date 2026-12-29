@@ -737,9 +737,7 @@ ou de calibration.
 Le validateur rejette les identités/version absentes, les unités ou
 sémantiques incompatibles, les politiques de reset manquantes, les largeurs
 de wraparound incohérentes, les couples scope/horloge incompatibles et
-l'absence de calibration pour température/fréquence. Les compteurs doivent
-déclarer une politique de reset ; un wrap exige une largeur de 1 à 64 bits.
-Les gauges/high-water marks déclarent `not_applicable` pour le reset.
+l'absence de calibration pour température/fréquence. Les compteurs cumulatifs doivent déclarer une politique de reset ; un wrap exige une largeur de 1 à 64 bits. Une valeur déjà déclarée `delta` représente une quantité par intervalle : elle exige `reset = not_applicable` et `wrap_bits = 0`, car la politique de reset du compteur brut appartient à la couche qui a calculé ce delta. Les gauges/high-water marks déclarent également `not_applicable` pour le reset. `CounterTracker` reste réservé aux valeurs `cumulative`.
 Les gauges RSS, température et fréquence exigent explicitement un timestamp.
 
 Cette première structure ne prouve pas que le provider respecte sa
@@ -806,3 +804,10 @@ Cinq tests couvrent les champs incompatibles, le timestamp présent à zéro,
 la mutation d'identifiant, la comparaison du snapshot complet et la stabilité
 de l'identité de liaison. Leur exécution reste à confirmer par CI sur la
 tête exacte.
+
+
+#### Distinction delta / cumulative
+
+La validation ne regroupe plus `delta` et `cumulative` sous une règle unique de reset. Pour `cumulative`, une politique de reset est obligatoire et `wraps` exige une largeur déclarée de 1 à 64 bits. Pour `delta`, le reset et le wrap du compteur source ne s'appliquent pas à la valeur déjà calculée : `not_applicable` et `wrap_bits = 0` sont obligatoires. Cette distinction empêche de confondre le compteur brut suivi par `CounterTracker` avec une quantité d'intervalle déjà dérivée. Le validateur ne prouve pas que le provider respecte cette déclaration.
+
+Six tests du contrat couvrent maintenant les cas delta/cumulative et les politiques de reset associées. Leur exécution reste à confirmer par CI sur le SHA exact.
