@@ -179,6 +179,9 @@ class GreenFastHarnessTests(unittest.TestCase):
             row = report["workloads"][0]["implementations"][0]
             self.assertEqual(row["status"], "unavailable")
             self.assertTrue(row["runtime_error"])
+            self.assertIsNone(row["wall_median_seconds"])
+            self.assertIsNone(row["rss_median_kib"])
+            self.assertIsNone(row["energy_median_uj"])
 
     def test_reports_timeout(self):
         result = run_measured([sys.executable, "-c", "import time; time.sleep(2)"], 0.02)
