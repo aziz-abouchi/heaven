@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import command_output, energy_delta, expand, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import command_output, energy_delta, expand, implementation_metadata, is_dominated, observed_output, pareto_axes, percentile, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -36,6 +36,17 @@ class GreenFastHarnessTests(unittest.TestCase):
                 self.assertEqual(implementation["compile_kind"], expected_kind)
                 for field in ("numeric_representation", "memory_management", "access_semantics", "implementation_strategy"):
                     self.assertTrue(implementation.get(field), f"{language} missing {field}")
+
+    def test_implementation_metadata_survives_unavailable_toolchains(self):
+        metadata = implementation_metadata(
+            {"profile": "cold", "comparison_class": "descriptive"},
+            {"numeric_representation": "i64", "memory_management": "allocator",
+             "access_semantics": "volatile", "implementation_strategy": "loop",
+             "runtime_engine": "V8"},
+        )
+        self.assertEqual(metadata["profile"], "cold")
+        self.assertEqual(metadata["runtime_engine"], "V8")
+        self.assertEqual(metadata["numeric_representation"], "i64")
 
     def test_command_output_captures_engine_probe(self):
         self.assertEqual(command_output([sys.executable, "-c", "print('engine-1')"]), "engine-1")
