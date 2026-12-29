@@ -291,3 +291,54 @@ test "HVP2 maximum envelope count stays within fixed capacity" {
     try std.testing.expectEqual(MAX_ENVELOPES, decoded.count);
     try std.testing.expectError(error.TooManyEnvelopes, encode(&([_]Envelope{e} ** (MAX_ENVELOPES + 1))));
 }
+
+
+test "HVP2 deterministic byte mutations never break canonicality" {
+    const samples = [_]Envelope{
+        .{
+            .kind = .cpu_time,
+            .unit = .nanoseconds,
+            .scope = .task,
+            .source = .profiler,
+            .value = .{ .measured = 123 },
+            .clock_domain = .thread_cpu,
+            .observed_at_ns = 900,
+            .window_ns = 20,
+            .quality = .exact,
+            .availability_reason = .none,
+        },
+        .{
+            .kind = .energy,
+            .unit = .picojoules,
+            .scope = .hardware_domain,
+            .source = .hardware_counter,
+            .value = .{ .estimated = 456 },
+            .clock_domain = .device,
+            .observed_at_ns = 901,
+            .window_ns = 30,
+            .quality = .estimated,
+            .availability_reason = .none,
+        },
+        .{
+            .kind = .rss,
+            .unit = .bytes,
+            .scope = .process,
+            .source = .operating_system,
+            .value = .unavailable,
+            .clock_domain = .unavailable,
+            .quality = .partial,
+            .availability_reason = .permission_denied,
+        },
+    };
+    const valid = try encode(&samples);
+    for (0..valid.len) |offset| {
+        for (0..256) |byte_value| {
+            var mutated = valid;
+            mutated.bytes[offset] = @intCast(byte_value);
+            if (decode(mutated.slice())) |decoded| {
+                const canonical = try encode(decoded.slice());
+                try std.testing.expectEqualSlices(u8, mutated.slice(), canonical.slice());
+            } else |_| {}
+        }
+    }
+}
