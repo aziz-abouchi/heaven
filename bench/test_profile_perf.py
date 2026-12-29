@@ -18,7 +18,7 @@ class PerfOutputTests(unittest.TestCase):
             "# comment\n"
         )
         self.assertEqual(len(rows), 2)
-        self.assertEqual(rows[0]["fields"][0], "1")
+        self.assertEqual(rows[0]["fields"][0], "1234")
         self.assertIn("<not supported>", rows[1]["fields"])
 
     def test_empty_output_is_empty(self):
