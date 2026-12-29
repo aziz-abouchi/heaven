@@ -851,6 +851,10 @@ ultérieure ne réactive pas un ancien token.
 Cette primitive ne constitue pas un verrou et n'est pas thread-safe par
 elle-même : les mutations doivent être sérialisées par le propriétaire
 d'exécution. Elle empêche les usages obsolètes dans un protocole correctement
-sérialisé, mais ne résout pas une data race sur la structure. L'intégration
-aux continuations, à la migration de workers et au scheduler reste suivie
-dans #563. Aucun verrou global n'est ajouté au chemin de mesure.
+sérialisé, mais ne résout pas une data race sur la structure. Les identités
+nulles de flux et de propriétaire sont refusées. La génération est seulement
+locale à cette instance : elle ne fournit pas de fencing durable après
+redémarrage, restauration ou partition. L'epoch persistant, les snapshots
+anti-rollback et la récupération transactionnelle sont suivis dans #569.
+L'intégration aux continuations, à la migration de workers et au scheduler
+reste suivie dans #563. Aucun verrou global n'est ajouté au chemin de mesure.
