@@ -25,6 +25,7 @@ pub const HandleError = stream_mod.StreamError || error{
     StorageTooSmall,
     StorageMisaligned,
     InvalidHandle,
+    LeaseStillActive,
 };
 
 /// Opaque handle. The caller owns the backing storage for the full handle
@@ -106,17 +107,20 @@ pub const OwnedCounterStreamHandle = opaque {
         try state.stream.release(token);
     }
 
-    /// Releases the lease and invalidates the handle. A failed release leaves
-    /// the handle live and retryable. The backing bytes remain caller-owned.
+    /// Releases an active lease with its current token, then invalidates the
+    /// handle. A failed release leaves the handle live and retryable.
     pub fn destroy(self: *OwnedCounterStreamHandle, token: Token) HandleError!void {
         const state = try self.getState();
-        // A prior explicit release already invalidated the lease and reset
-        // the tracker. Destroy must still be able to end the storage lifetime.
-        if (state.stream.lease.initialized) {
-            try state.stream.release(token);
-        } else if (state.stream.lease.transfer_pending) {
-            return error.TransferPending;
-        }
+        try state.stream.release(token);
+        state.magic = 0;
+    }
+
+    /// Ends the storage lifetime after the caller has explicitly released the
+    /// lease. No token is accepted here: a stale token cannot authorize destroy.
+    pub fn destroyReleased(self: *OwnedCounterStreamHandle) HandleError!void {
+        const state = try self.getState();
+        if (state.stream.lease.transfer_pending) return error.TransferPending;
+        if (state.stream.lease.initialized) return error.LeaseStillActive;
         state.magic = 0;
     }
 };
@@ -163,6 +167,15 @@ test "opaque handle uses caller storage without hidden allocation" {
     try std.testing.expectError(error.InvalidHandle, initialized.handle.destroy(initialized.token));
 }
 
+test "opaque handle cannot destroy while transfer is pending" {
+    var storage: [STORAGE_SIZE]u8 align(STORAGE_ALIGNMENT) = undefined;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{34} ** 16, .epoch = 1 };
+    const initialized = try OwnedCounterStreamHandle.init(storage[0..], [_]u8{12} ** 16, 12, fixtureContract(), clock);
+    _ = try initialized.handle.beginTransfer(initialized.token, 13);
+    try std.testing.expectError(error.TransferPending, initialized.handle.destroy(initialized.token));
+    try std.testing.expectError(error.TransferPending, initialized.handle.destroyReleased());
+}
+
 test "opaque handle transfer preserves lease checks" {
     var storage: [STORAGE_SIZE]u8 align(STORAGE_ALIGNMENT) = undefined;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{6} ** 16, .epoch = 1 };
@@ -179,7 +192,8 @@ test "opaque handle can be destroyed after explicit release" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 1 };
     const initialized = try OwnedCounterStreamHandle.init(storage[0..], [_]u8{10} ** 16, 10, fixtureContract(), clock);
     try initialized.handle.release(initialized.token);
-    try initialized.handle.destroy(initialized.token);
+    try std.testing.expectError(error.LeaseStillActive, initialized.handle.destroy(initialized.token));
+    try initialized.handle.destroyReleased();
     try std.testing.expectError(error.InvalidHandle, initialized.handle.release(initialized.token));
 }
 
