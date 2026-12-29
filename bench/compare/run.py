@@ -275,6 +275,15 @@ def validate_workload(workload):
     count = workload.get("work_units_per_invocation")
     implementations = workload.get("implementations")
     expected_stdout = workload.get("expected_stdout")
+    comparison_profile = workload.get("comparison_profile")
+    algorithm_profile_id = workload.get("algorithm_profile_id")
+    if comparison_profile not in ("idiomatic", "algorithmically_controlled"):
+        raise ValueError("comparison_profile must be idiomatic or algorithmically_controlled")
+    if comparison_profile == "algorithmically_controlled":
+        if not isinstance(algorithm_profile_id, str) or not algorithm_profile_id.strip():
+            raise ValueError("controlled workloads require a non-empty algorithm_profile_id")
+    elif algorithm_profile_id is not None:
+        raise ValueError("idiomatic workloads must not claim an algorithm_profile_id")
     if not isinstance(name, str) or not name.strip():
         raise ValueError("workload requires a non-empty work_unit_name")
     if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
@@ -284,6 +293,7 @@ def validate_workload(workload):
     if not isinstance(implementations, list) or not implementations:
         raise ValueError("workload requires at least one implementation")
     seen_languages = set()
+    strategies = set()
     for impl in implementations:
         if not isinstance(impl, dict):
             raise ValueError("each implementation must be an object")
@@ -303,11 +313,14 @@ def validate_workload(workload):
         strategy = impl.get("algorithmic_strategy")
         if not isinstance(strategy, str) or not strategy.strip():
             raise ValueError("each implementation requires an algorithmic_strategy")
+        strategies.add(strategy)
         expected = impl.get("source_git_blob_sha1")
         if not isinstance(expected, str) or len(expected) != 40 or any(
             char not in "0123456789abcdef" for char in expected
         ):
             raise ValueError("each implementation requires a lowercase Git blob SHA-1")
+    if comparison_profile == "algorithmically_controlled" and len(strategies) != 1:
+        raise ValueError("controlled workloads require one shared algorithmic_strategy")
     return name, count
 
 
@@ -382,6 +395,8 @@ def main():
     for workload in manifest["workloads"]:
         work_unit_name, work_units_per_invocation = validate_workload(workload)
         result = {"id": workload["id"], "unit": workload.get("unit"),
+                  "comparison_profile": workload["comparison_profile"],
+                  "algorithm_profile_id": workload.get("algorithm_profile_id"),
                   "work_unit_name": work_unit_name,
                   "work_units_per_invocation": work_units_per_invocation,
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
@@ -498,7 +513,7 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
+        "workload", "comparison_profile", "algorithm_profile_id", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
         "build_seconds", "wall_median_seconds", "wall_p95_seconds",
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
@@ -519,7 +534,9 @@ def main():
                 })
                 writer.writerow({
                     "workload": workload["id"],
-                    **{key: row.get(key) for key in columns if key != "workload"},
+                    "comparison_profile": workload.get("comparison_profile"),
+                    "algorithm_profile_id": workload.get("algorithm_profile_id"),
+                    **{key: row.get(key) for key in columns if key not in ("workload", "comparison_profile", "algorithm_profile_id")},
                     "platform": report["environment"].get("os"),
                     "accounting_scope": "direct_child_process" if samples else None,
                     "cpu_accounting_sources": ",".join(sources("cpu_source")),
