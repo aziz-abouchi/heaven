@@ -77,21 +77,9 @@ pub const AggregateResult = struct {
     /// non-cryptographic identifier, not an authenticity or trust proof.
     pub fn computeId(self: AggregateResult) u64 {
         var h = std.hash.Wyhash.init(0);
-        hashU64(&h, @intFromEnum(self.kind));
-        hashU64(&h, @intFromEnum(self.unit));
-        hashU64(&h, @intFromEnum(self.scope));
-        hashU64(&h, @intFromEnum(self.source));
-        hashU64(&h, self.method_id);
-        hashU64(&h, @intFromEnum(self.clock.domain));
-        h.update(&self.clock.instance);
-        hashU64(&h, self.clock.epoch);
-        hashU64(&h, self.window.start_ns);
-        hashU64(&h, self.window.end_ns);
-        hashU64(&h, self.covered_ns);
-        hashU64(&h, self.span_ns);
-        hashU64(&h, @intFromBool(self.has_gaps));
-        hashU64(&h, @intFromEnum(self.value.precision()));
-        hashU64(&h, self.value.valueOrNull() orelse 0);
+        hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
+        hashU64(&h, 2);
         hashU64(&h, self.input_ids[0]);
         hashU64(&h, self.input_ids[1]);
         return h.final();
@@ -118,21 +106,8 @@ pub const BatchAggregateResult = struct {
     /// Deterministic non-cryptographic identity over the canonical sorted inputs.
     pub fn computeId(self: BatchAggregateResult) u64 {
         var h = std.hash.Wyhash.init(0);
-        hashU64(&h, @intFromEnum(self.kind));
-        hashU64(&h, @intFromEnum(self.unit));
-        hashU64(&h, @intFromEnum(self.scope));
-        hashU64(&h, @intFromEnum(self.source));
-        hashU64(&h, self.method_id);
-        hashU64(&h, @intFromEnum(self.clock.domain));
-        h.update(&self.clock.instance);
-        hashU64(&h, self.clock.epoch);
-        hashU64(&h, self.window.start_ns);
-        hashU64(&h, self.window.end_ns);
-        hashU64(&h, self.covered_ns);
-        hashU64(&h, self.span_ns);
-        hashU64(&h, @intFromBool(self.has_gaps));
-        hashU64(&h, @intFromEnum(self.value.precision()));
-        hashU64(&h, self.value.valueOrNull() orelse 0);
+        hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
         hashU64(&h, self.input_count);
         for (self.input_ids[0..self.input_count]) |id| hashU64(&h, id);
         return h.final();
@@ -296,6 +271,37 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     };
 }
 
+fn hashAggregateFields(
+    h: *std.hash.Wyhash,
+    kind: Kind,
+    unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    window: Window,
+    covered_ns: u64,
+    span_ns: u64,
+    has_gaps: bool,
+    value: Metric(u64),
+) void {
+    hashU64(h, @intFromEnum(kind));
+    hashU64(h, @intFromEnum(unit));
+    hashU64(h, @intFromEnum(scope));
+    hashU64(h, @intFromEnum(source));
+    hashU64(h, method_id);
+    hashU64(h, @intFromEnum(clock.domain));
+    h.update(&clock.instance);
+    hashU64(h, clock.epoch);
+    hashU64(h, window.start_ns);
+    hashU64(h, window.end_ns);
+    hashU64(h, covered_ns);
+    hashU64(h, span_ns);
+    hashU64(h, @intFromBool(has_gaps));
+    hashU64(h, @intFromEnum(value.precision()));
+    hashU64(h, value.valueOrNull() orelse 0);
+}
+
 fn hashU64(h: *std.hash.Wyhash, value: u64) void {
     var bytes: [8]u8 = undefined;
     std.mem.writeInt(u64, &bytes, value, .little);
@@ -378,6 +384,7 @@ test "aggregateBatch deduplicates exact repeats and is permutation independent" 
     const pair = try sumDeltas(a, b);
     try std.testing.expectEqual(pair.input_ids[0], result.input_ids[0]);
     try std.testing.expectEqual(pair.input_ids[1], result.input_ids[1]);
+    try std.testing.expectEqual(pair.computeId(), result.computeId());
 }
 
 test "aggregateBatch rejects empty oversized incompatible and overlapping batches" {
