@@ -512,3 +512,12 @@ confondue avec une fenêtre mal formée.
 Les identifiants d'instance et d'époque restent des assertions du collecteur,
 pas une preuve d'authenticité. Le contrat ne valide pas non plus la synchronisation
 entre horloges distinctes.
+
+
+`Window.overlaps(a, b)` applique les mêmes validations et retourne
+`null` si les origines diffèrent. Pour une origine commune, le chevauchement
+suit la sémantique des intervalles semi-ouverts : deux fenêtres adjacentes
+ne se chevauchent pas, et une fenêtre vide ne chevauche aucune fenêtre.
+Cette primitive permet aux futurs agrégateurs de refuser l'addition naïve
+de fenêtres qui se recouvrent ; elle ne prouve pas que deux fenêtres
+constituent une partition ni que leurs mesures sont additives.
