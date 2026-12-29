@@ -155,7 +155,7 @@ test "counter tracker establishes baseline then emits exact deltas" {
     try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(try tracker.observe(contract, clock, 1, 100, false)));
     const next = try tracker.observe(contract, clock, 2, 145, false);
     try std.testing.expectEqual(@as(u64, 45), next.delta.value);
-    try std.testing.expectEqual(DeltaQuality.exact, next.delta.value.quality);
+    try std.testing.expectEqual(DeltaQuality.exact, next.delta.quality);
 }
 
 test "counter tracker handles explicit wrap width without overflow" {
@@ -167,7 +167,7 @@ test "counter tracker handles explicit wrap width without overflow" {
     _ = try tracker.observe(contract, clock, 10, 250, false);
     const wrapped = try tracker.observe(contract, clock, 11, 5, false);
     try std.testing.expectEqual(@as(u64, 11), wrapped.delta.value);
-    try std.testing.expect(wrapped.delta.value.wrapped);
+    try std.testing.expect(wrapped.delta.wrapped);
 }
 
 test "counter tracker refuses unexplained regression and rebases on reset" {
