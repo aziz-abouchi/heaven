@@ -488,3 +488,33 @@ différents. Cette comparaison décrit l'identité de représentation, pas
 la validité physique de la mesure. La validation du domaine reste séparée
 et relève du chantier #528.
 
+
+
+## Validation des domaines physiques de Profile
+
+L'identité content-addressed et la validité d'une mesure sont deux
+propriétés distinctes. `Profile.computeId()` peut identifier une valeur
+flottante même si celle-ci n'est pas une mesure physiquement admissible.
+La validation explicite est portée par `Profile.validateDomain()`.
+
+Règles de cette tranche :
+
+- `energy` mesurée ou estimée doit être finie et non négative ;
+- NaN, +Inf, -Inf et toutes les valeurs finies strictement négatives, y compris les subnormaux, sont rejetés ;
+- +0.0 et -0.0 restent acceptés comme valeurs numériques nulles ; leur
+  représentation binaire demeure distincte dans l'identité canonique ;
+- une énergie indisponible reste valide et n'est jamais convertie en zéro ;
+- les autres champs de Profile utilisent des types entiers non signés,
+  ce qui exclut déjà les valeurs négatives au niveau de la représentation.
+
+`ProfileTree.add()` applique cette validation avant de calculer l'identité
+ou de modifier l'arbre. Une valeur invalide retourne
+`TreeError.InvalidMetricDomain` et aucune insertion partielle n'a lieu.
+L'erreur d'insertion est volontairement agrégée ; le validateur direct
+`Profile.validateDomain()` conserve le détail (`NegativeEnergy` ou
+`NonFiniteEnergy`).
+
+Cette validation ne démontre ni l'exactitude de la mesure, ni son unité
+physique réelle, ni sa provenance, ni son attribution au processus.
+Ces contrats restent séparés dans les enveloppes métriques, les providers
+et les évaluateurs d'attribution.

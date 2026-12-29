@@ -70,6 +70,17 @@ pub const Profile = struct {
         return self.id;
     }
 
+    /// Validate physical domains without changing content identity.
+    /// Integer metrics are unsigned by construction; energy is the only
+    /// floating-point metric in Profile and must be finite and non-negative.
+    pub fn validateDomain(self: Self) DomainError!void {
+        switch (self.energy) {
+            .measured => |value| try validateEnergy(value),
+            .estimated => |value| try validateEnergy(value),
+            .unavailable => {},
+        }
+    }
+
     /// Nombre de metriques disponibles (mesurees ou estimees).
     pub fn availableCount(self: Self) u8 {
         var n: u8 = 0;
@@ -83,6 +94,24 @@ pub const Profile = struct {
         return n;
     }
 };
+
+/// Domain validation errors are deliberately distinct from identity errors.
+pub const DomainError = error{
+    NonFiniteEnergy,
+    NegativeEnergy,
+};
+
+fn validateEnergy(value: f64) DomainError!void {
+    const bits: u64 = @bitCast(value);
+    const magnitude = bits & 0x7fffffffffffffff;
+    const exponent = magnitude & 0x7ff0000000000000;
+    if (exponent == 0x7ff0000000000000) return error.NonFiniteEnergy;
+    // Negative zero is numerically zero and remains valid; all other
+    // negative finite energy values violate the physical domain.
+    if ((bits & 0x8000000000000000) != 0 and magnitude != 0) {
+        return error.NegativeEnergy;
+    }
+}
 
 /// Hash un champ Metric(T) : tag + valeur (si disponible).
 fn hashField(hasher: *std.hash.Wyhash, name: []const u8, m: anytype) void {
@@ -588,4 +617,38 @@ test "Profile : computeId distinguishes positive and negative infinity" {
     negative.energy = .{ .measured = -std.math.inf(f64) };
 
     try std.testing.expect(positive.computeId() != negative.computeId());
+}
+
+
+test "Profile domain: unavailable and zero energy are valid" {
+    var p = Profile.empty();
+    try p.validateDomain();
+    p.energy = .{ .measured = 0.0 };
+    try p.validateDomain();
+    p.energy = .{ .measured = -0.0 };
+    try p.validateDomain();
+}
+
+test "Profile domain: measured and estimated negative energy are rejected" {
+    var p = Profile.empty();
+    p.energy = .{ .measured = -1.0 };
+    try std.testing.expectError(error.NegativeEnergy, p.validateDomain());
+    p.energy = .{ .estimated = -0.25 };
+    try std.testing.expectError(error.NegativeEnergy, p.validateDomain());
+}
+
+test "Profile domain: NaN and infinities are rejected" {
+    var p = Profile.empty();
+    const nan: f64 = @bitCast(@as(u64, 0x7ff8000000000001));
+    p.energy = .{ .measured = nan };
+    try std.testing.expectError(error.NonFiniteEnergy, p.validateDomain());
+    const positive_inf: f64 = @bitCast(@as(u64, 0x7ff0000000000000));
+    const negative_inf: f64 = @bitCast(@as(u64, 0xfff0000000000000));
+    p.energy = .{ .estimated = positive_inf };
+    try std.testing.expectError(error.NonFiniteEnergy, p.validateDomain());
+    p.energy = .{ .measured = negative_inf };
+    try std.testing.expectError(error.NonFiniteEnergy, p.validateDomain());
+    const negative_subnormal: f64 = @bitCast(@as(u64, 0x8000000000000001));
+    p.energy = .{ .measured = negative_subnormal };
+    try std.testing.expectError(error.NegativeEnergy, p.validateDomain());
 }
