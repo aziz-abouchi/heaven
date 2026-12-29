@@ -258,7 +258,7 @@ test "attribution accepts process RSS gauges only as point-in-time process obser
     const rss = Envelope{
         .kind = .rss, .unit = .bytes, .scope = .process,
         .source = .operating_system, .value = .{ .measured = 4096 },
-        .clock_domain = .monotonic, .window_ns = 0,
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 0,
         .quality = .exact, .availability_reason = .none,
     };
     try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(rss, .process, evidence));
