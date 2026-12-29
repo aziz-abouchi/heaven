@@ -835,3 +835,24 @@ test "QBE backend rejects unresolved fallthrough" {
     _ = try mf.newBlock();
     try std.testing.expectError(error.UnresolvedFallthrough, emitQbe(allocator, &mf));
 }
+
+
+test "QBE loop wrapper prints the final result and returns success" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    try mf.blocks.items[0].instrs.append(allocator, .{
+        .const_int = .{ .dest = 0, .value = 42 },
+    });
+    mf.blocks.items[0].terminator = .{ .ret = 0 };
+
+    const qbe = try emitQbeLoop(allocator, &mf, 2);
+    defer allocator.free(qbe);
+
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%loop_r =l call $heaven_main()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "%r =l copy %loop_r") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "call $printf(l $fmt, l %loop_r)") != null);
+    try std.testing.expect(std.mem.indexOf(u8, qbe, "ret 0") != null);
+}
