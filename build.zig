@@ -1733,6 +1733,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
 
+    const test_abi_provider_observation = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/platform/abi/provider_observation.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
     const test_kernel_pi = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/kernel/test_pi.zig"),
         .target = target,
@@ -2479,6 +2485,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_abi_clock_identity).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_metric_aggregate).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_provider_contract).step);
+    test_step.dependOn(&b.addRunArtifact(test_abi_provider_observation).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_pi).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_proof_irrelevance).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_quotient).step);
