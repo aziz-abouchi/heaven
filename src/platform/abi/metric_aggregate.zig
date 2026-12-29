@@ -662,3 +662,40 @@ test "guarded aggregation preserves process and hardware scopes" {
     const energy_result = try sumDeltasGuarded(.hardware_domain, e0, energy_evidence, e1, energy_evidence);
     try std.testing.expectEqual(Scope.hardware_domain, energy_result.scope);
 }
+
+
+test "guarded aggregation rejects process-to-actor and hardware-to-process requests" {
+    const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{31} ** 16, .epoch = 5 };
+    const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta);
+    const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta);
+    const process_evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.actor, p0, process_evidence, p1, process_evidence));
+
+    const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{32} ** 16, .epoch = 5 };
+    const e0 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta);
+    const e1 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta);
+    const hardware_evidence = envelope_mod.AttributionEvidence{ .subject_id = 4, .provenance_bound = true };
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(.process, e0, hardware_evidence, e1, hardware_evidence));
+}
+
+test "guarded batch rejects process-to-actor and hardware-to-process requests" {
+    const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{33} ** 16, .epoch = 5 };
+    const process_inputs = [_]Sample{
+        sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta),
+        sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta),
+    };
+    const process_evidence = [_]envelope_mod.AttributionEvidence{
+        .{ .provenance_bound = true }, .{ .provenance_bound = true },
+    };
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(.actor, &process_inputs, &process_evidence));
+
+    const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{34} ** 16, .epoch = 5 };
+    const hardware_inputs = [_]Sample{
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta),
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta),
+    };
+    const hardware_evidence = [_]envelope_mod.AttributionEvidence{
+        .{ .subject_id = 4, .provenance_bound = true }, .{ .subject_id = 4, .provenance_bound = true },
+    };
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(.process, &hardware_inputs, &hardware_evidence));
+}
