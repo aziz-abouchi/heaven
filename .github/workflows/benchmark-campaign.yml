@@ -12,13 +12,6 @@ on:
           - "101"
           - "201"
           - "501"
-  push:
-    branches:
-      - "bench/**"
-    paths:
-      - "bench/compare/**"
-      - "bench/test_*.py"
-      - ".github/workflows/benchmark-campaign.yml"
   pull_request:
     branches: [main]
     paths:
@@ -30,8 +23,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: heaven-benchmark-campaign-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: heaven-benchmark-campaign-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 
 env:
   ZIG_VERSION: 0.15.2
