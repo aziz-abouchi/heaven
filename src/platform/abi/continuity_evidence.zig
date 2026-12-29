@@ -52,6 +52,7 @@ pub const Evidence = struct {
     clock: ClockIdentity,
     first_sequence: u64,
     last_sequence: u64,
+    boundary_samples_present: bool,
     observed_count: u64,
     missing_count: u64,
     collector_id: [16]u8,
@@ -76,6 +77,9 @@ pub const Evidence = struct {
             self.provider_version != self.contract_snapshot.provider_version)
             return error.ContractMismatch;
         if (!self.clock.isIdentified()) return error.UnidentifiedClock;
+        if (self.clock.domain != self.contract_snapshot.clock_domain) return error.ClockOriginMismatch;
+        if (!self.boundary_samples_present) return error.BoundarySamplesMissing;
+        if (self.authentication == .failed) return error.AuthenticationFailed;
         if (self.last_sequence <= self.first_sequence) return error.InvalidSequenceRange;
 
         const distance = self.last_sequence - self.first_sequence;
@@ -114,7 +118,6 @@ pub const Evidence = struct {
                     return error.AuthenticationRequired;
             },
         }
-        if (self.authentication == .failed) return error.AuthenticationFailed;
     }
 
     /// Bind the record to the exact provider contract and clock origin.
@@ -156,6 +159,7 @@ pub const EvidenceError = error{
     AuthenticationFailed,
     ContractMismatch,
     ClockOriginMismatch,
+    BoundarySamplesMissing,
 };
 
 fn allZero(bytes: []const u8) bool {
@@ -184,6 +188,7 @@ fn fixture() Evidence {
         .clock = .{ .domain = .thread_cpu, .instance = [_]u8{2} ** 16, .epoch = 9 },
         .first_sequence = 10,
         .last_sequence = 14,
+        .boundary_samples_present = true,
         .observed_count = 4,
         .missing_count = 1,
         .collector_id = [_]u8{3} ** 16,
@@ -217,6 +222,12 @@ test "continuity evidence rejects absent identity and unidentified clock" {
     evidence = fixture();
     evidence.clock.domain = .unavailable;
     try std.testing.expectError(error.UnidentifiedClock, evidence.validate());
+}
+
+test "continuity evidence requires both boundary samples" {
+    var evidence = fixture();
+    evidence.boundary_samples_present = false;
+    try std.testing.expectError(error.BoundarySamplesMissing, evidence.validate());
 }
 
 test "continuity evidence rejects reversed, duplicate and overflowing ranges" {
@@ -268,7 +279,7 @@ test "authenticated claim requires explicit verifier and reference" {
 test "authentication failure is never structurally accepted" {
     var evidence = fixture();
     evidence.authentication = .failed;
-    try std.testing.expectError(error.AuthenticationConflict, evidence.validate());
+    try std.testing.expectError(error.AuthenticationFailed, evidence.validate());
 }
 
 test "collector assertion is not promoted to authenticated proof" {
