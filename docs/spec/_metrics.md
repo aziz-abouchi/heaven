@@ -1018,3 +1018,12 @@ L'API brute `observe` efface l'instant de collecte connu ainsi que l'identité d
 Le buffer doit rester vivant, immobile, non chevauchant et exclusivement affecté au handle jusqu'à `destroy`. L'initialisation ne doit être appelée qu'une fois sur une zone sans handle vivant ; cette précondition ne peut pas être vérifiée en lisant une mémoire non initialisée. `destroy(token)` libère un lease actif uniquement avec son token courant, puis invalide le handle. Après un `release` explicite, `destroyReleased()` termine le cycle de vie sans accepter de token périmé. Les deux opérations refusent un transfert en attente ; `destroyReleased()` refuse aussi un lease encore actif. La synchronisation concurrente reste externe : l'opacité ne crée pas de mutex ni de thread-safety.
 
 Cette façade évite les accès accidentels par l'API typée, mais n'est pas une frontière de sécurité contre `@ptrCast`, l'aliasing illégal ou la corruption mémoire dans du Zig unsafe. La migration des call sites et le retrait éventuel de l'ancienne struct publique restent progressifs ; suivi dans #591 et #576.
+
+
+### Propagation des qualités dans les agrégats
+
+La précision numérique (`Metric`: measured/estimated/unavailable), la qualité de collecte (`Envelope.quality`), la couverture temporelle (`covered_ns`, `span_ns`, `has_gaps`) et l'authenticité/provenance sont des dimensions distinctes. Un agrégat ne doit pas réduire ces dimensions à un score unique.
+
+`AggregateResult` et `BatchAggregateResult` portent un `QualitySummary` qui conserve séparément la présence d'entrées `sampled`, `estimated` et `partial`. `exact` n'ajoute aucun marqueur. La précision numérique reste portée par `Metric`, tandis que les trous restent décrits par la couverture temporelle. Le résumé participe à l'identité canonique ; pair et batch doivent converger pour les mêmes entrées.
+
+Cette propagation est conservative, mais ne constitue pas un modèle d'incertitude numérique : elle ne fournit ni intervalle ni borne d'erreur, et n'autorise pas à soustraire des valeurs estimées. Elle ne prouve pas l'authenticité des données. Un digest stable n'est pas une signature. Les évolutions de budget et de profil devront consommer ces dimensions explicitement, sans promotion silencieuse. Suivi dans #593 et #585.
