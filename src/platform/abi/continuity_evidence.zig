@@ -19,13 +19,13 @@ pub const Method = enum(u8) {
 pub const EvidenceLevel = enum(u8) {
     local_observation = 0,
     collector_assertion = 1,
-    authenticated_claim = 2,
+    verification_claim = 2,
 };
 
 pub const Authentication = enum(u8) {
     not_present = 0,
     pending = 1,
-    verified = 2,
+    verified_claim = 2,
     failed = 3,
 };
 
@@ -108,11 +108,11 @@ pub const Evidence = struct {
                     return error.AuthenticationConflict;
             },
             .collector_assertion => {
-                if (self.authentication == .verified or self.verifier_id != null or self.authentication_ref != null)
+                if (self.authentication == .verified_claim or self.verifier_id != null or self.authentication_ref != null)
                     return error.AuthenticationConflict;
             },
-            .authenticated_claim => {
-                if (self.authentication != .verified or self.verifier_id == null or self.authentication_ref == null)
+            .verification_claim => {
+                if (self.authentication != .verified_claim or self.verifier_id == null or self.authentication_ref == null)
                     return error.AuthenticationRequired;
                 if (allZero(&self.verifier_id.?) or allZero(&self.authentication_ref.?))
                     return error.AuthenticationRequired;
@@ -135,7 +135,7 @@ pub const Evidence = struct {
 
     /// Structural eligibility only. The caller must still authenticate the
     /// verifier/reference against a trusted verification service before use.
-    pub fn structurallyCoversGap(self: Evidence) EvidenceError!bool {
+    pub fn describesGap(self: Evidence) EvidenceError!bool {
         try self.validate();
         return self.missing_count != 0 and self.level != .local_observation;
     }
@@ -203,7 +203,7 @@ fn fixture() Evidence {
 test "continuity evidence validates bounded sequence and loss accounting" {
     const evidence = fixture();
     try evidence.validate();
-    try std.testing.expect(try evidence.structurallyCoversGap());
+    try std.testing.expect(try evidence.describesGap());
 }
 
 test "continuity evidence rejects inconsistent counts and loss" {
@@ -268,9 +268,9 @@ test "reset boundary cannot be used to bridge a counter interval" {
 
 test "authenticated claim requires explicit verifier and reference" {
     var evidence = fixture();
-    evidence.level = .authenticated_claim;
+    evidence.level = .verification_claim;
     try std.testing.expectError(error.AuthenticationRequired, evidence.validate());
-    evidence.authentication = .verified;
+    evidence.authentication = .verified_claim;
     evidence.verifier_id = [_]u8{4} ** 16;
     evidence.authentication_ref = [_]u8{5} ** 32;
     try evidence.validate();
