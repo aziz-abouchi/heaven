@@ -518,10 +518,15 @@ pub const Matrix = struct {
         var fbs = std.io.fixedBufferStream(buffer);
         const writer = fbs.writer();
 
-        // On itère de last_known_id + 1 jusqu'à next_id
+        // Avoid overflow when the caller already knows the final representable ID.
+        if (last_known_id == std.math.maxInt(BobId)) return 0;
         var id: BobId = last_known_id + 1;
-        while (id < self.next_id) : (id += 1) {
-            const node = self.nodes.get(id) orelse continue;
+        while (id < self.next_id or (self.id_exhausted and id == std.math.maxInt(BobId))) {
+            const node = self.nodes.get(id) orelse {
+                if (id == std.math.maxInt(BobId)) break;
+                id += 1;
+                continue;
+            };
 
             // Format compact : ID:TYPE:DATA|
             switch (node) {
@@ -532,6 +537,8 @@ pub const Matrix = struct {
                 .Edge => |e| writer.print("{d}:EDG:{d},{s},{d}|", .{ id, e.source, e.label, e.target }) catch break,
                 else => writer.print("{d}:UNK:|", .{id}) catch break,
             }
+            if (id == std.math.maxInt(BobId)) break;
+            id += 1;
         }
         return fbs.getPos() catch 0;
     }
@@ -810,4 +817,19 @@ test "matrix node identity exhaustion never wraps and clear resets it" {
     try std.testing.expectEqual(@as(BobId, 0), matrix.next_id);
     const first = try matrix.addNode(.Unknown);
     try std.testing.expectEqual(@as(BobId, 0), first);
+}
+
+
+test "matrix delta serialization includes final BobId without wrapping" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    matrix.next_id = std.math.maxInt(BobId);
+    const last = try matrix.addNode(.Unknown);
+    try std.testing.expectEqual(std.math.maxInt(BobId), last);
+
+    var buffer: [64]u8 = undefined;
+    const written = matrix.serializeMatrixDelta(&buffer, std.math.maxInt(BobId) - 1);
+    try std.testing.expectEqualStrings("4294967295:UNK:|", buffer[0..written]);
+    try std.testing.expectEqual(@as(usize, 0), matrix.serializeMatrixDelta(&buffer, std.math.maxInt(BobId)));
 }
