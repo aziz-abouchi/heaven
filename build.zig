@@ -394,6 +394,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "scheduler_task", .module = scheduler_task_mod },
+            .{ .name = "platform", .module = platform_mod },
         },
     });
 
