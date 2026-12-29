@@ -15,7 +15,9 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "bench/compare/**"
+      - "bench/compare/*.py"
+      - "bench/compare/manifest.json"
+      - "bench/compare/programs/**"
       - "bench/test_*.py"
       - ".github/workflows/benchmark-campaign.yml"
 
