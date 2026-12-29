@@ -22,10 +22,10 @@ pub const ProfileId = u64;
 
 /// Portée du profil. Utilisé pour distinguer mesures locales et
 /// distantes.
-pub const ScopeKind = enum {
-    local,
-    remote,
-    nested,  // profil imbriqué dans un autre
+pub const ScopeKind = enum(u8) {
+    local = 0,
+    remote = 1,
+    nested = 2, // profil imbrique dans un autre
 };
 
 pub const Profile = struct {
