@@ -86,7 +86,9 @@
         }
       ],
       "work_unit_name": "terms",
-      "work_units_per_invocation": 3000000
+      "work_units_per_invocation": 3000000,
+      "comparison_profile": "idiomatic",
+      "algorithm_profile_id": null
     },
     {
       "id": "memory_touch_1m",
@@ -171,7 +173,9 @@
         }
       ],
       "work_unit_name": "element_accesses",
-      "work_units_per_invocation": 2000000
+      "work_units_per_invocation": 2000000,
+      "comparison_profile": "idiomatic",
+      "algorithm_profile_id": null
     },
     {
       "id": "fib_recursive_30",
@@ -256,7 +260,9 @@
           "source_git_blob_sha1": "78cd598e31c604f4c97361513532b73eeb191cd2",
           "algorithmic_strategy": "non_tail_recursive"
         }
-      ]
+      ],
+      "comparison_profile": "algorithmically_controlled",
+      "algorithm_profile_id": "naive_recursive_fibonacci_v1"
     }
   ]
 }
