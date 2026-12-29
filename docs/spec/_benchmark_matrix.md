@@ -149,3 +149,19 @@ Pour RAPL, publier le delta package brut et le baseline idle séparément. Un ra
 Enregistrer le modèle CPU, le gouverneur/fréquence, les limites cgroup, le throttling et les températures lorsqu'ils sont disponibles. La température n'est ni puissance ni énergie. Une VM partagée ou un runner bruyant doit être marqué comme environnement perturbé/non comparable.
 
 Les profils de charge doivent rester séparés des microbenchmarks et des comparaisons algorithmiquement contrôlées. Ils évaluent l'expérience opérationnelle complète, pas seulement la vitesse d'une primitive.
+
+
+## Campagne statistique v3
+
+Le runner `bench/compare/run.py` accepte désormais une campagne standard de 101 répétitions valides par implémentation, avec trois warmups exclus. Les paramètres sont explicites et conservés dans le rapport :
+- `--runs`, `--warmups`, `--seed`, `--bootstrap-iterations` ;
+- médiane, minimum, maximum, MAD, p90, p95 et p99 ;
+- intervalle percentile-bootstrap à 95 % de la médiane, avec nombre de rééchantillonnages et seed ;
+- ordre des implémentations randomisé par workload, seed et ordre effectivement exécuté ;
+- JSON et CSV conservent les échantillons bruts.
+
+**Limite actuelle :** les répétitions d'une même implémentation restent groupées. L'ordre randomisé entre implémentations réduit le biais d'ordre fixe, mais ne remplace pas un véritable contrebalancement par blocs ou par invocation. Le prochain palier doit entrelacer les exécutions par round et analyser les tendances temporelles, l'autocorrélation et la dérive thermique.
+
+101 n'est pas une garantie statistique universelle. Les campagnes doivent vérifier la stabilité, l'autocorrélation et les intervalles ; 501 répétitions peuvent être pertinentes pour des microbenchmarks courts et stables. Les mesures d'énergie package, RSS et CPU restent soumises aux limites de leur scope. Aucune valeur n'est extrapolée lorsque la mesure est indisponible.
+
+L'issue [#734](https://github.com/aziz-abouchi/heaven/issues/734) pilote l'extension du corpus CLBG et des workloads d'usage réel.
