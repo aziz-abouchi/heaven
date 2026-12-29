@@ -31,7 +31,7 @@ Le résultat ne réalise donc pas la règle de typage de l'application dépendan
 
 ### Univers incomplets
 
-- `inferPi` construit un maximum de niveaux. **Corrigé dans la tranche de durcissement du 29 décembre** : `checkSortLeq` n'assimile plus les niveaux symboliques à zéro et le successeur d'un niveau symbolique non représentable est rejeté explicitement. La représentation ne possède toujours pas de constructeur `succ` pour les niveaux symboliques.
+- `inferPi` construit un maximum de niveaux. **Corrigé dans la tranche de durcissement du 29 décembre** : `checkSortLeq` ne rabat plus un résultat non calculable sur zéro : il compare les valeurs concrètes calculées et ne retient une égalité structurelle qu'en dernier recours. Les expressions `max` actuelles ne contiennent pas de variables de niveau et sont calculables pour les arbres acycliques. Le successeur d'une expression `max` reste rejeté explicitement, car la représentation ne possède pas de constructeur `succ` pour les expressions d'univers.
 - Les règles de cumulativity et la normalisation des niveaux ne sont pas définies de façon suffisante pour une hiérarchie d'univers fiable.
 
 ### Conversion et égalité
