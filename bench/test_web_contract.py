@@ -11,7 +11,8 @@ def sample_report():
         "created_utc": "2026-12-29T12:00:00+00:00",
         "environment": {
             "commit": "abc123", "os": "Linux", "machine": "x86_64",
-            "cpu_source": "/proc/<pid>/stat utime+stime sampled at 1ms",\n            "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms",
+            "cpu_source": "/proc/<pid>/stat utime+stime sampled at 1ms",
+            "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms",
             "energy_source": "Linux powercap package counter when readable",
         },
         "method": {"execution": "fresh-process"},
@@ -62,7 +63,8 @@ class WebContractTests(unittest.TestCase):
         impl["runs"] = []
         metrics = normalize_report(report)["records"][0]["metrics"]
         record = normalize_report(report)["records"][0]
-        self.assertEqual(metrics["cpu_median"]["source"], report["environment"]["cpu_source"])\n        self.assertEqual(metrics["rss_median"]["source"], report["environment"]["rss_source"])
+        self.assertEqual(metrics["cpu_median"]["source"], report["environment"]["cpu_source"])
+        self.assertEqual(metrics["rss_median"]["source"], report["environment"]["rss_source"])
         self.assertEqual(metrics["energy_median"]["source"], report["environment"]["energy_source"])
         self.assertEqual(record["toolchain"]["compiler_version"], "Zig 0.15.2")
         self.assertEqual(record["build"]["build_returncode"], 0)
