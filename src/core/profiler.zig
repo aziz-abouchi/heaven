@@ -83,9 +83,7 @@ pub const Profiler = struct {
         else
             null;
 
-        const before_cpu_ns = resourceCpuTimeNs(before);
-        const after_cpu_ns = resourceCpuTimeNs(usage);
-        const cpu_time_ns = delta(after_cpu_ns, before_cpu_ns);
+        const cpu_time_ns = resourceCpuDelta(before, usage);
 
         const cpu_usage_percent: ?f64 = if (cpu_time_ns) |cpu_ns| blk: {
             const wall_ns = wall_time_ns orelse break :blk null;
@@ -142,9 +140,20 @@ fn delta(end: u64, start: u64) ?u64 {
     return end - start;
 }
 
-fn resourceCpuTimeNs(usage: anytype) u64 {
+fn resourceCpuDelta(before: anytype, after: @TypeOf(before)) ?u64 {
+    const before_ns = resourceCpuTimeNs(before) orelse return null;
+    const after_ns = resourceCpuTimeNs(after) orelse return null;
+    return delta(after_ns, before_ns);
+}
+
+fn resourceCpuTimeNs(usage: anytype) ?u64 {
+    // Un backend doit distinguer explicitement une lecture indisponible
+    // d'une mesure valide égale à zéro.
+    if (@hasField(@TypeOf(usage), "cpu_time_available")) {
+        if (!usage.cpu_time_available) return null;
+    }
     // Les cibles natives exposent timeval via getrusage/GetProcessTimes.
-    // Les backends WASM fournissent directement des nanosecondes.
+    // Les backends sans compteur doivent déclarer cpu_time_available=false.
     if (@hasField(@TypeOf(usage), "utime")) {
         const user_ns = @as(u64, @intCast(usage.utime.sec)) * platform.time.ns_per_s +
             @as(u64, @intCast(usage.utime.usec)) * platform.time.ns_per_us;
@@ -168,4 +177,20 @@ test "profiler reports CPU percentage from process CPU time and wall time" {
     const percent = (@as(f64, @floatFromInt(cpu_ns)) /
         @as(f64, @floatFromInt(wall_ns))) * 100.0;
     try std.testing.expectEqual(@as(f64, 50.0), percent);
+}
+
+test "profiler distinguishes unavailable CPU time from a valid zero" {
+    const Unavailable = struct {
+        user_time_ns: u64 = 0,
+        system_time_ns: u64 = 0,
+        cpu_time_available: bool = false,
+    };
+    const Available = struct {
+        user_time_ns: u64 = 0,
+        system_time_ns: u64 = 0,
+        cpu_time_available: bool = true,
+    };
+    try std.testing.expectEqual(@as(?u64, null), resourceCpuTimeNs(Unavailable{}));
+    try std.testing.expectEqual(@as(?u64, 0), resourceCpuTimeNs(Available{}));
+    try std.testing.expectEqual(@as(?u64, null), resourceCpuDelta(Unavailable{}, Available{}));
 }
