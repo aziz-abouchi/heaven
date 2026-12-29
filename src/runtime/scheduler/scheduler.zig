@@ -8,6 +8,7 @@ const WaitKey = scheduler_task.WaitKey;
 const WaitResolution = scheduler_task.WaitResolution;
 
 const Policy = @import("policy.zig").Policy;
+const budget_mod = @import("budget.zig");
 
 pub const Scheduler = struct {
     allocator: std.mem.Allocator,
@@ -55,11 +56,27 @@ pub const Scheduler = struct {
         const consumed = std.math.add(u64, task.cpu_consumed_ns, elapsed_ns) catch
             return CpuAccountingError.TimeOverflow;
         task.cpu_consumed_ns = consumed;
+        task.cpu_accounting_initialized = true;
 
         const budget = task.cpu_budget_ns orelse return .unbudgeted;
         return if (consumed >= budget) .exhausted else .within_budget;
     }
 
+    pub const CpuEvaluationError = error{InvalidTaskIndex};
+
+    /// Read attributed CPU accounting through the common budget evidence model.
+    /// No sample means unavailable, not measured zero.
+    pub fn evaluateCpuBudget(self: *Scheduler, task_index: usize) CpuEvaluationError!budget_mod.Evaluation {
+        const task = self.taskAt(task_index) orelse return error.InvalidTaskIndex;
+        const value: budget_mod.Metric(u64) = if (task.cpu_accounting_initialized)
+            .{ .measured = task.cpu_consumed_ns }
+        else
+            .unavailable;
+        return budget_mod.evaluateTaskCpu(
+            .{ .cpu_ns = task.cpu_budget_ns },
+            .{ .value = value, .scope = .task },
+        );
+    }
     /// Advances the monotonic scheduler clock without allowing wraparound.
     /// On overflow, the clock is left unchanged.
     pub fn tick(self: *Scheduler, delta_ns: u64) ClockError!void {
@@ -993,4 +1010,25 @@ test "task terminal transitions preserve an outstanding runtime continuation lea
     try scheduler.requeueRestoredContinuation(0, token);
     try scheduler.cancelTask(0);
     try std.testing.expectEqual(TaskState.cancelled, scheduler.taskAt(0).?.state);
+}
+
+test "scheduler budget evaluation reports unavailable before first charge" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 91, .cpu_budget_ns = 100 });
+    const result = try scheduler.evaluateCpuBudget(0);
+    try std.testing.expectEqual(budget_mod.BudgetStatus.unavailable, result.status);
+}
+
+test "scheduler budget evaluation reads attributed CPU after charge" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 92, .cpu_budget_ns = 100 });
+    _ = try scheduler.chargeCpu(0, 40);
+    const result = try scheduler.evaluateCpuBudget(0);
+    try std.testing.expectEqual(budget_mod.BudgetStatus.within_budget, result.status);
+    try std.testing.expectEqual(@as(?u64, 60), result.remaining);
+    _ = try scheduler.chargeCpu(0, 60);
+    const exhausted = try scheduler.evaluateCpuBudget(0);
+    try std.testing.expectEqual(budget_mod.BudgetStatus.exhausted, exhausted.status);
 }
