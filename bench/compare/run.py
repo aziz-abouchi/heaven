@@ -322,6 +322,7 @@ def main():
                     "wall_median_seconds": median(walls),
                     "throughput_units_per_second": (1.0 / median(walls)) if median(walls) else None,
                     "wall_p95_seconds": percentile(walls, 0.95),
+                    "wall_p99_seconds": percentile(walls, 0.99),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
                     "cpu_available": any(v is not None for v in cpus),
@@ -346,7 +347,7 @@ def main():
     csv_output = output.with_suffix(".csv")
     columns = [
         "workload", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
+        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "wall_p99_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
         "source_sha256",
