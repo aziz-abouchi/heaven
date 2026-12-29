@@ -47,10 +47,16 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(observed_output({"stdout": "42\n\n", "stderr": "warning"}), "42\n")
         self.assertEqual(observed_output({"stdout": "", "stderr": "42\n"}), "")
 
-    def test_p95_and_p99_use_nearest_rank(self):
-        samples = list(range(1, 21))
-        self.assertEqual(percentile(samples, 0.95), 19)
-        self.assertEqual(percentile(samples, 0.99), 20)
+    def test_p95_and_p99_use_nearest_rank_with_minimum_sample_counts(self):
+        samples = list(range(1, 101))
+        self.assertEqual(percentile(samples[:20], 0.95), 19)
+        self.assertIsNone(percentile(samples[:19], 0.95))
+        self.assertEqual(percentile(samples, 0.99), 99)
+        self.assertIsNone(percentile(samples[:99], 0.99))
+
+    def test_percentile_rejects_invalid_fraction(self):
+        with self.assertRaises(ValueError):
+            percentile([1, 2, 3], 1.0)
 
     def test_pareto_dominance_uses_three_independent_axes(self):
         best = {"wall_median_seconds": 1.0, "rss_median_kib": 10, "energy_median_uj": 20, "status": "success"}
