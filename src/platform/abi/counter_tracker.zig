@@ -40,6 +40,7 @@ pub const TrackerError = error{
 pub const CounterTracker = struct {
     initialized: bool = false,
     contract_id: u64 = 0,
+    contract_value: ?ProviderContract = null,
     clock: ClockIdentity = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 },
     last_sequence: u64 = 0,
     previous: u64 = 0,
@@ -49,6 +50,7 @@ pub const CounterTracker = struct {
     pub fn reset(self: *CounterTracker) void {
         self.initialized = false;
         self.contract_id = 0;
+        self.contract_value = null;
         self.last_sequence = 0;
         self.previous = 0;
         self.clock = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 };
@@ -77,7 +79,7 @@ pub const CounterTracker = struct {
             self.store(id, clock, sequence, value);
             return .baseline;
         }
-        if (id != self.contract_id) return error.ContractChanged;
+        if (id != self.contract_id or self.contract_value == null or !std.meta.eql(contract, self.contract_value.?)) return error.ContractChanged;
         if (!ClockIdentity.sameOrigin(clock, self.clock)) return error.ClockOriginChanged;
         if (self.last_sequence == std.math.maxInt(u64)) return error.SequenceExhausted;
         if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
@@ -115,6 +117,7 @@ pub const CounterTracker = struct {
     fn store(self: *CounterTracker, id: u64, clock: ClockIdentity, sequence: u64, value: u64) void {
         self.initialized = true;
         self.contract_id = id;
+        self.contract_value = contract;
         self.clock = clock;
         self.last_sequence = sequence;
         self.previous = value;
@@ -245,3 +248,26 @@ test "counter tracker rejects values outside declared wrap width" {
     const valid = try tracker.observe(contract, clock, 2, 4, false);
     try std.testing.expectEqual(@as(u64, 10), valid.delta.value);
 }
+
+test "counter tracker supports full-width 64-bit wrap" {
+    var contract = fixtureContract();
+    contract.reset = .wraps;
+    contract.wrap_bits = 64;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{9} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, std.math.maxInt(u64) - 2, false);
+    const wrapped = try tracker.observe(contract, clock, 2, 3, false);
+    try std.testing.expectEqual(@as(u64, 6), wrapped.delta.value);
+    try std.testing.expect(wrapped.delta.wrapped);
+}
+
+test "counter tracker preserves sampled quality" {
+    var contract = fixtureContract();
+    contract.sampling = .sampled;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{10} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 10, false);
+    const next = try tracker.observe(contract, clock, 2, 15, false);
+    try std.testing.expectEqual(DeltaQuality.sampled, next.delta.quality);
+}
+
