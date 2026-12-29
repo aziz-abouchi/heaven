@@ -94,8 +94,13 @@ pub const Mailbox = struct {
             if (next_queued > limit) return MailboxError.ByteLimitExceeded;
         }
 
-        const following_id = std.math.add(MessageId, self.next_id, 1) catch
-            return MailboxError.IdExhausted;
+        // Zero is the permanent exhausted sentinel. The maximum non-zero
+        // identifier remains usable exactly once, without integer wraparound.
+        if (self.next_id == 0) return MailboxError.IdExhausted;
+        const following_id = if (self.next_id == std.math.maxInt(MessageId))
+            0
+        else
+            self.next_id + 1;
         return .{ .following_id = following_id, .queued_bytes = next_queued };
     }
 
@@ -268,14 +273,22 @@ test "mailbox — aggregate byte limit and clear accounting" {
     try std.testing.expect(mailbox.isEmpty());
 }
 
-test "mailbox — message identifiers fail before wrapping" {
+test "mailbox — maximum message identifier is used once before exhaustion" {
     var mailbox = Mailbox.init(std.testing.allocator);
     defer mailbox.deinit();
     mailbox.next_id = std.math.maxInt(MessageId);
 
+    const last_id = try mailbox.send(null, "last valid id");
+    try std.testing.expectEqual(std.math.maxInt(MessageId), last_id);
+    try std.testing.expectEqual(@as(MessageId, 0), mailbox.next_id);
     try std.testing.expectError(MailboxError.IdExhausted, mailbox.send(null, "never queued"));
-    try std.testing.expect(mailbox.isEmpty());
-    try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
+    try std.testing.expectEqual(@as(usize, 1), mailbox.len());
+    try std.testing.expectEqual(@as(usize, 13), mailbox.queuedBytes());
+
+    const last = try mailbox.receive();
+    defer std.testing.allocator.free(last.payload);
+    try std.testing.expectEqual(std.math.maxInt(MessageId), last.id);
+    try std.testing.expectEqualStrings("last valid id", last.payload);
 }
 
 test "mailbox — dequeue is FIFO across repeated amortized compaction" {
