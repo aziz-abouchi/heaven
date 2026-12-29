@@ -285,9 +285,11 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "rss_source": ("Linux wait4 ru_maxrss for the direct child" if sys.platform.startswith("linux")
+            "rss_source": ("Linux wait4 ru_maxrss for the direct child"
+                           if sys.platform.startswith("linux") and hasattr(os, "wait4")
                            else "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks"),
-            "cpu_source": ("Linux wait4 rusage for the direct child" if sys.platform.startswith("linux")
+            "cpu_source": ("Linux wait4 rusage for the direct child"
+                           if sys.platform.startswith("linux") and hasattr(os, "wait4")
                            else "/proc/<pid>/stat sampled at 1ms; may miss short-lived processes"),
         },
         "method": {
