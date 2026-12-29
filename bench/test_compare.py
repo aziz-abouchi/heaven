@@ -24,6 +24,7 @@ class GreenFastHarnessTests(unittest.TestCase):
                 self.assertIn(implementation["compile_kind"], {"compile", "syntax_check_only"})
                 self.assertTrue(implementation["compile"])
                 self.assertTrue(implementation["run"])
+                self.assertIn("runtime", implementation)
         self.assertEqual(by_language["Java"]["compile_kind"], "compile")
         self.assertEqual(by_language["JavaScript (Node.js)"]["compile_kind"], "syntax_check_only")
 
