@@ -104,6 +104,26 @@ class WebContractTests(unittest.TestCase):
         self.assertIsNone(metrics["cpu_median"]["source"])
         self.assertIsNone(metrics["rss_median"]["source"])
 
+
+    def test_rejects_boolean_metric_values(self):
+        report = sample_report()
+        report["workloads"][0]["implementations"][0]["rss_median_kib"] = True
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            normalize_report(report)
+
+    def test_rejects_non_finite_values_in_unmapped_metadata(self):
+        report = sample_report()
+        report["method"]["custom_metadata"] = {"nested": [float("nan")]}
+        with self.assertRaisesRegex(ValueError, "finite"):
+            normalize_report(report)
+
+    def test_rejects_malformed_workload_and_implementation_entries(self):
+        for workloads in ([None], [{"id": "bad", "implementations": [None]}]):
+            report = sample_report()
+            report["workloads"] = workloads
+            with self.subTest(workloads=workloads), self.assertRaises(ValueError):
+                normalize_report(report)
+
     def test_run_id_is_content_deterministic(self):
         report = sample_report()
         self.assertEqual(normalize_report(report)["run_id"], normalize_report(report)["run_id"])
