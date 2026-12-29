@@ -793,8 +793,9 @@ identité/version provider, origine complète de l'horloge, bornes de séquence,
 nombre d'observations et de pertes, identité/époque du collecteur, méthode,
 raison de perte, événement de reset et état d'authentification.
 
-La validation contrôle les identités non nulles, l'origine d'horloge, les
-bornes strictes, les débordements, la cohérence
+La validation contrôle les identités non nulles, la concordance entre horloge et contrat, la
+présence déclarée des deux échantillons de bord, les bornes strictes, les
+débordements, la cohérence
 `observed_count + missing_count = intervalle`, la concordance du compteur
 de pertes, les méthodes compatibles avec un trou et l'absence de reset sur
 un intervalle prétendument continu. `matches` lie l'enregistrement au
