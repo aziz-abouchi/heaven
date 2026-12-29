@@ -26,7 +26,7 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 - `bench/compare/manifest.json` contient deux workloads : `sum_squares_3m` et `memory_touch_1m`.
 - Les implémentations déclarées sont Heaven/QBE, C, Rust et Zig.
 - `bench/compare/run.py` conserve le temps de build, effectue un warmup exclu et des répétitions en processus frais, puis collecte wall/CPU/RSS et énergie package si disponibles.
-- Java/JVM et JavaScript/Node ont des fixtures/adaptateurs développés séparément dans la PR #484, encore ouverte. Ils ne sont pas intégrés au manifeste de main.
+- Java/JVM et JavaScript/Node ont des fixtures/adaptateurs développés séparément dans la PR #632, encore ouverte. Ils ne sont pas intégrés au manifeste de main.
 - La scorecard historique #442 couvre Heaven/QBE, C, C++, Rust, Zig et Go sur son périmètre propre. Ne pas fusionner ses chiffres avec un protocole différent.
 - Les deux micro-workloads actuels ne permettent aucune conclusion de supériorité globale.
 
