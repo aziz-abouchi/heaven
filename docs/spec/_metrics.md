@@ -491,3 +491,8 @@ This tranche does **not** yet define cross-record temporal ordering, clock-origi
 
 
 Le codec HVP2 inclut également un test déterministe de 4 096 enveloppes générées, couvrant les états mesuré/estimé/indisponible, les portées, sources, fenêtres et provenances. Chaque cas vérifie la validation, le round-trip d'identité et l'égalité octet-à-octet après réencodage. Ce test complète les mutations déterministes ; il ne remplace pas un fuzzing instrumenté ni une preuve formelle.
+
+
+### Correction du corpus généré HVP2
+
+Le test de 4 096 enveloppes générées doit respecter les invariants de dimension et de disponibilité du schéma : les cas à horloge indisponible utilisent désormais un compteur `instructions` avec unité `count`, famille explicitement autorisée par le validateur structurel, au lieu de déclarer un `cpu_time` sans horloge. Les autres cas restent des durées CPU en nanosecondes avec horloge thread CPU. Cette correction rend le générateur cohérent avec le contrat testé ; elle ne modifie ni le format binaire ni les tags HVP2 v2.

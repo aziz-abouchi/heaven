@@ -431,8 +431,8 @@ test "HVP2 deterministic generated envelopes roundtrip without identity drift" {
     for (0..4096) |index| {
         const i: u64 = @intCast(index);
         var e = Envelope{
-            .kind = .cpu_time,
-            .unit = .nanoseconds,
+            .kind = if (index % 3 == 2) .instructions else .cpu_time,
+            .unit = if (index % 3 == 2) .count else .nanoseconds,
             .scope = switch (index % 5) {
                 0 => .task,
                 1 => .actor,
