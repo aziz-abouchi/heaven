@@ -38,6 +38,14 @@ test "link_live_self_is_idempotent": (let many p = (spawn (lambda x x) 0) in (le
 test "link_missing_self_rejected": assert_err (link 999 999)
 test "link_missing_peer_rejected": (let many p = (spawn (lambda x x) 0) in assert_err (link p 999))
 
+# PID conversion is checked before narrowing to u32 in every process primitive.
+test "tell_negative_pid_rejected": assert_err (tell -1 0)
+test "recv_negative_pid_rejected": assert_err (recv -1)
+test "is_alive_negative_pid_rejected": assert_err (is_alive -1)
+test "trap_exit_negative_pid_rejected": assert_err (trap_exit -1 true)
+test "exit_negative_pid_rejected": assert_err (exit -1)
+test "run_negative_pid_rejected": assert_err (run -1)
+
 # --- Scoped effects (docs/spec/_effects.md) ---
 test "scoped_bracket_returns_body": (bracket 0 42 99) == 42
 test "scoped_catch_default": (catch (/ 1 0) 42) == 42
