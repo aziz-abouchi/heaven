@@ -840,7 +840,7 @@ pub const ExprParser = struct {
 };
 
 fn isInfixOp(tok: []const u8) bool {
-    const ops = [_][]const u8{ "+", "-", "*", "/", "^", "%", "==", "!=", "<", ">", "<=", ">=", ">>>" };
+    const ops = [_][]const u8{ "+", "-", "*", "/", "^", "%", "==", "!=", "<", ">", "<=", ">=", ">>>", "and", "or" };
     for (ops) |o| {
         if (std.mem.eql(u8, tok, o)) return true;
     }

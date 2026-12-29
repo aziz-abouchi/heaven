@@ -4135,6 +4135,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     }
 
     if (args_snap.len != 2) return error.ArityMismatch;
+
     const a = try evaluate(store, env, engine, args_snap[0], depth + 1);
     const b = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
