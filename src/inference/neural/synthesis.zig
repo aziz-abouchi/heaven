@@ -8,6 +8,15 @@ pub const SynthesisError = error{
     InconsistentState,
 };
 
+fn mapMatrixError(err: anyerror) SynthesisError {
+    return switch (err) {
+        error.OutOfMemory => SynthesisError.OutOfMemory,
+        error.UnknownNode => SynthesisError.NodeNotFound,
+        error.IdExhausted => SynthesisError.InconsistentState,
+        else => SynthesisError.InconsistentState,
+    };
+}
+
 pub const ProofSynthesizer = struct {
     allocator: std.mem.Allocator,
     matrix: *matrix_lib.Matrix,
@@ -49,8 +58,8 @@ pub const ProofSynthesizer = struct {
 
             if (is_match or name_match) {
                 // platform.dbg("[SYNTH] Preuve directe: {d} -> {d}\n", .{ term_id, hole_id });
-                self.matrix.fuseNodes(hole_id, term_id) catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
-                self.matrix.addEdge(term_id, hole_id, "PROVES") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
+                self.matrix.fuseNodes(hole_id, term_id) catch |err| return mapMatrixError(err);
+                self.matrix.addEdge(term_id, hole_id, "PROVES") catch |err| return mapMatrixError(err);
                 return true;
             }
         }
@@ -67,7 +76,7 @@ pub const ProofSynthesizer = struct {
             switch (node_data) {
                 .Pi => |pi_data| {
                     if (self.matrix.typesEqual(pi_data.codomain, target_type)) {
-                        const arg_hole = self.matrix.addHole("arg", pi_data.domain) catch return SynthesisError.OutOfMemory;
+                        const arg_hole = self.matrix.addHole("arg", pi_data.domain) catch |err| return mapMatrixError(err);
 
                         if (try self.fillHoleRecursive(arg_hole, depth + 1)) {
                             const args = self.allocator.alloc(matrix_lib.BobId, 1) catch return SynthesisError.OutOfMemory;
@@ -75,12 +84,12 @@ pub const ProofSynthesizer = struct {
 
                             const app_id = self.matrix.addNode(.{
                                 .Apply = .{ .function = func_id, .args = args },
-                            }) catch return SynthesisError.OutOfMemory;
+                            }) catch |err| return mapMatrixError(err);
 
-                            self.matrix.fuseNodes(hole_id, app_id) catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
-                            self.matrix.addEdge(func_id, app_id, "CALL") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
-                            self.matrix.addEdge(arg_hole, app_id, "ARG") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
-                            self.matrix.addEdge(app_id, hole_id, "RESOLVE") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
+                            self.matrix.fuseNodes(hole_id, app_id) catch |err| return mapMatrixError(err);
+                            self.matrix.addEdge(func_id, app_id, "CALL") catch |err| return mapMatrixError(err);
+                            self.matrix.addEdge(arg_hole, app_id, "ARG") catch |err| return mapMatrixError(err);
+                            self.matrix.addEdge(app_id, hole_id, "RESOLVE") catch |err| return mapMatrixError(err);
 
                             // platform.dbg("[SYNTH] Déduction réussie via Application {d}\n", .{app_id});
                             return true;
@@ -93,3 +102,11 @@ pub const ProofSynthesizer = struct {
         return false;
     }
 };
+
+
+test "proof synthesis preserves Matrix error categories" {
+    try std.testing.expectEqual(SynthesisError.OutOfMemory, mapMatrixError(error.OutOfMemory));
+    try std.testing.expectEqual(SynthesisError.NodeNotFound, mapMatrixError(error.UnknownNode));
+    try std.testing.expectEqual(SynthesisError.InconsistentState, mapMatrixError(error.IdExhausted));
+    try std.testing.expectEqual(SynthesisError.InconsistentState, mapMatrixError(error.InvalidState));
+}
