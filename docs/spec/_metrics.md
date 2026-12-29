@@ -837,3 +837,20 @@ unique par flux de compteur, ou une sérialisation externe des appels
 `observe`. Le partager simultanément entre workers sans protocole
 d'ownership est incorrect. L'intégration de cet ownership avec acteurs,
 continuations et scheduler est suivie séparément.
+
+
+### Ownership exclusif des flux de compteurs
+
+Le module `counter_ownership.zig` fournit un lease mono-écrivain borné,
+avec génération monotone et tickets de transfert one-shot. Un transfert
+gèle l'ancien propriétaire avant commit ; le commit émet un nouveau token
+et invalide les tokens précédents. L'annulation restaure le token initial.
+La libération incrémente aussi la génération, afin qu'une réclamation
+ultérieure ne réactive pas un ancien token.
+
+Cette primitive ne constitue pas un verrou et n'est pas thread-safe par
+elle-même : les mutations doivent être sérialisées par le propriétaire
+d'exécution. Elle empêche les usages obsolètes dans un protocole correctement
+sérialisé, mais ne résout pas une data race sur la structure. L'intégration
+aux continuations, à la migration de workers et au scheduler reste suivie
+dans #563. Aucun verrou global n'est ajouté au chemin de mesure.
