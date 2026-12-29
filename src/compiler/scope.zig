@@ -26,9 +26,9 @@ pub const Scope = struct {
         name: []const u8 = "<block>",
     };
 
-    pub fn init(allocator: std.mem.Allocator) Scope {
+    pub fn init(allocator: std.mem.Allocator) !Scope {
         var s = Scope{ .allocator = allocator };
-        s.push("global") catch {};
+        try s.push("global");
         return s;
     }
 
@@ -143,3 +143,12 @@ pub const Scope = struct {
         }
     }
 };
+
+
+test "scope initialization fails rather than publishing an empty global scope" {
+    var scope = try Scope.init(std.testing.allocator);
+    defer scope.deinit();
+
+    try std.testing.expectEqual(@as(usize, 1), scope.frames.items.len);
+    try std.testing.expectEqualStrings("global", scope.currentFrame());
+}
