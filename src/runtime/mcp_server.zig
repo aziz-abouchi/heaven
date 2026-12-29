@@ -147,7 +147,7 @@ pub const McpServer = struct {
                 defer self.allocator.free(line);
                 if (line.len == 0) continue;
 
-                                const response = self.handleMessage(line) catch |err| {
+                const response = self.handleMessage(line) catch |err| {
                     const error_response = try self.formatErrorResponse(line, err);
                     defer self.allocator.free(error_response);
                     try writeAllStdout(error_response);
