@@ -23,6 +23,8 @@ pub const OwnedCounterStream = struct {
 
     pub fn init(stream_id: [16]u8, owner_id: u64, contract: ProviderContract, clock: ClockIdentity) StreamError!struct { stream: OwnedCounterStream, token: Token } {
         contract.validate() catch return error.InvalidContract;
+        if (contract.semantics != .cumulative) return error.UnsupportedSemantics;
+        if (contract.sampling == .multiplexed) return error.UnsupportedSampling;
         if (!clock.isIdentified() or clock.domain != contract.clock_domain) return error.ClockDomainMismatch;
         var stream = OwnedCounterStream{ .contract = contract, .clock = clock };
         const token = try stream.lease.claim(stream_id, owner_id);
@@ -96,6 +98,13 @@ test "failed transfer does not mutate tracker state" {
     try std.testing.expectError(error.MissingIdentity, initialized.stream.beginTransfer(initialized.token, 0));
     const delta = try initialized.stream.observe(initialized.token, 2, 130);
     try std.testing.expectEqual(@as(u64, 30), delta.delta.value);
+}
+
+test "owned stream rejects multiplexed sampling at construction" {
+    var contract = fixtureContract();
+    contract.sampling = .multiplexed;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 3 };
+    try std.testing.expectError(error.UnsupportedSampling, OwnedCounterStream.init([_]u8{5} ** 16, 50, contract, clock));
 }
 
 test "owned stream rejects invalid clock and contract at construction" {
