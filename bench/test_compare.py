@@ -3,10 +3,28 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import (bootstrap_median_ci, energy_delta, is_dominated, median_absolute_deviation,
+                 observed_output, pareto_axes, percentile, run_measured)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
+
+    def test_median_absolute_deviation_is_robust_to_outlier(self):
+        self.assertEqual(median_absolute_deviation([1, 2, 2, 3, 100]), 1)
+
+    def test_bootstrap_median_ci_is_deterministic_and_contains_median(self):
+        values = [10, 11, 12, 12, 13, 14, 100]
+        first = bootstrap_median_ci(values, iterations=1000, seed=17)
+        second = bootstrap_median_ci(values, iterations=1000, seed=17)
+        self.assertEqual(first, second)
+        self.assertLessEqual(first["lower"], 12)
+        self.assertGreaterEqual(first["upper"], 12)
+        self.assertEqual(first["method"], "percentile_bootstrap_median")
+
+    def test_bootstrap_requires_enough_resamples(self):
+        with self.assertRaises(ValueError):
+            bootstrap_median_ci([1, 2, 3], iterations=99)
+
     def test_energy_counter_wraparound(self):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
         after = {"value_uj": 15, "max_uj": 1000, "domain": "package"}
