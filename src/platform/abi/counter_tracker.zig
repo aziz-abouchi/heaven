@@ -70,6 +70,7 @@ pub const CounterTracker = struct {
         if (contract.sampling == .multiplexed) return error.UnsupportedSampling;
         if (!clock.isIdentified()) return error.ClockDomainMismatch;
         if (clock.domain != contract.clock_domain) return error.ClockDomainMismatch;
+        try validateValueWidth(value, contract.wrap_bits, contract.reset == .wraps);
 
         const id = contract.computeId();
         if (!self.initialized) {
@@ -101,7 +102,7 @@ pub const CounterTracker = struct {
         }
 
         if (contract.reset == .never) {
-            self.store(id, clock, sequence, value);
+            self.reset();
             return error.CounterRegressed;
         }
 
@@ -119,6 +120,13 @@ pub const CounterTracker = struct {
         self.previous = value;
     }
 };
+
+fn validateValueWidth(value: u64, bits: u8, wrapping: bool) TrackerError!void {
+    if (!wrapping) return;
+    if (bits == 0 or bits > 64) return error.InvalidContract;
+    if (bits < 64 and value >= (@as(u64, 1) << @intCast(bits)))
+        return error.CounterOutsideWidth;
+}
 
 fn wrappedDelta(previous: u64, current: u64, bits: u8) TrackerError!u64 {
     if (bits == 0 or bits > 64) return error.InvalidContract;
@@ -231,6 +239,9 @@ test "counter tracker rejects values outside declared wrap width" {
     contract.wrap_bits = 8;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{7} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 1, 300, false);
-    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 2, 4, false));
+    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 1, 300, false));
+    _ = try tracker.observe(contract, clock, 1, 250, false);
+    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 2, 300, false));
+    const valid = try tracker.observe(contract, clock, 2, 4, false);
+    try std.testing.expectEqual(@as(u64, 10), valid.delta.value);
 }
