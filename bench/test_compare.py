@@ -15,6 +15,39 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_unavailable_energy_stays_unavailable(self):
         self.assertIsNone(energy_delta(None, {"value_uj": 10}))
 
+    def test_energy_counter_rejects_domain_change(self):
+        before = {"value_uj": 100, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 150, "max_uj": 1000, "domain": "package-1"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_requires_identified_domain(self):
+        before = {"value_uj": 100, "max_uj": 1000, "domain": None}
+        after = {"value_uj": 150, "max_uj": 1000, "domain": None}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_rejects_changed_or_missing_wrap_range(self):
+        before = {"value_uj": 990, "max_uj": 1000, "domain": "package-0"}
+        changed = {"value_uj": 15, "max_uj": 2000, "domain": "package-0"}
+        missing = {"value_uj": 15, "max_uj": None, "domain": "package-0"}
+        self.assertIsNone(energy_delta(before, changed))
+        self.assertIsNone(energy_delta(before, missing))
+
+    def test_energy_counter_rejects_out_of_range_values(self):
+        before = {"value_uj": 1001, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 10, "max_uj": 1000, "domain": "package-0"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_rejects_increasing_values_outside_range(self):
+        before = {"value_uj": 1001, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 1002, "max_uj": 1000, "domain": "package-0"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_rejects_invalid_range_metadata(self):
+        for maximum in (0, -1, "1000", True):
+            before = {"value_uj": 10, "max_uj": maximum, "domain": "package-0"}
+            after = {"value_uj": 20, "max_uj": maximum, "domain": "package-0"}
+            self.assertIsNone(energy_delta(before, after))
+
     def test_stdout_is_the_only_program_result(self):
         self.assertEqual(observed_output({"stdout": "42\n", "stderr": "warning"}), "42")
         self.assertEqual(observed_output({"stdout": " 42 \n", "stderr": "warning"}), " 42 ")
