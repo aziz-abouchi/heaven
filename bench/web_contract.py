@@ -135,7 +135,7 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
                 if field in impl:
                     _validate_finite_number(impl[field], field)
 
-            cpu_source = impl.get("cpu_source") or _sample_sources(samples, "cpu_source")
+            cpu_source = impl.get("cpu_source") or _sample_sources(samples, "cpu_source") or environment.get("cpu_source")
             rss_source = impl.get("rss_source") or _sample_sources(samples, "rss_source") or environment.get("rss_source")
             energy_source = impl.get("energy_source") or _sample_sources(samples, "energy_source") or environment.get("energy_source")
             availability = _pick(impl, ("cpu_available", "rss_available", "energy_available"))
