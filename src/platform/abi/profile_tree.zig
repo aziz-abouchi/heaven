@@ -23,6 +23,8 @@ pub const TreeError = error{
     OrphanProfile,
     /// Le parent creerait un cycle.
     CycleDetected,
+    /// A 64-bit content identifier is already occupied by different content.
+    HashCollision,
 };
 
 pub const ProfileTree = struct {
@@ -62,6 +64,12 @@ pub const ProfileTree = struct {
             }
         }
 
+        if (self.profiles.get(p.id)) |existing| {
+            // Identical content is an idempotent insertion. A hash collision
+            // must never silently replace an existing profile.
+            if (!std.meta.eql(existing, p)) return TreeError.HashCollision;
+            return p.id;
+        }
         try self.profiles.put(self.allocator, p.id, p);
         return p.id;
     }
@@ -334,4 +342,23 @@ test "ProfileTree : profils differents -> ids differents" {
 
     try testing.expect(id1 != id2);
     try testing.expectEqual(@as(u32, 2), tree.count());
+}
+
+
+test "ProfileTree : refuses to overwrite different content on id collision" {
+    var tree = ProfileTree.init(testing.allocator);
+    defer tree.deinit();
+
+    var incoming = emptyProfile();
+    incoming.wall_time = .{ .measured = 100 };
+    const id = incoming.computeId();
+
+    var occupied = emptyProfile();
+    occupied.wall_time = .{ .measured = 200 };
+    occupied.id = id;
+    try tree.profiles.put(testing.allocator, id, occupied);
+
+    try testing.expectError(TreeError.HashCollision, tree.add(incoming));
+    try testing.expectEqual(@as(u32, 1), tree.count());
+    try testing.expectEqual(@as(?u64, 200), tree.get(id).?.wall_time.valueOrNull());
 }
