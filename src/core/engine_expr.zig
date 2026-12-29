@@ -608,6 +608,9 @@ test "resource handle candidates reject occupied identifiers" {
         .tcp_handle = 1,
         .resource = try allocator.dupe(u8, ""),
     });
+    defer {
+        if (engine.tls_connections.fetchRemove(1)) |entry| allocator.free(entry.value.resource);
+    }
     try std.testing.expectError(error.HandleIdCollision, engine.tlsHandleCandidate());
 }
 
