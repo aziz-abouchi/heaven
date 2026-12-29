@@ -8,6 +8,7 @@ import json
 import math
 import os
 import platform
+import random
 import statistics
 import subprocess
 import sys
@@ -216,6 +217,7 @@ def main():
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--output", type=Path, help="JSON report path")
+    parser.add_argument("--seed", type=int, help="Reproducible seed for implementation measurement order")
     args = parser.parse_args()
     if args.runs < 1 or args.timeout <= 0:
         parser.error("--runs and --timeout must be positive")
@@ -228,8 +230,11 @@ def main():
     if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
         parser.error("Unsupported manifest: expected schema_version=1 and workloads[]")
 
+    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(0, 2**63)
+    rng = random.Random(seed)
     report = {
         "schema_version": 1,
+        "measurement_seed": seed,
         "suite": manifest.get("suite"),
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {
@@ -241,7 +246,7 @@ def main():
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
-            "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
+            "execution": "one warmup excluded, then N fresh-process runs; implementation order randomized per workload from measurement_seed; samples within an implementation remain contiguous",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
             "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
         },
@@ -253,10 +258,12 @@ def main():
         result = {"id": workload["id"], "unit": workload.get("unit"),
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
                   "implementations": []}
-        for impl in workload["implementations"]:
+        selected = [impl for impl in workload["implementations"]
+                    if not args.language or impl["language"].lower() in {x.lower() for x in args.language}]
+        rng.shuffle(selected)
+        result["measurement_order"] = [impl["language"] for impl in selected]
+        for impl in selected:
             language = impl["language"]
-            if args.language and language.lower() not in {x.lower() for x in args.language}:
-                continue
             source = (ROOT / impl["source"]).resolve()
             if not source.is_file():
                 result["implementations"].append({"language": language, "status": "missing_source"})
@@ -357,15 +364,15 @@ def main():
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "wall_p99_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "source_sha256",
+        "source_sha256", "measurement_seed",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
+                writer.writerow({"workload": workload["id"], "measurement_seed": seed, **{
+                    key: row.get(key) for key in columns if key not in {"workload", "measurement_seed"}
                 }})
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
