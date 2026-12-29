@@ -620,11 +620,15 @@ test "resource handle candidates reject occupied identifiers" {
     try std.testing.expectError(error.HandleIdCollision, engine.capIdCandidate());
 
     try engine.tcp_sockets.put(allocator, 1, .{
-        .fd = 987655,
+        .fd = -1,
         .role = .connected,
         .resource = try allocator.dupe(u8, ""),
     });
     try std.testing.expectError(error.HandleIdCollision, engine.tcpHandleCandidate());
+    // The descriptor is synthetic: remove its record and free its payload
+    // before Engine.deinit(), which owns and closes published descriptors.
+    const removed_tcp = engine.tcp_sockets.fetchRemove(1) orelse return error.TestUnexpectedResult;
+    allocator.free(removed_tcp.value.resource);
 
     try engine.tls_connections.put(allocator, 1, .{
         .conn = undefined,
