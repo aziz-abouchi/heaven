@@ -3368,8 +3368,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         for (pb.links.items) |x| {
             if (x == a_id) { has_a = true; break; }
         }
-        if (!has_b) try pa.links.ensureTotalCapacity(engine.allocator, 1);
-        if (!has_a) try pb.links.ensureTotalCapacity(engine.allocator, 1);
+        if (!has_b) try pa.links.ensureTotalCapacity(engine.allocator, pa.links.items.len + 1);
+        if (!has_a) try pb.links.ensureTotalCapacity(engine.allocator, pb.links.items.len + 1);
         if (!has_b) pa.links.appendAssumeCapacity(b_id);
         if (!has_a) pb.links.appendAssumeCapacity(a_id);
         return try store.unitLit();
