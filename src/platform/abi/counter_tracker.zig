@@ -86,20 +86,20 @@ pub const CounterTracker = struct {
 
         const contiguous = sequence == self.last_sequence + 1;
         if (!contiguous and !continuity_proven) {
-            self.store(id, clock, sequence, value);
+            self.store(contract, id, clock, sequence, value);
             return .continuity_lost;
         }
 
         const quality: DeltaQuality = if (contract.sampling == .sampled) .sampled else .exact;
         if (value >= self.previous) {
             const amount = value - self.previous;
-            self.store(id, clock, sequence, value);
+            self.store(contract, id, clock, sequence, value);
             return .{ .delta = .{ .value = amount, .quality = quality } };
         }
 
         if (contract.reset == .wraps) {
             const amount = try wrappedDelta(self.previous, value, contract.wrap_bits);
-            self.store(id, clock, sequence, value);
+            self.store(contract, id, clock, sequence, value);
             return .{ .delta = .{ .value = amount, .quality = quality, .wrapped = true } };
         }
 
@@ -110,7 +110,7 @@ pub const CounterTracker = struct {
 
         // A decrease under a reset-capable provider is a reset, not a delta.
         // Rebase at the new value so subsequent contiguous samples can proceed.
-        self.store(id, clock, sequence, value);
+        self.store(contract, id, clock, sequence, value);
         return .reset_detected;
     }
 
