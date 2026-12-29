@@ -400,20 +400,20 @@ def main():
                                             capture_output=True, text=True, timeout=args.timeout)
                     build_time = time.perf_counter() - build_started
                 except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
+                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
                            "error": str(exc), "source_sha256": source_hash}
                     result["implementations"].append(row)
                     missing_tool = True
                     continue
                 except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
+                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
                            "build_seconds": time.perf_counter() - build_started,
                            "source_sha256": source_hash}
                     result["implementations"].append(row)
                     hard_failure = True
                     continue
                 row = {
-                    "language": language, "compiler": impl.get("compiler"),
+                    "language": language, "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
