@@ -28,7 +28,19 @@ pub const Scheduler = struct {
         self.tasks.deinit(self.allocator);
     }
 
-    pub fn add(self: *Scheduler, task: Task) !void {
+    pub const AddError = error{ DuplicateTaskId };
+
+    /// TaskId is the scheduler's stable logical identity. Reject duplicates
+    /// before mutating storage so wait keys and continuation leases cannot
+    /// accidentally address two different task slots with the same id.
+    ///
+    /// The current coordinator is serialized, so this check needs no lock.
+    /// It is O(n); a dedicated ID index belongs with the future worker-safe
+    /// scheduler rather than adding an unsynchronised map prematurely.
+    pub fn add(self: *Scheduler, task: Task) (AddError || std.mem.Allocator.Error)!void {
+        for (self.tasks.items) |existing| {
+            if (existing.id == task.id) return AddError.DuplicateTaskId;
+        }
         try self.tasks.append(self.allocator, task);
     }
 
@@ -416,6 +428,19 @@ pub const Scheduler = struct {
     }
 };
 
+
+test "scheduler rejects duplicate task identity without mutation" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 41, .state = .ready });
+    try std.testing.expectError(
+        Scheduler.AddError.DuplicateTaskId,
+        scheduler.add(.{ .id = 41, .state = .blocked }),
+    );
+    try std.testing.expectEqual(@as(usize, 1), scheduler.tasks.items.len);
+    try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+}
 
 test "scheduler does not select a preempted task without explicit requeue" {
     var scheduler = Scheduler.init(std.testing.allocator);
