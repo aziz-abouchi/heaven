@@ -120,7 +120,7 @@ Le runner GREEN & FAST répond à « combien ? », mais pas toujours à « pourq
 
 ![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
 
-Le cycle recommandé est : mesurer, diagnostiquer, modifier une cause à la fois, vérifier par différentiel et fuzzing, puis accepter ou annuler selon les résultats. Un compteur n'est pas une preuve causale. Le profilage ne prouve pas non plus la préservation sémantique d'une transformation.
+Le cycle recommandé est : mesurer, diagnostiquer, modifier une cause à la fois, vérifier par différentiel et fuzzing, puis accepter ou annuler selon les résultats. Un compteur n'est pas une preuve causale. Le profilage ne prouve pas non plus la préservation sémantique d'une transformation. Les call graphs échantillonnés et le mapping des symboles vers Heaven/MIR/QBE restent un chantier futur suivi dans [#731](https://github.com/aziz-abouchi/heaven/issues/731).
 
 Commande indicative depuis la racine du dépôt :
 
