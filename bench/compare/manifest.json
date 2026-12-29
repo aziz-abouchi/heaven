@@ -215,7 +215,7 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "b5d511c877c0b3b844bfe61c0a3a2efeb1a780d0",
-          "algorithmic_strategy": "non_tail_recursive_noinline"
+          "algorithmic_strategy": "non_tail_recursive"
         },
         {
           "language": "Rust",
@@ -235,7 +235,7 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "13a26aac63485287f91f2ea347ffa2916a9535cc",
-          "algorithmic_strategy": "non_tail_recursive_noinline"
+          "algorithmic_strategy": "non_tail_recursive"
         },
         {
           "language": "Zig",
@@ -254,7 +254,7 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "0979cb273ae56eb7fd4b9f1548cca6df84b5f76b",
-          "algorithmic_strategy": "non_tail_recursive_noinline"
+          "algorithmic_strategy": "non_tail_recursive"
         }
       ]
     }
