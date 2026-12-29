@@ -903,3 +903,109 @@ de possession séparées. Une libération rejetée (token obsolète ou transfert
 en attente) ne touche pas à la baseline : le lease doit d'abord accepter
 l'opération, puis seulement le tracker est réinitialisé. Une restauration après crash devra établir une
 baseline conservatrice.
+
+
+### Ingestion de BoundObservation dans OwnedCounterStream
+
+Le chemin `observeBound` relie désormais l'enveloppe validée au compteur cumulatif
+et à son lease. Il vérifie le token avant toute mutation, valide le snapshot
+complet du contrat, puis extrait la valeur mesurée depuis l'enveloppe. Le
+contrat lié doit être identique à celui du stream ; une simple égalité de hash
+n'est pas suffisante.
+
+Le tracker actuel ne sait représenter que des deltas `exact` ou `sampled`.
+Le chemin lié accepte donc uniquement la paire cohérente :
+`sampling = exact` avec `quality = exact`, ou `sampling = sampled` avec
+`quality = sampled`. Les valeurs estimées, indisponibles, partielles et les
+qualités qui ne peuvent pas être conservées sont rejetées avant mutation.
+Cette restriction est volontaire : elle évite de transformer silencieusement
+une observation estimée/partielle en delta exact. L'API brute `observe`
+reste disponible pour compatibilité, mais ne transporte pas la provenance
+de l'enveloppe ; le chemin lié est préférable pour l'ingestion provider.
+
+Les tests vérifient la baseline et le delta lié, le refus de contrat différent,
+la préservation de la qualité sampled et le rejet atomique des valeurs ou
+qualités non représentables. Ce contrôle reste structurel : il ne prouve ni
+l'authenticité du provider, ni la vérité de ses déclarations, ni la continuité
+cryptographiquement attestée. Les accès concurrents restent soumis à la
+sérialisation externe et l'encapsulation des champs mutables est suivie dans
+#576. Exécution locale/CI à confirmer sur le SHA exact.
+
+
+Le point d'entrée typé `observeSample` accepte un `BoundCounterSample`
+qui associe explicitement le numéro de séquence à la `BoundObservation`.
+L'origine `ClockIdentity` n'est pas fournie à chaque appel : elle est fixée
+à la construction du stream. Cela réduit les possibilités de substituer
+accidentellement une autre origine d'horloge entre deux échantillons.
+L'ancienne méthode `observeBound(token, sequence, bound)` reste disponible
+comme primitive interne/publique de transition ; les appels applicatifs
+devraient privilégier `observeSample`.
+
+Le contrat provider distingue aussi désormais les compteurs bruts
+`cumulative` des quantités `delta` déjà calculées : seuls les premiers
+exigent une politique de reset et peuvent être suivis par `CounterTracker`.
+Un `delta` déjà dérivé déclare `reset = not_applicable` et
+`wrap_bits = 0`. La largeur et la politique de wrap appartiennent au
+compteur source en amont, pas à la quantité delta.
+
+
+La validation du contrat provider interdit également à un chemin de collecte
+`sampled` ou `multiplexed` de publier une qualité `exact`. La qualité
+`estimated` ou `partial` peut rester légitime même pour un provider déclaré
+`exact`, car elle peut refléter une autre limite de mesure. Le tracker
+cumulatif ne sait toutefois pas encore propager ces deux qualités : son
+adaptateur `observeSample` les refuse plutôt que de les réduire à un delta
+`exact` ou `sampled`. La propagation complète relève de #585.
+
+
+### Idempotence des observations liées
+
+Le replay d'une observation liée ne doit pas être réduit à l'égalité de la séquence
+et de la valeur cumulative. Une enveloppe porte aussi le timestamp, la provenance,
+la qualité et les autres champs qui définissent l'observation. Le
+`OwnedCounterStream` conserve donc la dernière `BoundObservation` acceptée et
+n'accepte un replay sur la même séquence que si la structure complète est égale.
+Le digest ne sert pas d'autorité d'égalité.
+
+Si la dernière observation est passée par l'API brute `observe`, son identité
+d'enveloppe est inconnue : un replay typé sur cette séquence est refusé avec
+`BoundReplayIdentityUnavailable`. Une observation liée différente sur la même
+séquence est refusée avec `BoundReplayConflict`, même si sa valeur numérique
+est identique. Un conflit de valeur conserve l'erreur `SequenceConflict`.
+Le transfert de lease conserve l'identité de la baseline ; `release` l'efface
+avec le tracker.
+
+Cette règle est locale et structurelle. Elle ne protège pas contre un provider
+malveillant qui forge une provenance, et ne remplace pas l'anti-rejeu
+cryptographique suivi dans #567. Elle est suivie dans #587.
+
+
+### Séparer l’horloge de la métrique de celle de la collecte
+
+`Envelope.clock_domain` et le `ClockIdentity` du `OwnedCounterStream` décrivent
+l’horloge qui produit la valeur du compteur. Ils ne décrivent pas nécessairement
+l’horloge utilisée pour dater la lecture de cette valeur. Par exemple, un compteur
+`thread_cpu` peut être collecté à un instant de l’horloge `monotonic`.
+
+`BoundObservation.initAt` lie désormais `observed_at_ns` à une identité
+`observation_clock` distincte. Le chemin strict `observeBound` exige cette
+identité ; le constructeur historique `init` reste disponible pour les usages
+structurels transitoires, mais ses observations ne sont pas acceptées par le
+stream strict tant qu’elles ne portent pas d’origine temporelle. Le timestamp
+zéro reste valide lorsque l’origine est identifiée. Une identité d’horloge avec
+un domaine indisponible ou une instance entièrement nulle est rejetée.
+
+L’identité de collecte participe à l’identité complète du binding et donc à la
+comparaison des replays. Le `ClockIdentity` du stream reste réservé à la
+continuité du compteur. Les comparaisons entre instants de collecte d’origines
+différentes ne sont pas définies. Cette évolution est additive en mémoire et ne
+modifie pas le codec ni les octets HVP2 v2. Elle ne prouve pas l’authenticité de
+l’horloge déclarée ; cette question reste liée à #567. La sémantique complète
+des fenêtres reste coordonnée avec #583 ; suivi spécifique dans #588.
+
+
+### Continuité de l'horloge de collecte dans un stream
+
+Le stream conserve désormais le dernier `Instant` accepté, distinct de l'horloge du compteur. Pour les observations liées successives, l'origine de collecte (domaine, instance et epoch) doit rester identique et le timestamp doit être non décroissant. Les timestamps égaux sont admis afin de tenir compte de la résolution/coalescence de l'horloge ; un timestamp qui recule ou un changement d'origine est rejeté avant toute mutation du tracker. L'instant n'est mis à jour qu'après acceptation de l'observation.
+
+L'API brute `observe` efface l'instant de collecte connu ainsi que l'identité de replay liée. Le compteur peut ensuite continuer à produire des deltas arithmétiques, mais aucun intervalle temporel ne doit être inféré à travers cette frontière : un consommateur de taux doit exiger deux instants liés et compatibles. `release` efface le tracker, l'identité liée et l'instant. Les changements d'origine temporelle nécessitent un nouveau cycle de vie explicite. Ces contrôles sont structurels et n'authentifient pas l'horloge ; la sémantique complète des fenêtres reste suivie dans #583 et le chantier dédié dans #590.
