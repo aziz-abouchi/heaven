@@ -55,7 +55,7 @@ code, stdout, stderr = run_chunks([batch])
 if code != 0:
     raise SystemExit(f"multi-frame batch failed ({code}): {stderr[-2000:]!r}")
 frames = [json.loads(line) for line in stdout.splitlines() if line.strip()]
-if [frame.get("id") for frame in frames] != [92, 93]:
+if [frame.get("id") for frame in frames] != [93, 94]:
     raise SystemExit(f"multi-frame batch order/count mismatch: {stdout!r}")
 
 code, stdout, stderr = run_chunks([b'{"jsonrpc":"2.0","id":94'])
