@@ -133,7 +133,11 @@ pub const BatchAggregateResult = struct {
         hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
             self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value, self.quality);
         hashU64(&h, self.input_count);
-        for (self.input_ids[0..self.input_count]) |id| hashU64(&h, id);
+        // The public struct can be constructed by callers. Keep identity
+        // computation total even for malformed input_count values; ingestion
+        // rejects counts outside the fixed buffer.
+        const bounded_count = @min(@as(usize, self.input_count), MAX_BATCH_SAMPLES);
+        for (self.input_ids[0..bounded_count]) |id| hashU64(&h, id);
         return h.final();
     }
 };
@@ -446,6 +450,25 @@ test "sumDeltas sums adjacent compatible measured windows" {
     try std.testing.expect(!result.has_gaps);
     try std.testing.expectEqual(@min(computeSampleId(a), computeSampleId(b)), result.input_ids[0]);
     try std.testing.expectEqual(@max(computeSampleId(a), computeSampleId(b)), result.input_ids[1]);
+}
+
+test "batch aggregate identity is total for malformed input count" {
+    var aggregate: BatchAggregateResult = undefined;
+    aggregate.input_ids = [_]u64{0} ** MAX_BATCH_SAMPLES;
+    aggregate.input_count = std.math.maxInt(u8);
+    aggregate.kind = .instructions;
+    aggregate.unit = .count;
+    aggregate.scope = .process;
+    aggregate.source = .profiler;
+    aggregate.method_id = 1;
+    aggregate.clock = .{ .domain = .monotonic, .instance = [_]u8{1} ** 16, .epoch = 1 };
+    aggregate.window = .{ .clock = aggregate.clock, .start_ns = 0, .end_ns = 1 };
+    aggregate.covered_ns = 1;
+    aggregate.span_ns = 1;
+    aggregate.has_gaps = false;
+    aggregate.value = .{ .measured = 1 };
+    aggregate.quality = .{};
+    _ = aggregate.computeId();
 }
 
 test "aggregate identity is deterministic and input-order independent" {
