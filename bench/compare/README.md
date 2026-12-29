@@ -38,3 +38,5 @@ Les résultats Heaven doivent être comparés au chemin **QBE natif compilé**. 
 ## Extension
 
 Ajouter un workload dans `manifest.json` avec source, commande de compilation, commande d'exécution et sortie exacte attendue. Garder les sources de chaque langage côte à côte et documenter les différences de stratégie. Toute modification du workload doit préserver le même travail utile et la même sémantique observable.
+
+Les fixtures algorithmiquement appariées sont suivies dans [l'issue #667](https://github.com/aziz-abouchi/heaven/issues/667). Les résultats actuels restent exploratoires pour isoler le coût du langage.
