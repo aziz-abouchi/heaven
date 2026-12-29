@@ -75,7 +75,8 @@ jobs:
               downstream = pageItems.some(pr =>
                 pr.number !== currentNumber &&
                 pr.base?.ref === headRef &&
-                pr.base?.repo?.full_name === repo
+                pr.base?.repo?.full_name === repo &&
+                !pr.draft
               );
               if (downstream || pageItems.length < 100) break;
             }
