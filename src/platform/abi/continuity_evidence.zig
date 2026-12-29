@@ -108,11 +108,11 @@ pub const Evidence = struct {
                     return error.AuthenticationConflict;
             },
             .collector_assertion => {
-                if (self.authentication == .verified_claim or self.verifier_id != null or self.authentication_ref != null)
+                if (self.authentication == .verified_claim_claim or self.verifier_id != null or self.authentication_ref != null)
                     return error.AuthenticationConflict;
             },
             .verification_claim => {
-                if (self.authentication != .verified_claim or self.verifier_id == null or self.authentication_ref == null)
+                if (self.authentication != .verified_claim_claim or self.verifier_id == null or self.authentication_ref == null)
                     return error.AuthenticationRequired;
                 if (allZero(&self.verifier_id.?) or allZero(&self.authentication_ref.?))
                     return error.AuthenticationRequired;
@@ -257,7 +257,7 @@ test "contiguous evidence has no loss and uses contiguous method" {
     evidence.method = .contiguous_sequence;
     evidence.level = .local_observation;
     try evidence.validate();
-    try std.testing.expect(!(try evidence.structurallyCoversGap()));
+    try std.testing.expect(!(try evidence.describesGap()));
 }
 
 test "reset boundary cannot be used to bridge a counter interval" {
@@ -270,7 +270,7 @@ test "authenticated claim requires explicit verifier and reference" {
     var evidence = fixture();
     evidence.level = .verification_claim;
     try std.testing.expectError(error.AuthenticationRequired, evidence.validate());
-    evidence.authentication = .verified_claim;
+    evidence.authentication = .verified_claim_claim;
     evidence.verifier_id = [_]u8{4} ** 16;
     evidence.authentication_ref = [_]u8{5} ** 32;
     try evidence.validate();
@@ -285,9 +285,9 @@ test "authentication failure is never structurally accepted" {
 test "collector assertion is not promoted to authenticated proof" {
     var evidence = fixture();
     try evidence.validate();
-    try std.testing.expect(try evidence.structurallyCoversGap());
-    evidence.level = .authenticated_claim;
-    evidence.authentication = .verified;
+    try std.testing.expect(try evidence.describesGap());
+    evidence.level = .verification_claim;
+    evidence.authentication = .verified_claim;
     evidence.verifier_id = [_]u8{6} ** 16;
     evidence.authentication_ref = [_]u8{7} ** 32;
     try evidence.validate();
