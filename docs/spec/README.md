@@ -21,7 +21,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
-- [`_benchmark_accounting.md`](./_benchmark_accounting.md) — attribution CPU/RSS, portée des mesures et limites du runner GREEN & FAST.
+- [`_benchmark_accounting.md`](./_benchmark_accounting.md) — attribution CPU/RSS, portée des mesures, empreintes de fixtures, unités sémantiques et limites du runner GREEN & FAST.
 
 ## Exécution et machine virtuelle
 
