@@ -125,8 +125,8 @@ fn attributionAccepted(decision: envelope_mod.AttributionDecision) bool {
     };
 }
 
-/// Guarded pair aggregation. Each sample is assessed at its declared scope
-/// before arithmetic; evidence remains a collector/runtime claim.
+/// Guarded pair aggregation. Each sample is assessed against the caller's
+/// explicit target scope before arithmetic; evidence remains a collector/runtime claim.
 pub fn sumDeltasGuarded(
     target_scope: Scope,
     a: Sample,
