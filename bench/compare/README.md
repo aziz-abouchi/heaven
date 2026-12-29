@@ -16,11 +16,11 @@ Sans `--require-all`, un compilateur absent est signalé `unavailable` et les au
 ## Mesures
 
 - **FAST** : durée murale par exécution, médiane et p95 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
-- **GREEN** : temps CPU du processus et RSS haut-water mark via procfs quand disponible ; énergie package RAPL avant/après quand lisible.
-- Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions et mesures brutes sont conservés dans le JSON.
+- **GREEN** : temps CPU utilisateur+système et RSS maximal du processus enfant direct via `wait4(2)`/`rusage` sur POSIX ; énergie package RAPL avant/après quand lisible. Sur les plateformes sans `wait4`, durée et sortie restent mesurées, mais CPU/RSS sont `null`.
+- Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions, mesures brutes et méthodes/scope d'attribution CPU/RSS sont conservés dans le JSON.
 - Les compteurs non disponibles restent `null`. Les allocations, octets alloués et octets copiés ne sont pas déduits du RSS : ils restent explicitement indisponibles jusqu'à instrumentation dédiée.
 - L'énergie package inclut le bruit des autres processus de la machine. Elle est une mesure système indicative, pas une attribution parfaite au processus. Utiliser une machine au repos, répéter les campagnes et conserver les résultats bruts.
-- Le RSS est échantillonné à 1 ms et peut manquer le pic d'un programme extrêmement court. La source et cette limite sont inscrites dans le rapport.
+- Sur POSIX, `wait4` collecte le CPU et le `ru_maxrss` du processus enfant même s'il termine entre deux intervalles de polling. Le RSS est normalisé en KiB (macOS fournit des octets, Linux des KiB). Les descendants non explicitement suivis ne sont pas attribués. Sur les autres plateformes, CPU/RSS restent `null` plutôt que d'être estimés par échantillonnage.
 - Le front de Pareto utilise les axes mesurés en commun par toutes les implémentations réussies (durée, RSS, énergie). Il exige au moins deux axes partagés ; les axes utilisés sont consignés dans le JSON/CSV.
 
 La durée murale mesurée par échantillon inclut le lancement du processus et sa terminaison (ainsi que la capture de sa sortie) : c'est une mesure de latence « processus frais », pas une mesure isolée du corps de la fonction. Une exécution de chauffe est exclue, puis chaque répétition démarre un nouveau processus. Pour les microcharges, publier aussi des lots suffisamment longs ou un mode boucle dédié avant d'interpréter de petits écarts.
