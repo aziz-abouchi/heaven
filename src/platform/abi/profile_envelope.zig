@@ -180,11 +180,11 @@ fn assessHardwareMetric(envelope: Envelope, target: Scope, evidence: Attribution
     if (envelope.source == .hardware_counter and envelope.clock_domain == .device and
         evidence.subject_id != null and evidence.provenance_bound)
     {
-        // Every hardware observation needs an identified observation time.
         // Energy is an interval delta; temperature/frequency are point samples.
-        if (envelope.observed_at_ns == 0) return .insufficient_evidence;
+        // Point samples need an explicit timestamp; energy carries a non-empty window.
         if ((envelope.kind == .energy and envelope.window_ns == 0) or
-            (envelope.kind != .energy and envelope.window_ns != 0))
+            (envelope.kind != .energy and
+                (envelope.window_ns != 0 or envelope.observed_at_ns == 0)))
             return .insufficient_evidence;
         return .hardware_scoped;
     }
