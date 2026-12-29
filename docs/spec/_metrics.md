@@ -794,9 +794,10 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
 - Le premier échantillon établit une baseline et ne produit aucun delta.
 - Un delta est calculé uniquement pour le même identifiant de contrat et la
   même origine d'horloge (domaine, instance, époque).
-- Les séquences doivent être strictement croissantes. Un trou sans preuve
-  explicite de continuité abandonne l'ancien intervalle et établit une
-  nouvelle baseline, sans calculer de delta.
+- Les séquences doivent être strictement croissantes. Tout trou abandonne
+  l'ancien intervalle et établit une nouvelle baseline, sans calculer de
+  delta. Aucun booléen fourni par l'appelant ne peut autoriser le franchissement
+  d'un trou ; une future API exigera une évidence typée liée aux bornes exactes.
 - Une baisse sous politique `wraps` est calculée selon la largeur déclarée,
   avec validation de la plage et arithmétique bornée.
 - Une baisse sous une politique autorisant un reset renvoie
@@ -812,11 +813,12 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
 Les résultats conservent la distinction `exact` / `sampled`. Les valeurs
 multiplexées sont refusées : aucun facteur de correction n'est inventé.
 Le tracker ne prouve pas l'honnêteté du provider ni la continuité déclarée
-par le collecteur. L'argument `continuity_asserted` reste une assertion de
-l'appelant, pas une attestation cryptographique.
+par le collecteur. L'ancienne assertion booléenne a été retirée : elle ne permettait pas de
+lier une déclaration de continuité à l'intervalle exact. Jusqu'à l'arrivée
+d'une évidence typée, tout trou provoque un rebasage sans delta.
 
 Les tests couvrent baseline, delta, wrap 8 bits, reset, régression, trou de
-séquence, continuité explicitement assertée, changement de contrat/époque,
+séquence, rejet d'une continuité non établie, changement de contrat/époque,
 sémantique non cumulative et multiplexage. Leur exécution reste à confirmer
 par CI sur la tête exacte de la PR.
 
