@@ -594,10 +594,11 @@ test "guarded batch checks evidence cardinality and every sample before reductio
 
 test "guarded aggregation never upgrades process CPU to task CPU" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{23} ** 16, .epoch = 2 };
-    const process = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 0, 5, .{ .measured = 2 }, .delta);
+    var forged_task = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 0, 5, .{ .measured = 2 }, .delta);
+    forged_task.envelope.scope = .task;
     const task_claim = envelope_mod.AttributionEvidence{
         .subject_id = 7, .worker_id = 1, .task_id = 7,
         .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
     };
-    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(process, task_claim, process, task_claim));
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(forged_task, task_claim, forged_task, task_claim));
 }
