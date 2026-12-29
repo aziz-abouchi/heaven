@@ -870,7 +870,9 @@ d'appeler le tracker. Pendant un transfert pending, l'ancien propriétaire
 ne peut plus observer. Un commit remet un token de nouvelle génération au
 propriétaire cible tout en conservant la baseline du tracker ; une annulation
 restaure l'accès à la baseline existante. Les transferts invalides échouent
-avant toute mutation du tracker.
+avant toute mutation du tracker. Les contrats non cumulatifs et les providers
+multiplexés sont refusés dès la construction du handle, plutôt qu'au premier
+appel d'observation.
 
 Cette composition est une primitive locale et synchrone. Elle ne rend pas
 les accès concurrents thread-safe : le handle complet doit être sérialisé
