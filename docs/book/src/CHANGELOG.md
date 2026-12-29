@@ -1,3 +1,15 @@
+## 2026-12-28 — Disponibilité des températures dans les benchmarks
+
+- Les backends QBE, WASM et interpréteur conservent les lectures thermiques optionnelles au lieu de convertir une absence de capteur en zéro.
+- Le collecteur émet explicitement `temp : indisponible` si une lecture manque ; une température réelle de 0 °C reste une mesure valide.
+- Les tests distinguent désormais absence de mesure et valeur numérique nulle.
+
+## 2026-12-28 — Intégrité des rapports FAST/GREEN
+
+- Préserve l'état Git inconnu au lieu de le présenter comme un arbre propre lorsque la commande Git échoue.
+- Traite 0 °C comme une mesure disponible, pas comme une absence de capteur.
+- Durcit l'analyse des décimaux et ajoute des tests de non-régression exécutés en CI.
+
 ## 2026-12-28 — Architecture de l'auto-optimisation Heaven
 
 - Décrit le pipeline contrôlé commun au code utilisateur et aux composants internes de Heaven.

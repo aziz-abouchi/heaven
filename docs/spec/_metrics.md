@@ -451,3 +451,7 @@ sont décrits dans [`_hab_workbench.md`](./_hab_workbench.md).
 dashboard existant écoute encore des BroadcastChannels et le panneau process
 affiche des compteurs WASM/événements navigateur. Aucun HostSnapshot Linux
 complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
+
+## Benchmark harness data-integrity corrections — 2026-12-28
+
+`bench/metrics.py` must preserve the distinction between an unavailable measurement and a measured zero. In particular, a valid 0 °C temperature reading is available data, while a failed Git status query makes `git_dirty` unknown (`null`), not clean (`false`). Numeric parsing uses strict decimal forms so malformed strings cannot abort report generation. These invariants are covered by a standard-library Python regression suite in `tests/test_bench_metrics.py` and run in CI.
