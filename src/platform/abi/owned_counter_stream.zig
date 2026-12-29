@@ -117,6 +117,32 @@ test "owned stream rejects invalid clock and contract at construction" {
     try std.testing.expectError(error.InvalidContract, OwnedCounterStream.init([_]u8{6} ** 16, 40, contract, clock));
 }
 
+test "rejected stale release preserves the accepted baseline" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{13} ** 16, .epoch = 3 };
+    var initialized = try OwnedCounterStream.init([_]u8{13} ** 16, 70, fixtureContract(), clock);
+    _ = try initialized.stream.observe(initialized.token, 1, 100);
+    var stale = initialized.token;
+    stale.generation += 1;
+    try std.testing.expectError(error.StaleToken, initialized.stream.release(stale));
+    try std.testing.expect(initialized.stream.tracker.initialized);
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
+    const delta = try initialized.stream.observe(initialized.token, 2, 110);
+    try std.testing.expectEqual(@as(u64, 10), delta.delta.value);
+}
+
+test "release during pending transfer is rejected without clearing baseline" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{14} ** 16, .epoch = 3 };
+    var initialized = try OwnedCounterStream.init([_]u8{14} ** 16, 80, fixtureContract(), clock);
+    _ = try initialized.stream.observe(initialized.token, 1, 200);
+    const ticket = try initialized.stream.beginTransfer(initialized.token, 81);
+    try std.testing.expectError(error.TransferPending, initialized.stream.release(initialized.token));
+    try std.testing.expect(initialized.stream.tracker.initialized);
+    try std.testing.expectEqual(@as(u64, 200), initialized.stream.tracker.previous);
+    const restored = try initialized.stream.cancelTransfer(ticket);
+    const delta = try initialized.stream.observe(restored, 2, 215);
+    try std.testing.expectEqual(@as(u64, 15), delta.delta.value);
+}
+
 test "release invalidates ownership and clears the counter baseline" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{8} ** 16, .epoch = 3 };
     var initialized = try OwnedCounterStream.init([_]u8{12} ** 16, 60, fixtureContract(), clock);
