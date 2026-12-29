@@ -28,18 +28,23 @@ pub const Scheduler = struct {
         self.tasks.deinit(self.allocator);
     }
 
-    pub const AddError = error{ DuplicateTaskId };
+    pub const AddError = error{ DuplicateTaskId, DuplicateLiveActorTask };
 
-    /// TaskId is the scheduler's stable logical identity. Reject duplicates
-    /// before mutating storage so wait keys and continuation leases cannot
-    /// accidentally address two different task slots with the same id.
+    /// TaskId is the scheduler's stable logical identity. Actor wakeup also
+    /// assumes at most one non-terminal task per actor. Enforce both invariants
+    /// before append, so rejection leaves scheduler storage untouched.
     ///
     /// The current coordinator is serialized, so this check needs no lock.
-    /// It is O(n); a dedicated ID index belongs with the future worker-safe
-    /// scheduler rather than adding an unsynchronised map prematurely.
+    /// It is O(n); indexed lookup belongs with the future worker-safe scheduler.
     pub fn add(self: *Scheduler, task: Task) (AddError || std.mem.Allocator.Error)!void {
         for (self.tasks.items) |existing| {
             if (existing.id == task.id) return AddError.DuplicateTaskId;
+            if (task.actor_id) |actor_id| {
+                if (existing.actor_id != actor_id) continue;
+                if (existing.state == .finished or existing.state == .cancelled) continue;
+                if (task.state == .finished or task.state == .cancelled) continue;
+                return AddError.DuplicateLiveActorTask;
+            }
         }
         try self.tasks.append(self.allocator, task);
     }
@@ -440,6 +445,24 @@ test "scheduler rejects duplicate task identity without mutation" {
     );
     try std.testing.expectEqual(@as(usize, 1), scheduler.tasks.items.len);
     try std.testing.expectEqual(TaskState.ready, scheduler.taskAt(0).?.state);
+}
+
+test "scheduler permits actor task history but rejects duplicate live actor tasks" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+
+    try scheduler.add(.{ .id = 70, .actor_id = 9, .state = .finished });
+    try scheduler.add(.{ .id = 71, .actor_id = 9, .state = .blocked });
+    try std.testing.expectError(
+        Scheduler.AddError.DuplicateLiveActorTask,
+        scheduler.add(.{ .id = 72, .actor_id = 9, .state = .ready }),
+    );
+    try std.testing.expectEqual(@as(usize, 2), scheduler.tasks.items.len);
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(1).?.state);
+
+    // A terminal replacement is historical state, not a second live actor.
+    try scheduler.add(.{ .id = 73, .actor_id = 9, .state = .finished });
+    try std.testing.expectEqual(@as(usize, 3), scheduler.tasks.items.len);
 }
 
 test "scheduler does not select a preempted task without explicit requeue" {
