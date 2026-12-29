@@ -89,6 +89,7 @@ pub const Conversion = struct {
                     .lift => |l| switch (arg_red) {
                         .class => |c| {
                             const app_term = try self.allocator.create(ast.Term);
+                            errdefer self.allocator.destroy(app_term);
                             const arg_ptr = try self.allocator.create(ast.Term);
                             app_term.* = l.func_f.*;
                             arg_ptr.* = c.element.*;
@@ -106,6 +107,7 @@ pub const Conversion = struct {
                 }
 
                 const func_ptr = try self.allocator.create(ast.Term);
+                errdefer self.allocator.destroy(func_ptr);
                 const arg_ptr = try self.allocator.create(ast.Term);
                 func_ptr.* = fn_red;
                 arg_ptr.* = arg_red;
