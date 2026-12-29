@@ -360,8 +360,9 @@ test "kernel - dependent application checks the domain and substitutes the argum
     } };
     try tc.context.append(tc.allocator, pi_type);
 
+    const function = ast.Term{ .variable = 0 };
     const argument = ast.Term{ .sort = .prop };
-    const application = ast.Term{ .app = .{ .func = &.{ .variable = 0 }, .arg = &argument } };
+    const application = ast.Term{ .app = .{ .func = &function, .arg = &argument } };
     const inferred = try tc.infer(application);
     try std.testing.expect(ast.termsStructurallyEqual(inferred, argument));
 }
@@ -380,7 +381,8 @@ test "kernel - dependent application rejects an argument with the wrong domain" 
     } };
     try tc.context.append(tc.allocator, pi_type);
 
+    const function = ast.Term{ .variable = 0 };
     const wrong_argument = type_zero; // Its inferred type is Type_1, not Type_0.
-    const application = ast.Term{ .app = .{ .func = &.{ .variable = 0 }, .arg = &wrong_argument } };
+    const application = ast.Term{ .app = .{ .func = &function, .arg = &wrong_argument } };
     try std.testing.expectError(TypeError.TypeMismatch, tc.infer(application));
 }
