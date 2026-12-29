@@ -665,3 +665,14 @@ Tests : attribution CPU tâche acceptée avec les éléments requis ; rejet d'un
 fenêtre sans exclusivité ou provenance ; rejet d'une requalification processus
 vers tâche ; conservation des scopes processus et matériel ; cardinalité
 d'évidence exacte ; rejet atomique d'un lot si une seule entrée échoue.
+
+
+### Idempotence des agrégations par paire
+
+Les API par paire et par lot appliquent désormais la même règle aux répétitions :
+- un lot ignore une répétition exacte d'un échantillon déjà présent ;
+- l'API par paire rejette un doublon exact avec `DuplicateInput`, car son résultat à deux entrées ne peut pas représenter honnêtement un seul échantillon ;
+- une collision d'identité 64 bits avec un contenu différent produit `HashCollision` ;
+- les API gardées effectuent l'évaluation d'attribution avant cette décision.
+
+Cette distinction évite le double comptage silencieux sans inventer une sémantique de réduction pour une paire qui ne contient qu'une observation distincte. L'identifiant reste non cryptographique ; l'égalité de contenu est vérifiée en cas de collision.
