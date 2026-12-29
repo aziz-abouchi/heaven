@@ -2410,6 +2410,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (k_node.tag != .lit) return error.TypeError;
         const k_lit = store.lits.items[k_node.aux];
         if (k_lit != .int) return error.TypeError;
+        if (k_lit.int < 0 or k_lit.int > std.math.maxInt(u32)) return error.InvalidCapture;
         const token: u32 = @intCast(k_lit.int);
 
         const record = engine.captures.get(token) orelse return error.InvalidCapture;
@@ -5874,6 +5875,9 @@ test "engine capture ids: collision does not advance the counter" {
 
     const clone = try env.clone(allocator);
     try engine.captures.put(allocator, 0, .{ .prompt = 1, .env = clone });
+    defer {
+        if (engine.captures.fetchRemove(0)) |entry| entry.value.env.unref();
+    }
     try std.testing.expectError(error.CaptureIdCollision, engine.captureIdCandidate());
     try std.testing.expectEqual(@as(u32, 0), engine.next_capture_id);
 }
