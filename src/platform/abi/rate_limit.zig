@@ -3,6 +3,7 @@
 const std = @import("std");
 const derived_mod = @import("derived_rate.zig");
 const rate_mod = @import("metric_rate.zig");
+const envelope_mod = @import("profile_envelope.zig");
 
 pub const Rate = rate_mod.Rate;
 pub const DerivedRate = derived_mod.DerivedRate;
@@ -125,4 +126,14 @@ test "rate limit rejects zero denominator and handles maximum cross products" {
     try std.testing.expectError(error.InvalidLimit, limit.evaluate(observed));
     limit.maximum = .{ .amount = std.math.maxInt(u64), .duration_ns = std.math.maxInt(u64) };
     try std.testing.expectEqual(RateDecision.within_limit, try limit.evaluate(observed));
+}
+test "rate limit validates its own unit and denominator" {
+    const valid = RateLimit{ .kind = .instructions, .numerator_unit = .count, .scope = .process, .maximum = .{ .amount = 10, .duration_ns = 1_000_000_000 } };
+    try valid.validate();
+    var invalid = valid;
+    invalid.numerator_unit = .bytes;
+    try std.testing.expectError(error.InvalidLimit, invalid.validate());
+    invalid = valid;
+    invalid.maximum.duration_ns = 0;
+    try std.testing.expectError(error.InvalidLimit, invalid.validate());
 }
