@@ -576,7 +576,7 @@ test "TCP handle allocator uses final ID once then reports exhaustion" {
 
     engine.next_tcp_handle = std.math.maxInt(u32);
     const last = try engine.registerTcpSocket(987654, .connected, "test");
-    try std.testing.expectEqual(std.math.maxInt(u32), last);
+    try std.testing.expectEqual(std.math.maxInt(u32), last.handle);
     try std.testing.expect(engine.tcp_handles_exhausted);
     try std.testing.expectError(error.HandleIdExhausted, engine.registerTcpSocket(2, .connected, "next"));
 }
@@ -718,6 +718,11 @@ const TcpSocketRecord = struct {
     role: TcpSocketRole,
     resource: []const u8,
     tls_attached: bool = false,
+};
+
+const TcpSocketRegistration = struct {
+    handle: u32,
+    value: Id,
 };
 
 const TlsConnectionRecord = struct {
@@ -874,9 +879,10 @@ pub const Engine = struct {
         }
     }
 
-    fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) EvalError!u32 {
+    fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) EvalError!TcpSocketRegistration {
         if (fd < 0) return error.InvalidInput;
         const handle = try self.tcpHandleCandidate();
+        const value = try self.store.lit(.{ .int = @intCast(handle) });
         const owned_resource = try self.allocator.dupe(u8, resource);
         errdefer self.allocator.free(owned_resource);
         try self.tcp_sockets.put(self.allocator, handle, .{
@@ -885,7 +891,7 @@ pub const Engine = struct {
             .resource = owned_resource,
         });
         self.commitTcpHandle(handle);
-        return handle;
+        return .{ .handle = handle, .value = value };
     }
 
     fn tcpRoleMatches(actual: TcpSocketRole, expected: TcpSocketRole) bool {
@@ -3908,7 +3914,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.net.close(fd);
             return err;
         };
-        return try store.lit(.{ .int = @intCast(handle) });
+        return handle.value;
     }
 
     // HEAVEN:MAGIC_UDP
@@ -4036,7 +4042,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.net.close(fd);
             return err;
         };
-        return try store.lit(.{ .int = @intCast(handle) });
+        return handle.value;
     }
 
     if (std.mem.eql(u8, op, "@net_listen")) {
@@ -4067,7 +4073,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.net.close(fd);
             return err;
         };
-        return try store.lit(.{ .int = @intCast(handle) });
+        return handle.value;
     }
 
     if (std.mem.eql(u8, op, "@net_accept")) {
@@ -4095,7 +4101,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             platform.net.close(client_fd);
             return err;
         };
-        return try store.lit(.{ .int = @intCast(client_handle) });
+        return client_handle.value;
     }
 
     if (std.mem.eql(u8, op, "@net_read")) {
