@@ -1745,6 +1745,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
 
+    const test_abi_owned_counter_stream = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/platform/abi/owned_counter_stream.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
     const test_kernel_pi = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/kernel/test_pi.zig"),
         .target = target,
@@ -2493,6 +2499,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_abi_provider_contract).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_counter_ownership).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_counter_tracker).step);
+    test_step.dependOn(&b.addRunArtifact(test_abi_owned_counter_stream).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_pi).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_proof_irrelevance).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_quotient).step);
