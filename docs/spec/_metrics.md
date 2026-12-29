@@ -852,7 +852,9 @@ Cette primitive ne constitue pas un verrou et n'est pas thread-safe par
 elle-même : les mutations doivent être sérialisées par le propriétaire
 d'exécution. Elle empêche les usages obsolètes dans un protocole correctement
 sérialisé, mais ne résout pas une data race sur la structure. Les identités
-nulles de flux et de propriétaire sont refusées. La génération est seulement
+nulles de flux, de propriétaire et de destination de transfert sont refusées.
+L'épuisement de l'identifiant de transfert est détecté avant le gel, sans
+modifier l'état du lease. La génération est seulement
 locale à cette instance : elle ne fournit pas de fencing durable après
 redémarrage, restauration ou partition. L'epoch persistant, les snapshots
 anti-rollback et la récupération transactionnelle sont suivis dans #569.
