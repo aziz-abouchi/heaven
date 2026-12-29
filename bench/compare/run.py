@@ -283,6 +283,7 @@ def main():
                 row = {
                     "language": language, "compiler": impl.get("compiler"),
                     "compile_kind": impl.get("compile_kind", "compile"),
+                    "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "build_seconds": build_time,
@@ -344,7 +345,7 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "language", "compiler", "compile_kind", "compiler_version", "status",
+        "workload", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "status",
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
