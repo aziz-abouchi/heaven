@@ -11,11 +11,42 @@ const envelope_mod = @import("profile_envelope.zig");
 
 pub const Token = lease_mod.Token;
 pub const TransferTicket = lease_mod.TransferTicket;
-pub const ObservationResult = tracker_mod.ObservationResult;
+pub const DeltaQuality = tracker_mod.DeltaQuality;
 pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
 pub const Instant = clock_mod.Instant;
 pub const Window = clock_mod.Window;
+
+pub const Delta = struct {
+    value: u64,
+    quality: DeltaQuality,
+    wrapped: bool = false,
+    /// Collection interval between two accepted bound observations.
+    /// Null for raw ingestion, gaps, resets, replays or missing prior instant.
+    collection_window: ?Window = null,
+};
+
+pub const ObservationResult = union(enum) {
+    baseline,
+    duplicate,
+    delta: Delta,
+    continuity_lost,
+    counter_discontinuity,
+};
+
+fn liftTrackerResult(result: tracker_mod.ObservationResult) ObservationResult {
+    return switch (result) {
+        .baseline => .baseline,
+        .duplicate => .duplicate,
+        .delta => |delta| .{ .delta = .{
+            .value = delta.value,
+            .quality = delta.quality,
+            .wrapped = delta.wrapped,
+        } },
+        .continuity_lost => .continuity_lost,
+        .counter_discontinuity => .counter_discontinuity,
+    };
+}
 pub const BoundObservation = observation_mod.BoundObservation;
 
 /// Sequence is paired with its validated observation. The counter clock is
@@ -51,12 +82,12 @@ pub const OwnedCounterStream = struct {
     /// The lease is checked before any tracker mutation.
     pub fn observe(self: *OwnedCounterStream, token: Token, sequence: u64, value: u64) StreamError!ObservationResult {
         try self.lease.validate(token);
-        const result = try self.tracker.observe(self.contract, self.clock, sequence, value);
-        // The raw path carries no envelope identity. Do not retain a stale
-        // binding that could authorize a later typed replay.
+        const tracked = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        // The raw path carries no envelope identity or collection interval.
+        // Do not retain stale binding metadata from an earlier typed sample.
         self.last_bound_observation = null;
         self.last_observation_instant = null;
-        return result;
+        return liftTrackerResult(tracked);
     }
 
     /// Preferred typed ingestion path: sequence and validated observation
@@ -107,7 +138,8 @@ pub const OwnedCounterStream = struct {
         }
 
         const previous_instant = self.last_observation_instant;
-        var result = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        const tracked = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        var result = liftTrackerResult(tracked);
         switch (result) {
             .delta => |delta| {
                 var enriched = delta;
