@@ -162,6 +162,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_memory_regions.md`](./_memory_regions.md) — contrat commun des régions mémoire pour l'interpréteur, QBE et WASM ; niveaux de garantie et séquencement QTT/ownership.
 - [`_http_debug_crash.md`](./_http_debug_crash.md) — historique du panic DebugAllocator, expérience `retain_metadata=false`, contrôle GPA et reproducer `compile-qbe`.
 
+- [`_benchmark_accounting.md`](./_benchmark_accounting.md) — attribution CPU/RSS/énergie, contrat des fixtures, unités sémantiques et stratégie algorithmique des workloads GREEN & FAST.
+
 ## Sécurité
 
 - [`../security/SECURITY_MODEL.md`](../security/SECURITY_MODEL.md) — modèle de menace, défense en profondeur, CI/supply chain, sandbox, gestion des vulnérabilités et résilience zero-day. Cadre proposé ; les contrôles sont explicitement distingués de l'état implémenté.
