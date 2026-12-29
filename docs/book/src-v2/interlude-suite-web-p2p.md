@@ -138,3 +138,10 @@ Il faut aussi anticiper les pairs Sybil, l'isolation de découverte (*eclipse*),
 En cas de compromission, le domaine doit pouvoir préserver les traces, mettre le pair en quarantaine, révoquer ses credentials et capacités, renouveler les clés concernées, drainer ses jobs, invalider les résultats affectés, restaurer un état vérifié puis ré-enrôler le nœud. Le Studio doit rendre visibles séparément identité, adhésion, rôle, capacités, révocation, quotas et état de vérification — jamais un simple voyant « trusted ».
 
 La matrice des rôles, le format des messages, les scénarios d'attaque et les runbooks sont spécifiés dans [la sécurité Zero Trust P2P](../../spec/_p2p_zero_trust.md) et suivis dans [#713](https://github.com/aziz-abouchi/heaven/issues/713).
+
+
+### Attention : la surface réseau précède l'authentification
+
+L'audit du signaling TCP existant a révélé deux risques concrets à corriger avant une exposition distante : le listener utilise actuellement `0.0.0.0` sans politique de bind explicite dans ce chemin, et chaque socket accepté peut créer une session et un thread writer avant authentification. Le lecteur ne montre pas de deadline d'inactivité ou de complétion de trame. Une limite par message ne suffit donc pas à protéger la consommation totale sous un flood de clients lents.
+
+La configuration cible doit être loopback par défaut, l'exposition LAN/publique explicite et chiffrée, et les ressources pré-authentification strictement bornées (connexions, threads, mémoire, durée, débit). Les travaux sont suivis dans [#714](https://github.com/aziz-abouchi/heaven/issues/714) et [#715](https://github.com/aziz-abouchi/heaven/issues/715). Il s'agit de constats sur le code audité, pas d'une affirmation que le réseau de déploiement ne fournit aucune protection supplémentaire.
