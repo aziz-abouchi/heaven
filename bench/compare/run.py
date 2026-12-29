@@ -263,6 +263,8 @@ def git_blob_sha1(data):
 
 def validate_workload(workload):
     """Validate declared work units and pinned source fixtures before builds."""
+    if not isinstance(workload, dict):
+        raise ValueError("each workload must be an object")
     name = workload.get("work_unit_name")
     count = workload.get("work_units_per_invocation")
     implementations = workload.get("implementations")
@@ -273,6 +275,10 @@ def validate_workload(workload):
     if not isinstance(implementations, list) or not implementations:
         raise ValueError("workload requires at least one implementation")
     for impl in implementations:
+        if not isinstance(impl, dict):
+            raise ValueError("each implementation must be an object")
+        if not isinstance(impl.get("source"), str) or not impl["source"].strip():
+            raise ValueError("each implementation requires a non-empty source path")
         expected = impl.get("source_git_blob_sha1")
         if not isinstance(expected, str) or len(expected) != 40 or any(
             char not in "0123456789abcdef" for char in expected
