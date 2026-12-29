@@ -1048,21 +1048,9 @@ Les horloges `realtime`, `process_cpu`, `thread_cpu` et `device` ne sont pas acc
 
 `DerivedRate` enveloppe le primitive arithmétique `Rate` avec les métadonnées sémantiques de l'agrégat : kind, unité du numérateur, portée, source, méthode, origine d'horloge, fenêtre englobante, couverture, qualité de collecte, précision numérique et identité de l'agrégat.
 
-Lorsque les fenêtres agrégées contiennent des trous, le dénominateur est `covered_ns`, pas `span_ns`. Le résultat représente donc le taux moyen sur le temps effectivement couvert ; `has_gaps` et `span_ns` restent visibles pour que l'appelant ne confonde pas ce taux avec un débit continu sur toute la fenêtre englobante. Les entrées estimées restent estimées ; les valeurs indisponibles sont rejetées. Les marqueurs sampled/partial restent indépendants de la précision numérique.
+Lorsque les fenêtres agrégées contiennent des trous, le dénominateur est `covered_ns`, pas `span_ns`. Le résultat représente donc le taux moyen sur le temps effectivement couvert ; `has_gaps` et `span_ns` restent visibles pour que l'appelant ne confonde pas ce taux avec un débit continu sur toute la fenêtre englobante. Les entrées estimées restent estimées ; les valeurs indisponibles sont rejetées. Les marqueurs sampled/partial restent indépendants de la précision numérique. Le marqueur `quality.estimated` doit être exactement cohérent avec `Metric.precision == estimated` ; une divergence est rejetée lors de la construction et de toute revalidation, y compris après transport ou construction directe.
 
 L'identité dérivée est déterministe et non cryptographique. Elle ne constitue pas une attestation. Les unités de taux sont encore représentées par le couple unité du numérateur / seconde, sans réinterprétation implicite de l'unité source. Suivi dans #617.
-
-### Évaluation exacte d'un plafond de taux
-
-`RateLimit` compare un `DerivedRate` à un plafond rationnel de même kind, unité du numérateur et portée. La comparaison utilise les produits croisés en `u128` :
-
-`observed.amount × limit.duration_ns` comparé à `limit.amount × observed.duration_ns`.
-
-Les deux facteurs sont des `u64`, donc leur produit maximal est strictement inférieur à (2^{128}) et tient exactement dans `u128`. Aucun flottant, arrondi ou saturation n'intervient. L'égalité est admise comme `within_limit`.
-
-La politique de qualité est stricte par défaut : valeurs estimées, collectes échantillonnées, partielles ou avec trous sont rejetées, sauf autorisation explicite dimension par dimension. La validation préalable exige la cohérence entre précision numérique et marqueur `quality.estimated`.
-
-Ce contrat évalue un taux moyen sur la durée couverte. Il ne définit ni quota cumulatif, ni fenêtre glissante, ni débit instantané, ni enforcement du scheduler. Ces politiques nécessitent des contrats distincts. Il ne transforme pas une mesure de processus en mesure de tâche et ne constitue pas une preuve de l'exactitude du provider.
 
 ### Fenêtres de collecte des deltas liés
 
