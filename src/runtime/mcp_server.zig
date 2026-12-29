@@ -165,14 +165,16 @@ pub const McpServer = struct {
     }
 
     fn handleMessage(self: *McpServer, msg: []const u8) ![]const u8 {
-        const parsed = std.json.parseFromSlice(std.json.Value, self.allocator, msg, .{}) catch return error.InvalidJson;
+        const parsed = std.json.parseFromSlice(std.json.Value, self.allocator, msg, .{}) catch return error.ParseError;
         defer parsed.deinit();
 
         const root = parsed.value;
-        if (root != .object) return error.InvalidJson;
+        if (root != .object) return error.InvalidRequest;
+        const version = root.object.get("jsonrpc") orelse return error.InvalidRequest;
+        if (version != .string or !std.mem.eql(u8, version.string, "2.0")) return error.InvalidRequest;
 
-        const method = root.object.get("method") orelse return error.InvalidJson;
-        if (method != .string) return error.InvalidJson;
+        const method = root.object.get("method") orelse return error.InvalidRequest;
+        if (method != .string) return error.InvalidRequest;
         const method_str = method.string;
 
         // JSON-RPC notifications have no id and must never receive a response.
@@ -180,7 +182,7 @@ pub const McpServer = struct {
         const id = root.object.get("id");
         if (id == null) return "";
         if (id.? != .string and id.? != .integer and id.? != .float and id.? != .number_string)
-            return error.InvalidJson;
+            return error.InvalidRequest;
 
         // MCP Methods
         if (std.mem.eql(u8, method_str, "initialize")) {
@@ -194,10 +196,10 @@ pub const McpServer = struct {
         }
 
         if (std.mem.eql(u8, method_str, "tools/call")) {
-            const params = root.object.get("params") orelse return error.InvalidJson;
-            if (params != .object) return error.InvalidJson;
-            const tool_name = params.object.get("name") orelse return error.InvalidJson;
-            if (tool_name != .string) return error.InvalidJson;
+            const params = root.object.get("params") orelse return error.InvalidParams;
+            if (params != .object) return error.InvalidParams;
+            const tool_name = params.object.get("name") orelse return error.InvalidParams;
+            if (tool_name != .string) return error.InvalidParams;
             const args = params.object.get("arguments");
             return try self.callTool(id, tool_name.string, args);
         }
@@ -209,7 +211,10 @@ pub const McpServer = struct {
     fn formatErrorResponse(self: *McpServer, msg: []const u8, err: anyerror) ![]u8 {
         const ErrorInfo = struct { code: i32, message: []const u8 };
         const info: ErrorInfo = switch (err) {
-            error.InvalidJson => .{ .code = -32700, .message = "Parse error" },
+            error.ParseError => .{ .code = -32700, .message = "Parse error" },
+            error.InvalidRequest => .{ .code = -32600, .message = "Invalid Request" },
+            error.InvalidParams => .{ .code = -32602, .message = "Invalid params" },
+            error.InvalidJson => .{ .code = -32603, .message = "Internal error" },
             error.UnknownMethod => .{ .code = -32601, .message = "Method not found" },
             else => .{ .code = -32603, .message = "Internal error" },
         };
@@ -938,7 +943,7 @@ test "MCP notifications never produce a response" {
 test "MCP rejects non-object tool-call params without panicking" {
     var server = McpServer.init(std.testing.allocator);
     defer server.deinit();
-    try std.testing.expectError(error.InvalidJson, server.handleMessage("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":[]}"));
+    try std.testing.expectError(error.InvalidParams, server.handleMessage("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":[]}"));
 }
 
 test "MCP notification detection is independent of JSON property order and whitespace" {
@@ -966,7 +971,41 @@ test "MCP error responses preserve valid request IDs" {
     );
     defer std.testing.allocator.free(integer_error);
     try std.testing.expect(std.mem.indexOf(u8, integer_error, "\"id\":42") != null);
-    const parse_error = try server.formatErrorResponse("{invalid", error.InvalidJson);
+    const parse_error = try server.formatErrorResponse("{invalid", error.ParseError);
     defer std.testing.allocator.free(parse_error);
     try std.testing.expect(std.mem.indexOf(u8, parse_error, "\"id\":null") != null);
+}
+
+
+test "MCP rejects missing or unsupported JSON-RPC versions" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    try std.testing.expectError(
+        error.InvalidRequest,
+        server.handleMessage("{\"id\":1,\"method\":\"initialize\"}"),
+    );
+    try std.testing.expectError(
+        error.InvalidRequest,
+        server.handleMessage("{\"jsonrpc\":\"1.0\",\"id\":2,\"method\":\"initialize\"}"),
+    );
+}
+
+test "MCP maps invalid request and params to distinct JSON-RPC errors" {
+    var server = McpServer.init(std.testing.allocator);
+    defer server.deinit();
+    const invalid_request = try server.formatErrorResponse(
+        "{\"jsonrpc\":\"2.0\",\"id\":\"bad-version\",\"method\":\"initialize\"}",
+        error.InvalidRequest,
+    );
+    defer std.testing.allocator.free(invalid_request);
+    try std.testing.expect(std.mem.indexOf(u8, invalid_request, "\"code\":-32600") != null);
+    try std.testing.expect(std.mem.indexOf(u8, invalid_request, "\"id\":\"bad-version\"") != null);
+
+    const invalid_params = try server.formatErrorResponse(
+        "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":[]}",
+        error.InvalidParams,
+    );
+    defer std.testing.allocator.free(invalid_params);
+    try std.testing.expect(std.mem.indexOf(u8, invalid_params, "\"code\":-32602") != null);
+    try std.testing.expect(std.mem.indexOf(u8, invalid_params, "\"id\":7") != null);
 }
