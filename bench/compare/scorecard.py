@@ -144,6 +144,9 @@ def validate_manifest(manifest):
     errors = []
     if not isinstance(manifest, dict):
         return ["manifest root must be an object"]
+    suite = manifest.get("suite")
+    if not isinstance(suite, str) or not suite.strip():
+        errors.append("suite must be a non-empty string")
     workloads = manifest.get("workloads")
     if manifest.get("schema_version") != 1 or not isinstance(workloads, list) or not workloads:
         return ["expected schema_version=1 and a non-empty workloads list"]
