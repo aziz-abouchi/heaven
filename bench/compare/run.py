@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import errno
 import hashlib
 import json
 import math
@@ -18,7 +19,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
-TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else None
 
 
 def git(*args):
@@ -27,28 +27,6 @@ def git(*args):
                               capture_output=True, check=True, timeout=3).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
-
-
-def read_proc(pid):
-    """Return (cpu_seconds, resident_kib) for one Linux process, if available."""
-    try:
-        raw = Path(f"/proc/{pid}/stat").read_text()
-        fields = raw[raw.rfind(")") + 2:].split()  # starts at proc field 3
-        cpu = (int(fields[11]) + int(fields[12])) / TICKS if TICKS else None
-        status = Path(f"/proc/{pid}/status").read_text()
-        rss = None
-        for line in status.splitlines():
-            if line.startswith("VmHWM:"):
-                rss = int(line.split()[1])
-                break
-        if rss is None:
-            for line in status.splitlines():
-                if line.startswith("VmRSS:"):
-                    rss = int(line.split()[1])
-                    break
-        return cpu, rss
-    except (OSError, ValueError, IndexError, ZeroDivisionError):
-        return None, None
 
 
 def rapl_counter():
@@ -135,7 +113,22 @@ def run_measured(argv, timeout):
         while status is None:
             try:
                 waited, child_status, child_usage = os.wait4(pid, os.WNOHANG)
+            except InterruptedError:
+                # A signal interrupted wait4; retry without changing ownership.
+                continue
             except OSError as exc:
+                # Keep the child lifecycle owned by this parent even on a
+                # collection error. ECHILD means another reaper already won,
+                # so never signal a potentially reused PID in that case.
+                if exc.errno != errno.ECHILD:
+                    try:
+                        os.kill(pid, 9)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        os.wait4(pid, 0)
+                    except OSError:
+                        pass
                 out_file.close()
                 err_file.close()
                 return {"status": "wait_failed", "error": str(exc)}
@@ -160,8 +153,16 @@ def run_measured(argv, timeout):
         out_file.close()
         err_file.close()
         returncode = os.waitstatus_to_exitcode(status)
-        # wait4 reports ru_maxrss in KiB on Linux and bytes on macOS.
-        rss_kib = usage.ru_maxrss / 1024 if sys.platform == "darwin" else usage.ru_maxrss
+        # ru_maxrss units are explicitly normalized only on known platforms.
+        if sys.platform.startswith("linux"):
+            rss_kib = usage.ru_maxrss
+            rss_source = "wait4_ru_maxrss_direct_child_linux_kib"
+        elif sys.platform == "darwin":
+            rss_kib = usage.ru_maxrss / 1024
+            rss_source = "wait4_ru_maxrss_direct_child_macos_bytes_to_kib"
+        else:
+            rss_kib = None
+            rss_source = None
         return {
             "status": "timeout" if timed_out else ("success" if returncode == 0 else "failed"),
             "returncode": returncode,
@@ -169,7 +170,7 @@ def run_measured(argv, timeout):
             "cpu_seconds": usage.ru_utime + usage.ru_stime,
             "rss_peak_kib": rss_kib,
             "cpu_source": "wait4_rusage_direct_child",
-            "rss_source": "wait4_ru_maxrss_direct_child",
+            "rss_source": rss_source,
             "energy_package_uj": energy_delta(before_energy, after_energy),
             "energy_domain": before_energy.get("domain") if before_energy else None,
             "stdout": stdout, "stderr": stderr,
