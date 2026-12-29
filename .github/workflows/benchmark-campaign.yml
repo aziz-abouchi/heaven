@@ -1,0 +1,118 @@
+name: GREEN & FAST statistical campaign
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Valid fresh-process samples per implementation
+        required: true
+        default: "501"
+        type: choice
+        options:
+          - "101"
+          - "201"
+          - "501"
+  pull_request:
+    branches: [main]
+    paths:
+      - "bench/compare/*.py"
+      - "bench/compare/manifest.json"
+      - "bench/compare/programs/**"
+      - "bench/test_*.py"
+      - ".github/workflows/benchmark-campaign.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heaven-benchmark-campaign-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ZIG_VERSION: 0.15.2
+
+jobs:
+  native-campaign:
+    name: Native campaign (101+ samples)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Zig
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: 0.15.2
+          use-cache: true
+      - name: Install native toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential rustc cargo python3
+      - name: Bootstrap Heaven and QBE
+        env:
+          HEAVEN_NO_WASM: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/heaven-benchmark"
+          bash build.sh
+          test -x zig-out/bin/heaven
+          git status --short > "$RUNNER_TEMP/heaven-benchmark/build-generated-files.txt"
+          # build.sh may regenerate tracked status pages or create untracked ones.
+          # Restore tracked inputs and remove generated untracked status output without
+          # assuming every generated page exists in Git.
+          for path in README.md STATUS.md docs/STATUS.md; do
+            if git ls-files --error-unmatch "$path" >/dev/null 2>&1; then
+              git restore -- "$path"
+            elif [ -e "$path" ]; then
+              rm -- "$path"
+            fi
+          done
+          git status --short > "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt"
+          cc --version
+          rustc --version
+          zig version
+      - name: Run campaign
+        env:
+          HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/heaven-benchmark"
+          RUNS="${{ inputs.runs || '101' }}"
+          python3 bench/compare/run.py \
+            --runs "$RUNS" \
+            --warmups 3 \
+            --bootstrap-iterations 4000 \
+            --seed "$GITHUB_RUN_NUMBER" \
+            --require-all \
+            --output "$RUNNER_TEMP/heaven-benchmark/green-fast.json"
+          python3 - "$RUNNER_TEMP/heaven-benchmark/green-fast.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text())
+          assert len(report["workloads"]) >= 3
+          for workload in report["workloads"]:
+              for impl in workload["implementations"]:
+                  assert impl["status"] == "success", (workload["id"], impl["language"], impl["status"])
+                  assert impl["invocations_effective"] >= 101
+                  assert impl["wall_median_bootstrap_ci95_seconds"] is not None
+          PY
+      - name: Capture host metadata
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/heaven-benchmark"
+          {
+            uname -a
+            lscpu
+            free -h
+            cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || true
+            cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || true
+            cat /sys/class/powercap/intel-rapl/intel-rapl:0/name 2>/dev/null || true
+          } > "$RUNNER_TEMP/heaven-benchmark/host.txt"
+      - name: Upload raw campaign
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: heaven-green-fast-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/heaven-benchmark/
+          if-no-files-found: warn
+          retention-days: 90
