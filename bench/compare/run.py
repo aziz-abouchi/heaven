@@ -134,8 +134,11 @@ def run_measured(argv, timeout):
                 return {"status": "wait_failed", "error": str(exc)}
             if waited == pid:
                 status, usage = child_status, child_usage
+                # A child reaped after the absolute deadline must not be
+                # reported as successful merely because the poll ran late.
+                timed_out = time.perf_counter() >= deadline
                 break
-            if time.perf_counter() > deadline:
+            if time.perf_counter() >= deadline:
                 timed_out = True
                 try:
                     os.kill(pid, 9)
@@ -397,16 +400,30 @@ def main():
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "source_sha256",
+        "source_sha256", "platform", "accounting_scope",
+        "cpu_accounting_sources", "rss_accounting_sources",
+        "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
-                }})
+                samples = row.get("runs", [])
+                sources = lambda key: sorted({
+                    sample.get(key) for sample in samples if sample.get(key) is not None
+                })
+                writer.writerow({
+                    "workload": workload["id"],
+                    **{key: row.get(key) for key in columns if key != "workload"},
+                    "platform": result["environment"].get("os"),
+                    "accounting_scope": "direct_child_process" if samples else None,
+                    "cpu_accounting_sources": ",".join(sources("cpu_source")),
+                    "rss_accounting_sources": ",".join(sources("rss_source")),
+                    "wall_samples_seconds": json.dumps([sample.get("wall_seconds") for sample in samples]),
+                    "cpu_samples_seconds": json.dumps([sample.get("cpu_seconds") for sample in samples]),
+                    "rss_samples_kib": json.dumps([sample.get("rss_peak_kib") for sample in samples]),
+                })
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
