@@ -113,7 +113,10 @@ def wait4_child(process, deadline):
             continue
         if waited_pid == process.pid:
             process.returncode = os.waitstatus_to_exitcode(status)
-            return usage, False
+            # Apply the same absolute deadline to the observed reap. Otherwise
+            # a child that exits just after the deadline can be reported as a
+            # success merely because the next WNOHANG poll ran late.
+            return usage, time.perf_counter() >= deadline
         if time.perf_counter() >= deadline:
             try:
                 process.kill()
