@@ -1,4 +1,5 @@
 //! Provider-aware metric semantics. Additive metadata; does not alter HVP2 v2.
+const std = @import("std");
 const envelope = @import("profile_envelope.zig");
 
 pub const ValueSemantics = enum(u8) {
@@ -88,7 +89,9 @@ pub const ContractError = error{
 };
 
 fn allZero(bytes: []const u8) bool {
-    for (bytes) |byte| if (byte != 0) return false;
+    for (bytes) |byte| {
+        if (byte != 0) return false;
+    }
     return true;
 }
 
@@ -138,7 +141,7 @@ test "provider contract requires explicit identity and complete semantics" {
 
     var missing_id = valid;
     missing_id.provider_id = [_]u8{0} ** 16;
-    try @import("std").testing.expectError(error.MissingProviderIdentity, missing_id.validate());
+    try std.testing.expectError(error.MissingProviderIdentity, missing_id.validate());
 
     var unknown = valid;
     unknown.sampling = .unknown;
