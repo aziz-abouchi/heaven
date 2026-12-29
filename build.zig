@@ -347,6 +347,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "platform", .module = platform_mod },
+            .{ .name = "abi", .module = abi_mod },
         },
     });
 
@@ -394,6 +395,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "scheduler_task", .module = scheduler_task_mod },
+            .{ .name = "abi", .module = abi_mod },
         },
     });
 
@@ -2134,6 +2136,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "scheduler_task", .module = scheduler_task_mod },
+            .{ .name = "abi", .module = abi_mod },
         },
     }) });
     const run_test_scheduler = b.addRunArtifact(test_scheduler);

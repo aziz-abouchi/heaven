@@ -55,6 +55,9 @@ pub const Task = struct {
     /// Cumulative measured CPU time charged to this task.
     /// Budget exhaustion is accounting only: it does not make the task resumable.
     cpu_consumed_ns: Time = 0,
+    /// False until at least one valid attributed CPU sample is charged.
+    /// Prevents an untouched counter from being reported as measured zero.
+    cpu_accounting_initialized: bool = false,
     /// Optional energy allowance; consumption is not yet measured here.
     energy_budget_pj: ?u64 = null,
 

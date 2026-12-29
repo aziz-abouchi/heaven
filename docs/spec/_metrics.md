@@ -455,3 +455,16 @@ complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
 ## Benchmark harness data-integrity corrections — 2026-12-28
 
 `bench/metrics.py` must preserve the distinction between an unavailable measurement and a measured zero. In particular, a valid 0 °C temperature reading is available data, while a failed Git status query makes `git_dirty` unknown (`null`), not clean (`false`). Numeric parsing uses strict decimal forms so malformed strings cannot abort report generation. These invariants are covered by a standard-library Python regression suite in `tests/test_bench_metrics.py` and run in CI.
+
+## Profiler-to-Profile adapter (initial process projection)
+
+`src/core/profiler.zig` now exposes `toProfileSnapshot(ResourceMetrics)`. It projects only fields whose current provider semantics are process-attributable into the existing ABI `Profile`:
+
+- wall time, process CPU time and process peak RSS;
+- allocation counts only when the allocator exposes counts attributable to this process scope.
+
+The returned `ResourceProfileSnapshot` carries an explicit `process` scope alongside the legacy `Profile`. This is necessary because `Profile.ScopeKind` currently represents only `local | remote | nested`, not process/actor/task/node scopes.
+
+The adapter intentionally leaves current RSS unavailable because `ResourceMetrics` exposes peak RSS, not current RSS. It also leaves `Profile.energy` unavailable: the current energy provider measures a hardware package/domain, not the process. CPU instruction/cycle counters are excluded because their attribution scope is not declared by the current contract. Temperature and network counters are likewise not projected into unrelated Profile fields.
+
+**Important boundary:** this adapter is not yet a lossless, provenance-complete ProfileTree node. Do not insert its Profile into ProfileTree as though the wrapper scope were serialized. A versioned profile envelope must first preserve per-metric scope, unit, source/method, clock/window and provenance, and include those fields in identity and serialization. This is tracked separately in #517.
