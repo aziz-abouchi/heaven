@@ -478,6 +478,18 @@ def main():
             for temp in temp_dirs:
                 shutil.rmtree(temp, ignore_errors=True)
         rows = result["implementations"]
+        # Keep a stable nullable metric schema for every status, including
+        # missing source/compiler/runtime and failed or incomplete runs.
+        for row in rows:
+            for field in (
+                "wall_median_seconds", "throughput_units_per_second",
+                "wall_p95_seconds", "wall_p99_seconds", "cpu_median_seconds",
+                "rss_median_kib", "energy_median_uj", "allocation_count",
+                "allocated_bytes", "copied_bytes",
+            ):
+                row.setdefault(field, None)
+            for field in ("cpu_available", "rss_available", "energy_available"):
+                row.setdefault(field, False)
         shared_axes = pareto_axes(rows)
         for row in rows:
             row["pareto_axes"] = shared_axes
