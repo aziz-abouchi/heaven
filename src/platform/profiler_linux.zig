@@ -1,8 +1,6 @@
 const std = @import("std");
 const c = @cImport({
     @cInclude("sys/resource.h");
-    @cInclude("linux/perf_event.h");
-    @cInclude("fcntl.h");
 });
 
 pub const TimeVal = struct { sec: i64, usec: i64 };
@@ -47,16 +45,11 @@ pub fn measureMemory() !u64 {
     return @intCast(rusage.ru_maxrss); // KB sur Linux
 }
 
-pub fn measureCPU() !u64 {
-    // Via perf_event_open pour les cycles CPU
-    var perf_attr: std.os.linux.perf_event_attr = .{};
-    const fd = std.os.linux.syscall2(
-        .perf_event_open,
-        @intFromPtr(&perf_attr),
-        0, // pid = self
-    );
-    _ = fd;
-    // ... lecture des cycles
+/// Les compteurs matériels ne sont pas encore collectés par ce backend.
+/// Retourner une erreur explicite évite qu'une esquisse perf_event_open
+/// soit interprétée comme une mesure disponible.
+pub fn measureCPU() error{PerfEventNotImplemented}!u64 {
+    return error.PerfEventNotImplemented;
 }
 
 // ─────────────────────────────────────────────────────────────
