@@ -212,7 +212,8 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
 
         const amount = candidate.envelope.value.valueOrNull() orelse return error.UnavailableInput;
         total = std.math.add(u64, total, amount) catch return error.Overflow;
-        covered = std.math.add(u64, covered, try candidate.window.durationNs()) catch return error.Overflow;
+        const candidate_duration = candidate.window.durationNs() catch return error.InvalidWindow;
+        covered = std.math.add(u64, covered, candidate_duration) catch return error.Overflow;
         precision = Precision.combine(precision, candidate.envelope.value.precision());
         start_ns = @min(start_ns, candidate.window.start_ns);
         end_ns = @max(end_ns, candidate.window.end_ns);
@@ -307,7 +308,9 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
 
     const start_ns = @min(a.window.start_ns, b.window.start_ns);
     const end_ns = @max(a.window.end_ns, b.window.end_ns);
-    const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
+    const a_duration = a.window.durationNs() catch return error.InvalidWindow;
+    const b_duration = b.window.durationNs() catch return error.InvalidWindow;
+    const covered_ns = std.math.add(u64, a_duration, b_duration) catch return error.Overflow;
     const span_ns = end_ns - start_ns;
     return .{
         .kind = a.envelope.kind,
