@@ -202,7 +202,7 @@ fn assessHardwareMetric(envelope: Envelope, target: Scope, evidence: Attribution
     return .insufficient_evidence;
 }
 
-fn unitMatches(kind: Kind, unit: Unit) bool {
+pub fn unitMatches(kind: Kind, unit: Unit) bool {
     return switch (kind) {
         .wall_time, .cpu_time => unit == .nanoseconds,
         .rss, .peak_rss, .network_bytes => unit == .bytes,
