@@ -117,6 +117,11 @@ pub fn assessAttribution(
                 {
                     break :blk .insufficient_evidence;
                 }
+                // For task scope, the declared subject must be the measured task.
+                // Actor scope needs an actor/task membership proof from the caller.
+                if (target == .task and evidence.subject_id.? != evidence.task_id.?) {
+                    break :blk .insufficient_evidence;
+                }
                 break :blk .direct;
             },
             .process => if ((envelope.source == .profiler or envelope.source == .operating_system) and
@@ -262,6 +267,9 @@ test "attribution requires worker mapping and exclusive window for task CPU" {
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, incomplete));
     const complete = AttributionEvidence{ .subject_id = 7, .worker_id = 2, .task_id = 7, .exclusive_window = true, .provenance_bound = true };
     try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(e, .task, complete));
+    var mismatched = complete;
+    mismatched.subject_id = 8;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, mismatched));
 }
 
 test "attribution keeps process CPU process-scoped" {
