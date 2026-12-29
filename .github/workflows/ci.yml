@@ -247,7 +247,7 @@ jobs:
           bash tests/selfhost_parser.sh
 
       # Executes the manifest workloads on optimized native binaries; results go to the job summary.
-      - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
+      - name: GREEN & FAST native Heaven/C/Rust/Zig/Java/Node.js smoke benchmarks
         run: |
           python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
