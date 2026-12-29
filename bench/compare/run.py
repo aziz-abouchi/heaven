@@ -9,6 +9,7 @@ import json
 import math
 import os
 import platform
+import random
 import statistics
 import subprocess
 import sys
@@ -81,11 +82,28 @@ def energy_delta(before, after):
     return (before_max - start) + end
 
 
+def parse_version_output(stdout, stderr, returncode):
+    """Return a real version line, not an error/usage diagnostic."""
+    if returncode != 0:
+        return None
+    lines = (stdout or stderr or "").strip().splitlines()
+    if not lines:
+        return None
+    first = lines[0].strip()
+    lowered = first.lower()
+    if lowered.startswith(("unknown option", "unrecognized option", "invalid option", "usage:", "error:")):
+        return None
+    return first or None
+
+
 def command_version(command):
+    """Run an explicit version command, or fall back to COMMAND --version."""
+    argv = list(command) if isinstance(command, (list, tuple)) else [command, "--version"]
+    if not argv:
+        return None
     try:
-        proc = subprocess.run([command, "--version"], cwd=ROOT, capture_output=True, text=True, timeout=3)
-        lines = (proc.stdout or proc.stderr).strip().splitlines()
-        return lines[0] if lines else None
+        proc = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True, timeout=3)
+        return parse_version_output(proc.stdout, proc.stderr, proc.returncode)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -262,6 +280,51 @@ def percentile(values, fraction):
     return clean[rank - 1]
 
 
+def counterbalanced_round_order(base_order, round_index):
+    """Rotate a seeded base order; reverse direction every full cycle.
+
+    Every implementation occupies every position once per len(base_order) rounds.
+    The caller records the resulting order for audit and reproducibility.
+    """
+    if round_index < 0:
+        raise ValueError("round_index must be non-negative")
+    items = list(base_order)
+    if not items:
+        return []
+    width = len(items)
+    cycle, offset = divmod(round_index, width)
+    if cycle % 2:
+        items.reverse()
+    return items[offset:] + items[:offset]
+
+
+def median_absolute_deviation(values):
+    clean = [v for v in values if isinstance(v, (int, float))]
+    if not clean:
+        return None
+    center = statistics.median(clean)
+    return statistics.median(abs(value - center) for value in clean)
+
+def bootstrap_median_ci(values, iterations=4000, confidence=0.95, seed=0):
+    """Deterministic percentile bootstrap CI for the median."""
+    clean = [v for v in values if isinstance(v, (int, float))]
+    if len(clean) < 2:
+        return None
+    if iterations < 100 or not 0 < confidence < 1:
+        raise ValueError("bootstrap requires >=100 iterations and confidence in (0, 1)")
+    rng = random.Random(seed)
+    estimates = []
+    size = len(clean)
+    for _ in range(iterations):
+        sample = [clean[rng.randrange(size)] for _ in range(size)]
+        estimates.append(statistics.median(sample))
+    estimates.sort()
+    tail = (1.0 - confidence) / 2.0
+    lower = max(0, min(iterations - 1, math.floor(tail * iterations)))
+    upper = max(0, min(iterations - 1, math.ceil((1.0 - tail) * iterations) - 1))
+    return {"confidence": confidence, "method": "percentile_bootstrap_median",
+            "iterations": iterations, "lower": estimates[lower], "upper": estimates[upper]}
+
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
     axes = ("wall_median_seconds", "rss_median_kib", "energy_median_uj")
@@ -370,15 +433,23 @@ def semantic_throughput(work_units, median_wall_seconds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
-    parser.add_argument("--runs", type=int, default=7)
+    parser.add_argument("--runs", type=int, default=101,
+                        help="Valid fresh-process repetitions per implementation (campaign default: 101)")
+    parser.add_argument("--warmups", type=int, default=3,
+                        help="Warmup executions excluded from statistics (default: 3)")
+    parser.add_argument("--seed", type=int, default=20261229,
+                        help="Seed for reproducible implementation-order randomization and bootstrap")
+    parser.add_argument("--bootstrap-iterations", type=int, default=4000,
+                        help="Bootstrap resamples for the median confidence interval")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--output", type=Path, help="JSON report path")
     args = parser.parse_args()
-    if args.runs < 1 or args.timeout <= 0:
-        parser.error("--runs and --timeout must be positive")
+    if args.runs < 1 or args.warmups < 0 or args.timeout <= 0 or args.bootstrap_iterations < 100:
+        parser.error("--runs must be positive, --warmups non-negative, --timeout positive, and --bootstrap-iterations >= 100")
+    rng = random.Random(args.seed)
 
     manifest_path = args.manifest.resolve()
     try:
@@ -407,7 +478,10 @@ def main():
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
-            "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
+            "execution": "W warmups excluded, then N fresh-process runs; randomized implementation order, raw samples, robust dispersion and bootstrap median CI retained",
+            "statistics": {"warmups": args.warmups, "runs_per_implementation": args.runs,
+                           "seed": args.seed, "bootstrap_iterations": args.bootstrap_iterations,
+                           "bootstrap_confidence": 0.95, "percentile_method": "nearest_rank"},
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
             "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; unsupported metrics remain null; allocation counts and bytes copied are not inferred",
         },
@@ -424,7 +498,11 @@ def main():
                   "work_units_per_invocation": work_units_per_invocation,
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
                   "implementations": []}
-        for impl in workload["implementations"]:
+        implementation_order = list(workload["implementations"])
+        rng.shuffle(implementation_order)
+        result["randomized_implementation_order"] = [impl["language"] for impl in implementation_order]
+        temp_dirs = []
+        for order_index, impl in enumerate(implementation_order):
             language = impl["language"]
             algorithmic_strategy = impl["algorithmic_strategy"]
             if args.language and language.lower() not in {x.lower() for x in args.language}:
@@ -447,82 +525,119 @@ def main():
                 })
                 hard_failure = True
                 continue
-            with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
-                binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
-                values = {"root": str(ROOT), "source": str(source), "binary": binary}
-                build_started = time.perf_counter()
-                try:
-                    build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
-                                            capture_output=True, text=True, timeout=args.timeout)
-                    build_time = time.perf_counter() - build_started
-                except FileNotFoundError as exc:
-                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
-                           "error": str(exc), "source_sha256": source_hash}
-                    result["implementations"].append(row)
-                    missing_tool = True
-                    continue
-                except subprocess.TimeoutExpired:
-                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
-                           "build_seconds": time.perf_counter() - build_started,
-                           "source_sha256": source_hash}
-                    result["implementations"].append(row)
-                    hard_failure = True
-                    continue
-                row = {
-                    "language": language, "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
-                    "compile_command": expand(impl["compile"], values),
-                    "run_command": expand(impl["run"], values),
-                    "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
-                    "build_returncode": build.returncode,
-                    "build_stderr": build.stderr[-4000:],
-                    "compiler_version": command_version(impl["compile"][0]),
-                    "status": "build_failed" if build.returncode else "built",
-                    "runs": [],
-                }
-                if build.returncode:
-                    hard_failure = True
-                    result["implementations"].append(row)
+            temp_dir = tempfile.TemporaryDirectory(prefix="heaven-green-fast-")
+            temp_dirs.append(temp_dir)
+            temp = temp_dir.name
+            binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
+            values = {"root": str(ROOT), "source": str(source), "binary": binary}
+            build_started = time.perf_counter()
+            try:
+                build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
+                                        capture_output=True, text=True, timeout=args.timeout)
+                build_time = time.perf_counter() - build_started
+            except FileNotFoundError as exc:
+                row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
+                       "error": str(exc), "source_sha256": source_hash}
+                result["implementations"].append(row)
+                missing_tool = True
+                continue
+            except subprocess.TimeoutExpired:
+                row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
+                       "build_seconds": time.perf_counter() - build_started,
+                       "source_sha256": source_hash}
+                result["implementations"].append(row)
+                hard_failure = True
+                continue
+            row = {
+                "language": language, "implementation_order_index": order_index,
+                "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
+                "compile_command": expand(impl["compile"], values),
+                "run_command": expand(impl["run"], values),
+                "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
+                "build_returncode": build.returncode,
+                "build_stderr": build.stderr[-4000:],
+                "compiler_version": command_version(impl.get("version_command", impl["compile"][0])),
+                "status": "build_failed" if build.returncode else "built",
+                "runs": [],
+            }
+            if build.returncode:
+                hard_failure = True
+                result["implementations"].append(row)
+                continue
+            result["implementations"].append(row)
+        # Build every implementation before measuring any of them. Then sample in
+        # balanced cyclic rounds so thermal/frequency drift is not confounded with
+        # one language being measured only at the beginning or end.
+        built_rows = [row for row in result["implementations"] if row.get("status") == "built"]
+        sampling_base_order = list(built_rows)
+        result["sample_order_strategy"] = "balanced_cyclic_round_robin"
+        result["sample_round_orders"] = []
+        result["warmup_round_orders"] = []
+        for warmup_index in range(args.warmups):
+            order = counterbalanced_round_order(sampling_base_order, warmup_index)
+            result["warmup_round_orders"].append([row["language"] for row in order])
+            for position, row in enumerate(order):
+                if row.get("status") != "built":
                     continue
                 warmup = run_measured(row["run_command"], args.timeout)
-                row["warmup_status"] = warmup["status"]
-                row["warmup_stdout"] = observed_output(warmup)
-                if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
+                warmup["index"] = warmup_index
+                warmup["round_order_index"] = position
+                warmup["output_matches"] = (warmup["status"] == "success" and
+                    observed_output(warmup) == normalize_output(workload["expected_stdout"]))
+                row.setdefault("warmups", []).append(warmup)
+                if not warmup["output_matches"]:
                     row["status"] = "wrong_output_or_runtime_failure"
-                    row["warmup"] = warmup
                     hard_failure = True
-                    result["implementations"].append(row)
+        active_rows = [row for row in built_rows if row.get("status") == "built"]
+        for round_index in range(args.runs):
+            order = counterbalanced_round_order(sampling_base_order, round_index)
+            result["sample_round_orders"].append([row["language"] for row in order])
+            for position, row in enumerate(order):
+                if row not in active_rows:
                     continue
-                for index in range(args.runs):
-                    sample = run_measured(row["run_command"], args.timeout)
-                    actual = observed_output(sample)
-                    sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
-                    if not sample["output_matches"]:
-                        row["status"] = "invalid_result"
-                        hard_failure = True
-                    row["runs"].append(sample)
-                walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")]
-                cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")]
-                rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")]
-                energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")]
-                row.update({
-                    "wall_median_seconds": median(walls),
-                    "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
-                    "throughput_units_per_second": semantic_throughput(work_units_per_invocation, median(walls)),
-                    "work_units_per_invocation": work_units_per_invocation,
-                    "work_unit_name": work_unit_name,
-                    "invocations_requested": args.runs,
-                    "invocations_effective": len(walls),
-                    "wall_p95_seconds": percentile(walls, 0.95),
-                    "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
-                    "energy_median_uj": median(energy),
-                    "cpu_available": any(v is not None for v in cpus),
-                    "rss_available": any(v is not None for v in rss),
-                    "energy_available": any(v is not None for v in energy),
-                    "status": row["status"] if row["status"] != "built" else "success",
-                    "allocation_count": None, "allocated_bytes": None,
-                    "copied_bytes": None,
-                })
-                result["implementations"].append(row)
+                sample = run_measured(row["run_command"], args.timeout)
+                sample["index"] = round_index
+                sample["round_order_index"] = position
+                actual = observed_output(sample)
+                sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
+                if not sample["output_matches"]:
+                    row["status"] = "invalid_result"
+                    hard_failure = True
+                row.setdefault("runs", []).append(sample)
+        for row in built_rows:
+            if row.get("status") not in ("built", "invalid_result"):
+                continue
+            walls = [x.get("wall_seconds") for x in row.get("runs", []) if x.get("output_matches")]
+            cpus = [x.get("cpu_seconds") for x in row.get("runs", []) if x.get("output_matches")]
+            rss = [x.get("rss_peak_kib") for x in row.get("runs", []) if x.get("output_matches")]
+            energy = [x.get("energy_package_uj") for x in row.get("runs", []) if x.get("output_matches")]
+            row.update({
+                "wall_median_seconds": median(walls),
+                "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
+                "throughput_units_per_second": semantic_throughput(work_units_per_invocation, median(walls)),
+                "work_units_per_invocation": work_units_per_invocation,
+                "work_unit_name": work_unit_name,
+                "invocations_requested": args.runs,
+                "invocations_effective": len(walls),
+                "wall_min_seconds": min(walls) if walls else None,
+                "wall_max_seconds": max(walls) if walls else None,
+                "wall_mad_seconds": median_absolute_deviation(walls),
+                "wall_p90_seconds": percentile(walls, 0.90),
+                "wall_p95_seconds": percentile(walls, 0.95),
+                "wall_p99_seconds": percentile(walls, 0.99),
+                "wall_median_bootstrap_ci95_seconds": bootstrap_median_ci(
+                    walls, args.bootstrap_iterations, 0.95, args.seed + row["implementation_order_index"]),
+                "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
+                "energy_median_uj": median(energy),
+                "cpu_available": any(v is not None for v in cpus),
+                "rss_available": any(v is not None for v in rss),
+                "energy_available": any(v is not None for v in energy),
+                "status": row["status"] if row["status"] != "built" else "success",
+                "allocation_count": None, "allocated_bytes": None,
+                "copied_bytes": None,
+            })
+        for temp_dir in temp_dirs:
+            temp_dir.cleanup()
         rows = result["implementations"]
         shared_axes = pareto_axes(rows)
         for row in rows:
@@ -537,7 +652,8 @@ def main():
     csv_output = output.with_suffix(".csv")
     columns = [
         "workload", "comparison_profile", "algorithm_profile_id", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds",
+        "build_seconds", "wall_min_seconds", "wall_median_seconds", "wall_mad_seconds",
+        "wall_p90_seconds", "wall_p95_seconds", "wall_p99_seconds", "wall_max_seconds",
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
@@ -545,6 +661,7 @@ def main():
         "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
         "cpu_accounting_sources", "rss_accounting_sources",
         "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
+        "wall_median_ci95_lower_seconds", "wall_median_ci95_upper_seconds",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
@@ -565,6 +682,8 @@ def main():
                     "cpu_accounting_sources": ",".join(sources("cpu_source")),
                     "rss_accounting_sources": ",".join(sources("rss_source")),
                     "wall_samples_seconds": json.dumps([sample.get("wall_seconds") for sample in samples]),
+                    "wall_median_ci95_lower_seconds": (row.get("wall_median_bootstrap_ci95_seconds") or {}).get("lower"),
+                    "wall_median_ci95_upper_seconds": (row.get("wall_median_bootstrap_ci95_seconds") or {}).get("upper"),
                     "cpu_samples_seconds": json.dumps([sample.get("cpu_seconds") for sample in samples]),
                     "rss_samples_kib": json.dumps([sample.get("rss_peak_kib") for sample in samples]),
                 })

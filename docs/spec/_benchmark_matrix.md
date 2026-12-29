@@ -25,6 +25,7 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 
 - `bench/compare/manifest.json` contient trois workloads : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`.
 - Les quatre implémentations du manifeste sont Heaven/QBE, C, Rust et Zig.
+- La PR #739 propose une extension à six implémentations avec C++ et Go sur les trois workloads. C++ suit les boucles/allocations explicites ; Go suit les boucles et une slice gérée pour le workload mémoire. Cette extension est candidate et ne devient une couverture validée qu'après CI et campagne réussies.
 - Les deux premiers workloads sont idiomatiques avec stratégies différentes. Fibonacci est déclaré `algorithmically_controlled` avec l'identifiant `naive_recursive_fibonacci_v1` et la stratégie `non_tail_recursive`.
 - La CI exécute un smoke de trois répétitions. C'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
 - Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS de compilation, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent à implémenter (#635).
@@ -149,3 +150,49 @@ Pour RAPL, publier le delta package brut et le baseline idle séparément. Un ra
 Enregistrer le modèle CPU, le gouverneur/fréquence, les limites cgroup, le throttling et les températures lorsqu'ils sont disponibles. La température n'est ni puissance ni énergie. Une VM partagée ou un runner bruyant doit être marqué comme environnement perturbé/non comparable.
 
 Les profils de charge doivent rester séparés des microbenchmarks et des comparaisons algorithmiquement contrôlées. Ils évaluent l'expérience opérationnelle complète, pas seulement la vitesse d'une primitive.
+
+
+## Campagne statistique v3
+
+Le runner `bench/compare/run.py` accepte désormais une campagne standard de 101 répétitions valides par implémentation, avec trois warmups exclus. Les paramètres sont explicites et conservés dans le rapport :
+- `--runs`, `--warmups`, `--seed`, `--bootstrap-iterations` ;
+- médiane, minimum, maximum, MAD, p90, p95 et p99 ;
+- intervalle percentile-bootstrap à 95 % de la médiane, avec nombre de rééchantillonnages et seed ;
+- ordre des implémentations randomisé par workload, seed et ordre effectivement exécuté ;
+- JSON et CSV conservent les échantillons bruts.
+
+**Ordonnancement désormais implémenté dans la branche de campagne :** après compilation de toutes les implémentations, les warmups et mesures sont exécutés en rounds contrebalancés. Une permutation de base, dérivée de la seed, est tournée d'une position à chaque round ; le sens est inversé à chaque cycle complet. Sur un cycle de N implémentations, chaque implémentation occupe chaque position une fois. Le JSON conserve `sample_order_strategy` et `sample_round_orders`. Cette méthode équilibre les positions, mais ne supprime pas l'autocorrélation, les effets de carry-over ni la dérive thermique : les séries temporelles et lag plots restent nécessaires. Validation CI de cette nouvelle version en attente.
+
+101 n'est pas une garantie statistique universelle. Les campagnes doivent vérifier la stabilité, l'autocorrélation et les intervalles ; 501 répétitions peuvent être pertinentes pour des microbenchmarks courts et stables. Les mesures d'énergie package, RSS et CPU restent soumises aux limites de leur scope. Aucune valeur n'est extrapolée lorsque la mesure est indisponible.
+
+L'issue [#734](https://github.com/aziz-abouchi/heaven/issues/734) pilote l'extension du corpus CLBG et des workloads d'usage réel.
+
+
+## Référence CLBG et limites de transposition
+
+La documentation CLBG 25.02 décrit BenchExec, cgroups Linux pour suivre les groupes de processus et namespaces utilisateurs pour limiter l'interférence avec l'hôte. Le protocole annoncé isole l'hôte du réseau et des charges concurrentes, réinitialise caches fichiers et swap, exclut la première mesure, puis répète onze fois. Pour les programmes courts, il publie selon le cas le meilleur temps écoulé des douze mesures ou un intervalle t-score à 95 % sur onze mesures CPU ; certains programmes très longs ne sont mesurés qu'une fois. La taille compressée du code source est également publiée.
+
+Heaven ne doit pas copier aveuglément le choix « meilleur temps » : nous publierons médiane, dispersion et intervalles bootstrap, en conservant toutes les mesures brutes. Les environnements isolés et les workloads de production sont deux profils distincts. La documentation CLBG recommande aussi d'examiner les séquences, réordonnancements, lag plots et autocorrélations ; un warmup fixe ne garantit pas une amélioration JIT. Notre campagne v3 randomise l'ordre des implémentations, mais les répétitions d'une même implémentation restent groupées. L'analyse de dérive et le contrebalancement par blocs restent à implémenter.
+
+Références : [méthode de mesure CLBG](https://benchmarksgame-team.pages.debian.net/benchmarksgame/how-programs-are-measured.html), [pourquoi les toy benchmarks](https://benchmarksgame-team.pages.debian.net/benchmarksgame/why-measure-toy-benchmark-programs.html).
+
+
+### Interprétation des tailles d'échantillon
+
+- 101 observations permettent une première estimation robuste de la médiane et un intervalle bootstrap exploratoire ; elles ne suffisent pas à caractériser finement les queues.
+- Avec 101 observations et la convention nearest-rank utilisée par le runner, p99 est la 100e observation ordonnée, donc la deuxième valeur la plus élevée (et non le maximum). Il reste extrêmement instable : une seule observation au-dessus suffit à modifier fortement l'interprétation, et 101 points ne caractérisent pas correctement la queue à 1 %.
+- Pour les microbenchmarks courts et stables, viser au moins 501 répétitions ; pour publier un p99 exploitable, viser 1 001 observations ou davantage, et calculer un intervalle de confiance du quantile.
+- Pour les services, produire des milliers de mesures de latence par scénario et publier l'histogramme, p50/p95/p99 et les erreurs. Le nombre de requêtes ne remplace pas le nombre de répétitions indépendantes de la campagne.
+- Les intervalles bootstrap décrivent la variabilité de l'échantillon observé ; ils ne corrigent pas une dérive thermique, une autocorrélation, un biais d'ordre ou l'interférence d'un hôte partagé.
+
+
+### Métadonnées de version fiables
+
+Une sortie `Unknown option: --version` ou une sortie d'aide n'est pas une version de compilateur. Le runner rejette maintenant ces diagnostics et renvoie `null` si le code de sortie est non nul ou si la première ligne ressemble à une erreur/usage. Le commit du compilateur, les hashes des fixtures, les commandes et les flags restent obligatoires pour la reproductibilité. Ajouter une commande Heaven native de version stable reste un chantier CLI.
+
+
+### Niveaux de campagne et accounting des descendants
+
+Le workflow GitHub Actions garde 101 observations pour les événements pull request et propose une campagne manuelle de 101/201/501 observations, avec 501 par défaut. Les campagnes 501 restent une étape distincte : ne pas confondre le paramètre configuré et un run réellement exécuté.
+
+Le runner courant utilise `wait4` pour le processus enfant direct. Il ne couvre pas automatiquement l'arbre de processus d'un compilateur ou runtime qui engendre des descendants. Le chantier [#500](https://github.com/aziz-abouchi/heaven/issues/500) doit ajouter un backend Linux cgroup v2 pour le CPU/mémoire du groupe, tout en conservant le backend direct-child portable. Chaque rapport devra garder le scope d'accounting explicite ; cgroup memory peak, RSS et allocations cumulées sont des métriques différentes.

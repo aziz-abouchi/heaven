@@ -3,10 +3,28 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import (bootstrap_median_ci, counterbalanced_round_order, energy_delta, is_dominated, median_absolute_deviation,
+                 observed_output, pareto_axes, command_version, parse_version_output, percentile, run_measured)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
+
+    def test_median_absolute_deviation_is_robust_to_outlier(self):
+        self.assertEqual(median_absolute_deviation([1, 2, 2, 3, 100]), 1)
+
+    def test_bootstrap_median_ci_is_deterministic_and_contains_median(self):
+        values = [10, 11, 12, 12, 13, 14, 100]
+        first = bootstrap_median_ci(values, iterations=1000, seed=17)
+        second = bootstrap_median_ci(values, iterations=1000, seed=17)
+        self.assertEqual(first, second)
+        self.assertLessEqual(first["lower"], 12)
+        self.assertGreaterEqual(first["upper"], 12)
+        self.assertEqual(first["method"], "percentile_bootstrap_median")
+
+    def test_bootstrap_requires_enough_resamples(self):
+        with self.assertRaises(ValueError):
+            bootstrap_median_ci([1, 2, 3], iterations=99)
+
     def test_energy_counter_wraparound(self):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
         after = {"value_uj": 15, "max_uj": 1000, "domain": "package"}
@@ -53,6 +71,29 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(observed_output({"stdout": " 42 \n", "stderr": "warning"}), " 42 ")
         self.assertEqual(observed_output({"stdout": "42\n\n", "stderr": "warning"}), "42\n")
         self.assertEqual(observed_output({"stdout": "", "stderr": "42\n"}), "")
+
+    def test_counterbalanced_round_order_balances_every_position(self):
+        base = ["A", "B", "C", "D"]
+        rounds = [counterbalanced_round_order(base, i) for i in range(8)]
+        for position in range(len(base)):
+            self.assertEqual({order[position] for order in rounds[:4]}, set(base))
+            self.assertEqual({order[position] for order in rounds[4:]}, set(base))
+        self.assertEqual(rounds[0], base)
+        self.assertEqual(rounds[1], ["B", "C", "D", "A"])
+        self.assertEqual(rounds[4], list(reversed(base)))
+
+    def test_counterbalanced_order_rejects_negative_round(self):
+        with self.assertRaises(ValueError):
+            counterbalanced_round_order(["A"], -1)
+
+    def test_command_version_accepts_explicit_version_argv(self):
+        self.assertEqual(command_version([sys.executable, "--version"]).split()[0], "Python")
+
+    def test_version_parser_rejects_successful_unknown_option_diagnostic(self):
+        self.assertIsNone(parse_version_output("Unknown option: --version\n", "", 0))
+        self.assertIsNone(parse_version_output("usage: tool\n", "", 0))
+        self.assertIsNone(parse_version_output("tool 1.2\n", "", 2))
+        self.assertEqual(parse_version_output("tool 1.2\n", "", 0), "tool 1.2")
 
     def test_p95_uses_nearest_rank(self):
         self.assertEqual(percentile(list(range(1, 21)), 0.95), 19)

@@ -12,7 +12,23 @@ Le manifeste `bench/compare/manifest.json` de la branche principale contient tro
 
 Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Le runner rejette les deltas si le domaine ou la plage du compteur change, ou si une lecture est hors plage. Les métriques indisponibles restent nulles. Le delta RAPL n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon il reste indisponible.
 
-La CI exécute trois répétitions de smoke. Cela valide l'exécutabilité et les contrats de sortie, mais ne constitue pas une campagne statistique. Le CPU/RSS du compilateur, les builds cold/warm/incrémentaux, le premier diagnostic et le steady-state long-vivant ne sont pas encore couverts par le runner. Ces mesures sont suivies dans #635.
+La CI générale conserve un smoke court. La campagne longue [run 52632170688](https://github.com/aziz-abouchi/heaven/actions/runs/52632170688) a produit l'artefact [18192550461](https://github.com/aziz-abouchi/heaven/actions/runs/52632170688). Elle contient 101 observations valides par implémentation, trois warmups exclus, et les douze couples workload/implémentation ont réussi.
+
+| Workload, médiane en ms | Heaven/QBE | C | Rust | Zig |
+|---|---:|---:|---:|---:|
+| Somme des carrés, 3 M | 3,528 | 2,468 | 2,463 | 1,403 |
+| Accès mémoire, 8 MiB | 5,622 | 4,523 | 4,530 | 4,524 |
+| Fibonacci récursif(30) | 7,810 | 3,542 | 4,598 | 3,565 |
+
+Sur cette campagne, Heaven est 2,52× plus lent que Zig sur la somme, environ 24 % plus lent que les solutions natives sur l'accès mémoire et 2,21× plus lent que C sur Fibonacci. Ce sont des résultats propres à ces fixtures, à leurs stratégies et à cet hôte, pas un classement universel. Le profil de somme et le profil mémoire sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est le premier workload contrôlé algorithmiquement.
+
+La PR [#739](https://github.com/aziz-abouchi/heaven/pull/739) étend le manifeste à C++ et Go, soit six implémentations sur les trois workloads. C++ utilise `g++ -O3` ; Go utilise `go build` avec sa version enregistrée explicitement. La fixture mémoire Go utilise une slice gérée par le runtime : elle reste dans le profil idiomatique et ne doit pas être interprétée comme un duel d'allocateurs équivalents. Les résultats de cette extension seront publiés seulement après une campagne valide.
+
+**Réserve de provenance :** le rapport marque l'arbre comme dirty parce que `docs/STATUS.md` a été régénéré par le bootstrap. Le fichier `post-build-git-status.txt` confirme cette seule modification résiduelle après restauration de `README.md`. Le workflow a été corrigé pour restaurer aussi `docs/STATUS.md` ; une nouvelle campagne devra confirmer un état propre. Les fixtures restent identifiées par hashes. RAPL n'a fourni aucune mesure d'énergie ; les valeurs restent nulles. Le RSS est le pic du processus enfant direct, pas les allocations cumulées.
+
+La campagne initiale exécutait les 101 répétitions d'une implémentation à la suite. Le runner est maintenant modifié dans la branche de campagne pour compiler d'abord toutes les implémentations puis exécuter warmups et mesures en rounds contrebalancés. Une permutation de base est tournée à chaque round, avec inversion du sens à chaque cycle complet. Le JSON conserve les ordres réellement utilisés. Cette méthode équilibre la position, sans prétendre éliminer autocorrélation ou dérive thermique ; la validation CI et une nouvelle campagne restent nécessaires.
+
+![Ordonnancement contrebalancé des benchmarks](images/benchmark-counterbalanced-rounds.svg)
 
 Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
 
@@ -38,7 +54,34 @@ Hôte : AMD EPYC 7763, Linux 7.0.0-1020-azure, 4 CPU visibles. Les temps incluen
 
 Les builds ont été mesurés une seule fois : Heaven ~0,23–0,24 s, C ~0,05–0,06 s, C++ ~0,30–0,46 s, Rust ~0,08–5,74 s, Zig ~0,21–0,64 s, Go ~0,11–8,34 s selon le workload. Ces valeurs sont exploratoires et fortement sensibles au cache et à l'état des toolchains ; elles ne constituent pas une comparaison fiable des temps de compilation.
 
-Le rapport n'a pas de RSS ni d'énergie package disponibles pour ces échantillons. Le CPU provient de `getrusage(RUSAGE_CHILDREN)` et couvre les processus enfants et descendants attendus. Les données brutes et les intervalles bootstrap à 95 % sont conservés dans l'artefact du run.
+Le rapport n'a pas de RSS ni d'énergie package disponibles pour ces échantillons. Le CPU provient de `getrusage(RUSAGE_CHILDREN)` dans cette ancienne campagne et ne doit pas être confondu avec l'attribution wait4 du runner actuel. Les données de cet artefact historique ne doivent pas être présentées comme une nouvelle campagne.
+
+
+## Ce que nous reprenons du Computer Language Benchmarks Game
+
+Le [Computer Language Benchmarks Game](https://benchmarksgame-team.pages.debian.net/benchmarksgame/) fournit un corpus de petits problèmes avec des sources consultables, des implémentations communautaires et des mesures de temps, mémoire, CPU, charge CPU et taille compressée du code. Les familles incluent calcul numérique (spectral-norm, n-body, mandelbrot), arbres et récursion (binary-trees, fannkuch-redux), données textuelles (fasta, k-nucleotide, reverse-complement, regex-redux), concurrence (thread-ring, chameneos-redux) et calcul arbitraire (pidigits). Le projet encourage l'inspection des sources et permet plusieurs implémentations d'un même exercice.
+
+Cette méthode est une base, pas un oracle. Les solutions peuvent utiliser des stratégies différentes, du SIMD manuel ou du parallélisme, et les benchmarks synthétiques ne représentent pas seuls les applications réelles. Heaven doit donc maintenir deux catégories distinctes : comparaisons idiomatiques et comparaisons algorithmiquement contrôlées. Nous devons compléter le corpus avec des workloads applicatifs, compilation, services long-vivants, streams, acteurs, réseau, WASI et consommation.
+
+Le plan d'extension et les critères de validation sont suivis dans [l'issue #734](https://github.com/aziz-abouchi/heaven/issues/734).
+
+### Détail du protocole CLBG
+
+La documentation CLBG consultée pour la version 25.02 indique l'utilisation de BenchExec, avec cgroups Linux pour suivre les groupes de processus et namespaces utilisateurs pour limiter les interférences. L'hôte est isolé du réseau et laissé au repos ; caches de fichiers et swap sont réinitialisés avant chaque programme. La première mesure est exclue, puis le programme est mesuré onze fois de plus. Pour les programmes assez courts, le site publie soit le meilleur temps écoulé des douze mesures, soit un intervalle de confiance t-score à 95 % sur onze mesures de temps CPU ; les programmes très longs peuvent n'être mesurés qu'une fois.
+
+Ce choix n'est pas universel et n'est pas directement comparable à notre médiane bootstrap : il faut publier la statistique choisie et la raison. Le point à retenir est surtout l'isolation du processus, la gestion explicite des caches, la validation de sortie et la conservation d'un protocole reproductible. Voir [la méthode officielle de mesure](https://benchmarksgame-team.pages.debian.net/benchmarksgame/how-programs-are-measured.html).
+
+Le CLBG recommande également d'examiner les séquences de mesures, les réordonnancements, les graphes de retard et l'autocorrélation. Il avertit qu'un warmup arbitraire ne garantit pas une amélioration, notamment pour les JIT. Notre campagne v3 randomise l'ordre des implémentations, mais les répétitions d'une même implémentation restent groupées : les diagnostics de dérive et le contrebalancement par blocs restent à implémenter. Voir [pourquoi les toy benchmarks sont utilisés](https://benchmarksgame-team.pages.debian.net/benchmarksgame/why-measure-toy-benchmark-programs.html).
+
+
+![Cartographie des familles de benchmarks et de leurs mesures](images/benchmark-corpus-map.svg)
+
+
+### Combien de répétitions ?
+
+101 répétitions sont un premier palier pour estimer la médiane, pas une garantie pour les queues. Avec la convention nearest-rank, avec 101 observations, le p99 nearest-rank est la deuxième valeur la plus élevée, pas le maximum ; il reste trop proche de l'extrémité pour caractériser correctement la queue. Pour les microbenchmarks courts, viser 501 répétitions ; pour un p99 exploitable, viser au moins 1 001 observations et un intervalle de confiance du quantile. Pour un service, collecter des milliers de latences par scénario, avec histogrammes et erreurs.
+
+Un bootstrap étroit ne prouve pas l'absence de biais : il ne corrige ni dérive thermique, ni autocorrélation, ni ordre de passage, ni bruit d'un hôte partagé. Il faut regarder les séquences et les graphes de retard, pas seulement la médiane.
 
 ## Lire les résultats
 
@@ -113,7 +156,7 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 
 ## Carte de lecture
 
-Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633 et #635.
+Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633, #635 et #734.
 
 
 ## Profilage et optimisation

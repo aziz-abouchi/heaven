@@ -4,7 +4,7 @@ Ce banc compare des exécutables natifs compilés. Heaven est mesuré via QBE na
 
 ## Baseline intégrée à main
 
-Le manifeste `manifest.json` contient actuellement **trois workloads** et **quatre implémentations** : Heaven/QBE, C, Rust et Zig.
+Sur `main`, le manifeste contient **trois workloads** et **quatre implémentations** : Heaven/QBE, C, Rust et Zig. La PR #739 étend la branche de campagne à **six implémentations** en ajoutant C++ et Go sur les trois workloads ; cette extension reste à valider par CI et par une nouvelle campagne.
 
 | Workload | Travail utile déclaré | Résultat exact |
 |---|---|---:|
@@ -16,13 +16,17 @@ Les deux premiers workloads sont idiomatiques et utilisent des stratégies diff�
 
 La CI exécute un smoke benchmark de trois répétitions. Il vérifie la disponibilité des toolchains, les sorties et l'exécution du runner. Trois répétitions ne constituent pas une campagne statistique suffisante pour publier un classement.
 
+### Extension C++ et Go
+
+Les fixtures C++ sont compilées avec `g++ -O3 -DNDEBUG -march=native -std=c++20`. Les fixtures Go utilisent `go build -trimpath` et enregistrent explicitement `go version`. La somme et Fibonacci utilisent respectivement la boucle et la récurrence non terminale ; le workload mémoire Go utilise une slice gérée par le runtime, contrairement aux allocations explicitement libérées en C/C++/Rust/Zig. Cette différence est assumée dans le profil `idiomatic`, pas présentée comme une comparaison d'allocateurs à stratégie identique.
+
 ## Lancer une campagne
 
 Depuis la racine du dépôt, après avoir construit Heaven :
 
 ```sh
 zig build -Doptimize=ReleaseFast
-python3 bench/compare/run.py --runs 31 --require-all
+python3 bench/compare/run.py --runs 101 --warmups 3 --seed 20261229 --require-all
 ```
 
 Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--language` permet d'isoler une implémentation, `--manifest` de sélectionner un manifeste et `--timeout` de borner les commandes. Une campagne publiable doit conserver les données brutes, les versions, les flags, les hashes et le profil de l'hôte.
@@ -71,7 +75,7 @@ Les workloads de service doivent être mesurés en régimes idle, nominal, burst
 
 1. Vérifier les résultats avant de chronométrer.
 2. Épingler les versions, commits, flags, dépendances, cibles et hashes.
-3. Contrebalancer l'ordre des mesures et conserver les échantillons bruts.
+3. Contrebalancer l'ordre des mesures par blocs, conserver chaque ordre de round et les échantillons bruts.
 4. Séparer build, load, startup, warmup, steady-state et teardown.
 5. Mesurer CPU, RSS, allocations, énergie, réseau et température uniquement avec une méthode documentée.
 6. Publier les toolchains indisponibles et les métriques absentes, sans les remplacer par zéro.
@@ -90,3 +94,17 @@ Le runner comparatif mesure wall/CPU/RSS du processus enfant direct, mais ne ré
 Le rapport inclut le coût du wrapper perf dans le temps mural et n'est pas une scorecard. Les événements indisponibles restent visibles dans les données brutes. Les permissions du noyau peuvent empêcher la collecte. Voir [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) pour l'interprétation et le cycle mesure → diagnostic → transformation → vérification.
 
 ![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
+
+### Ordonnancement contrebalancé
+
+Le runner utilise un ordre cyclique équilibré par rounds : une permutation de base est fixée par la seed, chaque round la fait tourner d'une position, puis le sens est inversé au cycle suivant. Sur chaque cycle complet de N implémentations, chacune occupe chaque position une fois. Les ordres effectifs sont enregistrés dans `sample_round_orders`. Cela réduit la confusion entre identité du langage et dérive temporelle, mais ne supprime ni l'autocorrélation ni les effets de carry-over ; les séries temporelles restent à examiner.
+
+
+### Provenance des versions
+
+Le runner ne conserve une chaîne `compiler_version` que si `--version` retourne réellement une version avec un code de sortie nul. Les réponses d'erreur ou d'aide comme `Unknown option: --version` sont désormais représentées par `null`, pas par une fausse version. Le commit source, le hash de fixture, les commandes et les flags restent les éléments de provenance obligatoires. Pour Heaven, une commande de version native stable devra être ajoutée au CLI ; jusque-là, l'absence de version est explicite.
+
+
+### Campagnes GitHub Actions
+
+La campagne déclenchée par une PR reste à 101 observations pour fournir un retour raisonnable en CI. Le workflow manuel propose 101, 201 et 501 observations, avec 501 comme choix par défaut. Utiliser 501 pour les microbenchmarks courts et stables ; cela ne suffit pas à lui seul pour publier un p99 fiable ni à compenser une VM partagée ou une dérive temporelle. Les résultats manuels doivent être archivés comme campagne distincte, avec son propre run ID et ses métadonnées.
