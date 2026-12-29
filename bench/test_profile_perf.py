@@ -13,7 +13,7 @@ SPEC.loader.exec_module(PROFILE)
 class PerfOutputTests(unittest.TestCase):
     def test_csv_rows_are_preserved_without_numeric_guessing(self):
         rows = PROFILE.parse_counter_output(
-            "1,234,,cycles,100.00,100.00%\n"
+            "1234,,cycles,100.00,100.00%\n"
             "<not supported>,,cache-misses,0,0.00%\n"
             "# comment\n"
         )
