@@ -81,12 +81,42 @@ class FixtureContractTests(unittest.TestCase):
                       "compile": ["cc", "-O3", "{source}", "-o", "{binary}"],
                       "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
                       "source_git_blob_sha1": "0" * 40}
-        valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
+        valid = {"comparison_profile": "idiomatic", "algorithm_profile_id": None,
+                 "work_unit_name": "terms", "work_units_per_invocation": 10,
                  "expected_stdout": "10", "implementations": [valid_impl]}
         self.assertEqual(RUNNER.validate_workload(valid), ("terms", 10))
         for count in (0, -1, True, 1.5, None):
             with self.assertRaises(ValueError):
                 RUNNER.validate_workload(dict(valid, work_units_per_invocation=count))
+
+
+    def test_controlled_profile_requires_shared_algorithm(self):
+        valid_impl = {"language": "C", "compiler": "cc", "source": "fixture.c",
+                      "compile": ["cc", "{source}", "-o", "{binary}"],
+                      "run": ["{binary}"], "algorithmic_strategy": "naive_recursive",
+                      "source_git_blob_sha1": "0" * 40}
+        base = {"comparison_profile": "algorithmically_controlled",
+                "algorithm_profile_id": "naive_recursive_v1",
+                "work_unit_name": "calls", "work_units_per_invocation": 3,
+                "expected_stdout": "2", "implementations": [valid_impl]}
+        self.assertEqual(RUNNER.validate_workload(base), ("calls", 3))
+        different = dict(base, implementations=[
+            valid_impl, dict(valid_impl, language="Rust", algorithmic_strategy="iterative")])
+        with self.assertRaisesRegex(ValueError, "one shared algorithmic_strategy"):
+            RUNNER.validate_workload(different)
+        missing_id = dict(base, algorithm_profile_id=None)
+        with self.assertRaisesRegex(ValueError, "algorithm_profile_id"):
+            RUNNER.validate_workload(missing_id)
+
+    def test_idiomatic_profile_cannot_claim_controlled_algorithm_id(self):
+        impl = {"language": "C", "compiler": "cc", "source": "fixture.c",
+                "compile": ["cc", "{source}", "-o", "{binary}"], "run": ["{binary}"],
+                "algorithmic_strategy": "iterative", "source_git_blob_sha1": "0" * 40}
+        workload = {"comparison_profile": "idiomatic", "algorithm_profile_id": "claimed",
+                    "work_unit_name": "terms", "work_units_per_invocation": 1,
+                    "expected_stdout": "1", "implementations": [impl]}
+        with self.assertRaisesRegex(ValueError, "must not claim"):
+            RUNNER.validate_workload(workload)
 
     def test_semantic_throughput_is_distinct_from_invocation_rate(self):
         self.assertEqual(RUNNER.semantic_throughput(2_000_000, 0.5), 4_000_000)
@@ -126,7 +156,8 @@ class FixtureContractTests(unittest.TestCase):
                       "compile": ["cc", "-O3", "{source}", "-o", "{binary}"],
                       "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
                       "source_git_blob_sha1": "0" * 40}
-        base = {"work_unit_name": "terms", "work_units_per_invocation": 3, "expected_stdout": "3",
+        base = {"comparison_profile": "idiomatic", "algorithm_profile_id": None,
+                "work_unit_name": "terms", "work_units_per_invocation": 3, "expected_stdout": "3",
                 "implementations": [valid_impl]}
         with self.assertRaises(ValueError):
             RUNNER.validate_workload([])
