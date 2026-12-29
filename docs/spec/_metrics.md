@@ -472,3 +472,47 @@ Validation rejects:
 - quality claims attached to unavailable values (unavailable is represented as `partial`, never as exact or estimated).
 
 The provenance field is a digest supplied by the collector, not proof of authenticity. Authentication, provider identity/version, canonical HVP2 wire encoding, bounded decoding, ProfileTree aggregation and HVP1 compatibility remain follow-up work in #517. No ProfileTree insertion is performed by this tranche.
+
+
+## Attribution conservative des métriques version 2
+
+La validation structurelle de `Envelope.validate()` ne suffit pas à démontrer
+qu'une observation est attribuable à une tâche, un acteur, un processus ou
+un domaine matériel. Le contrat d'attribution est donc évalué séparément par
+`assessAttribution(envelope, target, evidence)`. Cette séparation préserve
+la sémantique du format HVP2 v2 : aucune combinaison de tags existante n'est
+réinterprétée et aucun octet supplémentaire n'est ajouté au wire format.
+
+Règles conservatrices implémentées :
+
+- **CPU tâche/acteur** : exige `engine_counter`, horloge `thread_cpu`,
+  identifiants de sujet, worker et tâche, fenêtre exclusive et provenance
+  liée par le collecteur. En l'absence d'un de ces éléments, le résultat est
+  `insufficient_evidence`.
+- **CPU processus** : accepte uniquement `profiler` ou `operating_system`
+  avec horloge `process_cpu`, et conserve le scope `process`.
+- **CPU distant** : conserve le scope `node`, exige `remote_agent`,
+  horloge monotone ou temps réel et provenance liée.
+- **Énergie** : dans cette tranche, seule une observation
+  `hardware_counter` au scope `hardware_domain`, avec horloge `device`
+  et identifiant de domaine, peut être reconnue comme `hardware_scoped`.
+  Elle ne peut pas être requalifiée en énergie processus ou tâche.
+- Une métrique indisponible reste `unavailable`. Aucun zéro n'est créé.
+
+Les décisions `direct`, `process_scoped`, `hardware_scoped` et
+`remote_reported` indiquent une compatibilité avec les éléments déclarés,
+pas une preuve cryptographique. Les champs d'`AttributionEvidence` sont
+des affirmations du collecteur/runtime ; ils ne sont pas authentifiés par
+cette fonction. La vérification cryptographique, les identités d'horloge,
+les epochs et les garanties inter-nœuds restent des responsabilités
+distinctes (#522 et travaux de provenance).
+
+Les autres familles de métriques sont traitées avec une politique
+conservatrice et peuvent retourner `insufficient_evidence`. Cette première
+tranche ne prétend donc pas fournir une matrice complète de tous les
+providers. Elle empêche notamment les conversions implicites les plus
+dangereuses : CPU processus vers tâche, et énergie hardware vers processus.
+
+Tests : rejet d'une fausse attribution CPU processus/tâche, exigence de
+liaison worker/tâche et d'exclusivité, conservation du scope processus,
+non-requalification de l'énergie hardware et maintien de l'indisponibilité.
