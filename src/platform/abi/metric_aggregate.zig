@@ -21,6 +21,23 @@ pub const ValueSemantics = enum {
     rate,
 };
 
+/// Collection-quality dimensions are accumulated independently. They are not
+/// a total order: sampled, estimated and partial describe different facts.
+pub const QualitySummary = struct {
+    sampled: bool = false,
+    estimated: bool = false,
+    partial: bool = false,
+
+    pub fn include(self: *QualitySummary, quality: envelope_mod.Quality) void {
+        switch (quality) {
+            .exact => {},
+            .sampled => self.sampled = true,
+            .estimated => self.estimated = true,
+            .partial => self.partial = true,
+        }
+    }
+};
+
 pub const AggregateError = error{
     InvalidEnvelope,
     InvalidWindow,
@@ -73,6 +90,8 @@ pub const AggregateResult = struct {
     span_ns: u64,
     has_gaps: bool,
     value: Metric(u64),
+    /// Collection quality is independent of numeric precision and coverage.
+    quality: QualitySummary,
     /// Sorted to make aggregate identity independent of input order.
     input_ids: [2]u64,
 
@@ -81,7 +100,7 @@ pub const AggregateResult = struct {
     pub fn computeId(self: AggregateResult) u64 {
         var h = std.hash.Wyhash.init(0);
         hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
-            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value, self.quality);
         hashU64(&h, 2);
         hashU64(&h, self.input_ids[0]);
         hashU64(&h, self.input_ids[1]);
@@ -103,6 +122,8 @@ pub const BatchAggregateResult = struct {
     span_ns: u64,
     has_gaps: bool,
     value: Metric(u64),
+    /// Collection quality is independent of numeric precision and coverage.
+    quality: QualitySummary,
     input_ids: [MAX_BATCH_SAMPLES]u64,
     input_count: u8,
 
@@ -110,7 +131,7 @@ pub const BatchAggregateResult = struct {
     pub fn computeId(self: BatchAggregateResult) u64 {
         var h = std.hash.Wyhash.init(0);
         hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
-            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value, self.quality);
         hashU64(&h, self.input_count);
         for (self.input_ids[0..self.input_count]) |id| hashU64(&h, id);
         return h.final();
@@ -175,6 +196,7 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
     var total: u64 = 0;
     var covered: u64 = 0;
     var precision: Precision = .measured;
+    var quality_summary = QualitySummary{};
     var start_ns: u64 = std.math.maxInt(u64);
     var end_ns: u64 = 0;
 
@@ -212,9 +234,9 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
 
         const amount = candidate.envelope.value.valueOrNull() orelse return error.UnavailableInput;
         total = std.math.add(u64, total, amount) catch return error.Overflow;
-        const candidate_duration = candidate.window.durationNs() catch return error.InvalidWindow;
-        covered = std.math.add(u64, covered, candidate_duration) catch return error.Overflow;
+        covered = std.math.add(u64, covered, try candidate.window.durationNs()) catch return error.Overflow;
         precision = Precision.combine(precision, candidate.envelope.value.precision());
+        quality_summary.include(candidate.envelope.quality);
         start_ns = @min(start_ns, candidate.window.start_ns);
         end_ns = @max(end_ns, candidate.window.end_ns);
 
@@ -252,6 +274,7 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
         .span_ns = span,
         .has_gaps = covered != span,
         .value = value,
+        .quality = quality_summary,
         .input_ids = canonical_ids,
         .input_count = @intCast(count),
     };
@@ -300,6 +323,9 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     const bv = b.envelope.value.valueOrNull() orelse return error.UnavailableInput;
     const total = std.math.add(u64, av, bv) catch return error.Overflow;
     const precision = Precision.combine(a.envelope.value.precision(), b.envelope.value.precision());
+    var quality_summary = QualitySummary{};
+    quality_summary.include(a.envelope.quality);
+    quality_summary.include(b.envelope.quality);
     const value: Metric(u64) = switch (precision) {
         .measured => .{ .measured = total },
         .estimated => .{ .estimated = total },
@@ -308,9 +334,7 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
 
     const start_ns = @min(a.window.start_ns, b.window.start_ns);
     const end_ns = @max(a.window.end_ns, b.window.end_ns);
-    const a_duration = a.window.durationNs() catch return error.InvalidWindow;
-    const b_duration = b.window.durationNs() catch return error.InvalidWindow;
-    const covered_ns = std.math.add(u64, a_duration, b_duration) catch return error.Overflow;
+    const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
     const span_ns = end_ns - start_ns;
     return .{
         .kind = a.envelope.kind,
@@ -324,6 +348,7 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
         .span_ns = span_ns,
         .has_gaps = covered_ns != span_ns,
         .value = value,
+        .quality = quality_summary,
         .input_ids = if (a_id <= b_id) .{ a_id, b_id } else .{ b_id, a_id },
     };
 }
@@ -341,6 +366,7 @@ fn hashAggregateFields(
     span_ns: u64,
     has_gaps: bool,
     value: Metric(u64),
+    quality: QualitySummary,
 ) void {
     hashU64(h, @intFromEnum(kind));
     hashU64(h, @intFromEnum(unit));
@@ -357,6 +383,9 @@ fn hashAggregateFields(
     hashU64(h, @intFromBool(has_gaps));
     hashU64(h, @intFromEnum(value.precision()));
     hashU64(h, value.valueOrNull() orelse 0);
+    hashU64(h, @intFromBool(quality.sampled));
+    hashU64(h, @intFromBool(quality.estimated));
+    hashU64(h, @intFromBool(quality.partial));
 }
 
 fn hashU64(h: *std.hash.Wyhash, value: u64) void {
@@ -475,12 +504,50 @@ test "sumDeltas rejects an exact duplicate instead of double counting" {
     );
 }
 
+test "aggregate preserves sampled collection quality independently of measured precision" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{31} ** 16, .epoch = 1 };
+    var a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    var b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    a.envelope.quality = .sampled;
+    b.envelope.quality = .exact;
+    const pair = try sumDeltas(a, b);
+    try std.testing.expectEqual(Precision.measured, pair.value.precision());
+    try std.testing.expect(pair.quality.sampled);
+    try std.testing.expect(!pair.quality.estimated);
+    try std.testing.expect(!pair.quality.partial);
+
+    const batch = [_]Sample{ a, b };
+    const aggregated = try aggregateBatch(&batch);
+    try std.testing.expectEqual(pair.computeId(), aggregated.computeId());
+    try std.testing.expectEqual(pair.quality, aggregated.quality);
+}
+
+test "aggregate preserves partial quality independently of numeric precision" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{32} ** 16, .epoch = 1 };
+    var a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    var b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    b.envelope.quality = .partial;
+    const result = try sumDeltas(a, b);
+    try std.testing.expectEqual(Precision.measured, result.value.precision());
+    try std.testing.expect(result.quality.partial);
+    try std.testing.expect(!result.quality.sampled);
+    try std.testing.expect(!result.quality.estimated);
+    a.envelope.quality = .sampled;
+    const combined = try sumDeltas(a, b);
+    try std.testing.expect(combined.quality.sampled);
+    try std.testing.expect(combined.quality.partial);
+    try std.testing.expect(result.computeId() != combined.computeId());
+}
+
 test "sumDeltas preserves estimated precision" {
     const clock = ClockIdentity{ .domain = .device, .instance = [_]u8{2} ** 16, .epoch = 1 };
     const a = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 0, 5, .{ .measured = 20 }, .delta);
     const b = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 5, 10, .{ .estimated = 30 }, .delta);
     const result = try sumDeltas(a, b);
     try std.testing.expectEqual(Precision.estimated, result.value.precision());
+    try std.testing.expect(result.quality.estimated);
+    try std.testing.expect(!result.quality.sampled);
+    try std.testing.expect(!result.quality.partial);
     try std.testing.expectEqual(@as(u64, 50), result.value.valueOrNull().?);
 }
 
