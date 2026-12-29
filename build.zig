@@ -382,12 +382,6 @@ pub fn build(b: *std.Build) void {
         },
     });
 
-    const precision_mod = b.createModule(.{
-        .root_source_file = b.path("src/platform/abi/precision.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
     const scheduler_task_mod = b.createModule(.{
         .root_source_file = b.path("src/runtime/scheduler/task.zig"),
         .target = target,
@@ -400,7 +394,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "scheduler_task", .module = scheduler_task_mod },
-            .{ .name = "precision", .module = precision_mod },
+            .{ .name = "abi", .module = abi_mod },
         },
     });
 
@@ -2141,6 +2135,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "scheduler_task", .module = scheduler_task_mod },
+            .{ .name = "abi", .module = abi_mod },
         },
     }) });
     const run_test_scheduler = b.addRunArtifact(test_scheduler);
