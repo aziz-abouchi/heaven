@@ -3,10 +3,28 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import (energy_delta, is_dominated, observed_output, pareto_axes, percentile,\n                 run_measured, validate_workload)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
+
+    def test_workload_requires_positive_semantic_work_units(self):
+        workload = {"work_unit_name": "items", "work_units_per_invocation": 10,
+                    "implementations": [{"language": "C"}]}
+        self.assertEqual(validate_workload(workload), ("items", 10))
+        for invalid in (0, -1, True, 1.5, None):
+            broken = dict(workload, work_units_per_invocation=invalid)
+            with self.assertRaises(ValueError):
+                validate_workload(broken)
+
+    def test_workload_requires_named_unit_and_implementation(self):
+        base = {"work_unit_name": "items", "work_units_per_invocation": 10,
+                "implementations": [{"language": "C"}]}
+        for broken in (dict(base, work_unit_name=" "),
+                       dict(base, implementations=[])):
+            with self.assertRaises(ValueError):
+                validate_workload(broken)
+
     def test_energy_counter_wraparound(self):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
         after = {"value_uj": 15, "max_uj": 1000, "domain": "package"}
