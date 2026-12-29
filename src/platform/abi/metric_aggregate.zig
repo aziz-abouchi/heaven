@@ -167,8 +167,8 @@ test "sumDeltas sums adjacent compatible measured windows" {
     try std.testing.expectEqual(@as(u64, 20), result.covered_ns);
     try std.testing.expectEqual(@as(u64, 20), result.span_ns);
     try std.testing.expect(!result.has_gaps);
-    try std.testing.expectEqual(a.envelope.computeId(), result.input_ids[0]);
-    try std.testing.expectEqual(b.envelope.computeId(), result.input_ids[1]);
+    try std.testing.expectEqual(@min(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[0]);
+    try std.testing.expectEqual(@max(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[1]);
 }
 
 test "sumDeltas preserves estimated precision" {
@@ -236,4 +236,15 @@ test "sumDeltas reports gaps instead of claiming full interval coverage" {
     try std.testing.expectEqual(@as(u64, 15), ab.span_ns);
     try std.testing.expect(ab.has_gaps);
     try std.testing.expectEqual(ab.input_ids, ba.input_ids);
+}
+
+test "sumDeltas rejects different source and method metadata" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{10} ** 16, .epoch = 1 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 10, .{ .measured = 2 }, .delta);
+    var b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 3 }, .delta);
+    b.envelope.source = .profiler;
+    try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
+    b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 3 }, .delta);
+    b.envelope.method_id = 1;
+    try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
 }
