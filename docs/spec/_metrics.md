@@ -783,3 +783,26 @@ La liaison d'une observation vérifie aussi la famille Source, en plus de
 Kind/Unit/Scope/ClockDomain. Cela reste une vérification déclarative :
 sans liaison authentifiée, un provider peut mentir sur son identité ou ses
 capacités.
+
+
+### Observation liée à son contrat provider
+
+Le module `provider_observation.zig` ajoute `BoundObservation`, qui conserve
+le snapshot complet du `ProviderContract`, son identifiant déterministe,
+l'enveloppe et la présence explicite du timestamp. La construction et
+`validate()` vérifient le contrat puis l'égalité de Kind, Unit, Scope,
+ClockDomain et Source entre le contrat et l'enveloppe. `matches()` compare
+également le snapshot complet du contrat, pas seulement son hash 64 bits.
+
+L'identité de la liaison combine l'identité du contrat, celle de l'enveloppe
+et le bit de présence du timestamp. Elle est déterministe mais non
+cryptographique. Cette structure ne prouve ni l'identité du collecteur,
+ni la véracité de la mesure, ni l'authenticité de la provenance. Elle
+n'introduit aucun changement dans HVP2 v2 et ne remplace pas le vérificateur
+de confiance prévu par #567. Elle établit une liaison structurelle explicite
+pour éviter qu'une enveloppe soit interprétée sans son contrat déclaré.
+
+Cinq tests couvrent les champs incompatibles, le timestamp présent à zéro,
+la mutation d'identifiant, la comparaison du snapshot complet et la stabilité
+de l'identité de liaison. Leur exécution reste à confirmer par CI sur la
+tête exacte.
