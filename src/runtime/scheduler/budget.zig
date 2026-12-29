@@ -5,10 +5,10 @@
 //! A scope mismatch is rejected rather than silently charged to a task.
 
 const std = @import("std");
-const precision_mod = @import("precision");
+const abi_mod = @import("abi");
 
-pub const Metric = precision_mod.Metric;
-pub const Precision = precision_mod.Precision;
+pub const Metric = abi_mod.precision.Metric;
+pub const Precision = abi_mod.precision.Precision;
 
 pub const Budget = struct {
     cpu_ns: ?u64 = null,
