@@ -425,3 +425,53 @@ test "HVP2 seeded multi-byte mutations preserve canonicality" {
         } else |_| {}
     }
 }
+
+
+test "HVP2 deterministic generated envelopes roundtrip without identity drift" {
+    for (0..4096) |index| {
+        const i: u64 = @intCast(index);
+        var e = Envelope{
+            .kind = .cpu_time,
+            .unit = .nanoseconds,
+            .scope = switch (index % 5) {
+                0 => .task,
+                1 => .actor,
+                2 => .process,
+                3 => .runtime,
+                else => .node,
+            },
+            .source = switch (index % 4) {
+                0 => .profiler,
+                1 => .engine_counter,
+                2 => .operating_system,
+                else => .deterministic_test,
+            },
+            .value = switch (index % 3) {
+                0 => .{ .measured = i *% 17 },
+                1 => .{ .estimated = i *% 19 },
+                else => .unavailable,
+            },
+            .method_id = @truncate(i *% 31),
+            .clock_domain = if (index % 3 == 2) .unavailable else .thread_cpu,
+            .observed_at_ns = i *% 101,
+            .window_ns = i % 997,
+            .quality = switch (index % 3) {
+                0 => .exact,
+                1 => .estimated,
+                else => .partial,
+            },
+            .availability_reason = if (index % 3 == 2) .not_collected else .none,
+        };
+        for (&e.provenance, 0..) |*byte, offset| {
+            byte.* = @truncate(i +% @as(u64, @intCast(offset)) *% 13);
+        }
+
+        try e.validate();
+        const encoded = try encode(&.{e});
+        const decoded = try decode(encoded.slice());
+        try std.testing.expectEqual(@as(usize, 1), decoded.count);
+        try std.testing.expectEqual(e.computeId(), decoded.envelopes[0].computeId());
+        const reencoded = try encode(decoded.slice());
+        try std.testing.expectEqualSlices(u8, encoded.slice(), reencoded.slice());
+    }
+}
