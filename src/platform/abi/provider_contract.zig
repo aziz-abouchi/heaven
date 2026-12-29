@@ -46,6 +46,7 @@ pub const ProviderContract = struct {
         if (self.provider_version == 0) return error.MissingProviderVersion;
         if (!unitMatches(self.kind, self.unit)) return error.UnitMismatch;
         if (self.clock_domain == .unavailable) return error.ClockUnavailable;
+        if (!scopeClockCompatible(self.scope, self.clock_domain)) return error.ScopeClockMismatch;
         if (self.semantics == .unknown or self.sampling == .unknown or self.reset == .unknown)
             return error.IncompleteSemantics;
 
@@ -75,6 +76,7 @@ pub const ContractError = error{
     MissingProviderVersion,
     UnitMismatch,
     ClockUnavailable,
+    ScopeClockMismatch,
     IncompleteSemantics,
     SemanticsMismatch,
     ResetPolicyRequired,
@@ -98,6 +100,16 @@ fn unitMatches(kind: envelope.Kind, unit: envelope.Unit) bool {
         .instructions, .allocations => unit == .count,
         .temperature => unit == .millidegrees_celsius,
         .frequency => unit == .hertz,
+    };
+}
+
+fn scopeClockCompatible(scope: envelope.Scope, clock: envelope.ClockDomain) bool {
+    return switch (scope) {
+        .task, .actor => clock == .thread_cpu or clock == .monotonic,
+        .process => clock == .process_cpu or clock == .monotonic or clock == .realtime,
+        .runtime => clock == .monotonic or clock == .process_cpu,
+        .node => clock == .monotonic or clock == .realtime,
+        .device, .hardware_domain => clock == .device,
     };
 }
 
@@ -191,4 +203,22 @@ test "provider contract rejects metric semantics mismatch" {
         .sampling = .exact,
     };
     try @import("std").testing.expectError(error.SemanticsMismatch, base.validate());
+}
+
+test "provider contract rejects incompatible scope and clock families" {
+    const base = ProviderContract{
+        .provider_id = [_]u8{5} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .clock_domain = .thread_cpu,
+        .semantics = .delta,
+        .reset = .runtime_restart,
+        .sampling = .exact,
+    };
+    try base.validate();
+    var invalid = base;
+    invalid.scope = .process;
+    try @import("std").testing.expectError(error.ScopeClockMismatch, invalid.validate());
 }
