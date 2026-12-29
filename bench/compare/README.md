@@ -27,7 +27,7 @@ La durée murale mesurée par échantillon inclut le lancement du processus et s
 
 ## Ordre des mesures
 
-Le runner accepte `--seed N`. La graine effective est enregistrée dans le rapport JSON et répétée dans le CSV ; si elle n'est pas fournie, une graine est générée et enregistrée. L'ordre des implémentations est mélangé de façon déterministe pour chaque workload, sans modifier l'ordre du manifeste. Cela réduit le biais d'un ordre fixe et permet de reproduire la séquence. **Limite actuelle :** les répétitions d'une même implémentation restent groupées ; elles ne sont pas encore intercalées round-robin entre langages. Ce premier changement ne suffit donc pas à éliminer les dérives thermiques ou temporelles pendant une campagne longue. Le contrebalancement intercalé reste un chantier requis avant une campagne de référence.
+Le runner accepte `--seed N`. La graine effective est enregistrée dans le rapport JSON et répétée dans le CSV ; si elle n'est pas fournie, une graine est générée et enregistrée. L'ordre de compilation est mélangé de façon déterministe pour chaque workload, sans modifier l'ordre du manifeste. Après compilation et warmup de chaque implémentation, les mesures sont effectuées en rounds intercalés : chaque round exécute exactement un échantillon de chaque implémentation disponible, dans un ordre aléatoire déterministe dérivé de la graine. Les rounds et leurs ordres exacts sont conservés dans le JSON. Cela réduit le biais d'ordre fixe et la dérive temporelle entre langages. Cette méthode ne supprime toutefois pas le bruit thermique, les tâches de fond ni les effets d'état du système ; une machine contrôlée et des répétitions indépendantes restent nécessaires.
 
 ## Équité et limites
 
