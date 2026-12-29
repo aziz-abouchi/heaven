@@ -15,7 +15,11 @@ pub const ClockIdentity = struct {
     epoch: u64,
 
     pub fn isIdentified(self: ClockIdentity) bool {
-        return self.domain != .unavailable;
+        if (self.domain == .unavailable) return false;
+        for (self.instance) |byte| {
+            if (byte != 0) return true;
+        }
+        return false;
     }
 
     pub fn sameOrigin(a: ClockIdentity, b: ClockIdentity) bool {
@@ -28,6 +32,25 @@ pub const ClockIdentity = struct {
 pub const WindowError = error{
     ReversedWindow,
     UnidentifiedClock,
+};
+
+/// An instant is meaningful only together with the identity of the clock
+/// that produced its timestamp. This clock need not be the metric's clock.
+pub const Instant = struct {
+    clock: ClockIdentity,
+    timestamp_ns: u64,
+
+    pub fn validate(self: Instant) WindowError!void {
+        if (!self.clock.isIdentified()) return error.UnidentifiedClock;
+    }
+
+    /// Returns null when instants come from distinct clock origins.
+    pub fn compare(a: Instant, b: Instant) WindowError!?std.math.Order {
+        try a.validate();
+        try b.validate();
+        if (!a.clock.sameOrigin(b.clock)) return null;
+        return std.math.order(a.timestamp_ns, b.timestamp_ns);
+    }
 };
 
 /// Half-open interval [start_ns, end_ns) in one identified clock origin.
@@ -201,4 +224,25 @@ test "window comparison refuses different clock instances and domains" {
     other_domain.domain = .realtime;
     const c = Window{ .clock = other_domain, .start_ns = 2, .end_ns = 6 };
     try std.testing.expect((try Window.compareStart(a, c)) == null);
+}
+
+
+test "clock-qualified instants require an identified origin" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{9} ** 16, .epoch = 4 };
+    const a = Instant{ .clock = clock, .timestamp_ns = 0 };
+    try a.validate();
+    const b = Instant{ .clock = clock, .timestamp_ns = 5 };
+    try std.testing.expectEqual(std.math.Order.lt, (try Instant.compare(a, b)).?);
+    var other = clock;
+    other.epoch += 1;
+    try std.testing.expect((try Instant.compare(a, .{ .clock = other, .timestamp_ns = 1 })) == null);
+    const unknown = Instant{ .clock = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 }, .timestamp_ns = 0 };
+    try std.testing.expectError(error.UnidentifiedClock, unknown.validate());
+}
+
+
+test "clock identity rejects an all-zero instance sentinel" {
+    const invalid = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{0} ** 16, .epoch = 1 };
+    try std.testing.expect(!invalid.isIdentified());
+    try std.testing.expectError(error.UnidentifiedClock, (Instant{ .clock = invalid, .timestamp_ns = 0 }).validate());
 }

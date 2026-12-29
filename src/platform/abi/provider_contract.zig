@@ -57,15 +57,20 @@ pub const ProviderContract = struct {
 
         if (!semanticsCompatible(self.kind, self.semantics)) return error.SemanticsMismatch;
 
-        const counter = self.semantics == .delta or self.semantics == .cumulative;
-        if (counter) {
-            if (self.reset == .not_applicable) return error.ResetPolicyRequired;
-            if (self.reset == .wraps) {
-                if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
-            } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
-        } else {
-            if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
-            if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+        switch (self.semantics) {
+            .cumulative => {
+                if (self.reset == .not_applicable) return error.ResetPolicyRequired;
+                if (self.reset == .wraps) {
+                    if (self.wrap_bits == 0 or self.wrap_bits > 64) return error.InvalidWrapWidth;
+                } else if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+            },
+            .delta, .gauge, .high_water_mark => {
+                // A delta is already an interval quantity, not a raw counter.
+                // Reset/wrap rules belong to the upstream counter, not this value.
+                if (self.reset != .not_applicable) return error.ResetPolicyMismatch;
+                if (self.wrap_bits != 0) return error.UnexpectedWrapWidth;
+            },
+            .unknown, .rate => unreachable,
         }
 
         if ((self.kind == .temperature or self.kind == .frequency) and self.calibration_id == null)
@@ -100,11 +105,22 @@ pub const ProviderContract = struct {
         try self.validate();
         try observation.validate();
         if (observation.kind != self.kind or observation.unit != self.unit or observation.scope != self.scope or observation.clock_domain != self.clock_domain or observation.source != self.source) return error.ContractMismatch;
+        if (!samplingQualityCompatible(self.sampling, observation.quality)) return error.SamplingQualityMismatch;
         if (self.timestamp_required and !timestamp_present) return error.TimestampMissing;
     }
 };
 
-pub const ObservationError = ContractError || envelope.ValidationError || error{ ContractMismatch, TimestampMissing };
+pub const ObservationError = ContractError || envelope.ValidationError || error{ ContractMismatch, TimestampMissing, SamplingQualityMismatch };
+
+/// Sampling describes the collection path, while quality also captures other
+/// uncertainty. A sampled/multiplexed provider must never publish an exact claim.
+fn samplingQualityCompatible(sampling: Sampling, quality: envelope.Quality) bool {
+    return switch (sampling) {
+        .exact => true,
+        .sampled, .multiplexed => quality != .exact,
+        .unknown => false,
+    };
+}
 
 pub const ContractError = error{
     MissingProviderIdentity,
@@ -273,7 +289,7 @@ test "provider contract rejects incompatible scope and clock families" {
         .clock_domain = .thread_cpu,
         .source = .engine_counter,
         .semantics = .delta,
-        .reset = .runtime_restart,
+        .reset = .not_applicable,
         .sampling = .exact,
     };
     try base.validate();
@@ -307,4 +323,92 @@ test "provider contract version is distinct from provider version" {
     changed = base;
     changed.contract_version = 0;
     try std.testing.expectError(error.MissingContractVersion, changed.validate());
+}
+
+
+test "provider contract separates delta reset semantics from cumulative counters" {
+    const delta = ProviderContract{
+        .provider_id = [_]u8{0x71} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .clock_domain = .thread_cpu,
+        .source = .engine_counter,
+        .semantics = .delta,
+        .reset = .not_applicable,
+        .sampling = .exact,
+    };
+    try delta.validate();
+
+    var invalid_delta = delta;
+    invalid_delta.reset = .runtime_restart;
+    try std.testing.expectError(error.ResetPolicyMismatch, invalid_delta.validate());
+    invalid_delta = delta;
+    invalid_delta.wrap_bits = 32;
+    try std.testing.expectError(error.UnexpectedWrapWidth, invalid_delta.validate());
+
+    var cumulative = delta;
+    cumulative.semantics = .cumulative;
+    cumulative.reset = .not_applicable;
+    try std.testing.expectError(error.ResetPolicyRequired, cumulative.validate());
+    cumulative.reset = .wraps;
+    cumulative.wrap_bits = 32;
+    try cumulative.validate();
+}
+
+test "provider sampling and observation quality compatibility matrix" {
+    const base = ProviderContract{
+        .provider_id = [_]u8{0x61} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .process,
+        .clock_domain = .process_cpu,
+        .source = .profiler,
+        .semantics = .cumulative,
+        .reset = .process_restart,
+        .sampling = .exact,
+    };
+    const Case = struct {
+        sampling: Sampling,
+        quality: envelope.Quality,
+        accepted: bool,
+    };
+    const cases = [_]Case{
+        .{ .sampling = .exact, .quality = .exact, .accepted = true },
+        .{ .sampling = .exact, .quality = .sampled, .accepted = true },
+        .{ .sampling = .exact, .quality = .estimated, .accepted = true },
+        .{ .sampling = .exact, .quality = .partial, .accepted = true },
+        .{ .sampling = .sampled, .quality = .exact, .accepted = false },
+        .{ .sampling = .sampled, .quality = .sampled, .accepted = true },
+        .{ .sampling = .sampled, .quality = .estimated, .accepted = true },
+        .{ .sampling = .sampled, .quality = .partial, .accepted = true },
+        .{ .sampling = .multiplexed, .quality = .exact, .accepted = false },
+        .{ .sampling = .multiplexed, .quality = .sampled, .accepted = true },
+        .{ .sampling = .multiplexed, .quality = .estimated, .accepted = true },
+        .{ .sampling = .multiplexed, .quality = .partial, .accepted = true },
+    };
+
+    for (cases) |case| {
+        var contract = base;
+        contract.sampling = case.sampling;
+        const observation = envelope.Envelope{
+            .kind = .cpu_time,
+            .unit = .nanoseconds,
+            .scope = .process,
+            .source = .profiler,
+            .value = if (case.quality == .estimated) .{ .estimated = 100 } else .{ .measured = 100 },
+            .clock_domain = .process_cpu,
+            .window_ns = 10,
+            .quality = case.quality,
+            .availability_reason = .none,
+            .provenance = [_]u8{0x22} ** 32,
+        };
+        if (case.accepted) {
+            try contract.validateObservation(observation, true);
+        } else {
+            try std.testing.expectError(error.SamplingQualityMismatch, contract.validateObservation(observation, true));
+        }
+    }
 }
