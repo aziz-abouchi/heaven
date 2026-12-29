@@ -89,6 +89,30 @@ def command_version(command):
         return None
 
 
+def implementation_metadata(workload, implementation):
+    """Preserve declared comparison context even when a tool is unavailable."""
+    return {
+        "profile": workload.get("profile", "unspecified"),
+        "comparison_class": workload.get("comparison_class", "unspecified"),
+        "numeric_representation": implementation.get("numeric_representation"),
+        "memory_management": implementation.get("memory_management"),
+        "access_semantics": implementation.get("access_semantics"),
+        "implementation_strategy": implementation.get("implementation_strategy"),
+        "runtime_engine": implementation.get("runtime_engine"),
+    }
+
+
+def command_output(command):
+    """Return the first output line from an exact version/probe command."""
+    try:
+        proc = subprocess.run(command, cwd=ROOT, capture_output=True,
+                              text=True, timeout=5)
+        lines = (proc.stdout or proc.stderr).strip().splitlines()
+        return lines[0] if proc.returncode == 0 and lines else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def normalize_output(value):
     """Remove at most one terminal line ending; preserve all other bytes."""
     if value.endswith("\r\n"):
@@ -169,9 +193,16 @@ def median(values):
 
 
 def percentile(values, fraction):
-    """Nearest-rank percentile over non-empty numeric samples."""
+    """Nearest-rank percentile; suppress tails without enough observations.
+
+    p95 needs at least 20 samples and p99 at least 100. Below that threshold,
+    returning the sample maximum as a tail estimate is misleading.
+    """
+    if not 0 < fraction < 1:
+        raise ValueError("fraction must be between 0 and 1")
     clean = sorted(v for v in values if isinstance(v, (int, float)))
-    if not clean:
+    minimum_samples = math.ceil(1 / (1 - fraction))
+    if len(clean) < minimum_samples:
         return None
     rank = max(1, min(len(clean), math.ceil(fraction * len(clean))))
     return clean[rank - 1]
@@ -245,40 +276,50 @@ def main():
     for workload in manifest["workloads"]:
         result = {"id": workload["id"], "unit": workload.get("unit"),
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
+                  "profile": workload.get("profile", "unspecified"),
+                  "comparison_class": workload.get("comparison_class", "unspecified"),
+                  "comparability_notes": workload.get("comparability_notes"),
                   "implementations": []}
         for impl in workload["implementations"]:
             language = impl["language"]
+            metadata = implementation_metadata(workload, impl)
             if args.language and language.lower() not in {x.lower() for x in args.language}:
                 continue
             source = (ROOT / impl["source"]).resolve()
             if not source.is_file():
-                result["implementations"].append({"language": language, "status": "missing_source"})
+                result["implementations"].append({"language": language, **metadata, "status": "missing_source"})
                 hard_failure = True
                 continue
             source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
             with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
                 binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
-                values = {"root": str(ROOT), "source": str(source), "binary": binary}
+                classes = Path(temp) / "classes"
+                classes.mkdir()
+                values = {"root": str(ROOT), "source": str(source), "binary": binary,
+                          "classes": str(classes)}
                 build_started = time.perf_counter()
                 try:
                     build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
                                             capture_output=True, text=True, timeout=args.timeout)
                     build_time = time.perf_counter() - build_started
                 except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
+                    row = {"language": language, **metadata, "status": "unavailable",
                            "error": str(exc), "source_sha256": source_hash}
                     result["implementations"].append(row)
                     missing_tool = True
                     continue
                 except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
+                    row = {"language": language, **metadata, "status": "build_timeout",
                            "build_seconds": time.perf_counter() - build_started,
                            "source_sha256": source_hash}
                     result["implementations"].append(row)
                     hard_failure = True
                     continue
                 row = {
-                    "language": language, "compiler": impl.get("compiler"),
+                    "language": language, **metadata, "compiler": impl.get("compiler"),
+                    "compile_kind": impl.get("compile_kind", "compile"),
+                    "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
+                    "runtime_engine_version": command_output(impl["engine_version_command"]) if impl.get("engine_version_command") else None,
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "build_seconds": build_time,
@@ -317,6 +358,7 @@ def main():
                     "wall_median_seconds": median(walls),
                     "throughput_units_per_second": (1.0 / median(walls)) if median(walls) else None,
                     "wall_p95_seconds": percentile(walls, 0.95),
+                    "wall_p99_seconds": percentile(walls, 0.99),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
                     "cpu_available": any(v is not None for v in cpus),
@@ -340,8 +382,8 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "language", "compiler", "compiler_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
+        "workload", "profile", "comparison_class", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "runtime_engine", "runtime_engine_version", "numeric_representation", "memory_management", "access_semantics", "implementation_strategy", "status",
+        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "wall_p99_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
         "source_sha256",
@@ -351,19 +393,21 @@ def main():
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
+                writer.writerow({"workload": workload["id"], "profile": workload.get("profile"),
+                    "comparison_class": workload.get("comparison_class"), **{
+                    key: row.get(key) for key in columns if key not in {"workload", "profile", "comparison_class"}
                 }})
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
         print(f"\n{workload['id']} — {workload.get('unit')}")
-        print("Langage | build s | exécution médiane ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
+        print("Langage | build s | médiane ms | p95 ms | p99 ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
         for row in workload["implementations"]:
             def fmt(key, scale=1):
                 value = row.get(key)
                 return "n/d" if value is None else f"{value * scale:.3f}"
             print(f"{row['language']} | {fmt('build_seconds')} | {fmt('wall_median_seconds',1000)} | "
+                  f"{fmt('wall_p95_seconds',1000)} | {fmt('wall_p99_seconds',1000)} | "
                   f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
     return 1 if hard_failure or (args.require_all and missing_tool) else 0
