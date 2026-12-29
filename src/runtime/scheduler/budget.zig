@@ -2,7 +2,7 @@
 //! A configured limit is policy, not a measurement; evaluation never enforces.
 
 const std = @import("std");
-const precision_mod = @import("../../platform/abi/precision.zig");
+const precision_mod = @import("abi");
 
 pub const Metric = precision_mod.Metric;
 pub const Precision = precision_mod.Precision;
