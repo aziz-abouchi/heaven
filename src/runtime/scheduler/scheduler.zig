@@ -77,6 +77,7 @@ pub const Scheduler = struct {
             .{ .value = value, .scope = .task, .kind = .cpu_time_ns },
         );
     }
+
     /// Advances the monotonic scheduler clock without allowing wraparound.
     /// On overflow, the clock is left unchanged.
     pub fn tick(self: *Scheduler, delta_ns: u64) ClockError!void {
@@ -1031,4 +1032,24 @@ test "scheduler budget evaluation reads attributed CPU after charge" {
     _ = try scheduler.chargeCpu(0, 60);
     const exhausted = try scheduler.evaluateCpuBudget(0);
     try std.testing.expectEqual(budget_mod.BudgetStatus.exhausted, exhausted.status);
+}
+
+test "scheduler budget evaluation preserves a measured zero CPU sample" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 93, .cpu_budget_ns = 100 });
+    _ = try scheduler.chargeCpu(0, 0);
+    const result = try scheduler.evaluateCpuBudget(0);
+    try std.testing.expectEqual(budget_mod.BudgetStatus.within_budget, result.status);
+    try std.testing.expectEqual(@as(?u64, 100), result.remaining);
+}
+
+test "scheduler CPU accounting overflow leaves observation unavailable" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 94, .cpu_budget_ns = 100, .cpu_consumed_ns = std.math.maxInt(u64) });
+    try std.testing.expectError(Scheduler.CpuAccountingError.TimeOverflow, scheduler.chargeCpu(0, 1));
+    const result = try scheduler.evaluateCpuBudget(0);
+    try std.testing.expectEqual(budget_mod.BudgetStatus.unavailable, result.status);
+    try std.testing.expect(result.remaining == null);
 }
