@@ -612,3 +612,14 @@ contributions incompatibles.
 
 La déduplication ne prouve pas l'indépendance des sources. L'identité repose sur
 un hash 64 bits non cryptographique ; elle ne constitue pas une authentification.
+
+
+### Identité canonique des échantillons
+
+Les API d'agrégation par paire et par lot utilisent désormais la même fonction
+`computeSampleId`. L'identité couvre l'identité de l'enveloppe, le domaine,
+l'instance et l'époque d'horloge, les bornes de la fenêtre et la sémantique
+(`delta`, `gauge`, etc.). Deux échantillons ayant une enveloppe identique
+mais des fenêtres ou sémantiques différentes ne sont donc pas confondus.
+L'identifiant reste un hash 64 bits non cryptographique ; il ne remplace ni
+une comparaison de contenu en cas de collision, ni une validation d'attribution.
