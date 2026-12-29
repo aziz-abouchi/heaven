@@ -59,3 +59,10 @@ Le manifeste déclare aussi `work_unit_name` et `work_units_per_invocation`. Le 
 **Limite épistémique :** le hash prouve seulement l'identité des octets de la fixture par rapport au manifeste. Il ne prouve ni le compte sémantique ni l'équivalence entre implémentations. Ces derniers exigent un audit du code, les mêmes résultats observables et, lorsque possible, des tests de contrat propres à chaque workload. Une modification de source nécessite une revue explicite du compte de travail et la mise à jour coordonnée du manifeste.
 
 Les chemins de fixtures du manifeste doivent être relatifs à la racine du dépôt. Le runner résout le chemin et rejette les chemins absolus ainsi que toute résolution (y compris via un lien symbolique) qui sort de cette racine. Cela évite qu'un manifeste de benchmark lise ou compile silencieusement un fichier externe au corpus versionné.
+
+
+## Équivalence observable et stratégie algorithmique
+
+Une sortie identique et un nombre d'éléments identique ne suffisent pas à établir une équivalence de coût algorithmique. Dans les fixtures actuelles, Heaven utilise la récursion terminale pour `sum_squares` et des fonctions récursives pour `memory_touch`, tandis que C/Rust/Zig utilisent des boucles. Le runner compare les résultats observables, mais les écarts de temps peuvent refléter le lowering des appels récursifs, la transformation en boucle, ou les choix de l'implémentation, pas uniquement le langage.
+
+Les rapports doivent donc identifier explicitement la stratégie de chaque fixture. Pour une comparaison plus causale, ajouter des paires de fixtures alignées (récursion dans tous les langages, boucle dans tous les langages) et des profils séparés. Les unités `terms` et `element_accesses` décrivent le travail sémantique déclaré, pas le nombre d'instructions ni une preuve de complexité égale.
