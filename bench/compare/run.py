@@ -92,11 +92,16 @@ def energy_delta(before, after):
         return None
     if start < 0 or end < 0:
         return None
+    if before_max is not None:
+        if isinstance(before_max, bool) or not isinstance(before_max, int) or before_max <= 0:
+            return None
+        # Validate both readings even when no wrap occurred. A monotonically
+        # increasing pair can still be invalid if it exceeds the hardware range.
+        if start >= before_max or end >= before_max:
+            return None
     if end >= start:
         return end - start
-    if not isinstance(before_max, int) or before_max <= 0:
-        return None
-    if start >= before_max or end >= before_max:
+    if before_max is None:
         return None
     return (before_max - start) + end
 
