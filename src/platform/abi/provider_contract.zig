@@ -31,6 +31,7 @@ pub const Sampling = enum(u8) {
 pub const ProviderContract = struct {
     provider_id: [16]u8,
     provider_version: u32,
+    contract_version: u16 = 1,
     kind: envelope.Kind,
     unit: envelope.Unit,
     scope: envelope.Scope,
@@ -46,6 +47,7 @@ pub const ProviderContract = struct {
     pub fn validate(self: ProviderContract) ContractError!void {
         if (allZero(&self.provider_id)) return error.MissingProviderIdentity;
         if (self.provider_version == 0) return error.MissingProviderVersion;
+        if (self.contract_version == 0) return error.MissingContractVersion;
         if (!unitMatches(self.kind, self.unit)) return error.UnitMismatch;
         if (self.clock_domain == .unavailable) return error.ClockUnavailable;
         if (!sourceClockCompatible(self.source, self.clock_domain)) return error.SourceClockMismatch;
@@ -78,6 +80,7 @@ pub const ProviderContract = struct {
         var h = std.hash.Wyhash.init(0);
         h.update(&self.provider_id);
         hashInt(&h, u32, self.provider_version);
+        hashInt(&h, u16, self.contract_version);
         hashInt(&h, u8, @intFromEnum(self.kind));
         hashInt(&h, u8, @intFromEnum(self.unit));
         hashInt(&h, u8, @intFromEnum(self.scope));
@@ -106,6 +109,7 @@ pub const ObservationError = ContractError || envelope.ValidationError || error{
 pub const ContractError = error{
     MissingProviderIdentity,
     MissingProviderVersion,
+    MissingContractVersion,
     UnitMismatch,
     ClockUnavailable,
     ScopeClockMismatch,
@@ -293,4 +297,14 @@ test "provider contract binds observation source and scope" {
     var wrong = observation;
     wrong.source = .operating_system;
     try std.testing.expectError(error.ContractMismatch, contract.validateObservation(wrong, false));
+}
+
+test "provider contract version is distinct from provider version" {
+    const base = ProviderContract{ .provider_id = [_]u8{8} ** 16, .provider_version = 3, .kind = .cpu_time, .unit = .nanoseconds, .scope = .process, .clock_domain = .process_cpu, .source = .profiler, .semantics = .cumulative, .reset = .process_restart, .sampling = .exact };
+    var changed = base;
+    changed.contract_version = 2;
+    try std.testing.expect(base.computeId() != changed.computeId());
+    changed = base;
+    changed.contract_version = 0;
+    try std.testing.expectError(error.MissingContractVersion, changed.validate());
 }
