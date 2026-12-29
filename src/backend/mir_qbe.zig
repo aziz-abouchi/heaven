@@ -896,7 +896,7 @@ test "QBE no-libc wrapper rejects unsupported repeated execution" {
     try validateLoopCount(0, true);
     try validateLoopCount(1, true);
     try std.testing.expectError(error.NoLibcLoopCountUnsupported, validateLoopCount(2, true));
-    try validateLoopCount(1000, true);
+    try std.testing.expectError(error.NoLibcLoopCountUnsupported, validateLoopCount(1000, true));
 
     try validateLoopCount(0, false);
     try validateLoopCount(1, false);
