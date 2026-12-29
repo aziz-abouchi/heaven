@@ -594,3 +594,21 @@ Elle ne prouve ni l'authenticité des mesures, ni l'indépendance des sources, n
 la véracité de l'attribution. Les collisions restent théoriquement possibles ;
 un consommateur qui stocke les agrégats doit comparer le contenu en cas de
 collision au lieu d'écraser silencieusement une entrée existante.
+
+
+### Agrégation bornée de lots
+
+La première réduction de lots utilise un tableau fixe de 64 échantillons au maximum.
+Elle ne fait aucune allocation dynamique. Les entrées strictement identiques sont
+dédupliquées avant addition ; une collision entre identifiants d'échantillon et
+contenus différents est rejetée. Les identifiants retenus sont triés, ce qui rend
+l'identité du résultat indépendante de l'ordre d'arrivée.
+
+Les fenêtres doivent partager la même origine d'horloge, être compatibles en
+métadonnées et ne pas se chevaucher. Les trous restent visibles par
+`covered_ns`, `span_ns` et `has_gaps`. Cette première API refuse les lots
+vides, les lots dépassant 64 entrées, les mesures indisponibles et les
+contributions incompatibles.
+
+La déduplication ne prouve pas l'indépendance des sources. L'identité repose sur
+un hash 64 bits non cryptographique ; elle ne constitue pas une authentification.
