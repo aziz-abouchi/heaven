@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GREEN & FAST: fair native cross-language measurements (stdlib only)."""
+"""GREEN & FAST: fair cross-language runtime measurements (stdlib only)."""
 
 import argparse
 import csv
@@ -8,6 +8,8 @@ import json
 import math
 import os
 import platform
+import random
+import shutil
 import statistics
 import subprocess
 import sys
@@ -19,6 +21,76 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else None
+
+
+def read_text_optional(path):
+    try:
+        return Path(path).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
+def cpu_model():
+    raw = read_text_optional("/proc/cpuinfo")
+    if raw:
+        for line in raw.splitlines():
+            if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                return line.split(":", 1)[1].strip()
+    return platform.processor() or None
+
+
+def total_memory_kib():
+    try:
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 1024
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def host_state_snapshot(proc_root=Path("/proc"), sys_root=Path("/sys")):
+    """Capture host-wide context; these values are not process-attributed."""
+    loadavg = read_text_optional(proc_root / "loadavg")
+    loads = None
+    if loadavg:
+        try:
+            parts = loadavg.split()
+            loads = {"1m": float(parts[0]), "5m": float(parts[1]),
+                     "15m": float(parts[2]), "runnable_total": parts[3]}
+        except (ValueError, IndexError):
+            loads = None
+
+    frequency = {}
+    freq_root = sys_root / "devices/system/cpu/cpu0/cpufreq"
+    for key, filename in (("current_khz", "scaling_cur_freq"),
+                          ("min_khz", "scaling_min_freq"),
+                          ("max_khz", "scaling_max_freq"),
+                          ("governor", "scaling_governor")):
+        raw = read_text_optional(freq_root / filename)
+        if raw is not None:
+            try:
+                frequency[key] = int(raw) if key.endswith("_khz") else raw
+            except ValueError:
+                frequency[key] = None
+
+    thermal = []
+    thermal_root = sys_root / "class/thermal"
+    try:
+        zones = sorted(thermal_root.glob("thermal_zone*"))[:32]
+    except OSError:
+        zones = []
+    for zone in zones:
+        raw_temp = read_text_optional(zone / "temp")
+        if raw_temp is None:
+            continue
+        try:
+            temp_millic = int(raw_temp)
+        except ValueError:
+            continue
+        thermal.append({"zone": zone.name,
+                        "type": read_text_optional(zone / "type"),
+                        "temp_millic": temp_millic})
+
+    return {"load_average": loads, "cpu0_frequency": frequency or None,
+            "thermal_zones": thermal or None}
 
 
 def git(*args):
@@ -108,6 +180,7 @@ def run_measured(argv, timeout):
     """Measure one executable. Procfs/RAPL are optional and explicitly nullable."""
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
+    host_before = host_state_snapshot()
     before_energy = rapl_counter()
     started = time.perf_counter()
     try:
@@ -140,6 +213,7 @@ def run_measured(argv, timeout):
         peak_rss = max(peak_rss or 0, rss)
     elapsed = time.perf_counter() - started
     after_energy = rapl_counter()
+    host_after = host_state_snapshot()
     out_file.seek(0)
     err_file.seek(0)
     stdout = out_file.read().decode("utf-8", "replace")
@@ -155,12 +229,26 @@ def run_measured(argv, timeout):
         "rss_peak_kib": peak_rss,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
+        "host_state_before": host_before, "host_state_after": host_after,
         "stdout": stdout, "stderr": stderr,
     }
 
 
 def expand(argv, values):
     return [part.format(**values) for part in argv]
+
+
+def randomized_order(items, seed):
+    """Return a reproducible randomized copy; never mutate manifest order."""
+    ordered = list(items)
+    random.Random(seed).shuffle(ordered)
+    return ordered
+
+
+def interleaved_rounds(items, runs, seed):
+    """Create reproducible rounds with each implementation exactly once per round."""
+    rng = random.Random(seed)
+    return [randomized_order(items, rng.randrange(0, 2**63)) for _ in range(runs)]
 
 
 def median(values):
@@ -186,7 +274,9 @@ def percentile(values, fraction):
 
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
-    axes = ("wall_median_seconds", "rss_median_kib", "energy_median_uj")
+    # Package RAPL includes unrelated host activity; it is context, not a
+    # per-implementation metric. RSS is process-scoped but remains sampled.
+    axes = ("wall_median_seconds", "rss_median_kib")
     successful = [row for row in peers if row.get("status") == "success"]
     return [axis for axis in axes if successful and
             all(row.get(axis) is not None for row in successful)]
@@ -216,6 +306,7 @@ def main():
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--output", type=Path, help="JSON report path")
+    parser.add_argument("--seed", type=int, help="Reproducible seed for implementation measurement order")
     args = parser.parse_args()
     if args.runs < 1 or args.timeout <= 0:
         parser.error("--runs and --timeout must be positive")
@@ -228,22 +319,29 @@ def main():
     if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
         parser.error("Unsupported manifest: expected schema_version=1 and workloads[]")
 
+    seed = args.seed if args.seed is not None else random.SystemRandom().randrange(0, 2**63)
+    rng = random.Random(seed)
     report = {
         "schema_version": 1,
+        "measurement_seed": seed,
         "suite": manifest.get("suite"),
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {
             "commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
-            "os": platform.platform(), "machine": platform.machine(),
-            "processor": platform.processor(), "python": sys.version.split()[0],
-            "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
+            "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+            "os": platform.platform(), "kernel": platform.release(), "machine": platform.machine(),
+            "processor": cpu_model(), "cpu_count": os.cpu_count(),
+            "memory_total_kib": total_memory_kib(),
+            "cpu_governor": read_text_optional("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+            "python": sys.version.split()[0], "energy_source": "Linux powercap package counter when readable",
             "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
+            "host_context_source": "per-sample host load average, cpu0 cpufreq and thermal zones when exposed; host-wide context, not process attribution",
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
-            "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
+            "execution": "one warmup per implementation, then N fresh-process rounds; each round randomizes and interleaves one sample from every available implementation; round order is persisted",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
+            "limitations": "package energy includes system noise; thermal/load/frequency are host-wide snapshots and do not establish process causality; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
@@ -253,17 +351,23 @@ def main():
         result = {"id": workload["id"], "unit": workload.get("unit"),
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
                   "implementations": []}
-        for impl in workload["implementations"]:
-            language = impl["language"]
-            if args.language and language.lower() not in {x.lower() for x in args.language}:
-                continue
-            source = (ROOT / impl["source"]).resolve()
-            if not source.is_file():
-                result["implementations"].append({"language": language, "status": "missing_source"})
-                hard_failure = True
-                continue
-            source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
-            with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
+        selected = [impl for impl in workload["implementations"]
+                    if not args.language or impl["language"].lower() in {x.lower() for x in args.language}]
+        selected = randomized_order(selected, rng.randrange(0, 2**63))
+        prepared = []
+        temp_dirs = []
+        result["build_order"] = [impl["language"] for impl in selected]
+        try:
+            for impl in selected:
+                language = impl["language"]
+                source = (ROOT / impl["source"]).resolve()
+                if not source.is_file():
+                    result["implementations"].append({"language": language, "status": "missing_source"})
+                    hard_failure = True
+                    continue
+                source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+                temp = tempfile.mkdtemp(prefix="heaven-green-fast-")
+                temp_dirs.append(temp)
                 binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
                 classes = Path(temp) / "classes"
                 classes.mkdir()
@@ -275,16 +379,14 @@ def main():
                                             capture_output=True, text=True, timeout=args.timeout)
                     build_time = time.perf_counter() - build_started
                 except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
-                           "error": str(exc), "source_sha256": source_hash}
-                    result["implementations"].append(row)
+                    result["implementations"].append({"language": language, "status": "unavailable",
+                        "error": str(exc), "source_sha256": source_hash})
                     missing_tool = True
                     continue
                 except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
-                           "build_seconds": time.perf_counter() - build_started,
-                           "source_sha256": source_hash}
-                    result["implementations"].append(row)
+                    result["implementations"].append({"language": language, "status": "build_timeout",
+                        "build_seconds": time.perf_counter() - build_started,
+                        "source_sha256": source_hash})
                     hard_failure = True
                     continue
                 row = {
@@ -307,24 +409,56 @@ def main():
                 warmup = run_measured(row["run_command"], args.timeout)
                 row["warmup_status"] = warmup["status"]
                 row["warmup_stdout"] = observed_output(warmup)
+                if warmup["status"] == "unavailable":
+                    # Preserve a missing runtime/tool as an availability issue;
+                    # do not collapse it into a wrong-output or program failure.
+                    row["status"] = "unavailable"
+                    row["runtime_error"] = warmup.get("error")
+                    row["warmup"] = warmup
+                    missing_tool = True
+                    result["implementations"].append(row)
+                    continue
                 if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
                     row["status"] = "wrong_output_or_runtime_failure"
                     row["warmup"] = warmup
                     hard_failure = True
                     result["implementations"].append(row)
                     continue
-                for index in range(args.runs):
+                prepared.append({"row": row, "language": language})
+
+            measurement_rounds = []
+            rounds = interleaved_rounds(prepared, args.runs, rng.randrange(0, 2**63))
+            for round_index, round_items in enumerate(rounds):
+                measurement_rounds.append([item["language"] for item in round_items])
+                for position, item in enumerate(round_items):
+                    row = item["row"]
                     sample = run_measured(row["run_command"], args.timeout)
                     actual = observed_output(sample)
                     sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
-                    if not sample["output_matches"]:
+                    sample["round"] = round_index
+                    sample["position_in_round"] = position
+                    if sample["status"] == "unavailable":
+                        row["status"] = "unavailable"
+                        row["runtime_error"] = sample.get("error")
+                        missing_tool = True
+                    elif not sample["output_matches"]:
                         row["status"] = "invalid_result"
                         hard_failure = True
                     row["runs"].append(sample)
-                walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")]
-                cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")]
-                rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")]
-                energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")]
+
+            result["measurement_rounds"] = measurement_rounds
+            for item in prepared:
+                row = item["row"]
+                complete_success = (
+                    row["status"] == "built"
+                    and len(row["runs"]) == args.runs
+                    and all(sample.get("output_matches") for sample in row["runs"])
+                )
+                # Never publish partial medians as a valid implementation result.
+                walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")] if complete_success else []
+                cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")] if complete_success else []
+                rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")] if complete_success else []
+                energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")] if complete_success else []
                 row.update({
                     "wall_median_seconds": median(walls),
                     "throughput_units_per_second": (1.0 / median(walls)) if median(walls) else None,
@@ -340,7 +474,22 @@ def main():
                     "copied_bytes": None,
                 })
                 result["implementations"].append(row)
+        finally:
+            for temp in temp_dirs:
+                shutil.rmtree(temp, ignore_errors=True)
         rows = result["implementations"]
+        # Keep a stable nullable metric schema for every status, including
+        # missing source/compiler/runtime and failed or incomplete runs.
+        for row in rows:
+            for field in (
+                "wall_median_seconds", "throughput_units_per_second",
+                "wall_p95_seconds", "wall_p99_seconds", "cpu_median_seconds",
+                "rss_median_kib", "energy_median_uj", "allocation_count",
+                "allocated_bytes", "copied_bytes",
+            ):
+                row.setdefault(field, None)
+            for field in ("cpu_available", "rss_available", "energy_available"):
+                row.setdefault(field, False)
         shared_axes = pareto_axes(rows)
         for row in rows:
             row["pareto_axes"] = shared_axes
@@ -357,15 +506,15 @@ def main():
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "wall_p99_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "source_sha256",
+        "source_sha256", "measurement_seed",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
+                writer.writerow({"workload": workload["id"], "measurement_seed": seed, **{
+                    key: row.get(key) for key in columns if key not in {"workload", "measurement_seed"}
                 }})
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
