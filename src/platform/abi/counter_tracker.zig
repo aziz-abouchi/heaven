@@ -57,7 +57,7 @@ pub const CounterTracker = struct {
     }
 
     /// Observe one cumulative counter value. sequence must strictly increase.
-    /// A sequence gap is accepted only when continuity_proven is true.
+    /// A sequence gap is accepted only when continuity_asserted is true.
     /// Otherwise the current value becomes a fresh baseline.
     pub fn observe(
         self: *CounterTracker,
@@ -65,7 +65,7 @@ pub const CounterTracker = struct {
         clock: ClockIdentity,
         sequence: u64,
         value: u64,
-        continuity_proven: bool,
+        continuity_asserted: bool,
     ) TrackerError!ObservationResult {
         contract.validate() catch return error.InvalidContract;
         if (contract.semantics != .cumulative) return error.UnsupportedSemantics;
@@ -85,7 +85,7 @@ pub const CounterTracker = struct {
         if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
 
         const contiguous = sequence == self.last_sequence + 1;
-        if (!contiguous and !continuity_proven) {
+        if (!contiguous and !continuity_asserted) {
             self.store(contract, id, clock, sequence, value);
             return .continuity_lost;
         }
