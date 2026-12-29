@@ -817,7 +817,11 @@ pub const Engine = struct {
     }
 
     fn commitCapId(self: *Engine, id: u32) void {
-        if (id == std.math.maxInt(u32)) self.cap_ids_exhausted = true else self.next_cap_id = id + 1;
+        if (id == std.math.maxInt(u32)) {
+            self.cap_ids_exhausted = true;
+        } else {
+            self.next_cap_id = id + 1;
+        }
     }
 
     fn tcpHandleCandidate(self: *Engine) EvalError!u32 {
@@ -828,7 +832,11 @@ pub const Engine = struct {
     }
 
     fn commitTcpHandle(self: *Engine, id: u32) void {
-        if (id == std.math.maxInt(u32)) self.tcp_handles_exhausted = true else self.next_tcp_handle = id + 1;
+        if (id == std.math.maxInt(u32)) {
+            self.tcp_handles_exhausted = true;
+        } else {
+            self.next_tcp_handle = id + 1;
+        }
     }
 
     fn tlsHandleCandidate(self: *Engine) EvalError!u32 {
@@ -839,7 +847,11 @@ pub const Engine = struct {
     }
 
     fn commitTlsHandle(self: *Engine, id: u32) void {
-        if (id == std.math.maxInt(u32)) self.tls_handles_exhausted = true else self.next_tls_handle = id + 1;
+        if (id == std.math.maxInt(u32)) {
+            self.tls_handles_exhausted = true;
+        } else {
+            self.next_tls_handle = id + 1;
+        }
     }
 
     fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) EvalError!u32 {
