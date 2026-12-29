@@ -375,6 +375,9 @@ test "aggregateBatch deduplicates exact repeats and is permutation independent" 
     try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
     try std.testing.expectEqual(@as(u8, 2), result.input_count);
     try std.testing.expectEqual(result.computeId(), other.computeId());
+    const pair = try sumDeltas(a, b);
+    try std.testing.expectEqual(pair.input_ids[0], result.input_ids[0]);
+    try std.testing.expectEqual(pair.input_ids[1], result.input_ids[1]);
 }
 
 test "aggregateBatch rejects empty oversized incompatible and overlapping batches" {
