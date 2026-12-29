@@ -111,6 +111,18 @@ pub const Evidence = struct {
         if (self.authentication == .failed) return error.AuthenticationFailed;
     }
 
+    /// Bind the record to the exact provider contract and clock origin.
+    pub fn matches(self: Evidence, contract: ProviderContract, clock: ClockIdentity) EvidenceError!void {
+        try self.validate();
+        contract.validate() catch return error.ContractMismatch;
+        if (self.provider_contract_id != contract.computeId() or
+            !std.mem.eql(u8, &self.provider_id, &contract.provider_id) or
+            self.provider_version != contract.provider_version)
+            return error.ContractMismatch;
+        if (!self.clock.sameOrigin(clock)) return error.ClockOriginMismatch;
+        if (self.clock.domain != contract.clock_domain) return error.ClockOriginMismatch;
+    }
+
     /// Structural eligibility only. The caller must still authenticate the
     /// verifier/reference against a trusted verification service before use.
     pub fn structurallyCoversGap(self: Evidence) EvidenceError!bool {
@@ -135,6 +147,8 @@ pub const EvidenceError = error{
     AuthenticationConflict,
     AuthenticationRequired,
     AuthenticationFailed,
+    ContractMismatch,
+    ClockOriginMismatch,
 };
 
 fn allZero(bytes: []const u8) bool {
@@ -246,4 +260,27 @@ test "collector assertion is not promoted to authenticated proof" {
     evidence.verifier_id = [_]u8{6} ** 16;
     evidence.authentication_ref = [_]u8{7} ** 32;
     try evidence.validate();
+}
+
+test "continuity evidence binds exact provider contract and clock origin" {
+    const evidence = fixture();
+    const contract = ProviderContract{
+        .provider_id = [_]u8{1} ** 16,
+        .provider_version = 2,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .clock_domain = .thread_cpu,
+        .source = .engine_counter,
+        .semantics = .cumulative,
+        .reset = .process_restart,
+        .sampling = .exact,
+    };
+    try evidence.matches(contract, evidence.clock);
+    var changed = contract;
+    changed.provider_version = 3;
+    try std.testing.expectError(error.ContractMismatch, evidence.matches(changed, evidence.clock));
+    var other_clock = evidence.clock;
+    other_clock.epoch += 1;
+    try std.testing.expectError(error.ClockOriginMismatch, evidence.matches(contract, other_clock));
 }
