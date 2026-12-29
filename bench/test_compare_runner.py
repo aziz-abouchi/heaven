@@ -22,7 +22,7 @@ class Wait4AccountingTests(unittest.TestCase):
         self.assertEqual(sample["status"], "success")
         self.assertEqual(sample["stdout"].strip(), "ready")
         self.assertEqual(sample["cpu_source"], "wait4_rusage_direct_child")
-        self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child")
+        self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child_linux_kib")
         self.assertIsNotNone(sample["cpu_seconds"])
         self.assertIsNotNone(sample["rss_peak_kib"])
         self.assertGreater(sample["rss_peak_kib"], 0)
