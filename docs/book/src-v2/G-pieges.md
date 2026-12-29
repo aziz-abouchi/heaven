@@ -264,17 +264,27 @@ collectent les clauses et fusionnent en cascade `if` + `@strcmp` :
 Voir aussi : G.3-bis (`==` préfixe), G.24 (cascade `if` ≤ 5),
 G.33/G.34 (fn user), ch. 39 selfhosting.
 
-### G.26 — `$main` QBE void → exit code ignoré
+### G.26 — `$main` QBE : type de retour et statut du wrapper [CORRIGÉ]
 
-Diagnostic 2026-10-30 : `emitQbeLoop` émettait `export function $main()`
-(sans type de retour). QBE traitait donc `ret %r` comme `ret` void, et
-le shell lisait `eax` = code de retour de `printf` (=2, car `"%ld\n"`
-fait 3 caractères + null → 2 en bas 32 bits de rax après multiply-add).
-Fix : `export function l $main()` + `ret %r` (long/i64).
-glibc lit `eax & 0xFFFFFFFF` → exit = valeur de dispatch.
+Diagnostic historique du 2026-10-30 : l'export `$main` était émis sans
+type de retour, ce qui rendait ambigu le traitement de la valeur retournée
+par QBE. Le wrapper a ensuite été déclaré avec un résultat long :
+`export function l $main()`.
 
-**Reste ouvert** : wrapper `loop_count > 1` utilise `%loop_r` mais
-`ret %r` (bug latent, non testé, cf. bench-qbe `--loop N`).
+**État du code vérifié sur la branche principale** : dans
+`src/backend/mir_qbe.zig`, le chemin `loop_count > 1` :
+1. conserve le résultat de chaque appel dans `%loop_r` ;
+2. copie le dernier résultat dans `%r` ;
+3. imprime explicitement `%loop_r` ;
+4. termine le processus avec `ret 0`.
+
+Le résultat du programme est donc transmis sur stdout ; le code de sortie
+du wrapper signale le succès de l'exécution et n'est pas le résultat Heaven.
+L'ancien avertissement sur un résultat de boucle non initialisé est obsolète.
+
+**Validation documentaire** : inspection du générateur QBE actuel. Cette
+correction de l'annexe ne remplace pas un test d'intégration dédié à
+`loop_count > 1`, qui reste souhaitable dans la suite de tests du backend.
 
 ### G.27 — `heaven.eval("name = \"str\"")` pollue les warnings unresolved
 
