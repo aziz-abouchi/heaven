@@ -89,6 +89,8 @@ pub const Env = expr.Env;
 pub const EvalError = error{
     SuspendRequested,
     InvalidCapture,
+    HandleIdExhausted,
+    HandleIdCollision,
     NotSupported,
     TypeError,
     ArityMismatch,
@@ -535,7 +537,7 @@ test "TCP socket handles reject unknown, wrong-role, and TLS-attached use" {
     allocator.free(removed.value.resource);
 }
 
-test "capability acquisition refuses ID exhaustion without mutating state" {
+test "capability acquisition uses final ID once then reports exhaustion" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
@@ -552,10 +554,108 @@ test "capability acquisition refuses ID exhaustion without mutating state" {
     const acquire = try store.sym("cap_acquire");
     const acquire_call = try store.apply(acquire, &.{scope});
 
-    try std.testing.expectError(error.InvalidInput, engine.eval(acquire_call));
-    try std.testing.expectEqual(@as(usize, 0), engine.capabilities.count());
-    try std.testing.expectEqual(@as(usize, 0), engine.cap_cache.count());
-    try std.testing.expectEqual(std.math.maxInt(u32), engine.next_cap_id);
+    _ = try engine.eval(acquire_call);
+    try std.testing.expect(engine.capabilities.contains(std.math.maxInt(u32)));
+    try std.testing.expect(engine.cap_ids_exhausted);
+    const other_scope_sym = try store.interner.intern("fs:read:/var/tmp");
+    const other_scope = try store.lit(.{ .str = other_scope_sym });
+    const other_call = try store.apply(acquire, &.{other_scope});
+    try std.testing.expectError(error.HandleIdExhausted, engine.eval(other_call));
+    try std.testing.expectEqual(@as(usize, 1), engine.capabilities.count());
+    try std.testing.expectEqual(@as(usize, 1), engine.cap_cache.count());
+}
+
+test "TCP handle allocator uses final ID once then reports exhaustion" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    engine.next_tcp_handle = std.math.maxInt(u32);
+    const last = try engine.registerTcpSocket(987654, .connected, "test");
+    try std.testing.expectEqual(std.math.maxInt(u32), last.handle);
+    try std.testing.expect(engine.tcp_handles_exhausted);
+    try std.testing.expectError(error.HandleIdExhausted, engine.registerTcpSocket(2, .connected, "next"));
+
+    // registerTcpSocket takes ownership of the descriptor. This test uses
+    // a synthetic descriptor because it exercises ID allocation only, so
+    // remove the record before Engine.deinit() attempts to close it.
+    const removed = engine.tcp_sockets.fetchRemove(last.handle) orelse return error.TestUnexpectedResult;
+    allocator.free(removed.value.resource);
+}
+
+test "resource handle allocators reject reserved zero" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    engine.next_cap_id = 0;
+    engine.next_tcp_handle = 0;
+    engine.next_tls_handle = 0;
+    try std.testing.expectError(error.HandleIdExhausted, engine.capIdCandidate());
+    try std.testing.expectError(error.HandleIdExhausted, engine.tcpHandleCandidate());
+    try std.testing.expectError(error.HandleIdExhausted, engine.tlsHandleCandidate());
+}
+
+test "resource handle candidates reject occupied identifiers" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try engine.capabilities.put(allocator, 1, .{
+        .kind = .net_read,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.HandleIdCollision, engine.capIdCandidate());
+
+    try engine.tcp_sockets.put(allocator, 1, .{
+        .fd = -1,
+        .role = .connected,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.HandleIdCollision, engine.tcpHandleCandidate());
+    // The descriptor is synthetic: remove its record and free its payload
+    // before Engine.deinit(), which owns and closes published descriptors.
+    const removed_tcp = engine.tcp_sockets.fetchRemove(1) orelse return error.TestUnexpectedResult;
+    allocator.free(removed_tcp.value.resource);
+
+    try engine.tls_connections.put(allocator, 1, .{
+        .conn = undefined,
+        .tcp_handle = 1,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    defer {
+        if (engine.tls_connections.fetchRemove(1)) |entry| allocator.free(entry.value.resource);
+    }
+    try std.testing.expectError(error.HandleIdCollision, engine.tlsHandleCandidate());
+}
+
+test "TLS handle allocator uses final ID once then reports exhaustion" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    engine.next_tls_handle = std.math.maxInt(u32);
+    const last = try engine.tlsHandleCandidate();
+    try std.testing.expectEqual(std.math.maxInt(u32), last);
+    engine.commitTlsHandle(last);
+    try std.testing.expect(engine.tls_handles_exhausted);
+    try std.testing.expectError(error.HandleIdExhausted, engine.tlsHandleCandidate());
 }
 
 test "capability grants reject cross-kind and out-of-scope use" {
@@ -628,6 +728,11 @@ const TcpSocketRecord = struct {
     role: TcpSocketRole,
     resource: []const u8,
     tls_attached: bool = false,
+};
+
+const TcpSocketRegistration = struct {
+    handle: u32,
+    value: Id,
 };
 
 const TlsConnectionRecord = struct {
@@ -722,31 +827,87 @@ pub const Engine = struct {
     /// HTTP (2026-10-27, fix DebugAllocator panic).
     cap_cache: std.StringHashMapUnmanaged(u32) = .{},
     next_cap_id: u32 = 1,
+    cap_ids_exhausted: bool = false,
     active_cap: ?u32 = null,
     /// Handles TCP opaques : aucun descripteur OS n'est exposé à Heaven.
     tcp_sockets: std.AutoHashMapUnmanaged(u32, TcpSocketRecord) = .{},
     next_tcp_handle: u32 = 1,
+    tcp_handles_exhausted: bool = false,
     /// Connexions TLS possédées par Engine ; chaque TLS conserve son handle TCP.
     tls_connections: std.AutoHashMapUnmanaged(u32, TlsConnectionRecord) = .{},
     next_tls_handle: u32 = 1,
+    tls_handles_exhausted: bool = false,
     /// Scheduler cooperatif (D8 3a-3-c).
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
 
-    fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) !u32 {
+    fn capIdCandidate(self: *Engine) EvalError!u32 {
+        if (self.cap_ids_exhausted) return error.HandleIdExhausted;
+        const id = self.next_cap_id;
+        if (id == 0) return error.HandleIdExhausted;
+        if (self.capabilities.contains(id)) return error.HandleIdCollision;
+        return id;
+    }
+
+    fn commitCapId(self: *Engine, id: u32) void {
+        if (id == std.math.maxInt(u32)) {
+            self.cap_ids_exhausted = true;
+        } else {
+            self.next_cap_id = id + 1;
+        }
+    }
+
+    fn tcpHandleCandidate(self: *Engine) EvalError!u32 {
+        if (self.tcp_handles_exhausted) return error.HandleIdExhausted;
+        const id = self.next_tcp_handle;
+        if (id == 0) return error.HandleIdExhausted;
+        if (self.tcp_sockets.contains(id)) return error.HandleIdCollision;
+        return id;
+    }
+
+    fn commitTcpHandle(self: *Engine, id: u32) void {
+        if (id == std.math.maxInt(u32)) {
+            self.tcp_handles_exhausted = true;
+        } else {
+            self.next_tcp_handle = id + 1;
+        }
+    }
+
+    fn tlsHandleCandidate(self: *Engine) EvalError!u32 {
+        if (self.tls_handles_exhausted) return error.HandleIdExhausted;
+        const id = self.next_tls_handle;
+        if (id == 0) return error.HandleIdExhausted;
+        if (self.tls_connections.contains(id)) return error.HandleIdCollision;
+        return id;
+    }
+
+    fn commitTlsHandle(self: *Engine, id: u32) void {
+        if (id == std.math.maxInt(u32)) {
+            self.tls_handles_exhausted = true;
+        } else {
+            self.next_tls_handle = id + 1;
+        }
+    }
+
+    fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) EvalError!TcpSocketRegistration {
         if (fd < 0) return error.InvalidInput;
-        if (self.next_tcp_handle == 0 or self.next_tcp_handle == std.math.maxInt(u32))
-            return error.OutOfMemory;
+        const handle = try self.tcpHandleCandidate();
         const owned_resource = try self.allocator.dupe(u8, resource);
-        errdefer self.allocator.free(owned_resource);
-        const handle = self.next_tcp_handle;
+        var published = false;
+        errdefer if (!published) self.allocator.free(owned_resource);
         try self.tcp_sockets.put(self.allocator, handle, .{
             .fd = fd,
             .role = role,
             .resource = owned_resource,
         });
-        self.next_tcp_handle += 1;
-        return handle;
+        published = true;
+        const value = self.store.lit(.{ .int = @intCast(handle) }) catch |err| {
+            const removed = self.tcp_sockets.fetchRemove(handle).?;
+            self.allocator.free(removed.value.resource);
+            return err;
+        };
+        self.commitTcpHandle(handle);
+        return .{ .handle = handle, .value = value };
     }
 
     fn tcpRoleMatches(actual: TcpSocketRole, expected: TcpSocketRole) bool {
@@ -2014,9 +2175,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         try checkCap(engine, @intCast(cap_l.int), .tls_connect, host_str);
         const host_z = try engine.allocator.dupeZ(u8, host_str);
         defer engine.allocator.free(host_z);
-        if (engine.next_tls_handle == 0 or engine.next_tls_handle == std.math.maxInt(u32))
-            return error.OutOfMemory;
-
+        const handle = try engine.tlsHandleCandidate();
         const tcp_handle: u32 = @intCast(tcp_l.int);
         const socket = try engine.tcpSocketRecord(tcp_handle, .connected);
         const owned_host = try engine.allocator.dupe(u8, host_str);
@@ -2024,7 +2183,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         var conn = tls_mod.connect(socket.fd, host_z.ptr) catch return error.InvalidInput;
         errdefer tls_mod.close(&conn);
 
-        const handle = engine.next_tls_handle;
         const result = try store.int(@intCast(handle));
         try engine.tls_connections.put(engine.allocator, handle, .{
             .conn = conn,
@@ -2032,7 +2190,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             .resource = owned_host,
         });
         socket.tls_attached = true;
-        engine.next_tls_handle += 1;
+        engine.commitTlsHandle(handle);
         return result;
     }
 
@@ -3718,8 +3876,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             return try store.lit(.{ .int = @intCast(cached_id) });
         }
         // Never wrap a capability ID: reuse could alias a stale handle.
-        if (engine.next_cap_id == std.math.maxInt(u32)) return error.InvalidInput;
-        const id = engine.next_cap_id;
+        const id = try engine.capIdCandidate();
         const resource_copy = try engine.allocator.dupe(u8, resource);
         errdefer engine.allocator.free(resource_copy);
         const key_copy = try engine.allocator.dupe(u8, key);
@@ -3738,7 +3895,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         errdefer _ = engine.capabilities.fetchRemove(id);
         try engine.cap_cache.put(engine.allocator, key_copy, id);
 
-        engine.next_cap_id += 1;
+        engine.commitCapId(id);
         return handle_value;
     }
 
@@ -3769,11 +3926,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         try checkCap(engine, @intCast(cap_lit.int), .net_socket_tcp, "");
         const fd = platform.net.socketTcp();
         if (fd < 0) return try store.lit(.{ .int = -1 });
-        const handle = engine.registerTcpSocket(fd, .unbound, "") catch {
+        const handle = engine.registerTcpSocket(fd, .unbound, "") catch |err| {
             platform.net.close(fd);
-            return error.OutOfMemory;
+            return err;
         };
-        return try store.lit(.{ .int = @intCast(handle) });
+        return handle.value;
     }
 
     // HEAVEN:MAGIC_UDP
@@ -3897,11 +4054,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         defer engine.allocator.free(resource);
         try checkCap(engine, @intCast(cap_lit.int), .net_connect, resource);
         const fd = platform.net.connectTcp(ip_str, port) catch return try store.lit(.{ .int = -1 });
-        const handle = engine.registerTcpSocket(fd, .connected, resource) catch {
+        const handle = engine.registerTcpSocket(fd, .connected, resource) catch |err| {
             platform.net.close(fd);
-            return error.OutOfMemory;
+            return err;
         };
-        return try store.lit(.{ .int = @intCast(handle) });
+        return handle.value;
     }
 
     if (std.mem.eql(u8, op, "@net_listen")) {
@@ -3928,11 +4085,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             debugPrint("[@net_listen] port={d}\n", .{port});
         }
         const fd = try platform.net.listenTcp(port);
-        const handle = engine.registerTcpSocket(fd, .listener, resource) catch {
+        const handle = engine.registerTcpSocket(fd, .listener, resource) catch |err| {
             platform.net.close(fd);
-            return error.OutOfMemory;
+            return err;
         };
-        return try store.lit(.{ .int = @intCast(handle) });
+        return handle.value;
     }
 
     if (std.mem.eql(u8, op, "@net_accept")) {
@@ -3956,11 +4113,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const listener_resource = listener.resource;
         debugPrint("[@net_accept] listener_handle={d}\n", .{listener_handle});
         const client_fd = try platform.net.accept(listener_fd);
-        const client_handle = engine.registerTcpSocket(client_fd, .connected, listener_resource) catch {
+        const client_handle = engine.registerTcpSocket(client_fd, .connected, listener_resource) catch |err| {
             platform.net.close(client_fd);
-            return error.OutOfMemory;
+            return err;
         };
-        return try store.lit(.{ .int = @intCast(client_handle) });
+        return client_handle.value;
     }
 
     if (std.mem.eql(u8, op, "@net_read")) {
