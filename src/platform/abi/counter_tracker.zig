@@ -1,0 +1,236 @@
+//! Bounded cumulative-counter continuity tracker.
+//! No allocation. A delta is emitted only within one provider contract and
+//! one identified clock origin, with explicit sequence continuity.
+const std = @import("std");
+const contract_mod = @import("provider_contract.zig");
+const clock_mod = @import("clock_identity.zig");
+
+pub const ProviderContract = contract_mod.ProviderContract;
+pub const ClockIdentity = clock_mod.ClockIdentity;
+
+pub const DeltaQuality = enum { exact, sampled };
+
+pub const Delta = struct {
+    value: u64,
+    quality: DeltaQuality,
+    wrapped: bool = false,
+};
+
+pub const ObservationResult = union(enum) {
+    baseline,
+    delta: Delta,
+    continuity_lost,
+    reset_detected,
+};
+
+pub const TrackerError = error{
+    InvalidContract,
+    UnsupportedSemantics,
+    UnsupportedSampling,
+    ClockDomainMismatch,
+    ContractChanged,
+    ClockOriginChanged,
+    SequenceNotIncreasing,
+    SequenceExhausted,
+    CounterOutsideWidth,
+    CounterRegressed,
+    ArithmeticOverflow,
+};
+
+pub const CounterTracker = struct {
+    initialized: bool = false,
+    contract_id: u64 = 0,
+    clock: ClockIdentity = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 },
+    last_sequence: u64 = 0,
+    previous: u64 = 0,
+
+    /// Reset is explicit. The next accepted observation becomes a baseline;
+    /// it never produces a delta across the reset boundary.
+    pub fn reset(self: *CounterTracker) void {
+        self.initialized = false;
+        self.contract_id = 0;
+        self.last_sequence = 0;
+        self.previous = 0;
+        self.clock = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 };
+    }
+
+    /// Observe one cumulative counter value. sequence must strictly increase.
+    /// A sequence gap is accepted only when continuity_proven is true.
+    /// Otherwise the current value becomes a fresh baseline.
+    pub fn observe(
+        self: *CounterTracker,
+        contract: ProviderContract,
+        clock: ClockIdentity,
+        sequence: u64,
+        value: u64,
+        continuity_proven: bool,
+    ) TrackerError!ObservationResult {
+        contract.validate() catch return error.InvalidContract;
+        if (contract.semantics != .cumulative) return error.UnsupportedSemantics;
+        if (contract.sampling == .multiplexed) return error.UnsupportedSampling;
+        if (!clock.isIdentified()) return error.ClockDomainMismatch;
+        if (clock.domain != contract.clock_domain) return error.ClockDomainMismatch;
+
+        const id = contract.computeId();
+        if (!self.initialized) {
+            self.store(id, clock, sequence, value);
+            return .baseline;
+        }
+        if (id != self.contract_id) return error.ContractChanged;
+        if (!ClockIdentity.sameOrigin(clock, self.clock)) return error.ClockOriginChanged;
+        if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
+        if (self.last_sequence == std.math.maxInt(u64)) return error.SequenceExhausted;
+
+        const contiguous = sequence == self.last_sequence + 1;
+        if (!contiguous and !continuity_proven) {
+            self.store(id, clock, sequence, value);
+            return .continuity_lost;
+        }
+
+        const quality: DeltaQuality = if (contract.sampling == .sampled) .sampled else .exact;
+        if (value >= self.previous) {
+            const amount = value - self.previous;
+            self.store(id, clock, sequence, value);
+            return .{ .delta = .{ .value = amount, .quality = quality } };
+        }
+
+        if (contract.reset == .wraps) {
+            const amount = try wrappedDelta(self.previous, value, contract.wrap_bits);
+            self.store(id, clock, sequence, value);
+            return .{ .delta = .{ .value = amount, .quality = quality, .wrapped = true } };
+        }
+
+        if (contract.reset == .never) {
+            self.store(id, clock, sequence, value);
+            return error.CounterRegressed;
+        }
+
+        // A decrease under a reset-capable provider is a reset, not a delta.
+        // Rebase at the new value so subsequent contiguous samples can proceed.
+        self.store(id, clock, sequence, value);
+        return .reset_detected;
+    }
+
+    fn store(self: *CounterTracker, id: u64, clock: ClockIdentity, sequence: u64, value: u64) void {
+        self.initialized = true;
+        self.contract_id = id;
+        self.clock = clock;
+        self.last_sequence = sequence;
+        self.previous = value;
+    }
+};
+
+fn wrappedDelta(previous: u64, current: u64, bits: u8) TrackerError!u64 {
+    if (bits == 0 or bits > 64) return error.InvalidContract;
+    if (bits == 64) {
+        if (current >= previous) return error.CounterOutsideWidth;
+        // The mathematical result is <= maxInt(u64) because current < previous.
+        return (std.math.maxInt(u64) - previous) + 1 + current;
+    }
+    const modulus = @as(u64, 1) << @intCast(bits);
+    if (previous >= modulus or current >= modulus) return error.CounterOutsideWidth;
+    if (current >= previous) return error.CounterOutsideWidth;
+    return (modulus - previous) + current;
+}
+
+fn fixtureContract() ProviderContract {
+    return .{
+        .provider_id = [_]u8{0x42} ** 16,
+        .provider_version = 1,
+        .kind = .instructions,
+        .unit = .count,
+        .scope = .process,
+        .clock_domain = .process_cpu,
+        .source = .profiler,
+        .semantics = .cumulative,
+        .reset = .process_restart,
+        .sampling = .exact,
+    };
+}
+
+test "counter tracker establishes baseline then emits exact deltas" {
+    const contract = fixtureContract();
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{1} ** 16, .epoch = 3 };
+    var tracker = CounterTracker{};
+    try std.testing.expect((try tracker.observe(contract, clock, 1, 100, false)) == .baseline);
+    const next = try tracker.observe(contract, clock, 2, 145, false);
+    try std.testing.expectEqual(@as(u64, 45), next.delta.value.value);
+    try std.testing.expectEqual(DeltaQuality.exact, next.delta.value.quality);
+}
+
+test "counter tracker handles explicit wrap width without overflow" {
+    var contract = fixtureContract();
+    contract.reset = .wraps;
+    contract.wrap_bits = 8;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{2} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 10, 250, false);
+    const wrapped = try tracker.observe(contract, clock, 11, 5, false);
+    try std.testing.expectEqual(@as(u64, 11), wrapped.delta.value.value);
+    try std.testing.expect(wrapped.delta.value.wrapped);
+}
+
+test "counter tracker refuses unexplained regression and rebases on reset" {
+    const contract = fixtureContract();
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{3} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 900, false);
+    try std.testing.expect((try tracker.observe(contract, clock, 2, 12, false)) == .reset_detected);
+    const next = try tracker.observe(contract, clock, 3, 20, false);
+    try std.testing.expectEqual(@as(u64, 8), next.delta.value.value);
+
+    var never = contract;
+    never.reset = .never;
+    tracker.reset();
+    _ = try tracker.observe(never, clock, 1, 90, false);
+    try std.testing.expectError(error.CounterRegressed, tracker.observe(never, clock, 2, 2, false));
+}
+
+test "counter tracker breaks continuity on sequence gap unless proven" {
+    const contract = fixtureContract();
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 10, false);
+    try std.testing.expect((try tracker.observe(contract, clock, 3, 40, false)) == .continuity_lost);
+    const next = try tracker.observe(contract, clock, 4, 45, false);
+    try std.testing.expectEqual(@as(u64, 5), next.delta.value.value);
+
+    tracker.reset();
+    _ = try tracker.observe(contract, clock, 1, 10, false);
+    const bridged = try tracker.observe(contract, clock, 3, 40, true);
+    try std.testing.expectEqual(@as(u64, 30), bridged.delta.value.value);
+}
+
+test "counter tracker rejects contract and clock origin changes" {
+    const contract = fixtureContract();
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 10, false);
+    var changed = contract;
+    changed.provider_version = 2;
+    try std.testing.expectError(error.ContractChanged, tracker.observe(changed, clock, 2, 20, true));
+    var other_clock = clock;
+    other_clock.epoch += 1;
+    try std.testing.expectError(error.ClockOriginChanged, tracker.observe(contract, other_clock, 2, 20, true));
+}
+
+test "counter tracker rejects unsupported semantics and multiplexed sampling" {
+    var contract = fixtureContract();
+    contract.semantics = .delta;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{6} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    try std.testing.expectError(error.UnsupportedSemantics, tracker.observe(contract, clock, 1, 10, false));
+    contract.semantics = .cumulative;
+    contract.sampling = .multiplexed;
+    try std.testing.expectError(error.UnsupportedSampling, tracker.observe(contract, clock, 1, 10, false));
+}
+
+test "counter tracker rejects values outside declared wrap width" {
+    var contract = fixtureContract();
+    contract.reset = .wraps;
+    contract.wrap_bits = 8;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{7} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 300, false);
+    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 2, 4, false));
+}
