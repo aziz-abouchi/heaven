@@ -207,8 +207,8 @@ test "counter tracker always breaks continuity on a sequence gap without typed e
 
     tracker.reset();
     _ = try tracker.observe(contract, clock, 1, 10);
-    const bridged = try tracker.observe(contract, clock, 3, 40);
-    try std.testing.expectEqual(@as(u64, 30), bridged.delta.value);
+    const unproven = try tracker.observe(contract, clock, 3, 40);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(unproven));
 }
 
 test "counter tracker rejects contract and clock origin changes" {
