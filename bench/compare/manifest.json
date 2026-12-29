@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "suite": "heaven-green-fast-cross-language",
-  "description": "Equivalent sum-of-squares workload; optimized native binaries; exact output checked before measurement.",
+  "description": "Cross-language native benchmark suite. Fixtures verify equal observable outputs, but implementation strategies may differ; strategy-specific results must not be interpreted as a universal language ranking.",
   "workloads": [
     {
       "id": "sum_squares_3m",
-      "description": "Tail-recursive Heaven / iterative C, Rust and Zig sum of squares; 3,000,000 terms.",
+      "description": "Same sum-of-squares result and 3,000,000 terms; Heaven uses tail recursion while C/Rust/Zig use loops. This is a strategy comparison, not an algorithmically identical implementation.",
       "expected_stdout": "9000004500000500000",
       "unit": "one complete sum_squares(3_000_000)",
       "implementations": [
@@ -22,7 +22,9 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "737c4e4683bbff3abdf251d07d02caa004122186",
+          "algorithmic_strategy": "tail_recursive"
         },
         {
           "language": "C",
@@ -39,7 +41,9 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "1ef035101a9f7fd067d8e8fe6b1e7772548b4339",
+          "algorithmic_strategy": "iterative_loop"
         },
         {
           "language": "Rust",
@@ -57,7 +61,9 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "c672688499ea77d1ba9c0e05e639625144b268e8",
+          "algorithmic_strategy": "iterative_loop"
         },
         {
           "language": "Zig",
@@ -74,13 +80,17 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "80be6cb438cc1dae583a31c4f8016a2eb8912e6e",
+          "algorithmic_strategy": "iterative_loop"
         }
-      ]
+      ],
+      "work_unit_name": "terms",
+      "work_units_per_invocation": 3000000
     },
     {
       "id": "memory_touch_1m",
-      "description": "Allocate one 8 MiB i64 buffer, initialize every element, checksum it and release it.",
+      "description": "Same allocation size, element values and checksum; Heaven currently uses recursive fill/read functions while C/Rust/Zig use loops. This is a strategy comparison, not an algorithmically identical implementation.",
       "expected_stdout": "499999500000",
       "unit": "one 8 MiB allocation + 1,000,000 writes + 1,000,000 reads + free",
       "implementations": [
@@ -97,7 +107,9 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "5927a2aa0ed1f694d5a3dbe9aa522cbbc14e9d36",
+          "algorithmic_strategy": "recursive_two_pass"
         },
         {
           "language": "C",
@@ -114,7 +126,9 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "a45be39c1c428537212fa225a7bc3e0a51b4b8e1",
+          "algorithmic_strategy": "iterative_two_pass"
         },
         {
           "language": "Rust",
@@ -132,7 +146,9 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "b99aba2c52f851c4808307182bd83ddcd3318e00",
+          "algorithmic_strategy": "iterative_two_pass"
         },
         {
           "language": "Zig",
@@ -149,7 +165,96 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "source_git_blob_sha1": "0a8ac83f34381e8a950ced2084a53b222cfcc520",
+          "algorithmic_strategy": "iterative_two_pass"
+        }
+      ],
+      "work_unit_name": "element_accesses",
+      "work_units_per_invocation": 2000000
+    },
+    {
+      "id": "fib_recursive_30",
+      "description": "Naive non-tail recursive Fibonacci with identical recurrence fib(n)=n for n<2 else fib(n-1)+fib(n-2), n=30. C/Rust/Zig mark the function noinline to retain recursive calls; Heaven uses the corresponding direct recursive definition. This is the first strategy-aligned recursion workload, not a complete cross-language ranking.",
+      "expected_stdout": "832040",
+      "unit": "one naive fib(30) evaluation",
+      "work_unit_name": "recursive_calls",
+      "work_units_per_invocation": 2692537,
+      "implementations": [
+        {
+          "language": "Heaven",
+          "compiler": "heaven-qbe",
+          "source": "bench/compare/programs/fib_recursive.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-qbe",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "0666dd5eed0a3c2c085187d18047359e40c61aa8",
+          "algorithmic_strategy": "non_tail_recursive"
+        },
+        {
+          "language": "C",
+          "compiler": "cc -O3",
+          "source": "bench/compare/programs/fib_recursive.c",
+          "compile": [
+            "cc",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "b5d511c877c0b3b844bfe61c0a3a2efeb1a780d0",
+          "algorithmic_strategy": "non_tail_recursive"
+        },
+        {
+          "language": "Rust",
+          "compiler": "rustc -C opt-level=3",
+          "source": "bench/compare/programs/fib_recursive.rs",
+          "compile": [
+            "rustc",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "target-cpu=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "13a26aac63485287f91f2ea347ffa2916a9535cc",
+          "algorithmic_strategy": "non_tail_recursive"
+        },
+        {
+          "language": "Zig",
+          "compiler": "zig build-exe -O ReleaseFast",
+          "source": "bench/compare/programs/fib_recursive.zig",
+          "compile": [
+            "zig",
+            "build-exe",
+            "-O",
+            "ReleaseFast",
+            "-mcpu=native",
+            "{source}",
+            "-femit-bin={binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "0979cb273ae56eb7fd4b9f1548cca6df84b5f76b",
+          "algorithmic_strategy": "non_tail_recursive"
         }
       ]
     }
