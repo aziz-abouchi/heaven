@@ -20,7 +20,7 @@ pub const ObservationResult = union(enum) {
     baseline,
     delta: Delta,
     continuity_lost,
-    reset_detected,
+    counter_discontinuity,
 };
 
 pub const TrackerError = error{
@@ -108,10 +108,10 @@ pub const CounterTracker = struct {
             return error.CounterRegressed;
         }
 
-        // A decrease under a reset-capable provider is a reset, not a delta.
+        // A decrease under a reset-capable provider is a discontinuity, not a confirmed reset or a delta.
         // Rebase at the new value so subsequent contiguous samples can proceed.
         self.store(contract, id, clock, sequence, value);
-        return .reset_detected;
+        return .counter_discontinuity;
     }
 
     fn store(self: *CounterTracker, contract: ProviderContract, id: u64, clock: ClockIdentity, sequence: u64, value: u64) void {
@@ -186,7 +186,7 @@ test "counter tracker refuses unexplained regression and rebases on reset" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{3} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
     _ = try tracker.observe(contract, clock, 1, 900, false);
-    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .reset_detected), std.meta.activeTag(try tracker.observe(contract, clock, 2, 12, false)));
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .counter_discontinuity), std.meta.activeTag(try tracker.observe(contract, clock, 2, 12, false)));
     const next = try tracker.observe(contract, clock, 3, 20, false);
     try std.testing.expectEqual(@as(u64, 8), next.delta.value);
 
