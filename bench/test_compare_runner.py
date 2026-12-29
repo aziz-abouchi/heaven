@@ -47,7 +47,14 @@ class Wait4AccountingTests(unittest.TestCase):
         self.assertIsNotNone(sample["cpu_seconds"])
         self.assert_rss_contract(sample)
 
-    def test_child_reaped_after_deadline_is_still_a_timeout(self):
+    def test_child_completion_before_deadline_is_success(self):
+        sample = RUNNER.run_measured([
+            sys.executable, "-c", "import time; time.sleep(0.03); print(\"done\")"
+        ], 1)
+        self.assertEqual(sample["status"], "success")
+        self.assertEqual(sample["stdout"].strip(), "done")
+
+    def test_live_child_is_killed_after_deadline(self):
         sample = RUNNER.run_measured([
             sys.executable, "-c", "import time; time.sleep(0.08)"
         ], 0.02)
