@@ -251,3 +251,10 @@ Les oracles vérifient les invariants (aucune admission non authentifiée, aucun
 ### Mitigation initiale proposée
 
 La PR #717 propose un plafond global initial de 128 workers actifs, vérifié immédiatement après accept et avant allocation du Worker, de la Session logique, de la file sortante et des threads reader/writer. Les sockets excédentaires sont fermés sans atteindre le handler. Cette mesure borne le nombre de connexions concurrentes dans l'architecture actuelle ; elle ne remplace ni les deadlines, ni les quotas par source, ni les budgets agrégés, ni un pool borné. Le plafond devra être calibré par mesures et tests adversariaux. Tant que la PR n'est pas validée et intégrée, ce contrôle reste une correction proposée, pas une protection présente sur main.
+
+
+### Budget mémoire agrégé du signaling
+
+L'audit du code relève une limite sortante de 4 Mio **par session** et un accumulateur entrant pouvant atteindre environ 1 Mio **par worker**. Avec le plafond de 128 workers proposé dans #717, les seules files sortantes peuvent théoriquement représenter 512 Mio, avant buffers entrants, allocations temporaires, overhead et piles de threads. Une limite par connexion multipliée par un plafond de connexions n'est donc pas un budget global suffisamment strict.
+
+Le chantier #720 exige un gestionnaire global de ressources, des réservations atomiques/leases, la comptabilité de chaque chemin de libération, des budgets de réception et une admission multi-ressources. Les valeurs devront être configurables et mesurées FAST/GREEN. Le plafond #717 reste une mitigation de concurrence, et ne doit pas être présenté comme une garantie mémoire.
