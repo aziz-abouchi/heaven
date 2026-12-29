@@ -402,16 +402,33 @@ def main():
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "source_sha256",
+        "source_sha256", "platform", "accounting_scope",
+        "cpu_accounting_methods", "rss_accounting_methods",
+        "cpu_accounting_reasons", "rss_accounting_reasons",
+        "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
-                }})
+                samples = row.get("runs", [])
+                unique_values = lambda key: sorted({
+                    sample.get(key) for sample in samples if sample.get(key) is not None
+                })
+                writer.writerow({
+                    "workload": workload["id"],
+                    **{key: row.get(key) for key in columns if key != "workload"},
+                    "platform": report["environment"].get("os"),
+                    "accounting_scope": ",".join(unique_values("accounting_scope")),
+                    "cpu_accounting_methods": ",".join(unique_values("cpu_accounting")),
+                    "rss_accounting_methods": ",".join(unique_values("rss_accounting")),
+                    "cpu_accounting_reasons": " | ".join(unique_values("cpu_accounting_reason")),
+                    "rss_accounting_reasons": " | ".join(unique_values("rss_accounting_reason")),
+                    "wall_samples_seconds": json.dumps([sample.get("wall_seconds") for sample in samples]),
+                    "cpu_samples_seconds": json.dumps([sample.get("cpu_seconds") for sample in samples]),
+                    "rss_samples_kib": json.dumps([sample.get("rss_peak_kib") for sample in samples]),
+                })
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
