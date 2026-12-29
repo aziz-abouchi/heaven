@@ -121,6 +121,18 @@ pub const EvalError = error{
     StoreCapacityExceeded,
 };
 
+fn checkedProcessId(lit: expr.Lit) EvalError!u32 {
+    if (lit != .int) return error.ActorIdNotLiteral;
+    if (lit.int < 0 or lit.int > std.math.maxInt(u32)) return error.ProcessNotFound;
+    return @intCast(lit.int);
+}
+
+fn checkedActorId(lit: expr.Lit) EvalError!u32 {
+    if (lit != .int) return error.ActorIdNotLiteral;
+    if (lit.int < 0 or lit.int > std.math.maxInt(u32)) return error.ActorNotFound;
+    return @intCast(lit.int);
+}
+
 pub const FunctionClause = struct {
     patterns: [8]expr.Id,
     num_patterns: u8,
@@ -3194,8 +3206,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const actor_node = store.get(actor_id_val);
         if (actor_node.tag != .lit) return error.ActorIdNotLiteral;
         const actor_id_lit = store.lits.items[actor_node.aux];
-        if (actor_id_lit != .int) return error.ActorIdNotLiteral;
-        const actor_id_u32: u32 = @intCast(actor_id_lit.int);
+        const actor_id_u32 = try checkedActorId(actor_id_lit);
         const actor_ptr0 = engine.actors.getPtr(actor_id_u32) orelse return error.ActorNotFound;
         const handler_id = actor_ptr0.handler;
         const state_id = actor_ptr0.state;
@@ -3283,10 +3294,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pid_node = store.get(pid_val);
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
-        if (pid_lit != .int) return error.ActorIdNotLiteral;
-
-        const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
-            return error.ProcessNotFound;
+        const pid = try checkedProcessId(pid_lit);
+        const proc = engine.processes.getPtr(pid) orelse return error.ProcessNotFound;
         try proc.mailbox.append(engine.allocator, msg_val);
         // MPST : si msg = literal string, append a la trace.
         const msg_node = store.get(msg_val);
@@ -3305,10 +3314,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pid_node = store.get(pid_val);
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
-        if (pid_lit != .int) return error.ActorIdNotLiteral;
-
-        const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
-            return error.ProcessNotFound;
+        const pid = try checkedProcessId(pid_lit);
+        const proc = engine.processes.getPtr(pid) orelse return error.ProcessNotFound;
         if (proc.mailbox.items.len == 0) return error.MailboxEmpty;
         const m = proc.mailbox.orderedRemove(0);
         // MPST : si le message poppe est un literal string, append.
@@ -3361,6 +3368,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return try store.boolean(false);
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return try store.boolean(false);
         return try store.boolean(proc.alive);
@@ -3373,13 +3381,12 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pid_node = store.get(pid_val);
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
-        if (pid_lit != .int) return error.ActorIdNotLiteral;
+        const pid = try checkedProcessId(pid_lit);
         const flag_node = store.get(flag_val);
         if (flag_node.tag != .lit) return error.TypeError;
         const flag_lit = store.lits.items[flag_node.aux];
         if (flag_lit != .boolean) return error.TypeError;
-        const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
-            return error.ProcessNotFound;
+        const proc = engine.processes.getPtr(pid) orelse return error.ProcessNotFound;
         proc.trap_exit = flag_lit.boolean;
         return try store.unitLit();
     }
@@ -3391,13 +3398,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const a_node = store.get(a_val);
         if (a_node.tag != .lit) return error.ActorIdNotLiteral;
         const a_lit = store.lits.items[a_node.aux];
-        if (a_lit != .int) return error.ActorIdNotLiteral;
+        const a_id = try checkedProcessId(a_lit);
         const b_node = store.get(b_val);
         if (b_node.tag != .lit) return error.ActorIdNotLiteral;
         const b_lit = store.lits.items[b_node.aux];
-        if (b_lit != .int) return error.ActorIdNotLiteral;
-        const a_id: u32 = @intCast(a_lit.int);
-        const b_id: u32 = @intCast(b_lit.int);
+        const b_id = try checkedProcessId(b_lit);
         {
             const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
             var has_b = false;
@@ -3432,11 +3437,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pid_node = store.get(pid_val);
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
-        if (pid_lit != .int) return error.ActorIdNotLiteral;
+        const pid = try checkedProcessId(pid_lit);
 
         var stack: std.ArrayListUnmanaged(u32) = .{};
         defer stack.deinit(engine.allocator);
-        try stack.append(engine.allocator, @intCast(pid_lit.int));
+        try stack.append(engine.allocator, pid);
         const exit_sym = try store.interner.intern("EXIT");
         const exit_marker = try store.lit(.{ .str = exit_sym });
 
@@ -3476,9 +3481,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const pid_node = store.get(pid_val);
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
-        if (pid_lit != .int) return error.ActorIdNotLiteral;
-
-        const pid_u32: u32 = @intCast(pid_lit.int);
+        const pid_u32 = try checkedProcessId(pid_lit);
         const proc0 = engine.processes.getPtr(pid_u32) orelse
             return error.ProcessNotFound;
         if (!proc0.alive) return error.ProcessDead; // O2.0
@@ -3644,8 +3647,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const actor_node = store.get(actor_id_val);
         if (actor_node.tag != .lit) return error.ActorIdNotLiteral;
         const actor_id_lit = store.lits.items[actor_node.aux];
-        if (actor_id_lit != .int) return error.ActorIdNotLiteral;
-        const actor_ptr = engine.actors.getPtr(@intCast(actor_id_lit.int)) orelse return error.ActorNotFound;
+        const actor_id = try checkedActorId(actor_id_lit);
+        const actor_ptr = engine.actors.getPtr(actor_id) orelse return error.ActorNotFound;
         // platform.dbg("[DEBUG STATE] returning state: {d}\n", .{actor_ptr.state});
         return actor_ptr.state;
     }
@@ -5847,6 +5850,15 @@ test "engine evaluates lowered expression" {
     const lowered = try engine.store.lowerRec(frontend);
     try engine.store.assertCoreExpr(lowered);
     _ = try engine.eval(lowered);
+}
+
+test "process and actor ID conversion rejects signed overflow without trapping" {
+    try std.testing.expectEqual(@as(u32, 0), try checkedProcessId(.{ .int = 0 }));
+    try std.testing.expectEqual(std.math.maxInt(u32), try checkedProcessId(.{ .int = std.math.maxInt(u32) }));
+    try std.testing.expectError(error.ProcessNotFound, checkedProcessId(.{ .int = -1 }));
+    try std.testing.expectError(error.ProcessNotFound, checkedProcessId(.{ .int = @as(i64, std.math.maxInt(u32)) + 1 }));
+    try std.testing.expectError(error.ActorNotFound, checkedActorId(.{ .int = -1 }));
+    try std.testing.expectError(error.ActorNotFound, checkedActorId(.{ .int = @as(i64, std.math.maxInt(u32)) + 1 }));
 }
 
 test "@throw rejects negative and out-of-range capture tokens" {
