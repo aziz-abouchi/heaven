@@ -15,6 +15,7 @@ pub const ObservationResult = tracker_mod.ObservationResult;
 pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
 pub const Instant = clock_mod.Instant;
+pub const Window = clock_mod.Window;
 pub const BoundObservation = observation_mod.BoundObservation;
 
 /// Sequence is paired with its validated observation. The counter clock is
@@ -554,6 +555,7 @@ test "raw ingestion clears collection-clock continuity" {
     next.envelope.observed_at_ns = 1;
     const result = try initialized.stream.observeBound(initialized.token, 3, next);
     try std.testing.expectEqual(@as(u64, 10), result.delta.value);
+    try std.testing.expect(result.delta.collection_window == null);
     try std.testing.expectEqual(@as(u64, 1), initialized.stream.last_observation_instant.?.timestamp_ns);
 }
 
