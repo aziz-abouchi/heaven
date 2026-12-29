@@ -6,7 +6,7 @@ Deux programmes peuvent chacun terminer en une milliseconde sans effectuer la m�
 
 ![Du nombre d'invocations au débit sémantique](images/benchmark-work-units.svg)
 
-## Deux unités, deux workloads
+## Trois unités, trois workloads
 
 Le manifeste GREEN & FAST déclare maintenant une unité sémantique par workload.
 
@@ -14,6 +14,7 @@ Le manifeste GREEN & FAST déclare maintenant une unité sémantique par workloa
 |---|---|---:|
 | `sum_squares_3m` | terme | 3 000 000 |
 | `memory_touch_1m` | accès d'élément | 2 000 000 |
+| `fib_recursive_30` | appel récursif | 2 692 537 |
 
 Pour le workload mémoire, le compte comprend un million d'écritures et un million de lectures. Ce n'est pas un compteur d'instructions CPU : c'est le travail utile défini par la fixture.
 
@@ -58,3 +59,8 @@ Le manifeste doit préciser si une implémentation utilise une boucle, une récu
 
 
 Le chantier de fixtures appariées (boucle contre boucle, récursion contre récursion, puis profils idiomatiques séparés) est suivi dans [#667](https://github.com/aziz-abouchi/heaven/issues/667). Les étiquettes de stratégie du manifeste sont une première traçabilité, pas un substitut à ces fixtures contrôlées.
+
+
+### Compter une récursion
+
+Pour le Fibonacci naïf, chaque appel non terminal lance deux appels enfants et chaque appel de base en lance zéro. Si `C(n)` compte l'appel courant, alors `C(0)=C(1)=1` et `C(n)=1+C(n-1)+C(n-2)`. Cette suite vaut `2F(n+1)-1` ; pour `n=30`, elle donne 2 692 537 appels. Ce compte décrit le programme source et ne doit pas être confondu avec les appels réellement conservés après optimisation du compilateur.
