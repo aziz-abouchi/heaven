@@ -480,3 +480,27 @@ test "sumDeltas rejects different source and method metadata" {
     b.envelope.method_id = 1;
     try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
 }
+
+test "aggregateBatch accepts the exact fixed capacity" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{14} ** 16, .epoch = 1 };
+    var inputs: [MAX_BATCH_SAMPLES]Sample = undefined;
+    for (0..MAX_BATCH_SAMPLES) |i| {
+        const start: u64 = @intCast(i * 2);
+        inputs[i] = sample(.network_bytes, .bytes, .node, .remote_agent, clock,
+            start, start + 1, .{ .measured = 1 }, .delta);
+    }
+    const result = try aggregateBatch(&inputs);
+    try std.testing.expectEqual(@as(u8, @intCast(MAX_BATCH_SAMPLES)), result.input_count);
+    try std.testing.expectEqual(@as(u64, MAX_BATCH_SAMPLES), result.value.valueOrNull().?);
+}
+
+test "aggregateBatch rejects total overflow without publishing a partial result" {
+    const clock = ClockIdentity{ .domain = .device, .instance = [_]u8{15} ** 16, .epoch = 1 };
+    const inputs = [_]Sample{
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock,
+            0, 1, .{ .measured = std.math.maxInt(u64) }, .delta),
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock,
+            1, 2, .{ .measured = 1 }, .delta),
+    };
+    try std.testing.expectError(error.Overflow, aggregateBatch(&inputs));
+}
