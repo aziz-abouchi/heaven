@@ -1,3 +1,4 @@
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -7,6 +8,25 @@ from run import energy_delta, expand, is_dominated, observed_output, pareto_axes
 
 
 class GreenFastHarnessTests(unittest.TestCase):
+    def test_manifest_java_and_node_adapters_have_sources_and_explicit_compile_kind(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest_path = root / "bench" / "compare" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema_version"], 1)
+        self.assertEqual(len(manifest["workloads"]), 2)
+        for workload in manifest["workloads"]:
+            by_language = {item["language"]: item for item in workload["implementations"]}
+            self.assertIn("Java", by_language)
+            self.assertIn("JavaScript (Node.js)", by_language)
+            for language in ("Java", "JavaScript (Node.js)"):
+                implementation = by_language[language]
+                self.assertTrue((root / implementation["source"]).is_file())
+                self.assertIn(implementation["compile_kind"], {"compile", "syntax_check_only"})
+                self.assertTrue(implementation["compile"])
+                self.assertTrue(implementation["run"])
+        self.assertEqual(by_language["Java"]["compile_kind"], "compile")
+        self.assertEqual(by_language["JavaScript (Node.js)"]["compile_kind"], "syntax_check_only")
+
     def test_expands_classes_directory_for_jvm_adapters(self):
         command = expand(["javac", "-d", "{classes}", "{source}"],
                          {"classes": "/tmp/classes", "source": "/tmp/Main.java"})
