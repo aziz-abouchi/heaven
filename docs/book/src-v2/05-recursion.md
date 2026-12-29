@@ -74,6 +74,8 @@ En Heaven, avec les entiers natifs :
 Heaven essaie la première clause. Si `n` vaut 0, elle s'applique et
 rend 1. Sinon, il essaie la seconde, qui rappelle `fac` avec `n - 1`.
 
+![Sélection des clauses de la factorielle](images/05-equations.svg)
+
 Vous remarquez ? La deuxième clause s'appelle elle-même. C'est la
 récursion. La première clause est le **cas de base**.
 
