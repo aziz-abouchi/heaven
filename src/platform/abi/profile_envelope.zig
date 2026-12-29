@@ -91,6 +91,7 @@ pub const AttributionEvidence = struct {
     worker_task_binding: bool = false,
     actor_membership_bound: bool = false,
     provenance_bound: bool = false,
+    timestamp_present: bool = false,
 };
 
 /// Never upgrades process or hardware-domain observations into task/actor scope.
@@ -169,7 +170,7 @@ fn assessWallTime(envelope: Envelope, target: Scope, evidence: AttributionEviden
 fn assessProcessGauge(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
     if (target != .process) return .incompatible_source_or_clock;
     if ((envelope.source == .operating_system or envelope.source == .profiler) and
-        envelope.clock_domain == .monotonic and envelope.observed_at_ns != 0 and
+        envelope.clock_domain == .monotonic and evidence.timestamp_present and
         envelope.window_ns == 0 and evidence.subject_id != null and evidence.provenance_bound)
         return .process_scoped;
     return .insufficient_evidence;
@@ -184,7 +185,7 @@ fn assessHardwareMetric(envelope: Envelope, target: Scope, evidence: Attribution
         // Point samples need an explicit timestamp; energy carries a non-empty window.
         if ((envelope.kind == .energy and envelope.window_ns == 0) or
             (envelope.kind != .energy and
-                (envelope.window_ns != 0 or envelope.observed_at_ns == 0)))
+                (envelope.window_ns != 0 or !evidence.timestamp_present)))
             return .insufficient_evidence;
         return .hardware_scoped;
     }
@@ -260,7 +261,7 @@ test "attribution accepts process wall time and rejects incompatible clocks" {
 }
 
 test "attribution accepts process RSS gauges only as point-in-time process observations" {
-    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true };
+    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true, .timestamp_present = true };
     const rss = Envelope{
         .kind = .rss, .unit = .bytes, .scope = .process,
         .source = .operating_system, .value = .{ .measured = 4096 },
@@ -275,7 +276,7 @@ test "attribution accepts process RSS gauges only as point-in-time process obser
 }
 
 test "attribution accepts hardware temperature and frequency without process relabeling" {
-    const evidence = AttributionEvidence{ .subject_id = 3, .provenance_bound = true };
+    const evidence = AttributionEvidence{ .subject_id = 3, .provenance_bound = true, .timestamp_present = true };
     const temperature = Envelope{
         .kind = .temperature, .unit = .millidegrees_celsius, .scope = .hardware_domain,
         .source = .hardware_counter, .value = .{ .measured = 65000 },
@@ -288,9 +289,12 @@ test "attribution accepts hardware temperature and frequency without process rel
     frequency.kind = .frequency;
     frequency.unit = .hertz;
     try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(frequency, .hardware_domain, evidence));
-    var undated = temperature;
-    undated.observed_at_ns = 0;
-    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(undated, .hardware_domain, evidence));
+    var undated_evidence = evidence;
+    undated_evidence.timestamp_present = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(temperature, .hardware_domain, undated_evidence));
+    var zero_timestamp = temperature;
+    zero_timestamp.observed_at_ns = 0;
+    try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(zero_timestamp, .hardware_domain, evidence));
     var interval_sample = temperature;
     interval_sample.window_ns = 10;
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(interval_sample, .hardware_domain, evidence));
@@ -347,9 +351,12 @@ test "RSS attribution requires an identified observation time" {
         .quality = .exact, .availability_reason = .none,
     };
     try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(rss, .process, evidence));
-    var undated = rss;
-    undated.observed_at_ns = 0;
-    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(undated, .process, evidence));
+    var undated_evidence = evidence;
+    undated_evidence.timestamp_present = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(rss, .process, undated_evidence));
+    var zero_timestamp = rss;
+    zero_timestamp.observed_at_ns = 0;
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(zero_timestamp, .process, evidence));
     var unidentified = rss;
     unidentified.clock_domain = .unavailable;
     try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(unidentified, .process, evidence));
