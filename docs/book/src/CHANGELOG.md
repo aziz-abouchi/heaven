@@ -1,3 +1,11 @@
+## 2026-12-29 — Durcissement du prototype de noyau
+
+- Retire la proof irrelevance de l'égalité définitionnelle : deux habitants distincts de `Prop` ne sont plus fusionnés arbitrairement.
+- Compare les maxima d'univers concrets par leur valeur calculée ; conserve une comparaison structurelle conservative pour les niveaux symboliques.
+- Rejette explicitement le successeur d'un niveau symbolique non supporté et détecte le débordement des niveaux concrets.
+- Ajoute des nettoyages partiels sur plusieurs constructions AST qui pouvaient échouer après une première allocation.
+- Le checker reste un prototype incomplet ; ces changements ne constituent ni une preuve de soundness ni une conversion β générale.
+
 ## 2026-12-29 — Traduction du code externe vers Heaven selon les gains mesurés
 
 - Formalise le choix local entre FFI, adaptateur et traduction vers Core/MIR Heaven.
