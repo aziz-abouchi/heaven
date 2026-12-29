@@ -148,3 +148,8 @@ La configuration cible doit être loopback par défaut, l'exposition LAN/publiqu
 
 
 Une première mitigation de code est proposée dans [la PR #717](https://github.com/aziz-abouchi/heaven/pull/717) : plafonner à 128 le nombre de workers actifs et fermer toute nouvelle socket avant allocation lorsque le plafond est atteint. C'est une borne de concurrence, pas une solution complète : les délais d'inactivité, quotas par source, budgets agrégés et pools bornés restent nécessaires. La mesure doit passer CI et revue avant d'être considérée comme intégrée.
+
+
+### Un plafond de connexions n'est pas un budget mémoire
+
+Le signaling limite les files sortantes à 4 Mio par session et l'accumulateur de réception à environ 1 Mio par worker. Même avec 128 workers, les seules files sortantes pourraient donc atteindre 512 Mio, sans compter les buffers entrants, les allocations temporaires et les piles de threads. Le chantier [#720](https://github.com/aziz-abouchi/heaven/issues/720) ajoute un budget global partagé et des réservations libérées exactement sur tous les chemins. Tant que ce budget n'est pas en place, le plafond proposé dans [#717](https://github.com/aziz-abouchi/heaven/pull/717) ne constitue qu'une mitigation de concurrence.
