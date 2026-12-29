@@ -69,6 +69,30 @@ pub const AggregateResult = struct {
     value: Metric(u64),
     /// Sorted to make aggregate identity independent of input order.
     input_ids: [2]u64,
+
+    /// Stable content identity for this aggregate. This is a deterministic
+    /// non-cryptographic identifier, not an authenticity or trust proof.
+    pub fn computeId(self: AggregateResult) u64 {
+        var h = std.hash.Wyhash.init(0);
+        hashU64(&h, @intFromEnum(self.kind));
+        hashU64(&h, @intFromEnum(self.unit));
+        hashU64(&h, @intFromEnum(self.scope));
+        hashU64(&h, @intFromEnum(self.source));
+        hashU64(&h, self.method_id);
+        hashU64(&h, @intFromEnum(self.clock.domain));
+        h.update(&self.clock.instance);
+        hashU64(&h, self.clock.epoch);
+        hashU64(&h, self.window.start_ns);
+        hashU64(&h, self.window.end_ns);
+        hashU64(&h, self.covered_ns);
+        hashU64(&h, self.span_ns);
+        hashU64(&h, @intFromBool(self.has_gaps));
+        hashU64(&h, @intFromEnum(self.value.precision()));
+        hashU64(&h, self.value.valueOrNull() orelse 0);
+        hashU64(&h, self.input_ids[0]);
+        hashU64(&h, self.input_ids[1]);
+        return h.final();
+    }
 };
 
 /// Sum two non-overlapping deltas only when their measurement contracts match.
@@ -122,6 +146,12 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     };
 }
 
+fn hashU64(h: *std.hash.Wyhash, value: u64) void {
+    var bytes: [8]u8 = undefined;
+    std.mem.writeInt(u64, &bytes, value, .little);
+    h.update(&bytes);
+}
+
 fn isAdditiveKind(kind: Kind) bool {
     return switch (kind) {
         .wall_time, .cpu_time, .energy, .instructions, .allocations, .network_bytes => true,
@@ -169,6 +199,19 @@ test "sumDeltas sums adjacent compatible measured windows" {
     try std.testing.expect(!result.has_gaps);
     try std.testing.expectEqual(@min(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[0]);
     try std.testing.expectEqual(@max(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[1]);
+}
+
+test "aggregate identity is deterministic and input-order independent" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{11} ** 16, .epoch = 2 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const ab = try sumDeltas(a, b);
+    const ba = try sumDeltas(b, a);
+    try std.testing.expectEqual(ab.computeId(), ba.computeId());
+
+    var changed = ab;
+    changed.covered_ns += 1;
+    try std.testing.expect(ab.computeId() != changed.computeId());
 }
 
 test "sumDeltas preserves estimated precision" {
