@@ -499,7 +499,7 @@ test "kernel - top substitution rejects replacement shift overflow" {
     defer arena.deinit();
     var tc = TypeChecker.init(arena.allocator());
 
-    const input = ast.Term{ .variable = 0 };
+    const input = ast.Term{ .variable = 1 };
     const replacement = ast.Term{ .variable = std.math.maxInt(usize) };
     try std.testing.expectError(
         TypeError.TermIndexOverflow,
