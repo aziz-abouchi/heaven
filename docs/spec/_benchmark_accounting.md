@@ -69,3 +69,6 @@ Les rapports doivent donc identifier explicitement la stratégie de chaque fixtu
 
 
 Le manifeste exige `algorithmic_strategy` pour chaque implémentation. Le runner recopie cette valeur dans tous les résultats, y compris `unavailable`, `build_timeout` et `fixture_contract_mismatch`, afin que l'absence d'un compilateur ne fasse pas disparaître l'information sur la stratégie comparée. Cette étiquette est une déclaration revue, pas une analyse automatique du graphe de contrôle.
+
+
+Le chantier de fixtures appariées (boucle contre boucle, récursion contre récursion, puis profils idiomatiques séparés) est suivi dans [#667](https://github.com/aziz-abouchi/heaven/issues/667). Les étiquettes de stratégie du manifeste sont une première traçabilité, pas un substitut à ces fixtures contrôlées.
