@@ -21,6 +21,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
+- [`_benchmark_accounting.md`](./_benchmark_accounting.md) — attribution CPU/RSS, portée des mesures et limites du runner GREEN & FAST.
+
 ## Exécution et machine virtuelle
 
 - [_heaven_vm_architecture.md](./_heaven_vm_architecture.md) : contrat proposé HVM/HBC, ISA SSA à registres, validation, sandbox de capacités, continuations et paliers d'exécution. Aucun moteur complet ni format stable revendiqué.
