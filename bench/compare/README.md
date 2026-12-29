@@ -71,7 +71,7 @@ Les workloads de service doivent être mesurés en régimes idle, nominal, burst
 
 1. Vérifier les résultats avant de chronométrer.
 2. Épingler les versions, commits, flags, dépendances, cibles et hashes.
-3. Contrebalancer l'ordre des mesures et conserver les échantillons bruts.
+3. Contrebalancer l'ordre des mesures par blocs, conserver chaque ordre de round et les échantillons bruts.
 4. Séparer build, load, startup, warmup, steady-state et teardown.
 5. Mesurer CPU, RSS, allocations, énergie, réseau et température uniquement avec une méthode documentée.
 6. Publier les toolchains indisponibles et les métriques absentes, sans les remplacer par zéro.
@@ -90,3 +90,7 @@ Le runner comparatif mesure wall/CPU/RSS du processus enfant direct, mais ne ré
 Le rapport inclut le coût du wrapper perf dans le temps mural et n'est pas une scorecard. Les événements indisponibles restent visibles dans les données brutes. Les permissions du noyau peuvent empêcher la collecte. Voir [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) pour l'interprétation et le cycle mesure → diagnostic → transformation → vérification.
 
 ![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
+
+### Ordonnancement contrebalancé
+
+Le runner utilise un ordre cyclique équilibré par rounds : une permutation de base est fixée par la seed, chaque round la fait tourner d'une position, puis le sens est inversé au cycle suivant. Sur chaque cycle complet de N implémentations, chacune occupe chaque position une fois. Les ordres effectifs sont enregistrés dans `sample_round_orders`. Cela réduit la confusion entre identité du langage et dérive temporelle, mais ne supprime ni l'autocorrélation ni les effets de carry-over ; les séries temporelles restent à examiner.
