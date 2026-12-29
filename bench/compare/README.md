@@ -1,6 +1,6 @@
 # GREEN & FAST — comparaison native inter-langages
 
-Ce banc compare des **programmes compilés**, pas des interpréteurs à des exécutables natifs. Deux workloads communs sont disponibles : `sum_squares(3_000_000)` pour le calcul CPU et `memory_touch(1_000_000)` pour allouer, écrire, relire et libérer un buffer de 8 MiB. Les adaptateurs couvrent Heaven, C, Rust, Zig, Java et JavaScript via Node.js. Chaque binaire Heaven/C/Rust/Zig doit produire exactement la sortie attendue sur stdout (un seul saut de ligne final est normalisé) avant que ses mesures soient acceptées ; stderr reste réservé aux diagnostics et ne peut pas valider un résultat.
+Ce banc compare des **programmes compilés**, pas des interpréteurs à des exécutables natifs. Deux workloads communs sont disponibles : `sum_squares(3_000_000)` pour le calcul CPU et `memory_touch(1_000_000)` pour allouer, écrire, relire et libérer un buffer de 8 MiB. Les adaptateurs couvrent Heaven, C, Rust, Zig, Java et JavaScript via Node.js. Chaque implémentation doit produire exactement la sortie attendue sur stdout (un seul saut de ligne final est normalisé) avant que ses mesures soient acceptées ; stderr reste réservé aux diagnostics et ne peut pas valider un résultat.
 
 ## Lancer
 
