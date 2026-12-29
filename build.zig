@@ -1703,6 +1703,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
 
+    const test_abi_profile_envelope_ser = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/platform/abi/profile_envelope_ser.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
     const test_abi_profile_tree = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/platform/abi/profile_tree.zig"),
         .target = target,
@@ -2456,6 +2462,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_abi_metric).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_ser).step);
+    test_step.dependOn(&b.addRunArtifact(test_abi_profile_envelope_ser).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_tree).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_annotations).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_pi).step);
