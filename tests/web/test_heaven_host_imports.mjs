@@ -10,9 +10,9 @@ const [manifestText, html] = await Promise.all([
 const manifest = JSON.parse(manifestText);
 
 function declaredNames(blockName) {
-    const match = html.match(new RegExp('const ' + blockName + ' = \\{([\\\\s\\\\S]*?)\\\\n\\\\s*\\\\};'));
+    const match = html.match(new RegExp('const ' + blockName + ' = \\{([\\s\\S]*?)\\n\\s*\\};'));
     assert.ok(match, 'missing explicit ' + blockName + ' import table');
-    return new Set([...match[1].matchAll(/^\\s*([A-Za-z0-9_]+)\\s*:/gm)].map(item => item[1]));
+    return new Set([...match[1].matchAll(/^\s*([A-Za-z0-9_]+)\s*:/gm)].map(item => item[1]));
 }
 
 test('browser test host tables explicitly cover the audited WASM ABI', () => {
@@ -25,8 +25,8 @@ test('browser test host tables explicitly cover the audited WASM ABI', () => {
 });
 
 test('browser test loader rejects unlisted imports and has no permissive Proxy', () => {
-    assert.match(html, /WebAssembly\\.Module\\.imports\\(module\\)/);
+    assert.match(html, /WebAssembly\.Module\.imports\(module\)/);
     assert.match(html, /Missing explicit WASM host adapters/);
     assert.match(html, /Unsupported WASM host capability invoked/);
-    assert.doesNotMatch(html, /new Proxy\\s*\\(/);
+    assert.doesNotMatch(html, /new Proxy\s*\(/);
 });
