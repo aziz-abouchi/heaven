@@ -113,8 +113,12 @@ class FixtureContractTests(unittest.TestCase):
             RUNNER.validate_workload(workload)
             for impl in workload["implementations"]:
                 source = RUNNER.ROOT / impl["source"]
+                source_text = source.read_text(encoding="utf-8")
                 self.assertEqual(RUNNER.git_blob_sha1(source.read_bytes()),
                                  impl["source_git_blob_sha1"], impl["source"])
+                if impl["language"] == "Zig":
+                    self.assertIn("std.fs.File.stdout().writeAll", source_text, impl["source"])
+                    self.assertNotIn("std.debug.print", source_text, impl["source"])
 
 
     def test_workload_contract_rejects_non_object_implementations(self):
