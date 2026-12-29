@@ -57,15 +57,14 @@ pub const CounterTracker = struct {
     }
 
     /// Observe one cumulative counter value. sequence must strictly increase.
-    /// A sequence gap is accepted only when continuity_asserted is true.
-    /// Otherwise the current value becomes a fresh baseline.
+    /// Any sequence gap breaks the interval. Until typed interval evidence
+    /// exists, caller assertions cannot authorize a delta across the gap.
     pub fn observe(
         self: *CounterTracker,
         contract: ProviderContract,
         clock: ClockIdentity,
         sequence: u64,
         value: u64,
-        continuity_asserted: bool,
     ) TrackerError!ObservationResult {
         contract.validate() catch return error.InvalidContract;
         if (contract.semantics != .cumulative) return error.UnsupportedSemantics;
@@ -85,7 +84,7 @@ pub const CounterTracker = struct {
         if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
 
         const contiguous = sequence == self.last_sequence + 1;
-        if (!contiguous and !continuity_asserted) {
+        if (!contiguous) {
             self.store(contract, id, clock, sequence, value);
             return .continuity_lost;
         }
@@ -163,8 +162,8 @@ test "counter tracker establishes baseline then emits exact deltas" {
     const contract = fixtureContract();
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{1} ** 16, .epoch = 3 };
     var tracker = CounterTracker{};
-    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(try tracker.observe(contract, clock, 1, 100, false)));
-    const next = try tracker.observe(contract, clock, 2, 145, false);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(try tracker.observe(contract, clock, 1, 100)));
+    const next = try tracker.observe(contract, clock, 2, 145);
     try std.testing.expectEqual(@as(u64, 45), next.delta.value);
     try std.testing.expectEqual(DeltaQuality.exact, next.delta.quality);
 }
@@ -175,8 +174,8 @@ test "counter tracker handles explicit wrap width without overflow" {
     contract.wrap_bits = 8;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{2} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 10, 250, false);
-    const wrapped = try tracker.observe(contract, clock, 11, 5, false);
+    _ = try tracker.observe(contract, clock, 10, 250);
+    const wrapped = try tracker.observe(contract, clock, 11, 5);
     try std.testing.expectEqual(@as(u64, 11), wrapped.delta.value);
     try std.testing.expect(wrapped.delta.wrapped);
 }
@@ -185,30 +184,30 @@ test "counter tracker refuses unexplained regression and rebases on reset" {
     const contract = fixtureContract();
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{3} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 1, 900, false);
-    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .counter_discontinuity), std.meta.activeTag(try tracker.observe(contract, clock, 2, 12, false)));
-    const next = try tracker.observe(contract, clock, 3, 20, false);
+    _ = try tracker.observe(contract, clock, 1, 900);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .counter_discontinuity), std.meta.activeTag(try tracker.observe(contract, clock, 2, 12)));
+    const next = try tracker.observe(contract, clock, 3, 20);
     try std.testing.expectEqual(@as(u64, 8), next.delta.value);
 
     var never = contract;
     never.reset = .never;
     tracker.reset();
-    _ = try tracker.observe(never, clock, 1, 90, false);
-    try std.testing.expectError(error.CounterRegressed, tracker.observe(never, clock, 2, 2, false));
+    _ = try tracker.observe(never, clock, 1, 90);
+    try std.testing.expectError(error.CounterRegressed, tracker.observe(never, clock, 2, 2));
 }
 
-test "counter tracker breaks continuity on sequence gap unless proven" {
+test "counter tracker always breaks continuity on a sequence gap without typed evidence" {
     const contract = fixtureContract();
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    _ = try tracker.observe(contract, clock, 1, 10, false);
-    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(try tracker.observe(contract, clock, 3, 40, false)));
-    const next = try tracker.observe(contract, clock, 4, 45, false);
+    _ = try tracker.observe(contract, clock, 1, 10);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(try tracker.observe(contract, clock, 3, 40)));
+    const next = try tracker.observe(contract, clock, 4, 45);
     try std.testing.expectEqual(@as(u64, 5), next.delta.value);
 
     tracker.reset();
     _ = try tracker.observe(contract, clock, 1, 10, false);
-    const bridged = try tracker.observe(contract, clock, 3, 40, true);
+    const bridged = try tracker.observe(contract, clock, 3, 40);
     try std.testing.expectEqual(@as(u64, 30), bridged.delta.value);
 }
 
@@ -219,7 +218,7 @@ test "counter tracker rejects contract and clock origin changes" {
     _ = try tracker.observe(contract, clock, 1, 10, false);
     var changed = contract;
     changed.provider_version = 2;
-    try std.testing.expectError(error.ContractChanged, tracker.observe(changed, clock, 2, 20, true));
+    try std.testing.expectError(error.ContractChanged, tracker.observe(changed, clock, 2, 20));
     var other_clock = clock;
     other_clock.epoch += 1;
     try std.testing.expectError(error.ClockOriginChanged, tracker.observe(contract, other_clock, 2, 20, true));
@@ -242,10 +241,10 @@ test "counter tracker rejects values outside declared wrap width" {
     contract.wrap_bits = 8;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{7} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
-    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 1, 300, false));
+    try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 1, 300));
     _ = try tracker.observe(contract, clock, 1, 250, false);
     try std.testing.expectError(error.CounterOutsideWidth, tracker.observe(contract, clock, 2, 300, false));
-    const valid = try tracker.observe(contract, clock, 2, 4, false);
+    const valid = try tracker.observe(contract, clock, 2, 4);
     try std.testing.expectEqual(@as(u64, 10), valid.delta.value);
 }
 
@@ -256,7 +255,7 @@ test "counter tracker supports full-width 64-bit wrap" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{9} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
     _ = try tracker.observe(contract, clock, 1, std.math.maxInt(u64) - 2, false);
-    const wrapped = try tracker.observe(contract, clock, 2, 3, false);
+    const wrapped = try tracker.observe(contract, clock, 2, 3);
     try std.testing.expectEqual(@as(u64, 6), wrapped.delta.value);
     try std.testing.expect(wrapped.delta.wrapped);
 }
@@ -267,7 +266,7 @@ test "counter tracker preserves sampled quality" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{10} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
     _ = try tracker.observe(contract, clock, 1, 10, false);
-    const next = try tracker.observe(contract, clock, 2, 15, false);
+    const next = try tracker.observe(contract, clock, 2, 15);
     try std.testing.expectEqual(DeltaQuality.sampled, next.delta.quality);
 }
 
