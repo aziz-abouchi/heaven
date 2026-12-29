@@ -370,3 +370,22 @@ test "HVP2 rejects declared length mismatch before body decode" {
     encoded.bytes[6] = 13;
     try std.testing.expectError(error.LengthMismatch, decode(encoded.slice()));
 }
+
+
+test "HVP2 populated envelope matches canonical golden vector" {
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .{ .measured = 123 },
+        .clock_domain = .thread_cpu,
+        .observed_at_ns = 900,
+        .window_ns = 20,
+        .quality = .exact,
+        .availability_reason = .none,
+    };
+    const encoded = try encode(&.{e});
+    const expected = [_]u8{ 72, 86, 80, 50, 2, 0, 82, 0, 0, 0, 1, 0, 2, 0, 1, 0, 0, 1, 1, 123, 0, 0, 0, 123, 0, 0, 0, 0, 0, 0, 0, 3, 132, 3, 0, 0, 132, 3, 0, 0, 20, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    try std.testing.expectEqualSlices(u8, &expected, encoded.slice());
+}
