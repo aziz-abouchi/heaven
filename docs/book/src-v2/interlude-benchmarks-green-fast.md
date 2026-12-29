@@ -99,3 +99,17 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 ## Carte de lecture
 
 Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633 et #635.
+
+
+## Le manifeste comme contrat vérifiable
+
+Le runner ne doit pas déduire le type de comparaison à partir du nom d'un
+benchmark. Chaque workload déclare explicitement son profil. Un workload
+idiomatique autorise des stratégies différentes ; un workload contrôlé exige
+un identifiant d'algorithme et une stratégie déclarée commune. Le runner
+rejette les métadonnées contradictoires avant de lancer les compilateurs.
+
+Cette vérification ne remplace pas l'audit des sources : un identifiant
+commun est une déclaration, pas une preuve. Les sorties exactes, le compte
+sémantique du travail et la provenance des fixtures doivent toujours être
+contrôlés.
