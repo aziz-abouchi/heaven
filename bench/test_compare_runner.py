@@ -87,6 +87,17 @@ class FixtureContractTests(unittest.TestCase):
         self.assertIsNone(RUNNER.semantic_throughput(2_000_000, 0))
 
 
+    def test_recursive_fibonacci_workload_has_reviewed_semantic_count(self):
+        import json
+        manifest = json.loads(RUNNER.DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+        workload = next(item for item in manifest["workloads"] if item["id"] == "fib_recursive_30")
+        self.assertEqual(workload["expected_stdout"], "832040")
+        self.assertEqual(workload["work_unit_name"], "recursive_calls")
+        self.assertEqual(workload["work_units_per_invocation"], 2_692_537)
+        self.assertEqual(len(workload["implementations"]), 4)
+        self.assertTrue(all(item["algorithmic_strategy"].startswith("non_tail_recursive")
+                            for item in workload["implementations"]))
+
     def test_manifest_pins_every_current_fixture(self):
         import json
         manifest_path = RUNNER.DEFAULT_MANIFEST
