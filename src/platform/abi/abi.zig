@@ -22,6 +22,7 @@ pub const CounterLease = counter_ownership.Lease;
 pub const counter_tracker = @import("counter_tracker.zig");
 pub const owned_counter_stream = @import("owned_counter_stream.zig");
 pub const OwnedCounterStream = owned_counter_stream.OwnedCounterStream;
+pub const BoundCounterSample = owned_counter_stream.BoundCounterSample;
 pub const CounterTracker = counter_tracker.CounterTracker;
 pub const ProviderContract = provider_contract.ProviderContract;
 pub const ClockIdentity = clock_identity.ClockIdentity;
