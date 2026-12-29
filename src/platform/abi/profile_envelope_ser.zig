@@ -105,7 +105,12 @@ pub fn decode(bytes: []const u8) DecodeError!Decoded {
         const metric_tag = try readInt(bytes, &pos, u8);
         const metric_value = try readInt(bytes, &pos, u64);
         e.value = switch (metric_tag) {
-            0 => .unavailable,
+            0 => blk: {
+                // Canonical unavailable encoding has a zero payload. Reject
+                // alternate byte strings for the same semantic value.
+                if (metric_value != 0) return error.InvalidEnvelope;
+                break :blk .unavailable;
+            },
             1 => .{ .measured = metric_value },
             2 => .{ .estimated = metric_value },
             else => return error.InvalidTag,
@@ -234,4 +239,23 @@ test "HVP2 rejects excessive count before envelope reads" {
     corrupt.bytes[10] = @intCast(MAX_ENVELOPES + 1);
     corrupt.bytes[11] = 0;
     try std.testing.expectError(error.TooManyEnvelopes, decode(corrupt.slice()));
+}
+
+
+test "HVP2 rejects nonzero payload for unavailable metric" {
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .unavailable,
+        .clock_domain = .unavailable,
+        .quality = .partial,
+        .availability_reason = .not_collected,
+    };
+    var encoded = try encode(&.{e});
+    // Metric payload begins at offset 19 (header 12, envelope version 2,
+    // four enum tags and metric tag).
+    encoded.bytes[19] = 1;
+    try std.testing.expectError(error.InvalidEnvelope, decode(encoded.slice()));
 }
