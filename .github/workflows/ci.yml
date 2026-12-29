@@ -13,6 +13,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
   workflow_dispatch:    # manuel uniquement
 
 env:
@@ -24,6 +25,72 @@ env:
   HEAVEN_NO_LEAK_CHECK: "1"
 
 jobs:
+  detect-train:
+    # Metadata-only classifier: no checkout and no execution of PR-controlled files.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_full: ${{ steps.classify.outputs.run_full }}
+    steps:
+      - name: Classify this pull request in its branch train
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: |
+          node <<'NODE'
+          import fs from "node:fs";
+          const repo = process.env.GH_REPOSITORY;
+          const [owner, name] = repo.split("/");
+          const currentNumber = Number(process.env.PR_NUMBER);
+          const headRef = process.env.PR_HEAD_REF;
+          const labels = JSON.parse(process.env.PR_LABELS || "[]");
+          const forceFull = labels.some(label => label.name === "ci:full");
+          let downstream = false;
+
+          // A fork head cannot be a base branch containing this PR's commits.
+          // Such PRs always receive the complete validation.
+          if (process.env.PR_HEAD_REPO === repo && !forceFull) {
+            for (let page = 1; ; page += 1) {
+              const url = `https://api.github.com/repos/${owner}/${name}/pulls?state=open&per_page=100&page=${page}`;
+              const response = await fetch(url, {
+                headers: {
+                  Authorization: `Bearer ${process.env.GH_TOKEN}`,
+                  Accept: "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28"
+                }
+              });
+              if (!response.ok) {
+                throw new Error(`GitHub PR metadata request failed: HTTP ${response.status}`);
+              }
+              const pageItems = await response.json();
+              downstream = pageItems.some(pr =>
+                pr.number !== currentNumber &&
+                pr.base?.ref === headRef &&
+                pr.base?.repo?.full_name === repo &&
+                !pr.draft
+              );
+              if (downstream || pageItems.length < 100) break;
+            }
+          }
+
+          const runFull = forceFull || !downstream;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `run_full=${runFull}\n`);
+          const summary = runFull
+            ? "Full validation enabled (terminal PR, fork PR, or ci:full label)."
+            : `Intermediate PR in a train (base branch ${headRef} has an open downstream PR): full build deferred to the terminal PR.`;
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+          console.log(summary);
+          NODE
+
   static-contracts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -54,6 +121,11 @@ jobs:
         run: bash scripts/check_name_collisions.sh
 
   build-and-test:
+    needs: detect-train
+    if: >-
+      always() &&
+      (github.event_name != 'pull_request' ||
+       (needs.detect-train.result == 'success' && needs.detect-train.outputs.run_full == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
