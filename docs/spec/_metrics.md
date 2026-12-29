@@ -930,3 +930,20 @@ l'authenticité du provider, ni la vérité de ses déclarations, ni la continui
 cryptographiquement attestée. Les accès concurrents restent soumis à la
 sérialisation externe et l'encapsulation des champs mutables est suivie dans
 #576. Exécution locale/CI à confirmer sur le SHA exact.
+
+
+Le point d'entrée typé `observeSample` accepte un `BoundCounterSample`
+qui associe explicitement le numéro de séquence à la `BoundObservation`.
+L'origine `ClockIdentity` n'est pas fournie à chaque appel : elle est fixée
+à la construction du stream. Cela réduit les possibilités de substituer
+accidentellement une autre origine d'horloge entre deux échantillons.
+L'ancienne méthode `observeBound(token, sequence, bound)` reste disponible
+comme primitive interne/publique de transition ; les appels applicatifs
+devraient privilégier `observeSample`.
+
+Le contrat provider distingue aussi désormais les compteurs bruts
+`cumulative` des quantités `delta` déjà calculées : seuls les premiers
+exigent une politique de reset et peuvent être suivis par `CounterTracker`.
+Un `delta` déjà dérivé déclare `reset = not_applicable` et
+`wrap_bits = 0`. La largeur et la politique de wrap appartiennent au
+compteur source en amont, pas à la quantité delta.
