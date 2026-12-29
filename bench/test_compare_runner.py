@@ -144,6 +144,9 @@ class FixtureContractTests(unittest.TestCase):
             RUNNER.validate_workload(malformed)
         empty_output = dict(base, expected_stdout="")
         self.assertEqual(RUNNER.validate_workload(empty_output), ("terms", 3))
+        duplicate_language = dict(base, implementations=[valid_impl, dict(valid_impl, source="other.c")])
+        with self.assertRaises(ValueError):
+            RUNNER.validate_workload(duplicate_language)
 
 
     def test_fixture_paths_must_remain_inside_repository(self):
