@@ -475,9 +475,10 @@ C'est pour cela que QTT n'est pas un détail de typage : c'est
   les usages aux déclarations.
 - La **logique linéaire** de Girard donne le vocabulaire
   formel (`⊗`, `⊕`, `!`, `⊸`) qui sous-tend QTT.
-- **Drop-reuse** (FBIP) : `map` sur une liste linéaire ne fait
-  aucune allocation nouvelle — c'est la promesse concrète de
-  QTT pour la performance.
+- **Drop-reuse** (FBIP) : une optimisation possible lorsque
+  l'ownership et les usages sont établis par une analyse correcte.
+  C'est un objectif de compilation, pas une propriété actuellement
+  garantie par le simple fait d'annoter une valeur `linear`.
 
 Au chapitre suivant, on plonge dans le **pattern matching** :
 comment écrire des fonctions qui prennent vraiment de la donnée
