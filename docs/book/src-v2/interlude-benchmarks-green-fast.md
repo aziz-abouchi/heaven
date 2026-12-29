@@ -8,17 +8,13 @@ Un binaire natif AOT, une application JVM avec JIT, un programme JavaScript opti
 
 ## Ce qui est mesuré aujourd'hui
 
-Le manifeste `bench/compare/manifest.json` de la branche principale contient deux workloads natifs :
-- `sum_squares_3m` : calcul entier ;
-- `memory_touch_1m` : parcours d'un buffer de 8 MiB.
+Le manifeste `bench/compare/manifest.json` de la branche principale contient trois workloads natifs : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`. Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Les deux premiers workloads sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est déclaré algorithmiquement contrôlé avec une récursion naïve non terminale commune.
 
-Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Le runner `bench/compare/run.py` compile chaque implémentation, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il conserve le temps mural de build, la durée murale d'exécution, CPU et RSS du processus exécuté lorsque disponibles, ainsi que l'énergie package RAPL lorsqu'elle est lisible. Le CPU/RSS du processus de compilation, les builds cold/warm/incrémentaux et le temps jusqu'au premier diagnostic ne sont pas encore mesurés par ce runner ; voir #635.
+Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Les métriques indisponibles restent nulles.
 
-Java/JVM et JavaScript/Node ont des fixtures et adaptateurs développés séparément dans la PR #632, mais cette PR est encore ouverte. Ils ne doivent pas être comptés comme couverture intégrée de la branche principale avant intégration et exécution des campagnes.
+La CI exécute trois répétitions de smoke. Cela valide l'exécutabilité et les contrats de sortie, mais ne constitue pas une campagne statistique. Le CPU/RSS du compilateur, les builds cold/warm/incrémentaux, le premier diagnostic et le steady-state long-vivant ne sont pas encore couverts par le runner. Ces mesures sont suivies dans #635.
 
-![Phases de mesure selon le profil d'exécution](images/benchmark-lifecycle.svg)
-
-Cette illustration est un schéma de phases, pas une échelle temporelle. Les durées doivent être mesurées indépendamment pour chaque runtime.
+Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
 
 ## Snapshot mesuré : scorecard v2 de la PR #442
 
@@ -84,11 +80,7 @@ dans Heaven, C, Rust et Zig est plus contrôlé. Cela ne prouve toujours pas
 l'équivalence des instructions machine : il faut examiner les sources, les
 options, les sorties et les profils générés.
 
-La PR [#671](https://github.com/aziz-abouchi/heaven/pull/671) ajoute
-`fib_recursive_30`, premier workload récursif apparié. La baseline de
-`main` ne change qu'après fusion et validation. L'issue
-[#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les variantes
-appariées pour les autres familles.
+Le workload `fib_recursive_30` est désormais présent dans le manifeste de main depuis la consolidation du runner. Il est déclaré comme profil algorithmiquement contrôlé, mais cette déclaration reste un contrat à auditer et non une preuve d'équivalence du code machine. Les travaux suivants doivent ajouter des paires comparables pour les familles mémoire, parsing et appels indirects.
 
 ## Workloads à ajouter
 
@@ -120,3 +112,18 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 ## Carte de lecture
 
 Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633 et #635.
+
+
+## Profilage et optimisation
+
+Le runner GREEN & FAST répond à « combien ? », mais pas toujours à « pourquoi ? ». Le nouvel outil Linux `profile_perf.py` permet d'examiner cycles, instructions, branches, défauts de cache, changements de contexte et défauts de page, lorsque les permissions et le processeur le permettent. Il conserve les lignes brutes de perf sans inventer de valeurs pour les événements indisponibles.
+
+![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
+
+Le cycle recommandé est : mesurer, diagnostiquer, modifier une cause à la fois, vérifier par différentiel et fuzzing, puis accepter ou annuler selon les résultats. Un compteur n'est pas une preuve causale. Le profilage ne prouve pas non plus la préservation sémantique d'une transformation.
+
+Commande indicative depuis la racine du dépôt :
+
+    python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --output perf-report.json -- ./zig-out/bin/heaven run workload.hvn
+
+Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique et ne doit pas être comparé directement au runner de benchmark. La spécification [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) décrit les scopes, les limites et l'interprétation des compteurs.
