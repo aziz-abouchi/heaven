@@ -64,6 +64,7 @@ pub const DerivedRate = struct {
     /// Stable non-cryptographic identity; it is not an authenticity proof.
     pub fn validate(self: DerivedRate) DerivedRateError!void {
         self.bounding_window.validate() catch return error.InvalidAggregate;
+        if (!envelope_mod.unitMatches(self.kind, self.numerator_unit)) return error.InvalidAggregate;
         if (!self.clock.sameOrigin(self.bounding_window.clock)) return error.InvalidAggregate;
         if (self.clock.domain != .monotonic) return error.NonMonotonicClock;
         const span = self.bounding_window.durationNs() catch return error.InvalidAggregate;
@@ -252,6 +253,12 @@ test "derived rate identity includes semantic quality metadata" {
     changed.quality.sampled = true;
     const sampled = try DerivedRate.fromAggregate(changed);
     try std.testing.expect(base.computeId() != sampled.computeId());
+}
+
+test "derived rate rejects incompatible numerator unit after direct construction" {
+    var derived = try DerivedRate.fromAggregate(fixtureAggregate());
+    derived.numerator_unit = .bytes;
+    try std.testing.expectError(error.InvalidAggregate, derived.validate());
 }
 
 test "derived rate rejects inconsistent coverage metadata" {
