@@ -205,6 +205,7 @@ pub const Matrix = struct {
     union_find: std.AutoHashMap(BobId, BobId),
     rules: std.StringHashMap(*const fn (*Matrix, BobId) anyerror!void),
     next_id: BobId = 0,
+    id_exhausted: bool = false,
     pending_mail: std.ArrayListUnmanaged(struct { target: BobId, message: BobId }) = .{},
     pending_mail_cursor: usize = 0,
     mutex: platform.Thread.Mutex = .{},
@@ -258,6 +259,7 @@ pub const Matrix = struct {
         self.pending_mail.clearRetainingCapacity();
         self.pending_mail_cursor = 0;
         self.next_id = 0;
+        self.id_exhausted = false;
     }
 
     pub fn clear(self: *Matrix) void {
@@ -278,6 +280,7 @@ pub const Matrix = struct {
 
     // --- Ajout de noeuds ---
     fn addNodeLocked(self: *Matrix, node: BobNode) !BobId {
+        if (self.id_exhausted) return error.IdExhausted;
         const id = self.next_id;
 
         try self.nodes.put(id, node);
@@ -290,7 +293,13 @@ pub const Matrix = struct {
             try self.symbol_index.put(node.Symbol, id);
         }
 
-        self.next_id += 1;
+        // The maximum BobId is valid exactly once. Keep an explicit exhausted
+        // bit instead of incrementing it and wrapping to an existing identity.
+        if (id == std.math.maxInt(BobId)) {
+            self.id_exhausted = true;
+        } else {
+            self.next_id = id + 1;
+        }
         return id;
     }
 
@@ -782,4 +791,23 @@ test "matrix addEdge rejects unknown endpoints without publishing an edge" {
     try matrix.addEdge(source, target, "VALID");
     try std.testing.expectEqual(initial_next_id + 1, matrix.next_id);
     try std.testing.expectEqual(initial_nodes + 1, matrix.nodes.count());
+}
+
+
+test "matrix node identity exhaustion never wraps and clear resets it" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    matrix.next_id = std.math.maxInt(BobId);
+    const last = try matrix.addNode(.Unknown);
+    try std.testing.expectEqual(std.math.maxInt(BobId), last);
+    try std.testing.expect(matrix.id_exhausted);
+    try std.testing.expectError(error.IdExhausted, matrix.addNode(.Unknown));
+    try std.testing.expectEqual(@as(usize, 1), matrix.nodes.count());
+
+    matrix.clear();
+    try std.testing.expect(!matrix.id_exhausted);
+    try std.testing.expectEqual(@as(BobId, 0), matrix.next_id);
+    const first = try matrix.addNode(.Unknown);
+    try std.testing.expectEqual(@as(BobId, 0), first);
 }
