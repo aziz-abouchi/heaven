@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+import errno
 import hashlib
 import json
 import math
@@ -18,7 +19,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
-TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else None
 
 
 def git(*args):
@@ -27,28 +27,6 @@ def git(*args):
                               capture_output=True, check=True, timeout=3).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
-
-
-def read_proc(pid):
-    """Return (cpu_seconds, resident_kib) for one Linux process, if available."""
-    try:
-        raw = Path(f"/proc/{pid}/stat").read_text()
-        fields = raw[raw.rfind(")") + 2:].split()  # starts at proc field 3
-        cpu = (int(fields[11]) + int(fields[12])) / TICKS if TICKS else None
-        status = Path(f"/proc/{pid}/status").read_text()
-        rss = None
-        for line in status.splitlines():
-            if line.startswith("VmHWM:"):
-                rss = int(line.split()[1])
-                break
-        if rss is None:
-            for line in status.splitlines():
-                if line.startswith("VmRSS:"):
-                    rss = int(line.split()[1])
-                    break
-        return cpu, rss
-    except (OSError, ValueError, IndexError, ZeroDivisionError):
-        return None, None
 
 
 def rapl_counter():
@@ -104,40 +82,125 @@ def observed_output(sample):
     return normalize_output(sample.get("stdout") or "")
 
 
+def wait4_retry(pid, options):
+    """Retry wait4 after signal interruption without changing child ownership."""
+    while True:
+        try:
+            return os.wait4(pid, options)
+        except InterruptedError:
+            continue
+
+
 def run_measured(argv, timeout):
-    """Measure one executable. Procfs/RAPL are optional and explicitly nullable."""
+    """Measure one direct child; use wait4 rusage where the OS exposes it."""
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
     before_energy = rapl_counter()
     started = time.perf_counter()
+    deadline = started + timeout
+    if hasattr(os, "fork") and hasattr(os, "wait4"):
+        try:
+            pid = os.fork()
+        except OSError as exc:
+            out_file.close()
+            err_file.close()
+            return {"status": "unavailable", "error": f"fork failed: {exc}"}
+        if pid == 0:
+            try:
+                os.chdir(ROOT)
+                os.dup2(out_file.fileno(), 1)
+                os.dup2(err_file.fileno(), 2)
+                os.execvpe(argv[0], argv, os.environ.copy())
+            except BaseException as exc:
+                try:
+                    os.write(2, (f"exec failed: {exc}\\n").encode("utf-8", "replace"))
+                finally:
+                    os._exit(127)
+        timed_out = False
+        status = None
+        usage = None
+        while status is None:
+            try:
+                waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
+            except OSError as exc:
+                # Keep the child lifecycle owned by this parent even on a
+                # collection error. ECHILD means another reaper already won,
+                # so never signal a potentially reused PID in that case.
+                if exc.errno != errno.ECHILD:
+                    try:
+                        os.kill(pid, 9)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        wait4_retry(pid, 0)
+                    except OSError:
+                        pass
+                out_file.close()
+                err_file.close()
+                return {"status": "wait_failed", "error": str(exc)}
+            if waited == pid:
+                status, usage = child_status, child_usage
+                # wait4 exposes no child exit timestamp. If completion is
+                # observed before the timeout check kills a live child, do
+                # not infer a timeout from a delayed parent wake-up.
+                break
+            if time.perf_counter() >= deadline:
+                timed_out = True
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+                _, status, usage = wait4_retry(pid, 0)
+                break
+            time.sleep(0.001)
+        elapsed = time.perf_counter() - started
+        after_energy = rapl_counter()
+        out_file.seek(0)
+        err_file.seek(0)
+        stdout = out_file.read().decode("utf-8", "replace")
+        stderr = err_file.read().decode("utf-8", "replace")
+        out_file.close()
+        err_file.close()
+        returncode = os.waitstatus_to_exitcode(status)
+        # ru_maxrss units are explicitly normalized only on known platforms.
+        if sys.platform.startswith("linux"):
+            rss_kib = usage.ru_maxrss
+            rss_source = "wait4_ru_maxrss_direct_child_linux_kib"
+        elif sys.platform == "darwin":
+            rss_kib = usage.ru_maxrss / 1024
+            rss_source = "wait4_ru_maxrss_direct_child_macos_bytes_to_kib"
+        else:
+            rss_kib = None
+            rss_source = None
+        return {
+            "status": "timeout" if timed_out else ("success" if returncode == 0 else "failed"),
+            "returncode": returncode,
+            "wall_seconds": elapsed,
+            "cpu_seconds": usage.ru_utime + usage.ru_stime,
+            "rss_peak_kib": rss_kib,
+            "cpu_source": "wait4_rusage_direct_child",
+            "rss_source": rss_source,
+            "energy_package_uj": energy_delta(before_energy, after_energy),
+            "energy_domain": before_energy.get("domain") if before_energy else None,
+            "stdout": stdout, "stderr": stderr,
+        }
+
+    # Portable fallback: retain wall-time and output validation, but do not
+    # invent per-child CPU/RSS attribution when the platform lacks wait4.
     try:
         process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file)
     except OSError as exc:
         out_file.close()
         err_file.close()
         return {"status": "unavailable", "error": str(exc)}
-    peak_rss = None
-    cpu_seconds = None
-    deadline = started + timeout
     timed_out = False
-    while process.poll() is None:
-        cpu, rss = read_proc(process.pid)
-        if cpu is not None:
-            cpu_seconds = cpu
-        if rss is not None:
-            peak_rss = max(peak_rss or 0, rss)
-        if time.perf_counter() > deadline:
-            timed_out = True
-            process.kill()
-            process.wait()
-            break
-        time.sleep(0.001)
-    # A final sample catches workloads that outlive the first polling interval.
-    cpu, rss = read_proc(process.pid)
-    if cpu is not None:
-        cpu_seconds = cpu
-    if rss is not None:
-        peak_rss = max(peak_rss or 0, rss)
+    try:
+        remaining = max(0.0, deadline - time.perf_counter())
+        process.wait(timeout=remaining)
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        process.kill()
+        process.wait()
     elapsed = time.perf_counter() - started
     after_energy = rapl_counter()
     out_file.seek(0)
@@ -146,13 +209,12 @@ def run_measured(argv, timeout):
     stderr = err_file.read().decode("utf-8", "replace")
     out_file.close()
     err_file.close()
-    status = "timeout" if timed_out else (
-        "success" if process.returncode == 0 else "failed"
-    )
+    returncode = process.returncode
     return {
-        "status": status, "returncode": process.returncode,
-        "wall_seconds": elapsed, "cpu_seconds": cpu_seconds,
-        "rss_peak_kib": peak_rss,
+        "status": "timeout" if timed_out else ("success" if returncode == 0 else "failed"),
+        "returncode": returncode, "wall_seconds": elapsed,
+        "cpu_seconds": None, "rss_peak_kib": None,
+        "cpu_source": None, "rss_source": None,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
         "stdout": stdout, "stderr": stderr,
@@ -199,6 +261,75 @@ def is_dominated(row, peers):
             return True
     return False
 
+def git_blob_sha1(data):
+    """Return the canonical Git blob object ID for exact fixture bytes."""
+    header = f"blob {len(data)}\0".encode("ascii")
+    return hashlib.sha1(header + data).hexdigest()
+
+
+def validate_workload(workload):
+    """Validate declared work units and pinned source fixtures before builds."""
+    if not isinstance(workload, dict):
+        raise ValueError("each workload must be an object")
+    name = workload.get("work_unit_name")
+    count = workload.get("work_units_per_invocation")
+    implementations = workload.get("implementations")
+    expected_stdout = workload.get("expected_stdout")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("workload requires a non-empty work_unit_name")
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise ValueError("work_units_per_invocation must be a positive integer")
+    if not isinstance(expected_stdout, str):
+        raise ValueError("workload requires expected_stdout as a string")
+    if not isinstance(implementations, list) or not implementations:
+        raise ValueError("workload requires at least one implementation")
+    seen_languages = set()
+    for impl in implementations:
+        if not isinstance(impl, dict):
+            raise ValueError("each implementation must be an object")
+        for field in ("language", "compiler", "source"):
+            if not isinstance(impl.get(field), str) or not impl[field].strip():
+                raise ValueError(f"each implementation requires a non-empty {field}")
+        language_key = impl["language"].casefold()
+        if language_key in seen_languages:
+            raise ValueError("workload contains duplicate implementation languages")
+        seen_languages.add(language_key)
+        for field in ("compile", "run"):
+            command = impl.get(field)
+            if not isinstance(command, list) or not command or any(
+                not isinstance(part, str) or not part for part in command
+            ):
+                raise ValueError(f"each implementation requires a non-empty {field} command")
+        strategy = impl.get("algorithmic_strategy")
+        if not isinstance(strategy, str) or not strategy.strip():
+            raise ValueError("each implementation requires an algorithmic_strategy")
+        expected = impl.get("source_git_blob_sha1")
+        if not isinstance(expected, str) or len(expected) != 40 or any(
+            char not in "0123456789abcdef" for char in expected
+        ):
+            raise ValueError("each implementation requires a lowercase Git blob SHA-1")
+    return name, count
+
+
+def resolve_fixture_path(relative_path):
+    """Resolve a manifest fixture without allowing absolute or escaping paths."""
+    if not isinstance(relative_path, str) or not relative_path.strip():
+        raise ValueError("fixture source path must be a non-empty string")
+    candidate = Path(relative_path)
+    if candidate.is_absolute():
+        raise ValueError("fixture source path must be repository-relative")
+    resolved = (ROOT / candidate).resolve()
+    try:
+        resolved.relative_to(ROOT.resolve())
+    except ValueError as exc:
+        raise ValueError("fixture source path escapes the repository root") from exc
+    return resolved
+
+def semantic_throughput(work_units, median_wall_seconds):
+    """Return declared semantic work per second, or None without a valid duration."""
+    if median_wall_seconds is None or median_wall_seconds <= 0:
+        return None
+    return work_units / median_wall_seconds
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -220,6 +351,11 @@ def main():
         parser.error(f"Cannot read manifest {manifest_path}: {exc}")
     if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
         parser.error("Unsupported manifest: expected schema_version=1 and workloads[]")
+    try:
+        for workload in manifest["workloads"]:
+            validate_workload(workload)
+    except ValueError as exc:
+        parser.error(f"Invalid workload contract: {exc}")
 
     report = {
         "schema_version": 1,
@@ -230,32 +366,49 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
+            "cpu_source": "wait4 rusage for the exact direct child on POSIX; null where unavailable",
+            "rss_source": "wait4 ru_maxrss for the exact direct child; normalized on Linux/macOS, otherwise null",
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
+            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; unsupported metrics remain null; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
     missing_tool = False
     hard_failure = False
     for workload in manifest["workloads"]:
+        work_unit_name, work_units_per_invocation = validate_workload(workload)
         result = {"id": workload["id"], "unit": workload.get("unit"),
+                  "work_unit_name": work_unit_name,
+                  "work_units_per_invocation": work_units_per_invocation,
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
                   "implementations": []}
         for impl in workload["implementations"]:
             language = impl["language"]
+            algorithmic_strategy = impl["algorithmic_strategy"]
             if args.language and language.lower() not in {x.lower() for x in args.language}:
                 continue
-            source = (ROOT / impl["source"]).resolve()
+            source = resolve_fixture_path(impl["source"])
             if not source.is_file():
                 result["implementations"].append({"language": language, "status": "missing_source"})
                 hard_failure = True
                 continue
-            source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+            source_bytes = source.read_bytes()
+            source_hash = hashlib.sha256(source_bytes).hexdigest()
+            actual_blob = git_blob_sha1(source_bytes)
+            expected_blob = impl["source_git_blob_sha1"]
+            if actual_blob != expected_blob:
+                result["implementations"].append({
+                    "language": language, "algorithmic_strategy": algorithmic_strategy, "status": "fixture_contract_mismatch",
+                    "source_git_blob_sha1_expected": expected_blob,
+                    "source_git_blob_sha1_actual": actual_blob,
+                    "source_sha256": source_hash,
+                })
+                hard_failure = True
+                continue
             with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
                 binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
                 values = {"root": str(ROOT), "source": str(source), "binary": binary}
@@ -265,23 +418,23 @@ def main():
                                             capture_output=True, text=True, timeout=args.timeout)
                     build_time = time.perf_counter() - build_started
                 except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
+                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
                            "error": str(exc), "source_sha256": source_hash}
                     result["implementations"].append(row)
                     missing_tool = True
                     continue
                 except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
+                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
                            "build_seconds": time.perf_counter() - build_started,
                            "source_sha256": source_hash}
                     result["implementations"].append(row)
                     hard_failure = True
                     continue
                 row = {
-                    "language": language, "compiler": impl.get("compiler"),
+                    "language": language, "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
-                    "source_sha256": source_hash, "build_seconds": build_time,
+                    "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
                     "build_returncode": build.returncode,
                     "build_stderr": build.stderr[-4000:],
                     "compiler_version": command_version(impl["compile"][0]),
@@ -315,7 +468,12 @@ def main():
                 energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")]
                 row.update({
                     "wall_median_seconds": median(walls),
-                    "throughput_units_per_second": (1.0 / median(walls)) if median(walls) else None,
+                    "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
+                    "throughput_units_per_second": semantic_throughput(work_units_per_invocation, median(walls)),
+                    "work_units_per_invocation": work_units_per_invocation,
+                    "work_unit_name": work_unit_name,
+                    "invocations_requested": args.runs,
+                    "invocations_effective": len(walls),
                     "wall_p95_seconds": percentile(walls, 0.95),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
@@ -340,31 +498,49 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "language", "compiler", "compiler_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
+        "workload", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
+        "build_seconds", "wall_median_seconds", "wall_p95_seconds",
+        "invocations_per_second", "work_units_per_invocation", "work_unit_name",
+        "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "source_sha256",
+        "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
+        "cpu_accounting_sources", "rss_accounting_sources",
+        "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
-                }})
+                samples = row.get("runs", [])
+                sources = lambda key: sorted({
+                    sample.get(key) for sample in samples if sample.get(key) is not None
+                })
+                writer.writerow({
+                    "workload": workload["id"],
+                    **{key: row.get(key) for key in columns if key != "workload"},
+                    "platform": report["environment"].get("os"),
+                    "accounting_scope": "direct_child_process" if samples else None,
+                    "cpu_accounting_sources": ",".join(sources("cpu_source")),
+                    "rss_accounting_sources": ",".join(sources("rss_source")),
+                    "wall_samples_seconds": json.dumps([sample.get("wall_seconds") for sample in samples]),
+                    "cpu_samples_seconds": json.dumps([sample.get("cpu_seconds") for sample in samples]),
+                    "rss_samples_kib": json.dumps([sample.get("rss_peak_kib") for sample in samples]),
+                })
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
         print(f"\n{workload['id']} — {workload.get('unit')}")
-        print("Langage | build s | exécution médiane ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
+        print("Langage | build s | exécution médiane ms | invocations/s | "
+              f"{workload['work_unit_name']}/s | CPU ms | RSS KiB | énergie µJ | statut")
         for row in workload["implementations"]:
             def fmt(key, scale=1):
                 value = row.get(key)
                 return "n/d" if value is None else f"{value * scale:.3f}"
             print(f"{row['language']} | {fmt('build_seconds')} | {fmt('wall_median_seconds',1000)} | "
-                  f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
+                  f"{fmt('invocations_per_second')} | {fmt('throughput_units_per_second')} | "
+                  f"{fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
     return 1 if hard_failure or (args.require_all and missing_tool) else 0
 
