@@ -883,13 +883,19 @@ pub const Engine = struct {
         if (fd < 0) return error.InvalidInput;
         const handle = try self.tcpHandleCandidate();
         const owned_resource = try self.allocator.dupe(u8, resource);
-        errdefer self.allocator.free(owned_resource);
-        const value = try self.store.lit(.{ .int = @intCast(handle) });
+        var published = false;
+        errdefer if (!published) self.allocator.free(owned_resource);
         try self.tcp_sockets.put(self.allocator, handle, .{
             .fd = fd,
             .role = role,
             .resource = owned_resource,
         });
+        published = true;
+        const value = self.store.lit(.{ .int = @intCast(handle) }) catch |err| {
+            const removed = self.tcp_sockets.fetchRemove(handle).?;
+            self.allocator.free(removed.value.resource);
+            return err;
+        };
         self.commitTcpHandle(handle);
         return .{ .handle = handle, .value = value };
     }
