@@ -508,10 +508,10 @@ cette fonction. La vérification cryptographique, les identités d'horloge,
 les epochs et les garanties inter-nœuds restent des responsabilités
 distinctes (#522 et travaux de provenance).
 
-Les autres familles de métriques sont traitées avec une politique
-conservatrice et peuvent retourner `insufficient_evidence`. Cette première
-tranche ne prétend donc pas fournir une matrice complète de tous les
-providers. Elle empêche notamment les conversions implicites les plus
+Toutes les autres familles de métriques retournent actuellement
+`insufficient_evidence` : aucun tag de source seul ne suffit à inférer une
+attribution task, actor, process ou device. Cette première tranche ne prétend
+donc pas fournir une matrice complète de tous les providers. Elle empêche notamment les conversions implicites les plus
 dangereuses : CPU processus vers tâche, et énergie hardware vers processus.
 
 Tests : rejet d'une fausse attribution CPU processus/tâche, exigence de
