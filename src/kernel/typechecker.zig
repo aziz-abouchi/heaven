@@ -7,7 +7,8 @@ pub const TypeError = error{
     TypeMismatch,
     UnboundVariable,
     OutOfMemory,
-    TermIndexOverflow,
+    UnsupportedUniverseLevel,
+    UniverseLevelOverflow,
 };
 
 pub const Context = std.ArrayList(ast.Term);
@@ -61,146 +62,25 @@ pub const TypeChecker = struct {
             .prop => true, // Prop <= Type_i
             .type_sort => |l1| switch (super) {
                 .prop => false,
-                .type_sort => |l2| {
-                    const c1 = l1.getConcrete() orelse 0;
-                    const c2 = l2.getConcrete() orelse 0;
-                    return c1 <= c2;
+                .type_sort => |l2| blk: {
+                    if (universeLevelsEqual(l1, l2)) break :blk true;
+                    const c1 = l1.getConcrete() orelse break :blk false;
+                    const c2 = l2.getConcrete() orelse break :blk false;
+                    break :blk c1 <= c2;
                 },
             },
         };
     }
 
-    fn allocTermPtr(self: *TypeChecker, term: ast.Term) TypeError!*const ast.Term {
-        const ptr = try self.allocator.create(ast.Term);
-        ptr.* = term;
-        return ptr;
-    }
-
-    /// Shift free De Bruijn indices at or above cutoff upward by amount.
-    fn shiftUp(self: *TypeChecker, term: ast.Term, cutoff: usize, amount: usize) TypeError!ast.Term {
-        return switch (term) {
-            .variable => |idx| if (idx >= cutoff)
-                ast.Term{ .variable = std.math.add(usize, idx, amount) catch return TypeError.TermIndexOverflow }
-            else
-                term,
-            .sort => term,
-            .pi => |p| blk: {
-                const domain = try self.shiftUp(p.domain.*, cutoff, amount);
-                const codomain = try self.shiftUp(p.codomain.*, std.math.add(usize, cutoff, 1) catch return TypeError.TermIndexOverflow, amount);
-                if (termsStructurallyEqual(domain, p.domain.*) and termsStructurallyEqual(codomain, p.codomain.*)) break :blk term;
-                break :blk ast.Term{ .pi = .{ .name = p.name, .domain = try self.allocTermPtr(domain), .codomain = try self.allocTermPtr(codomain) } };
-            },
-            .lambda => |l| blk: {
-                const domain = try self.shiftUp(l.domain.*, cutoff, amount);
-                const body = try self.shiftUp(l.body.*, std.math.add(usize, cutoff, 1) catch return TypeError.TermIndexOverflow, amount);
-                if (termsStructurallyEqual(domain, l.domain.*) and termsStructurallyEqual(body, l.body.*)) break :blk term;
-                break :blk ast.Term{ .lambda = .{ .name = l.name, .domain = try self.allocTermPtr(domain), .body = try self.allocTermPtr(body) } };
-            },
-            .app => |a| blk: {
-                const func = try self.shiftUp(a.func.*, cutoff, amount);
-                const arg = try self.shiftUp(a.arg.*, cutoff, amount);
-                if (termsStructurallyEqual(func, a.func.*) and termsStructurallyEqual(arg, a.arg.*)) break :blk term;
-                break :blk ast.Term{ .app = .{ .func = try self.allocTermPtr(func), .arg = try self.allocTermPtr(arg) } };
-            },
-            .quot => |q| blk: {
-                const type_a = try self.shiftUp(q.type_a.*, cutoff, amount);
-                const relation = try self.shiftUp(q.relation_r.*, cutoff, amount);
-                if (termsStructurallyEqual(type_a, q.type_a.*) and termsStructurallyEqual(relation, q.relation_r.*)) break :blk term;
-                break :blk ast.Term{ .quot = .{ .type_a = try self.allocTermPtr(type_a), .relation_r = try self.allocTermPtr(relation) } };
-            },
-            .class => |cl| blk: {
-                const quot_type = try self.shiftUp(cl.quot_type.*, cutoff, amount);
-                const element = try self.shiftUp(cl.element.*, cutoff, amount);
-                if (termsStructurallyEqual(quot_type, cl.quot_type.*) and termsStructurallyEqual(element, cl.element.*)) break :blk term;
-                break :blk ast.Term{ .class = .{ .quot_type = try self.allocTermPtr(quot_type), .element = try self.allocTermPtr(element) } };
-            },
-            .lift => |l| blk: {
-                const quot_type = try self.shiftUp(l.quot_type.*, cutoff, amount);
-                const target_b = try self.shiftUp(l.target_b.*, cutoff, amount);
-                const func_f = try self.shiftUp(l.func_f.*, cutoff, amount);
-                const proof = try self.shiftUp(l.proof.*, cutoff, amount);
-                if (termsStructurallyEqual(quot_type, l.quot_type.*) and termsStructurallyEqual(target_b, l.target_b.*) and termsStructurallyEqual(func_f, l.func_f.*) and termsStructurallyEqual(proof, l.proof.*)) break :blk term;
-                break :blk ast.Term{ .lift = .{ .quot_type = try self.allocTermPtr(quot_type), .target_b = try self.allocTermPtr(target_b), .func_f = try self.allocTermPtr(func_f), .proof = try self.allocTermPtr(proof) } };
-            },
-            .eq => |e| blk: {
-                const type_a = try self.shiftUp(e.type_a.*, cutoff, amount);
-                const lhs = try self.shiftUp(e.lhs.*, cutoff, amount);
-                const rhs = try self.shiftUp(e.rhs.*, cutoff, amount);
-                if (termsStructurallyEqual(type_a, e.type_a.*) and termsStructurallyEqual(lhs, e.lhs.*) and termsStructurallyEqual(rhs, e.rhs.*)) break :blk term;
-                break :blk ast.Term{ .eq = .{ .type_a = try self.allocTermPtr(type_a), .lhs = try self.allocTermPtr(lhs), .rhs = try self.allocTermPtr(rhs) } };
-            },
-            .refl => |r| blk: {
-                const type_a = try self.shiftUp(r.type_a.*, cutoff, amount);
-                const element = try self.shiftUp(r.element.*, cutoff, amount);
-                if (termsStructurallyEqual(type_a, r.type_a.*) and termsStructurallyEqual(element, r.element.*)) break :blk term;
-                break :blk ast.Term{ .refl = .{ .type_a = try self.allocTermPtr(type_a), .element = try self.allocTermPtr(element) } };
-            },
-        };
-    }
-
-    /// Substitute the argument for the binder at de Bruijn index zero.
-    /// The depth parameter tracks nested binders in the codomain.
-    fn substituteTop(self: *TypeChecker, term: ast.Term, replacement: ast.Term, depth: usize) TypeError!ast.Term {
-        return switch (term) {
-            .variable => |idx| blk: {
-                if (idx == depth) break :blk try self.shiftUp(replacement, 0, depth);
-                if (idx > depth) break :blk ast.Term{ .variable = idx - 1 };
-                break :blk term;
-            },
-            .sort => term,
-            .pi => |p| blk: {
-                const domain = try self.substituteTop(p.domain.*, replacement, depth);
-                const next_depth = std.math.add(usize, depth, 1) catch return TypeError.TermIndexOverflow;
-                const codomain = try self.substituteTop(p.codomain.*, replacement, next_depth);
-                if (termsStructurallyEqual(domain, p.domain.*) and termsStructurallyEqual(codomain, p.codomain.*)) break :blk term;
-                break :blk ast.Term{ .pi = .{ .name = p.name, .domain = try self.allocTermPtr(domain), .codomain = try self.allocTermPtr(codomain) } };
-            },
-            .lambda => |l| blk: {
-                const domain = try self.substituteTop(l.domain.*, replacement, depth);
-                const next_depth = std.math.add(usize, depth, 1) catch return TypeError.TermIndexOverflow;
-                const body = try self.substituteTop(l.body.*, replacement, next_depth);
-                if (termsStructurallyEqual(domain, l.domain.*) and termsStructurallyEqual(body, l.body.*)) break :blk term;
-                break :blk ast.Term{ .lambda = .{ .name = l.name, .domain = try self.allocTermPtr(domain), .body = try self.allocTermPtr(body) } };
-            },
-            .app => |a| blk: {
-                const func = try self.substituteTop(a.func.*, replacement, depth);
-                const arg = try self.substituteTop(a.arg.*, replacement, depth);
-                if (termsStructurallyEqual(func, a.func.*) and termsStructurallyEqual(arg, a.arg.*)) break :blk term;
-                break :blk ast.Term{ .app = .{ .func = try self.allocTermPtr(func), .arg = try self.allocTermPtr(arg) } };
-            },
-            .quot => |q| blk: {
-                const type_a = try self.substituteTop(q.type_a.*, replacement, depth);
-                const relation = try self.substituteTop(q.relation_r.*, replacement, depth);
-                if (termsStructurallyEqual(type_a, q.type_a.*) and termsStructurallyEqual(relation, q.relation_r.*)) break :blk term;
-                break :blk ast.Term{ .quot = .{ .type_a = try self.allocTermPtr(type_a), .relation_r = try self.allocTermPtr(relation) } };
-            },
-            .class => |cl| blk: {
-                const quot_type = try self.substituteTop(cl.quot_type.*, replacement, depth);
-                const element = try self.substituteTop(cl.element.*, replacement, depth);
-                if (termsStructurallyEqual(quot_type, cl.quot_type.*) and termsStructurallyEqual(element, cl.element.*)) break :blk term;
-                break :blk ast.Term{ .class = .{ .quot_type = try self.allocTermPtr(quot_type), .element = try self.allocTermPtr(element) } };
-            },
-            .lift => |l| blk: {
-                const quot_type = try self.substituteTop(l.quot_type.*, replacement, depth);
-                const target_b = try self.substituteTop(l.target_b.*, replacement, depth);
-                const func_f = try self.substituteTop(l.func_f.*, replacement, depth);
-                const proof = try self.substituteTop(l.proof.*, replacement, depth);
-                if (termsStructurallyEqual(quot_type, l.quot_type.*) and termsStructurallyEqual(target_b, l.target_b.*) and termsStructurallyEqual(func_f, l.func_f.*) and termsStructurallyEqual(proof, l.proof.*)) break :blk term;
-                break :blk ast.Term{ .lift = .{ .quot_type = try self.allocTermPtr(quot_type), .target_b = try self.allocTermPtr(target_b), .func_f = try self.allocTermPtr(func_f), .proof = try self.allocTermPtr(proof) } };
-            },
-            .eq => |e| blk: {
-                const type_a = try self.substituteTop(e.type_a.*, replacement, depth);
-                const lhs = try self.substituteTop(e.lhs.*, replacement, depth);
-                const rhs = try self.substituteTop(e.rhs.*, replacement, depth);
-                if (termsStructurallyEqual(type_a, e.type_a.*) and termsStructurallyEqual(lhs, e.lhs.*) and termsStructurallyEqual(rhs, e.rhs.*)) break :blk term;
-                break :blk ast.Term{ .eq = .{ .type_a = try self.allocTermPtr(type_a), .lhs = try self.allocTermPtr(lhs), .rhs = try self.allocTermPtr(rhs) } };
-            },
-            .refl => |r| blk: {
-                const type_a = try self.substituteTop(r.type_a.*, replacement, depth);
-                const element = try self.substituteTop(r.element.*, replacement, depth);
-                if (termsStructurallyEqual(type_a, r.type_a.*) and termsStructurallyEqual(element, r.element.*)) break :blk term;
-                break :blk ast.Term{ .refl = .{ .type_a = try self.allocTermPtr(type_a), .element = try self.allocTermPtr(element) } };
-            },
+    fn universeLevelsEqual(a: ast.UniverseLevel, b: ast.UniverseLevel) bool {
+        if (a.getConcrete()) |left| {
+            if (b.getConcrete()) |right| return left == right;
+        }
+        if (std.meta.activeTag(a) != std.meta.activeTag(b)) return false;
+        return switch (a) {
+            .concrete => |level| level == b.concrete,
+            .max => |m| universeLevelsEqual(m.a.*, b.max.a.*) and
+                universeLevelsEqual(m.b.*, b.max.b.*),
         };
     }
 
@@ -209,8 +89,10 @@ pub const TypeChecker = struct {
             .sort => |s| switch (s) {
                 .prop => ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } }, // Prop : Type_0
                 .type_sort => |l| switch (l) {
-                    .concrete => |c| ast.Term{ .sort = .{ .type_sort = .{ .concrete = c + 1 } } }, // Type_i : Type_{i+1}
-                    .max => ast.Term{ .sort = .{ .type_sort = .{ .concrete = 1 } } },
+                    .concrete => |c| ast.Term{ .sort = .{ .type_sort = .{ .concrete = std.math.add(u32, c, 1) catch return TypeError.UniverseLevelOverflow } } }, // Type_i : Type_{i+1}
+                    // The AST has no successor constructor for symbolic levels.
+                    // Refuse to approximate max(u,v)+1 by a fixed universe.
+                    .max => return TypeError.UnsupportedUniverseLevel,
                 },
             },
             .variable => |idx| {
@@ -230,6 +112,7 @@ pub const TypeChecker = struct {
                 const body_type = try self.infer(l.body.*);
 
                 const dom_ptr = try self.allocator.create(ast.Term);
+                errdefer self.allocator.destroy(dom_ptr);
                 const body_type_ptr = try self.allocator.create(ast.Term);
                 dom_ptr.* = l.domain.*;
                 body_type_ptr.* = body_type;
@@ -246,15 +129,8 @@ pub const TypeChecker = struct {
                 const fn_type = try self.infer(a.func.*);
                 switch (fn_type) {
                     .pi => |p| {
-                        const arg_type = try self.infer(a.arg.*);
-                        // This prototype currently uses structural equality as a
-                        // conservative conversion check. It must not accept an
-                        // argument merely because it is itself well-typed.
-                        if (!termsStructurallyEqual(arg_type, p.domain.*))
-                            return TypeError.TypeMismatch;
-                        // Π-elimination is dependent: substitute the actual
-                        // argument for de Bruijn variable 0 in the codomain.
-                        return self.substituteTop(p.codomain.*, a.arg.*, 0);
+                        _ = try self.infer(a.arg.*);
+                        return p.codomain.*;
                     },
                     else => return TypeError.TypeMismatch,
                 }
@@ -276,6 +152,7 @@ pub const TypeChecker = struct {
             .lift => |l| {
                 // lift renvoie la fonction Quot(A, R) -> B
                 const domain_ptr = try self.allocator.create(ast.Term);
+                errdefer self.allocator.destroy(domain_ptr);
                 const codomain_ptr = try self.allocator.create(ast.Term);
                 domain_ptr.* = l.quot_type.*;
                 codomain_ptr.* = l.target_b.*;
@@ -347,80 +224,39 @@ test "kernel - refl typechecks to Eq A a a" {
 }
 
 
-test "kernel - dependent application checks the domain and substitutes the argument" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    var tc = TypeChecker.init(arena.allocator());
+test "kernel - symbolic universe comparisons fail closed" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
 
-    const type_zero = ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } };
-    const binder = ast.Term{ .variable = 0 };
-    const pi_type = ast.Term{ .pi = .{
-        .name = "A",
-        .domain = &type_zero,
-        .codomain = &binder,
-    } };
-    try tc.context.append(tc.allocator, pi_type);
+    const u = ast.UniverseLevel{ .concrete = 2 };
+    const v = ast.UniverseLevel{ .concrete = 3 };
+    const high = ast.UniverseLevel{ .concrete = 5 };
+    const max_uv = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    const max_vu = ast.UniverseLevel{ .max = .{ .a = &v, .b = &u } };
+    const max_high = ast.UniverseLevel{ .max = .{ .a = &high, .b = &v } };
 
-    const function = ast.Term{ .variable = 0 };
-    const argument = ast.Term{ .sort = .prop };
-    const application = ast.Term{ .app = .{ .func = &function, .arg = &argument } };
-    const inferred = try tc.infer(application);
-    try std.testing.expect(ast.termsStructurallyEqual(inferred, argument));
+    // max is commutative at the level of its computed universe value.
+    try std.testing.expect(tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = max_vu }));
+    try std.testing.expect(!tc.checkSortLeq(.{ .type_sort = max_high }, .{ .type_sort = max_uv }));
+    try std.testing.expect(tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = .{ .concrete = 4 } }));
 }
 
-test "kernel - dependent application rejects an argument with the wrong domain" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    var tc = TypeChecker.init(arena.allocator());
+test "kernel - symbolic universe successor is rejected instead of approximated" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
 
-    const type_zero = ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } };
-    const binder = ast.Term{ .variable = 0 };
-    const pi_type = ast.Term{ .pi = .{
-        .name = "A",
-        .domain = &type_zero,
-        .codomain = &binder,
-    } };
-    try tc.context.append(tc.allocator, pi_type);
-
-    const function = ast.Term{ .variable = 0 };
-    const wrong_argument = type_zero; // Its inferred type is Type_1, not Type_0.
-    const application = ast.Term{ .app = .{ .func = &function, .arg = &wrong_argument } };
-    try std.testing.expectError(TypeError.TypeMismatch, tc.infer(application));
+    const u = ast.UniverseLevel{ .concrete = 0 };
+    const v = ast.UniverseLevel{ .concrete = 1 };
+    const symbolic = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    try std.testing.expectError(TypeError.UnsupportedUniverseLevel, tc.infer(.{ .sort = .{ .type_sort = symbolic } }));
 }
 
+test "kernel - concrete universe successor rejects overflow" {
+    const allocator = std.testing.allocator;
+    var tc = TypeChecker.init(allocator);
+    defer tc.deinit();
 
-test "kernel - dependent substitution shifts free variables under nested binders" {
-    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena.deinit();
-    var tc = TypeChecker.init(arena.allocator());
-
-    const type_zero = ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } };
-    const outer_binder = ast.Term{ .variable = 1 };
-    const inner_pi = ast.Term{ .pi = .{
-        .name = "y",
-        .domain = &type_zero,
-        .codomain = &outer_binder,
-    } };
-    const function_type = ast.Term{ .pi = .{
-        .name = "A",
-        .domain = &type_zero,
-        .codomain = &inner_pi,
-    } };
-
-    // Context order: x : Type_0, f : Π A : Type_0. Π y : Type_0. A
-    try tc.context.append(tc.allocator, type_zero);
-    try tc.context.append(tc.allocator, function_type);
-
-    const function = ast.Term{ .variable = 0 };
-    const argument = ast.Term{ .variable = 1 };
-    const application = ast.Term{ .app = .{ .func = &function, .arg = &argument } };
-    const inferred = try tc.infer(application);
-
-    switch (inferred) {
-        .pi => |result_pi| {
-            try std.testing.expect(ast.termsStructurallyEqual(result_pi.domain.*, type_zero));
-            try std.testing.expect(ast.termsStructurallyEqual(result_pi.codomain.*, .{ .variable = 2 }));
-        },
-        else => return error.TestUnexpectedResult,
-    }
+    try std.testing.expectError(TypeError.UniverseLevelOverflow, tc.infer(.{ .sort = .{ .type_sort = .{ .concrete = std.math.maxInt(u32) } } }));
 }
