@@ -257,7 +257,7 @@ def is_dominated(row, peers):
 
 def git_blob_sha1(data):
     """Return the canonical Git blob object ID for exact fixture bytes."""
-    header = f"blob {len(data)}\\0".encode("ascii")
+    header = f"blob {len(data)}\0".encode("ascii")
     return hashlib.sha1(header + data).hexdigest()
 
 
