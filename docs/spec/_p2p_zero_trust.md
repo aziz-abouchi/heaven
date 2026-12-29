@@ -239,3 +239,10 @@ Tests adversariaux : connexions au-delà du plafond, clients silencieux, headers
 ## 21. Audit des chemins actifs et limites
 
 Au 2026-12-29, les sources actives examinées montrent que le serveur vérifie déjà qu'un message routé annonce le PeerId associé à sa session (`SenderMismatch`), et que les trames et files possèdent des plafonds individuels. Ces protections sont utiles, mais ne compensent ni l'inscription sans authentification, ni l'absence de limite globale pré-authentification, ni le listener ouvert à toutes les interfaces, ni le transport serveur TLS absent du wrapper audité. Les tests existants de remplacement de session valident le comportement fonctionnel actuel, pas sa sûreté : le takeover doit devenir conditionné à un handshake frais et valide (#707).
+
+
+## 22. Laboratoire adversarial déterministe
+
+Les scénarios de sécurité multi-nœuds ne doivent pas dépendre de pairs publics ni de sleeps réels fragiles. Le laboratoire #716 prévoit des nœuds virtuels isolés, un scheduler déterministe, une horloge monotone virtuelle, des liens simulant latence/perte/duplication/réordonnancement/partition/reconnexion, des pairs adversariaux configurables, la capture et minimisation de traces, et des rapports CI reproductibles. Il réutilisera QuickCheck/Fuzzer/Loadtest Heaven lorsque cela convient.
+
+Les oracles vérifient les invariants (aucune admission non authentifiée, aucune escalade de rôle, anti-rejeu, révocation, budgets globaux, intégrité des preuves) plutôt que la simple présence de réponses attendues. Les rapports distinguent passé, échoué, non supporté, non testé et budget épuisé. Un test simulé réussi n'est jamais présenté comme une preuve de sécurité cryptographique.
