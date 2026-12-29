@@ -17,7 +17,7 @@ pub const HEADER_BYTES: usize = 12;
 pub const MAX_ENVELOPES: usize = 64;
 pub const MAX_BYTES: usize = HEADER_BYTES + MAX_ENVELOPES * ENVELOPE_BYTES;
 
-pub const EncodeError = error{TooManyEnvelopes, OutputTooSmall};
+pub const EncodeError = error{TooManyEnvelopes, InvalidEnvelope};
 pub const DecodeError = error{
     BadMagic,
     UnsupportedVersion,
@@ -58,7 +58,7 @@ pub fn encode(envelopes: []const Envelope) EncodeError!Encoded {
     putInt(&out.bytes, &pos, u16, @intCast(envelopes.len));
 
     for (envelopes) |e| {
-        e.validate() catch return error.OutputTooSmall;
+        e.validate() catch return error.InvalidEnvelope;
         putInt(&out.bytes, &pos, u16, e.version);
         putInt(&out.bytes, &pos, u8, @intFromEnum(e.kind));
         putInt(&out.bytes, &pos, u8, @intFromEnum(e.unit));
@@ -132,15 +132,17 @@ fn putBytes(dst: []u8, pos: *usize, src: []const u8) void {
 }
 
 fn putInt(dst: []u8, pos: *usize, comptime T: type, value: T) void {
-    std.mem.writeInt(T, dst[pos.* .. pos.* + @sizeOf(T)][0..@sizeOf(T)], value, .little);
-    pos.* += @sizeOf(T);
+    var encoded: [@sizeOf(T)]u8 = undefined;
+    std.mem.writeInt(T, &encoded, value, .little);
+    putBytes(dst, pos, &encoded);
 }
 
 fn readInt(bytes: []const u8, pos: *usize, comptime T: type) DecodeError!T {
     if (pos.* + @sizeOf(T) > bytes.len) return error.UnexpectedEof;
-    const value = std.mem.readInt(T, bytes[pos.* .. pos.* + @sizeOf(T)][0..@sizeOf(T)], .little);
+    var encoded: [@sizeOf(T)]u8 = undefined;
+    @memcpy(&encoded, bytes[pos.* .. pos.* + @sizeOf(T)]);
     pos.* += @sizeOf(T);
-    return value;
+    return std.mem.readInt(T, &encoded, .little);
 }
 
 fn readEnum(comptime T: type, bytes: []const u8, pos: *usize) DecodeError!T {
@@ -195,5 +197,10 @@ test "HVP2 rejects invalid enum and metric tags" {
     var encoded = try encode(&.{e});
     // First envelope kind tag begins after the 12-byte header and version.
     encoded.bytes[14] = 255;
+    try std.testing.expectError(error.InvalidTag, decode(encoded.slice()));
+
+    encoded = try encode(&.{e});
+    // Metric tag follows the four one-byte enum tags.
+    encoded.bytes[18] = 255;
     try std.testing.expectError(error.InvalidTag, decode(encoded.slice()));
 }
