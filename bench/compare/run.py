@@ -274,7 +274,9 @@ def percentile(values, fraction):
 
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
-    axes = ("wall_median_seconds", "rss_median_kib", "energy_median_uj")
+    # Package RAPL includes unrelated host activity; it is context, not a
+    # per-implementation metric. RSS is process-scoped but remains sampled.
+    axes = ("wall_median_seconds", "rss_median_kib")
     successful = [row for row in peers if row.get("status") == "success"]
     return [axis for axis in axes if successful and
             all(row.get(axis) is not None for row in successful)]
@@ -407,6 +409,15 @@ def main():
                 warmup = run_measured(row["run_command"], args.timeout)
                 row["warmup_status"] = warmup["status"]
                 row["warmup_stdout"] = observed_output(warmup)
+                if warmup["status"] == "unavailable":
+                    # Preserve a missing runtime/tool as an availability issue;
+                    # do not collapse it into a wrong-output or program failure.
+                    row["status"] = "unavailable"
+                    row["runtime_error"] = warmup.get("error")
+                    row["warmup"] = warmup
+                    missing_tool = True
+                    result["implementations"].append(row)
+                    continue
                 if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
                     row["status"] = "wrong_output_or_runtime_failure"
                     row["warmup"] = warmup
@@ -426,7 +437,11 @@ def main():
                     sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
                     sample["round"] = round_index
                     sample["position_in_round"] = position
-                    if not sample["output_matches"]:
+                    if sample["status"] == "unavailable":
+                        row["status"] = "unavailable"
+                        row["runtime_error"] = sample.get("error")
+                        missing_tool = True
+                    elif not sample["output_matches"]:
                         row["status"] = "invalid_result"
                         hard_failure = True
                     row["runs"].append(sample)
