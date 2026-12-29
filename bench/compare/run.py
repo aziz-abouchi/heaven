@@ -252,6 +252,9 @@ def main():
     for workload in manifest["workloads"]:
         result = {"id": workload["id"], "unit": workload.get("unit"),
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
+                  "profile": workload.get("profile", "unspecified"),
+                  "comparison_class": workload.get("comparison_class", "unspecified"),
+                  "comparability_notes": workload.get("comparability_notes"),
                   "implementations": []}
         for impl in workload["implementations"]:
             language = impl["language"]
@@ -290,6 +293,10 @@ def main():
                 row = {
                     "language": language, "compiler": impl.get("compiler"),
                     "compile_kind": impl.get("compile_kind", "compile"),
+                    "numeric_representation": impl.get("numeric_representation"),
+                    "memory_management": impl.get("memory_management"),
+                    "access_semantics": impl.get("access_semantics"),
+                    "implementation_strategy": impl.get("implementation_strategy"),
                     "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
@@ -353,7 +360,7 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "status",
+        "workload", "profile", "comparison_class", "language", "compiler", "compile_kind", "compiler_version", "runtime_version", "numeric_representation", "memory_management", "access_semantics", "implementation_strategy", "status",
         "build_seconds", "wall_median_seconds", "wall_p95_seconds", "wall_p99_seconds", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
@@ -364,8 +371,9 @@ def main():
         writer.writeheader()
         for workload in report["workloads"]:
             for row in workload["implementations"]:
-                writer.writerow({"workload": workload["id"], **{
-                    key: row.get(key) for key in columns if key != "workload"
+                writer.writerow({"workload": workload["id"], "profile": workload.get("profile"),
+                    "comparison_class": workload.get("comparison_class"), **{
+                    key: row.get(key) for key in columns if key not in {"workload", "profile", "comparison_class"}
                 }})
     print(f"Rapport JSON : {output.relative_to(ROOT) if output.is_relative_to(ROOT) else output}")
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
