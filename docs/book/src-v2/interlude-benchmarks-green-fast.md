@@ -95,6 +95,8 @@ Le workload `fib_recursive_30` est désormais présent dans le manifeste de main
 9. Réseau local puis multi-nœuds, pertes et latences.
 10. WASM/WASI, taille d'artefact et coût des appels d'interface.
 
+Pour les services et runtimes long-vivants, ces familles doivent être exercées sous charge idle, nominale, burst, saturée et long-run. Il faut publier latence p50/p95/p99, débit servi et offert, erreurs/timeouts, CPU par requête, mémoire au plateau et coût de récupération après burst. L'énergie RAPL doit être publiée comme mesure package brute ; un coût énergétique par requête est seulement amorti au niveau package, jamais attribué au processus. Les détails et règles de comparabilité sont dans la spécification de matrice.
+
 Chaque workload doit vérifier la sortie et les propriétés sémantiques avant toute mesure. Fournir une variante idiomatique et, lorsque pertinent, une variante algorithmique contrainte, clairement étiquetées.
 
 ## Règles de publication
