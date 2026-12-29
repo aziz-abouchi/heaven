@@ -41,34 +41,43 @@ lorsqu'elles ne sont pas déjà présentes.
 
 ### Premier programme
 
-Le dépôt fournit [`examples/fib.hvn`](examples/fib.hvn) :
+Le premier parcours privilégie les équations et les clauses ordonnées :
 
 ```heaven
-fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
+fib 0 = 0
+fib 1 = 1
+fib n = fib (n - 1) + fib (n - 2)
 
 fib 25
 ```
 
-Exécuter le programme avec les deux moteurs disponibles :
+Le fichier est disponible dans [`examples/fib.hvn`](examples/fib.hvn).
+Exécuter les deux moteurs :
 
 ```sh
 ./zig-out/bin/heaven run examples/fib.hvn
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 
-Compiler le sous-ensemble MIR/QBE en natif :
+Résultat attendu : `75025`. Les clauses de base sont essayées avant
+la clause générale. Le parcours AST et le parcours MIR n'ont pas une
+couverture identique pour toutes les constructions du langage.
+
+### Premier binaire natif
+
+Le sous-ensemble MIR/QBE ne compile pas encore toutes les fonctions à
+clauses paramétrées. Pour découvrir le chemin natif, un exemple distinct
+et volontairement compatible avec ce sous-ensemble est fourni :
 
 ```sh
-./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
+./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
 ./fib
 ```
 
-Résultat attendu : `75025`.
-
-> Cet exemple conserve volontairement `if` : le sous-ensemble MIR/QBE
-> documenté actuellement ne compile pas encore les fonctions à clauses
-> paramétrées. Dans le langage et les exemples interprétés, préférer les
-> équations multi-clauses et les gardes lorsque les cas s'y prêtent.
+Cet exemple utilise `if` pour rester dans le sous-ensemble QBE actuel.
+Il ne remplace pas les équations comme forme de branchement privilégiée
+dans le parcours du langage. Un rejet explicite d'une construction par
+QBE indique une limite du backend, pas une compilation réussie.
 
 L'outillage développeur et ses contrats sont décrits dans
 [`docs/TOOLING.md`](docs/TOOLING.md). Le diagnostic initial s'exécute avec
