@@ -35,3 +35,7 @@ The scheduler budget read model is evidence-aware and scope-checked:
 
 This tranche is accounting and inspection only. It does not collect per-task CPU by itself, enforce quotas, preempt execution, capture continuations, or migrate work. The scheduler's existing charge operation remains a caller-supplied accounting boundary; the source and attribution validity of each sample must be established upstream.
 Estimated observations produce distinct estimated budget states; they must not be treated as hard-limit enforcement evidence. Only a valid observation with the required scope and sufficient precision may support a hard enforcement decision.
+
+## Profiler ABI projection
+
+The profiler now provides a process-only adapter into the existing `abi.Profile` fields via `toProfileSnapshot`. It preserves a `process` scope wrapper and deliberately omits package energy, current RSS, temperature and network values from the Profile projection when their scope or meaning does not match the ABI field. The wrapper is not yet a serialized ProfileTree node; see #511 for the versioned per-metric scope/provenance envelope.
