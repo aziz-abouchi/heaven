@@ -723,3 +723,63 @@ les gauges matérielles exigent cette déclaration, mais acceptent
 Cette déclaration reste non authentifiée. Une future version du wire format
 devra encoder la présence de façon native plutôt que dépendre d'un booléen
 hors enveloppe.
+
+
+## Contrat provider-aware initial (additif, sans changement HVP2 v2)
+
+Le module `provider_contract.zig` introduit un descripteur déclaratif
+`ProviderContract`, distinct de l'enveloppe d'observation. Il associe
+l'identité/version du provider, Kind/Unit/Scope/ClockDomain, la sémantique
+(`delta`, `cumulative`, `gauge`, `high_water_mark`, `rate`), la politique
+de reset/wraparound, le mode d'échantillonnage et les exigences de timestamp
+ou de calibration.
+
+Le validateur rejette les identités/version absentes, les unités ou
+sémantiques incompatibles, les politiques de reset manquantes, les largeurs
+de wraparound incohérentes, les couples scope/horloge incompatibles et
+l'absence de calibration pour température/fréquence. Les compteurs doivent
+déclarer une politique de reset ; un wrap exige une largeur de 1 à 64 bits.
+Les gauges/high-water marks déclarent `not_applicable` pour le reset.
+Les gauges RSS, température et fréquence exigent explicitement un timestamp.
+
+Cette première structure ne prouve pas que le provider respecte sa
+déclaration. Elle ne mesure pas la perte d'échantillons, ne vérifie pas la
+calibration, n'authentifie pas l'identité et n'autorise pas encore
+automatiquement l'attribution d'instructions ou de réseau. Le champ
+`sampling` décrit la méthode déclarée ; il ne rend pas une mesure
+multiplexée exacte. Le contrat est additif et ne modifie pas les octets
+HVP2 v2. Les preuves cryptographiques, les règles de reset observées et
+la liaison entre descripteur et chaque enveloppe restent à implémenter.
+
+
+La variante `rate` est réservée dans le vocabulaire, mais n'est acceptée
+par aucune famille dans cette première version : il manque une unité
+dimensionnelle explicite « quantité par durée » et un contrat de fenêtre
+approprié. Elle ne doit pas être interprétée comme un delta ou une gauge.
+
+
+### Liaison contract-observation
+
+Le contrat provider contient aussi la famille `Source`. La méthode
+`validateObservation` valide d'abord le contrat et l'enveloppe, puis exige
+l'égalité exacte de Kind, Unit, Scope, ClockDomain et Source. La présence
+temporelle est transmise séparément, afin de ne pas déduire l'absence de
+timestamp de la valeur zéro.
+
+Le contrat expose un identifiant déterministe non cryptographique calculé
+sur l'ensemble de ses champs, avec encodage little-endian des scalaires et
+marqueur explicite pour la calibration optionnelle. Cet identifiant détecte
+les changements de configuration, mais ne prouve ni l'identité du provider
+ni l'intégrité de l'observation. La validation Source/ClockDomain reste une
+matrice conservative de familles ; elle ne remplace pas l'évidence
+d'attribution et ne lie pas encore cryptographiquement une observation à
+un contrat.
+
+
+Le contrat distingue désormais `provider_version` de `contract_version` :
+la première identifie la version déclarée du fournisseur, la seconde la
+version du schéma de contrat. Les deux participent à l'identité canonique.
+La liaison d'une observation vérifie aussi la famille Source, en plus de
+Kind/Unit/Scope/ClockDomain. Cela reste une vérification déclarative :
+sans liaison authentifiée, un provider peut mentir sur son identité ou ses
+capacités.
