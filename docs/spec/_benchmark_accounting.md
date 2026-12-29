@@ -75,3 +75,8 @@ Le chantier de fixtures appariées (boucle contre boucle, récursion contre réc
 
 
 Le validateur du manifeste exige maintenant, pour chaque implémentation, un nom de langage, un compilateur, un chemin source, une commande de compilation, une commande d'exécution, une stratégie algorithmique et une empreinte Git blob. `expected_stdout` doit être une chaîne, mais peut être vide : un programme silencieux est un résultat valide si le contrat du workload le prévoit. Les tests de `ru_maxrss` respectent les unités documentées par plateforme ; sur les autres systèmes POSIX, la valeur reste indisponible plutôt que supposée en KiB.
+
+
+## Fixture récursive appariée
+
+Le manifeste ajoute `fib_recursive_30` avec la même récurrence naïve non terminale dans Heaven, C, Rust et Zig. Le résultat attendu est `832040`. Le compte sémantique déclaré est 2 692 537 appels de fonction, obtenu par `C(0)=C(1)=1`, `C(n)=1+C(n-1)+C(n-2)` et donc `C(n)=2F(n+1)-1`. Ce compte caractérise le travail au niveau source ; il ne prétend pas mesurer le nombre d'appels conservés après optimisation ni les instructions machine. Les fixtures C, Rust et Zig déclarent explicitement `noinline` pour limiter les transformations par inlining. La comparaison doit rester interprétée comme une comparaison d'implémentations compilées, pas comme une preuve d'équivalence de code machine.
