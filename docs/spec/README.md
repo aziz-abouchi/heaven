@@ -249,3 +249,8 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [River continuation leases v1](./_river_continuation_leases_v1.md)
 - [Sécurité Vessel et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
 - [`_qtt_usage_analysis.md`](./_qtt_usage_analysis.md): conservative, path-sensitive usage intervals and the current QTT soundness boundary.
+
+
+## Mesure et performance
+
+- [Contrat des unités de travail sémantiques](./_benchmark_work_units.md) — unités de travail par invocation, compte effectif, débit d'invocations distinct du débit métier et comparabilité.
