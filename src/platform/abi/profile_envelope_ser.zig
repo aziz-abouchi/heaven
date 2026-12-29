@@ -204,3 +204,34 @@ test "HVP2 rejects invalid enum and metric tags" {
     encoded.bytes[18] = 255;
     try std.testing.expectError(error.InvalidTag, decode(encoded.slice()));
 }
+
+
+test "HVP2 rejects every strict prefix of a valid payload" {
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .{ .measured = 7 },
+        .clock_domain = .thread_cpu,
+        .quality = .exact,
+        .availability_reason = .none,
+    };
+    const encoded = try encode(&.{e});
+    for (0..encoded.len) |end| {
+        const result = decode(encoded.slice()[0..end]);
+        try std.testing.expectError(
+            if (end < HEADER_BYTES) error.UnexpectedEof else error.LengthMismatch,
+            result,
+        );
+    }
+}
+
+test "HVP2 rejects excessive count before envelope reads" {
+    const encoded = try encode(&.{});
+    var corrupt = encoded;
+    // count is the final two bytes of the fixed header.
+    corrupt.bytes[10] = @intCast(MAX_ENVELOPES + 1);
+    corrupt.bytes[11] = 0;
+    try std.testing.expectError(error.TooManyEnvelopes, decode(corrupt.slice()));
+}
