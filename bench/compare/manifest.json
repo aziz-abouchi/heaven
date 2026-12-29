@@ -83,6 +83,44 @@
           ],
           "source_git_blob_sha1": "b9fd483303dd5f897359458ee0317644e274181f",
           "algorithmic_strategy": "iterative_loop"
+        },
+        {
+          "language": "C++",
+          "compiler": "g++ -O3",
+          "source": "bench/compare/programs/sum_squares.cpp",
+          "compile": [
+            "g++",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "-std=c++20",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "000d7c5b97160894d024c73311a685442a1a2fd3",
+          "algorithmic_strategy": "iterative_loop"
+        },
+        {
+          "language": "Go",
+          "compiler": "go build",
+          "source": "bench/compare/programs/sum_squares.go",
+          "compile": [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "{binary}",
+            "{source}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "068f82968679883f8b0cc8d3d4820bf26cdf8ea1",
+          "algorithmic_strategy": "iterative_loop"
         }
       ],
       "work_unit_name": "terms",
@@ -170,6 +208,44 @@
           ],
           "source_git_blob_sha1": "444175675d1e480fb2a2326f0db42259ad25d38f",
           "algorithmic_strategy": "iterative_two_pass"
+        },
+        {
+          "language": "C++",
+          "compiler": "g++ -O3",
+          "source": "bench/compare/programs/memory_touch.cpp",
+          "compile": [
+            "g++",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "-std=c++20",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "6d801c03de08b62d138c28fcd5d2344cfab26738",
+          "algorithmic_strategy": "iterative_two_pass"
+        },
+        {
+          "language": "Go",
+          "compiler": "go build",
+          "source": "bench/compare/programs/memory_touch.go",
+          "compile": [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "{binary}",
+            "{source}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "226c05bf9c1ff82df87bdb26b0fe031032ae2cb1",
+          "algorithmic_strategy": "managed_slice_two_pass"
         }
       ],
       "work_unit_name": "element_accesses",
@@ -258,6 +334,44 @@
             "{binary}"
           ],
           "source_git_blob_sha1": "78cd598e31c604f4c97361513532b73eeb191cd2",
+          "algorithmic_strategy": "non_tail_recursive"
+        },
+        {
+          "language": "C++",
+          "compiler": "g++ -O3",
+          "source": "bench/compare/programs/fib_recursive.cpp",
+          "compile": [
+            "g++",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "-std=c++20",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "f3cecbfaa2487bb1fcc0281b30efb735afa4e559",
+          "algorithmic_strategy": "non_tail_recursive"
+        },
+        {
+          "language": "Go",
+          "compiler": "go build",
+          "source": "bench/compare/programs/fib_recursive.go",
+          "compile": [
+            "go",
+            "build",
+            "-trimpath",
+            "-o",
+            "{binary}",
+            "{source}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "c66896673a6f933080b4ceee833a843386e1d5f2",
           "algorithmic_strategy": "non_tail_recursive"
         }
       ],
