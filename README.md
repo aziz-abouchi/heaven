@@ -169,6 +169,8 @@ les fixtures et le script `tests/diff/run.sh`.
 - [Apprendre le langage Heaven](docs/HEAVEN_LANGUAGE.md) : ordre de lecture,
   progression pédagogique, pipeline et statuts des fonctionnalités.
 - [Guide pédagogique et lignées](https://aziz-abouchi.github.io/heaven/LEARNING_GUIDE.html) : parcours progressif, Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda.
+- [Benchmarks Green & Fast](bench/compare/README.md) : lancer les comparaisons reproductibles et lire les rapports.
+- [Matrice des 15 langages](docs/spec/_benchmark_matrix.md) : profils, workloads et limites de comparabilité.
 - [Interlude Green & Fast](docs/book/src-v2/interlude-benchmarks-green-fast.md) : comprendre les profils de benchmark, les mesures et leurs limites.
 - [Contrat pédagogique](docs/spec/_learning_experience.md) : progression, exemples exécutables, illustrations et liens vers les spécifications.
 
