@@ -70,3 +70,8 @@ paires contrôlées et la séparation des rapports.
 Les chantiers [#633](https://github.com/aziz-abouchi/heaven/issues/633), [#635](https://github.com/aziz-abouchi/heaven/issues/635) et [#636](https://github.com/aziz-abouchi/heaven/issues/636) couvrent respectivement les workloads appariés/JIT long-vivant, les ressources et builds cold/warm/incrémentaux, puis l'archivage des campagnes. L'issue [#638](https://github.com/aziz-abouchi/heaven/issues/638) transforme les écarts mesurés en travail d'optimisation profilé du compilateur et du backend.
 
 La matrice des langages cibles est spécifiée dans [`_benchmark_matrix.md`](../../docs/spec/_benchmark_matrix.md). Un langage inscrit dans cette matrice n'est pas nécessairement déjà implémenté dans le runner.
+
+
+## Attribution et unités de travail
+
+Le runner utilise `wait4` pour le CPU et le pic RSS du processus enfant direct lorsque disponible. Les unités sémantiques déclarées sont distinctes des instructions machine. Voir [`docs/spec/_benchmark_accounting.md`](../../docs/spec/_benchmark_accounting.md) et l'interlude [Mesurer le travail utile](../../docs/book/src-v2/interlude-benchmark-work-units.md).
