@@ -7,6 +7,7 @@ const clock_mod = @import("clock_identity.zig");
 
 pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
+pub const Window = clock_mod.Window;
 
 pub const DeltaQuality = enum { exact, sampled };
 
@@ -14,6 +15,9 @@ pub const Delta = struct {
     value: u64,
     quality: DeltaQuality,
     wrapped: bool = false,
+    /// Elapsed collection interval, present only for bound stream ingestion.
+    /// Raw CounterTracker observations have no collection clock and leave it null.
+    collection_window: ?Window = null,
 };
 
 pub const ObservationResult = union(enum) {
