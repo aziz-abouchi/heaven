@@ -558,45 +558,6 @@ def main():
                     result["implementations"].append(row)
                     continue
                 result["implementations"].append(row)
-                    continue
-                for index in range(args.runs):
-                    sample = run_measured(row["run_command"], args.timeout)
-                    actual = observed_output(sample)
-                    sample["output_matches"] = sample["status"] == "success" and actual == normalize_output(workload["expected_stdout"])
-                    if not sample["output_matches"]:
-                        row["status"] = "invalid_result"
-                        hard_failure = True
-                    row["runs"].append(sample)
-                walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")]
-                cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")]
-                rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")]
-                energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")]
-                row.update({
-                    "wall_median_seconds": median(walls),
-                    "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
-                    "throughput_units_per_second": semantic_throughput(work_units_per_invocation, median(walls)),
-                    "work_units_per_invocation": work_units_per_invocation,
-                    "work_unit_name": work_unit_name,
-                    "invocations_requested": args.runs,
-                    "invocations_effective": len(walls),
-                    "wall_min_seconds": min(walls) if walls else None,
-                    "wall_max_seconds": max(walls) if walls else None,
-                    "wall_mad_seconds": median_absolute_deviation(walls),
-                    "wall_p90_seconds": percentile(walls, 0.90),
-                    "wall_p95_seconds": percentile(walls, 0.95),
-                    "wall_p99_seconds": percentile(walls, 0.99),
-                    "wall_median_bootstrap_ci95_seconds": bootstrap_median_ci(
-                        walls, args.bootstrap_iterations, 0.95, args.seed + order_index),
-                    "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
-                    "energy_median_uj": median(energy),
-                    "cpu_available": any(v is not None for v in cpus),
-                    "rss_available": any(v is not None for v in rss),
-                    "energy_available": any(v is not None for v in energy),
-                    "status": row["status"] if row["status"] != "built" else "success",
-                    "allocation_count": None, "allocated_bytes": None,
-                    "copied_bytes": None,
-                })
-                result["implementations"].append(row)
         # Build every implementation before measuring any of them. Then sample in
         # balanced cyclic rounds so thermal/frequency drift is not confounded with
         # one language being measured only at the beginning or end.
