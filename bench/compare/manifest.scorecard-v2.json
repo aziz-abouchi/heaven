@@ -1,0 +1,334 @@
+{
+  "schema_version": 1,
+  "suite": "heaven-green-fast-cross-language-scorecard-v2",
+  "description": "Counterbalanced native scorecard. Results are comparable only within each workload and the recorded host/compiler profile.",
+  "workloads": [
+    {
+      "id": "sum_squares_3m",
+      "description": "Sum of squares from 1 through 3,000,000: Heaven uses tail recursion; the other implementations use their idiomatic native loops. The mathematical workload and integer result are identical.",
+      "expected_stdout": "9000004500000500000",
+      "unit": "one sum of squares from 1 through 3,000,000",
+      "implementations": [
+        {
+          "language": "Heaven",
+          "compiler": "heaven-qbe",
+          "source": "bench/compare/programs/sum_squares.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-qbe",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "C",
+          "compiler": "cc -O3 -DNDEBUG -march=native",
+          "source": "bench/compare/programs/sum_squares.c",
+          "compile": [
+            "cc",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "C++",
+          "compiler": "c++ -O3 -DNDEBUG -march=native",
+          "source": "bench/compare/programs/sum_squares.cpp",
+          "compile": [
+            "c++",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Rust",
+          "compiler": "rustc -C opt-level=3 -C target-cpu=native",
+          "source": "bench/compare/programs/sum_squares.rs",
+          "compile": [
+            "rustc",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "target-cpu=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Zig",
+          "compiler": "zig build-exe -O ReleaseFast -mcpu=native",
+          "source": "bench/compare/programs/sum_squares.zig",
+          "compile": [
+            "zig",
+            "build-exe",
+            "-O",
+            "ReleaseFast",
+            "-mcpu=native",
+            "{source}",
+            "-femit-bin={binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Go",
+          "compiler": "go build -trimpath -ldflags=-s -w",
+          "source": "bench/compare/programs/sum_squares.go",
+          "compile": [
+            "go",
+            "build",
+            "-trimpath",
+            "-ldflags=-s -w",
+            "-o",
+            "{binary}",
+            "{source}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "memory_touch_1m",
+      "description": "Allocate one million 64-bit values, write each value, read and sum each value.",
+      "expected_stdout": "499999500000",
+      "unit": "one 8 MiB allocation + 1,000,000 writes + 1,000,000 reads",
+      "implementations": [
+        {
+          "language": "Heaven",
+          "compiler": "heaven-qbe",
+          "source": "bench/compare/programs/memory_touch.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-qbe",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "C",
+          "compiler": "cc -O3 -DNDEBUG -march=native",
+          "source": "bench/compare/programs/memory_touch.c",
+          "compile": [
+            "cc",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "C++",
+          "compiler": "c++ -O3 -DNDEBUG -march=native",
+          "source": "bench/compare/programs/memory_touch.cpp",
+          "compile": [
+            "c++",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Rust",
+          "compiler": "rustc -C opt-level=3 -C target-cpu=native",
+          "source": "bench/compare/programs/memory_touch.rs",
+          "compile": [
+            "rustc",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "target-cpu=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Zig",
+          "compiler": "zig build-exe -O ReleaseFast -mcpu=native",
+          "source": "bench/compare/programs/memory_touch.zig",
+          "compile": [
+            "zig",
+            "build-exe",
+            "-O",
+            "ReleaseFast",
+            "-mcpu=native",
+            "{source}",
+            "-femit-bin={binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Go",
+          "compiler": "go build -trimpath -ldflags=-s -w",
+          "source": "bench/compare/programs/memory_touch.go",
+          "compile": [
+            "go",
+            "build",
+            "-trimpath",
+            "-ldflags=-s -w",
+            "-o",
+            "{binary}",
+            "{source}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fib_recursive_30",
+      "description": "Naive recursive Fibonacci(30), exercising recursive calls and branch-heavy control flow.",
+      "expected_stdout": "832040",
+      "unit": "one fib(30) evaluation",
+      "implementations": [
+        {
+          "language": "Heaven",
+          "compiler": "heaven-qbe",
+          "source": "bench/compare/programs/fib_recursive.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-qbe",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "C",
+          "compiler": "cc -O3 -DNDEBUG -march=native",
+          "source": "bench/compare/programs/fib_recursive.c",
+          "compile": [
+            "cc",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "C++",
+          "compiler": "c++ -O3 -DNDEBUG -march=native",
+          "source": "bench/compare/programs/fib_recursive.cpp",
+          "compile": [
+            "c++",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Rust",
+          "compiler": "rustc -C opt-level=3 -C target-cpu=native",
+          "source": "bench/compare/programs/fib_recursive.rs",
+          "compile": [
+            "rustc",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "target-cpu=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Zig",
+          "compiler": "zig build-exe -O ReleaseFast -mcpu=native",
+          "source": "bench/compare/programs/fib_recursive.zig",
+          "compile": [
+            "zig",
+            "build-exe",
+            "-O",
+            "ReleaseFast",
+            "-mcpu=native",
+            "{source}",
+            "-femit-bin={binary}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        },
+        {
+          "language": "Go",
+          "compiler": "go build -trimpath -ldflags=-s -w",
+          "source": "bench/compare/programs/fib_recursive.go",
+          "compile": [
+            "go",
+            "build",
+            "-trimpath",
+            "-ldflags=-s -w",
+            "-o",
+            "{binary}",
+            "{source}"
+          ],
+          "run": [
+            "{binary}"
+          ]
+        }
+      ]
+    }
+  ]
+}

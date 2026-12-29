@@ -125,6 +125,23 @@ la comparaison différentielle, mais ne démontrent pas à eux seuls leur
 
 Hab conserve son modèle de composants et ses transitions MVU en Heaven, et adopte les Web Components comme frontière navigateur : Custom Elements, Shadow DOM, slots et Custom Events. Un adaptateur expérimental (`hab/runtime/web_components.js`) et un renderer récursif sûr des arbres Heaven sont ajoutés. Le renderer accepte les tags HTML autorisés et les Custom Elements Hab enregistrés ; les attributs/props déclaratifs et la migration du Workbench existant restent à faire. Voir [`docs/spec/_hab_web_components.md`](docs/spec/_hab_web_components.md) et [`docs/spec/_hab_workbench.md`](docs/spec/_hab_workbench.md).
 
+## Benchmark comparatif GREEN & FAST
+
+Le scorecard natif compare actuellement Heaven/QBE, C, C++, Rust, Zig et Go
+sur trois workloads communs : calcul entier, accès mémoire et récursion. Après le build,
+lancer :
+
+```sh
+python3 bench/compare/scorecard.py --runs 15 --require-all
+```
+
+Le rapport conserve les mesures brutes, les versions et options des compilateurs,
+les empreintes des sources, l'ordre randomisé de chaque round, les médianes,
+p95 et intervalles bootstrap. Les résultats ne constituent pas un classement
+général des langages : le périmètre et les limites sont décrits dans
+[`bench/compare/SCORECARD_V2.md`](bench/compare/SCORECARD_V2.md). Ne publier
+aucune comparaison sans joindre le rapport JSON, l'hôte et les versions utilisées.
+
 ## Tests et fraîcheur des chiffres
 
 Les valeurs ci-dessous sont maintenues par `scripts/docgen.py`. Ne pas les

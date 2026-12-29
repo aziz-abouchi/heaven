@@ -1,4 +1,4 @@
 -- Same O(n) integer workload as the C, Rust and Zig fixtures.
 -- Tail recursion is intentionally used to exercise Heaven's native QBE path.
-fn sum_squares(n, acc) = (if (= n 0) acc (sum_squares (- n 1) (+ acc (* n n))))
+fn sum_squares(n, acc) = (if (< n 1) acc (sum_squares (- n 1) (+ acc (* n n))))
 (sum_squares 3000000 0)

@@ -246,11 +246,24 @@ jobs:
           bash tests/selfhost_lexer.sh
           bash tests/selfhost_parser.sh
 
-      # Executes the manifest workloads on optimized native binaries; results go to the job summary.
-      - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
+      # Counterbalanced native scorecard: Heaven/QBE, C, C++, Rust, Zig and Go.
+      - name: GREEN & FAST cross-language scorecard
         run: |
-          python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
-          cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          python3 bench/compare/scorecard.py --runs 31 --require-all --output "$RUNNER_TEMP/heaven-scorecard-v2.json" | tee "$RUNNER_TEMP/heaven-scorecard-v2-summary.txt"
+          cat "$RUNNER_TEMP/heaven-scorecard-v2-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Archive GREEN & FAST scorecard evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: heaven-green-fast-scorecard-v2
+          path: |
+            ${{ runner.temp }}/heaven-scorecard-v2.json
+            ${{ runner.temp }}/heaven-scorecard-v2.csv
+            ${{ runner.temp }}/heaven-scorecard-v2-summary.txt
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Differential fuzz smoke (50 fixed seeds)
         env:
