@@ -273,15 +273,22 @@ def validate_workload(workload):
         raise ValueError("workload requires a non-empty work_unit_name")
     if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
         raise ValueError("work_units_per_invocation must be a positive integer")
-    if not isinstance(expected_stdout, str) or not expected_stdout.strip():
-        raise ValueError("workload requires a non-empty expected_stdout")
+    if not isinstance(expected_stdout, str):
+        raise ValueError("workload requires expected_stdout as a string")
     if not isinstance(implementations, list) or not implementations:
         raise ValueError("workload requires at least one implementation")
     for impl in implementations:
         if not isinstance(impl, dict):
             raise ValueError("each implementation must be an object")
-        if not isinstance(impl.get("source"), str) or not impl["source"].strip():
-            raise ValueError("each implementation requires a non-empty source path")
+        for field in ("language", "compiler", "source"):
+            if not isinstance(impl.get(field), str) or not impl[field].strip():
+                raise ValueError(f"each implementation requires a non-empty {field}")
+        for field in ("compile", "run"):
+            command = impl.get(field)
+            if not isinstance(command, list) or not command or any(
+                not isinstance(part, str) or not part for part in command
+            ):
+                raise ValueError(f"each implementation requires a non-empty {field} command")
         strategy = impl.get("algorithmic_strategy")
         if not isinstance(strategy, str) or not strategy.strip():
             raise ValueError("each implementation requires an algorithmic_strategy")
