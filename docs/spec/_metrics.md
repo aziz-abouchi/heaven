@@ -472,3 +472,26 @@ Validation rejects:
 - quality claims attached to unavailable values (unavailable is represented as `partial`, never as exact or estimated).
 
 The provenance field is a digest supplied by the collector, not proof of authenticity. Authentication, provider identity/version, canonical HVP2 wire encoding, bounded decoding, ProfileTree aggregation and HVP1 compatibility remain follow-up work in #517. No ProfileTree insertion is performed by this tranche.
+
+
+## Identité d'origine d'horloge et fenêtres (contrat additif)
+
+Le type `ClockDomain` de HVP2 v2 décrit une famille d'horloges, pas une
+origine temporelle. Le module additif `clock_identity.zig` introduit
+`ClockIdentity = (domain, instance[16], epoch)`. Deux timestamps ne sont
+comparables que si les trois composantes sont identiques. Une instance et une
+epoch sont fournies par le collecteur ; ce type ne prétend pas authentifier
+leur provenance.
+
+`Window` représente l'intervalle semi-ouvert `[start_ns, end_ns)` dans une
+origine identifiée. Une fenêtre inversée est rejetée. Une fenêtre de longueur
+nulle est valide et représente explicitement une durée nulle, pas une mesure
+absente. La durée est calculée par soustraction après vérification de l'ordre,
+sans addition susceptible de déborder.
+
+Cette première tranche ne définit pas encore la synchronisation inter-nœuds,
+la dérive, l'incertitude, le délai de transport, ni la conversion entre
+domaines. Elle ne modifie pas les champs ni les octets HVP2 v2. Le codec v2
+ne sérialise pas encore `ClockIdentity` : son transport exige une version
+ultérieure ou un conteneur versionné distinct. Aucune comparaison inter-origines
+n'est autorisée par `Window.compareStart`.
