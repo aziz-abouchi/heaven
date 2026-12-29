@@ -18,7 +18,7 @@ Apprendre Heaven doit suivre une progression naturelle : écrire une expression,
 8. **Comprendre l'implémentation** : AST, Core, MIR, backends, runtime, compilation et self-hosting.
 9. **Explorer les fondements** : HKT/HIT, HoTT, Cubical Agda et interopérabilité, avec statut explicite.
 
-Chaque étape doit pointer vers une leçon suivante unique et proposer des liens latéraux pour approfondir sans imposer une lecture encyclopédique.
+Ce parcours est un ordre pédagogique, pas une affirmation que toutes les fonctionnalités sont déjà livrées. Chaque étape doit afficher le statut des constructions utilisées et proposer une alternative exécutable lorsqu'un sujet est encore en prototype ou en recherche. Chaque étape pointe vers une leçon suivante unique et propose des liens latéraux pour approfondir sans imposer une lecture encyclopédique.
 
 ## Gabarit de chapitre
 
