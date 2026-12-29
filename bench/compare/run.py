@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GREEN & FAST: fair native cross-language measurements (stdlib only)."""
+"""GREEN & FAST: fair cross-language runtime measurements (stdlib only)."""
 
 import argparse
 import csv
@@ -449,10 +449,16 @@ def main():
             result["measurement_rounds"] = measurement_rounds
             for item in prepared:
                 row = item["row"]
-                walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")]
-                cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")]
-                rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")]
-                energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")]
+                complete_success = (
+                    row["status"] == "built"
+                    and len(row["runs"]) == args.runs
+                    and all(sample.get("output_matches") for sample in row["runs"])
+                )
+                # Never publish partial medians as a valid implementation result.
+                walls = [x.get("wall_seconds") for x in row["runs"] if x.get("output_matches")] if complete_success else []
+                cpus = [x.get("cpu_seconds") for x in row["runs"] if x.get("output_matches")] if complete_success else []
+                rss = [x.get("rss_peak_kib") for x in row["runs"] if x.get("output_matches")] if complete_success else []
+                energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")] if complete_success else []
                 row.update({
                     "wall_median_seconds": median(walls),
                     "throughput_units_per_second": (1.0 / median(walls)) if median(walls) else None,
