@@ -693,7 +693,7 @@ Cette première tranche est une politique d'acceptation, pas une preuve d'exacti
 
 #### Raffinement des horloges par sémantique de compteur
 
-Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtre d'observation utilise une horloge monotone, y compris au scope tâche/acteur, avec une association exclusive worker/tâche. Les compteurs CPU et instructions peuvent utiliser une horloge thread CPU au scope tâche/acteur et une horloge process CPU au scope processus. Les observations RSS/peak RSS doivent maintenant porter une horloge monotone identifiée et un timestamp non nul ; une valeur ponctuelle sans repère temporel n'est pas considérée suffisamment attribuable. Cette politique est conservatrice et ne prétend pas résoudre les identités d'horloge entre nœuds, qui restent traitées par le contrat ClockIdentity.
+Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtre d'observation utilise une horloge monotone, y compris au scope tâche/acteur, avec une association exclusive worker/tâche. Les compteurs CPU et instructions peuvent utiliser une horloge thread CPU au scope tâche/acteur et une horloge process CPU au scope processus. Les observations RSS/peak RSS doivent porter une horloge monotone identifiée et une présence de timestamp explicitement déclarée dans l'évidence ; une valeur ponctuelle sans repère temporel déclaré n'est pas suffisamment attribuable. Cette politique est conservatrice et ne prétend pas résoudre les identités d'horloge entre nœuds, qui restent traitées par le contrat ClockIdentity.
 
 
 #### Refus conservateur des compteurs d'instructions
@@ -708,4 +708,18 @@ HVP2 v2 encode la valeur numérique sous forme non signée `u64`. Pour `temperat
 
 #### Fenêtre temporelle des métriques matérielles ponctuelles
 
-Les observations `temperature` et `frequency` sont des points de mesure dans HVP2 v2 : elles exigent une horloge `device`, un identifiant de sujet matériel, une provenance déclarée, un `observed_at_ns` non nul et `window_ns = 0`. À l'inverse, `energy` est une mesure de delta et exige une fenêtre non nulle. L'horodatage non nul ne prouve pas l'authenticité de l'horloge ni sa synchronisation ; il empêche seulement d'accepter comme observation ponctuelle une valeur sans temps d'observation déclaré. Les tests vérifient explicitement le rejet d'une température non horodatée.
+Les observations `temperature` et `frequency` sont des points de mesure dans HVP2 v2 : elles exigent une horloge `device`, un identifiant de sujet matériel, une provenance déclarée, `timestamp_present = true` dans l'évidence et `window_ns = 0`. À l'inverse, `energy` est une mesure de delta et exige une fenêtre non nulle. La présence du timestamp est distincte de sa valeur : `observed_at_ns = 0` peut être un timestamp valide selon l'origine et l'époque. Le booléen `timestamp_present` est une déclaration du collecteur, pas une preuve d'authenticité de l'horloge ni de synchronisation. Les tests vérifient explicitement le rejet d'une température non horodatée.
+
+
+#### Présence du timestamp et valeur zéro
+
+HVP2 v2 encode `observed_at_ns` comme un entier non signé sans bit de présence.
+La valeur zéro ne peut donc pas servir de sentinelle « timestamp absent » :
+elle peut représenter un instant valide au début d'une origine monotone ou
+d'une époque. Le contrat d'évidence additif expose désormais
+`timestamp_present` séparément de la valeur. Les contrôles RSS/peak RSS et
+les gauges matérielles exigent cette déclaration, mais acceptent
+`observed_at_ns = 0` lorsque le collecteur déclare le timestamp présent.
+Cette déclaration reste non authentifiée. Une future version du wire format
+devra encoder la présence de façon native plutôt que dépendre d'un booléen
+hors enveloppe.
