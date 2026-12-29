@@ -88,3 +88,5 @@ Le délai est un mécanisme d'arrêt best-effort piloté par les observations du
 ## Contrat de sortie des fixtures
 
 Le résultat observable du benchmark est exclusivement `stdout`. Les diagnostics et traces de débogage sur `stderr` ne valident jamais un résultat. Les fixtures Zig doivent écrire explicitement avec `std.fs.File.stdout().writeAll`; `std.debug.print` écrit sur stderr dans Zig 0.15.2 et ne convient donc pas au contrat. Le test du manifeste vérifie ce point pour chaque fixture Zig, en plus de l'empreinte Git blob.
+
+Chaque workload ne peut déclarer qu'une implémentation par langage (comparaison insensible à la casse). Le validateur rejette les doublons afin d'éviter qu'une ligne remplace ou masque une autre implémentation dans les rapports.
