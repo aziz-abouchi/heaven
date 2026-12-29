@@ -5,7 +5,7 @@
 
 ## 1. Ambition
 
-Heaven vise à surpasser **C, Rust et Zig** sur des familles de charges de travail explicites : durée d'exécution (FAST), mémoire, CPU et énergie (GREEN). Les temps de compilation et de démarrage sont des métriques d'ingénierie séparées. Goose et Rattle restent des références architecturales à étudier, pas les comparateurs prioritaires de ce programme de mesure.
+Heaven vise à surpasser ses concurrents sur des familles de charges de travail explicites : C, C++, Rust, Zig, Go, Haskell, Idris, Erlang, Pony, Carp, lys-lang, Goose, Rattle, Java et JavaScript. Cette ambition se mesure par profils et workloads, jamais par un classement universel. Les temps de compilation, chargement, démarrage, warmup et steady-state sont séparés. Les langages expérimentaux ne sont inclus qu'après identification de leur dépôt, version et commande reproductible.
 
 Cette ambition n'est pas une garantie universelle. Les comparaisons doivent identifier les versions des compilateurs, options, bibliothèques, commits Heaven, cibles et workloads. Un nom de langage seul ne constitue pas une baseline reproductible.
 
@@ -57,8 +57,12 @@ Chaque programme doit avoir une spécification de résultat, une version de réf
 
 ## 5. Comparateurs
 
-- **C, Rust et Zig** : comparateurs prioritaires. Utiliser des versions de compilateurs et options d'optimisation consignées, des implémentations idiomatiques optimisées et le même hôte/cible. Ne pas comparer Heaven ReleaseFast à un binaire de référence Debug ; préciser les allocateurs et bibliothèques.
-- **Goose et Rattle** : références architecturales distinctes. Une comparaison de performance future exige de verrouiller dépôt, commit, compilateur/runtime, options, dépendances et environnement ; aucune baseline ne doit être fabriquée si le projet exact n'est pas identifié.
+- **C, C++, Rust, Zig, Go** : profils natifs/AOT ou natifs avec runtime ; versions, flags, allocateurs et bibliothèques doivent être consignés.
+- **Haskell, Idris, Erlang, Pony, Carp** : profils distincts selon leur runtime et backend ; documenter GC, VM, actors, compilation et maturité.
+- **Java** : JDK/JVM, tiered JIT, warmup, GC et steady-state séparés ; AOT est un profil distinct.
+- **JavaScript** : moteur et hôte runtime identifiés, cold startup, baseline, optimisation JIT et déoptimisations séparés.
+- **lys-lang, Goose et Rattle** : références expérimentales ; aucun résultat avant qualification du projet exact et d'une commande reproductible.
+- Les comparaisons WASM/WASI, OCI et VM sont des profils d'exécution distincts du natif.
 - Pour chaque langage, conserver le code source du benchmark, le script de build, les paramètres et les résultats bruts. Les optimisations manuelles doivent être documentées et équivalentes en intention.
 
 ## 6. Protocole expérimental
