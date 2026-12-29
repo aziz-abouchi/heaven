@@ -387,3 +387,40 @@ test "kernel - dependent application rejects an argument with the wrong domain" 
     const application = ast.Term{ .app = .{ .func = &function, .arg = &wrong_argument } };
     try std.testing.expectError(TypeError.TypeMismatch, tc.infer(application));
 }
+
+
+test "kernel - dependent substitution shifts free variables under nested binders" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var tc = TypeChecker.init(arena.allocator());
+
+    const type_zero = ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } };
+    const outer_binder = ast.Term{ .variable = 1 };
+    const inner_pi = ast.Term{ .pi = .{
+        .name = "y",
+        .domain = &type_zero,
+        .codomain = &outer_binder,
+    } };
+    const function_type = ast.Term{ .pi = .{
+        .name = "A",
+        .domain = &type_zero,
+        .codomain = &inner_pi,
+    } };
+
+    // Context order: x : Type_0, f : Π A : Type_0. Π y : Type_0. A
+    try tc.context.append(tc.allocator, type_zero);
+    try tc.context.append(tc.allocator, function_type);
+
+    const function = ast.Term{ .variable = 0 };
+    const argument = ast.Term{ .variable = 1 };
+    const application = ast.Term{ .app = .{ .func = &function, .arg = &argument } };
+    const inferred = try tc.infer(application);
+
+    switch (inferred) {
+        .pi => |result_pi| {
+            try std.testing.expect(ast.termsStructurallyEqual(result_pi.domain.*, type_zero));
+            try std.testing.expect(ast.termsStructurallyEqual(result_pi.codomain.*, .{ .variable = 2 }));
+        },
+        else => return error.TestUnexpectedResult,
+    }
+}
