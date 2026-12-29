@@ -112,13 +112,22 @@ sens de `inc`, c'est ce que `inc` fait. Deux points de vue
 
 ![La récursion comme ouroboros](images/01-ouroboros.svg)
 
-Voici une fonction qui calcule la factorielle d'un nombre :
+Voici une fonction qui calcule la factorielle d'un nombre.
+Heaven permet de la définir par plusieurs équations :
 
-    heaven> fac n = if n == 0 then 1 else n * fac (n - 1)
+    heaven> fac 0 = 1
+    ✓ clause enregistrée pour 'fac'
+
+    heaven> fac n = n * fac (n - 1)
     ✓ clause enregistrée pour 'fac'
 
     heaven> fac 5
     120
+
+La première équation est le **cas de base**. La seconde est le
+**cas récursif**. Le motif `0` sélectionne la première clause ;
+les autres entiers sont pris en charge par `n`. L'ordre des
+clauses compte : le cas spécifique doit précéder le cas général.
 
 Regarde bien la définition. `fac` appelle `fac`. La fonction se
 définit **en s'appelant elle-même**. C'est ce qu'on appelle la
