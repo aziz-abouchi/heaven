@@ -99,3 +99,8 @@ Le runner utilise un ordre cyclique équilibré par rounds : une permutation de 
 ### Provenance des versions
 
 Le runner ne conserve une chaîne `compiler_version` que si `--version` retourne réellement une version avec un code de sortie nul. Les réponses d'erreur ou d'aide comme `Unknown option: --version` sont désormais représentées par `null`, pas par une fausse version. Le commit source, le hash de fixture, les commandes et les flags restent les éléments de provenance obligatoires. Pour Heaven, une commande de version native stable devra être ajoutée au CLI ; jusque-là, l'absence de version est explicite.
+
+
+### Campagnes GitHub Actions
+
+La campagne déclenchée par une PR reste à 101 observations pour fournir un retour raisonnable en CI. Le workflow manuel propose 101, 201 et 501 observations, avec 501 comme choix par défaut. Utiliser 501 pour les microbenchmarks courts et stables ; cela ne suffit pas à lui seul pour publier un p99 fiable ni à compenser une VM partagée ou une dérive temporelle. Les résultats manuels doivent être archivés comme campagne distincte, avec son propre run ID et ses métadonnées.
