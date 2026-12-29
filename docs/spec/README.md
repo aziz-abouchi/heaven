@@ -69,6 +69,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 ## Profiling et optimisation
 
 - [`_profiling_toolchain.md`](./_profiling_toolchain.md) — couches de profiling, outil Linux perf stat, scopes, interprétation des compteurs et protocole d'optimisation ; première tranche outillage diagnostic, intégration CI en attente.
+- [`_native_observability.md`](./_native_observability.md) — contrat cible d'observabilité, de profiling et d'optimisation natifs Heaven ; architecture et trajectoire, non implémentation complète.
 
 ## Outils de validation
 
