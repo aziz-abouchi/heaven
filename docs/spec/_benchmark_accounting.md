@@ -80,3 +80,6 @@ Le validateur du manifeste exige maintenant, pour chaque implémentation, un nom
 ## Fixture récursive appariée
 
 Le manifeste ajoute `fib_recursive_30` avec la même récurrence naïve non terminale dans Heaven, C, Rust et Zig. Le résultat attendu est `832040`. Le compte sémantique déclaré est 2 692 537 appels de fonction, obtenu par `C(0)=C(1)=1`, `C(n)=1+C(n-1)+C(n-2)` et donc `C(n)=2F(n+1)-1`. Ce compte caractérise le travail au niveau source ; il ne prétend pas mesurer le nombre d'appels conservés après optimisation ni les instructions machine. Les fixtures C, Rust et Zig déclarent explicitement `noinline` pour limiter les transformations par inlining. La comparaison doit rester interprétée comme une comparaison d'implémentations compilées, pas comme une preuve d'équivalence de code machine.
+
+
+Le délai est un mécanisme d'arrêt best-effort piloté par les observations du parent. Si `wait4(WNOHANG)` signale que l'enfant est terminé, le runner accepte ce résultat : `wait4` ne fournit pas l'horodatage de sortie, et un réveil tardif du parent ne suffit pas à prouver que l'enfant a dépassé l'échéance. Si l'enfant est encore vivant lors du contrôle après l'échéance, le runner le tue puis le reap. Cette règle évite de classer comme timeout un processus qui a terminé avant que le parent soit réordonnancé.
