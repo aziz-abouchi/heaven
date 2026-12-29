@@ -22,7 +22,7 @@ Depuis la racine du dépôt, après avoir construit Heaven :
 
 ```sh
 zig build -Doptimize=ReleaseFast
-python3 bench/compare/run.py --runs 31 --require-all
+python3 bench/compare/run.py --runs 101 --warmups 3 --seed 20261229 --require-all
 ```
 
 Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--language` permet d'isoler une implémentation, `--manifest` de sélectionner un manifeste et `--timeout` de borner les commandes. Une campagne publiable doit conserver les données brutes, les versions, les flags, les hashes et le profil de l'hôte.
