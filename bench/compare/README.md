@@ -43,3 +43,5 @@ Les fixtures algorithmiquement appariées sont suivies dans [l'issue #667](https
 
 
 Le workload `fib_recursive_30` compte 2 692 537 appels récursifs selon la récurrence `C(0)=C(1)=1`, `C(n)=1+C(n-1)+C(n-2)`, soit `C(n)=2·F(n+1)-1`. Ce nombre est une unité sémantique du programme source, pas un nombre d'instructions machine. La fixture est appariée sur la récurrence, mais les détails d'optimisation et d'appel restent dépendants des compilateurs.
+
+Le timeout est déclenché si le processus est encore vivant lors du contrôle après l'échéance. Si `wait4(WNOHANG)` observe déjà un enfant terminé, le résultat est conservé : l'API ne fournit pas l'instant de sortie et le retard de réveil du parent ne permet pas de prouver un dépassement.
