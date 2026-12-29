@@ -41,12 +41,12 @@ Le résultat ne réalisait donc pas la règle de typage de l'application dépend
 
 Dans `conversion.zig` :
 
-- `areEqual` assimile deux termes reconnus comme preuves dès lors que chacun a un type dont le sort est `Prop`, sans vérifier que les deux preuves portent sur la même proposition ;
+- L'ancienne règle de proof irrelevance dans `areEqual` a été supprimée : l'égalité définitionnelle ne fusionne plus arbitrairement deux habitants de `Prop`. Un test négatif couvre deux variables distinctes, sans constituer une preuve générale de correction de la conversion.
 - la fonction de comparaison nommée `alphaBetaEqual` ne réalise pas de réduction β générale ;
 - elle ne traite pas l'ensemble des constructeurs de l'AST ;
 - la réduction iota existante concerne un cas particulier de quotient/lift et ne constitue pas une conversion définitionnelle générale.
 
-Cette implémentation ne peut pas être utilisée comme conversion du futur noyau HoTT. L'égalité d'identité ne doit pas être codée comme une égalité de toutes les preuves de `Prop`.
+Cette implémentation ne peut pas être utilisée comme conversion du futur noyau HoTT. L'égalité d'identité ne doit pas être codée comme une égalité de toutes les preuves de `Prop`. Les constructions AST ajoutées dans `maxWith` et `reduceIota` disposent désormais de nettoyages partiels (`errdefer`) sur les chemins d'allocation échoués ; cela ne remplace pas encore un audit complet de propriété et de durée de vie des sous-termes.
 
 ## 3. Noyau Peano : capacités et limites
 
