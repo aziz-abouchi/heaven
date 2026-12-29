@@ -455,3 +455,14 @@ complet ni flux métrique unifié vers Hab n'est encore déclaré disponible.
 ## Benchmark harness data-integrity corrections — 2026-12-28
 
 `bench/metrics.py` must preserve the distinction between an unavailable measurement and a measured zero. In particular, a valid 0 °C temperature reading is available data, while a failed Git status query makes `git_dirty` unknown (`null`), not clean (`false`). Numeric parsing uses strict decimal forms so malformed strings cannot abort report generation. These invariants are covered by a standard-library Python regression suite in `tests/test_bench_metrics.py` and run in CI.
+
+
+## Identité canonique des profils et collisions
+
+Le calcul de `Profile.computeId()` encode désormais explicitement les scalaires en little-endian. Les valeurs `f64` sont encodées à partir de leurs bits IEEE-754, et les tags de `ScopeKind` sont explicites. Le calcul ne dépend plus de `std.mem.asBytes` ni de l'endianness native.
+
+La disposition des champs et les tags restent compatibles avec les identifiants historiques produits sur les hôtes little-endian, sous réserve d'un même contenu logique. Les identifiants produits sur une architecture big-endian par l'ancienne implémentation ne sont pas garantis identiques : aucune version de schéma ne permettait de les distinguer.
+
+`ProfileTree.add()` traite une insertion de contenu identique comme idempotente. Si un identifiant existant correspond à un contenu différent, l'insertion retourne `HashCollision` au lieu d'écraser le profil.
+
+**Limite de confiance :** ProfileId reste un hash Wyhash 64 bits. Il sert à l'identité et à la déduplication dans ce modèle, pas à l'authentification, à l'intégrité cryptographique ni à la preuve d'origine. Une collision est détectée à l'insertion dans un arbre, mais Wyhash ne devient pas pour autant résistant aux collisions adversariales.
