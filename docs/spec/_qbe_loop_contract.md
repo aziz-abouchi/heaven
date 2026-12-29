@@ -8,7 +8,7 @@
 
 - `loop_count == 0` : une exécution, par compatibilité avec les appelants qui utilisent zéro comme valeur par défaut.
 - `loop_count == 1` : une exécution directe, sans boucle générée.
-- `loop_count > 1` : boucle QBE bornée, exactement `loop_count` appels à `$heaven_main`.
+- En mode libc, `loop_count > 1` : boucle QBE bornée, exactement `loop_count` appels à `$heaven_main`.
 - En mode libc, seul le dernier résultat est imprimé par `printf`.
 - Le wrapper retourne `0` pour indiquer le succès du processus. La valeur Heaven est écrite sur stdout et ne constitue pas le code de sortie du processus.
 - En mode `HEAVEN_NO_LIBC`, `loop_count` 0 ou 1 exécute une fois. Une valeur supérieure à 1 est rejetée explicitement avec `NoLibcLoopCountUnsupported` : le wrapper freestanding n'implémente pas encore la boucle répétée. Il ne faut jamais ignorer silencieusement le multiplicateur.
@@ -36,7 +36,7 @@ Un test de forme du QBE ne démontre ni son acceptation par QBE, ni l'équivalen
 
 - Fait observé : branche `loop_count <= 1` appelle une fois `$heaven_main`.
 - Fait observé : la commande CLI normalise déjà zéro à un.
-- Hypothèse : ce comportement de compatibilité est intentionnel et doit rester stable.
+- Décision : conserver ce comportement de compatibilité tant que les appels historiques dépendent de la normalisation 0 → 1.
 - Risque : un benchmark qui traite zéro comme zéro exécution ou oublie le multiplicateur peut produire une comparaison incorrecte.
 - Changement lié : PR #643.
 
