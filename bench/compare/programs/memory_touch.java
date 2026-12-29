@@ -1,4 +1,4 @@
-public final class MemoryTouch {
+final class MemoryTouch {
     public static void main(String[] args) {
         long[] values = new long[1_000_000];
         for (int i = 0; i < values.length; i++) {
