@@ -54,6 +54,8 @@ pub const DerivedRate = struct {
     }
 
     pub fn fromBatch(value: BatchAggregateResult) DerivedRateError!DerivedRate {
+        if (value.input_count == 0 or value.input_count > aggregate_mod.MAX_BATCH_SAMPLES)
+            return error.InvalidAggregate;
         return fromParts(
             value.kind, value.unit, value.scope, value.source, value.method_id,
             value.clock, value.window, value.covered_ns, value.span_ns, value.has_gaps,
@@ -212,6 +214,25 @@ test "derived rate rejects nonmonotonic clock and unavailable value" {
     aggregate = fixtureAggregate();
     aggregate.value = .unavailable;
     try std.testing.expectError(error.UnavailableValue, DerivedRate.fromAggregate(aggregate));
+}
+
+test "derived rate rejects malformed batch input count before identity" {
+    var aggregate: BatchAggregateResult = undefined;
+    aggregate.input_ids = [_]u64{0} ** aggregate_mod.MAX_BATCH_SAMPLES;
+    aggregate.input_count = std.math.maxInt(u8);
+    aggregate.kind = .instructions;
+    aggregate.unit = .count;
+    aggregate.scope = .process;
+    aggregate.source = .profiler;
+    aggregate.method_id = 1;
+    aggregate.clock = .{ .domain = .monotonic, .instance = [_]u8{1} ** 16, .epoch = 1 };
+    aggregate.window = .{ .clock = aggregate.clock, .start_ns = 0, .end_ns = 1 };
+    aggregate.covered_ns = 1;
+    aggregate.span_ns = 1;
+    aggregate.has_gaps = false;
+    aggregate.value = .{ .measured = 1 };
+    aggregate.quality = .{};
+    try std.testing.expectError(error.InvalidAggregate, DerivedRate.fromBatch(aggregate));
 }
 
 test "derived rate accepts canonical batch aggregate" {
