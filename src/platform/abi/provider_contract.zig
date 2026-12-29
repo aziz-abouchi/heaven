@@ -100,11 +100,22 @@ pub const ProviderContract = struct {
         try self.validate();
         try observation.validate();
         if (observation.kind != self.kind or observation.unit != self.unit or observation.scope != self.scope or observation.clock_domain != self.clock_domain or observation.source != self.source) return error.ContractMismatch;
+        if (!samplingQualityCompatible(self.sampling, observation.quality)) return error.SamplingQualityMismatch;
         if (self.timestamp_required and !timestamp_present) return error.TimestampMissing;
     }
 };
 
-pub const ObservationError = ContractError || envelope.ValidationError || error{ ContractMismatch, TimestampMissing };
+pub const ObservationError = ContractError || envelope.ValidationError || error{ ContractMismatch, TimestampMissing, SamplingQualityMismatch };
+
+/// Sampling describes the collection path, while quality also captures other
+/// uncertainty. A sampled/multiplexed provider must never publish an exact claim.
+fn samplingQualityCompatible(sampling: Sampling, quality: envelope.Quality) bool {
+    return switch (sampling) {
+        .exact => true,
+        .sampled, .multiplexed => quality != .exact,
+        .unknown => false,
+    };
+}
 
 pub const ContractError = error{
     MissingProviderIdentity,
@@ -307,4 +318,60 @@ test "provider contract version is distinct from provider version" {
     changed = base;
     changed.contract_version = 0;
     try std.testing.expectError(error.MissingContractVersion, changed.validate());
+}
+
+test "provider sampling and observation quality compatibility matrix" {
+    const base = ProviderContract{
+        .provider_id = [_]u8{0x61} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .process,
+        .clock_domain = .process_cpu,
+        .source = .profiler,
+        .semantics = .cumulative,
+        .reset = .process_restart,
+        .sampling = .exact,
+    };
+    const Case = struct {
+        sampling: Sampling,
+        quality: envelope.Quality,
+        accepted: bool,
+    };
+    const cases = [_]Case{
+        .{ .sampling = .exact, .quality = .exact, .accepted = true },
+        .{ .sampling = .exact, .quality = .sampled, .accepted = true },
+        .{ .sampling = .exact, .quality = .estimated, .accepted = true },
+        .{ .sampling = .exact, .quality = .partial, .accepted = true },
+        .{ .sampling = .sampled, .quality = .exact, .accepted = false },
+        .{ .sampling = .sampled, .quality = .sampled, .accepted = true },
+        .{ .sampling = .sampled, .quality = .estimated, .accepted = true },
+        .{ .sampling = .sampled, .quality = .partial, .accepted = true },
+        .{ .sampling = .multiplexed, .quality = .exact, .accepted = false },
+        .{ .sampling = .multiplexed, .quality = .sampled, .accepted = true },
+        .{ .sampling = .multiplexed, .quality = .estimated, .accepted = true },
+        .{ .sampling = .multiplexed, .quality = .partial, .accepted = true },
+    };
+
+    for (cases) |case| {
+        var contract = base;
+        contract.sampling = case.sampling;
+        const observation = envelope.Envelope{
+            .kind = .cpu_time,
+            .unit = .nanoseconds,
+            .scope = .process,
+            .source = .profiler,
+            .value = if (case.quality == .estimated) .{ .estimated = 100 } else .{ .measured = 100 },
+            .clock_domain = .process_cpu,
+            .window_ns = 10,
+            .quality = case.quality,
+            .availability_reason = .none,
+            .provenance = [_]u8{0x22} ** 32,
+        };
+        if (case.accepted) {
+            try contract.validateObservation(observation, true);
+        } else {
+            try std.testing.expectError(error.SamplingQualityMismatch, contract.validateObservation(observation, true));
+        }
+    }
 }
