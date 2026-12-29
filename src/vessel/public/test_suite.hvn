@@ -86,6 +86,10 @@ prove add_zero by simplify
 # --- 6. Tests d'Erreurs (Robustesse) ---
 test "div_by_zero": assert_err (/ 5 0)
 test "actor_not_found": assert_err (send 999 5)
+test "send_negative_actor_id_rejected": assert_err (send -1 0)
+test "send_oversized_actor_id_rejected": assert_err (send 4294967296 0)
+test "state_negative_actor_id_rejected": assert_err (state -1)
+test "state_oversized_actor_id_rejected": assert_err (state 4294967296)
 test "type_mismatch": assert_err (+ 1 true)
 
 # --- 7. Tests de simplification et dérivation améliorés ---
