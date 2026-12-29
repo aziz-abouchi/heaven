@@ -221,3 +221,17 @@ test "window comparison refuses different clock instances and domains" {
     const c = Window{ .clock = other_domain, .start_ns = 2, .end_ns = 6 };
     try std.testing.expect((try Window.compareStart(a, c)) == null);
 }
+
+
+test "clock-qualified instants require an identified origin" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{9} ** 16, .epoch = 4 };
+    const a = Instant{ .clock = clock, .timestamp_ns = 0 };
+    try a.validate();
+    const b = Instant{ .clock = clock, .timestamp_ns = 5 };
+    try std.testing.expectEqual(std.math.Order.lt, (try Instant.compare(a, b)).?);
+    var other = clock;
+    other.epoch += 1;
+    try std.testing.expect((try Instant.compare(a, .{ .clock = other, .timestamp_ns = 1 })) == null);
+    const unknown = Instant{ .clock = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 }, .timestamp_ns = 0 };
+    try std.testing.expectError(error.UnidentifiedClock, unknown.validate());
+}
