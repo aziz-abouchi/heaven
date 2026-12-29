@@ -46,6 +46,53 @@ def total_memory_kib():
         return None
 
 
+def host_state_snapshot(proc_root=Path("/proc"), sys_root=Path("/sys")):
+    """Capture host-wide context; these values are not process-attributed."""
+    loadavg = read_text_optional(proc_root / "loadavg")
+    loads = None
+    if loadavg:
+        try:
+            parts = loadavg.split()
+            loads = {"1m": float(parts[0]), "5m": float(parts[1]),
+                     "15m": float(parts[2]), "runnable_total": parts[3]}
+        except (ValueError, IndexError):
+            loads = None
+
+    frequency = {}
+    freq_root = sys_root / "devices/system/cpu/cpu0/cpufreq"
+    for key, filename in (("current_khz", "scaling_cur_freq"),
+                          ("min_khz", "scaling_min_freq"),
+                          ("max_khz", "scaling_max_freq"),
+                          ("governor", "scaling_governor")):
+        raw = read_text_optional(freq_root / filename)
+        if raw is not None:
+            try:
+                frequency[key] = int(raw) if key.endswith("_khz") else raw
+            except ValueError:
+                frequency[key] = None
+
+    thermal = []
+    thermal_root = sys_root / "class/thermal"
+    try:
+        zones = sorted(thermal_root.glob("thermal_zone*"))[:32]
+    except OSError:
+        zones = []
+    for zone in zones:
+        raw_temp = read_text_optional(zone / "temp")
+        if raw_temp is None:
+            continue
+        try:
+            temp_millic = int(raw_temp)
+        except ValueError:
+            continue
+        thermal.append({"zone": zone.name,
+                        "type": read_text_optional(zone / "type"),
+                        "temp_millic": temp_millic})
+
+    return {"load_average": loads, "cpu0_frequency": frequency or None,
+            "thermal_zones": thermal or None}
+
+
 def git(*args):
     try:
         return subprocess.run(["git", *args], cwd=ROOT, text=True,
@@ -133,6 +180,7 @@ def run_measured(argv, timeout):
     """Measure one executable. Procfs/RAPL are optional and explicitly nullable."""
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
+    host_before = host_state_snapshot()
     before_energy = rapl_counter()
     started = time.perf_counter()
     try:
@@ -165,6 +213,7 @@ def run_measured(argv, timeout):
         peak_rss = max(peak_rss or 0, rss)
     elapsed = time.perf_counter() - started
     after_energy = rapl_counter()
+    host_after = host_state_snapshot()
     out_file.seek(0)
     err_file.seek(0)
     stdout = out_file.read().decode("utf-8", "replace")
@@ -180,6 +229,7 @@ def run_measured(argv, timeout):
         "rss_peak_kib": peak_rss,
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
+        "host_state_before": host_before, "host_state_after": host_after,
         "stdout": stdout, "stderr": stderr,
     }
 
@@ -283,12 +333,13 @@ def main():
             "cpu_governor": read_text_optional("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
             "python": sys.version.split()[0], "energy_source": "Linux powercap package counter when readable",
             "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
+            "host_context_source": "per-sample host load average, cpu0 cpufreq and thermal zones when exposed; host-wide context, not process attribution",
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "one warmup per implementation, then N fresh-process rounds; each round randomizes and interleaves one sample from every available implementation; round order is persisted",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
+            "limitations": "package energy includes system noise; thermal/load/frequency are host-wide snapshots and do not establish process causality; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
