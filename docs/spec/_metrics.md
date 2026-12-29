@@ -978,3 +978,27 @@ avec le tracker.
 Cette règle est locale et structurelle. Elle ne protège pas contre un provider
 malveillant qui forge une provenance, et ne remplace pas l'anti-rejeu
 cryptographique suivi dans #567. Elle est suivie dans #587.
+
+
+### Séparer l’horloge de la métrique de celle de la collecte
+
+`Envelope.clock_domain` et le `ClockIdentity` du `OwnedCounterStream` décrivent
+l’horloge qui produit la valeur du compteur. Ils ne décrivent pas nécessairement
+l’horloge utilisée pour dater la lecture de cette valeur. Par exemple, un compteur
+`thread_cpu` peut être collecté à un instant de l’horloge `monotonic`.
+
+`BoundObservation.initAt` lie désormais `observed_at_ns` à une identité
+`observation_clock` distincte. Le chemin strict `observeBound` exige cette
+identité ; le constructeur historique `init` reste disponible pour les usages
+structurels transitoires, mais ses observations ne sont pas acceptées par le
+stream strict tant qu’elles ne portent pas d’origine temporelle. Le timestamp
+zéro reste valide lorsque l’origine est identifiée. Une identité d’horloge avec
+un domaine indisponible ou une instance entièrement nulle est rejetée.
+
+L’identité de collecte participe à l’identité complète du binding et donc à la
+comparaison des replays. Le `ClockIdentity` du stream reste réservé à la
+continuité du compteur. Les comparaisons entre instants de collecte d’origines
+différentes ne sont pas définies. Cette évolution est additive en mémoire et ne
+modifie pas le codec ni les octets HVP2 v2. Elle ne prouve pas l’authenticité de
+l’horloge déclarée ; cette question reste liée à #567. La sémantique complète
+des fenêtres reste coordonnée avec #583 ; suivi spécifique dans #588.
