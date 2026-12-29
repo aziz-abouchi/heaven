@@ -131,7 +131,7 @@ pub const BatchAggregateResult = struct {
     pub fn computeId(self: BatchAggregateResult) u64 {
         var h = std.hash.Wyhash.init(0);
         hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
-            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value, self.quality);
         hashU64(&h, self.input_count);
         for (self.input_ids[0..self.input_count]) |id| hashU64(&h, id);
         return h.final();
