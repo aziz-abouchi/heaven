@@ -25,8 +25,8 @@ class GreenFastHarnessTests(unittest.TestCase):
                 self.assertTrue(implementation["compile"])
                 self.assertTrue(implementation["run"])
                 self.assertIn("runtime", implementation)
-        self.assertEqual(by_language["Java"]["compile_kind"], "compile")
-        self.assertEqual(by_language["JavaScript (Node.js)"]["compile_kind"], "syntax_check_only")
+                expected_kind = "compile" if language == "Java" else "syntax_check_only"
+                self.assertEqual(implementation["compile_kind"], expected_kind)
 
     def test_expands_classes_directory_for_jvm_adapters(self):
         command = expand(["javac", "-d", "{classes}", "{source}"],
