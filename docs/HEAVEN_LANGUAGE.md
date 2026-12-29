@@ -19,7 +19,7 @@
 
 ## Première expérience
 
-Le programme suivant est celui du parcours de démarrage :
+Le premier programme du parcours utilise les équations :
 
 ```heaven
 fib 0 = 0
@@ -34,13 +34,26 @@ Depuis la racine du dépôt :
 ```sh
 ./zig-out/bin/heaven run examples/fib.hvn
 ./zig-out/bin/heaven run-mir examples/fib.hvn
-./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
+```
+
+Résultat attendu : `75025`. Les clauses de base sont essayées avant la
+clause générale. AST et MIR sont deux moteurs distincts, avec des couvertures
+qui ne sont pas encore identiques.
+
+### Compiler un exemple en natif
+
+Le backend MIR/QBE ne prend pas encore en charge toutes les fonctions à
+clauses paramétrées. Pour essayer le sous-ensemble natif, utiliser
+`examples/fib_qbe.hvn`, qui conserve volontairement une forme `if` :
+
+```sh
+./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
 ./fib
 ```
 
-Résultat attendu : `75025`. Les deux premières équations traitent les cas de base ; la troisième traite le cas général. Heaven essaie les clauses dans l'ordre. Les trois chemins n'ont pas la même couverture :
-un programme accepté par l'interpréteur AST peut encore être refusé par MIR/QBE.
-Un rejet explicite est une limite du backend, pas une exécution réussie.
+Ce choix est une limite de couverture du backend, pas une préférence
+syntaxique du langage. Les équations restent la forme privilégiée pour
+exprimer les cas et le pattern matching.
 
 ## Carte conceptuelle du pipeline
 
