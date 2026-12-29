@@ -623,3 +623,18 @@ l'instance et l'époque d'horloge, les bornes de la fenêtre et la sémantique
 mais des fenêtres ou sémantiques différentes ne sont donc pas confondus.
 L'identifiant reste un hash 64 bits non cryptographique ; il ne remplace ni
 une comparaison de contenu en cas de collision, ni une validation d'attribution.
+
+
+### Identité commune des résultats d'agrégation
+
+L'agrégation par paire et l'agrégation par lot partagent maintenant un encodage
+canonique des champs de résultat. Le nombre d'entrées est inclus explicitement
+dans les deux identités : une paire utilise la cardinalité 2, comme un lot
+contenant exactement les deux mêmes échantillons. À contenu équivalent, les
+deux API produisent donc le même identifiant de résultat. Le test de parité
+vérifie à la fois les identifiants d'entrée et l'identité finale.
+
+Le hachage commun évite que les deux implémentations dérivent sur l'ordre ou
+l'encodage des champs. Il reste non cryptographique. La capacité exacte de
+64 entrées et le débordement de somme sont couverts par des tests de frontière ;
+ces tests ne constituent pas une preuve formelle de sûreté.
