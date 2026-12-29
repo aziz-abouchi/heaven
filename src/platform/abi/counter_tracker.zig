@@ -152,7 +152,7 @@ test "counter tracker establishes baseline then emits exact deltas" {
     const contract = fixtureContract();
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{1} ** 16, .epoch = 3 };
     var tracker = CounterTracker{};
-    try std.testing.expect((try tracker.observe(contract, clock, 1, 100, false)) == .baseline);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(try tracker.observe(contract, clock, 1, 100, false)));
     const next = try tracker.observe(contract, clock, 2, 145, false);
     try std.testing.expectEqual(@as(u64, 45), next.delta.value);
     try std.testing.expectEqual(DeltaQuality.exact, next.delta.value.quality);
@@ -175,7 +175,7 @@ test "counter tracker refuses unexplained regression and rebases on reset" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{3} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
     _ = try tracker.observe(contract, clock, 1, 900, false);
-    try std.testing.expect((try tracker.observe(contract, clock, 2, 12, false)) == .reset_detected);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .reset_detected), std.meta.activeTag(try tracker.observe(contract, clock, 2, 12, false)));
     const next = try tracker.observe(contract, clock, 3, 20, false);
     try std.testing.expectEqual(@as(u64, 8), next.delta.value);
 
@@ -191,7 +191,7 @@ test "counter tracker breaks continuity on sequence gap unless proven" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 1 };
     var tracker = CounterTracker{};
     _ = try tracker.observe(contract, clock, 1, 10, false);
-    try std.testing.expect((try tracker.observe(contract, clock, 3, 40, false)) == .continuity_lost);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(try tracker.observe(contract, clock, 3, 40, false)));
     const next = try tracker.observe(contract, clock, 4, 45, false);
     try std.testing.expectEqual(@as(u64, 5), next.delta.value);
 
