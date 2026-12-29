@@ -282,6 +282,12 @@ test "collector assertion is not promoted to authenticated proof" {
     try evidence.validate();
 }
 
+test "continuity evidence rejects contract hash collision or snapshot mismatch" {
+    var evidence = fixture();
+    evidence.contract_snapshot.provider_version += 1;
+    try std.testing.expectError(error.ContractMismatch, evidence.validate());
+}
+
 test "continuity evidence binds exact provider contract and clock origin" {
     const evidence = fixture();
     const contract = ProviderContract{
