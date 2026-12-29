@@ -2,6 +2,8 @@
 
 > **Statut :** architecture cible. Les exemples conceptuels de cet interlude ne sont pas tous exécutables. Le profiler actuel fournit une première tranche de mesures, mais ne réalise pas encore le pipeline décrit ici.
 
+![Boucle d'observabilité et d'optimisation native](images/native-observability-loop.svg)
+
 ## Pourquoi l'outil doit appartenir au langage
 
 Un langage qui veut optimiser ses propres programmes doit comprendre les mêmes notions que son compilateur et son runtime : fonction, portée, type, durée de vie, acteur, message, continuation, allocation et transformation.
