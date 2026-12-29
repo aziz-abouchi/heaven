@@ -179,3 +179,26 @@ test "window intersection validates both operands" {
     const reversed = Window{ .clock = clock, .start_ns = 11, .end_ns = 10 };
     try std.testing.expectError(error.ReversedWindow, Window.intersection(valid, reversed));
 }
+
+test "window comparison orders starts only for identical clock origin" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{10} ** 16, .epoch = 7 };
+    const earlier = Window{ .clock = clock, .start_ns = 1, .end_ns = 5 };
+    const same = Window{ .clock = clock, .start_ns = 1, .end_ns = 9 };
+    const later = Window{ .clock = clock, .start_ns = 2, .end_ns = 8 };
+    try std.testing.expectEqual(std.math.Order.eq, (try Window.compareStart(earlier, same)).?);
+    try std.testing.expectEqual(std.math.Order.lt, (try Window.compareStart(earlier, later)).?);
+    try std.testing.expectEqual(std.math.Order.gt, (try Window.compareStart(later, earlier)).?);
+}
+
+test "window comparison refuses different clock instances and domains" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{11} ** 16, .epoch = 7 };
+    const a = Window{ .clock = clock, .start_ns = 1, .end_ns = 5 };
+    var other_instance = clock;
+    other_instance.instance[0] = 12;
+    const b = Window{ .clock = other_instance, .start_ns = 2, .end_ns = 6 };
+    try std.testing.expect((try Window.compareStart(a, b)) == null);
+    var other_domain = clock;
+    other_domain.domain = .realtime;
+    const c = Window{ .clock = other_domain, .start_ns = 2, .end_ns = 6 };
+    try std.testing.expect((try Window.compareStart(a, c)) == null);
+}
