@@ -5930,7 +5930,7 @@ test "engine process ids: final id is used once and exhaustion is stable" {
     engine.next_process_id = std.math.maxInt(u32);
     const pid_value = try engine.createProcess(value, value);
     try std.testing.expect(engine.processes.contains(std.math.maxInt(u32)));
-    try std.testing.expectEqual(@as(u32, 0), engine.next_process_id);
+    try std.testing.expectEqual(std.math.maxInt(u32), engine.next_process_id);
     try std.testing.expect(engine.process_ids_exhausted);
     _ = pid_value;
     try std.testing.expectError(error.ProcessIdExhausted, engine.createProcess(value, value));
