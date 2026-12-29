@@ -159,3 +159,52 @@ Cet audit est un instantané au SHA indiqué ; chaque correction doit mettre à 
 - [Décisions architecturales](./_decisions.md)
 - [Sécurité du workspace Studio](./_heaven_web_ide.md)
 - [Contrat d'évidence de raisonnement](./_reasoning_evidence.md)
+
+
+## 14. Modèle opérationnel des rôles et capacités
+
+Les rôles sont des ensembles de politiques, pas des niveaux de confiance. Ils n'accordent aucun droit implicite par leur nom. La politique effective reste une intersection entre rôle, capacité, domaine, ressource, opération, budget, durée et contexte.
+
+| Rôle | Droits typiques | Interdictions par défaut |
+|---|---|---|
+| Owner / root authority | bootstrap du domaine, récupération et rotation des racines | clé en ligne permanente ; exécution de jobs ordinaires |
+| Security administrator | enrôlement, suspension, révocation, rotation des identités de nœuds | exécution arbitraire ; modification silencieuse des preuves |
+| Operator | santé, audit opérationnel, drain et gestion de capacité | émission de credentials ; modification des racines de confiance |
+| Worker | exécution d'un job explicitement attribué, sur ressources et durée bornées | découverte globale, publication arbitraire, administration, accès filesystem hors sandbox |
+| Relay / rendezvous | acheminement de discovery et paquets autorisés | admission, modification d'identité d'origine, lecture du contenu protégé de bout en bout |
+| Artifact publisher | publication dans un namespace et format autorisés | exécution automatique, marquage trusted/certified, écrasement d'artefacts immuables |
+| Verifier | exécution d'un checker identifié sur entrée figée | auto-certification, émission de credentials, modification de la preuve soumise |
+| Observer / auditor | lecture de métadonnées et journaux explicitement autorisés | mutation, exécution, accès aux secrets et clés privées |
+
+Les rôles peuvent être composés uniquement par une politique explicite. Les actions à fort impact (rotation d'une racine, révocation massive, réduction des contrôles, délégation d'autorité) doivent prévoir séparation des tâches ou double approbation lorsque le domaine le permet. Le mécanisme de récupération d'urgence est distinct, temporaire, fortement audité et ne devient jamais un rôle permanent.
+
+### 14.1 Autorisation effective
+
+Chaque message de commande est autorisé côté destinataire : identité authentifiée, credential valide, domaine, capability exacte, cible, ressource, version de politique, budget et échéance. Une validation UI ou une déclaration du pair émetteur ne suffit pas. Les jobs longs sont réévalués au renouvellement du lease et avant publication du résultat. La révocation bloque les nouvelles opérations et déclenche l'annulation ou le drain des opérations actives selon une borne documentée.
+
+## 15. Enveloppe des messages et anti-rejeu
+
+Tout message P2P applicatif utilise une enveloppe canonique versionnée. Le contrat devra lier cryptographiquement, selon le type de message :
+
+- domaine et version du protocole / schéma ;
+- identité émetteur, audience destinataire et session authentifiée ;
+- numéro de série du credential et epoch de politique ;
+- type de message, identifiants de corrélation requête/job ;
+- séquence monotone, nonce frais, échéance et taille maximale ;
+- digest du payload canonique et, si nécessaire, signature d'origine.
+
+Le format canonique et la séparation de domaines doivent être définis avant de signer ou hacher. Ne pas signer une sérialisation JSON ambiguë. Le transport chiffré protège le canal ; les messages persistés, relayés ou vérifiables indépendamment peuvent nécessiter une signature d'origine en plus du MAC de session. Cette exigence dépend du type de message et doit être explicite. Les clés d'identité, d'autorité de domaine et de session restent séparées. Les algorithmes concrets dépendent de la revue du fournisseur #708 : aucune cryptographie maison, aucun downgrade silencieux, aucune négociation non bornée.
+
+## 16. Menaces réseau et confinement
+
+Le modèle adversarial doit inclure Sybil, eclipse/isolation de découverte, empoisonnement du routage, substitution de relais, équivocation, rejeu, downgrade, vol de credentials, pair membre malveillant, worker compromis, substitution d'artefact, faux résultat, déni de service, partition et dérive d'horloge. Les limites s'appliquent avant authentification (IP, connexions, workers globaux) et après authentification (identité, rôle, domaine, type d'opération). Aucun pair ne doit monopoliser les slots de workers, la découverte, le stockage ou les vérificateurs. Les deadlines utilisent une horloge monotone locale ; l'horloge distante est une donnée non fiable. En cas d'incertitude sur la fraîcheur de révocation/politique, les mutations sensibles échouent fermées ; un mode dégradé read-only doit être explicite.
+
+## 17. Réponse aux incidents
+
+Les runbooks doivent couvrir au minimum : nœud compromis, clé d'identité volée, clé d'autorité compromise, relais malveillant, artefact corrompu, faux résultat de job, flood de connexions et exposition accidentelle de politique. Séquence de référence : préserver les éléments d'audit ; isoler/quarantainer la session et le nœud ; révoquer credential et capacités ; renouveler les clés de session et, si nécessaire, les clés du domaine ; arrêter ou drainer leases/jobs ; invalider les artefacts et résultats concernés ; restaurer depuis un snapshot vérifié ; ré-enrôler par un chemin de confiance ; documenter l'impact et la remédiation. La récupération ne doit jamais s'appuyer uniquement sur la réputation ou un vote majoritaire. Le mode break-glass est limité dans le temps, approuvé et audité.
+
+## 18. Contrat de visibilité Studio/HDE
+
+Pour chaque pair, présenter séparément identité/empreinte, adhésion, rôle, capacités effectives, expiration et fraîcheur de révocation, session/transport lié, epoch de politique, quotas, jobs/leases, état de vérification, refus récents et provenance d'audit. Distinguer non authentifié, authentifié, membre, autorisé, limité, suspect, quarantainé, révoqué et indisponible. Ne jamais agréger ces états dans un booléen « trusted » et ne jamais exposer de clé privée ou secret.
+
+Voir #713 pour la matrice détaillée, les tests adversariaux et les procédures opérationnelles.
