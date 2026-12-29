@@ -1,6 +1,7 @@
 ## 2026-12-29 — Traduction du code externe vers Heaven selon les gains mesurés
 
 - Formalise le choix local entre FFI, adaptateur et traduction vers Core/MIR Heaven.
+- Distingue la décision de traduction source du choix de lowering target-native ; les deux contrats sont reliés.
 - Exige fidélité sémantique, ownership/effets explicites, tests différentiels, fuzzing, provenance, rollback et fallback FFI.
 - Le sélecteur compare FAST et GREEN séparément, inclut le coût de compilation et le seuil d'amortissement ; aucune sélection automatique sans preuves et mesures reproductibles.
 - Spécification et issue #453 : architecture/plan, pas encore un traducteur implémenté.
