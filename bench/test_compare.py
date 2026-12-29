@@ -29,6 +29,9 @@ class GreenFastHarnessTests(unittest.TestCase):
                 self.assertTrue(implementation["compile"])
                 self.assertTrue(implementation["run"])
                 self.assertIn("runtime", implementation)
+                self.assertIn("runtime_engine", implementation)
+                if language == "JavaScript (Node.js)":
+                    self.assertTrue(implementation.get("engine_version_command"))
                 expected_kind = "compile" if language == "Java" else "syntax_check_only"
                 self.assertEqual(implementation["compile_kind"], expected_kind)
                 for field in ("numeric_representation", "memory_management", "access_semantics", "implementation_strategy"):
