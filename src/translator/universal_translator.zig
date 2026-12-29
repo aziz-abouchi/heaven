@@ -142,6 +142,25 @@ pub const MlcpdToHeaven = struct {
     }
 
     pub fn convert(self: *MlcpdToHeaven, parsed: *mlcpd_mod.ParsedFile) !Id {
+        // Failed imports must leave no partial Core data or interned symbols
+        // in the caller's Store. Restore all append-only Store buffers.
+        const initial_nodes = self.store.nodes.items.len;
+        const initial_pool = self.store.pool.items.len;
+        const initial_lits = self.store.lits.items.len;
+        const initial_symbols = self.store.interner.list.items.len;
+        errdefer {
+            self.store.nodes.items = self.store.nodes.items[0..initial_nodes];
+            self.store.pool.items = self.store.pool.items[0..initial_pool];
+            self.store.lits.items = self.store.lits.items[0..initial_lits];
+            while (self.store.interner.list.items.len > initial_symbols) {
+                const last = self.store.interner.list.items[self.store.interner.list.items.len - 1];
+                _ = self.store.interner.map.remove(last);
+                self.store.allocator.free(last);
+                self.store.interner.list.items =
+                    self.store.interner.list.items[0 .. self.store.interner.list.items.len - 1];
+            }
+        }
+
         platform.dbg("[MlcpdToHeaven] Converting {d} nodes (bottom-up)\n", .{parsed.nodes.items.len});
 
         if (parsed.nodes.items.len == 0) {
@@ -158,7 +177,7 @@ pub const MlcpdToHeaven = struct {
 
             const heaven_id = self.convertNode(parsed, node.id) catch |err| {
                 platform.dbg("[MlcpdToHeaven] ERROR converting node {d}: {any}\n", .{ node.id, err });
-                continue; // Skip ce nœud et continuer avec les autres
+                return err;
             };
             try parsed.node_to_expr.put(self.allocator, node.id, heaven_id);
         }
@@ -559,3 +578,78 @@ pub const UniversalTranslator = struct {
         return heaven_id;
     }
 };
+
+
+test "MLCPD conversion fails closed and rolls back partial Store nodes" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    const initial_nodes = store.nodes.items.len;
+    const initial_pool = store.pool.items.len;
+    const initial_lits = store.lits.items.len;
+    const initial_symbols = store.interner.list.items.len;
+
+    var parsed = mlcpd_mod.ParsedFile.init(allocator);
+    defer parsed.deinit();
+
+    // Root has two direct children. Reverse conversion visits the valid
+    // second child first (interning its symbol), then encounters a malformed
+    // first child. The old best-effort path skipped the error and returned
+    // the valid sibling as if it were the complete root.
+    try parsed.nodes.append(allocator, .{
+        .id = 0,
+        .node_type = "translation_unit",
+        .category = .unknown,
+        .role = .unknown,
+        .code_snippet = "",
+        .parent_id = -1,
+        .children_start = 1,
+        .children_count = 2,
+        .start_byte = 0,
+        .end_byte = 0,
+        .start_row = 0,
+        .start_col = 0,
+        .end_row = 0,
+        .end_col = 0,
+    });
+    try parsed.nodes.append(allocator, .{
+        .id = 1,
+        .node_type = "binary_expression",
+        .category = .expression,
+        .role = .binary_expr,
+        .code_snippet = "+",
+        .parent_id = 0,
+        .children_start = 3,
+        .children_count = 0,
+        .start_byte = 0,
+        .end_byte = 1,
+        .start_row = 0,
+        .start_col = 0,
+        .end_row = 0,
+        .end_col = 1,
+    });
+    try parsed.nodes.append(allocator, .{
+        .id = 2,
+        .node_type = "identifier",
+        .category = .expression,
+        .role = .identifier_expr,
+        .code_snippet = "temporary_symbol",
+        .parent_id = 0,
+        .children_start = 3,
+        .children_count = 0,
+        .start_byte = 3,
+        .end_byte = 4,
+        .start_row = 0,
+        .start_col = 3,
+        .end_row = 0,
+        .end_col = 4,
+    });
+
+    var converter = MlcpdToHeaven.init(allocator, &store);
+    try std.testing.expectError(error.InvalidStructure, converter.convert(&parsed));
+    try std.testing.expectEqual(initial_nodes, store.nodes.items.len);
+    try std.testing.expectEqual(initial_pool, store.pool.items.len);
+    try std.testing.expectEqual(initial_lits, store.lits.items.len);
+    try std.testing.expectEqual(initial_symbols, store.interner.list.items.len);
+}
