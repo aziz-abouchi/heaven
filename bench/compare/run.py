@@ -501,6 +501,7 @@ def main():
         implementation_order = list(workload["implementations"])
         rng.shuffle(implementation_order)
         result["randomized_implementation_order"] = [impl["language"] for impl in implementation_order]
+        temp_dirs = []
         for order_index, impl in enumerate(implementation_order):
             language = impl["language"]
             algorithmic_strategy = impl["algorithmic_strategy"]
@@ -524,44 +525,46 @@ def main():
                 })
                 hard_failure = True
                 continue
-            with tempfile.TemporaryDirectory(prefix="heaven-green-fast-") as temp:
-                binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
-                values = {"root": str(ROOT), "source": str(source), "binary": binary}
-                build_started = time.perf_counter()
-                try:
-                    build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
-                                            capture_output=True, text=True, timeout=args.timeout)
-                    build_time = time.perf_counter() - build_started
-                except FileNotFoundError as exc:
-                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
-                           "error": str(exc), "source_sha256": source_hash}
-                    result["implementations"].append(row)
-                    missing_tool = True
-                    continue
-                except subprocess.TimeoutExpired:
-                    row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
-                           "build_seconds": time.perf_counter() - build_started,
-                           "source_sha256": source_hash}
-                    result["implementations"].append(row)
-                    hard_failure = True
-                    continue
-                row = {
-                    "language": language, "implementation_order_index": order_index,
-                    "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
-                    "compile_command": expand(impl["compile"], values),
-                    "run_command": expand(impl["run"], values),
-                    "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
-                    "build_returncode": build.returncode,
-                    "build_stderr": build.stderr[-4000:],
-                    "compiler_version": command_version(impl.get("version_command", impl["compile"][0])),
-                    "status": "build_failed" if build.returncode else "built",
-                    "runs": [],
-                }
-                if build.returncode:
-                    hard_failure = True
-                    result["implementations"].append(row)
-                    continue
+            temp_dir = tempfile.TemporaryDirectory(prefix="heaven-green-fast-")
+            temp_dirs.append(temp_dir)
+            temp = temp_dir.name
+            binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
+            values = {"root": str(ROOT), "source": str(source), "binary": binary}
+            build_started = time.perf_counter()
+            try:
+                build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
+                                        capture_output=True, text=True, timeout=args.timeout)
+                build_time = time.perf_counter() - build_started
+            except FileNotFoundError as exc:
+                row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
+                       "error": str(exc), "source_sha256": source_hash}
                 result["implementations"].append(row)
+                missing_tool = True
+                continue
+            except subprocess.TimeoutExpired:
+                row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
+                       "build_seconds": time.perf_counter() - build_started,
+                       "source_sha256": source_hash}
+                result["implementations"].append(row)
+                hard_failure = True
+                continue
+            row = {
+                "language": language, "implementation_order_index": order_index,
+                "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
+                "compile_command": expand(impl["compile"], values),
+                "run_command": expand(impl["run"], values),
+                "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
+                "build_returncode": build.returncode,
+                "build_stderr": build.stderr[-4000:],
+                "compiler_version": command_version(impl.get("version_command", impl["compile"][0])),
+                "status": "build_failed" if build.returncode else "built",
+                "runs": [],
+            }
+            if build.returncode:
+                hard_failure = True
+                result["implementations"].append(row)
+                continue
+            result["implementations"].append(row)
         # Build every implementation before measuring any of them. Then sample in
         # balanced cyclic rounds so thermal/frequency drift is not confounded with
         # one language being measured only at the beginning or end.
@@ -633,6 +636,8 @@ def main():
                 "allocation_count": None, "allocated_bytes": None,
                 "copied_bytes": None,
             })
+        for temp_dir in temp_dirs:
+            temp_dir.cleanup()
         rows = result["implementations"]
         shared_axes = pareto_axes(rows)
         for row in rows:
