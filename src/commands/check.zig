@@ -31,7 +31,7 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
     var store = expr.Store.init(allocator);
     defer store.deinit();
 
-    var scope = Scope.init(allocator);
+    var scope = try Scope.init(allocator);
     try scope.addBuiltins();
     defer scope.deinit();
 
