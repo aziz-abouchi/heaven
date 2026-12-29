@@ -69,7 +69,7 @@ pub const OwnedCounterStream = struct {
     pub fn observeBound(self: *OwnedCounterStream, token: Token, sequence: u64, bound: BoundObservation) StreamError!ObservationResult {
         try self.lease.validate(token);
         try bound.matches(self.contract);
-        _ = bound.observation_clock orelse return error.MissingObservationClock;
+        const observation_clock = bound.observation_clock orelse return error.MissingObservationClock;
 
         const value = switch (bound.envelope.value) {
             .measured => |measured| measured,
@@ -95,7 +95,7 @@ pub const OwnedCounterStream = struct {
             if (!std.meta.eql(previous_bound, bound)) return error.BoundReplayConflict;
         } else if (self.last_observation_instant) |previous_instant| {
             const instant = Instant{
-                .clock = bound.observation_clock.?,
+                .clock = observation_clock,
                 .timestamp_ns = bound.envelope.observed_at_ns,
             };
             try instant.validate();
@@ -111,7 +111,7 @@ pub const OwnedCounterStream = struct {
             .baseline, .delta, .continuity_lost, .counter_discontinuity => {
                 self.last_bound_observation = bound;
                 self.last_observation_instant = .{
-                    .clock = bound.observation_clock.?,
+                    .clock = observation_clock,
                     .timestamp_ns = bound.envelope.observed_at_ns,
                 };
             },
