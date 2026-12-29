@@ -557,7 +557,10 @@ test "capability acquisition uses final ID once then reports exhaustion" {
     _ = try engine.eval(acquire_call);
     try std.testing.expect(engine.capabilities.contains(std.math.maxInt(u32)));
     try std.testing.expect(engine.cap_ids_exhausted);
-    try std.testing.expectError(error.HandleIdExhausted, engine.eval(acquire_call));
+    const other_scope_sym = try store.interner.intern("fs:read:/var/tmp");
+    const other_scope = try store.lit(.{ .str = other_scope_sym });
+    const other_call = try store.apply(acquire, &.{other_scope});
+    try std.testing.expectError(error.HandleIdExhausted, engine.eval(other_call));
     try std.testing.expectEqual(@as(usize, 1), engine.capabilities.count());
     try std.testing.expectEqual(@as(usize, 1), engine.cap_cache.count());
 }
@@ -572,10 +575,40 @@ test "TCP handle allocator uses final ID once then reports exhaustion" {
     defer engine.deinit();
 
     engine.next_tcp_handle = std.math.maxInt(u32);
-    const last = try engine.registerTcpSocket(1, .connected, "test");
+    const last = try engine.registerTcpSocket(987654, .connected, "test");
     try std.testing.expectEqual(std.math.maxInt(u32), last);
     try std.testing.expect(engine.tcp_handles_exhausted);
     try std.testing.expectError(error.HandleIdExhausted, engine.registerTcpSocket(2, .connected, "next"));
+}
+
+test "resource handle candidates reject occupied identifiers" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const env = try Env.create(allocator);
+    defer env.unref();
+    var engine = Engine.initTest(allocator, &store, env);
+    defer engine.deinit();
+
+    try engine.capabilities.put(allocator, 1, .{
+        .kind = .net_read,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.HandleIdCollision, engine.capIdCandidate());
+
+    try engine.tcp_sockets.put(allocator, 1, .{
+        .fd = 987655,
+        .role = .connected,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.HandleIdCollision, engine.tcpHandleCandidate());
+
+    try engine.tls_connections.put(allocator, 1, .{
+        .conn = undefined,
+        .tcp_handle = 1,
+        .resource = try allocator.dupe(u8, ""),
+    });
+    try std.testing.expectError(error.HandleIdCollision, engine.tlsHandleCandidate());
 }
 
 test "TLS handle allocator uses final ID once then reports exhaustion" {
