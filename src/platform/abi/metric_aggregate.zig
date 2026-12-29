@@ -714,6 +714,19 @@ test "guarded aggregation requires explicit target scope" {
     try std.testing.expectEqual(Scope.process, accepted.scope);
 }
 
+test "guarded aggregation rejects hardware evidence for process target" {
+    const clock = ClockIdentity{ .domain = .device, .instance = [_]u8{35} ** 16, .epoch = 1 };
+    const a = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 0, 5, .{ .measured = 20 }, .delta);
+    const b = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock, 5, 10, .{ .measured = 30 }, .delta);
+    const evidence = envelope_mod.AttributionEvidence{ .subject_id = 4, .provenance_bound = true };
+    try std.testing.expectError(
+        error.AttributionRejected,
+        sumDeltasGuarded(.process, a, evidence, b, evidence),
+    );
+    const result = try sumDeltasGuarded(.hardware_domain, a, evidence, b, evidence);
+    try std.testing.expectEqual(Scope.hardware_domain, result.scope);
+}
+
 test "guarded aggregation preserves process and hardware scopes" {
     const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{24} ** 16, .epoch = 3 };
     const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta);
