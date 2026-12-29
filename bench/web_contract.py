@@ -5,13 +5,30 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from typing import Any
 
 
-def _metric(value: Any, unit: str, scope: str, source: str, method: str) -> dict[str, Any]:
-    measured = isinstance(value, (int, float)) and not isinstance(value, bool)
+def _validate_finite_number(value: Any, field: str) -> None:
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{field} must be a finite number or null")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{field} must be finite")
+
+
+def _metric(
+    value: Any,
+    unit: str,
+    scope: str | None,
+    source: str | None,
+    method: str,
+) -> dict[str, Any]:
+    _validate_finite_number(value, "metric")
+    measured = value is not None
     return {
-        "value": value if measured else None,
+        "value": value,
         "unit": unit,
         "scope": scope,
         "source": source if measured else None,
@@ -21,9 +38,41 @@ def _metric(value: Any, unit: str, scope: str, source: str, method: str) -> dict
     }
 
 
+def _sample_sources(samples: list[dict[str, Any]], field: str) -> str | None:
+    values = sorted({
+        sample[field]
+        for sample in samples
+        if isinstance(sample.get(field), str) and sample[field]
+    })
+    return ", ".join(values) if values else None
+
+
+def _validate_samples(samples: Any) -> list[dict[str, Any]]:
+    if not isinstance(samples, list):
+        raise ValueError("implementation runs must be an array")
+    numeric_fields = (
+        "wall_seconds",
+        "cpu_seconds",
+        "rss_peak_kib",
+        "energy_package_uj",
+    )
+    validated: list[dict[str, Any]] = []
+    for index, sample in enumerate(samples):
+        if not isinstance(sample, dict):
+            raise ValueError(f"run sample {index} must be an object")
+        for field in numeric_fields:
+            if field in sample:
+                _validate_finite_number(sample[field], f"runs[{index}].{field}")
+        status = sample.get("status")
+        if status is not None and not isinstance(status, str):
+            raise ValueError(f"runs[{index}].status must be a string")
+        validated.append(sample)
+    return validated
+
+
 def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
     """Return a versioned, JSON-safe envelope without imputing missing metrics."""
-    if not isinstance(report, dict) or report.get("schema_version") != 1:
+    if not isinstance(report, dict) or type(report.get("schema_version")) is not int or report["schema_version"] != 1:
         raise ValueError("expected GREEN & FAST report schema_version=1")
     workloads = report.get("workloads")
     if not isinstance(workloads, list):
@@ -34,7 +83,9 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("expected environment metadata")
     commit = environment.get("commit")
     created = report.get("created_utc")
-    identity = json.dumps(report, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    identity = json.dumps(
+        report, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
     run_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
     records = []
@@ -44,6 +95,23 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
         for impl in workload["implementations"]:
             if not isinstance(impl, dict):
                 raise ValueError("implementation entries must be objects")
+            samples = _validate_samples(impl.get("runs", []))
+            for field in (
+                "wall_median_seconds",
+                "wall_p95_seconds",
+                "throughput_units_per_second",
+                "cpu_median_seconds",
+                "rss_median_kib",
+                "energy_median_uj",
+                "allocation_count",
+                "allocated_bytes",
+            ):
+                if field in impl:
+                    _validate_finite_number(impl[field], field)
+
+            cpu_source = impl.get("cpu_source") or _sample_sources(samples, "cpu_source")
+            rss_source = impl.get("rss_source") or _sample_sources(samples, "rss_source")
+            energy_source = impl.get("energy_source") or _sample_sources(samples, "energy_source")
             records.append({
                 "workload_id": workload.get("id"),
                 "language": impl.get("language"),
@@ -54,13 +122,13 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
                     "wall_median": _metric(impl.get("wall_median_seconds"), "s", "process", "monotonic_clock", "median"),
                     "wall_p95": _metric(impl.get("wall_p95_seconds"), "s", "process", "monotonic_clock", "nearest_rank_p95"),
                     "throughput": _metric(impl.get("throughput_units_per_second"), "workload/s", "process", "derived_from_wall_median", "reciprocal_median"),
-                    "cpu_median": _metric(impl.get("cpu_median_seconds"), "s", "process", "procfs_or_platform", "median"),
-                    "rss_median": _metric(impl.get("rss_median_kib"), "KiB", "process", "procfs", "median"),
-                    "energy_median": _metric(impl.get("energy_median_uj"), "uJ", "package", "powercap_rapl", "median"),
-                    "allocation_count": _metric(impl.get("allocation_count"), "allocations", "process", "allocator", "count"),
-                    "allocated_bytes": _metric(impl.get("allocated_bytes"), "bytes", "process", "allocator", "sum"),
+                    "cpu_median": _metric(impl.get("cpu_median_seconds"), "s", impl.get("cpu_scope"), cpu_source, "median"),
+                    "rss_median": _metric(impl.get("rss_median_kib"), "KiB", impl.get("rss_scope"), rss_source, "median"),
+                    "energy_median": _metric(impl.get("energy_median_uj"), "uJ", impl.get("energy_scope") or "package", energy_source or "powercap_rapl", "median"),
+                    "allocation_count": _metric(impl.get("allocation_count"), "allocations", impl.get("allocation_scope"), impl.get("allocation_source"), "count"),
+                    "allocated_bytes": _metric(impl.get("allocated_bytes"), "bytes", impl.get("allocation_scope"), impl.get("allocation_source"), "sum"),
                 },
-                "samples": impl.get("runs", []),
+                "samples": samples,
             })
 
     return {
@@ -76,10 +144,16 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"non-finite JSON number is not permitted: {value}")
+
+
 def normalize_json(source: str) -> str:
     """Parse and normalize a runner JSON document into canonical JSON text."""
     try:
-        report = json.loads(source)
-    except json.JSONDecodeError as exc:
+        report = json.loads(source, parse_constant=_reject_json_constant)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise ValueError(f"invalid benchmark JSON: {exc}") from exc
-    return json.dumps(normalize_report(report), indent=2, ensure_ascii=False) + "\n"
+    return json.dumps(
+        normalize_report(report), indent=2, ensure_ascii=False, allow_nan=False
+    ) + "\n"
