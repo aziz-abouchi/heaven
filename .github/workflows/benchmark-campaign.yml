@@ -47,7 +47,7 @@ jobs:
       - name: Install native toolchains
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential rustc cargo python3
+          sudo apt-get install -y build-essential rustc cargo golang-go python3
       - name: Bootstrap Heaven and QBE
         env:
           HEAVEN_NO_WASM: "1"
@@ -70,6 +70,8 @@ jobs:
           git status --short > "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt"
           cc --version
           rustc --version
+          g++ --version
+          go version
           zig version
       - name: Run campaign
         env:
