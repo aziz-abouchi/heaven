@@ -114,8 +114,14 @@ pub fn assessAttribution(
 }
 
 fn assessCounter(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
+    const expected_clock: ClockDomain = switch (envelope.kind) {
+        .cpu_time, .instructions => if (target == .task or target == .actor) .thread_cpu else .process_cpu,
+        .allocations => .monotonic,
+        else => return .incompatible_source_or_clock,
+    };
+
     if (target == .task or target == .actor) {
-        if (envelope.source != .engine_counter or envelope.clock_domain != .thread_cpu)
+        if (envelope.source != .engine_counter or envelope.clock_domain != expected_clock)
             return .incompatible_source_or_clock;
         if (envelope.window_ns == 0 or evidence.subject_id == null or
             evidence.worker_id == null or evidence.task_id == null or
@@ -131,7 +137,7 @@ fn assessCounter(envelope: Envelope, target: Scope, evidence: AttributionEvidenc
     if (target == .process) {
         if (envelope.window_ns != 0 and
             (envelope.source == .profiler or envelope.source == .operating_system) and
-            envelope.clock_domain == .process_cpu and evidence.provenance_bound)
+            envelope.clock_domain == expected_clock and evidence.provenance_bound)
             return .process_scoped;
         return .insufficient_evidence;
     }
@@ -160,7 +166,7 @@ fn assessWallTime(envelope: Envelope, target: Scope, evidence: AttributionEviden
 fn assessProcessGauge(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
     if (target != .process) return .incompatible_source_or_clock;
     if ((envelope.source == .operating_system or envelope.source == .profiler) and
-        (envelope.clock_domain == .unavailable or envelope.clock_domain == .monotonic) and
+        envelope.clock_domain == .monotonic and envelope.observed_at_ns != 0 and
         envelope.window_ns == 0 and evidence.subject_id != null and evidence.provenance_bound)
         return .process_scoped;
     return .insufficient_evidence;
@@ -293,6 +299,40 @@ test "attribution accepts task allocation counters only with exclusive worker bi
     var unbound = evidence;
     unbound.exclusive_window = false;
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(allocations, .task, unbound));
+}
+
+test "allocation counters use monotonic windows rather than CPU clocks" {
+    const evidence = AttributionEvidence{
+        .subject_id = 12, .worker_id = 2, .task_id = 12,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    const allocations = Envelope{
+        .kind = .allocations, .unit = .count, .scope = .task,
+        .source = .engine_counter, .value = .{ .measured = 8 },
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 10,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(allocations, .task, evidence));
+    var invalid = allocations;
+    invalid.clock_domain = .thread_cpu;
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(invalid, .task, evidence));
+}
+
+test "RSS attribution requires an identified observation time" {
+    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true };
+    const rss = Envelope{
+        .kind = .rss, .unit = .bytes, .scope = .process,
+        .source = .operating_system, .value = .{ .measured = 4096 },
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(rss, .process, evidence));
+    var undated = rss;
+    undated.observed_at_ns = 0;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(undated, .process, evidence));
+    var unidentified = rss;
+    unidentified.clock_domain = .unavailable;
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(unidentified, .process, evidence));
 }
 
 test "attribution accepts process instruction counters only at process scope" {
