@@ -49,6 +49,15 @@ Cette méthode est une base, pas un oracle. Les solutions peuvent utiliser des s
 
 Le plan d'extension et les critères de validation sont suivis dans [l'issue #734](https://github.com/aziz-abouchi/heaven/issues/734).
 
+### Détail du protocole CLBG
+
+La documentation CLBG consultée pour la version 25.02 indique l'utilisation de BenchExec, avec cgroups Linux pour suivre les groupes de processus et namespaces utilisateurs pour limiter les interférences. L'hôte est isolé du réseau et laissé au repos ; caches de fichiers et swap sont réinitialisés avant chaque programme. La première mesure est exclue, puis le programme est mesuré onze fois de plus. Pour les programmes assez courts, le site publie soit le meilleur temps écoulé des douze mesures, soit un intervalle de confiance t-score à 95 % sur onze mesures de temps CPU ; les programmes très longs peuvent n'être mesurés qu'une fois.
+
+Ce choix n'est pas universel et n'est pas directement comparable à notre médiane bootstrap : il faut publier la statistique choisie et la raison. Le point à retenir est surtout l'isolation du processus, la gestion explicite des caches, la validation de sortie et la conservation d'un protocole reproductible. Voir [la méthode officielle de mesure](https://benchmarksgame-team.pages.debian.net/benchmarksgame/how-programs-are-measured.html).
+
+Le CLBG recommande également d'examiner les séquences de mesures, les réordonnancements, les graphes de retard et l'autocorrélation. Il avertit qu'un warmup arbitraire ne garantit pas une amélioration, notamment pour les JIT. Notre campagne v3 randomise l'ordre des implémentations, mais les répétitions d'une même implémentation restent groupées : les diagnostics de dérive et le contrebalancement par blocs restent à implémenter. Voir [pourquoi les toy benchmarks sont utilisés](https://benchmarksgame-team.pages.debian.net/benchmarksgame/why-measure-toy-benchmark-programs.html).
+
+
 ![Cartographie des familles de benchmarks et de leurs mesures](images/benchmark-corpus-map.svg)
 
 ## Lire les résultats
