@@ -389,7 +389,7 @@ def main():
                     "language": language, "compiler": impl.get("compiler"),
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
-                    "source_sha256": source_hash, "build_seconds": build_time,
+                    "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
                     "build_returncode": build.returncode,
                     "build_stderr": build.stderr[-4000:],
                     "compiler_version": command_version(impl["compile"][0]),
@@ -459,7 +459,7 @@ def main():
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
-        "source_sha256", "platform", "accounting_scope",
+        "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
         "cpu_accounting_sources", "rss_accounting_sources",
         "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
     ]
@@ -475,7 +475,7 @@ def main():
                 writer.writerow({
                     "workload": workload["id"],
                     **{key: row.get(key) for key in columns if key != "workload"},
-                    "platform": result["environment"].get("os"),
+                    "platform": report["environment"].get("os"),
                     "accounting_scope": "direct_child_process" if samples else None,
                     "cpu_accounting_sources": ",".join(sources("cpu_source")),
                     "rss_accounting_sources": ",".join(sources("rss_source")),
