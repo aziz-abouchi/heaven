@@ -151,6 +151,8 @@ def run_measured(argv, timeout):
     timed_out = False
     cpu_seconds = None
     peak_rss = None
+    cpu_accounting_reason = None
+    rss_accounting_reason = None
     if sys.platform.startswith("linux") and hasattr(os, "wait4"):
         usage, timed_out = wait4_child(process, deadline)
         cpu_seconds = usage.ru_utime + usage.ru_stime
@@ -181,6 +183,10 @@ def run_measured(argv, timeout):
             peak_rss = max(peak_rss or 0, rss)
         cpu_accounting = "procfs_sampled" if cpu_seconds is not None else "unavailable"
         rss_accounting = "procfs_sampled" if peak_rss is not None else "unavailable"
+        if cpu_seconds is None:
+            cpu_accounting_reason = "wait4 unavailable and procfs CPU counters unavailable"
+        if peak_rss is None:
+            rss_accounting_reason = "wait4 unavailable and procfs RSS counters unavailable"
 
     elapsed = time.perf_counter() - started
     after_energy = rapl_counter()
@@ -199,6 +205,8 @@ def run_measured(argv, timeout):
         "rss_peak_kib": peak_rss,
         "cpu_accounting": cpu_accounting,
         "rss_accounting": rss_accounting,
+        "cpu_accounting_reason": cpu_accounting_reason,
+        "rss_accounting_reason": rss_accounting_reason,
         "accounting_scope": "direct_child",
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
