@@ -22,3 +22,15 @@ mem_kb is retained for compatibility and is derived from the same process-capaci
 ## Limits
 
 This telemetry is not a profiler, allocator census, host process monitor, CPU sampler or energy meter. It does not expose arbitrary memory addresses, source text or user payloads. More detailed profiling remains a separate capability with explicit overhead and sampling semantics.
+
+## Budget accounting integration (initial code tranche)
+
+The scheduler budget read model is evidence-aware and scope-checked:
+
+- A configured limit is policy; it is not itself a measurement.
+- An observation carries the canonical `Metric(T)` precision state (`measured`, `estimated`, or `unavailable`) and an explicit accounting scope.
+- Evaluation reports `not_configured`, `unavailable`, `scope_mismatch`, `within_budget`, or `exhausted`. Remaining allowance and overrun are absent when no valid in-scope observation exists.
+- Task CPU evaluation consumes only CPU samples already charged to that task by the scheduler. Before the first valid charge, the value is unavailable rather than a fabricated measured zero.
+- Process-scoped `Profiler.ResourceMetrics.cpu_time_ns` is not accepted as task CPU. A caller must supply a genuinely task-attributed observation before it can affect a task budget.
+
+This tranche is accounting and inspection only. It does not collect per-task CPU by itself, enforce quotas, preempt execution, capture continuations, or migrate work. The scheduler's existing charge operation remains a caller-supplied accounting boundary; the source and attribution validity of each sample must be established upstream.
