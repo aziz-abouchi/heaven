@@ -1,0 +1,4 @@
+cl n = ("A" + int_to_string n) + "B"
+fr body = cl (string_length body) + body
+fz n = string_length (fr "HELLO")
+(fz 0)

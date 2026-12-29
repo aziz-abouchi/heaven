@@ -1380,6 +1380,16 @@ pub fn compileExpr(self: *MirFunction, store: *Store, id: Id, target_block: *Blo
                 }
             }
 
+            // `+` avec un operande chaine : l'AST concatene, le MIR additionnerait deux
+            // adresses. On compile en `string_concat`.
+            if (args.len == 2 and (std.mem.eql(u8, op_name, "+") or std.mem.eql(u8, op_name, "add")) and
+                (isStaticString(store, args[0]) or isStaticString(store, args[1]) or
+                    self.deepString(store, args[0], &locals) or self.deepString(store, args[1], &locals)))
+            {
+                const cat = try store.apply(try store.sym("string_concat"), &.{ args[0], args[1] });
+                return try self.compileExpr(store, cat, target_block, locals);
+            }
+
             if (args.len == 2 and (std.mem.eql(u8, op_name, "==") or std.mem.eql(u8, op_name, "eq") or
                 std.mem.eql(u8, op_name, "!=") or std.mem.eql(u8, op_name, "neq") or
                 std.mem.eql(u8, op_name, "lt") or std.mem.eql(u8, op_name, "<") or
@@ -2083,12 +2093,16 @@ fn localKind(self: *MirFunction, store: *Store, id: Id, locals: std.AutoHashMap(
 
 /// Vrai si l'expression est statiquement une chaine : litteral, ou appel d'une
 /// primitive qui rend une chaine.
-fn isStaticString(store: *Store, id: Id) bool {
+pub fn isStaticString(store: *Store, id: Id) bool {
     const n = store.get(id);
     if (n.tag == .lit) return store.lits.items[n.aux] == .str;
     var buf: [8]Id = undefined;
     const u = MirFunction.unwindCurriedApply(store, id, &buf) orelse return false;
     const h = store.interner.resolve(u.head_sym);
+    // `a + b` concatene des que l'un des operandes est une chaine (comme l'AST).
+    if (u.len == 2 and (std.mem.eql(u8, h, "+") or std.mem.eql(u8, h, "add"))) {
+        return isStaticString(store, buf[0]) or isStaticString(store, buf[1]);
+    }
     inline for (.{ "string_concat", "int_to_string", "string_of_bytes", "string_substring" }) |name| {
         if (std.mem.eql(u8, h, name)) return true;
     }
