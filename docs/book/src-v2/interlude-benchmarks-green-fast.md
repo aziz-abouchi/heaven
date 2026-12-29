@@ -26,6 +26,8 @@ Sur cette campagne, Heaven est 2,52× plus lent que Zig sur la somme, environ 24
 
 La campagne initiale exécutait les 101 répétitions d'une implémentation à la suite. Le runner est maintenant modifié dans la branche de campagne pour compiler d'abord toutes les implémentations puis exécuter warmups et mesures en rounds contrebalancés. Une permutation de base est tournée à chaque round, avec inversion du sens à chaque cycle complet. Le JSON conserve les ordres réellement utilisés. Cette méthode équilibre la position, sans prétendre éliminer autocorrélation ou dérive thermique ; la validation CI et une nouvelle campagne restent nécessaires.
 
+![Ordonnancement contrebalancé des benchmarks](images/benchmark-counterbalanced-rounds.svg)
+
 Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
 
 ## Snapshot mesuré : scorecard v2 de la PR #442
