@@ -18,6 +18,17 @@ def _validate_finite_number(value: Any, field: str) -> None:
         raise ValueError(f"{field} must be finite")
 
 
+def _validate_json_numbers(value: Any, path: str = "$") -> None:
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError(f"{path} must contain only finite numbers")
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            _validate_json_numbers(nested, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, nested in enumerate(value):
+            _validate_json_numbers(nested, f"{path}[{index}]")
+
+
 def _metric(
     value: Any,
     unit: str,
@@ -89,6 +100,7 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("expected environment metadata")
     commit = environment.get("commit")
     created = report.get("created_utc")
+    _validate_json_numbers(report)
     identity = json.dumps(
         report, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     )
