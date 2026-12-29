@@ -676,3 +676,50 @@ Les API par paire et par lot appliquent désormais la même règle aux répétit
 - les API gardées effectuent l'évaluation d'attribution avant cette décision.
 
 Cette distinction évite le double comptage silencieux sans inventer une sémantique de réduction pour une paire qui ne contient qu'une observation distincte. L'identifiant reste non cryptographique ; l'égalité de contenu est vérifiée en cas de collision.
+
+
+### Première extension de l'attribution par famille métrique
+
+Le contrat d'attribution couvre maintenant quelques familles supplémentaires sans modifier le format HVP2 v2 :
+
+- `wall_time` : processus (profiler/OS, horloge monotone ou realtime, fenêtre non nulle) et nœud distant (agent distant, fenêtre non nulle, provenance déclarée).
+- `rss` et `peak_rss` : uniquement observations ponctuelles de processus provenant du profiler ou de l'OS ; elles ne sont pas rendues additives.
+- `temperature` et `frequency` : uniquement scope device/hardware_domain avec compteur matériel et horloge device ; aucune requalification en métrique processus.
+- `cpu_time` : scope tâche/acteur avec compteur moteur, horloge thread CPU, fenêtre exclusive et liaisons worker/tâche/acteur ; scope processus avec source profiler/OS et horloge process CPU. `allocations` utilise une horloge monotone, avec liaison exclusive au scope tâche/acteur ou compteur profiler/OS au scope processus. `instructions` reste refusé tant que le provider ne décrit pas multiplexage, échantillonnage, filtres de privilège et reset.
+- `network_bytes` reste refusé : HVP2 v2 ne porte pas la direction, l'identité interface/socket, ni les sémantiques retransmission/framing nécessaires pour éviter le double comptage.
+
+Cette première tranche est une politique d'acceptation, pas une preuve d'exactitude du collecteur. Les booléens et identifiants d'évidence restent des déclarations non authentifiées. Les métriques RSS/peak RSS restent des gauges/high-water marks et ne sont pas admissibles dans les primitives additives existantes. Les compteurs allocations/instructions ne sont acceptés que si le provider fournit le contrat de compteur correspondant ; la matrice devra encore être affinée par provider avant toute attribution plus fine.
+
+
+#### Raffinement des horloges par sémantique de compteur
+
+Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtre d'observation utilise une horloge monotone, y compris au scope tâche/acteur, avec une association exclusive worker/tâche. Les compteurs CPU et instructions peuvent utiliser une horloge thread CPU au scope tâche/acteur et une horloge process CPU au scope processus. Les observations RSS/peak RSS doivent porter une horloge monotone identifiée et une présence de timestamp explicitement déclarée dans l'évidence ; une valeur ponctuelle sans repère temporel déclaré n'est pas suffisamment attribuable. Cette politique est conservatrice et ne prétend pas résoudre les identités d'horloge entre nœuds, qui restent traitées par le contrat ClockIdentity.
+
+
+#### Refus conservateur des compteurs d'instructions
+
+Le compteur `instructions` reste `insufficient_evidence` dans la matrice v2 actuelle, y compris au scope processus. Les providers de compteurs d'instructions peuvent multiplex(er) des événements, échantillonner, appliquer des filtres de privilège ou exposer des règles de reset différentes. Le couple source/horloge générique de HVP2 v2 ne suffit pas à caractériser ces propriétés. L'acceptation est différée à un contrat provider-aware versionné (issue #550), plutôt que déduite d'une source OS ou d'une horloge CPU.
+
+
+#### Limite de représentation de la température dans HVP2 v2
+
+HVP2 v2 encode la valeur numérique sous forme non signée `u64`. Pour `temperature/millidegrees_celsius`, cela ne représente donc que les valeurs supérieures ou égales à zéro. Les températures négatives ne peuvent pas être encodées fidèlement dans cette version. Elles ne doivent pas être décalées implicitement vers une autre échelle ni converties en Kelvin sans que l'unité et la transformation soient explicites. Le futur contrat signé de #537 devra prendre en charge les valeurs négatives avec des tags et unités versionnés. La matrice d'attribution v2 ne lève pas cette limitation de représentation.
+
+
+#### Fenêtre temporelle des métriques matérielles ponctuelles
+
+Les observations `temperature` et `frequency` sont des points de mesure dans HVP2 v2 : elles exigent une horloge `device`, un identifiant de sujet matériel, une provenance déclarée, `timestamp_present = true` dans l'évidence et `window_ns = 0`. À l'inverse, `energy` est une mesure de delta et exige une fenêtre non nulle. La présence du timestamp est distincte de sa valeur : `observed_at_ns = 0` peut être un timestamp valide selon l'origine et l'époque. Le booléen `timestamp_present` est une déclaration du collecteur, pas une preuve d'authenticité de l'horloge ni de synchronisation. Les tests vérifient explicitement le rejet d'une température non horodatée.
+
+
+#### Présence du timestamp et valeur zéro
+
+HVP2 v2 encode `observed_at_ns` comme un entier non signé sans bit de présence.
+La valeur zéro ne peut donc pas servir de sentinelle « timestamp absent » :
+elle peut représenter un instant valide au début d'une origine monotone ou
+d'une époque. Le contrat d'évidence additif expose désormais
+`timestamp_present` séparément de la valeur. Les contrôles RSS/peak RSS et
+les gauges matérielles exigent cette déclaration, mais acceptent
+`observed_at_ns = 0` lorsque le collecteur déclare le timestamp présent.
+Cette déclaration reste non authentifiée. Une future version du wire format
+devra encoder la présence de façon native plutôt que dépendre d'un booléen
+hors enveloppe.

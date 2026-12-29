@@ -91,6 +91,7 @@ pub const AttributionEvidence = struct {
     worker_task_binding: bool = false,
     actor_membership_bound: bool = false,
     provenance_bound: bool = false,
+    timestamp_present: bool = false,
 };
 
 /// Never upgrades process or hardware-domain observations into task/actor scope.
@@ -102,48 +103,92 @@ pub fn assessAttribution(
     if (envelope.scope != target) return .scope_mismatch;
     if (!envelope.value.isAvailable()) return .unavailable;
 
-    if (envelope.kind == .cpu_time) {
-        return switch (target) {
-            .task, .actor => blk: {
-                if (envelope.source != .engine_counter or envelope.clock_domain != .thread_cpu)
-                    break :blk .incompatible_source_or_clock;
-                if (envelope.window_ns == 0 or evidence.subject_id == null or
-                    evidence.worker_id == null or evidence.task_id == null or
-                    !evidence.exclusive_window or !evidence.worker_task_binding or
-                    !evidence.provenance_bound)
-                    break :blk .insufficient_evidence;
-                if (target == .task and evidence.subject_id.? != evidence.task_id.?)
-                    break :blk .insufficient_evidence;
-                if (target == .actor and !evidence.actor_membership_bound)
-                    break :blk .insufficient_evidence;
-                break :blk .direct;
-            },
-            .process => if (envelope.window_ns != 0 and
-                (envelope.source == .profiler or envelope.source == .operating_system) and
-                envelope.clock_domain == .process_cpu and evidence.provenance_bound)
-                .process_scoped
-            else
-                .incompatible_source_or_clock,
-            .node => if (envelope.window_ns != 0 and envelope.source == .remote_agent and
-                (envelope.clock_domain == .monotonic or envelope.clock_domain == .realtime) and
-                evidence.provenance_bound)
-                .remote_reported
-            else
-                .insufficient_evidence,
-            else => .incompatible_source_or_clock,
-        };
-    }
+    return switch (envelope.kind) {
+        .cpu_time, .allocations => assessCounter(envelope, target, evidence),
+        // Instruction counters are provider-specific (multiplexing, sampling,
+        // privilege filters and reset semantics); v2 evidence is insufficient.
+        .instructions => .insufficient_evidence,
+        .wall_time => assessWallTime(envelope, target, evidence),
+        .rss, .peak_rss => assessProcessGauge(envelope, target, evidence),
+        .energy, .temperature, .frequency => assessHardwareMetric(envelope, target, evidence),
+        // Network byte counters need direction, interface/socket identity and
+        // retransmission/framing semantics before they can be safely attributed.
+        .network_bytes => .insufficient_evidence,
+    };
+}
 
-    if (envelope.kind == .energy) {
-        if (target != .hardware_domain) return .incompatible_source_or_clock;
-        return if (envelope.window_ns != 0 and envelope.source == .hardware_counter and
-            envelope.clock_domain == .device and evidence.subject_id != null and
-            evidence.provenance_bound)
-            .hardware_scoped
-        else
-            .insufficient_evidence;
-    }
+fn assessCounter(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
+    const expected_clock: ClockDomain = switch (envelope.kind) {
+        .cpu_time, .instructions => if (target == .task or target == .actor) .thread_cpu else .process_cpu,
+        .allocations => .monotonic,
+        else => return .incompatible_source_or_clock,
+    };
 
+    if (target == .task or target == .actor) {
+        if (envelope.source != .engine_counter or envelope.clock_domain != expected_clock)
+            return .incompatible_source_or_clock;
+        if (envelope.window_ns == 0 or evidence.subject_id == null or
+            evidence.worker_id == null or evidence.task_id == null or
+            !evidence.exclusive_window or !evidence.worker_task_binding or
+            !evidence.provenance_bound)
+            return .insufficient_evidence;
+        if (target == .task and evidence.subject_id.? != evidence.task_id.?)
+            return .insufficient_evidence;
+        if (target == .actor and !evidence.actor_membership_bound)
+            return .insufficient_evidence;
+        return .direct;
+    }
+    if (target == .process) {
+        if (envelope.window_ns != 0 and
+            (envelope.source == .profiler or envelope.source == .operating_system) and
+            envelope.clock_domain == expected_clock and evidence.provenance_bound)
+            return .process_scoped;
+        return .insufficient_evidence;
+    }
+    if (target == .node and envelope.source == .remote_agent and
+        envelope.window_ns != 0 and
+        (envelope.clock_domain == .monotonic or envelope.clock_domain == .realtime) and
+        evidence.provenance_bound)
+        return .remote_reported;
+    return .incompatible_source_or_clock;
+}
+
+fn assessWallTime(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
+    if (envelope.window_ns == 0) return .insufficient_evidence;
+    if (target == .process and
+        (envelope.source == .profiler or envelope.source == .operating_system) and
+        (envelope.clock_domain == .monotonic or envelope.clock_domain == .realtime) and
+        evidence.provenance_bound)
+        return .process_scoped;
+    if (target == .node and envelope.source == .remote_agent and
+        (envelope.clock_domain == .monotonic or envelope.clock_domain == .realtime) and
+        evidence.provenance_bound)
+        return .remote_reported;
+    return .incompatible_source_or_clock;
+}
+
+fn assessProcessGauge(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
+    if (target != .process) return .incompatible_source_or_clock;
+    if ((envelope.source == .operating_system or envelope.source == .profiler) and
+        envelope.clock_domain == .monotonic and evidence.timestamp_present and
+        envelope.window_ns == 0 and evidence.subject_id != null and evidence.provenance_bound)
+        return .process_scoped;
+    return .insufficient_evidence;
+}
+
+fn assessHardwareMetric(envelope: Envelope, target: Scope, evidence: AttributionEvidence) AttributionDecision {
+    if (target != .hardware_domain and target != .device) return .incompatible_source_or_clock;
+    if (envelope.source == .hardware_counter and envelope.clock_domain == .device and
+        evidence.subject_id != null and evidence.provenance_bound)
+    {
+        // Energy is an interval delta; temperature/frequency are point samples.
+        // Point samples need an explicit timestamp; energy carries a non-empty window.
+        if ((envelope.kind == .energy and envelope.window_ns == 0) or
+            (envelope.kind != .energy and
+                (envelope.window_ns != 0 or !evidence.timestamp_present)))
+            return .insufficient_evidence;
+        return .hardware_scoped;
+    }
     return .insufficient_evidence;
 }
 
@@ -200,6 +245,164 @@ test "envelope unavailable is distinct from measured zero" {
     try std.testing.expect(unavailable.computeId() != zero.computeId());
 }
 
+
+test "attribution accepts process wall time and rejects incompatible clocks" {
+    const evidence = AttributionEvidence{ .subject_id = 7, .provenance_bound = true };
+    const wall = Envelope{
+        .kind = .wall_time, .unit = .nanoseconds, .scope = .process,
+        .source = .profiler, .value = .{ .measured = 25 },
+        .clock_domain = .monotonic, .window_ns = 25,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(wall, .process, evidence));
+    var invalid = wall;
+    invalid.clock_domain = .thread_cpu;
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(invalid, .process, evidence));
+}
+
+test "attribution accepts process RSS gauges only as point-in-time process observations" {
+    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true, .timestamp_present = true };
+    const rss = Envelope{
+        .kind = .rss, .unit = .bytes, .scope = .process,
+        .source = .operating_system, .value = .{ .measured = 4096 },
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(rss, .process, evidence));
+    var invalid = rss;
+    invalid.window_ns = 1;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(invalid, .process, evidence));
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(rss, .task, evidence));
+}
+
+test "attribution accepts hardware temperature and frequency without process relabeling" {
+    const evidence = AttributionEvidence{ .subject_id = 3, .provenance_bound = true, .timestamp_present = true };
+    const temperature = Envelope{
+        .kind = .temperature, .unit = .millidegrees_celsius, .scope = .hardware_domain,
+        .source = .hardware_counter, .value = .{ .measured = 65000 },
+        .clock_domain = .device, .observed_at_ns = 100, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(temperature, .hardware_domain, evidence));
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(temperature, .process, evidence));
+    var frequency = temperature;
+    frequency.kind = .frequency;
+    frequency.unit = .hertz;
+    try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(frequency, .hardware_domain, evidence));
+    var undated_evidence = evidence;
+    undated_evidence.timestamp_present = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(temperature, .hardware_domain, undated_evidence));
+    var zero_timestamp = temperature;
+    zero_timestamp.observed_at_ns = 0;
+    try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(zero_timestamp, .hardware_domain, evidence));
+    var interval_sample = temperature;
+    interval_sample.window_ns = 10;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(interval_sample, .hardware_domain, evidence));
+
+    const energy_without_window = Envelope{
+        .kind = .energy, .unit = .picojoules, .scope = .hardware_domain,
+        .source = .hardware_counter, .value = .{ .measured = 100 },
+        .clock_domain = .device, .observed_at_ns = 100, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(energy_without_window, .hardware_domain, evidence));
+}
+
+test "attribution accepts task allocation counters only with exclusive worker binding" {
+    const evidence = AttributionEvidence{
+        .subject_id = 12, .worker_id = 2, .task_id = 12,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    const allocations = Envelope{
+        .kind = .allocations, .unit = .count, .scope = .task,
+        .source = .engine_counter, .value = .{ .measured = 8 },
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 10,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(allocations, .task, evidence));
+    var unbound = evidence;
+    unbound.exclusive_window = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(allocations, .task, unbound));
+}
+
+test "allocation counters use monotonic windows rather than CPU clocks" {
+    const evidence = AttributionEvidence{
+        .subject_id = 12, .worker_id = 2, .task_id = 12,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    const allocations = Envelope{
+        .kind = .allocations, .unit = .count, .scope = .task,
+        .source = .engine_counter, .value = .{ .measured = 8 },
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 10,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(allocations, .task, evidence));
+    var invalid = allocations;
+    invalid.clock_domain = .thread_cpu;
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(invalid, .task, evidence));
+}
+
+test "RSS attribution requires an identified observation time" {
+    const evidence = AttributionEvidence{ .subject_id = 9, .provenance_bound = true, .timestamp_present = true };
+    const rss = Envelope{
+        .kind = .rss, .unit = .bytes, .scope = .process,
+        .source = .operating_system, .value = .{ .measured = 4096 },
+        .clock_domain = .monotonic, .observed_at_ns = 100, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(rss, .process, evidence));
+    var undated_evidence = evidence;
+    undated_evidence.timestamp_present = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(rss, .process, undated_evidence));
+    var zero_timestamp = rss;
+    zero_timestamp.observed_at_ns = 0;
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(zero_timestamp, .process, evidence));
+    var unidentified = rss;
+    unidentified.clock_domain = .unavailable;
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(unidentified, .process, evidence));
+}
+
+test "instruction counters remain unavailable for attribution without provider semantics" {
+    const evidence = AttributionEvidence{
+        .subject_id = 5, .worker_id = 2, .task_id = 5,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    const instructions = Envelope{
+        .kind = .instructions, .unit = .count, .scope = .process,
+        .source = .operating_system, .value = .{ .measured = 1000 },
+        .clock_domain = .process_cpu, .window_ns = 20,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(instructions, .process, evidence));
+    var task = instructions;
+    task.scope = .task;
+    task.source = .engine_counter;
+    task.clock_domain = .thread_cpu;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(task, .task, evidence));
+}
+
+test "attribution accepts remote wall time only as node scoped report" {
+    const evidence = AttributionEvidence{ .subject_id = 88, .provenance_bound = true };
+    const wall = Envelope{
+        .kind = .wall_time, .unit = .nanoseconds, .scope = .node,
+        .source = .remote_agent, .value = .{ .measured = 40 },
+        .clock_domain = .monotonic, .window_ns = 40,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.remote_reported, assessAttribution(wall, .node, evidence));
+    try std.testing.expectEqual(AttributionDecision.scope_mismatch, assessAttribution(wall, .process, evidence));
+}
+
+test "attribution keeps network byte counters rejected without direction metadata" {
+    const evidence = AttributionEvidence{ .subject_id = 3, .provenance_bound = true };
+    const network = Envelope{
+        .kind = .network_bytes, .unit = .bytes, .scope = .node,
+        .source = .remote_agent, .value = .{ .measured = 100 },
+        .clock_domain = .monotonic, .window_ns = 10,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(network, .node, evidence));
+}
 
 test "envelope v2 enum tags are stable" {
     try std.testing.expectEqual(@as(u8, 0), @intFromEnum(Kind.wall_time));
