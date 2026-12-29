@@ -23,12 +23,15 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 
 ## Couverture observée sur main au 2026-12-29
 
-- `bench/compare/manifest.json` contient deux workloads : `sum_squares_3m` et `memory_touch_1m`.
-- Les implémentations déclarées sont Heaven/QBE, C, Rust et Zig.
-- `bench/compare/run.py` conserve le temps mural de build, effectue un warmup exclu et des répétitions en processus frais, puis collecte wall/CPU/RSS du processus exécuté et énergie package si disponibles. Le CPU/RSS compile et les campagnes cold/warm/incrémentales restent à implémenter (#635).
-- Java/JVM et JavaScript/Node ont des fixtures/adaptateurs développés séparément dans la PR #632, encore ouverte. Ils ne sont pas intégrés au manifeste de main.
-- La PR #442 a produit une campagne native distincte, exécutée avec succès (run CI [52463896835](https://github.com/aziz-abouchi/heaven/actions/runs/52463896835), commit de merge `c53f6d8502fceb792bada5571d81d606c84d39a9`) : trois workloads, six langages et 31 échantillons valides par implémentation. Elle n'est pas encore intégrée à main.
-- Médianes observées sur cet artefact, en ms :
+- `bench/compare/manifest.json` contient trois workloads : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`.
+- Les quatre implémentations du manifeste sont Heaven/QBE, C, Rust et Zig.
+- Les deux premiers workloads sont idiomatiques avec stratégies différentes. Fibonacci est déclaré `algorithmically_controlled` avec l'identifiant `naive_recursive_fibonacci_v1` et la stratégie `non_tail_recursive`.
+- La CI exécute un smoke de trois répétitions. C'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
+- Le runner mesure le temps mural de build, puis un warmup exclu et des répétitions de processus frais. CPU et pic RSS sont collectés avec `wait4` pour le processus enfant direct lorsque disponible. RAPL reste une mesure package. Les coûts CPU/RSS de compilation, les builds cold/warm/incrémentaux et le temps au premier diagnostic restent à implémenter (#635).
+- Java/JVM et JavaScript/Node sont développés dans la PR #632, encore ouverte, et ne sont pas intégrés à la baseline de main.
+- La campagne historique de la PR #442 a comparé six langages sur trois workloads avec 31 échantillons valides par implémentation. Elle reste une campagne distincte et ne doit pas être confondue avec la baseline actuelle.
+
+La campagne #442 avait mesuré les médianes suivantes (ms) :
 
 | Workload | Heaven/QBE | C | C++ | Rust | Zig | Go |
 |---|---:|---:|---:|---:|---:|---:|
@@ -36,10 +39,9 @@ Les projets expérimentaux non qualifiés restent `unverified` ou `unavailable`.
 | `memory_touch_1m` | 7,622 | 4,817 | 5,850 | 5,309 | 4,104 | 7,556 |
 | `fib_recursive_30` | 5,890 | 1,879 | 2,500 | 2,993 | 2,862 | 6,467 |
 
-- Dans cette campagne, Heaven est 8,16× plus lent que le meilleur résultat sur la somme des carrés, 1,86× sur le workload mémoire et 3,13× sur Fibonacci récursif. Ce sont des rapports de médianes de ces seules fixtures, pas des speedups généralisables.
-- Hôte : AMD EPYC 7763, Linux 7.0.0-1020-azure, 4 CPU visibles. Les durées incluent lancement du processus, calcul, capture de sortie et terminaison. Le protocole utilise un warmup exclu, ordre contrebalancé, vérification exacte de stdout et intervalles bootstrap à 95 %.
-- RSS et énergie package sont indisponibles dans cet artefact ; CPU est mesuré par delta `getrusage(RUSAGE_CHILDREN)`. Le temps de compilation n'a qu'un échantillon par implémentation et reste exploratoire.
-- La scorecard #442 ne doit pas être fusionnée avec les chiffres du smoke courant sur main : manifestes, workloads et protocoles diffèrent. Les deux micro-workloads actuels ne permettent aucune conclusion de supériorité globale.
+Ces chiffres sont un snapshot historique sur AMD EPYC 7763, Linux 7.0.0-1020-azure, quatre CPU visibles. Les temps incluent le lancement, le calcul, la capture de sortie et la terminaison. Le protocole avait 31 échantillons, un warmup exclu, un ordre contrebalancé et des intervalles bootstrap à 95 %. RSS et énergie package étaient indisponibles ; le CPU provenait de `getrusage(RUSAGE_CHILDREN)`. Les temps de build, mesurés une seule fois, sont exploratoires.
+
+Sur ces fixtures uniquement, Heaven était 8,16× plus lent que Zig sur la somme, 1,86× sur le workload mémoire et 3,13× plus lent que C sur Fibonacci. Ce sont des rapports de médianes, pas des speedups généralisables ni une explication des causes. La campagne historique ne doit pas être fusionnée statistiquement avec d'autres protocoles ou hôtes.
 
 ## Profils de comparaison : idiomatique et contrôlé
 
@@ -57,15 +59,7 @@ Ces profils ne partagent jamais un classement. Même un identifiant
 `algorithm_profile` identique reste une déclaration de contrat à auditer,
 pas une preuve que les compilateurs produisent les mêmes instructions.
 
-La PR #671 ajoute `fib_recursive_30` comme premier workload récursif apparié
-entre Heaven, C, Rust et Zig. Il ne fait pas encore partie de la baseline
-intégrée à `main` tant que la PR n'est pas fusionnée. Les deux workloads
-historiques `sum_squares_3m` et `memory_touch_1m` conservent leurs stratégies
-différentes et doivent rester explicitement idiomatiques/non causaux.
-
-Le chantier [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit
-l'ajout des paires contrôlées, la validation des profils dans le manifeste,
-les rapports séparés et l'archivage des campagnes.
+Le workload `fib_recursive_30` est désormais présent dans le manifeste de main, intégré lors de la consolidation du runner. Il est déclaré `algorithmically_controlled` avec une stratégie `non_tail_recursive`. Le profil contrôlé est une déclaration revue, pas une preuve d'équivalence des instructions machine. L'issue [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les extensions des paires contrôlées et la séparation des rapports.
 
 ## Profils d'exécution séparés
 
@@ -123,3 +117,35 @@ Un rapport public inclut la couverture, les résultats bruts, la méthode, les l
 ## Chantiers liés
 
 #465 matrice 15 langages ; #632 adaptateurs Java/JavaScript ; #480 profils natif/WASI/OCI/VM ; #495/#496/#497 équité et télémétrie ; #499 apprentissage concurrentiel ; #627 extension du registre ; #633 workloads appariés et profils JIT long-vivants ; #635 ressources de compilation et builds cold/warm/incrémentaux ; #636 archivage et scorecard ; #638 optimisation pilotée par les profils mesurés.
+
+
+## Profils de charge opérationnels et consommation
+
+Les microbenchmarks isolent une primitive ; ils ne représentent pas un service. Chaque famille runtime/applicative doit proposer des scénarios reproductibles avec un générateur de charge épinglé :
+
+| Régime | Protocole | Mesures principales |
+|---|---|---|
+| Idle | Service démarré sans requête, puis faible débit | consommation package de base, CPU, RSS, threads, latence à faible charge |
+| Nominal | Débit cible stable et distribution de payloads représentative | throughput utile, p50/p95/p99, CPU-seconds/requête, RSS plateau |
+| Burst | Rafales puis retour au nominal | backlog, queue depth, p99, pertes, retries, temps de récupération |
+| Saturation | Augmentation progressive de la concurrence jusqu'à la limite | débit maximal, p50/p95/p99, taux d'erreur, timeouts, CPU, mémoire |
+| Long-run | Charge soutenue assez longue pour observer dérives | GC/JIT, fragmentation, residency, mémoire retenue, dérive de latence |
+| Cold start | Scale-to-zero puis lancement et première requête | temps de lancement, premier diagnostic/résultat, mémoire initiale, teardown |
+
+Pour chaque scénario, enregistrer les requêtes réussies, échouées, rejetées et expirées. Le throughput ne doit pas masquer les erreurs. Rapporter le nombre de clients, la concurrence, les distributions de payloads, le débit offert, le débit servi, les durées, les graines et les hashes.
+
+### Normalisation des ressources
+
+Lorsque les scopes et fenêtres sont compatibles, calculer en plus des valeurs brutes :
+
+- CPU-seconds par requête réussie ;
+- allocations et octets copiés par requête, seulement si instrumentés ;
+- octets réseau entrants/sortants par requête ;
+- mémoire résidente au plateau et pic RSS ;
+- joules par requête ou par GiB traité, uniquement avec une fenêtre énergétique valide.
+
+Pour RAPL, publier le delta package brut et le baseline idle séparément. Un ratio joules/requête dérivé doit être étiqueté **package-level amortized** : ce n'est pas une attribution énergétique au processus ou à l'acteur. Ne soustraire un baseline idle que si les fenêtres sont comparables, sur le même domaine et la même plage de compteur. Si la machine est partagée ou si les compteurs ne sont pas comparables, conserver les valeurs brutes et marquer le ratio indisponible.
+
+Enregistrer le modèle CPU, le gouverneur/fréquence, les limites cgroup, le throttling et les températures lorsqu'ils sont disponibles. La température n'est ni puissance ni énergie. Une VM partagée ou un runner bruyant doit être marqué comme environnement perturbé/non comparable.
+
+Les profils de charge doivent rester séparés des microbenchmarks et des comparaisons algorithmiquement contrôlées. Ils évaluent l'expérience opérationnelle complète, pas seulement la vitesse d'une primitive.

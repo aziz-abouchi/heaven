@@ -66,6 +66,10 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_talent_convergence.md`](./_talent_convergence.md) — architecture d'interopérabilité entre langage humain, CAS, e-graphs, connaissances, ontologies, preuves, types et runtime ; lots K0-K7.
 - [`talent-registry.json`](./talent-registry.json) — registre initial des composants, maturités et écarts. Inventaire de travail, non preuve d'intégration.
 
+## Profiling et optimisation
+
+- [`_profiling_toolchain.md`](./_profiling_toolchain.md) — couches de profiling, outil Linux perf stat, scopes, interprétation des compteurs et protocole d'optimisation ; première tranche outillage diagnostic, intégration CI en attente.
+
 ## Outils de validation
 
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.

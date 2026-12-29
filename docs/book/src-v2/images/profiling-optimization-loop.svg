@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330">
+  <rect width="1200" height="330" fill="#ffffff"/>
+  <g font-family="Inter,Arial,sans-serif" fill="#17212b">
+    <text x="40" y="42" font-size="24" font-weight="700">Boucle de profiling et d'optimisation GREEN &amp; FAST</text>
+    <g stroke="#52616b" stroke-width="2" fill="#eef3f6">
+      <rect x="35" y="100" width="190" height="115" rx="14"/>
+      <rect x="275" y="100" width="190" height="115" rx="14"/>
+      <rect x="515" y="100" width="190" height="115" rx="14"/>
+      <rect x="755" y="100" width="190" height="115" rx="14"/>
+      <rect x="995" y="100" width="170" height="115" rx="14"/>
+    </g>
+    <g font-size="18" font-weight="700" text-anchor="middle">
+      <text x="130" y="140">1. Mesurer</text><text x="370" y="140">2. Diagnostiquer</text>
+      <text x="610" y="140">3. Transformer</text><text x="850" y="140">4. Vérifier</text>
+      <text x="1080" y="140">5. Décider</text>
+    </g>
+    <g font-size="13" text-anchor="middle" fill="#354553">
+      <text x="130" y="169">wall · CPU · RSS</text><text x="130" y="188">perf · énergie · réseau</text>
+      <text x="370" y="169">hotspot · scope</text><text x="370" y="188">cause · incertitude</text>
+      <text x="610" y="169">une hypothèse</text><text x="610" y="188">un changement ciblé</text>
+      <text x="850" y="169">différentiel · fuzz</text><text x="850" y="188">preuves · benchmark</text>
+      <text x="1080" y="169">accepter</text><text x="1080" y="188">ou rollback</text>
+    </g>
+    <g stroke="#354553" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M225 157 H265 M255 149 L265 157 L255 165"/>
+      <path d="M465 157 H505 M495 149 L505 157 L495 165"/>
+      <path d="M705 157 H745 M735 149 L745 157 L735 165"/>
+      <path d="M945 157 H985 M975 149 L985 157 L975 165"/>
+      <path d="M1080 215 V270 H130 V225 M122 235 L130 225 L138 235"/>
+    </g>
+    <text x="600" y="304" font-size="14" text-anchor="middle" fill="#52616b">Conserver les données brutes, la portée des compteurs et l'historique de décision.</text>
+  </g>
+</svg>
