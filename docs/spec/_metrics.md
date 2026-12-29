@@ -774,3 +774,12 @@ ni l'intégrité de l'observation. La validation Source/ClockDomain reste une
 matrice conservative de familles ; elle ne remplace pas l'évidence
 d'attribution et ne lie pas encore cryptographiquement une observation à
 un contrat.
+
+
+Le contrat distingue désormais `provider_version` de `contract_version` :
+la première identifie la version déclarée du fournisseur, la seconde la
+version du schéma de contrat. Les deux participent à l'identité canonique.
+La liaison d'une observation vérifie aussi la famille Source, en plus de
+Kind/Unit/Scope/ClockDomain. Cela reste une vérification déclarative :
+sans liaison authentifiée, un provider peut mentir sur son identité ou ses
+capacités.
