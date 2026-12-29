@@ -24,29 +24,26 @@ La décision de convergence reste : **un seul noyau canonique à terme cubique**
 Dans `typechecker.zig`, branche `.app` (vers la ligne 110) :
 
 - le type de la fonction est inspecté pour obtenir un `Π` ;
-- l'argument était inféré, mais son type n'était pas comparé au domaine du Π ;
-- le codomaine était retourné directement, sans substitution de l'argument.
+- l'argument est inféré, mais son type n'est pas comparé au domaine du Π ;
+- le codomaine est retourné directement, sans substitution de l'argument.
 
-**Correction dans la tranche du 29 décembre :** l'application compare désormais le type inféré de l'argument au domaine par égalité structurelle conservatrice, puis substitue l'argument dans le codomaine selon les indices de De Bruijn. Les cas qui ne sont pas structurellement identiques restent rejetés ; la conversion définitionnelle β complète n'est pas encore branchée.
-
-Le résultat ne réalisait donc pas la règle de typage de l'application dépendante. La correction rétablit le contrôle du domaine et la substitution sur ce prototype, mais ne rend pas à elle seule cette voie apte à servir de noyau de confiance.
+Le résultat ne réalise donc pas la règle de typage de l'application dépendante. Cette voie ne doit pas être exposée comme un checker fiable.
 
 ### Univers incomplets
 
-- `inferPi` construit un maximum de niveaux, mais `checkSortLeq` (vers la ligne 57) rabat les niveaux non concrets avec `orelse 0`. Un niveau symbolique ne peut pas être traité comme zéro.
-- Le cas `max` de `infer(.sort)` retourne actuellement `Type(1)` comme approximation fixe.
+- `inferPi` construit un maximum de niveaux. **Corrigé dans la tranche de durcissement du 29 décembre** : `checkSortLeq` ne rabat plus un résultat non calculable sur zéro : il compare les valeurs concrètes calculées et ne retient une égalité structurelle qu'en dernier recours. Les expressions `max` actuelles ne contiennent pas de variables de niveau et sont calculables pour les arbres acycliques. Le successeur d'une expression `max` reste rejeté explicitement, car la représentation ne possède pas de constructeur `succ` pour les expressions d'univers.
 - Les règles de cumulativity et la normalisation des niveaux ne sont pas définies de façon suffisante pour une hiérarchie d'univers fiable.
 
 ### Conversion et égalité
 
 Dans `conversion.zig` :
 
-- `areEqual` assimile deux termes reconnus comme preuves dès lors que chacun a un type dont le sort est `Prop`, sans vérifier que les deux preuves portent sur la même proposition ;
+- `areEqual` assimilait deux termes reconnus comme preuves dès lors que chacun avait un type dont le sort est `Prop`, sans vérifier que les deux preuves portaient sur la même proposition. **Corrigé dans la tranche de durcissement du 29 décembre** : l'irrélevance des preuves n'est plus utilisée comme égalité définitionnelle.
 - la fonction de comparaison nommée `alphaBetaEqual` ne réalise pas de réduction β générale ;
 - elle ne traite pas l'ensemble des constructeurs de l'AST ;
 - la réduction iota existante concerne un cas particulier de quotient/lift et ne constitue pas une conversion définitionnelle générale.
 
-Cette implémentation ne peut pas être utilisée comme conversion du futur noyau HoTT. L'égalité d'identité ne doit pas être codée comme une égalité de toutes les preuves de `Prop`.
+Cette implémentation ne peut pas être utilisée comme conversion du futur noyau HoTT. Les corrections ci-dessus réduisent deux acceptations incorrectes, mais ne complètent ni la conversion β, ni la conversion cubique. L'égalité d'identité ne doit pas être codée comme une égalité de toutes les preuves de `Prop`.
 
 ## 3. Noyau Peano : capacités et limites
 
