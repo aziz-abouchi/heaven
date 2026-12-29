@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "suite": "heaven-green-fast-cross-language",
-  "description": "Equivalent sum-of-squares workload; optimized native binaries; exact output checked before measurement.",
+  "description": "Equivalent native workloads with explicit semantic work units; optimized binaries and exact stdout checked before measurement.",
   "workloads": [
     {
       "id": "sum_squares_3m",
@@ -76,7 +76,9 @@
             "{binary}"
           ]
         }
-      ]
+      ],
+      "work_unit_name": "terms",
+      "work_units_per_invocation": 3000000
     },
     {
       "id": "memory_touch_1m",
@@ -151,7 +153,9 @@
             "{binary}"
           ]
         }
-      ]
+      ],
+      "work_unit_name": "element_accesses",
+      "work_units_per_invocation": 2000000
     }
   ]
 }
