@@ -53,7 +53,9 @@ pub fn run(
                         last_ping = now;
                     }
 
-                    m.saturate();
+                    m.saturate() catch |err| {
+                        platform.dbg("[MATRIX] Saturation failed: {s}\n", .{@errorName(err)});
+                    };
                     while (lp_id.* < m.next_id) : (lp_id.* += 1) {
                         re.processNewFact(lp_id.*) catch {};
                     }

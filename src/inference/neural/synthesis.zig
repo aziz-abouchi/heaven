@@ -49,8 +49,8 @@ pub const ProofSynthesizer = struct {
 
             if (is_match or name_match) {
                 // platform.dbg("[SYNTH] Preuve directe: {d} -> {d}\n", .{ term_id, hole_id });
-                self.matrix.fuseNodes(hole_id, term_id); // remplacé unify par fuseNodes
-                _ = self.matrix.addEdge(term_id, hole_id, "PROVES") catch {};
+                self.matrix.fuseNodes(hole_id, term_id) catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
+                self.matrix.addEdge(term_id, hole_id, "PROVES") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
                 return true;
             }
         }
@@ -77,10 +77,10 @@ pub const ProofSynthesizer = struct {
                                 .Apply = .{ .function = func_id, .args = args },
                             }) catch return SynthesisError.OutOfMemory;
 
-                            self.matrix.fuseNodes(hole_id, app_id);
-                            _ = self.matrix.addEdge(func_id, app_id, "CALL") catch {};
-                            _ = self.matrix.addEdge(arg_hole, app_id, "ARG") catch {};
-                            _ = self.matrix.addEdge(app_id, hole_id, "RESOLVE") catch {};
+                            self.matrix.fuseNodes(hole_id, app_id) catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
+                            self.matrix.addEdge(func_id, app_id, "CALL") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
+                            self.matrix.addEdge(arg_hole, app_id, "ARG") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
+                            self.matrix.addEdge(app_id, hole_id, "RESOLVE") catch |err| return switch (err) { error.UnknownNode => SynthesisError.NodeNotFound, else => SynthesisError.OutOfMemory };
 
                             // platform.dbg("[SYNTH] Déduction réussie via Application {d}\n", .{app_id});
                             return true;

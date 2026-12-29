@@ -10,6 +10,8 @@ const IngestError = error{
     QueryCompilationFailed,
     OutOfMemory,
     LanguageNotFound,
+    UnknownNode,
+    IdExhausted,
 };
 
 /// Ingesteur universel Tree-sitter — Green & Fast
