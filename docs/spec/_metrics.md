@@ -638,3 +638,30 @@ Le hachage commun évite que les deux implémentations dérivent sur l'ordre ou
 l'encodage des champs. Il reste non cryptographique. La capacité exacte de
 64 entrées et le débordement de somme sont couverts par des tests de frontière ;
 ces tests ne constituent pas une preuve formelle de sûreté.
+
+
+### Agrégation protégée par attribution
+
+Les API `sumDeltasGuarded` et `aggregateBatchGuarded` imposent une
+évaluation par `assessAttribution` avant l'agrégation. Le tableau d'évidences
+est associé positionnellement aux échantillons et doit avoir exactement la
+même cardinalité. Chaque échantillon, y compris un doublon qui sera ensuite
+dédupliqué, doit passer le contrôle.
+
+Les décisions acceptées sont `direct`, `process_scoped`,
+`hardware_scoped` et `remote_reported`. Les autres décisions entraînent
+`AttributionRejected`. Les API bas niveau `sumDeltas` et
+`aggregateBatch` restent disponibles, mais leur appelant assume explicitement
+la validation d'attribution en amont.
+
+Le contrat d'attribution est inclus ici pour rendre cette branche autonome.
+Il reste distinct de `Envelope.validate()` et ne modifie pas le wire format
+HVP2 v2. Les preuves d'exclusivité, de liaison worker/tâche et de provenance
+sont des déclarations du collecteur/runtime, pas des attestations
+cryptographiques. Les métriques autres que CPU et énergie restent
+`insufficient_evidence` jusqu'à définition de contrats spécifiques.
+
+Tests : attribution CPU tâche acceptée avec les éléments requis ; rejet d'une
+fenêtre sans exclusivité ou provenance ; rejet d'une requalification processus
+vers tâche ; conservation des scopes processus et matériel ; cardinalité
+d'évidence exacte ; rejet atomique d'un lot si une seule entrée échoue.
