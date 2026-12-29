@@ -19,6 +19,8 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 
 ## Manuscrits et compléments hors décompte
 
+| Interlude | Méthode de mesure Green & Fast | Guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel. |
+
 | Élément | Statut | Règle éditoriale |
 |---|---|---|
 | Chapitre cible 37 — HoTT et Cubical Agda | Manuscrit de travail | Référence pédagogique Cubical Agda ; ne pas le présenter comme une fonctionnalité Cubical implémentée dans Heaven. |
