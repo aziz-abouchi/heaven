@@ -200,6 +200,20 @@ def is_dominated(row, peers):
     return False
 
 
+def validate_workload(workload):
+    """Validate the semantic work unit contract before compiling any implementation."""
+    name = workload.get("work_unit_name")
+    count = workload.get("work_units_per_invocation")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("workload requires a non-empty work_unit_name")
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise ValueError("work_units_per_invocation must be a positive integer")
+    implementations = workload.get("implementations")
+    if not isinstance(implementations, list) or not implementations:
+        raise ValueError("workload requires at least one implementation")
+    return name, count
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
@@ -220,6 +234,11 @@ def main():
         parser.error(f"Cannot read manifest {manifest_path}: {exc}")
     if manifest.get("schema_version") != 1 or not isinstance(manifest.get("workloads"), list):
         parser.error("Unsupported manifest: expected schema_version=1 and workloads[]")
+    try:
+        for workload in manifest["workloads"]:
+            validate_workload(workload)
+    except ValueError as exc:
+        parser.error(f"Invalid workload contract: {exc}")
 
     report = {
         "schema_version": 1,
@@ -243,7 +262,10 @@ def main():
     missing_tool = False
     hard_failure = False
     for workload in manifest["workloads"]:
+        work_unit_name, work_units_per_invocation = validate_workload(workload)
         result = {"id": workload["id"], "unit": workload.get("unit"),
+                  "work_unit_name": work_unit_name,
+                  "work_units_per_invocation": work_units_per_invocation,
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
                   "implementations": []}
         for impl in workload["implementations"]:
@@ -315,7 +337,14 @@ def main():
                 energy = [x.get("energy_package_uj") for x in row["runs"] if x.get("output_matches")]
                 row.update({
                     "wall_median_seconds": median(walls),
-                    "throughput_units_per_second": (1.0 / median(walls)) if median(walls) else None,
+                    "invocations_per_second": (1.0 / median(walls)) if median(walls) else None,
+                    "throughput_units_per_second": (
+                        work_units_per_invocation / median(walls)
+                    ) if median(walls) else None,
+                    "work_units_per_invocation": work_units_per_invocation,
+                    "work_unit_name": work_unit_name,
+                    "invocations_requested": args.runs,
+                    "invocations_effective": len(walls),
                     "wall_p95_seconds": percentile(walls, 0.95),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
@@ -341,7 +370,9 @@ def main():
     csv_output = output.with_suffix(".csv")
     columns = [
         "workload", "language", "compiler", "compiler_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds", "throughput_units_per_second",
+        "build_seconds", "wall_median_seconds", "wall_p95_seconds",
+        "invocations_per_second", "work_units_per_invocation", "work_unit_name",
+        "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
         "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
         "source_sha256",
@@ -358,13 +389,15 @@ def main():
     print(f"Table CSV    : {csv_output.relative_to(ROOT) if csv_output.is_relative_to(ROOT) else csv_output}")
     for workload in report["workloads"]:
         print(f"\n{workload['id']} — {workload.get('unit')}")
-        print("Langage | build s | exécution médiane ms | unités/s | CPU ms | RSS KiB | énergie µJ | statut")
+        print("Langage | build s | exécution médiane ms | invocations/s | "
+              f"{workload['work_unit_name']}/s | CPU ms | RSS KiB | énergie µJ | statut")
         for row in workload["implementations"]:
             def fmt(key, scale=1):
                 value = row.get(key)
                 return "n/d" if value is None else f"{value * scale:.3f}"
             print(f"{row['language']} | {fmt('build_seconds')} | {fmt('wall_median_seconds',1000)} | "
-                  f"{fmt('throughput_units_per_second')} | {fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
+                  f"{fmt('invocations_per_second')} | {fmt('throughput_units_per_second')} | "
+                  f"{fmt('cpu_median_seconds',1000)} | {fmt('rss_median_kib')} | "
                   f"{fmt('energy_median_uj')} | {row['status']}")
     return 1 if hard_failure or (args.require_all and missing_tool) else 0
 
