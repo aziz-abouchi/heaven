@@ -3,6 +3,11 @@
 > **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-26.
 > Les nombres de tests et les statuts évoluent avec le dépôt : consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` plutôt que les anciennes photographies de cette édition. L'annexe G conserve les pièges runtime documentés.
 
+## Parcours de lecture recommandé
+
+- [Guide de lecture et prérequis](README.md) — ordre conseillé pour débuter.
+- [Guide pédagogique et lignées](LEARNING_GUIDE.md) — approfondissement comparatif et parcours avancé.
+
 ## Partie I — Découverte (lecteur littéraire bienvenu)
 
 - [Pourquoi Heaven ?](00-pourquoi-heaven.md)
