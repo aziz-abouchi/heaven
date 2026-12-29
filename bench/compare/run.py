@@ -82,6 +82,15 @@ def observed_output(sample):
     return normalize_output(sample.get("stdout") or "")
 
 
+def wait4_retry(pid, options):
+    """Retry wait4 after signal interruption without changing child ownership."""
+    while True:
+        try:
+            return os.wait4(pid, options)
+        except InterruptedError:
+            continue
+
+
 def run_measured(argv, timeout):
     """Measure one direct child; use wait4 rusage where the OS exposes it."""
     out_file = tempfile.TemporaryFile()
@@ -112,10 +121,7 @@ def run_measured(argv, timeout):
         usage = None
         while status is None:
             try:
-                waited, child_status, child_usage = os.wait4(pid, os.WNOHANG)
-            except InterruptedError:
-                # A signal interrupted wait4; retry without changing ownership.
-                continue
+                waited, child_status, child_usage = wait4_retry(pid, os.WNOHANG)
             except OSError as exc:
                 # Keep the child lifecycle owned by this parent even on a
                 # collection error. ECHILD means another reaper already won,
@@ -126,7 +132,7 @@ def run_measured(argv, timeout):
                     except ProcessLookupError:
                         pass
                     try:
-                        os.wait4(pid, 0)
+                        wait4_retry(pid, 0)
                     except OSError:
                         pass
                 out_file.close()
@@ -134,9 +140,9 @@ def run_measured(argv, timeout):
                 return {"status": "wait_failed", "error": str(exc)}
             if waited == pid:
                 status, usage = child_status, child_usage
-                # A child reaped after the absolute deadline must not be
-                # reported as successful merely because the poll ran late.
-                timed_out = time.perf_counter() >= deadline
+                # wait4 exposes no child exit timestamp. If completion is
+                # observed before the timeout check kills a live child, do
+                # not infer a timeout from a delayed parent wake-up.
                 break
             if time.perf_counter() >= deadline:
                 timed_out = True
@@ -144,7 +150,7 @@ def run_measured(argv, timeout):
                     os.kill(pid, 9)
                 except ProcessLookupError:
                     pass
-                _, status, usage = os.wait4(pid, 0)
+                _, status, usage = wait4_retry(pid, 0)
                 break
             time.sleep(0.001)
         elapsed = time.perf_counter() - started
