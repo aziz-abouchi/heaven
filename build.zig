@@ -1721,6 +1721,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
 
+    const test_abi_metric_rate = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/platform/abi/metric_rate.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
     const test_abi_metric_aggregate = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/platform/abi/metric_aggregate.zig"),
         .target = target,
@@ -2507,6 +2513,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_tree).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_annotations).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_clock_identity).step);
+    test_step.dependOn(&b.addRunArtifact(test_abi_metric_rate).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_metric_aggregate).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_provider_contract).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_provider_observation).step);
