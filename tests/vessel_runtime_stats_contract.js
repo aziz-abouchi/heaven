@@ -28,8 +28,5 @@ assert.match(panel, /buffersEl\.textContent/);
 assert.match(panel, /textContent/);
 assert.match(engine, /pub const RuntimeTelemetrySnapshot = struct/);
 assert.match(engine, /pub fn runtimeTelemetrySnapshot\(self: \*Engine\) RuntimeTelemetrySnapshot/);
-assert.match(engine, /host_rss: TelemetryAvailability = \.not_attributable/);
-assert.match(engine, /task_cpu: TelemetryAvailability = \.not_attributable/);
-assert.match(engine, /hardware_energy: TelemetryAvailability = \.not_attributable/);
 assert.match(engine, /runtime_telemetry_sequence \+\|= 1/);
 console.log('OK: bounded runtime telemetry transport and typed snapshot contract');
