@@ -164,6 +164,13 @@ def expand(argv, values):
     return [part.format(**values) for part in argv]
 
 
+def randomized_order(items, seed):
+    """Return a reproducible randomized copy; never mutate manifest order."""
+    ordered = list(items)
+    random.Random(seed).shuffle(ordered)
+    return ordered
+
+
 def median(values):
     clean = [v for v in values if isinstance(v, (int, float))]
     return statistics.median(clean) if clean else None
@@ -260,7 +267,7 @@ def main():
                   "implementations": []}
         selected = [impl for impl in workload["implementations"]
                     if not args.language or impl["language"].lower() in {x.lower() for x in args.language}]
-        rng.shuffle(selected)
+        selected = randomized_order(selected, rng.randrange(0, 2**63))
         result["measurement_order"] = [impl["language"] for impl in selected]
         for impl in selected:
             language = impl["language"]
