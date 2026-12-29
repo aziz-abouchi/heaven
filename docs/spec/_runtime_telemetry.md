@@ -29,7 +29,7 @@ The scheduler budget read model is evidence-aware and scope-checked:
 
 - A configured limit is policy; it is not itself a measurement.
 - An observation carries the canonical `Metric(T)` precision state (`measured`, `estimated`, or `unavailable`) and an explicit accounting scope.
-- Evaluation reports `not_configured`, `unavailable`, `scope_mismatch`, `within_budget`, or `exhausted`. Remaining allowance and overrun are absent when no valid in-scope observation exists.
+- Evaluation reports `not_configured`, `unavailable`, `scope_mismatch`, `within_budget`, `exhausted`, `estimated_within_budget`, or `estimated_exhausted`. Remaining allowance and overrun are absent when no valid in-scope observation exists.
 - Task CPU evaluation consumes only CPU samples already charged to that task by the scheduler. Before the first valid charge, the value is unavailable rather than a fabricated measured zero.
 - Process-scoped `Profiler.ResourceMetrics.cpu_time_ns` is not accepted as task CPU. A caller must supply a genuinely task-attributed observation before it can affect a task budget.
 
