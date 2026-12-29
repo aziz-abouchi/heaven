@@ -169,9 +169,16 @@ def median(values):
 
 
 def percentile(values, fraction):
-    """Nearest-rank percentile over non-empty numeric samples."""
+    """Nearest-rank percentile; suppress tails without enough observations.
+
+    p95 needs at least 20 samples and p99 at least 100. Below that threshold,
+    returning the sample maximum as a tail estimate is misleading.
+    """
+    if not 0 < fraction < 1:
+        raise ValueError("fraction must be between 0 and 1")
     clean = sorted(v for v in values if isinstance(v, (int, float)))
-    if not clean:
+    minimum_samples = math.ceil(1 / (1 - fraction))
+    if len(clean) < minimum_samples:
         return None
     rank = max(1, min(len(clean), math.ceil(fraction * len(clean))))
     return clean[rank - 1]
