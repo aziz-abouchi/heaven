@@ -104,8 +104,38 @@ def observed_output(sample):
     return normalize_output(sample.get("stdout") or "")
 
 
+def wait4_child(process, deadline):
+    """Reap one direct child and return its exact wait4 rusage plus timeout state."""
+    while True:
+        try:
+            waited_pid, status, usage = os.wait4(process.pid, os.WNOHANG)
+        except InterruptedError:
+            continue
+        if waited_pid == process.pid:
+            process.returncode = os.waitstatus_to_exitcode(status)
+            return usage, False
+        if time.perf_counter() >= deadline:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                # The child exited between WNOHANG and kill; wait4 below still
+                # reaps it and returns its final resource usage.
+                pass
+            while True:
+                try:
+                    waited_pid, status, usage = os.wait4(process.pid, 0)
+                    break
+                except InterruptedError:
+                    continue
+            if waited_pid != process.pid:
+                raise ChildProcessError("wait4 did not reap the benchmark child")
+            process.returncode = os.waitstatus_to_exitcode(status)
+            return usage, True
+        time.sleep(0.001)
+
+
 def run_measured(argv, timeout):
-    """Measure one executable. Procfs/RAPL are optional and explicitly nullable."""
+    """Measure one executable; prefer exact Linux wait4 accounting over procfs sampling."""
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
     before_energy = rapl_counter()
@@ -116,28 +146,42 @@ def run_measured(argv, timeout):
         out_file.close()
         err_file.close()
         return {"status": "unavailable", "error": str(exc)}
-    peak_rss = None
-    cpu_seconds = None
+
     deadline = started + timeout
     timed_out = False
-    while process.poll() is None:
+    cpu_seconds = None
+    peak_rss = None
+    if sys.platform.startswith("linux") and hasattr(os, "wait4"):
+        usage, timed_out = wait4_child(process, deadline)
+        cpu_seconds = usage.ru_utime + usage.ru_stime
+        # Linux reports ru_maxrss in KiB. wait4 attributes it to this child,
+        # unlike RUSAGE_CHILDREN's cumulative high-water mark.
+        peak_rss = usage.ru_maxrss
+        cpu_accounting = "wait4_rusage"
+        rss_accounting = "wait4_ru_maxrss"
+    else:
+        # Portable best-effort fallback. It is intentionally labelled sampled:
+        # short-lived processes and peaks between samples can be missed.
+        while process.poll() is None:
+            cpu, rss = read_proc(process.pid)
+            if cpu is not None:
+                cpu_seconds = cpu
+            if rss is not None:
+                peak_rss = max(peak_rss or 0, rss)
+            if time.perf_counter() >= deadline:
+                timed_out = True
+                process.kill()
+                process.wait()
+                break
+            time.sleep(0.001)
         cpu, rss = read_proc(process.pid)
         if cpu is not None:
             cpu_seconds = cpu
         if rss is not None:
             peak_rss = max(peak_rss or 0, rss)
-        if time.perf_counter() > deadline:
-            timed_out = True
-            process.kill()
-            process.wait()
-            break
-        time.sleep(0.001)
-    # A final sample catches workloads that outlive the first polling interval.
-    cpu, rss = read_proc(process.pid)
-    if cpu is not None:
-        cpu_seconds = cpu
-    if rss is not None:
-        peak_rss = max(peak_rss or 0, rss)
+        cpu_accounting = "procfs_sampled" if cpu_seconds is not None else "unavailable"
+        rss_accounting = "procfs_sampled" if peak_rss is not None else "unavailable"
+
     elapsed = time.perf_counter() - started
     after_energy = rapl_counter()
     out_file.seek(0)
@@ -153,6 +197,9 @@ def run_measured(argv, timeout):
         "status": status, "returncode": process.returncode,
         "wall_seconds": elapsed, "cpu_seconds": cpu_seconds,
         "rss_peak_kib": peak_rss,
+        "cpu_accounting": cpu_accounting,
+        "rss_accounting": rss_accounting,
+        "accounting_scope": "direct_child",
         "energy_package_uj": energy_delta(before_energy, after_energy),
         "energy_domain": before_energy.get("domain") if before_energy else None,
         "stdout": stdout, "stderr": stderr,
@@ -230,13 +277,16 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
+            "rss_source": ("Linux wait4 ru_maxrss for the direct child" if sys.platform.startswith("linux")
+                           else "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks"),
+            "cpu_source": ("Linux wait4 rusage for the direct child" if sys.platform.startswith("linux")
+                           else "/proc/<pid>/stat sampled at 1ms; may miss short-lived processes"),
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
+            "limitations": "Linux CPU and peak RSS use wait4 rusage for the direct child; descendants are excluded. Other platforms retain best-effort procfs sampling. Package energy includes system noise; unavailable metrics remain null; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
