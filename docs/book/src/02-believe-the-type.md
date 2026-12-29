@@ -248,8 +248,10 @@ de Frege, Russell et Martin-Löf.
 > — à la manière de Jean-Yves Girard, *Linear Logic* (1987)
 
 Une dernière idée, encore plus fine que les types dépendants,
-mérite d'être présentée ici — même si Heaven V0 ne fait que s'en
-inspirer.
+mérite d'être présentée ici. La théorie QTT distingue les usages
+effacés, linéaires et non restreints. Heaven possède des mécanismes
+quantitatifs partiels, mais pas encore une discipline QTT complète
+qui garantirait toutes les propriétés décrites dans cette section.
 
 Imagine une fonction qui prend une valeur et la renvoie deux fois :
 
@@ -280,51 +282,51 @@ mathématique** à part entière.
 En QTT — *Quantitative Type Theory*, formalisée par **Robert
 Atkey** en 2018 — chaque variable porte une **multiplicité** :
 
-- **`0`** — variable **effacée**. Elle n'est jamais utilisée dans
-  le corps. La valeur correspondante n'existe pas au runtime :
-  **zéro octet**.
-- **`1`** — variable **linéaire**. Elle est utilisée **exactement
-  une fois**. Elle a un propriétaire unique : quand on la
-  consomme, elle disparaît.
-- **`ω`** — variable **libre**. Elle peut être utilisée zéro,
-  une, ou plusieurs fois. C'est le régime habituel.
+- **`0`** — variable effacée : elle ne doit pas contribuer
+  au calcul d'exécution. L'effacement effectif dépend de la
+  sémantique du langage et de son compilateur.
+- **`1`** — variable linéaire : elle doit être consommée exactement
+  une fois dans le système de types concerné.
+- **`ω`** — variable non restreinte : elle peut être utilisée
+  plusieurs fois.
 
-Dans un langage avec QTT, on annoterait :
+Dans une notation QTT complète, on pourrait annoter les usages
+d'une fonction. Les signatures ci-dessous sont **schématiques** :
+elles illustrent la règle, pas une syntaxe Heaven garantie.
 
-    dup : a -> 1 (Pair a a)         -- x utilise 2 fois : non, erreur
-    ignore : 0 a -> Int             -- a efface
-    inc : 1 Int -> Int              -- Int utilise 1 fois
+    dup : (ω a) -> Pair a a        -- deux usages autorisés
+    ignore : (0 a) -> Int          -- argument effacé
+    consume : (1 Resource) -> Unit -- ressource consommée une fois
 
-Le vérificateur **rejette** `dup` (utilise x deux fois alors que
-la signature dit `1`), accepte `ignore` (x effacé), accepte `inc`
-(x linéaire).
+Un vérificateur QTT complet contrôlerait ces multiplicités. Les
+contrôles partiels de Heaven ne permettent pas encore de revendiquer
+cette garantie générale.
 
 ### Pourquoi c'est puissant
 
-Trois bénéfices immédiats :
+Trois bénéfices théoriques, sous réserve d'une implémentation correcte :
 
-**1. Effacement.** Une variable `0` n'existe pas au runtime. Les
-preuves, les types, les annotations — tout ce qui est `0` disparaît
-à la compilation. C'est la base du *proof erasure* : on peut écrire
-des preuves lourdes sans payer leur coût à l'exécution.
+**1. Effacement.** Dans une implémentation QTT, les arguments de
+multiplicité `0` peuvent être effacés du code d'exécution lorsque
+la sémantique le permet. Ce n'est pas une garantie à déduire d'une
+simple annotation syntaxique.
 
-**2. Gestion mémoire.** Une variable `1` a un **propriétaire
-unique**. Quand ce propriétaire consomme la variable — au dernier
-usage — le compilateur sait qu'il peut libérer la mémoire. Pas de
-compteur de références, pas de GC.
+**2. Gestion mémoire.** La multiplicité `1` peut fournir une base
+statique à l'ownership et à la consommation unique. Elle ne suffit
+pas, à elle seule, à démontrer que tous les chemins du compilateur
+gèrent correctement la mémoire.
 
-**3. Réutilisation in-place.** Si le compilateur voit qu'une
-structure linéaire est détruite juste avant qu'une autre de même
-taille soit allouée, il peut remplacer `free + alloc` par une
-écriture **directement dans la mémoire de l'ancienne**. C'est
-l'optimisation *drop-reuse* (Perceus, 2021) — aussi appelée
-**FBIP** (Functional But In-Place).
+**3. Réutilisation in-place.** Un compilateur peut exploiter des
+informations d'ownership pour remplacer certaines séquences
+`free + alloc` par une réutilisation de stockage. Cette optimisation
+drop-reuse (FBIP) exige une analyse correcte des usages, des tailles,
+des alias et des durées de vie.
 
 ![Drop-reuse (FBIP)](images/02-qtt-drop-reuse.svg)
 
-Résultat : des algorithmes **fonctionnels purs** — `map`,
-`filter`, `fold` — qui tournent en temps constant de mémoire, sans
-GC. C'est le rêve de la programmation fonctionnelle efficace.
+La littérature montre que des programmes fonctionnels purs peuvent
+ainsi réduire leurs allocations. Ce résultat dépend de la stratégie
+d'implémentation et ne constitue pas une garantie actuelle de Heaven.
 
 ### Où en est Heaven
 
