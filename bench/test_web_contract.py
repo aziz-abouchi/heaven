@@ -1,5 +1,4 @@
 import json
-import math
 import unittest
 
 from web_contract import normalize_report, normalize_json
@@ -50,7 +49,7 @@ class WebContractTests(unittest.TestCase):
         self.assertEqual(record["metrics"]["cpu_median"]["source"], "wait4_rusage_direct_child")
         self.assertEqual(record["metrics"]["rss_median"]["source"],
                          "wait4_ru_maxrss_direct_child_linux_kib")
-        self.assertIsNone(record["metrics"]["cpu_median"]["scope"])
+        self.assertEqual(record["metrics"]["cpu_median"]["scope"], "direct_child_process")
         self.assertEqual(record["metrics"]["energy_median"]["scope"], "package")
         self.assertEqual(record["metrics"]["energy_median"]["status"], "unavailable")
         self.assertIsNone(record["metrics"]["energy_median"]["value"])
