@@ -174,7 +174,12 @@ test "owned stream rejects multiplexed sampling at construction" {
     try std.testing.expectError(error.UnsupportedSampling, OwnedCounterStream.init([_]u8{5} ** 16, 50, contract, clock));
 }
 
-test "owned stream rejects a zero clock-instance sentinel" {\n    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0} ** 16, .epoch = 3 };\n    try std.testing.expectError(error.ClockDomainMismatch, OwnedCounterStream.init([_]u8{46} ** 16, 406, fixtureContract(), clock));\n}\n\ntest "owned stream rejects invalid clock and contract at construction" {
+test "owned stream rejects a zero clock-instance sentinel" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0} ** 16, .epoch = 3 };
+    try std.testing.expectError(error.ClockDomainMismatch, OwnedCounterStream.init([_]u8{46} ** 16, 406, fixtureContract(), clock));
+}
+
+test "owned stream rejects invalid clock and contract at construction" {
     var contract = fixtureContract();
     contract.semantics = .delta;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 3 };
