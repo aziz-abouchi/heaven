@@ -25,7 +25,7 @@ pub const HandleError = stream_mod.StreamError || error{
     StorageTooSmall,
     StorageMisaligned,
     InvalidHandle,
-    LeaseStillActive,
+    LeaseNotActive,
 };
 
 /// Opaque handle. The caller owns the backing storage for the full handle
@@ -111,6 +111,7 @@ pub const OwnedCounterStreamHandle = opaque {
     /// handle. A failed release leaves the handle live and retryable.
     pub fn destroy(self: *OwnedCounterStreamHandle, token: Token) HandleError!void {
         const state = try self.getState();
+        if (!state.stream.lease.initialized) return error.LeaseNotActive;
         try state.stream.release(token);
         state.magic = 0;
     }
@@ -192,7 +193,7 @@ test "opaque handle can be destroyed after explicit release" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{5} ** 16, .epoch = 1 };
     const initialized = try OwnedCounterStreamHandle.init(storage[0..], [_]u8{10} ** 16, 10, fixtureContract(), clock);
     try initialized.handle.release(initialized.token);
-    try std.testing.expectError(error.LeaseStillActive, initialized.handle.destroy(initialized.token));
+    try std.testing.expectError(error.LeaseNotActive, initialized.handle.destroy(initialized.token));
     try initialized.handle.destroyReleased();
     try std.testing.expectError(error.InvalidHandle, initialized.handle.release(initialized.token));
 }
