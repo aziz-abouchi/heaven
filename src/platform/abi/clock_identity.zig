@@ -64,6 +64,19 @@ pub const Window = struct {
         if (!a.clock.sameOrigin(b.clock)) return null;
         return a.start_ns < b.end_ns and b.start_ns < a.end_ns;
     }
+
+    /// Returns the non-empty intersection for compatible clock origins.
+    /// null means either distinct origins or an empty intersection; callers
+    /// can use compareStart/sameOrigin when that distinction is required.
+    pub fn intersection(a: Window, b: Window) WindowError!?Window {
+        try a.validate();
+        try b.validate();
+        if (!a.clock.sameOrigin(b.clock)) return null;
+        const start_ns = @max(a.start_ns, b.start_ns);
+        const end_ns = @min(a.end_ns, b.end_ns);
+        if (end_ns <= start_ns) return null;
+        return .{ .clock = a.clock, .start_ns = start_ns, .end_ns = end_ns };
+    }
 };
 
 test "clock identity requires domain instance and epoch equality" {
@@ -137,4 +150,32 @@ test "window overlap refuses distinct origins and malformed windows" {
     try std.testing.expect((try Window.overlaps(a, b)) == null);
     const reversed = Window{ .clock = a_clock, .start_ns = 9, .end_ns = 8 };
     try std.testing.expectError(error.ReversedWindow, Window.overlaps(a, reversed));
+}
+
+test "window intersection returns only non-empty common interval" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{6} ** 16, .epoch = 5 };
+    const a = Window{ .clock = clock, .start_ns = 0, .end_ns = 10 };
+    const b = Window{ .clock = clock, .start_ns = 4, .end_ns = 14 };
+    const common = (try Window.intersection(a, b)).?;
+    try std.testing.expectEqual(@as(u64, 4), common.start_ns);
+    try std.testing.expectEqual(@as(u64, 10), common.end_ns);
+    try std.testing.expectEqual(@as(u64, 6), try common.durationNs());
+}
+
+test "window intersection is empty for adjacency and distinct origins" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{8} ** 16, .epoch = 5 };
+    const a = Window{ .clock = clock, .start_ns = 0, .end_ns = 10 };
+    const adjacent = Window{ .clock = clock, .start_ns = 10, .end_ns = 20 };
+    try std.testing.expect((try Window.intersection(a, adjacent)) == null);
+    var other_clock = clock;
+    other_clock.epoch += 1;
+    const other = Window{ .clock = other_clock, .start_ns = 2, .end_ns = 8 };
+    try std.testing.expect((try Window.intersection(a, other)) == null);
+}
+
+test "window intersection validates both operands" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{9} ** 16, .epoch = 5 };
+    const valid = Window{ .clock = clock, .start_ns = 0, .end_ns = 10 };
+    const reversed = Window{ .clock = clock, .start_ns = 11, .end_ns = 10 };
+    try std.testing.expectError(error.ReversedWindow, Window.intersection(valid, reversed));
 }
