@@ -117,3 +117,35 @@ Un rapport public inclut la couverture, les résultats bruts, la méthode, les l
 ## Chantiers liés
 
 #465 matrice 15 langages ; #632 adaptateurs Java/JavaScript ; #480 profils natif/WASI/OCI/VM ; #495/#496/#497 équité et télémétrie ; #499 apprentissage concurrentiel ; #627 extension du registre ; #633 workloads appariés et profils JIT long-vivants ; #635 ressources de compilation et builds cold/warm/incrémentaux ; #636 archivage et scorecard ; #638 optimisation pilotée par les profils mesurés.
+
+
+## Profils de charge opérationnels et consommation
+
+Les microbenchmarks isolent une primitive ; ils ne représentent pas un service. Chaque famille runtime/applicative doit proposer des scénarios reproductibles avec un générateur de charge épinglé :
+
+| Régime | Protocole | Mesures principales |
+|---|---|---|
+| Idle | Service démarré sans requête, puis faible débit | consommation package de base, CPU, RSS, threads, latence à faible charge |
+| Nominal | Débit cible stable et distribution de payloads représentative | throughput utile, p50/p95/p99, CPU-seconds/requête, RSS plateau |
+| Burst | Rafales puis retour au nominal | backlog, queue depth, p99, pertes, retries, temps de récupération |
+| Saturation | Augmentation progressive de la concurrence jusqu'à la limite | débit maximal, p50/p95/p99, taux d'erreur, timeouts, CPU, mémoire |
+| Long-run | Charge soutenue assez longue pour observer dérives | GC/JIT, fragmentation, residency, mémoire retenue, dérive de latence |
+| Cold start | Scale-to-zero puis lancement et première requête | temps de lancement, premier diagnostic/résultat, mémoire initiale, teardown |
+
+Pour chaque scénario, enregistrer les requêtes réussies, échouées, rejetées et expirées. Le throughput ne doit pas masquer les erreurs. Rapporter le nombre de clients, la concurrence, les distributions de payloads, le débit offert, le débit servi, les durées, les graines et les hashes.
+
+### Normalisation des ressources
+
+Lorsque les scopes et fenêtres sont compatibles, calculer en plus des valeurs brutes :
+
+- CPU-seconds par requête réussie ;
+- allocations et octets copiés par requête, seulement si instrumentés ;
+- octets réseau entrants/sortants par requête ;
+- mémoire résidente au plateau et pic RSS ;
+- joules par requête ou par GiB traité, uniquement avec une fenêtre énergétique valide.
+
+Pour RAPL, publier le delta package brut et le baseline idle séparément. Un ratio joules/requête dérivé doit être étiqueté **package-level amortized** : ce n'est pas une attribution énergétique au processus ou à l'acteur. Ne soustraire un baseline idle que si les fenêtres sont comparables, sur le même domaine et la même plage de compteur. Si la machine est partagée ou si les compteurs ne sont pas comparables, conserver les valeurs brutes et marquer le ratio indisponible.
+
+Enregistrer le modèle CPU, le gouverneur/fréquence, les limites cgroup, le throttling et les températures lorsqu'ils sont disponibles. La température n'est ni puissance ni énergie. Une VM partagée ou un runner bruyant doit être marqué comme environnement perturbé/non comparable.
+
+Les profils de charge doivent rester séparés des microbenchmarks et des comparaisons algorithmiquement contrôlées. Ils évaluent l'expérience opérationnelle complète, pas seulement la vitesse d'une primitive.
