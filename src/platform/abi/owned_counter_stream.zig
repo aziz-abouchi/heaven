@@ -22,8 +22,8 @@ pub const OwnedCounterStream = struct {
     clock: ClockIdentity,
 
     pub fn init(stream_id: [16]u8, owner_id: u64, contract: ProviderContract, clock: ClockIdentity) StreamError!struct { stream: OwnedCounterStream, token: Token } {
-        contract.validate() catch return error.InvalidContract;
         if (contract.semantics != .cumulative) return error.UnsupportedSemantics;
+        contract.validate() catch return error.InvalidContract;
         if (contract.sampling == .multiplexed) return error.UnsupportedSampling;
         if (!clock.isIdentified() or clock.domain != contract.clock_domain) return error.ClockDomainMismatch;
         var stream = OwnedCounterStream{ .contract = contract, .clock = clock };
