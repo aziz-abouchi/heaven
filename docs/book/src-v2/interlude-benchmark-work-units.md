@@ -50,3 +50,8 @@ Vérifier que le compte de messages correspond au travail réellement réalisé 
 ### Compter le travail n'est pas compter le coût
 
 Deux programmes peuvent traiter le même million d'éléments et produire la même somme tout en utilisant des stratégies différentes : boucle, récursion terminale, appels de fonctions ou accès mémoire indirects. Le compte d'unités rend le travail observable explicite ; il ne rend pas les coûts internes identiques. Un rapport honnête doit conserver la stratégie algorithmique de chaque fixture et proposer des comparaisons alignées lorsque l'on veut isoler le coût du langage.
+
+
+### Décrire la stratégie d'une fixture
+
+Le manifeste doit préciser si une implémentation utilise une boucle, une récursion terminale, une récursion non terminale ou plusieurs passes. Cette étiquette permet d'interpréter le résultat même lorsque le compilateur n'est pas installé. Elle reste déclarative : elle doit être revue avec la source et ne remplace pas l'inspection du code généré.
