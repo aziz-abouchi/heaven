@@ -1052,6 +1052,18 @@ Lorsque les fenêtres agrégées contiennent des trous, le dénominateur est `co
 
 L'identité dérivée est déterministe et non cryptographique. Elle ne constitue pas une attestation. Les unités de taux sont encore représentées par le couple unité du numérateur / seconde, sans réinterprétation implicite de l'unité source. Suivi dans #617.
 
+### Évaluation exacte d'un plafond de taux
+
+`RateLimit` compare un `DerivedRate` à un plafond rationnel de même kind, unité du numérateur et portée. La comparaison utilise les produits croisés en `u128` :
+
+`observed.amount × limit.duration_ns` comparé à `limit.amount × observed.duration_ns`.
+
+Les deux facteurs sont des `u64`, donc leur produit maximal est strictement inférieur à (2^{128}) et tient exactement dans `u128`. Aucun flottant, arrondi ou saturation n'intervient. L'égalité est admise comme `within_limit`.
+
+La politique de qualité est stricte par défaut : valeurs estimées, collectes échantillonnées, partielles ou avec trous sont rejetées, sauf autorisation explicite dimension par dimension. La validation préalable exige la cohérence entre précision numérique et marqueur `quality.estimated`.
+
+Ce contrat évalue un taux moyen sur la durée couverte. Il ne définit ni quota cumulatif, ni fenêtre glissante, ni débit instantané, ni enforcement du scheduler. Ces politiques nécessitent des contrats distincts. Il ne transforme pas une mesure de processus en mesure de tâche et ne constitue pas une preuve de l'exactitude du provider.
+
 ### Fenêtres de collecte des deltas liés
 
 Le `Delta` du `CounterTracker` reste compact et ne porte aucun champ temporel : le tracker brut ne connaît pas les timestamps de collecte. Le `Delta` exposé par `OwnedCounterStream` ajoute `collection_window: ?Window`. Le chemin `observe` brut laisse ce champ à `null`; `observeBound` le remplit uniquement lorsqu'un delta contigu est produit entre deux observations liées acceptées de même origine de collecte. La fenêtre est half-open `[previous_observed_at, current_observed_at)` et n'est publiée que si l'horloge de collecte est `monotonic`. Une horloge `realtime` peut subir des corrections ou des sauts vers l'avant ; ses timestamps restent liés et contrôlés, mais ne produisent pas de `collection_window`. Un timestamp identique sur une horloge monotone donne une fenêtre vide explicite : le delta numérique reste valide, mais un taux ne peut pas être calculé sur une durée nulle.
