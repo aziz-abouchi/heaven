@@ -267,6 +267,69 @@ type erasure (types dépendants effacés), concurrence threads lourds.
 
 **Statut** : actée.
 
+### D19 — Autorité native et moteur WASM local
+
+**Décision** : le runtime natif Heaven est l'autorité pour les workspaces,
+builds, tests, exécutions, processus OS, PID, ressources et services
+partagés. Hab/Studio présente ces capacités depuis le navigateur.
+Heaven WASM est un moteur local complémentaire ; ses handles, états et
+métriques ne sont jamais confondus avec ceux du runtime natif.
+
+**Conséquence** : le mode mono-nœud local doit fonctionner sans cluster
+ni distribution OTP. Le navigateur ne confirme une action qu'après
+retour d'état effectif du service.
+
+**Statut** : actée. Voir `_web_suite_architecture.md`, #704 et #705.
+
+### D20 — Contrats Web indépendants du transport
+
+**Décision** : définir des contrats typés/versionnés avant de figer les
+transports. HTTP(S) porte commandes, snapshots et artefacts ; WSS porte
+initialement les événements et flux interactifs. WebTransport reste
+conditionné à des mesures et à la compatibilité ; WebRTC est réservé
+aux usages P2P spécialisés.
+
+**Conséquence** : IDs de requête/job/session/workspace, séquences
+monotones, snapshots cohérents, deltas, reprise, annulation, backpressure
+et budgets font partie du contrat. Le transport ne confère aucun droit
+et ne prouve aucune identité.
+
+**Statut** : actée. Voir `_web_suite_architecture.md` et #705.
+
+### D21 — Zero Trust pour les domaines P2P
+
+**Décision** : connexion, PeerId, signaling ou chiffrement du transport
+ne valent ni identité vérifiée, ni adhésion, ni autorisation, ni preuve
+de correction. L'admission exige une identité cryptographique, une
+preuve de possession, un credential de domaine valide et une politique
+de capacités. Toute donnée ou sortie d'un pair reste non fiable jusqu'à
+validation indépendante.
+
+**Conséquence** : séparation identité / membership / autorisation /
+confiance / disponibilité ; cryptographie via fournisseur éprouvé ;
+quotas avant et après authentification ; révocation, rotation, audit et
+tests adversariaux. Aucun fallback crypto factice en production.
+
+**Statut** : actée. Voir `_p2p_zero_trust.md` et #706–#709.
+
+### D22 — Raisonnement symbolique Heaven comme fondation de l'IA
+
+**Décision** : Ontologie/KnowledgeStore, CAS, E-Graph, miniKanren,
+Prolog et l'orchestrateur restent des moteurs Heaven de premier rang.
+Le LLM les complète ; il ne remplace ni leurs sémantiques ni la
+vérification indépendante. Une équivalence E-Graph, une sortie de
+solveur ou un certificat externe ne vaut pas automatiquement preuve
+vérifiée par le noyau.
+
+**Conséquence** : le Workbench expose les moteurs, leurs limites,
+budgets, snapshots et provenance. L'assistant LLM consomme des outils
+typés et n'élève jamais lui-même le niveau de confiance d'un résultat.
+D10 et son séquencement après P5 restent inchangés.
+
+**Statut** : actée. Voir `_ontology.md`, `_logic.md`,
+`_reasoning_evidence.md`, `_reasoning_orchestrator.md`,
+#702 et #703.
+
 ## Décisions reportées (déclencheur explicite)
 
 ### Cubical noyau : quand exactement ?
@@ -285,14 +348,16 @@ Linux first, autres best-effort. À confirmer dans le livre
 Local (llama.cpp) pour reproductibilité, API pour itération.
 À trancher au moment du prototype LLM-verify.
 
-## Récapitulatif (19 décisions)
+## Récapitulatif (23 décisions)
 
 D0 Cubical HoTT | D1 noyau Zig d'abord | D2 isolation totale |
 D3 QTT façade | D4 backend C après P5 | D5 parseurs fusionnés |
 D6 modules minimaux | D7 Result explicite | D8 ID Option C |
 D9 DB interne | D10 LLM orchestration | D11 normalisateur |
 D12 Heaven-first | D12-bis QTT enforced | D13 QBE first |
-D14 Heaven natif | D15 OTP | D16 BEAM | D17 JVM | D18 backends
+D14 Heaven natif | D15 OTP | D16 BEAM | D17 JVM | D18 backends |
+D19 autorité native/WASM | D20 contrats Web | D21 Zero Trust P2P |
+D22 moteurs symboliques comme fondation IA
 
 **Décisions à prendre : 0** (toutes actées ou reportées avec
 déclencheur explicite).
