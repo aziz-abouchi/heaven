@@ -812,11 +812,11 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
 Les résultats conservent la distinction `exact` / `sampled`. Les valeurs
 multiplexées sont refusées : aucun facteur de correction n'est inventé.
 Le tracker ne prouve pas l'honnêteté du provider ni la continuité déclarée
-par le collecteur. L'argument `continuity_proven` reste une assertion de
+par le collecteur. L'argument `continuity_asserted` reste une assertion de
 l'appelant, pas une attestation cryptographique.
 
 Les tests couvrent baseline, delta, wrap 8 bits, reset, régression, trou de
-séquence, continuité explicitement déclarée, changement de contrat/époque,
+séquence, continuité explicitement assertée, changement de contrat/époque,
 sémantique non cumulative et multiplexage. Leur exécution reste à confirmer
 par CI sur la tête exacte de la PR.
 
