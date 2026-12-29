@@ -83,6 +83,7 @@ class FixtureContractTests(unittest.TestCase):
                       "comparison_profile": "idiomatic", "algorithm_profile_id": None,
                       "source_git_blob_sha1": "0" * 40}
         valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
+                 "comparison_profile": "idiomatic", "algorithm_profile_id": None,
                  "expected_stdout": "10", "implementations": [valid_impl]}
         self.assertEqual(RUNNER.validate_workload(valid), ("terms", 10))
         for count in (0, -1, True, 1.5, None):
@@ -128,8 +129,9 @@ class FixtureContractTests(unittest.TestCase):
                       "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
                       "comparison_profile": "idiomatic", "algorithm_profile_id": None,
                       "source_git_blob_sha1": "0" * 40}
-        base = {"work_unit_name": "terms", "work_units_per_invocation": 3, "expected_stdout": "3",
-                "implementations": [valid_impl]}
+        base = {"work_unit_name": "terms", "work_units_per_invocation": 3,
+                "comparison_profile": "idiomatic", "algorithm_profile_id": None,
+                "expected_stdout": "3", "implementations": [valid_impl]}
         with self.assertRaises(ValueError):
             RUNNER.validate_workload([])
         with self.assertRaises(ValueError):
