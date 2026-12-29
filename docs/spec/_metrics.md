@@ -794,9 +794,12 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
 - Le premier échantillon établit une baseline et ne produit aucun delta.
 - Un delta est calculé uniquement pour le même identifiant de contrat et la
   même origine d'horloge (domaine, instance, époque).
-- Les séquences doivent être strictement croissantes. Tout trou abandonne
-  l'ancien intervalle et établit une nouvelle baseline, sans calculer de
-  delta. Aucun booléen fourni par l'appelant ne peut autoriser le franchissement
+- Les nouvelles séquences doivent être strictement croissantes. La répétition
+  exacte de la dernière séquence et de sa valeur retourne `duplicate`, sans
+  mutation ni second delta. La même séquence avec une autre valeur renvoie
+  `SequenceConflict` ; une séquence plus ancienne reste rejetée. Tout trou
+  abandonne l'ancien intervalle et établit une nouvelle baseline, sans calculer
+  de delta. Aucun booléen fourni par l'appelant ne peut autoriser le franchissement
   d'un trou ; une future API exigera une évidence typée liée aux bornes exactes.
 - Une baisse sous politique `wraps` est calculée selon la largeur déclarée,
   avec validation de la plage et arithmétique bornée.
@@ -812,7 +815,11 @@ tant qu'une correction de multiplexage fiable n'est pas spécifiée.
   doit réinitialiser explicitement le tracker pour commencer une nouvelle
   série.
 
-Les résultats conservent la distinction `exact` / `sampled`. Les valeurs
+Le résultat `duplicate` est idempotent et ne rafraîchit aucun état. Le tracker
+ne conserve que le dernier échantillon : les replays plus anciens sont rejetés,
+et une séquence identique avec une valeur différente est un conflit. Cela ne
+constitue pas une authentification de l'émetteur. Les résultats conservent la
+distinction `exact` / `sampled`. Les valeurs
 multiplexées sont refusées : aucun facteur de correction n'est inventé.
 Le tracker ne prouve pas l'honnêteté du provider ni la continuité déclarée
 par le collecteur. L'ancienne assertion booléenne a été retirée : elle ne permettait pas de
@@ -821,7 +828,8 @@ d'une évidence typée, tout trou provoque un rebasage sans delta.
 
 Les tests couvrent baseline, delta, wrap 8 bits, reset, régression, trou de
 séquence, rejet d'une continuité non établie, changement de contrat/époque,
-sémantique non cumulative et multiplexage. Leur exécution reste à confirmer
+sémantique non cumulative, multiplexage, replay exact, conflit de séquence
+et absence de mutation après replay rejeté. Leur exécution reste à confirmer
 par CI sur la tête exacte de la PR.
 
 
