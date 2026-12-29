@@ -4,12 +4,13 @@ Ce banc compare des **exécutables natifs compilés**. Heaven est mesuré via QB
 
 ## Baseline intégrée à `main`
 
-Le manifeste `manifest.json` couvre actuellement deux workloads et quatre implémentations :
+Le manifeste `manifest.json` couvre actuellement trois workloads et quatre implémentations :
 
 | Workload | Travail utile | Résultat exact |
 |---|---|---:|
 | `sum_squares_3m` | Somme des carrés de 1 à 3 000 000 | `9000004500000500000` |
 | `memory_touch_1m` | Buffer 8 MiB, un million d'écritures puis lectures | `499999500000` |
+| `fib_recursive_30` | Fibonacci naïf non terminal, n=30 | `832040` |
 
 Langages : Heaven/QBE, C, Rust et Zig. La CI exécute actuellement un smoke de trois répétitions ; c'est un contrôle d'exécutabilité et de régression, pas une campagne statistique complète.
 
@@ -28,7 +29,7 @@ Le runner conserve JSON et CSV. `--language` permet d'isoler une implémentation
 
 - Temps de build mesuré une fois par implémentation, séparément du runtime. Il est sensible au cache et reste exploratoire.
 - Un warmup est exclu, puis chaque mesure relance un processus frais. Le temps mural inclut startup, exécution, capture stdout/stderr et terminaison.
-- Le runner actuel échantillonne CPU/RSS via `/proc` à intervalles de 1 ms. Il peut manquer les pics RSS des programmes très courts et le polling peut peser sur les charges extrêmement brèves.
+- Le runner utilise `wait4` pour le CPU et le pic RSS du processus enfant direct lorsque disponible. Il ne garantit pas la mesure de l'arbre de processus complet.
 - L'énergie RAPL est celle d'un domaine matériel package, pas une énergie attribuée au processus.
 - Les métriques indisponibles restent `null`. RSS n'est pas le nombre d'octets alloués ; les allocations et copies ne sont pas déduites.
 - Sortie exacte exigée avant acceptation d'un échantillon. Seul stdout constitue le résultat ; stderr reste diagnostique.
@@ -56,6 +57,17 @@ mémoire restent des comparaisons idiomatiques aux stratégies différentes.
 Le chantier [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les
 paires contrôlées et la séparation des rapports.
 
+## Profilage CPU Linux
+
+Le runner comparatif mesure wall/CPU/RSS du processus enfant direct, mais ne révèle pas à lui seul les causes d'un coût. Pour un diagnostic ciblé, l'outil facultatif `profile_perf.py` exécute une commande sous Linux `perf stat` et conserve les compteurs bruts : cycles, instructions, branches, cache misses, context switches et page faults lorsque disponibles.
+
+    python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --output perf-report.json -- ./zig-out/bin/heaven run workload.hvn
+
+Le rapport inclut le coût du wrapper perf dans le temps mural et n'est pas une scorecard. Les événements indisponibles restent visibles dans les données brutes. Les permissions du noyau peuvent empêcher la collecte. Voir [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) pour l'interprétation et le cycle mesure → diagnostic → transformation → vérification.
+
+![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
+
+
 ## Équité expérimentale
 
 - Même travail utile, mêmes entrées et sorties vérifiées.
@@ -67,7 +79,7 @@ paires contrôlées et la séparation des rapports.
 
 ## Prochaines extensions
 
-Les chantiers [#633](https://github.com/aziz-abouchi/heaven/issues/633), [#635](https://github.com/aziz-abouchi/heaven/issues/635) et [#636](https://github.com/aziz-abouchi/heaven/issues/636) couvrent respectivement les workloads appariés/JIT long-vivant, les ressources et builds cold/warm/incrémentaux, puis l'archivage des campagnes. L'issue [#638](https://github.com/aziz-abouchi/heaven/issues/638) transforme les écarts mesurés en travail d'optimisation profilé du compilateur et du backend.
+Les chantiers [#633](https://github.com/aziz-abouchi/heaven/issues/633), [#635](https://github.com/aziz-abouchi/heaven/issues/635) et [#636](https://github.com/aziz-abouchi/heaven/issues/636) couvrent respectivement les workloads appariés/JIT long-vivant, les ressources et builds cold/warm/incrémentaux, puis l'archivage des campagnes. Pour le diagnostic Linux des cycles, instructions, branches et caches, voir `profile_perf.py` et la spécification [`_profiling_toolchain.md`](../../docs/spec/_profiling_toolchain.md). L'issue [#638](https://github.com/aziz-abouchi/heaven/issues/638) transforme les écarts mesurés en travail d'optimisation profilé du compilateur et du backend.
 
 La matrice des langages cibles est spécifiée dans [`_benchmark_matrix.md`](../../docs/spec/_benchmark_matrix.md). Un langage inscrit dans cette matrice n'est pas nécessairement déjà implémenté dans le runner.
 
