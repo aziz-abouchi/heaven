@@ -27,7 +27,7 @@ La durée murale mesurée par échantillon inclut le lancement du processus et s
 
 ## Contrat des fixtures et unités de travail
 
-Chaque workload déclare un nom d'unité et un nombre d'unités par invocation. Le débit métier est calculé à partir de ce compte déclaré, tandis que le débit d'invocations reste séparé. Chaque source de fixture est épinglée par son identifiant Git blob SHA-1 ; le runner refuse de compiler une source modifiée tant que le manifeste n'a pas été révisé. Cette empreinte détecte une dérive de fichier, mais ne prouve pas à elle seule l'équivalence sémantique entre langages : le compte doit toujours être audité et les sorties exactes comparées.
+Chaque workload déclare un nom d'unité et un nombre d'unités par invocation. Le débit métier est calculé à partir de ce compte déclaré, tandis que le débit d'invocations reste séparé. Chaque source de fixture est épinglée par son identifiant Git blob SHA-1 ; le runner refuse de compiler une source modifiée tant que le manifeste n'a pas été révisé. Les chemins doivent rester dans la racine du dépôt : les chemins absolus et les échappements, y compris par lien symbolique, sont rejetés. Cette empreinte détecte une dérive de fichier, mais ne prouve pas à elle seule l'équivalence sémantique entre langages : le compte doit toujours être audité et les sorties exactes comparées.
 
 ## Équité et limites
 
