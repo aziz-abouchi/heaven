@@ -33,6 +33,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check Hab browser runtime mirrors and prelude error detection
         run: node tests/hab_runtime_error_detection.js
+      - name: Check native Heaven HTTP entrypoint
+        run: node --test tests/web/test_native_http_entrypoint.mjs
       - name: Check WASM host ABI inventory against Zig externs
         run: node tests/wasm_host_abi_contract.js
       - name: Check Hab Web Components adapter contract
