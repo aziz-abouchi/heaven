@@ -77,10 +77,14 @@ test "unavailable is not treated as zero" {
 
 test "estimated precision and remaining allowance are preserved" {
     const result = evaluate(100, .{ .value = .{ .estimated = 40 }, .scope = .task }, .task);
-    try std.testing.expectEqual(BudgetStatus.within_budget, result.status);
+    try std.testing.expectEqual(BudgetStatus.estimated_within_budget, result.status);
     try std.testing.expectEqual(Precision.estimated, result.precision());
     try std.testing.expectEqual(@as(?u64, 60), result.remaining);
     try std.testing.expect(result.overrun == null);
+
+    const estimated_at_limit = evaluate(100, .{ .value = .{ .estimated = 100 }, .scope = .task }, .task);
+    try std.testing.expectEqual(BudgetStatus.estimated_exhausted, estimated_at_limit.status);
+    try std.testing.expectEqual(@as(?u64, 0), estimated_at_limit.remaining);
 }
 
 test "exact boundary and overrun are distinguished" {
