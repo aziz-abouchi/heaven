@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const platform = @import("platform");
+const abi_mod = @import("abi");
 
 pub const ResourceMetrics = struct {
     /// Variation du compteur du domaine matériel (par ex. package RAPL),
@@ -44,6 +45,39 @@ pub const ResourceMetrics = struct {
     /// Ce n'est pas une température moyenne du scope.
     temperature_millicelsius: ?i64 = null,
 };
+
+/// Scope retained when adapting ResourceMetrics to the coarser Profile ABI.
+pub const ResourceProfileScope = enum { process };
+
+/// Process-only projection of ResourceMetrics into the canonical Profile ABI.
+/// Profile.ScopeKind currently distinguishes only local/remote/nested, so
+/// this wrapper preserves the more precise process scope. Do not insert this
+/// projection into ProfileTree until the tree can retain the wrapper scope.
+pub const ResourceProfileSnapshot = struct {
+    profile: abi_mod.Profile,
+    scope: ResourceProfileScope = .process,
+};
+
+fn measuredOrUnavailable(comptime T: type, value: ?T) abi_mod.Metric(T) {
+    return if (value) |v| .{ .measured = v } else .unavailable;
+}
+
+/// Projects only process-attributable fields. Hardware-domain energy,
+/// current RSS (not supplied), CPU cycles, network and temperature are
+/// intentionally excluded rather than being assigned a misleading scope.
+pub fn toProfileSnapshot(metrics: ResourceMetrics) ResourceProfileSnapshot {
+    var profile = abi_mod.Profile.empty();
+    profile.scope = .local;
+    profile.wall_time = measuredOrUnavailable(u64, metrics.wall_time_ns);
+    profile.cpu_time = measuredOrUnavailable(u64, metrics.cpu_time_ns);
+    profile.peak_rss = measuredOrUnavailable(u64, metrics.memory_peak_bytes);
+    profile.instructions = measuredOrUnavailable(u64, metrics.cpu_instructions);
+    profile.allocations = measuredOrUnavailable(u64, metrics.memory_allocations);
+    // rss means current RSS, which ResourceMetrics does not provide.
+    // energy is package/domain energy and is not process-attributable.
+    _ = profile.computeId();
+    return .{ .profile = profile, .scope = .process };
+}
 
 pub const Profiler = struct {
     start_time: i128 = 0,
@@ -168,4 +202,32 @@ test "profiler reports CPU percentage from process CPU time and wall time" {
     const percent = (@as(f64, @floatFromInt(cpu_ns)) /
         @as(f64, @floatFromInt(wall_ns))) * 100.0;
     try std.testing.expectEqual(@as(f64, 50.0), percent);
+}
+
+test "resource metrics project only process-attributable fields into Profile" {
+    const snapshot = toProfileSnapshot(.{
+        .wall_time_ns = 120,
+        .cpu_time_ns = 75,
+        .memory_peak_bytes = 4096,
+        .cpu_instructions = 900,
+        .memory_allocations = 12,
+        .energy_joules = 1.25,
+        .temperature_millicelsius = 51000,
+    });
+    try std.testing.expectEqual(ResourceProfileScope.process, snapshot.scope);
+    try std.testing.expectEqual(@as(?u64, 120), snapshot.profile.wall_time.valueOrNull());
+    try std.testing.expectEqual(@as(?u64, 75), snapshot.profile.cpu_time.valueOrNull());
+    try std.testing.expectEqual(@as(?u64, 4096), snapshot.profile.peak_rss.valueOrNull());
+    try std.testing.expectEqual(@as(?u64, 900), snapshot.profile.instructions.valueOrNull());
+    try std.testing.expectEqual(@as(?u64, 12), snapshot.profile.allocations.valueOrNull());
+    try std.testing.expect(!snapshot.profile.rss.isAvailable());
+    try std.testing.expect(!snapshot.profile.energy.isAvailable());
+}
+
+test "resource metrics projection preserves unavailable fields and stable profile identity" {
+    const a = toProfileSnapshot(.{});
+    const b = toProfileSnapshot(.{});
+    try std.testing.expectEqual(a.profile.id, b.profile.id);
+    try std.testing.expectEqual(@as(u8, 0), a.profile.availableCount());
+    try std.testing.expectEqual(ResourceProfileScope.process, a.scope);
 }
