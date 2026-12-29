@@ -19,6 +19,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
+- [`_id_allocation.md`](./_id_allocation.md) — invariants des identifiants monotones, épuisement explicite, publication transactionnelle et limites de concurrence.
 
 ## Exécution et machine virtuelle
 
