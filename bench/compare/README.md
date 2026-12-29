@@ -15,7 +15,7 @@ Sans `--require-all`, un compilateur absent est signalé `unavailable` et les au
 
 ## Mesures
 
-- **FAST** : durée murale par exécution, médiane et p95 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
+- **FAST** : durée murale par exécution, médiane, p95 et p99 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
 - **GREEN** : temps CPU du processus et RSS haut-water mark via procfs quand disponible ; énergie package RAPL avant/après quand lisible.
 - Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions et mesures brutes sont conservés dans le JSON.
 - Les compteurs non disponibles restent `null`. Les allocations, octets alloués et octets copiés ne sont pas déduits du RSS : ils restent explicitement indisponibles jusqu'à instrumentation dédiée.
