@@ -291,6 +291,17 @@ test "attribution accepts hardware temperature and frequency without process rel
     var undated = temperature;
     undated.observed_at_ns = 0;
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(undated, .hardware_domain, evidence));
+    var interval_sample = temperature;
+    interval_sample.window_ns = 10;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(interval_sample, .hardware_domain, evidence));
+
+    const energy_without_window = Envelope{
+        .kind = .energy, .unit = .picojoules, .scope = .hardware_domain,
+        .source = .hardware_counter, .value = .{ .measured = 100 },
+        .clock_domain = .device, .observed_at_ns = 100, .window_ns = 0,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(energy_without_window, .hardware_domain, evidence));
 }
 
 test "attribution accepts task allocation counters only with exclusive worker binding" {
