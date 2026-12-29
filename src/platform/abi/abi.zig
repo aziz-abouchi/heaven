@@ -13,6 +13,7 @@ pub const profile_tree = @import("profile_tree.zig");
 pub const profile_annotations = @import("profile_annotations.zig");
 pub const profile_envelope = @import("profile_envelope.zig");
 pub const clock_identity = @import("clock_identity.zig");
+pub const metric_aggregate = @import("metric_aggregate.zig");
 pub const ClockIdentity = clock_identity.ClockIdentity;
 pub const ClockWindow = clock_identity.Window;
 pub const MetricEnvelope = profile_envelope.Envelope;
