@@ -67,6 +67,9 @@ pub const Conversion = struct {
     }
 
     fn universeLevelsEqual(a: ast.UniverseLevel, b: ast.UniverseLevel) bool {
+        if (a.getConcrete()) |left| {
+            if (b.getConcrete()) |right| return left == right;
+        }
         if (std.meta.activeTag(a) != std.meta.activeTag(b)) return false;
         return switch (a) {
             .concrete => |level| level == b.concrete,
