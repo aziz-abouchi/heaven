@@ -57,6 +57,7 @@
 - [Auto-optimisation : Heaven s'améliore lui-même](interlude-auto-optimisation.md) — même pipeline pour Heaven et les programmes utilisateurs, avec garanties et mesures indépendantes.
 - [Compilation certifiée et validation indépendante](interlude-compilation-certifiee.md) — proposition d'architecture, pas encore implémentée.
 - [Target-Native First et compilation bidirectionnelle](interlude-target-native-first.md) — politique d'architecture ; JVM/BEAM prospectifs.
+- [Suite Web, HDE et confiance distribuée](interlude-suite-web-p2p.md) — autorité native/WASM, contrats Web, raisonnement et sécurité P2P.
 
 ## Interludes de mesure et de méthode
 
