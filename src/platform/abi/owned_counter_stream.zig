@@ -335,6 +335,14 @@ test "bound replay after raw ingestion is rejected without identity" {
     try std.testing.expectError(error.BoundReplayIdentityUnavailable, initialized.stream.observeBound(initialized.token, 1, bound));
     try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
     try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
+
+    const next_bound = try fixtureBound(fixtureContract(), .{ .measured = 120 }, .exact);
+    _ = try initialized.stream.observeBound(initialized.token, 2, next_bound);
+    _ = try initialized.stream.observe(initialized.token, 3, 130);
+    const raw_replay = try fixtureBound(fixtureContract(), .{ .measured = 130 }, .exact);
+    try std.testing.expectError(error.BoundReplayIdentityUnavailable, initialized.stream.observeBound(initialized.token, 3, raw_replay));
+    try std.testing.expectEqual(@as(u64, 3), initialized.stream.tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 130), initialized.stream.tracker.previous);
 }
 
 test "bound replay identity survives transfer and clears on release" {
