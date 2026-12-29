@@ -115,9 +115,11 @@ class GreenFastHarnessTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             percentile([1, 2, 3], 1.0)
 
-    def test_pareto_dominance_uses_three_independent_axes(self):
+    def test_pareto_uses_process_scoped_axes_not_package_energy(self):
         best = {"wall_median_seconds": 1.0, "rss_median_kib": 10, "energy_median_uj": 20, "status": "success"}
         worse = {"wall_median_seconds": 2.0, "rss_median_kib": 20, "energy_median_uj": 30, "status": "success"}
+        self.assertEqual(pareto_axes([best, worse]),
+                         ["wall_median_seconds", "rss_median_kib"])
         self.assertIs(is_dominated(worse, [best, worse]), True)
         self.assertIs(is_dominated(best, [best, worse]), False)
 
@@ -139,6 +141,43 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["stdout"].strip(), "42")
         self.assertGreater(result["wall_seconds"], 0)
+
+    def test_missing_runtime_stays_unavailable_and_require_all_fails(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as temporary:
+            temp = Path(temporary)
+            source = temp / "fixture.py"
+            source.write_text("pass\\n", encoding="utf-8")
+            manifest = {
+                "schema_version": 1,
+                "suite": "missing-runtime-test",
+                "workloads": [{
+                    "id": "missing-runtime",
+                    "unit": "invocation",
+                    "description": "availability classification",
+                    "expected_stdout": "42\\n",
+                    "implementations": [{
+                        "language": "MissingRuntime",
+                        "source": str(source),
+                        "compile": [sys.executable, "-c", "pass"],
+                        "run": [str(temp / "not-installed-runtime")],
+                        "runtime": str(temp / "not-installed-runtime")
+                    }]
+                }]
+            }
+            manifest_path = temp / "manifest.json"
+            output = temp / "report.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(root / "bench" / "compare" / "run.py"),
+                 "--manifest", str(manifest_path), "--output", str(output),
+                 "--runs", "1", "--require-all"],
+                cwd=root, capture_output=True, text=True, timeout=15)
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            report = json.loads(output.read_text(encoding="utf-8"))
+            row = report["workloads"][0]["implementations"][0]
+            self.assertEqual(row["status"], "unavailable")
+            self.assertTrue(row["runtime_error"])
 
     def test_reports_timeout(self):
         result = run_measured([sys.executable, "-c", "import time; time.sleep(2)"], 0.02)
