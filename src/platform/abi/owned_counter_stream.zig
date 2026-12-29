@@ -151,3 +151,17 @@ test "release invalidates ownership and clears the counter baseline" {
     try std.testing.expect(!initialized.stream.tracker.initialized);
     try std.testing.expectError(error.NotOwned, initialized.stream.observe(initialized.token, 2, 120));
 }
+
+test "owned stream makes exact observation replay idempotent" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{17} ** 16, .epoch = 3 };
+    var initialized = try OwnedCounterStream.init([_]u8{17} ** 16, 90, fixtureContract(), clock);
+    _ = try initialized.stream.observe(initialized.token, 1, 100);
+    const first = try initialized.stream.observe(initialized.token, 2, 120);
+    try std.testing.expectEqual(@as(u64, 20), first.delta.value);
+    const replay = try initialized.stream.observe(initialized.token, 2, 120);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .duplicate), std.meta.activeTag(replay));
+    try std.testing.expectEqual(@as(u64, 2), initialized.stream.tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 120), initialized.stream.tracker.previous);
+    const next = try initialized.stream.observe(initialized.token, 3, 125);
+    try std.testing.expectEqual(@as(u64, 5), next.delta.value);
+}
