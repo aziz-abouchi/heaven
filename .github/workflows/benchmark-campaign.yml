@@ -6,7 +6,7 @@ on:
       runs:
         description: Valid fresh-process samples per implementation
         required: true
-        default: "101"
+        default: "501"
         type: choice
         options:
           - "101"
