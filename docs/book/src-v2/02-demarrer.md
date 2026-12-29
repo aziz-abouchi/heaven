@@ -185,6 +185,20 @@ recommence — avec le **même** environnement entre les tours. C'est
 pour ça que `double` persiste après sa définition : l'environnement
 n'est pas jeté.
 
+## Parcours conseillé après ce chapitre
+
+![Les six étapes du parcours d'apprentissage de Heaven](images/02-learning-path.svg)
+
+Pour avancer sans brûler les étapes, garde le même petit programme et observe-le sous plusieurs angles :
+
+1. Évalue une expression infixe avec `heaven run`.
+2. Ajoute une définition par équation et appelle-la dans le même fichier.
+3. Dans le chapitre 4, remplace une définition simple par plusieurs clauses de pattern matching.
+4. Dans le chapitre 5, suis à la main les appels récursifs avant de les exécuter.
+5. Lorsque tu explores AST, MIR ou QBE, vérifie d'abord que l'exemple est pris en charge par le moteur choisi. Le parcours du langage et le sous-ensemble natif ne sont pas encore identiques.
+
+La règle éditoriale qui gouverne les exemples et leurs commandes est décrite dans la [spécification du parcours pédagogique](../../spec/_learning_path_contract.md).
+
 ## Exercices
 
 1. **Le classique.** Écris un fichier `carre.hvn` qui définit `carre x`

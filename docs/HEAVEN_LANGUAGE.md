@@ -72,6 +72,8 @@ Le diagramme décrit les grandes frontières du dépôt, pas une garantie que
 toute construction du langage traverse chaque étape. Les contrats et limites
 sont décrits dans [BACKENDS.md](BACKENDS.md) et [MIR_CONTRACT.md](MIR_CONTRACT.md).
 
+Le parcours pédagogique suit un contrat explicite : [progression, exemples exécutables et traçabilité](spec/_learning_path_contract.md). Il distingue les commandes réellement validées des exemples illustratifs.
+
 ## Progression recommandée
 
 | Étape | Notions | Référence |
