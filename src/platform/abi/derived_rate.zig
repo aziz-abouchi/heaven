@@ -200,7 +200,7 @@ test "derived rate uses covered time and preserves gaps" {
 test "derived rate preserves estimated precision and partial quality" {
     var aggregate = fixtureAggregate();
     aggregate.value = .{ .estimated = 9 };
-    aggregate.quality = .{ .sampled = true, .partial = true };
+    aggregate.quality = .{ .sampled = true, .estimated = true, .partial = true };
     const derived = try DerivedRate.fromAggregate(aggregate);
     try std.testing.expectEqual(Precision.estimated, derived.precision);
     try std.testing.expect(derived.quality.sampled);
@@ -277,18 +277,20 @@ test "derived rate identity includes semantic quality metadata" {
     try std.testing.expect(base.computeId() != sampled.computeId());
 }
 
+test "derived rate rejects inconsistent estimated quality and precision" {
+    var aggregate = fixtureAggregate();
+    aggregate.value = .{ .estimated = 9 };
+    aggregate.quality.estimated = false;
+    try std.testing.expectError(error.InvalidAggregate, DerivedRate.fromAggregate(aggregate));
+
+    aggregate = fixtureAggregate();
+    aggregate.quality.estimated = true;
+    try std.testing.expectError(error.InvalidAggregate, DerivedRate.fromAggregate(aggregate));
+}
+
 test "derived rate rejects incompatible numerator unit after direct construction" {
     var derived = try DerivedRate.fromAggregate(fixtureAggregate());
     derived.numerator_unit = .bytes;
-    try std.testing.expectError(error.InvalidAggregate, derived.validate());
-}
-
-test "derived rate rejects inconsistent estimated quality and precision" {
-    var derived = try DerivedRate.fromAggregate(fixtureAggregate());
-    derived.quality.estimated = true;
-    try std.testing.expectError(error.InvalidAggregate, derived.validate());
-    derived.quality.estimated = false;
-    derived.precision = .estimated;
     try std.testing.expectError(error.InvalidAggregate, derived.validate());
 }
 
