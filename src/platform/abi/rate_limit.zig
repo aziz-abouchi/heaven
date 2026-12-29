@@ -29,11 +29,17 @@ pub const RateLimit = struct {
     maximum: Rate,
     quality_policy: QualityPolicy = .{},
 
+    /// Validate the ceiling independently of any observation.
+    pub fn validate(self: RateLimit) RateLimitError!void {
+        if (self.maximum.duration_ns == 0) return error.InvalidLimit;
+        if (!envelope_mod.unitMatches(self.kind, self.numerator_unit)) return error.InvalidLimit;
+    }
+
     /// Compare exact rational values by cross multiplication.
     /// u64 × u64 always fits in u128; no float or rounding is involved.
     pub fn evaluate(self: RateLimit, observed: DerivedRate) RateLimitError!RateDecision {
+        try self.validate();
         try observed.validate();
-        if (self.maximum.duration_ns == 0) return error.InvalidLimit;
         if (self.kind != observed.kind or self.numerator_unit != observed.numerator_unit or self.scope != observed.scope)
             return error.MetadataMismatch;
         if (observed.precision == .estimated and !self.quality_policy.allow_estimated)
