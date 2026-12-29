@@ -18,6 +18,7 @@ pub const Delta = struct {
 
 pub const ObservationResult = union(enum) {
     baseline,
+    duplicate,
     delta: Delta,
     continuity_lost,
     counter_discontinuity,
@@ -31,6 +32,7 @@ pub const TrackerError = error{
     ContractChanged,
     ClockOriginChanged,
     SequenceNotIncreasing,
+    SequenceConflict,
     SequenceExhausted,
     CounterOutsideWidth,
     CounterRegressed,
@@ -80,8 +82,12 @@ pub const CounterTracker = struct {
         }
         if (id != self.contract_id or self.contract_value == null or !std.meta.eql(contract, self.contract_value.?)) return error.ContractChanged;
         if (!ClockIdentity.sameOrigin(clock, self.clock)) return error.ClockOriginChanged;
+        if (sequence == self.last_sequence) {
+            if (value == self.previous) return .duplicate;
+            return error.SequenceConflict;
+        }
+        if (sequence < self.last_sequence) return error.SequenceNotIncreasing;
         if (self.last_sequence == std.math.maxInt(u64)) return error.SequenceExhausted;
-        if (sequence <= self.last_sequence) return error.SequenceNotIncreasing;
 
         const contiguous = sequence == self.last_sequence + 1;
         if (!contiguous) {
@@ -227,6 +233,36 @@ test "counter tracker always breaks continuity on a sequence gap without typed e
     _ = try tracker.observe(contract, clock, 1, 10);
     const unproven = try tracker.observe(contract, clock, 3, 40);
     try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(unproven));
+}
+
+test "counter tracker treats exact latest replay as an idempotent duplicate" {
+    const contract = fixtureContract();
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{15} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    const first = try tracker.observe(contract, clock, 1, 100);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .baseline), std.meta.activeTag(first));
+    const baseline_replay = try tracker.observe(contract, clock, 1, 100);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .duplicate), std.meta.activeTag(baseline_replay));
+    const delta = try tracker.observe(contract, clock, 2, 125);
+    try std.testing.expectEqual(@as(u64, 25), delta.delta.value);
+    const replay = try tracker.observe(contract, clock, 2, 125);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .duplicate), std.meta.activeTag(replay));
+    try std.testing.expectEqual(@as(u64, 2), tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 125), tracker.previous);
+}
+
+test "counter tracker rejects conflicting and older sequence replays atomically" {
+    const contract = fixtureContract();
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{16} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 100);
+    _ = try tracker.observe(contract, clock, 2, 120);
+    try std.testing.expectError(error.SequenceConflict, tracker.observe(contract, clock, 2, 121));
+    try std.testing.expectError(error.SequenceNotIncreasing, tracker.observe(contract, clock, 1, 100));
+    try std.testing.expectEqual(@as(u64, 2), tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 120), tracker.previous);
+    const next = try tracker.observe(contract, clock, 3, 130);
+    try std.testing.expectEqual(@as(u64, 10), next.delta.value);
 }
 
 test "counter tracker rejects contract and clock origin changes" {
