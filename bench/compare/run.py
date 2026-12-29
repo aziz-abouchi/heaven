@@ -565,9 +565,13 @@ def main():
         sampling_base_order = list(built_rows)
         result["sample_order_strategy"] = "balanced_cyclic_round_robin"
         result["sample_round_orders"] = []
+        result["warmup_round_orders"] = []
         for warmup_index in range(args.warmups):
             order = counterbalanced_round_order(sampling_base_order, warmup_index)
+            result["warmup_round_orders"].append([row["language"] for row in order])
             for position, row in enumerate(order):
+                if row.get("status") != "built":
+                    continue
                 warmup = run_measured(row["run_command"], args.timeout)
                 warmup["index"] = warmup_index
                 warmup["round_order_index"] = position
