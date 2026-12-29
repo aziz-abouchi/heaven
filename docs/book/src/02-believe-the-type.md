@@ -97,13 +97,14 @@ Parce que `+` est une fonction qui, appliquée à deux `Int`, rend un
 `Int`. Et `1` est un `Int`. Donc `x + 1` est un `Int`. Donc `inc x`
 est un `Int`. Donc `inc` prend un `Int` et rend un `Int`.
 
-> **État réel (2026-10-26).** L'inférence décrite ici est la
-> **cible**. Dans le code actuel, `TypeEnv.infer`
-> (`src/core/types.zig:266`) retourne `"Int"` pour toute expression —
-> c'est un stub. `DependentChecker.piType` et `sigmaType` retournent
-> `0`. L'exemple `inc x = x + 1` donne `Int -> Int` par convention
-> (et parce que `+` est câblé), pas par une inférence Hindley-Milner
-> réelle. Voir `docs/spec/_claims_vs_reality.md`.
+> **État réel à vérifier avec la version du dépôt.** Le statut du
+> système d'inférence a évolué depuis les premiers instantanés de ce
+> chapitre. Le tableau de statut courant décrit une inférence HM sur
+> les formes `lit`, `apply` et `sym`, avec une couverture délimitée.
+> Ne pas généraliser ce résultat à toutes les expressions, aux types
+> dépendants ou à une inférence complète. Voir
+> [STATUS.md](../../STATUS.md) et
+> [claims vs reality](../../spec/_claims_vs_reality.md).
 
 Cette déduction se fait **sans que tu aies à l'écrire**. C'est un
 des apports majeurs de Haskell et de ses successeurs (dont Idris,
@@ -327,8 +328,13 @@ GC. C'est le rêve de la programmation fonctionnelle efficace.
 
 ### Où en est Heaven
 
-Heaven V0 **n'implémente pas** QTT. C'est une **inspiration** pour
-la suite, documentée dans `docs/spec/_memory.md`. Aujourd'hui :
+Heaven dispose de mécanismes partiels de quantité, notamment des
+bindings `linear` et `erased` avec contrôles syntaxiques locaux
+dans certains chemins. Les quantités de paramètres existent dans la
+syntaxe/HIR, mais ne constituent pas encore un système QTT complet.
+Les garanties exactes doivent être lues dans
+[`docs/spec/_memory.md`](../../spec/_memory.md) et
+[`docs/STATUS.md`](../../STATUS.md). Aujourd'hui :
 
 - La **couche mémoire** est explicite : `core/std/memory.hvn` +
   `Arena` (livré 2026-10-13).
@@ -460,10 +466,10 @@ C'est pour cela que QTT n'est pas un détail de typage : c'est
   par des chemins différents.
 - Les **types dépendants** (`Vec n a`) portent une valeur dans
   leur structure.
-- **QTT** ajoute une dimension : *combien de fois* une variable
-  est utilisée (`0` effacé, `1` linéaire, `ω` libre). Heaven V0
-  s'en inspire pour la mémoire (voir `docs/spec/_memory.md`) mais
-  ne l'implémente pas encore.
+- **QTT** ajoute une dimension quantitative à l'usage des
+  variables. Heaven en possède des mécanismes partiels et locaux ;
+  il ne faut pas les confondre avec une vérification QTT complète
+  ni avec une gestion mémoire linéaire intégrée.
 - Un **jugement QTT** est un triplet `(contexte, terme, type)` où
   le contexte porte des multiplicités. Le vérificateur compare
   les usages aux déclarations.
