@@ -82,11 +82,24 @@ def energy_delta(before, after):
     return (before_max - start) + end
 
 
+def parse_version_output(stdout, stderr, returncode):
+    """Return a real version line, not an error/usage diagnostic."""
+    if returncode != 0:
+        return None
+    lines = (stdout or stderr or "").strip().splitlines()
+    if not lines:
+        return None
+    first = lines[0].strip()
+    lowered = first.lower()
+    if lowered.startswith(("unknown option", "unrecognized option", "invalid option", "usage:", "error:")):
+        return None
+    return first or None
+
+
 def command_version(command):
     try:
         proc = subprocess.run([command, "--version"], cwd=ROOT, capture_output=True, text=True, timeout=3)
-        lines = (proc.stdout or proc.stderr).strip().splitlines()
-        return lines[0] if lines else None
+        return parse_version_output(proc.stdout, proc.stderr, proc.returncode)
     except (OSError, subprocess.SubprocessError):
         return None
 
