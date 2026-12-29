@@ -22,6 +22,29 @@ DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 TICKS = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else None
 
 
+def read_text_optional(path):
+    try:
+        return Path(path).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
+def cpu_model():
+    raw = read_text_optional("/proc/cpuinfo")
+    if raw:
+        for line in raw.splitlines():
+            if line.lower().startswith(("model name", "hardware")) and ":" in line:
+                return line.split(":", 1)[1].strip()
+    return platform.processor() or None
+
+
+def total_memory_kib():
+    try:
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") // 1024
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def git(*args):
     try:
         return subprocess.run(["git", *args], cwd=ROOT, text=True,
@@ -246,9 +269,12 @@ def main():
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {
             "commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
-            "os": platform.platform(), "machine": platform.machine(),
-            "processor": platform.processor(), "python": sys.version.split()[0],
-            "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
+            "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+            "os": platform.platform(), "kernel": platform.release(), "machine": platform.machine(),
+            "processor": cpu_model(), "cpu_count": os.cpu_count(),
+            "memory_total_kib": total_memory_kib(),
+            "cpu_governor": read_text_optional("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"),
+            "python": sys.version.split()[0], "energy_source": "Linux powercap package counter when readable",
             "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
         },
         "method": {
