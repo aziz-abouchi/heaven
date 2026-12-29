@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "suite": "heaven-green-fast-cross-language",
-  "description": "Equivalent sum-of-squares workload; optimized native binaries; exact output checked before measurement.",
+  "description": "Native, JVM and Node.js smoke workloads with explicit representation and semantic comparability metadata; exact output checked before measurement.",
   "workloads": [
     {
       "id": "sum_squares_3m",
@@ -22,7 +22,11 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "signed i64",
+          "memory_management": "Heaven array_new/array_free; runtime allocator details not separately attributed",
+          "access_semantics": "array_ptr/poke_int64/peek_int64",
+          "implementation_strategy": "tail-recursive clauses for sum; recursive fill and sum for memory"
         },
         {
           "language": "C",
@@ -39,7 +43,11 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "int64_t",
+          "memory_management": "malloc/free",
+          "access_semantics": "volatile int64_t accesses",
+          "implementation_strategy": "iterative loops"
         },
         {
           "language": "Rust",
@@ -57,7 +65,11 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "i64",
+          "memory_management": "Vec<i64> with Rust allocator",
+          "access_semantics": "read_volatile for reads; writes through Vec",
+          "implementation_strategy": "iterative loops"
         },
         {
           "language": "Zig",
@@ -74,9 +86,59 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "i64",
+          "memory_management": "std.heap.page_allocator alloc/free",
+          "access_semantics": "volatile i64 accesses",
+          "implementation_strategy": "iterative loops"
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "SumSquares"
+          ],
+          "compile_kind": "compile",
+          "runtime": "java",
+          "source": "bench/compare/programs/sum_squares.java",
+          "numeric_representation": "signed long (64-bit)",
+          "memory_management": "long[] managed by JVM GC",
+          "access_semantics": "ordinary array accesses",
+          "implementation_strategy": "iterative loops"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (version recorded; syntax check then fresh-process execution)",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "compile_kind": "syntax_check_only",
+          "runtime": "node",
+          "source": "bench/compare/programs/sum_squares.js",
+          "numeric_representation": "BigInt / BigInt64Array",
+          "memory_management": "BigInt64Array managed by V8",
+          "access_semantics": "ordinary typed-array accesses; BigInt conversion in initialization loop",
+          "implementation_strategy": "iterative loops"
         }
-      ]
+      ],
+      "profile": "cold_process_exact_integer",
+      "comparison_class": "same_result_different_control_flow",
+      "comparability_notes": "All implementations compute the same exact signed 64-bit result. Heaven uses tail recursion; C/Rust/Zig/Java use loops; Node uses BigInt. This is a mixed-strategy smoke workload, not a pure loop-overhead ranking. BigInt cost is part of the Node profile."
     },
     {
       "id": "memory_touch_1m",
@@ -97,7 +159,11 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "signed i64",
+          "memory_management": "Heaven array_new/array_free; runtime allocator details not separately attributed",
+          "access_semantics": "array_ptr/poke_int64/peek_int64",
+          "implementation_strategy": "tail-recursive clauses for sum; recursive fill and sum for memory"
         },
         {
           "language": "C",
@@ -114,7 +180,11 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "int64_t",
+          "memory_management": "malloc/free",
+          "access_semantics": "volatile int64_t accesses",
+          "implementation_strategy": "iterative loops"
         },
         {
           "language": "Rust",
@@ -132,7 +202,11 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "i64",
+          "memory_management": "Vec<i64> with Rust allocator",
+          "access_semantics": "read_volatile for reads; writes through Vec",
+          "implementation_strategy": "iterative loops"
         },
         {
           "language": "Zig",
@@ -149,9 +223,59 @@
           ],
           "run": [
             "{binary}"
-          ]
+          ],
+          "numeric_representation": "i64",
+          "memory_management": "std.heap.page_allocator alloc/free",
+          "access_semantics": "volatile i64 accesses",
+          "implementation_strategy": "iterative loops"
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "MemoryTouch"
+          ],
+          "compile_kind": "compile",
+          "runtime": "java",
+          "source": "bench/compare/programs/memory_touch.java",
+          "numeric_representation": "signed long (64-bit)",
+          "memory_management": "long[] managed by JVM GC",
+          "access_semantics": "ordinary array accesses",
+          "implementation_strategy": "iterative loops"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (version recorded; syntax check then fresh-process execution)",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "compile_kind": "syntax_check_only",
+          "runtime": "node",
+          "source": "bench/compare/programs/memory_touch.js",
+          "numeric_representation": "BigInt / BigInt64Array",
+          "memory_management": "BigInt64Array managed by V8",
+          "access_semantics": "ordinary typed-array accesses; BigInt conversion in initialization loop",
+          "implementation_strategy": "iterative loops"
         }
-      ]
+      ],
+      "profile": "cold_process_memory_and_allocation",
+      "comparison_class": "same_result_different_memory_models",
+      "comparability_notes": "All implementations allocate, initialize, read and release one 1,000,000-element buffer and produce the same checksum. Allocation model and anti-elimination semantics differ; treat results as descriptive per implementation, not as a strict equal-machine-work ranking."
     }
   ]
 }
