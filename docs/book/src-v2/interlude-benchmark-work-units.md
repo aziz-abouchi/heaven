@@ -63,4 +63,7 @@ Le chantier de fixtures appariées (boucle contre boucle, récursion contre réc
 
 ### Compter une récursion
 
+![Arbre d'appels de Fibonacci pour n égal à 5](images/benchmark-recursion-tree.svg)
+
+
 Pour le Fibonacci naïf, chaque appel non terminal lance deux appels enfants et chaque appel de base en lance zéro. Si `C(n)` compte l'appel courant, alors `C(0)=C(1)=1` et `C(n)=1+C(n-1)+C(n-2)`. Cette suite vaut `2F(n+1)-1` ; pour `n=30`, elle donne 2 692 537 appels. Ce compte décrit le programme source et ne doit pas être confondu avec les appels réellement conservés après optimisation du compilateur.
