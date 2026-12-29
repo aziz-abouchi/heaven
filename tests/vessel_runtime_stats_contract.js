@@ -26,11 +26,10 @@ assert.match(panel, /function isCounter\(value\)/);
 assert.match(panel, /processMemEl\.textContent/);
 assert.match(panel, /buffersEl\.textContent/);
 assert.match(panel, /textContent/);
-console.log('OK: bounded allocation-free runtime telemetry is published and rendered safely');
-
 assert.match(engine, /pub const RuntimeTelemetrySnapshot = struct/);
 assert.match(engine, /pub fn runtimeTelemetrySnapshot\(self: \*Engine\) RuntimeTelemetrySnapshot/);
 assert.match(engine, /host_rss_available: bool = false/);
 assert.match(engine, /task_cpu_available: bool = false/);
 assert.match(engine, /hardware_energy_available: bool = false/);
 assert.match(engine, /runtime_telemetry_sequence \+\|= 1/);
+console.log('OK: bounded runtime telemetry transport and typed snapshot contract');
