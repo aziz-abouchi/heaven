@@ -919,6 +919,8 @@ pub const MirFunction = struct {
         /// Nombre maximal de noeuds visites : borne le cout, y compris sur une
         /// recursion mutuelle large.
         budget: u32 = 4000,
+        /// Nature recherchee : `.int` (scalaire) ou `.str` (chaine).
+        want: engine_mod.FieldKind = .int,
     };
 
     /// Vrai si l'expression est statiquement un scalaire (entier, booleen, constructeur
@@ -928,6 +930,15 @@ pub const MirFunction = struct {
     /// En cas de doute : `false`. Un faux `true` rendrait une egalite fausse en silence.
     pub fn deepScalar(self: *MirFunction, store: *Store, id: Id, locals: *const std.AutoHashMap(u32, Reg)) bool {
         var ctx: ScalarCtx = .{};
+        const r = self.scalarSrc(store, id, &.{}, locals, &ctx);
+        return r.ok and r.mask == 0;
+    }
+
+    /// Meme analyse pour la nature chaine : litteral, primitives qui rendent une chaine,
+    /// `+` dont un operande est une chaine, `if`/`let`, et fonction utilisateur dont
+    /// tous les resultats sont des chaines (ou renvoient un parametre recu en chaine).
+    pub fn deepString(self: *MirFunction, store: *Store, id: Id, locals: *const std.AutoHashMap(u32, Reg)) bool {
+        var ctx: ScalarCtx = .{ .want = .str };
         const r = self.scalarSrc(store, id, &.{}, locals, &ctx);
         return r.ok and r.mask == 0;
     }
@@ -942,7 +953,9 @@ pub const MirFunction = struct {
     ) ScalarSrc {
         if (ctx.budget == 0) return ScalarSrc.unknown;
         ctx.budget -= 1;
-        if (mir_compile.eqKnownScalarImpl(self, store, id)) return ScalarSrc.scalar;
+        if (ctx.want == .str) {
+            if (mir_compile.isStaticString(store, id)) return ScalarSrc.scalar;
+        } else if (mir_compile.eqKnownScalarImpl(self, store, id)) return ScalarSrc.scalar;
         const n = store.get(id);
         switch (n.tag) {
             .sym => {
@@ -954,7 +967,7 @@ pub const MirFunction = struct {
                 if (locals) |ls| {
                     if (ls.get(n.payload)) |reg| {
                         if (self.reg_kinds.get(reg)) |kd| {
-                            if (kd == .int) return ScalarSrc.scalar;
+                            if (kd == ctx.want) return ScalarSrc.scalar;
                         }
                     }
                 }
@@ -1005,7 +1018,9 @@ pub const MirFunction = struct {
             const rn = store.get(rt);
             if (rn.tag == .sym) {
                 const tn = store.interner.resolve(rn.payload);
-                if (std.mem.eql(u8, tn, "Int") or std.mem.eql(u8, tn, "Bool")) return ScalarSrc.scalar;
+                if (ctx.want == .str) {
+                    if (std.mem.eql(u8, tn, "String")) return ScalarSrc.scalar;
+                } else if (std.mem.eql(u8, tn, "Int") or std.mem.eql(u8, tn, "Bool")) return ScalarSrc.scalar;
             }
         }
         for (ctx.stack[0..ctx.depth]) |active| {
@@ -1036,7 +1051,7 @@ pub const MirFunction = struct {
                         const sub = nc.args[fi];
                         const sn = store.get(sub);
                         if (sn.tag == .sym and self.isVarPattern(store, sub) and ne < buf.len) {
-                            buf[ne] = .{ .sym = sn.payload, .src = if (nc.kinds[fi] == .int) ScalarSrc.scalar else ScalarSrc.unknown };
+                            buf[ne] = .{ .sym = sn.payload, .src = if (nc.kinds[fi] == ctx.want) ScalarSrc.scalar else ScalarSrc.unknown };
                             ne += 1;
                         }
                     }
