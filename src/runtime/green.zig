@@ -22,6 +22,7 @@ pub const GreenScheduler = struct {
     tasks: std.ArrayListUnmanaged(GreenTask),
     hooks: std.ArrayListUnmanaged(Hook),
     next_id: u32,
+    ids_exhausted: bool,
     eval_fn: ?*const fn ([]const u8, Allocator) ?[]const u8,
 
     pub fn init(allocator: Allocator) GreenScheduler {
@@ -30,6 +31,7 @@ pub const GreenScheduler = struct {
             .tasks = .{},
             .hooks = .{},
             .next_id = 1,
+            .ids_exhausted = false,
             .eval_fn = null,
         };
     }
@@ -48,9 +50,13 @@ pub const GreenScheduler = struct {
     }
 
     pub fn registerHook(self: *GreenScheduler, event: []const u8, agent_expr: []const u8) !void {
+        const event_copy = try self.allocator.dupe(u8, event);
+        errdefer self.allocator.free(event_copy);
+        const agent_copy = try self.allocator.dupe(u8, agent_expr);
+        errdefer self.allocator.free(agent_copy);
         try self.hooks.append(self.allocator, .{
-            .event = try self.allocator.dupe(u8, event),
-            .agent_expr = try self.allocator.dupe(u8, agent_expr),
+            .event = event_copy,
+            .agent_expr = agent_copy,
         });
     }
 
@@ -64,10 +70,11 @@ pub const GreenScheduler = struct {
     }
 
     pub fn spawn(self: *GreenScheduler, expr: []const u8) !u32 {
+        if (self.ids_exhausted or self.next_id == 0) return error.IdExhausted;
         const id = self.next_id;
-        self.next_id += 1;
 
         const expr_copy = try self.allocator.dupe(u8, expr);
+        errdefer self.allocator.free(expr_copy);
 
         // Evaluate immediately (safe: sequential on main store)
         var result: ?[]const u8 = null;
@@ -78,6 +85,7 @@ pub const GreenScheduler = struct {
                 state = .done;
             }
         }
+        errdefer if (result) |res| self.allocator.free(res);
 
         try self.tasks.append(self.allocator, .{
             .id = id,
@@ -87,6 +95,12 @@ pub const GreenScheduler = struct {
             .thread = null,
         });
 
+        // Publish the ID only after the task has been appended successfully.
+        if (id == std.math.maxInt(u32)) {
+            self.ids_exhausted = true;
+        } else {
+            self.next_id = id + 1;
+        }
         return id;
     }
 
@@ -144,3 +158,18 @@ pub const GreenScheduler = struct {
         return buf.toOwnedSlice(allocator);
     }
 };
+
+
+test "green task IDs use the final value once then report exhaustion" {
+    const allocator = std.testing.allocator;
+    var scheduler = GreenScheduler.init(allocator);
+    defer scheduler.deinit();
+
+    scheduler.next_id = std.math.maxInt(u32);
+    const final_id = try scheduler.spawn("last task");
+    try std.testing.expectEqual(std.math.maxInt(u32), final_id);
+    try std.testing.expect(scheduler.ids_exhausted);
+    try std.testing.expectError(error.IdExhausted, scheduler.spawn("must not publish"));
+    try std.testing.expectEqual(@as(usize, 1), scheduler.tasks.items.len);
+    try std.testing.expectEqual(final_id, scheduler.tasks.items[0].id);
+}
