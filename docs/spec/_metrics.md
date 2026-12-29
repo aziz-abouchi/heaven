@@ -1009,3 +1009,12 @@ des fenêtres reste coordonnée avec #583 ; suivi spécifique dans #588.
 Le stream conserve désormais le dernier `Instant` accepté, distinct de l'horloge du compteur. Pour les observations liées successives, l'origine de collecte (domaine, instance et epoch) doit rester identique et le timestamp doit être non décroissant. Les timestamps égaux sont admis afin de tenir compte de la résolution/coalescence de l'horloge ; un timestamp qui recule ou un changement d'origine est rejeté avant toute mutation du tracker. L'instant n'est mis à jour qu'après acceptation de l'observation.
 
 L'API brute `observe` efface l'instant de collecte connu ainsi que l'identité de replay liée. Le compteur peut ensuite continuer à produire des deltas arithmétiques, mais aucun intervalle temporel ne doit être inféré à travers cette frontière : un consommateur de taux doit exiger deux instants liés et compatibles. `release` efface le tracker, l'identité liée et l'instant. Les changements d'origine temporelle nécessitent un nouveau cycle de vie explicite. Ces contrôles sont structurels et n'authentifient pas l'horloge ; la sémantique complète des fenêtres reste suivie dans #583 et le chantier dédié dans #590.
+
+
+### Propagation des qualités dans les agrégats
+
+La précision numérique (`Metric`: measured/estimated/unavailable), la qualité de collecte (`Envelope.quality`), la couverture temporelle (`covered_ns`, `span_ns`, `has_gaps`) et l'authenticité/provenance sont des dimensions distinctes. Un agrégat ne doit pas réduire ces dimensions à un score unique.
+
+`AggregateResult` et `BatchAggregateResult` portent un `QualitySummary` qui conserve séparément la présence d'entrées `sampled`, `estimated` et `partial`. `exact` n'ajoute aucun marqueur. La précision numérique reste portée par `Metric`, tandis que les trous restent décrits par la couverture temporelle. Le résumé participe à l'identité canonique ; pair et batch doivent converger pour les mêmes entrées.
+
+Cette propagation est conservative, mais ne constitue pas un modèle d'incertitude numérique : elle ne fournit ni intervalle ni borne d'erreur, et n'autorise pas à soustraire des valeurs estimées. Elle ne prouve pas l'authenticité des données. Un digest stable n'est pas une signature. Les évolutions de budget et de profil devront consommer ces dimensions explicitement, sans promotion silencieuse. Suivi dans #593 et #585.
