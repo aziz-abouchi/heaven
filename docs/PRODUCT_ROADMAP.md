@@ -110,6 +110,8 @@ effacer leurs différences sémantiques.
 
 Livrables :
 - AST / IR d'import avec provenance ;
+- décision par unité entre Reuse/FFI, Adapt et Translate, fondée sur fidélité sémantique, sûreté et seuil d'amortissement mesuré ;
+- traduction du code externe vers Core/MIR Heaven lorsqu'un gain FAST et/ou GREEN significatif est démontré ; fallback FFI explicite et réversible ;
 - profils sémantiques pour chaque source et cible ;
 - premier sous-ensemble bidirectionnel choisi sur des cas réels ;
 - tests différentiels entre exécution source, interpréteur Heaven et backend ;
