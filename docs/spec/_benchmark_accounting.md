@@ -83,3 +83,8 @@ Le manifeste ajoute `fib_recursive_30` avec la même récurrence naïve non term
 
 
 Le délai est un mécanisme d'arrêt best-effort piloté par les observations du parent. Si `wait4(WNOHANG)` signale que l'enfant est terminé, le runner accepte ce résultat : `wait4` ne fournit pas l'horodatage de sortie, et un réveil tardif du parent ne suffit pas à prouver que l'enfant a dépassé l'échéance. Si l'enfant est encore vivant lors du contrôle après l'échéance, le runner le tue puis le reap. Cette règle évite de classer comme timeout un processus qui a terminé avant que le parent soit réordonnancé.
+
+
+## Contrat de sortie des fixtures
+
+Le résultat observable du benchmark est exclusivement `stdout`. Les diagnostics et traces de débogage sur `stderr` ne valident jamais un résultat. Les fixtures Zig doivent écrire explicitement avec `std.fs.File.stdout().writeAll`; `std.debug.print` écrit sur stderr dans Zig 0.15.2 et ne convient donc pas au contrat. Le test du manifeste vérifie ce point pour chaque fixture Zig, en plus de l'empreinte Git blob.
