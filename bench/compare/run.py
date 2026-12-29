@@ -79,7 +79,8 @@ def energy_delta(before, after):
     """
     if before is None or after is None:
         return None
-    if before.get("domain") != after.get("domain"):
+    domain = before.get("domain")
+    if not isinstance(domain, str) or not domain.strip() or domain != after.get("domain"):
         return None
     before_max = before.get("max_uj")
     after_max = after.get("max_uj")
