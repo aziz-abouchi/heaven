@@ -19,7 +19,7 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 
 ## Manuscrits et compléments hors décompte
 
-| Interlude | Méthode de mesure Green & Fast | Guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel. |
+- **Interlude — Mesurer Heaven : Green & Fast sans classement artificiel** : guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel.
 
 | Élément | Statut | Règle éditoriale |
 |---|---|---|
