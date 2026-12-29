@@ -476,3 +476,15 @@ Les tags ScopeKind sont explicitement fixés sur un octet (local=0, remote=1, ne
 
 
 Les tests d'identité bit-à-bit couvrent aussi deux payloads NaN distincts et les deux signes de l'infini. Ces valeurs sont conservées distinctes par `computeId()` ; cela ne signifie pas qu'elles sont des mesures physiques valides. La validation du domaine énergétique relève du chantier #528 et doit rester distincte du calcul d'identité.
+
+
+### Cohérence de ProfileDiff avec l'identité flottante
+
+`ProfileDiff` compare maintenant les valeurs `f64` bit à bit, comme `Profile.computeId()`.
+Cela évite deux incohérences : +0.0 et -0.0 ne sont plus déclarés identiques
+alors que leur identité diffère ; deux NaN ayant le même payload sont
+déclarés identiques, tandis que deux payloads distincts sont déclarés
+différents. Cette comparaison décrit l'identité de représentation, pas
+la validité physique de la mesure. La validation du domaine reste séparée
+et relève du chantier #528.
+
