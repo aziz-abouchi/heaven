@@ -50,7 +50,7 @@ pub const Lease = struct {
         self.transfer_pending = false;
         self.transfer_to = 0;
         self.active_transfer_id = 0;
-        return self.token();
+        return self.makeToken();
     }
 
     /// Validate the unique current writer. Pending transfer freezes the old owner.
@@ -92,7 +92,7 @@ pub const Lease = struct {
         self.transfer_pending = false;
         self.transfer_to = 0;
         self.active_transfer_id = 0;
-        return self.token();
+        return self.makeToken();
     }
 
     /// Abort a pending transfer. The original token becomes valid again.
@@ -101,7 +101,7 @@ pub const Lease = struct {
         self.transfer_pending = false;
         self.transfer_to = 0;
         self.active_transfer_id = 0;
-        return self.token();
+        return self.makeToken();
     }
 
     /// Release ownership and advance generation to invalidate all old tokens.
@@ -130,7 +130,7 @@ pub const Lease = struct {
         return true;
     }
 
-    fn token(self: *const Lease) Token {
+    fn makeToken(self: *const Lease) Token {
         return .{ .stream_id = self.stream_id, .owner_id = self.owner_id, .generation = self.generation };
     }
 };
