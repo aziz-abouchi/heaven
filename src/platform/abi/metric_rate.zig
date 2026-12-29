@@ -23,6 +23,9 @@ pub const Rate = struct {
 
     /// Integer units per second, rounded down. The rational fields remain exact.
     pub fn floorPerSecond(self: Rate) RateError!u64 {
+        // Rate is a public value type; callers can construct it without
+        // fromWindow, so defend the divisor at the projection boundary too.
+        if (self.duration_ns == 0) return error.EmptyWindow;
         const scaled = @as(u128, self.amount) * std.time.ns_per_s;
         const quotient = scaled / self.duration_ns;
         if (quotient > std.math.maxInt(u64)) return error.Overflow;
@@ -56,6 +59,11 @@ test "rate rejects realtime and CPU clocks even when identified" {
         const clock = clock_mod.ClockIdentity{ .domain = domain, .instance = [_]u8{@intCast(i + 1)} ** 16, .epoch = 7 };
         try std.testing.expectError(error.NonMonotonicClock, Rate.fromWindow(1, .{ .clock = clock, .start_ns = 1, .end_ns = 2 }));
     }
+}
+
+test "rate projection rejects manually constructed zero duration" {
+    const rate = Rate{ .amount = 7, .duration_ns = 0 };
+    try std.testing.expectError(error.EmptyWindow, rate.floorPerSecond());
 }
 
 test "rate projection rejects u64 overflow" {
