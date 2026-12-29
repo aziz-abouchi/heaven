@@ -208,3 +208,16 @@ Les runbooks doivent couvrir au minimum : nœud compromis, clé d'identité vol�
 Pour chaque pair, présenter séparément identité/empreinte, adhésion, rôle, capacités effectives, expiration et fraîcheur de révocation, session/transport lié, epoch de politique, quotas, jobs/leases, état de vérification, refus récents et provenance d'audit. Distinguer non authentifié, authentifié, membre, autorisé, limité, suspect, quarantainé, révoqué et indisponible. Ne jamais agréger ces états dans un booléen « trusted » et ne jamais exposer de clé privée ou secret.
 
 Voir #713 pour la matrice détaillée, les tests adversariaux et les procédures opérationnelles.
+
+
+## 19. Exposition du signaling TCP : audit complémentaire
+
+Un audit complémentaire de `main` au 2026-12-29 a relevé un risque distinct de l'authentification applicative des pairs :
+
+- `src/runtime/signaling/tcp_server.zig` construit actuellement son listener sur `0.0.0.0`, donc toutes les interfaces IPv4 ; aucun choix explicite loopback/LAN/public n'apparaît dans ce chemin.
+- Les sockets acceptés sont traités par `src/runtime/signaling/connection_worker.zig` avec le lecteur/écrivain TCP standard.
+- `src/platform/tls.zig` expose le chemin TLS client audité, pas un listener TLS serveur/accept avec certificat.
+
+Ce constat ne prouve pas l'absence de toute protection au niveau réseau de l'environnement de déploiement, mais le code audité ne fournit pas lui-même un transport signaling serveur chiffré et authentifié. Il faut donc distinguer : (a) TLS client↔serveur de rendez-vous, (b) identité/membership du pair Heaven, (c) sécurité de bout en bout entre pairs. Aucun de ces niveaux ne remplace les autres.
+
+Exigences : loopback par défaut ; exposition LAN/publique sur adresse choisie et opt-in explicite ; transport serveur authentifié et chiffré ou tunnel sécurisé documenté ; refus d'exposition distante en plaintext ; rotation/permissions des certificats ; diagnostics de portée réseau sans secrets. Les plateformes sans transport sûr doivent échouer fermées pour l'exposition distante. Voir #714, distinct de la politique HTTP Studio #710.
