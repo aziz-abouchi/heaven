@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640">
+<title>Cartographie du corpus de benchmarks Heaven</title>
+<desc>Trois ensembles de benchmarks : microbenchmarks et CLBG, workloads applicatifs, workloads système et distribués. Chaque famille est évaluée sur temps, mémoire, CPU, énergie, latence, débit et fidélité sémantique selon la pertinence.</desc>
+<defs><style>
+.h{font:700 28px sans-serif;fill:#0f172a}.t{font:600 19px sans-serif;fill:#0f172a}.s{font:15px sans-serif;fill:#334155}.n{fill:#f8fafc;stroke:#334155;stroke-width:2;rx:18}.m{fill:#eff6ff;stroke:#2563eb;stroke-width:2;rx:18}.a{fill:#f0fdf4;stroke:#15803d;stroke-width:2;rx:18}.d{fill:#fff7ed;stroke:#c2410c;stroke-width:2;rx:18}
+</style></defs>
+<rect x="1" y="1" width="1198" height="638" rx="22" fill="#fff" stroke="#cbd5e1"/>
+<text class="h" x="600" y="48" text-anchor="middle">Corpus GREEN &amp; FAST : trois échelles complémentaires</text>
+<rect class="m" x="35" y="85" width="350" height="300"/>
+<text class="t" x="210" y="122" text-anchor="middle">1. Microbenchmarks / CLBG</text>
+<text class="s" x="60" y="165">• Calcul numérique : n-body, spectral-norm</text>
+<text class="s" x="60" y="200">• Récursion : binary-trees, fannkuch</text>
+<text class="s" x="60" y="235">• Texte : fasta, regex, k-nucleotide</text>
+<text class="s" x="60" y="270">• Concurrence : thread-ring</text>
+<text class="s" x="60" y="325">But : isoler une propriété et comparer</text>
+<text class="s" x="60" y="348">des implémentations auditées.</text>
+<rect class="a" x="425" y="85" width="350" height="300"/>
+<text class="t" x="600" y="122" text-anchor="middle">2. Workloads applicatifs</text>
+<text class="s" x="450" y="165">• JSON, parsing, transformations</text>
+<text class="s" x="450" y="200">• Structures, allocations, copies</text>
+<text class="s" x="450" y="235">• Compilation et diagnostics</text>
+<text class="s" x="450" y="270">• Services et applications réelles</text>
+<text class="s" x="450" y="325">But : mesurer le coût d'un travail</text>
+<text class="s" x="450" y="348">utile représentatif.</text>
+<rect class="d" x="815" y="85" width="350" height="300"/>
+<text class="t" x="990" y="122" text-anchor="middle">3. Workloads système</text>
+<text class="s" x="840" y="165">• Acteurs, mailboxes, supervision</text>
+<text class="s" x="840" y="200">• Streams, backpressure, cancellation</text>
+<text class="s" x="840" y="235">• Réseau, RPC, multi-nœuds</text>
+<text class="s" x="840" y="270">• WASI, startup, soak, saturation</text>
+<text class="s" x="840" y="325">But : mesurer la tenue en charge,</text>
+<text class="s" x="840" y="348">les ressources et la résilience.</text>
+<path d="M210 385 V435 H990 V385 M600 385 V435" fill="none" stroke="#64748b" stroke-width="2"/>
+<rect class="n" x="95" y="460" width="1010" height="135"/>
+<text class="t" x="600" y="500" text-anchor="middle">Axes de mesure, selon le scope réellement disponible</text>
+<text class="s" x="600" y="540" text-anchor="middle">Wall / CPU / RSS / allocations / copies / cycles / cache / énergie / température</text>
+<text class="s" x="600" y="570" text-anchor="middle">Latence p50-p95-p99 / débit / erreurs / réseau / startup / coût de compilation</text>
+</svg>
