@@ -883,7 +883,9 @@ propriétaire cible tout en conservant la baseline du tracker ; une annulation
 restaure l'accès à la baseline existante. Les transferts invalides échouent
 avant toute mutation du tracker. Les contrats non cumulatifs et les providers
 multiplexés sont refusés dès la construction du handle, plutôt qu'au premier
-appel d'observation.
+appel d'observation. Les replays exacts du dernier échantillon sont transmis
+comme `duplicate` sans mutation ni double delta ; les conflits de séquence
+restent des erreurs.
 
 Cette composition est une primitive locale et synchrone. Elle ne rend pas
 les accès concurrents thread-safe : le handle complet doit être sérialisé
