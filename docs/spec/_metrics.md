@@ -723,3 +723,30 @@ les gauges matérielles exigent cette déclaration, mais acceptent
 Cette déclaration reste non authentifiée. Une future version du wire format
 devra encoder la présence de façon native plutôt que dépendre d'un booléen
 hors enveloppe.
+
+
+## Contrat provider-aware initial (additif, sans changement HVP2 v2)
+
+Le module `provider_contract.zig` introduit un descripteur déclaratif
+`ProviderContract`, distinct de l'enveloppe d'observation. Il associe
+l'identité/version du provider, Kind/Unit/Scope/ClockDomain, la sémantique
+(`delta`, `cumulative`, `gauge`, `high_water_mark`, `rate`), la politique
+de reset/wraparound, le mode d'échantillonnage et les exigences de timestamp
+ou de calibration.
+
+Le validateur rejette les identités/version absentes, les unités ou
+sémantiques incompatibles, les politiques de reset manquantes, les largeurs
+de wraparound incohérentes, les couples scope/horloge incompatibles et
+l'absence de calibration pour température/fréquence. Les compteurs doivent
+déclarer une politique de reset ; un wrap exige une largeur de 1 à 64 bits.
+Les gauges/high-water marks déclarent `not_applicable` pour le reset.
+Les gauges RSS, température et fréquence exigent explicitement un timestamp.
+
+Cette première structure ne prouve pas que le provider respecte sa
+déclaration. Elle ne mesure pas la perte d'échantillons, ne vérifie pas la
+calibration, n'authentifie pas l'identité et n'autorise pas encore
+automatiquement l'attribution d'instructions ou de réseau. Le champ
+`sampling` décrit la méthode déclarée ; il ne rend pas une mesure
+multiplexée exacte. Le contrat est additif et ne modifie pas les octets
+HVP2 v2. Les preuves cryptographiques, les règles de reset observées et
+la liaison entre descripteur et chaque enveloppe restent à implémenter.
