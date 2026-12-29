@@ -24,10 +24,12 @@ La décision de convergence reste : **un seul noyau canonique à terme cubique**
 Dans `typechecker.zig`, branche `.app` (vers la ligne 110) :
 
 - le type de la fonction est inspecté pour obtenir un `Π` ;
-- l'argument est inféré, mais son type n'est pas comparé au domaine du Π ;
-- le codomaine est retourné directement, sans substitution de l'argument.
+- l'argument était inféré, mais son type n'était pas comparé au domaine du Π ;
+- le codomaine était retourné directement, sans substitution de l'argument.
 
-Le résultat ne réalise donc pas la règle de typage de l'application dépendante. Cette voie ne doit pas être exposée comme un checker fiable.
+**Correction dans la tranche du 29 décembre :** l'application compare désormais le type inféré de l'argument au domaine par égalité structurelle conservatrice, puis substitue l'argument dans le codomaine selon les indices de De Bruijn. Les cas qui ne sont pas structurellement identiques restent rejetés ; la conversion définitionnelle β complète n'est pas encore branchée.
+
+Le résultat ne réalisait donc pas la règle de typage de l'application dépendante. La correction rétablit le contrôle du domaine et la substitution sur ce prototype, mais ne rend pas à elle seule cette voie apte à servir de noyau de confiance.
 
 ### Univers incomplets
 
