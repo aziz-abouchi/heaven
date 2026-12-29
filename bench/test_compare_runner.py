@@ -53,10 +53,6 @@ class Wait4AccountingTests(unittest.TestCase):
         self.assertEqual(sample["stdout"].strip(), "bad")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class FixtureContractTests(unittest.TestCase):
     def test_git_blob_hash_matches_known_fixture(self):
         self.assertEqual(RUNNER.git_blob_sha1(b"fixture\\n"),
@@ -78,3 +74,6 @@ class FixtureContractTests(unittest.TestCase):
     def test_changed_fixture_has_different_identity(self):
         self.assertNotEqual(RUNNER.git_blob_sha1(b"reviewed\\n"),
                             RUNNER.git_blob_sha1(b"changed\\n"))
+
+if __name__ == "__main__":
+    unittest.main()
