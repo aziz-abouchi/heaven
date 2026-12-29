@@ -83,9 +83,12 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("expected environment metadata")
     commit = environment.get("commit")
     created = report.get("created_utc")
-    identity = json.dumps(
-        report, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    )
+    try:
+        identity = json.dumps(
+            report, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+    except ValueError as exc:
+        raise ValueError(f"benchmark report contains non-finite values: {exc}") from exc
     run_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
     records = []
