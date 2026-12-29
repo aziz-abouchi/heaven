@@ -4190,33 +4190,6 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
     if (args_snap.len != 2) return error.ArityMismatch;
 
-    // Les connecteurs logiques nommés sont à court-circuit : le RHS peut
-    // contenir un effet, une suspension ou une erreur qui ne doit pas être
-    // déclenché lorsque le LHS suffit à déterminer le résultat.
-    // Les opérateurs symboliques & et | restent stricts (eager).
-    const is_and = std.mem.eql(u8, op, "and");
-    const is_or = std.mem.eql(u8, op, "or");
-    if (is_and or is_or) {
-        const lhs_id = try evaluate(store, env, engine, args_snap[0], depth + 1);
-        const lhs_node = store.get(lhs_id);
-        if (lhs_node.tag != .lit) return error.TypeError;
-        const lhs = switch (store.getLit(lhs_node.aux)) {
-            .boolean => |value| value,
-            else => return error.TypeError,
-        };
-        if (is_and and !lhs) return store.boolean(false);
-        if (is_or and lhs) return store.boolean(true);
-
-        const rhs_id = try evaluate(store, env, engine, args_snap[1], depth + 1);
-        const rhs_node = store.get(rhs_id);
-        if (rhs_node.tag != .lit) return error.TypeError;
-        const rhs = switch (store.getLit(rhs_node.aux)) {
-            .boolean => |value| value,
-            else => return error.TypeError,
-        };
-        return store.boolean(rhs);
-    }
-
     const a = try evaluate(store, env, engine, args_snap[0], depth + 1);
     const b = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
