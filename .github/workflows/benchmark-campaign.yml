@@ -51,8 +51,13 @@ jobs:
           HEAVEN_NO_WASM: "1"
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/heaven-benchmark"
           bash build.sh
           test -x zig-out/bin/heaven
+          git status --short > "$RUNNER_TEMP/heaven-benchmark/build-generated-files.txt"
+          # build.sh regenerates these tracked status pages; they are not source inputs.
+          git checkout -- README.md STATUS.md
+          git status --short > "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt"
           cc --version
           rustc --version
           zig version
