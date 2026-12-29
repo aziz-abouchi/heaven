@@ -473,3 +473,6 @@ La disposition des champs et les tags restent compatibles avec les identifiants 
 Pour les champs flottants de Profile (actuellement energy), l'identité canonique encode les bits IEEE-754 de la valeur en little-endian. Par conséquent, +0.0 et -0.0 ont des identités distinctes, même si une comparaison numérique ordinaire les considère égaux. Les charges utiles NaN sont également distinguées par leur motif de bits. Cette règle définit l'identité des données ; elle ne signifie pas que toutes les valeurs flottantes sont physiquement valides pour une métrique. Les contraintes de domaine (valeurs finies, non négativité, etc.) doivent être définies et validées séparément par le contrat de chaque métrique.
 
 Les tags ScopeKind sont explicitement fixés sur un octet (local=0, remote=1, nested=2) afin que l'identité ne dépende pas d'une représentation implicite du compilateur.
+
+
+Les tests d'identité bit-à-bit couvrent aussi deux payloads NaN distincts et les deux signes de l'infini. Ces valeurs sont conservées distinctes par `computeId()` ; cela ne signifie pas qu'elles sont des mesures physiques valides. La validation du domaine énergétique relève du chantier #528 et doit rester distincte du calcul d'identité.
