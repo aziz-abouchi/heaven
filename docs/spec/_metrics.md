@@ -466,3 +466,10 @@ La disposition des champs et les tags restent compatibles avec les identifiants 
 `ProfileTree.add()` traite une insertion de contenu identique comme idempotente. Si un identifiant existant correspond à un contenu différent, l'insertion retourne `HashCollision` au lieu d'écraser le profil.
 
 **Limite de confiance :** ProfileId reste un hash Wyhash 64 bits. Il sert à l'identité et à la déduplication dans ce modèle, pas à l'authentification, à l'intégrité cryptographique ni à la preuve d'origine. Une collision est détectée à l'insertion dans un arbre, mais Wyhash ne devient pas pour autant résistant aux collisions adversariales.
+
+
+### Identité bit-à-bit des valeurs flottantes
+
+Pour les champs flottants de Profile (actuellement energy), l'identité canonique encode les bits IEEE-754 de la valeur en little-endian. Par conséquent, +0.0 et -0.0 ont des identités distinctes, même si une comparaison numérique ordinaire les considère égaux. Les charges utiles NaN sont également distinguées par leur motif de bits. Cette règle définit l'identité des données ; elle ne signifie pas que toutes les valeurs flottantes sont physiquement valides pour une métrique. Les contraintes de domaine (valeurs finies, non négativité, etc.) doivent être définies et validées séparément par le contrat de chaque métrique.
+
+Les tags ScopeKind sont explicitement fixés sur un octet (local=0, remote=1, nested=2) afin que l'identité ne dépende pas d'une représentation implicite du compilateur.
