@@ -16,8 +16,8 @@ pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
 pub const BoundObservation = observation_mod.BoundObservation;
 
-/// Sequence is paired with its validated observation. Clock identity remains
-/// stream-owned so a caller cannot substitute another clock origin per sample.
+/// Sequence is paired with its validated observation. The counter clock is
+/// stream-owned; the collection clock is bound inside each observation.
 pub const BoundCounterSample = struct {
     sequence: u64,
     observation: BoundObservation,
@@ -60,8 +60,8 @@ pub const OwnedCounterStream = struct {
         return self.observeBound(token, sample.sequence, sample.observation);
     }
 
-    /// Validates a contract-bound envelope before extracting its cumulative
-    /// value. Quality is not silently promoted by the legacy raw-value tracker.
+    /// Validates a contract-bound envelope and its collection-clock identity
+    /// before extracting the cumulative value. Quality is never promoted.
     pub fn observeBound(self: *OwnedCounterStream, token: Token, sequence: u64, bound: BoundObservation) StreamError!ObservationResult {
         try self.lease.validate(token);
         try bound.matches(self.contract);
@@ -174,7 +174,7 @@ test "owned stream rejects multiplexed sampling at construction" {
     try std.testing.expectError(error.UnsupportedSampling, OwnedCounterStream.init([_]u8{5} ** 16, 50, contract, clock));
 }
 
-test "owned stream rejects invalid clock and contract at construction" {
+test "owned stream rejects a zero clock-instance sentinel" {\n    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0} ** 16, .epoch = 3 };\n    try std.testing.expectError(error.ClockDomainMismatch, OwnedCounterStream.init([_]u8{46} ** 16, 406, fixtureContract(), clock));\n}\n\ntest "owned stream rejects invalid clock and contract at construction" {
     var contract = fixtureContract();
     contract.semantics = .delta;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 3 };
