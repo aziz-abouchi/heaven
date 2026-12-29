@@ -14,6 +14,19 @@ SPEC.loader.exec_module(RUNNER)
 @unittest.skipUnless(hasattr(RUNNER.os, "fork") and hasattr(RUNNER.os, "wait4"),
                      "wait4 child accounting is POSIX-only")
 class Wait4AccountingTests(unittest.TestCase):
+    def assert_rss_contract(self, sample):
+        if sys.platform.startswith("linux"):
+            self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child_linux_kib")
+            self.assertIsNotNone(sample["rss_peak_kib"])
+            self.assertGreater(sample["rss_peak_kib"], 0)
+        elif sys.platform == "darwin":
+            self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child_macos_bytes_to_kib")
+            self.assertIsNotNone(sample["rss_peak_kib"])
+            self.assertGreater(sample["rss_peak_kib"], 0)
+        else:
+            self.assertIsNone(sample["rss_source"])
+            self.assertIsNone(sample["rss_peak_kib"])
+
     def test_short_lived_child_keeps_cpu_and_peak_rss(self):
         sample = RUNNER.run_measured([
             sys.executable, "-c",
@@ -22,10 +35,8 @@ class Wait4AccountingTests(unittest.TestCase):
         self.assertEqual(sample["status"], "success")
         self.assertEqual(sample["stdout"].strip(), "ready")
         self.assertEqual(sample["cpu_source"], "wait4_rusage_direct_child")
-        self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child_linux_kib")
         self.assertIsNotNone(sample["cpu_seconds"])
-        self.assertIsNotNone(sample["rss_peak_kib"])
-        self.assertGreater(sample["rss_peak_kib"], 0)
+        self.assert_rss_contract(sample)
 
     def test_timeout_still_returns_child_usage(self):
         sample = RUNNER.run_measured([
@@ -34,7 +45,7 @@ class Wait4AccountingTests(unittest.TestCase):
         self.assertEqual(sample["status"], "timeout")
         self.assertEqual(sample["returncode"], -9)
         self.assertIsNotNone(sample["cpu_seconds"])
-        self.assertIsNotNone(sample["rss_peak_kib"])
+        self.assert_rss_contract(sample)
 
     def test_child_reaped_after_deadline_is_still_a_timeout(self):
         sample = RUNNER.run_measured([
@@ -42,7 +53,7 @@ class Wait4AccountingTests(unittest.TestCase):
         ], 0.02)
         self.assertEqual(sample["status"], "timeout")
         self.assertEqual(sample["cpu_source"], "wait4_rusage_direct_child")
-        self.assertEqual(sample["rss_source"], "wait4_ru_maxrss_direct_child_linux_kib")
+        self.assert_rss_contract(sample)
 
     def test_nonzero_exit_is_not_reported_as_success(self):
         sample = RUNNER.run_measured([
