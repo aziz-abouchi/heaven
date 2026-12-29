@@ -699,3 +699,8 @@ Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtr
 #### Refus conservateur des compteurs d'instructions
 
 Le compteur `instructions` reste `insufficient_evidence` dans la matrice v2 actuelle, y compris au scope processus. Les providers de compteurs d'instructions peuvent multiplex(er) des événements, échantillonner, appliquer des filtres de privilège ou exposer des règles de reset différentes. Le couple source/horloge générique de HVP2 v2 ne suffit pas à caractériser ces propriétés. L'acceptation est différée à un contrat provider-aware versionné (issue #550), plutôt que déduite d'une source OS ou d'une horloge CPU.
+
+
+### Scope cible explicite des agrégations gardées
+
+Les API `sumDeltasGuarded` et `aggregateBatchGuarded` reçoivent désormais un `target_scope` explicite. L'appelant exprime ainsi le scope attendu, et chaque enveloppe est évaluée contre cette cible via `assessAttribution`. Le scope de l'enveloppe n'est plus réutilisé comme cible implicite. Une mesure processus demandée au scope tâche/acteur, ou une mesure hardware demandée au scope processus, est rejetée avant toute réduction. Les primitives non gardées restent disponibles pour les consommateurs qui assument explicitement la validation d'attribution en amont.
