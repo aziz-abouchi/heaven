@@ -15,13 +15,13 @@ Sans `--require-all`, un compilateur absent est signalé `unavailable` et les au
 
 ## Mesures
 
-- **FAST** : durée murale par exécution, médiane et p95 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
+- **FAST** : durée murale par invocation, médiane et p95 (nearest-rank), ainsi que le débit d'invocations/s. La durée de compilation est enregistrée séparément.
 - **GREEN** : temps CPU du processus et RSS haut-water mark via procfs quand disponible ; énergie package RAPL avant/après quand lisible.
 - Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions et mesures brutes sont conservés dans le JSON.
 - Les compteurs non disponibles restent `null`. Les allocations, octets alloués et octets copiés ne sont pas déduits du RSS : ils restent explicitement indisponibles jusqu'à instrumentation dédiée.
 - L'énergie package inclut le bruit des autres processus de la machine. Elle est une mesure système indicative, pas une attribution parfaite au processus. Utiliser une machine au repos, répéter les campagnes et conserver les résultats bruts.
 - Le RSS est échantillonné à 1 ms et peut manquer le pic d'un programme extrêmement court. La source et cette limite sont inscrites dans le rapport.
-- Le front de Pareto utilise les axes mesurés en commun par toutes les implémentations réussies (durée, RSS, énergie). Il exige au moins deux axes partagés ; les axes utilisés sont consignés dans le JSON/CSV.
+- Le manifeste déclare `work_unit_name` et `work_units_per_invocation` pour chaque workload. Le rapport distingue `invocations_per_second` du débit sémantique `throughput_units_per_second` (unités déclarées/s), et conserve `invocations_requested` et `invocations_effective`. Les deux workloads actuels comptent respectivement 3 000 000 termes et 2 000 000 accès d'éléments (écriture + lecture). Un débit sémantique n'est comparable qu'entre implémentations effectuant exactement le même travail déclaré. Le front de Pareto utilise les axes mesurés en commun par toutes les implémentations réussies (durée, RSS, énergie). Il exige au moins deux axes partagés ; les axes utilisés sont consignés dans le JSON/CSV.
 
 La durée murale mesurée par échantillon inclut le lancement du processus et sa terminaison (ainsi que la capture de sa sortie) : c'est une mesure de latence « processus frais », pas une mesure isolée du corps de la fonction. Une exécution de chauffe est exclue, puis chaque répétition démarre un nouveau processus. Pour les microcharges, publier aussi des lots suffisamment longs ou un mode boucle dédié avant d'interpréter de petits écarts.
 
