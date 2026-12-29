@@ -579,6 +579,12 @@ test "TCP handle allocator uses final ID once then reports exhaustion" {
     try std.testing.expectEqual(std.math.maxInt(u32), last.handle);
     try std.testing.expect(engine.tcp_handles_exhausted);
     try std.testing.expectError(error.HandleIdExhausted, engine.registerTcpSocket(2, .connected, "next"));
+
+    // registerTcpSocket takes ownership of the descriptor. This test uses
+    // a synthetic descriptor because it exercises ID allocation only, so
+    // remove the record before Engine.deinit() attempts to close it.
+    const removed = engine.tcp_sockets.fetchRemove(last.handle) orelse return error.TestUnexpectedResult;
+    allocator.free(removed.value.resource);
 }
 
 test "resource handle allocators reject reserved zero" {
