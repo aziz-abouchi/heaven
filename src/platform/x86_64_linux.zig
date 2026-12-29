@@ -72,6 +72,7 @@ pub const profiler = switch (builtin.os.tag) {
             user_time_ns: u64 = 0,
             system_time_ns: u64 = 0,
             max_rss_bytes: usize = 0,
+            cpu_time_available: bool = false,
         };
         pub fn getResourceUsage() ResourceUsage {
             return .{};
