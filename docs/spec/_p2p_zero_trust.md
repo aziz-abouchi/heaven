@@ -221,3 +221,21 @@ Un audit complémentaire de `main` au 2026-12-29 a relevé un risque distinct de
 Ce constat ne prouve pas l'absence de toute protection au niveau réseau de l'environnement de déploiement, mais le code audité ne fournit pas lui-même un transport signaling serveur chiffré et authentifié. Il faut donc distinguer : (a) TLS client↔serveur de rendez-vous, (b) identité/membership du pair Heaven, (c) sécurité de bout en bout entre pairs. Aucun de ces niveaux ne remplace les autres.
 
 Exigences : loopback par défaut ; exposition LAN/publique sur adresse choisie et opt-in explicite ; transport serveur authentifié et chiffré ou tunnel sécurisé documenté ; refus d'exposition distante en plaintext ; rotation/permissions des certificats ; diagnostics de portée réseau sans secrets. Les plateformes sans transport sûr doivent échouer fermées pour l'exposition distante. Voir #714, distinct de la politique HTTP Studio #710.
+
+
+## 20. Ressources pré-authentification et clients lents
+
+L'audit du chemin actif de signaling révèle aussi un risque DoS avant admission :
+
+- `tcp_server.zig` accepte puis crée un Worker sans plafond global configuré visible dans le chemin audité.
+- `connection_worker.zig` crée une session logique et démarre un thread writer par socket avant toute authentification/inscription.
+- `tcp_reader.zig` répète `WouldBlock` avec une courte pause, sans deadline d'inactivité, d'authentification ou de complétion de trame visible.
+- La limite de 1 MiB par trame ne borne pas la consommation agrégée si les connexions sont illimitées.
+
+Exigences : plafond global avant allocation de Worker/Session/file/thread ; pool borné ou comptabilisation de tous les threads ; budgets séparés pré-authentifié/authentifié ; deadlines d'inscription, d'inactivité et de trame partielle ; seuil de progression ; quotas mémoire/parser/files/handshakes agrégés ; limitation source avant identité et quotas identité/domaine/rôle après ; fermeture déterministe en surcharge ; annulation et drainage à l'arrêt. Un pair non authentifié ne doit déclencher ni fanout de peer list ni routage.
+
+Tests adversariaux : connexions au-delà du plafond, clients silencieux, headers/payloads lents, trames incomplètes, clients qui ne lisent pas, floods concurrents, panne d'allocateur, arrêt sous charge, récupération complète des ressources et équité des pairs légitimes. Voir #715 ; #707 conserve la responsabilité du handshake et de l'admission authentifiée.
+
+## 21. Audit des chemins actifs et limites
+
+Au 2026-12-29, les sources actives examinées montrent que le serveur vérifie déjà qu'un message routé annonce le PeerId associé à sa session (`SenderMismatch`), et que les trames et files possèdent des plafonds individuels. Ces protections sont utiles, mais ne compensent ni l'inscription sans authentification, ni l'absence de limite globale pré-authentification, ni le listener ouvert à toutes les interfaces, ni le transport serveur TLS absent du wrapper audité. Les tests existants de remplacement de session valident le comportement fonctionnel actuel, pas sa sûreté : le takeover doit devenir conditionné à un handshake frais et valide (#707).
