@@ -3345,24 +3345,33 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (b_node.tag != .lit) return error.ActorIdNotLiteral;
         const b_lit = store.lits.items[b_node.aux];
         if (b_lit != .int) return error.ActorIdNotLiteral;
+        // Validate before narrowing: malformed negative/oversized PIDs
+        // must return a language error, never trap in a checked cast.
+        if (a_lit.int < 0 or a_lit.int > std.math.maxInt(u32) or
+            b_lit.int < 0 or b_lit.int > std.math.maxInt(u32))
+            return error.ActorIdNotLiteral;
         const a_id: u32 = @intCast(a_lit.int);
         const b_id: u32 = @intCast(b_lit.int);
-        {
-            const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
-            var has_b = false;
-            for (pa.links.items) |x| {
-                if (x == b_id) { has_b = true; break; }
-            }
-            if (!has_b) try pa.links.append(engine.allocator, b_id);
+
+        // A self-link is an idempotent no-op.
+        if (a_id == b_id) return try store.unitLit();
+
+        // Resolve both endpoints before mutating either one. Reserve both
+        // sides first so OOM cannot leave a half-installed asymmetric link.
+        const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
+        const pb = engine.processes.getPtr(b_id) orelse return error.ProcessNotFound;
+        var has_b = false;
+        for (pa.links.items) |x| {
+            if (x == b_id) { has_b = true; break; }
         }
-        {
-            const pb = engine.processes.getPtr(b_id) orelse return error.ProcessNotFound;
-            var has_a = false;
-            for (pb.links.items) |x| {
-                if (x == a_id) { has_a = true; break; }
-            }
-            if (!has_a) try pb.links.append(engine.allocator, a_id);
+        var has_a = false;
+        for (pb.links.items) |x| {
+            if (x == a_id) { has_a = true; break; }
         }
+        if (!has_b) try pa.links.ensureTotalCapacity(engine.allocator, 1);
+        if (!has_a) try pb.links.ensureTotalCapacity(engine.allocator, 1);
+        if (!has_b) pa.links.appendAssumeCapacity(b_id);
+        if (!has_a) pb.links.appendAssumeCapacity(a_id);
         return try store.unitLit();
     }
 
