@@ -134,10 +134,12 @@ pub const McpServer = struct {
                 if (std.mem.indexOf(u8, line, "\"method\":\"notifications/") != null) continue;
 
                 const response = self.handleMessage(line) catch |err| {
-                    const error_response = try self.formatErrorResponse(line, err);
-                    defer self.allocator.free(error_response);
-                    try writeAllStdout(error_response);
-                    try writeAllStdout("\n");
+                    const err_msg = switch (err) {
+                        error.InvalidJson => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null}\n",
+                        error.UnknownMethod => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"},\"id\":null}\n",
+                        else => "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":null}\n",
+                    };
+                    _ = platform.writeStdout(err_msg) catch {};
                     continue;
                 };
 
@@ -187,36 +189,6 @@ pub const McpServer = struct {
         }
 
         return error.UnknownMethod;
-    }
-
-    /// Preserve a valid JSON-RPC request ID when returning a protocol error.
-    /// Unparseable frames and invalid ID types use null.
-    fn formatErrorResponse(self: *McpServer, msg: []const u8, err: anyerror) ![]u8 {
-        const info = switch (err) {
-            error.InvalidJson => .{ @as(i32, -32700), "Parse error" },
-            error.UnknownMethod => .{ @as(i32, -32601), "Method not found" },
-            else => .{ @as(i32, -32603), "Internal error" },
-        };
-        var id_json: []const u8 = "null";
-        var owned_id: ?[]u8 = null;
-        const parsed = std.json.parseFromSlice(std.json.Value, self.allocator, msg, .{}) catch null;
-        if (parsed) |value| {
-            defer value.deinit();
-            if (value.value == .object) {
-                if (value.value.object.get("id")) |id| {
-                    if (id == .string or id == .integer or id == .float or id == .number_string) {
-                        owned_id = try std.json.Stringify.valueAlloc(self.allocator, id, .{});
-                        id_json = owned_id.?;
-                    }
-                }
-            }
-        }
-        defer if (owned_id) |id| self.allocator.free(id);
-        return std.fmt.allocPrint(
-            self.allocator,
-            "{{\"jsonrpc\":\"2.0\",\"error\":{{\"code\":{d},\"message\":\"{s}\"}},\"id\":{s}}}",
-            .{ info[0], info[1], id_json },
-        );
     }
 
     fn formatResponse(self: *McpServer, id: ?std.json.Value, result_json: []const u8) ![]const u8 {
@@ -816,29 +788,4 @@ test "MCP registry schema accepts valid string arguments and rejects missing or 
     const scalar = try server.validateToolArguments("heaven_eval", scalar_parsed.value);
     try std.testing.expect(scalar != null);
     std.testing.allocator.free(scalar.?);
-}
-
-
-test "MCP error responses preserve valid request IDs" {
-    var server = McpServer.init(std.testing.allocator);
-    defer server.deinit();
-
-    const string_error = try server.formatErrorResponse(
-        "{\"jsonrpc\":\"2.0\",\"id\":\"req-1\",\"method\":\"unknown/method\"}",
-        error.UnknownMethod,
-    );
-    defer std.testing.allocator.free(string_error);
-    try std.testing.expect(std.mem.indexOf(u8, string_error, "\"id\":\"req-1\"") != null);
-    try std.testing.expect(std.mem.indexOf(u8, string_error, "\"code\":-32601") != null);
-
-    const integer_error = try server.formatErrorResponse(
-        "{\"jsonrpc\":\"2.0\",\"id\":42,\"method\":\"unknown/method\"}",
-        error.UnknownMethod,
-    );
-    defer std.testing.allocator.free(integer_error);
-    try std.testing.expect(std.mem.indexOf(u8, integer_error, "\"id\":42") != null);
-
-    const parse_error = try server.formatErrorResponse("{invalid", error.InvalidJson);
-    defer std.testing.allocator.free(parse_error);
-    try std.testing.expect(std.mem.indexOf(u8, parse_error, "\"id\":null") != null);
 }
