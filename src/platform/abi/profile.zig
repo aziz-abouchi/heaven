@@ -63,10 +63,7 @@ pub const Profile = struct {
         // Canonical identity: explicit tags and little-endian integers.
         // Never hash native struct memory or host-endian representations.
         if (self.parent) |p| {
-            hashInt(&hasher, u8, 1);
             hashInt(&hasher, u64, p);
-        } else {
-            hashInt(&hasher, u8, 0);
         }
         hashInt(&hasher, u8, @intFromEnum(self.scope));
         self.id = hasher.final();
