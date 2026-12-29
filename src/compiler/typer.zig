@@ -23,16 +23,17 @@ pub const Typer = struct {
     inferred: std.AutoHashMapUnmanaged(Id, Type) = .{},
     allocator: std.mem.Allocator,
 
-    pub fn init(allocator: std.mem.Allocator, store: *const Store, diags: *DiagnosticList) Typer {
+    pub fn init(allocator: std.mem.Allocator, store: *const Store, diags: *DiagnosticList) !Typer {
         var self = Typer{
             .store = store,
             .subst = .{},
             .diags = diags,
             .allocator = allocator,
         };
-        self.type_env.put(allocator, "+", 0) catch {};
-        self.type_env.put(allocator, "-", 0) catch {};
-        self.type_env.put(allocator, "print", 0) catch {};
+        errdefer self.deinit();
+        try self.type_env.put(allocator, "+", 0);
+        try self.type_env.put(allocator, "-", 0);
+        try self.type_env.put(allocator, "print", 0);
         return self;
     }
 
@@ -257,7 +258,7 @@ test "typer reports arity mismatch on apply and inside bind body" {
     _ = try store.bind("caller", bad_call);
     _ = try store.apply(try store.sym("add2"), &.{ a1, a2 });
 
-    var typer = Typer.init(allocator, &store, &diags);
+    var typer = try Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.checkAll();
 
@@ -285,7 +286,7 @@ test "typer uses node_positions for arity mismatch diagnostics" {
     try positions.put(allocator, call_id, .{ .line = 11, .col = 4 });
     try end_positions.put(allocator, call_id, .{ .line = 11, .col = 12 });
 
-    var typer = Typer.init(allocator, &store, &diags);
+    var typer = try Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &positions;
     typer.node_end_positions = &end_positions;
@@ -310,7 +311,7 @@ test "typer checkAll deduplicates arity mismatch inside bind body" {
     const bad_call = try store.apply(try store.sym("add2"), &.{ try store.int(1) });
     _ = try store.bind("bad", bad_call);
 
-    var typer = Typer.init(allocator, &store, &diags);
+    var typer = try Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.checkAll();
 
@@ -338,7 +339,7 @@ test "typer checkAll deduplicates repeated references with node_positions" {
     _ = try store.bind("first_use", bad_call);
     _ = try store.bind("second_use", bad_call);
 
-    var typer = Typer.init(allocator, &store, &diags);
+    var typer = try Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &positions;
     typer.checkAll();
@@ -346,4 +347,21 @@ test "typer checkAll deduplicates repeated references with node_positions" {
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqual(@as(u32, 7), diags.items.items[0].start.line);
     try std.testing.expectEqual(@as(u32, 9), diags.items.items[0].start.col);
+}
+
+
+test "typer initialization publishes all builtin type bindings" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = try Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    try std.testing.expectEqual(@as(usize, 3), typer.type_env.count());
+    try std.testing.expect(typer.type_env.contains("+"));
+    try std.testing.expect(typer.type_env.contains("-"));
+    try std.testing.expect(typer.type_env.contains("print"));
 }
