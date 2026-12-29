@@ -85,4 +85,4 @@ Un rapport public inclut la couverture, les résultats bruts, la méthode, les l
 
 ## Chantiers liés
 
-#465 matrice 15 langages ; #484 adaptateurs Java/JavaScript ; #480 profils natif/WASI/OCI/VM ; #495/#496/#497 équité et télémétrie ; #499 apprentissage concurrentiel ; #627 extension du registre ; #633 workloads appariés et profils JIT long-vivants ; #635 ressources de compilation et builds cold/warm/incrémentaux.
+#465 matrice 15 langages ; #484 adaptateurs Java/JavaScript ; #480 profils natif/WASI/OCI/VM ; #495/#496/#497 équité et télémétrie ; #499 apprentissage concurrentiel ; #627 extension du registre ; #633 workloads appariés et profils JIT long-vivants ; #635 ressources de compilation et builds cold/warm/incrémentaux ; #636 archivage et scorecard.
