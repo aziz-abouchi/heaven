@@ -113,7 +113,8 @@
           "numeric_representation": "signed long (64-bit)",
           "memory_management": "long[] managed by JVM GC",
           "access_semantics": "ordinary array accesses",
-          "implementation_strategy": "iterative loops"
+          "implementation_strategy": "iterative loops",
+          "runtime_engine": "HotSpot JVM"
         },
         {
           "language": "JavaScript (Node.js)",
@@ -133,7 +134,13 @@
           "numeric_representation": "BigInt / BigInt64Array",
           "memory_management": "BigInt64Array managed by V8",
           "access_semantics": "ordinary typed-array accesses; BigInt conversion in initialization loop",
-          "implementation_strategy": "iterative loops"
+          "implementation_strategy": "iterative loops",
+          "runtime_engine": "V8",
+          "engine_version_command": [
+            "node",
+            "-p",
+            "process.versions.v8"
+          ]
         }
       ],
       "profile": "cold_process_exact_integer",
@@ -250,7 +257,8 @@
           "numeric_representation": "signed long (64-bit)",
           "memory_management": "long[] managed by JVM GC",
           "access_semantics": "ordinary array accesses",
-          "implementation_strategy": "iterative loops"
+          "implementation_strategy": "iterative loops",
+          "runtime_engine": "HotSpot JVM"
         },
         {
           "language": "JavaScript (Node.js)",
@@ -270,7 +278,13 @@
           "numeric_representation": "BigInt / BigInt64Array",
           "memory_management": "BigInt64Array managed by V8",
           "access_semantics": "ordinary typed-array accesses; BigInt conversion in initialization loop",
-          "implementation_strategy": "iterative loops"
+          "implementation_strategy": "iterative loops",
+          "runtime_engine": "V8",
+          "engine_version_command": [
+            "node",
+            "-p",
+            "process.versions.v8"
+          ]
         }
       ],
       "profile": "cold_process_memory_and_allocation",
