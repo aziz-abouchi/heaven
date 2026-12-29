@@ -55,8 +55,16 @@ jobs:
           bash build.sh
           test -x zig-out/bin/heaven
           git status --short > "$RUNNER_TEMP/heaven-benchmark/build-generated-files.txt"
-          # build.sh regenerates these tracked status pages; they are not source inputs.
-          git checkout -- README.md STATUS.md
+          # build.sh may regenerate tracked status pages or create untracked ones.
+          # Restore tracked inputs and remove generated untracked status output without
+          # assuming every generated page exists in Git.
+          for path in README.md STATUS.md; do
+            if git ls-files --error-unmatch "$path" >/dev/null 2>&1; then
+              git restore -- "$path"
+            elif [ -e "$path" ]; then
+              rm -- "$path"
+            fi
+          done
           git status --short > "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt"
           cc --version
           rustc --version
