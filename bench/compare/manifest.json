@@ -91,7 +91,8 @@
             "{classes}",
             "SumSquares"
           ],
-          "compile_kind": "compile"
+          "compile_kind": "compile",
+          "runtime": "java"
         },
         {
           "language": "JavaScript (Node.js)",
@@ -105,7 +106,8 @@
             "node",
             "{source}"
           ],
-          "compile_kind": "syntax_check_only"
+          "compile_kind": "syntax_check_only",
+          "runtime": "node"
         }
       ]
     },
@@ -197,7 +199,8 @@
             "{classes}",
             "MemoryTouch"
           ],
-          "compile_kind": "compile"
+          "compile_kind": "compile",
+          "runtime": "java"
         },
         {
           "language": "JavaScript (Node.js)",
@@ -211,7 +214,8 @@
             "node",
             "{source}"
           ],
-          "compile_kind": "syntax_check_only"
+          "compile_kind": "syntax_check_only",
+          "runtime": "node"
         }
       ]
     }
