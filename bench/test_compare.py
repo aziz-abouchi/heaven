@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import (bootstrap_median_ci, energy_delta, is_dominated, median_absolute_deviation,
+from run import (bootstrap_median_ci, counterbalanced_round_order, energy_delta, is_dominated, median_absolute_deviation,
                  observed_output, pareto_axes, percentile, run_measured)
 
 
@@ -71,6 +71,20 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(observed_output({"stdout": " 42 \n", "stderr": "warning"}), " 42 ")
         self.assertEqual(observed_output({"stdout": "42\n\n", "stderr": "warning"}), "42\n")
         self.assertEqual(observed_output({"stdout": "", "stderr": "42\n"}), "")
+
+    def test_counterbalanced_round_order_balances_every_position(self):
+        base = ["A", "B", "C", "D"]
+        rounds = [counterbalanced_round_order(base, i) for i in range(8)]
+        for position in range(len(base)):
+            self.assertEqual({order[position] for order in rounds[:4]}, set(base))
+            self.assertEqual({order[position] for order in rounds[4:]}, set(base))
+        self.assertEqual(rounds[0], base)
+        self.assertEqual(rounds[1], ["B", "C", "D", "A"])
+        self.assertEqual(rounds[4], list(reversed(base)))
+
+    def test_counterbalanced_order_rejects_negative_round(self):
+        with self.assertRaises(ValueError):
+            counterbalanced_round_order(["A"], -1)
 
     def test_p95_uses_nearest_rank(self):
         self.assertEqual(percentile(list(range(1, 21)), 0.95), 19)
