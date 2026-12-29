@@ -115,6 +115,9 @@ pub const EvalError = error{
     TooManyClauses,
     ArityTooHigh,
     StoreCapacityExceeded,
+    TaskIdExhausted,
+    DuplicateTaskId,
+    DuplicateLiveActorTask,
 };
 
 pub const FunctionClause = struct {
@@ -732,6 +735,27 @@ pub const Engine = struct {
     /// Scheduler cooperatif (D8 3a-3-c).
     scheduler: scheduler_lib.Scheduler,
     next_task_id: u64 = 1,
+
+    /// Admit a scheduler task without consuming an identifier on failure.
+    /// Zero is the permanent exhausted sentinel; maxInt(u64) is usable once.
+    fn addScheduledTask(self: *Engine, body_fn: Id, current_state: Id) EvalError!u64 {
+        const task_id = self.next_task_id;
+        if (task_id == 0) return error.TaskIdExhausted;
+
+        self.scheduler.add(.{
+            .id = task_id,
+            .body_fn = @intCast(body_fn),
+            .current_state = @intCast(current_state),
+            .state = .ready,
+        }) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.DuplicateTaskId => return error.DuplicateTaskId,
+            error.DuplicateLiveActorTask => return error.DuplicateLiveActorTask,
+        };
+
+        self.next_task_id = if (task_id == std.math.maxInt(u64)) 0 else task_id + 1;
+        return task_id;
+    }
 
     fn registerTcpSocket(self: *Engine, fd: i64, role: TcpSocketRole, resource: []const u8) !u32 {
         if (fd < 0) return error.InvalidInput;
@@ -2172,14 +2196,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (args_snap.len != 2) return error.ArityMismatch;
         const body_fn = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const init_state = try evaluate(store, env, engine, args_snap[1], depth + 1);
-        const task_id = engine.next_task_id;
-        engine.next_task_id += 1;
-        try engine.scheduler.add(.{
-            .id = task_id,
-            .body_fn = @intCast(body_fn),
-            .current_state = @intCast(init_state),
-            .state = .ready,
-        });
+        const task_id = try engine.addScheduledTask(body_fn, init_state);
         return try store.int(@intCast(task_id));
     }
 
@@ -4221,14 +4238,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // Le thunk (lambda) est garde brut (PAS eager-eval) : sinon
         // on aurait la valeur 42 et store.apply(42_id, ...) echouerait.
         if (args_snap.len != 1) return error.ArityMismatch;
-        const task_id: u64 = engine.next_task_id;
-        engine.next_task_id += 1;
-        try engine.scheduler.add(.{
-            .id = task_id,
-            .body_fn = @intCast(args_snap[0]),
-            .current_state = @intCast(try store.unitLit()),
-            .state = .ready,
-        });
+        const unit = try store.unitLit();
+        const task_id = try engine.addScheduledTask(args_snap[0], unit);
         return try store.int(@intCast(task_id));
     }
 
