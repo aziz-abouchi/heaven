@@ -44,7 +44,7 @@ pub fn ingest_commands(matrix: *matrix_lib.Matrix, allocator: std.mem.Allocator)
 /// 2. Propagation logique (unification, règles, mailbox)
 pub fn run_inference(matrix: *matrix_lib.Matrix) void {
     matrix.saturate() catch |err| {
-        platform.dbg("[MATRIX] Inference saturation failed: {s}\\n", .{@errorName(err)});
+        platform.dbg("[MATRIX] Inference saturation failed: {s}\n", .{@errorName(err)});
     };
 }
 
