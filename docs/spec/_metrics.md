@@ -956,3 +956,25 @@ La validation du contrat provider interdit également à un chemin de collecte
 cumulatif ne sait toutefois pas encore propager ces deux qualités : son
 adaptateur `observeSample` les refuse plutôt que de les réduire à un delta
 `exact` ou `sampled`. La propagation complète relève de #585.
+
+
+### Idempotence des observations liées
+
+Le replay d'une observation liée ne doit pas être réduit à l'égalité de la séquence
+et de la valeur cumulative. Une enveloppe porte aussi le timestamp, la provenance,
+la qualité et les autres champs qui définissent l'observation. Le
+`OwnedCounterStream` conserve donc la dernière `BoundObservation` acceptée et
+n'accepte un replay sur la même séquence que si la structure complète est égale.
+Le digest ne sert pas d'autorité d'égalité.
+
+Si la dernière observation est passée par l'API brute `observe`, son identité
+d'enveloppe est inconnue : un replay typé sur cette séquence est refusé avec
+`BoundReplayIdentityUnavailable`. Une observation liée différente sur la même
+séquence est refusée avec `BoundReplayConflict`, même si sa valeur numérique
+est identique. Un conflit de valeur conserve l'erreur `SequenceConflict`.
+Le transfert de lease conserve l'identité de la baseline ; `release` l'efface
+avec le tracker.
+
+Cette règle est locale et structurelle. Elle ne protège pas contre un provider
+malveillant qui forge une provenance, et ne remplace pas l'anti-rejeu
+cryptographique suivi dans #567. Elle est suivie dans #587.
