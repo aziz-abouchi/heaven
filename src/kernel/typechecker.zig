@@ -112,6 +112,7 @@ pub const TypeChecker = struct {
                 const body_type = try self.infer(l.body.*);
 
                 const dom_ptr = try self.allocator.create(ast.Term);
+                errdefer self.allocator.destroy(dom_ptr);
                 const body_type_ptr = try self.allocator.create(ast.Term);
                 dom_ptr.* = l.domain.*;
                 body_type_ptr.* = body_type;
@@ -151,6 +152,7 @@ pub const TypeChecker = struct {
             .lift => |l| {
                 // lift renvoie la fonction Quot(A, R) -> B
                 const domain_ptr = try self.allocator.create(ast.Term);
+                errdefer self.allocator.destroy(domain_ptr);
                 const codomain_ptr = try self.allocator.create(ast.Term);
                 domain_ptr.* = l.quot_type.*;
                 codomain_ptr.* = l.target_b.*;
