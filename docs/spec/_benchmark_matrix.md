@@ -183,3 +183,8 @@ Références : [méthode de mesure CLBG](https://benchmarksgame-team.pages.debia
 - Pour les microbenchmarks courts et stables, viser au moins 501 répétitions ; pour publier un p99 exploitable, viser 1 001 observations ou davantage, et calculer un intervalle de confiance du quantile.
 - Pour les services, produire des milliers de mesures de latence par scénario et publier l'histogramme, p50/p95/p99 et les erreurs. Le nombre de requêtes ne remplace pas le nombre de répétitions indépendantes de la campagne.
 - Les intervalles bootstrap décrivent la variabilité de l'échantillon observé ; ils ne corrigent pas une dérive thermique, une autocorrélation, un biais d'ordre ou l'interférence d'un hôte partagé.
+
+
+### Métadonnées de version fiables
+
+Une sortie `Unknown option: --version` ou une sortie d'aide n'est pas une version de compilateur. Le runner rejette maintenant ces diagnostics et renvoie `null` si le code de sortie est non nul ou si la première ligne ressemble à une erreur/usage. Le commit du compilateur, les hashes des fixtures, les commandes et les flags restent obligatoires pour la reproductibilité. Ajouter une commande Heaven native de version stable reste un chantier CLI.
