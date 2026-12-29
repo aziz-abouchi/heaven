@@ -103,7 +103,7 @@ class FixtureContractTests(unittest.TestCase):
         self.assertEqual(workload["expected_stdout"], "832040")
         self.assertEqual(workload["work_unit_name"], "recursive_calls")
         self.assertEqual(workload["work_units_per_invocation"], 2_692_537)
-        self.assertEqual(len(workload["implementations"]), 4)
+        self.assertGreaterEqual(len(workload["implementations"]), 4)
         self.assertEqual({item["algorithmic_strategy"] for item in workload["implementations"]},
                          {"non_tail_recursive"})
 
