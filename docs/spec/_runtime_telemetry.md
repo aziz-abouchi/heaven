@@ -34,3 +34,4 @@ The scheduler budget read model is evidence-aware and scope-checked:
 - Process-scoped `Profiler.ResourceMetrics.cpu_time_ns` is not accepted as task CPU. A caller must supply a genuinely task-attributed observation before it can affect a task budget.
 
 This tranche is accounting and inspection only. It does not collect per-task CPU by itself, enforce quotas, preempt execution, capture continuations, or migrate work. The scheduler's existing charge operation remains a caller-supplied accounting boundary; the source and attribution validity of each sample must be established upstream.
+Estimated observations produce distinct estimated budget states; they must not be treated as hard-limit enforcement evidence. Only a valid observation with the required scope and sufficient precision may support a hard enforcement decision.
