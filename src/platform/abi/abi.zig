@@ -12,7 +12,9 @@ pub const profile_ser = @import("profile_ser.zig");
 pub const profile_tree = @import("profile_tree.zig");
 pub const profile_annotations = @import("profile_annotations.zig");
 pub const profile_envelope = @import("profile_envelope.zig");
+pub const profile_envelope_ser = @import("profile_envelope_ser.zig");
 pub const MetricEnvelope = profile_envelope.Envelope;
+pub const Hvp2 = profile_envelope_ser;
 
 // Re-exports directs des types les plus utilises.
 pub const Precision = precision.Precision;
