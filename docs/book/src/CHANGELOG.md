@@ -1,3 +1,10 @@
+## 2026-12-29 — Initialisation fallible du Scope et du Typer
+
+- L'initialisation du Scope échoue maintenant si le frame global obligatoire ne peut pas être créé ; elle ne publie plus un scope vide.
+- L'initialisation du Typer propage les échecs d'insertion des bindings intégrés et nettoie son état partiel.
+- Les points d'entrée CLI et LSP propagent les erreurs d'initialisation.
+- Les tests vérifient la présence du frame global et des trois bindings intégrés ; l'injection systématique d'OOM reste suivie séparément dans #468.
+
 ## 2026-12-29 — Traduction du code externe vers Heaven selon les gains mesurés
 
 - Formalise le choix local entre FFI, adaptateur et traduction vers Core/MIR Heaven.
