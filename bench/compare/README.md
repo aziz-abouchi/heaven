@@ -17,7 +17,7 @@ Sans `--require-all`, un compilateur absent est signalé `unavailable` et les au
 
 - **FAST** : durée murale par exécution, médiane, p95 et p99 (nearest-rank) des répétitions. La durée de compilation est enregistrée séparément.
 - **GREEN** : temps CPU du processus et RSS haut-water mark via procfs quand disponible ; énergie package RAPL avant/après quand lisible.
-- Les commandes, options, versions de compilateurs, SHA-256 des sources, commit, OS, architecture, processeur, répétitions et mesures brutes sont conservés dans le JSON.
+- Les commandes, options, versions des compilateurs et runtimes, SHA-256 des sources, commit, OS, architecture, processeur, répétitions et mesures brutes sont conservés dans le JSON.
 - Les compteurs non disponibles restent `null`. Les allocations, octets alloués et octets copiés ne sont pas déduits du RSS : ils restent explicitement indisponibles jusqu'à instrumentation dédiée.
 - L'énergie package inclut le bruit des autres processus de la machine. Elle est une mesure système indicative, pas une attribution parfaite au processus. Utiliser une machine au repos, répéter les campagnes et conserver les résultats bruts.
 - Le RSS est échantillonné à 1 ms et peut manquer le pic d'un programme extrêmement court. La source et cette limite sont inscrites dans le rapport.
