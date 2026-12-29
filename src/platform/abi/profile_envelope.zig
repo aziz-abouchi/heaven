@@ -129,10 +129,9 @@ fn assessCounter(envelope: Envelope, target: Scope, evidence: AttributionEvidenc
         return .direct;
     }
     if (target == .process) {
-        const expected_clock: ClockDomain = if (envelope.kind == .cpu_time) .process_cpu else .process_cpu;
         if (envelope.window_ns != 0 and
             (envelope.source == .profiler or envelope.source == .operating_system) and
-            envelope.clock_domain == expected_clock and evidence.provenance_bound)
+            envelope.clock_domain == .process_cpu and evidence.provenance_bound)
             return .process_scoped;
         return .insufficient_evidence;
     }
@@ -277,6 +276,47 @@ test "attribution accepts hardware temperature and frequency without process rel
     frequency.kind = .frequency;
     frequency.unit = .hertz;
     try std.testing.expectEqual(AttributionDecision.hardware_scoped, assessAttribution(frequency, .hardware_domain, evidence));
+}
+
+test "attribution accepts task allocation counters only with exclusive worker binding" {
+    const evidence = AttributionEvidence{
+        .subject_id = 12, .worker_id = 2, .task_id = 12,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    const allocations = Envelope{
+        .kind = .allocations, .unit = .count, .scope = .task,
+        .source = .engine_counter, .value = .{ .measured = 8 },
+        .clock_domain = .thread_cpu, .window_ns = 10,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(allocations, .task, evidence));
+    var unbound = evidence;
+    unbound.exclusive_window = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(allocations, .task, unbound));
+}
+
+test "attribution accepts process instruction counters only at process scope" {
+    const evidence = AttributionEvidence{ .subject_id = 5, .provenance_bound = true };
+    const instructions = Envelope{
+        .kind = .instructions, .unit = .count, .scope = .process,
+        .source = .operating_system, .value = .{ .measured = 1000 },
+        .clock_domain = .process_cpu, .window_ns = 20,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(instructions, .process, evidence));
+    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(instructions, .task, evidence));
+}
+
+test "attribution accepts remote wall time only as node scoped report" {
+    const evidence = AttributionEvidence{ .subject_id = 88, .provenance_bound = true };
+    const wall = Envelope{
+        .kind = .wall_time, .unit = .nanoseconds, .scope = .node,
+        .source = .remote_agent, .value = .{ .measured = 40 },
+        .clock_domain = .monotonic, .window_ns = 40,
+        .quality = .exact, .availability_reason = .none,
+    };
+    try std.testing.expectEqual(AttributionDecision.remote_reported, assessAttribution(wall, .node, evidence));
+    try std.testing.expectEqual(AttributionDecision.scope_mismatch, assessAttribution(wall, .process, evidence));
 }
 
 test "attribution keeps network byte counters rejected without direction metadata" {
