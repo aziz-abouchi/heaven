@@ -4,5 +4,7 @@ fn fib(n: u64) u64 {
     return fib(n - 1) + fib(n - 2);
 }
 pub fn main() void {
-    std.debug.print("{d}\n", .{fib(30)});
+    var buf: [32]u8 = undefined;
+    const out = std.fmt.bufPrint(&buf, "{d}\n", .{fib(30)}) catch return;
+    std.fs.File.stdout().writeAll(out) catch return;
 }
