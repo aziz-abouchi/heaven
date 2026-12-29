@@ -480,7 +480,7 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "language", "compiler", "compiler_version", "status",
+        "workload", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
         "build_seconds", "wall_median_seconds", "wall_p95_seconds",
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
