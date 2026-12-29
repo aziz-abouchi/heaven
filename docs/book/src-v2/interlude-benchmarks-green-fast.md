@@ -79,7 +79,7 @@ Le CLBG recommande également d'examiner les séquences de mesures, les réordon
 
 ### Combien de répétitions ?
 
-101 répétitions sont un premier palier pour estimer la médiane, pas une garantie pour les queues. Avec la convention nearest-rank, p99 sur 101 observations est le maximum observé : il ne faut pas le présenter comme un quantile stable. Pour les microbenchmarks courts, viser 501 répétitions ; pour un p99 exploitable, viser au moins 1 001 observations et un intervalle de confiance du quantile. Pour un service, collecter des milliers de latences par scénario, avec histogrammes et erreurs.
+101 répétitions sont un premier palier pour estimer la médiane, pas une garantie pour les queues. Avec la convention nearest-rank, avec 101 observations, le p99 nearest-rank est la deuxième valeur la plus élevée, pas le maximum ; il reste trop proche de l'extrémité pour caractériser correctement la queue. Pour les microbenchmarks courts, viser 501 répétitions ; pour un p99 exploitable, viser au moins 1 001 observations et un intervalle de confiance du quantile. Pour un service, collecter des milliers de latences par scénario, avec histogrammes et erreurs.
 
 Un bootstrap étroit ne prouve pas l'absence de biais : il ne corrige ni dérive thermique, ni autocorrélation, ni ordre de passage, ni bruit d'un hôte partagé. Il faut regarder les séquences et les graphes de retard, pas seulement la médiane.
 
