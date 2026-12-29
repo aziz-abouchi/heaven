@@ -103,7 +103,9 @@ pub const CounterTracker = struct {
         }
 
         if (contract.reset == .never) {
-            self.reset();
+            // Reject atomically: preserve the last accepted baseline and
+            // sequence. A later accepted sample will expose the skipped
+            // sequence as continuity_lost rather than bridging this error.
             return error.CounterRegressed;
         }
 
@@ -194,6 +196,22 @@ test "counter tracker refuses unexplained regression and rebases on reset" {
     tracker.reset();
     _ = try tracker.observe(never, clock, 1, 90);
     try std.testing.expectError(error.CounterRegressed, tracker.observe(never, clock, 2, 2));
+}
+
+test "rejected never-reset regression preserves the last accepted state" {
+    var contract = fixtureContract();
+    contract.reset = .never;
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{11} ** 16, .epoch = 1 };
+    var tracker = CounterTracker{};
+    _ = try tracker.observe(contract, clock, 1, 100);
+    try std.testing.expectError(error.CounterRegressed, tracker.observe(contract, clock, 2, 10));
+    try std.testing.expect(tracker.initialized);
+    try std.testing.expectEqual(@as(u64, 1), tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 100), tracker.previous);
+    const recovered = try tracker.observe(contract, clock, 3, 120);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(recovered));
+    try std.testing.expectEqual(@as(u64, 3), tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 120), tracker.previous);
 }
 
 test "counter tracker always breaks continuity on a sequence gap without typed evidence" {
