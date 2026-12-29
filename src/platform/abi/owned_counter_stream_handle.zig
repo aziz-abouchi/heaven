@@ -146,6 +146,10 @@ test "opaque handle uses caller storage without hidden allocation" {
     var storage: [STORAGE_SIZE]u8 align(STORAGE_ALIGNMENT) = undefined;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{1} ** 16, .epoch = 1 };
     const initialized = try OwnedCounterStreamHandle.init(storage[0..], [_]u8{7} ** 16, 7, fixtureContract(), clock);
+    try std.testing.expectError(error.LeaseStillActive, initialized.handle.destroyReleased());
+    var stale = initialized.token;
+    stale.owner_id = 70;
+    try std.testing.expectError(error.StaleToken, initialized.handle.destroy(stale));
     const bound = try stream_mod.BoundObservation.initAt(
         fixtureContract(),
         .{
