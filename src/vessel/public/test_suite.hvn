@@ -46,6 +46,16 @@ test "trap_exit_negative_pid_rejected": assert_err (trap_exit -1 true)
 test "exit_negative_pid_rejected": assert_err (exit -1)
 test "run_negative_pid_rejected": assert_err (run -1)
 
+# Oversized identifiers must be rejected before any narrowing cast.
+test "tell_oversized_pid_rejected": assert_err (tell 4294967296 0)
+test "recv_oversized_pid_rejected": assert_err (recv 4294967296)
+test "is_alive_oversized_pid_rejected": assert_err (is_alive 4294967296)
+test "trap_exit_oversized_pid_rejected": assert_err (trap_exit 4294967296 true)
+test "exit_oversized_pid_rejected": assert_err (exit 4294967296)
+test "run_oversized_pid_rejected": assert_err (run 4294967296)
+test "mpst_trace_negative_pid_rejected": assert_err (mpst_trace -1)
+test "mpst_trace_oversized_pid_rejected": assert_err (mpst_trace 4294967296)
+
 # --- Scoped effects (docs/spec/_effects.md) ---
 test "scoped_bracket_returns_body": (bracket 0 42 99) == 42
 test "scoped_catch_default": (catch (/ 1 0) 42) == 42
