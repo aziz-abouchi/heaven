@@ -756,3 +756,21 @@ La variante `rate` est réservée dans le vocabulaire, mais n'est acceptée
 par aucune famille dans cette première version : il manque une unité
 dimensionnelle explicite « quantité par durée » et un contrat de fenêtre
 approprié. Elle ne doit pas être interprétée comme un delta ou une gauge.
+
+
+### Liaison contract-observation
+
+Le contrat provider contient aussi la famille `Source`. La méthode
+`validateObservation` valide d'abord le contrat et l'enveloppe, puis exige
+l'égalité exacte de Kind, Unit, Scope, ClockDomain et Source. La présence
+temporelle est transmise séparément, afin de ne pas déduire l'absence de
+timestamp de la valeur zéro.
+
+Le contrat expose un identifiant déterministe non cryptographique calculé
+sur l'ensemble de ses champs, avec encodage little-endian des scalaires et
+marqueur explicite pour la calibration optionnelle. Cet identifiant détecte
+les changements de configuration, mais ne prouve ni l'identité du provider
+ni l'intégrité de l'observation. La validation Source/ClockDomain reste une
+matrice conservative de familles ; elle ne remplace pas l'évidence
+d'attribution et ne lie pas encore cryptographiquement une observation à
+un contrat.
