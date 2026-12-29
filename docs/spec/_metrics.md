@@ -689,3 +689,8 @@ Le contrat d'attribution couvre maintenant quelques familles supplémentaires sa
 - `network_bytes` reste refusé : HVP2 v2 ne porte pas la direction, l'identité interface/socket, ni les sémantiques retransmission/framing nécessaires pour éviter le double comptage.
 
 Cette première tranche est une politique d'acceptation, pas une preuve d'exactitude du collecteur. Les booléens et identifiants d'évidence restent des déclarations non authentifiées. Les métriques RSS/peak RSS restent des gauges/high-water marks et ne sont pas admissibles dans les primitives additives existantes. Les compteurs allocations/instructions ne sont acceptés que si le provider fournit le contrat de compteur correspondant ; la matrice devra encore être affinée par provider avant toute attribution plus fine.
+
+
+#### Raffinement des horloges par sémantique de compteur
+
+Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtre d'observation utilise une horloge monotone, y compris au scope tâche/acteur, avec une association exclusive worker/tâche. Les compteurs CPU et instructions peuvent utiliser une horloge thread CPU au scope tâche/acteur et une horloge process CPU au scope processus. Les observations RSS/peak RSS doivent maintenant porter une horloge monotone identifiée et un timestamp non nul ; une valeur ponctuelle sans repère temporel n'est pas considérée suffisamment attribuable. Cette politique est conservatrice et ne prétend pas résoudre les identités d'horloge entre nœuds, qui restent traitées par le contrat ClockIdentity.
