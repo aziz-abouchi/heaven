@@ -100,6 +100,7 @@ pub const EvalError = error{
     ActorNotFound,
     ProcessNotFound,
     ProcessDead,
+    ProcessIdExhausted,
     UnfilledHole,
     MailboxEmpty,
     InvalidInput,
@@ -296,6 +297,23 @@ pub const Process = struct {
         self.links.deinit(allocator);
     }
 };
+
+/// Returns a fresh process identifier without ever wrapping the u32 counter.
+/// The maximum value is reserved as the exhausted sentinel.
+fn takeNextProcessId(next: *u32) EvalError!u32 {
+    if (next.* == std.math.maxInt(u32)) return error.ProcessIdExhausted;
+    const id = next.*;
+    next.* += 1;
+    return id;
+}
+
+test "process id allocation never wraps" {
+    var next: u32 = std.math.maxInt(u32) - 1;
+    try std.testing.expectEqual(std.math.maxInt(u32) - 1, try takeNextProcessId(&next));
+    try std.testing.expectEqual(std.math.maxInt(u32), next);
+    try std.testing.expectError(error.ProcessIdExhausted, takeNextProcessId(&next));
+    try std.testing.expectEqual(std.math.maxInt(u32), next);
+}
 
 pub const ThunkState = struct {
     env: *Env,
@@ -3214,8 +3232,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const handler_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const init_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
-        const pid = engine.next_process_id;
-        engine.next_process_id += 1;
+        const pid = try takeNextProcessId(&engine.next_process_id);
+        // Never replace an existing process if allocator state is corrupted.
+        if (engine.processes.contains(pid)) return error.ProcessIdExhausted;
         try engine.processes.put(engine.allocator, pid, .{
             .handler = handler_val,
             .state = init_val,
