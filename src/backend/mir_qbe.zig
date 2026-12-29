@@ -65,9 +65,10 @@ pub fn emitQbe(allocator: std.mem.Allocator, root: *const MirFunction) ![]u8 {
 }
 
 /// Variante avec boucle dans le wrapper $main. Genere un binaire qui
-/// execute le corps `loop_count` fois avant de printf. Utile pour
-/// amortir le cout de fork+exec quand on mesure l'energie ou la
-/// temperature (qui bougent a l'echelle de la seconde, pas de la ms).
+/// execute le corps `loop_count` fois avant de printf. Pour compatibilite,
+/// `loop_count == 0` est normalise au meme comportement que `1` : une
+/// execution. Les mesures doivent donc enregistrer le compte effectif.
+/// Utile pour amortir fork+exec lors des mesures energie/temperature.
 pub fn emitQbeLoop(
     allocator: std.mem.Allocator,
     root: *const MirFunction,
@@ -834,4 +835,51 @@ test "QBE backend rejects unresolved fallthrough" {
 
     _ = try mf.newBlock();
     try std.testing.expectError(error.UnresolvedFallthrough, emitQbe(allocator, &mf));
+}
+
+
+test "QBE loop wrapper treats zero and one as a single execution" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    mf.blocks.items[0].terminator = .{ .ret = 0 };
+
+    const zero = try emitQbeLoop(allocator, &mf, 0);
+    defer allocator.free(zero);
+    const one = try emitQbeLoop(allocator, &mf, 1);
+    defer allocator.free(one);
+
+    try std.testing.expect(std.mem.indexOf(u8, zero, "%r =l call $heaven_main()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, one, "%r =l call $heaven_main()") != null);
+    try std.testing.expect(std.mem.indexOf(u8, zero, "%loop_cond") == null);
+    try std.testing.expect(std.mem.indexOf(u8, one, "%loop_cond") == null);
+}
+
+test "QBE loop wrapper preserves exact counts and prints only the final result" {
+    const allocator = std.testing.allocator;
+    var mf = MirFunction.init(allocator);
+    defer mf.deinit();
+
+    _ = try mf.newBlock();
+    mf.blocks.items[0].terminator = .{ .ret = 0 };
+
+    for ([_]u32{ 2, 17, 1000 }) |count| {
+        const qbe = try emitQbeLoop(allocator, &mf, count);
+        defer allocator.free(qbe);
+
+        const expected_cond = try std.fmt.allocPrint(
+            allocator,
+            "    %loop_cond =w csltl %loop_i, {d}\n",
+            .{count},
+        );
+        defer allocator.free(expected_cond);
+
+        try std.testing.expect(std.mem.indexOf(u8, qbe, expected_cond) != null);
+        try std.testing.expect(std.mem.indexOf(u8, qbe, "%loop_r =l call $heaven_main()") != null);
+        try std.testing.expect(std.mem.indexOf(u8, qbe, "%r =l copy %loop_r") != null);
+        try std.testing.expect(std.mem.indexOf(u8, qbe, "call $printf(l $fmt, l %loop_r)") != null);
+        try std.testing.expect(std.mem.indexOf(u8, qbe, "    ret 0\n") != null);
+    }
 }
