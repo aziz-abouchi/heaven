@@ -517,3 +517,12 @@ dangereuses : CPU processus vers tâche, et énergie hardware vers processus.
 Tests : rejet d'une fausse attribution CPU processus/tâche, exigence de
 liaison worker/tâche et d'exclusivité, conservation du scope processus,
 non-requalification de l'énergie hardware et maintien de l'indisponibilité.
+
+
+Une décision d'attribution positive exige également une fenêtre d'observation
+non nulle (`window_ns > 0`). Le booléen `exclusive_window` fourni par le
+collecteur ne suffit pas si l'enveloppe ne décrit aucune durée. Cette règle
+n'établit pas à elle seule l'exclusivité réelle : le collecteur doit toujours
+fournir le lien worker/tâche et la provenance correspondants. Les fenêtres
+nulles restent représentables dans le format v2, mais ne permettent pas une
+attribution CPU/énergie positive.
