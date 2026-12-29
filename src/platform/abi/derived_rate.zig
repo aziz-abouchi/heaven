@@ -200,7 +200,7 @@ test "derived rate uses covered time and preserves gaps" {
 test "derived rate preserves estimated precision and partial quality" {
     var aggregate = fixtureAggregate();
     aggregate.value = .{ .estimated = 9 };
-    aggregate.quality = .{ .sampled = true, .partial = true };
+    aggregate.quality = .{ .sampled = true, .estimated = true, .partial = true };
     const derived = try DerivedRate.fromAggregate(aggregate);
     try std.testing.expectEqual(Precision.estimated, derived.precision);
     try std.testing.expect(derived.quality.sampled);
