@@ -280,7 +280,7 @@ par QBE. Le wrapper a ensuite été déclaré avec un résultat long :
 
 Pour le paramètre `loop_count`, les valeurs 0 et 1 suivent le chemin
 à exécution unique ; une valeur supérieure à 1 génère la boucle QBE.
-Le mode `HEAVEN_NO_LIBC` ne suit pas actuellement cette boucle.
+Le mode `HEAVEN_NO_LIBC` exécute une fois pour les comptes 0 et 1 ; les comptes supérieurs à 1 sont désormais rejetés explicitement (`NoLibcLoopCountUnsupported`) avant émission, au lieu d'être silencieusement ignorés.
 
 Le résultat du programme est donc transmis sur stdout ; le code de sortie
 du wrapper signale le succès de l'exécution et n'est pas le résultat Heaven.

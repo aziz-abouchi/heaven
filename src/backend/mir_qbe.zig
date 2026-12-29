@@ -74,6 +74,9 @@ pub fn emitQbeLoop(
     root: *const MirFunction,
     loop_count: u32,
 ) ![]u8 {
+    const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
+    try validateLoopCount(loop_count, no_libc);
+
     // Fail-fast : verifier tous les call_user AVANT d'ecrire un seul
     // octet. Conforme au contrat docs/MIR_CONTRACT.md §6 : un appel
     // vers une fonction hors fn_defs doit etre rejete explicitement,
@@ -156,7 +159,6 @@ pub fn emitQbeLoop(
         try w.writeAll(" }\n");
     }
 
-    const no_libc = getenvSafe("HEAVEN_NO_LIBC") != null;
     // Région statique commune aux profils libc et freestanding.
     try w.writeAll(
         \\data $__heaven_data = align 16 { z 16777216 }
@@ -492,6 +494,12 @@ pub fn emitQbeLoop(
     try w.writeAll("}\n");
     if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
     return buf.toOwnedSlice(allocator);
+}
+
+fn validateLoopCount(loop_count: u32, no_libc: bool) !void {
+    // The freestanding wrapper has no libc printf loop implementation.
+    // Reject repeated execution instead of silently running only once.
+    if (no_libc and loop_count > 1) return error.NoLibcLoopCountUnsupported;
 }
 
 /// Verifie que tous les call_user referencent une fonction presente
@@ -882,4 +890,16 @@ test "QBE loop wrapper preserves exact counts and prints only the final result" 
         try std.testing.expect(std.mem.indexOf(u8, qbe, "call $printf(l $fmt, l %loop_r)") != null);
         try std.testing.expect(std.mem.indexOf(u8, qbe, "    ret 0\n") != null);
     }
+}
+
+test "QBE no-libc wrapper rejects unsupported repeated execution" {
+    try validateLoopCount(0, true);
+    try validateLoopCount(1, true);
+    try std.testing.expectError(error.NoLibcLoopCountUnsupported, validateLoopCount(2, true));
+    try std.testing.expectError(error.NoLibcLoopCountUnsupported, validateLoopCount(1000, true));
+
+    try validateLoopCount(0, false);
+    try validateLoopCount(1, false);
+    try validateLoopCount(2, false);
+    try validateLoopCount(1000, false);
 }
