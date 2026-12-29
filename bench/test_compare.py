@@ -15,6 +15,10 @@ class GreenFastHarnessTests(unittest.TestCase):
         self.assertEqual(manifest["schema_version"], 1)
         self.assertEqual(len(manifest["workloads"]), 2)
         for workload in manifest["workloads"]:
+            self.assertIn("profile", workload)
+            self.assertIn("comparison_class", workload)
+            self.assertTrue(workload["comparability_notes"])
+        for workload in manifest["workloads"]:
             by_language = {item["language"]: item for item in workload["implementations"]}
             self.assertIn("Java", by_language)
             self.assertIn("JavaScript (Node.js)", by_language)
@@ -27,6 +31,8 @@ class GreenFastHarnessTests(unittest.TestCase):
                 self.assertIn("runtime", implementation)
                 expected_kind = "compile" if language == "Java" else "syntax_check_only"
                 self.assertEqual(implementation["compile_kind"], expected_kind)
+            for field in ("numeric_representation", "memory_management", "access_semantics", "implementation_strategy"):
+                self.assertTrue(implementation.get(field), f"{language} missing {field}")
 
     def test_expands_classes_directory_for_jvm_adapters(self):
         command = expand(["javac", "-d", "{classes}", "{source}"],
