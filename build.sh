@@ -252,35 +252,12 @@ verify_rev tree-sitter "runtime tree-sitter" "$TS_COMMIT"
 verify_rev tcc "TCC" "$TCC_COMMIT"
 
 
-#─── Build via zig build ───
+#─── Build targets (native + WASM) ───
+# Les deux cibles utilisent des caches et prefixes distincts. Le helper
+# active le parallélisme uniquement si le budget CPU/RAM est suffisant,
+# ou sur demande explicite via HEAVEN_PARALLEL_BUILDS=1.
 cp core/test_suite.hvn src/vessel/public/test_suite.hvn
-
-# WASM : optionnel, desactive via HEAVEN_NO_WASM=1.
-# Mis a jour 2026-11-17 : wasm32-freestanding COMPILE sans erreur, en
-# Debug comme en ReleaseSmall (mesure Guix / Zig 0.15.2). L'ancien
-# commentaire (std.posix / std.Thread bloquants, CI forcee a
-# HEAVEN_NO_WASM=1) est perime. Le flag reste utile pour les builds
-# rapides, mais n'est plus un contournement necessaire.
-# Distinct (obsolète depuis REPL web) : `@puts` dans MIR→WAT trap,
-# mais aucun .hvn ne l'utilise. Le REPL web passe par `heavenEval` (buffered).
-if [ "${HEAVEN_NO_WASM:-0}" = "1" ]; then
-    echo "[FORGE] WASM desactive (HEAVEN_NO_WASM=1)."
-else
-    echo "[FORGE] Building wasm (nécessaire pour @embedFile)..."
-    zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
-    cp zig-out/bin/heaven-freestanding.wasm src/vessel/public/heaven.wasm
-    mkdir -p site/repl
-    cp zig-out/bin/heaven-freestanding.wasm site/repl/heaven.wasm
-fi
-
-echo "[FORGE] Compilation native..."
-# D20 : ReleaseFast par defaut pour la recursion profonde.
-# Debug limitait f a ~130 niveaux (a cause des frames Debug non
-# optimisees). ReleaseFast monte a ~500-1000.
-zig build -Doptimize=ReleaseFast
-
-echo "[FORGE] Tests..."
-zig build test
+bash scripts/build_targets.sh "$ROOT_DIR"
 
 #─── Documentation factuelle ───
 # Regenere les chiffres du README (tests, dates) pour eviter que le
