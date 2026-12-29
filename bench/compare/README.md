@@ -47,3 +47,15 @@ Le workload `fib_recursive_30` compte 2 692 537 appels récursifs selon la récu
 Le timeout est déclenché si le processus est encore vivant lors du contrôle après l'échéance. Si `wait4(WNOHANG)` observe déjà un enfant terminé, le résultat est conservé : l'API ne fournit pas l'instant de sortie et le retard de réveil du parent ne permet pas de prouver un dépassement.
 
 Les fixtures Zig écrivent explicitement sur stdout avec `std.fs.File.stdout().writeAll`. `std.debug.print` est réservé au diagnostic stderr et ne satisfait pas le contrat de sortie exacte.
+
+
+## Contrat de profil de comparaison du manifeste
+
+Chaque workload déclare maintenant `comparison_profile` :
+
+- `idiomatic` : stratégies différentes permises ; `algorithm_profile_id` doit être nul.
+- `algorithmically_controlled` : `algorithm_profile_id` obligatoire et non vide ; toutes les implémentations doivent déclarer la même valeur `algorithmic_strategy`.
+
+Le runner refuse les profils incomplets ou contradictoires avant compilation. Le rapport JSON et le CSV conservent le profil et l'identifiant d'algorithme pour empêcher qu'un rapport aval mélange implicitement les catégories.
+
+Cette validation vérifie la cohérence des déclarations du manifeste. Elle ne prouve pas l'équivalence algorithmique des sources ni du code machine. La revue des fixtures, le compte de travail et les sorties exactes restent nécessaires.
