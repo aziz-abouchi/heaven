@@ -15,7 +15,11 @@ pub const ClockIdentity = struct {
     epoch: u64,
 
     pub fn isIdentified(self: ClockIdentity) bool {
-        return self.domain != .unavailable;
+        if (self.domain == .unavailable) return false;
+        for (self.instance) |byte| {
+            if (byte != 0) return true;
+        }
+        return false;
     }
 
     pub fn sameOrigin(a: ClockIdentity, b: ClockIdentity) bool {
@@ -234,4 +238,11 @@ test "clock-qualified instants require an identified origin" {
     try std.testing.expect((try Instant.compare(a, .{ .clock = other, .timestamp_ns = 1 })) == null);
     const unknown = Instant{ .clock = .{ .domain = .unavailable, .instance = [_]u8{0} ** 16, .epoch = 0 }, .timestamp_ns = 0 };
     try std.testing.expectError(error.UnidentifiedClock, unknown.validate());
+}
+
+
+test "clock identity rejects an all-zero instance sentinel" {
+    const invalid = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{0} ** 16, .epoch = 1 };
+    try std.testing.expect(!invalid.isIdentified());
+    try std.testing.expectError(error.UnidentifiedClock, (Instant{ .clock = invalid, .timestamp_ns = 0 }).validate());
 }
