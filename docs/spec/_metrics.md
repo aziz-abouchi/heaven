@@ -685,7 +685,7 @@ Le contrat d'attribution couvre maintenant quelques familles supplémentaires sa
 - `wall_time` : processus (profiler/OS, horloge monotone ou realtime, fenêtre non nulle) et nœud distant (agent distant, fenêtre non nulle, provenance déclarée).
 - `rss` et `peak_rss` : uniquement observations ponctuelles de processus provenant du profiler ou de l'OS ; elles ne sont pas rendues additives.
 - `temperature` et `frequency` : uniquement scope device/hardware_domain avec compteur matériel et horloge device ; aucune requalification en métrique processus.
-- `cpu_time`, `instructions` et `allocations` : chemin de compteurs conservateur ; scope tâche/acteur exige un compteur moteur, une horloge thread CPU, une fenêtre exclusive et les liaisons worker/tâche/acteur. Le scope processus exige une source profiler/OS et une horloge process CPU.
+- `cpu_time` : scope tâche/acteur avec compteur moteur, horloge thread CPU, fenêtre exclusive et liaisons worker/tâche/acteur ; scope processus avec source profiler/OS et horloge process CPU. `allocations` utilise une horloge monotone, avec liaison exclusive au scope tâche/acteur ou compteur profiler/OS au scope processus. `instructions` reste refusé tant que le provider ne décrit pas multiplexage, échantillonnage, filtres de privilège et reset.
 - `network_bytes` reste refusé : HVP2 v2 ne porte pas la direction, l'identité interface/socket, ni les sémantiques retransmission/framing nécessaires pour éviter le double comptage.
 
 Cette première tranche est une politique d'acceptation, pas une preuve d'exactitude du collecteur. Les booléens et identifiants d'évidence restent des déclarations non authentifiées. Les métriques RSS/peak RSS restent des gauges/high-water marks et ne sont pas admissibles dans les primitives additives existantes. Les compteurs allocations/instructions ne sont acceptés que si le provider fournit le contrat de compteur correspondant ; la matrice devra encore être affinée par provider avant toute attribution plus fine.
@@ -694,3 +694,8 @@ Cette première tranche est une politique d'acceptation, pas une preuve d'exacti
 #### Raffinement des horloges par sémantique de compteur
 
 Les compteurs d'allocations ne sont pas des compteurs de temps CPU. Leur fenêtre d'observation utilise une horloge monotone, y compris au scope tâche/acteur, avec une association exclusive worker/tâche. Les compteurs CPU et instructions peuvent utiliser une horloge thread CPU au scope tâche/acteur et une horloge process CPU au scope processus. Les observations RSS/peak RSS doivent maintenant porter une horloge monotone identifiée et un timestamp non nul ; une valeur ponctuelle sans repère temporel n'est pas considérée suffisamment attribuable. Cette politique est conservatrice et ne prétend pas résoudre les identités d'horloge entre nœuds, qui restent traitées par le contrat ClockIdentity.
+
+
+#### Refus conservateur des compteurs d'instructions
+
+Le compteur `instructions` reste `insufficient_evidence` dans la matrice v2 actuelle, y compris au scope processus. Les providers de compteurs d'instructions peuvent multiplex(er) des événements, échantillonner, appliquer des filtres de privilège ou exposer des règles de reset différentes. Le couple source/horloge générique de HVP2 v2 ne suffit pas à caractériser ces propriétés. L'acceptation est différée à un contrat provider-aware versionné (issue #550), plutôt que déduite d'une source OS ou d'une horloge CPU.
