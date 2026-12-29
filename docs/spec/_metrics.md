@@ -803,9 +803,10 @@ un intervalle prétendument continu. `matches` lie l'enregistrement au
 `ClockIdentity` complet.
 
 **Limite de confiance :** `validate` et `describesGap` ne sont
-pas des vérificateurs cryptographiques. Le niveau `authenticated_claim`
-reste une déclaration structurée tant qu'un vérificateur de confiance n'a
-pas authentifié la référence et l'identité du vérificateur. Cette première
+pas des vérificateurs cryptographiques. Les niveaux `verification_claim` et `verified_claim` restent des déclarations
+portées par l'enregistrement. Seul un vérificateur de confiance, exécuté à
+la frontière d'autorité, peut établir qu'une attestation est valide et
+admissible. Les noms des champs ne constituent jamais cette vérification. Cette première
 version ne permet donc pas encore à `CounterTracker` de franchir un trou.
 Le tracker reste conservateur et rebase sans delta. L'intégration d'une
 évidence vérifiée à #565 est distincte.
