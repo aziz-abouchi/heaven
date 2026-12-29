@@ -1,6 +1,6 @@
 # GREEN & FAST — comparaison native inter-langages
 
-Ce banc compare des **programmes compilés**, pas des interpréteurs à des exécutables natifs. Deux workloads communs sont disponibles : `sum_squares(3_000_000)` pour le calcul CPU et `memory_touch(1_000_000)` pour allouer, écrire, relire et libérer un buffer de 8 MiB. Chaque binaire Heaven/C/Rust/Zig doit produire exactement la sortie attendue sur stdout (un seul saut de ligne final est normalisé) avant que ses mesures soient acceptées ; stderr reste réservé aux diagnostics et ne peut pas valider un résultat.
+Ce banc compare des **programmes compilés**, pas des interpréteurs à des exécutables natifs. Deux tâches observables communes sont disponibles : `sum_squares(3_000_000)` et `memory_touch(1_000_000)`. Attention : Heaven utilise actuellement la récursion terminale pour la somme et des fonctions récursives pour le remplissage/lecture mémoire, tandis que C, Rust et Zig utilisent des boucles. Les sorties et comptes d'éléments sont comparables, mais les stratégies d'implémentation ne sont pas identiques. Ces mesures caractérisent les fixtures actuelles, pas un classement pur des langages. Chaque binaire Heaven/C/Rust/Zig doit produire exactement la sortie attendue sur stdout (un seul saut de ligne final est normalisé) avant que ses mesures soient acceptées ; stderr reste réservé aux diagnostics et ne peut pas valider un résultat.
 
 ## Lancer
 
@@ -31,7 +31,7 @@ Chaque workload déclare un nom d'unité et un nombre d'unités par invocation. 
 
 ## Équité et limites
 
-Les implémentations effectuent le même calcul, sur la même entrée, avec la même sortie attendue et des binaires optimisés pour la machine hôte. Les versions et options restent visibles. Le workload initial est volontairement étroit : il valide la chaîne comparative, pas un classement universel des langages. Ajouter des workloads de croissance/réallocation, chaînes, parsing, I/O et concurrence avant toute conclusion générale. Le workload mémoire actuel mesure le RSS de processus mais pas encore les compteurs d'allocations/copies.
+Les implémentations produisent le même résultat observable sur la même entrée et des binaires optimisés pour la machine hôte. Elles ne suivent pas toutes la même stratégie algorithmique (récursion Heaven contre boucles C/Rust/Zig) : cette différence doit être conservée dans l'interprétation, et ne permet pas d'isoler le coût intrinsèque du langage. Les versions et options restent visibles. Le workload initial est volontairement étroit : il valide la chaîne comparative, pas un classement universel des langages. Ajouter des workloads de croissance/réallocation, chaînes, parsing, I/O et concurrence avant toute conclusion générale. Le workload mémoire actuel mesure le RSS de processus mais pas encore les compteurs d'allocations/copies.
 
 Les résultats Heaven doivent être comparés au chemin **QBE natif compilé**. Le temps de compilation est séparé du temps d'exécution. L'interpréteur Heaven et WASM restent des profils distincts et ne sont pas mélangés à ce classement natif.
 
