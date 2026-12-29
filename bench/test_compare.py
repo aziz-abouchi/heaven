@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
-from run import energy_delta, expand, is_dominated, observed_output, pareto_axes, percentile, run_measured
+from run import energy_delta, expand, is_dominated, observed_output, pareto_axes, percentile, randomized_order, run_measured
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -32,6 +32,16 @@ class GreenFastHarnessTests(unittest.TestCase):
         command = expand(["javac", "-d", "{classes}", "{source}"],
                          {"classes": "/tmp/classes", "source": "/tmp/Main.java"})
         self.assertEqual(command, ["javac", "-d", "/tmp/classes", "/tmp/Main.java"])
+
+    def test_randomized_order_is_reproducible_and_does_not_mutate_manifest(self):
+        implementations = [{"language": name} for name in ("Heaven", "C", "Rust", "Zig", "Java", "Node")]
+        original = list(implementations)
+        first = randomized_order(implementations, 1847)
+        second = randomized_order(implementations, 1847)
+        self.assertEqual(first, second)
+        self.assertEqual(implementations, original)
+        self.assertEqual(sorted(x["language"] for x in first), sorted(x["language"] for x in original))
+        self.assertNotEqual([x["language"] for x in first], [x["language"] for x in original])
 
     def test_energy_counter_wraparound(self):
         before = {"value_uj": 990, "max_uj": 1000, "domain": "package"}
