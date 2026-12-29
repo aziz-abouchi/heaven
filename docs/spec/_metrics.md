@@ -497,3 +497,45 @@ domaines. Elle ne modifie pas les champs ni les octets HVP2 v2. Le codec v2
 ne sérialise pas encore `ClockIdentity` : son transport exige une version
 ultérieure ou un conteneur versionné distinct. Aucune comparaison inter-origines
 n'est autorisée par `Window.compareStart`.
+
+
+### Validation des fenêtres avant comparaison
+
+La tranche #534 a été durcie dans #536 : `Window.validate()` rejette
+également une origine `unavailable`. `durationNs()` ne produit donc pas une durée
+à partir de timestamps dont l'origine n'est pas identifiée. `compareStart()`
+valide les deux fenêtres avant toute comparaison ; une fenêtre inversée ou
+non identifiée produit une erreur, tandis que deux fenêtres valides d'origines
+différentes produisent `null`. Une absence de comparabilité n'est ainsi pas
+confondue avec une fenêtre mal formée.
+
+Les identifiants d'instance et d'époque restent des assertions du collecteur,
+pas une preuve d'authenticité. Le contrat ne valide pas non plus la synchronisation
+entre horloges distinctes.
+
+
+`Window.overlaps(a, b)` applique les mêmes validations et retourne
+`null` si les origines diffèrent. Pour une origine commune, le chevauchement
+suit la sémantique des intervalles semi-ouverts : deux fenêtres adjacentes
+ne se chevauchent pas, et une fenêtre vide ne chevauche aucune fenêtre.
+Cette primitive permet aux futurs agrégateurs de refuser l'addition naïve
+de fenêtres qui se recouvrent ; elle ne prouve pas que deux fenêtres
+constituent une partition ni que leurs mesures sont additives.
+
+
+`Window.intersection(a, b)` calcule l'intersection non vide de deux
+fenêtres valides partageant la même origine. Elle retourne `null` si les
+origines diffèrent ou si l'intersection est vide (fenêtres disjointes,
+adjacentes ou de longueur nulle). Les deux opérandes sont validés avant
+calcul. Cette opération est une primitive géométrique sur les fenêtres ;
+elle ne signifie pas que les valeurs métriques associées sont additives,
+ni qu'une observation peut être découpée sans règle propre au fournisseur.
+
+
+La comparabilité de deux fenêtres exige l'égalité des trois composantes de
+`ClockIdentity` : domaine, identifiant d'instance et epoch. L'égalité du seul
+`ClockDomain` (par exemple `monotonic`) ne suffit pas : deux horloges
+monotones distinctes, ou deux sessions de la même horloge après redémarrage,
+ne partagent pas nécessairement une origine. Les tests de `compareStart`
+exercent l'ordre total des timestamps uniquement dans le cas d'une origine
+identique et refusent les comparaisons entre instances ou domaines différents.
