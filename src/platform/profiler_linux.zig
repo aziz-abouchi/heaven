@@ -12,6 +12,7 @@ pub const ResourceUsage = struct {
     stime: TimeVal,
     maxrss: usize,
     max_rss_bytes: usize,
+    cpu_time_available: bool = true,
 };
 
 pub fn getResourceUsage() ResourceUsage {
