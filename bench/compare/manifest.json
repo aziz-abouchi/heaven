@@ -125,12 +125,77 @@
             "go",
             "version"
           ]
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "source": "bench/compare/programs/sum_squares.java",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "SumSquares"
+          ],
+          "source_git_blob_sha1": "9c4f1f8ab1bb44db0e6f6ca028f0ccc4d28aaccb",
+          "algorithmic_strategy": "iterative_loop",
+          "compile_kind": "compile",
+          "runtime": "java",
+          "runtime_engine": "HotSpot JVM",
+          "version_command": [
+            "javac",
+            "--version"
+          ],
+          "numeric_representation": "signed long (64-bit)",
+          "memory_management": "long[] managed by JVM GC",
+          "access_semantics": "ordinary array accesses",
+          "implementation_strategy": "iterative loops"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (syntax check; execution on V8)",
+          "source": "bench/compare/programs/sum_squares.js",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "source_git_blob_sha1": "8d4d9a6a2342f5655b16d86ba68d1d0c6b0022d5",
+          "algorithmic_strategy": "iterative_loop",
+          "compile_kind": "syntax_check_only",
+          "runtime": "node",
+          "runtime_engine": "V8",
+          "version_command": [
+            "node",
+            "--version"
+          ],
+          "engine_version_command": [
+            "node",
+            "-p",
+            "process.versions.v8"
+          ],
+          "numeric_representation": "BigInt",
+          "memory_management": "BigInt values managed by V8",
+          "access_semantics": "BigInt arithmetic",
+          "implementation_strategy": "iterative loops"
         }
       ],
       "work_unit_name": "terms",
       "work_units_per_invocation": 3000000,
       "comparison_profile": "idiomatic",
-      "algorithm_profile_id": null
+      "algorithm_profile_id": null,
+      "profile": "cold_process_exact_integer",
+      "comparison_class": "same_result_different_control_flow",
+      "comparability_notes": "Java uses long and HotSpot; Node uses BigInt and V8. JavaScript --check is syntax validation, not compilation. All implementations share the exact integer result, but control-flow strategies differ."
     },
     {
       "id": "memory_touch_1m",
@@ -254,12 +319,77 @@
             "go",
             "version"
           ]
+        },
+        {
+          "language": "Java",
+          "compiler": "javac / java (JDK version recorded)",
+          "source": "bench/compare/programs/memory_touch.java",
+          "compile": [
+            "javac",
+            "-d",
+            "{classes}",
+            "{source}"
+          ],
+          "run": [
+            "java",
+            "-cp",
+            "{classes}",
+            "MemoryTouch"
+          ],
+          "source_git_blob_sha1": "4c716eebae5470db69c1fc611546f991629f196f",
+          "algorithmic_strategy": "iterative_loop",
+          "compile_kind": "compile",
+          "runtime": "java",
+          "runtime_engine": "HotSpot JVM",
+          "version_command": [
+            "javac",
+            "--version"
+          ],
+          "numeric_representation": "signed long (64-bit)",
+          "memory_management": "long[] managed by JVM GC",
+          "access_semantics": "ordinary array accesses",
+          "implementation_strategy": "allocate, write, read and sum with iterative loops"
+        },
+        {
+          "language": "JavaScript (Node.js)",
+          "compiler": "Node.js (syntax check; execution on V8)",
+          "source": "bench/compare/programs/memory_touch.js",
+          "compile": [
+            "node",
+            "--check",
+            "{source}"
+          ],
+          "run": [
+            "node",
+            "{source}"
+          ],
+          "source_git_blob_sha1": "ef5d20053f4f040e63508ddc582226067c9eb3bd",
+          "algorithmic_strategy": "iterative_loop",
+          "compile_kind": "syntax_check_only",
+          "runtime": "node",
+          "runtime_engine": "V8",
+          "version_command": [
+            "node",
+            "--version"
+          ],
+          "engine_version_command": [
+            "node",
+            "-p",
+            "process.versions.v8"
+          ],
+          "numeric_representation": "BigInt / BigInt64Array",
+          "memory_management": "BigInt64Array managed by V8",
+          "access_semantics": "typed-array writes and reads with BigInt conversion",
+          "implementation_strategy": "allocate, write, read and sum with iterative loops"
         }
       ],
       "work_unit_name": "element_accesses",
       "work_units_per_invocation": 2000000,
       "comparison_profile": "idiomatic",
-      "algorithm_profile_id": null
+      "algorithm_profile_id": null,
+      "profile": "cold_process_memory_and_allocation",
+      "comparison_class": "same_result_different_memory_models",
+      "comparability_notes": "Java uses a GC-managed long[]; Node uses a V8-managed BigInt64Array. Allocation, memory model and access semantics differ, so measurements are descriptive per implementation, not a strict equal-machine-work ranking."
     },
     {
       "id": "fib_recursive_30",
