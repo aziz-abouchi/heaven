@@ -1,6 +1,6 @@
 # Outils de profiling et d'optimisation GREEN & FAST
 
-**Statut :** outil diagnostic Linux `perf stat` fusionné dans main ; correction en cours du contrat d'indisponibilité des compteurs CPU dans le profiler interne. Cette spécification ne revendique pas une collecte exhaustive.
+**Statut :** outil diagnostic Linux `perf stat` fusionné dans main ; contrat d'indisponibilité des compteurs CPU corrigé dans #736. Cette spécification ne revendique pas une collecte exhaustive. Le contrat d'architecture cible est décrit dans [`_native_observability.md`](./_native_observability.md).
 
 ## Objectif
 
