@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "suite": "heaven-green-fast-cross-language",
-  "description": "Equivalent sum-of-squares workload; optimized native binaries; exact output checked before measurement.",
+  "description": "Cross-language native benchmark suite. Fixtures verify equal observable outputs, but implementation strategies may differ; strategy-specific results must not be interpreted as a universal language ranking.",
   "workloads": [
     {
       "id": "sum_squares_3m",
-      "description": "Tail-recursive Heaven / iterative C, Rust and Zig sum of squares; 3,000,000 terms.",
+      "description": "Same sum-of-squares result and 3,000,000 terms; Heaven uses tail recursion while C/Rust/Zig use loops. This is a strategy comparison, not an algorithmically identical implementation.",
       "expected_stdout": "9000004500000500000",
       "unit": "one complete sum_squares(3_000_000)",
       "implementations": [
@@ -86,7 +86,7 @@
     },
     {
       "id": "memory_touch_1m",
-      "description": "Allocate one 8 MiB i64 buffer, initialize every element, checksum it and release it.",
+      "description": "Same allocation size, element values and checksum; Heaven currently uses recursive fill/read functions while C/Rust/Zig use loops. This is a strategy comparison, not an algorithmically identical implementation.",
       "expected_stdout": "499999500000",
       "unit": "one 8 MiB allocation + 1,000,000 writes + 1,000,000 reads + free",
       "implementations": [
