@@ -65,6 +65,7 @@ pub const Lease = struct {
     /// Freeze the current owner and create a one-shot transfer ticket.
     pub fn beginTransfer(self: *Lease, token: Token, next_owner: u64) LeaseError!TransferTicket {
         try self.validate(token);
+        if (next_owner == 0) return error.MissingIdentity;
         if (next_owner == self.owner_id) return error.InvalidTransfer;
         // Reserve the generation increment before freezing the current owner.
         if (self.generation == std.math.maxInt(u64)) return error.GenerationExhausted;
@@ -123,13 +124,13 @@ pub const Lease = struct {
     }
 
     fn allZero(bytes: []const u8) bool {
-    for (bytes) |byte| {
-        if (byte != 0) return false;
+        for (bytes) |byte| {
+            if (byte != 0) return false;
+        }
+        return true;
     }
-    return true;
-}
 
-fn token(self: *const Lease) Token {
+    fn token(self: *const Lease) Token {
         return .{ .stream_id = self.stream_id, .owner_id = self.owner_id, .generation = self.generation };
     }
 };
@@ -138,6 +139,22 @@ test "lease rejects zero stream and owner identities" {
     var lease = Lease{};
     try std.testing.expectError(error.MissingIdentity, lease.claim([_]u8{0} ** 16, 1));
     try std.testing.expectError(error.MissingIdentity, lease.claim([_]u8{1} ** 16, 0));
+}
+
+test "transfer rejects a zero destination owner" {
+    var lease = Lease{};
+    const token = try lease.claim([_]u8{10} ** 16, 100);
+    try std.testing.expectError(error.MissingIdentity, lease.beginTransfer(token, 0));
+    try std.testing.expect(!lease.transfer_pending);
+}
+
+test "transfer identifier exhaustion leaves the lease writable" {
+    var lease = Lease{};
+    const token = try lease.claim([_]u8{11} ** 16, 110);
+    lease.transfer_serial = std.math.maxInt(u64);
+    try std.testing.expectError(error.TransferIdExhausted, lease.beginTransfer(token, 111));
+    try lease.validate(token);
+    try std.testing.expect(!lease.transfer_pending);
 }
 
 test "lease permits one owner and rejects duplicate claims" {
