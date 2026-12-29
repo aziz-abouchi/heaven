@@ -802,8 +802,9 @@ un intervalle prétendument continu. `matches` lie l'enregistrement au
 `ProviderContract.computeId()`, à l'identité/version du provider et au
 `ClockIdentity` complet.
 
-**Limite de confiance :** `validate` et `describesGap` ne sont
-pas des vérificateurs cryptographiques. Les niveaux `verification_claim` et `verified_claim` restent des déclarations
+**Limite de confiance :** `validate` et `hasGap` sont purement structurels. `hasGap` rapporte seulement
+si l'intervalle déclare des séquences manquantes ; il ne qualifie ni le niveau
+de confiance ni l'autorisation de produire un delta. Les niveaux `verification_claim` et `verified_claim` restent des déclarations
 portées par l'enregistrement. Seul un vérificateur de confiance, exécuté à
 la frontière d'autorité, peut établir qu'une attestation est valide et
 admissible. Les noms des champs ne constituent jamais cette vérification. Cette première
