@@ -2443,8 +2443,11 @@ const NativeParser = struct {
                 // Mots-cles qui terminent une application : `then`,
                 // `else`, `in` ne sont jamais des arguments juxtaposes.
                 if (t.kind == .ident and
-                    (eq(t.text, "then") or eq(t.text, "else") or eq(t.text, "in")))
+                    (eq(t.text, "then") or eq(t.text, "else") or eq(t.text, "in") or
+                     eq(t.text, "and") or eq(t.text, "or")))
                 {
+                    // Logical infix keywords belong to parseExpr's Pratt
+                    // loop, never to juxtaposed function arguments.
                     break;
                 }
                 const arg = try self.parsePrimary();
