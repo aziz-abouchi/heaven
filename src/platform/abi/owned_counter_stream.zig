@@ -14,6 +14,7 @@ pub const TransferTicket = lease_mod.TransferTicket;
 pub const ObservationResult = tracker_mod.ObservationResult;
 pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
+pub const Instant = clock_mod.Instant;
 pub const BoundObservation = observation_mod.BoundObservation;
 
 /// Sequence is paired with its validated observation. The counter clock is
@@ -23,7 +24,7 @@ pub const BoundCounterSample = struct {
     observation: BoundObservation,
 };
 
-pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue, BoundReplayConflict, BoundReplayIdentityUnavailable, MissingObservationClock };
+pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue, BoundReplayConflict, BoundReplayIdentityUnavailable, MissingObservationClock, ObservationClockOriginChanged, ObservationTimestampRegressed };
 
 pub const OwnedCounterStream = struct {
     lease: lease_mod.Lease = .{},
@@ -33,6 +34,8 @@ pub const OwnedCounterStream = struct {
     /// Full identity of the last accepted typed observation. Null means the
     /// baseline was created or most recently advanced through the raw API.
     last_bound_observation: ?BoundObservation = null,
+    /// Last accepted collection instant; null after any raw ingestion.
+    last_observation_instant: ?Instant = null,
 
     pub fn init(stream_id: [16]u8, owner_id: u64, contract: ProviderContract, clock: ClockIdentity) StreamError!struct { stream: OwnedCounterStream, token: Token } {
         contract.validate() catch return error.InvalidContract;
@@ -51,6 +54,7 @@ pub const OwnedCounterStream = struct {
         // The raw path carries no envelope identity. Do not retain a stale
         // binding that could authorize a later typed replay.
         self.last_bound_observation = null;
+        self.last_observation_instant = null;
         return result;
     }
 
@@ -89,13 +93,28 @@ pub const OwnedCounterStream = struct {
             const previous_bound = self.last_bound_observation orelse
                 return error.BoundReplayIdentityUnavailable;
             if (!std.meta.eql(previous_bound, bound)) return error.BoundReplayConflict;
+        } else if (self.last_observation_instant) |previous_instant| {
+            const instant = Instant{
+                .clock = bound.observation_clock.?,
+                .timestamp_ns = bound.envelope.observed_at_ns,
+            };
+            try instant.validate();
+            if (!previous_instant.clock.sameOrigin(instant.clock))
+                return error.ObservationClockOriginChanged;
+            if (instant.timestamp_ns < previous_instant.timestamp_ns)
+                return error.ObservationTimestampRegressed;
         }
 
         const result = try self.tracker.observe(self.contract, self.clock, sequence, value);
         switch (result) {
             .duplicate => {},
-            .baseline, .delta, .continuity_lost, .counter_discontinuity =>
-                self.last_bound_observation = bound,
+            .baseline, .delta, .continuity_lost, .counter_discontinuity => {
+                self.last_bound_observation = bound;
+                self.last_observation_instant = .{
+                    .clock = bound.observation_clock.?,
+                    .timestamp_ns = bound.envelope.observed_at_ns,
+                };
+            },
         }
         return result;
     }
@@ -118,6 +137,7 @@ pub const OwnedCounterStream = struct {
         try self.lease.release(token);
         self.tracker.reset();
         self.last_bound_observation = null;
+        self.last_observation_instant = null;
     }
 };
 
@@ -392,6 +412,58 @@ test "bound replay identity survives transfer and clears on release" {
     try std.testing.expect(!initialized.stream.tracker.initialized);
 }
 
+
+test "collection timestamps must be nondecreasing within one clock origin" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA2} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA2} ** 16, 0xA2, fixtureContract(), clock);
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.envelope.observed_at_ns = 100;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    var equal_time = try fixtureBound(fixtureContract(), .{ .measured = 110 }, .exact);
+    equal_time.envelope.observed_at_ns = 100;
+    const equal_result = try initialized.stream.observeBound(initialized.token, 2, equal_time);
+    try std.testing.expectEqual(@as(u64, 10), equal_result.delta.value);
+
+    var backwards = try fixtureBound(fixtureContract(), .{ .measured = 120 }, .exact);
+    backwards.envelope.observed_at_ns = 99;
+    try std.testing.expectError(error.ObservationTimestampRegressed, initialized.stream.observeBound(initialized.token, 3, backwards));
+    try std.testing.expectEqual(@as(u64, 2), initialized.stream.tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 110), initialized.stream.tracker.previous);
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.last_observation_instant.?.timestamp_ns);
+}
+
+test "collection clock origin change is rejected atomically" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA3} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA3} ** 16, 0xA3, fixtureContract(), clock);
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.envelope.observed_at_ns = 10;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    var changed = try fixtureBound(fixtureContract(), .{ .measured = 110 }, .exact);
+    changed.envelope.observed_at_ns = 11;
+    changed.observation_clock.?.epoch += 1;
+    try std.testing.expectError(error.ObservationClockOriginChanged, initialized.stream.observeBound(initialized.token, 2, changed));
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
+    try std.testing.expectEqual(@as(u64, 10), initialized.stream.last_observation_instant.?.timestamp_ns);
+}
+
+test "raw ingestion clears collection-clock continuity" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA4} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA4} ** 16, 0xA4, fixtureContract(), clock);
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.envelope.observed_at_ns = 100;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+    _ = try initialized.stream.observe(initialized.token, 2, 110);
+    try std.testing.expect(initialized.stream.last_observation_instant == null);
+
+    var next = try fixtureBound(fixtureContract(), .{ .measured = 120 }, .exact);
+    next.envelope.observed_at_ns = 1;
+    const result = try initialized.stream.observeBound(initialized.token, 3, next);
+    try std.testing.expectEqual(@as(u64, 10), result.delta.value);
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.last_observation_instant.?.timestamp_ns);
+}
 
 test "deterministic bounded stream replay properties" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA1} ** 16, .epoch = 9 };
