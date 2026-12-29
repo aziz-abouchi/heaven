@@ -947,3 +947,12 @@ exigent une politique de reset et peuvent être suivis par `CounterTracker`.
 Un `delta` déjà dérivé déclare `reset = not_applicable` et
 `wrap_bits = 0`. La largeur et la politique de wrap appartiennent au
 compteur source en amont, pas à la quantité delta.
+
+
+La validation du contrat provider interdit également à un chemin de collecte
+`sampled` ou `multiplexed` de publier une qualité `exact`. La qualité
+`estimated` ou `partial` peut rester légitime même pour un provider déclaré
+`exact`, car elle peut refléter une autre limite de mesure. Le tracker
+cumulatif ne sait toutefois pas encore propager ces deux qualités : son
+adaptateur `observeSample` les refuse plutôt que de les réduire à un delta
+`exact` ou `sampled`. La propagation complète relève de #585.
