@@ -3456,22 +3456,25 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         while (true) {
             const proc_cur = engine.processes.getPtr(pid_u32) orelse return error.ProcessNotFound;
             if (proc_cur.mailbox.items.len == 0) break;
-            const msg_val = proc_cur.mailbox.orderedRemove(0);
 
-            var new_env = try Env.create(engine.allocator);
+            // Préparer complètement l'environnement avant de retirer le
+            // message : une erreur d'allocation/copie ne doit jamais le
+            // faire disparaître de la mailbox.
+            var new_env = try env.clone(engine.allocator);
             defer new_env.unref();
-            var it_env = env.bindings.iterator();
-            while (it_env.next()) |entry| {
-                try new_env.put(entry.key_ptr.*, entry.value_ptr.*);
-            }
+            try new_env.bindings.ensureTotalCapacity(
+                engine.allocator,
+                new_env.bindings.count() + @as(usize, @intCast(@min(clause.num_patterns, 2))),
+            );
 
+            const msg_val = proc_cur.mailbox.orderedRemove(0);
             if (clause.num_patterns >= 1) {
                 const p1 = store.get(clause.patterns[0]);
-                if (p1.tag == .sym) try new_env.put(p1.payload, current_state);
+                if (p1.tag == .sym) new_env.bindings.putAssumeCapacity(p1.payload, current_state);
             }
             if (clause.num_patterns >= 2) {
                 const p2 = store.get(clause.patterns[1]);
-                if (p2.tag == .sym) try new_env.put(p2.payload, msg_val);
+                if (p2.tag == .sym) new_env.bindings.putAssumeCapacity(p2.payload, msg_val);
             }
 
             // Preemptif : budget par message (10k reductions).
