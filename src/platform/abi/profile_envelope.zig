@@ -91,6 +91,8 @@ pub const AttributionEvidence = struct {
     worker_id: ?u64 = null,
     task_id: ?u64 = null,
     exclusive_window: bool = false,
+    worker_task_binding: bool = false,
+    actor_membership_bound: bool = false,
     provenance_bound: bool = false,
 };
 
@@ -113,13 +115,16 @@ pub fn assessAttribution(
                 }
                 if (evidence.subject_id == null or evidence.worker_id == null or
                     evidence.task_id == null or !evidence.exclusive_window or
-                    !evidence.provenance_bound)
+                    !evidence.worker_task_binding or !evidence.provenance_bound)
                 {
                     break :blk .insufficient_evidence;
                 }
                 // For task scope, the declared subject must be the measured task.
                 // Actor scope needs an actor/task membership proof from the caller.
                 if (target == .task and evidence.subject_id.? != evidence.task_id.?) {
+                    break :blk .insufficient_evidence;
+                }
+                if (target == .actor and !evidence.actor_membership_bound) {
                     break :blk .insufficient_evidence;
                 }
                 break :blk .direct;
@@ -252,7 +257,7 @@ test "attribution rejects process CPU relabelled as task CPU" {
     try e.validate();
     try std.testing.expectEqual(
         AttributionDecision.incompatible_source_or_clock,
-        assessAttribution(e, .task, .{ .subject_id = 7, .worker_id = 2, .task_id = 7, .exclusive_window = true, .provenance_bound = true }),
+        assessAttribution(e, .task, .{ .subject_id = 7, .worker_id = 2, .task_id = 7, .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true }),
     );
 }
 
@@ -265,11 +270,15 @@ test "attribution requires worker mapping and exclusive window for task CPU" {
     };
     const incomplete = AttributionEvidence{ .subject_id = 7, .worker_id = 2, .task_id = 7, .provenance_bound = true };
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, incomplete));
-    const complete = AttributionEvidence{ .subject_id = 7, .worker_id = 2, .task_id = 7, .exclusive_window = true, .provenance_bound = true };
+    const complete = AttributionEvidence{ .subject_id = 7, .worker_id = 2, .task_id = 7, .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true };
     try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(e, .task, complete));
     var mismatched = complete;
     mismatched.subject_id = 8;
     try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, mismatched));
+
+    var unbound = complete;
+    unbound.worker_task_binding = false;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, unbound));
 }
 
 test "attribution keeps process CPU process-scoped" {
@@ -304,3 +313,22 @@ test "attribution preserves unavailable instead of inventing zero" {
     };
     try std.testing.expectEqual(AttributionDecision.unavailable, assessAttribution(e, .task, .{}));
 }
+
+test "attribution actor scope requires explicit membership evidence" {
+    const e = Envelope{
+        .kind = .cpu_time, .unit = .nanoseconds, .scope = .actor,
+        .source = .engine_counter, .value = .{ .measured = 120 },
+        .clock_domain = .thread_cpu, .quality = .exact,
+        .availability_reason = .none,
+    };
+    const evidence = AttributionEvidence{
+        .subject_id = 11, .worker_id = 2, .task_id = 7,
+        .exclusive_window = true, .worker_task_binding = true,
+        .provenance_bound = true,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .actor, evidence));
+    var bound = evidence;
+    bound.actor_membership_bound = true;
+    try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(e, .actor, bound));
+}
+
