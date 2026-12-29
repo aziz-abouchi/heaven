@@ -3258,13 +3258,18 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
         if (!proc.alive) return error.ProcessDead;
-        try proc.mailbox.append(engine.allocator, msg_val);
-        // MPST : si msg = literal string, append a la trace.
+        // Reserve both destinations before publishing either side: an OOM
+        // must not enqueue a message without its corresponding MPST trace.
         const msg_node = store.get(msg_val);
-        if (msg_node.tag == .lit) {
-            const ml = store.lits.items[msg_node.aux];
-            if (ml == .str) try proc.trace.append(engine.allocator, ml.str);
-        }
+        const trace_label: ?expr.Sym = if (msg_node.tag == .lit and
+            store.lits.items[msg_node.aux] == .str)
+            store.lits.items[msg_node.aux].str
+        else
+            null;
+        if (trace_label != null) try proc.trace.ensureUnusedCapacity(engine.allocator, 1);
+        try proc.mailbox.ensureUnusedCapacity(engine.allocator, 1);
+        proc.mailbox.appendAssumeCapacity(msg_val);
+        if (trace_label) |label| proc.trace.appendAssumeCapacity(label);
         return msg_val;
     }
 
@@ -3283,13 +3288,17 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
             return error.ProcessNotFound;
         if (!proc.alive) return error.ProcessDead;
         if (proc.mailbox.items.len == 0) return error.MailboxEmpty;
+        // Reserve trace space before removing the message so OOM preserves FIFO.
+        const next_message = proc.mailbox.items[0];
+        const next_node = store.get(next_message);
+        const trace_label: ?expr.Sym = if (next_node.tag == .lit and
+            store.lits.items[next_node.aux] == .str)
+            store.lits.items[next_node.aux].str
+        else
+            null;
+        if (trace_label != null) try proc.trace.ensureUnusedCapacity(engine.allocator, 1);
         const m = proc.mailbox.orderedRemove(0);
-        // MPST : si le message poppe est un literal string, append.
-        const m_node = store.get(m);
-        if (m_node.tag == .lit) {
-            const ml = store.lits.items[m_node.aux];
-            if (ml == .str) try proc.trace.append(engine.allocator, ml.str);
-        }
+        if (trace_label) |label| proc.trace.appendAssumeCapacity(label);
         return m;
     }
 
