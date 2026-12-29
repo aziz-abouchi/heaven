@@ -7,6 +7,7 @@ pub const TypeError = error{
     TypeMismatch,
     UnboundVariable,
     OutOfMemory,
+    TermIndexOverflow,
 };
 
 pub const Context = std.ArrayList(ast.Term);
