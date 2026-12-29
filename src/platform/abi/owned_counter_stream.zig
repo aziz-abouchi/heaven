@@ -519,7 +519,7 @@ test "counter reset discontinuity rebases collection instant without delta" {
     try std.testing.expectEqual(@as(u64, 120), initialized.stream.last_observation_instant.?.timestamp_ns);
 }
 
-test "bound counter delta carries collection window while raw tracker delta does not" {
+test "bound counter delta carries collection window" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA7} ** 16, .epoch = 9 };
     var initialized = try OwnedCounterStream.init([_]u8{0xA7} ** 16, 0xA7, fixtureContract(), clock);
 
