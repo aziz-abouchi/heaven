@@ -29,6 +29,11 @@ pub const ClockIdentity = struct {
     }
 };
 
+pub const WindowError = error{
+    ReversedWindow,
+    UnidentifiedClock,
+};
+
 /// An instant is meaningful only together with the identity of the clock
 /// that produced its timestamp. This clock need not be the metric's clock.
 pub const Instant = struct {
@@ -46,11 +51,6 @@ pub const Instant = struct {
         if (!a.clock.sameOrigin(b.clock)) return null;
         return std.math.order(a.timestamp_ns, b.timestamp_ns);
     }
-};
-
-pub const WindowError = error{
-    ReversedWindow,
-    UnidentifiedClock,
 };
 
 /// Half-open interval [start_ns, end_ns) in one identified clock origin.
