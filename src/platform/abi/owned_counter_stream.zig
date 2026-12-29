@@ -23,7 +23,7 @@ pub const BoundCounterSample = struct {
     observation: BoundObservation,
 };
 
-pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue };
+pub const StreamError = lease_mod.LeaseError || tracker_mod.TrackerError || observation_mod.BindingError || error{ InvalidContract, UnsupportedObservationQuality, EstimatedCounterValue, UnavailableCounterValue, BoundReplayConflict, BoundReplayIdentityUnavailable };
 
 pub const OwnedCounterStream = struct {
     lease: lease_mod.Lease = .{},
@@ -44,7 +44,11 @@ pub const OwnedCounterStream = struct {
     /// The lease is checked before any tracker mutation.
     pub fn observe(self: *OwnedCounterStream, token: Token, sequence: u64, value: u64) StreamError!ObservationResult {
         try self.lease.validate(token);
-        return self.tracker.observe(self.contract, self.clock, sequence, value);
+        const result = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        // The raw path carries no envelope identity. Do not retain a stale
+        // binding that could authorize a later typed replay.
+        self.last_bound_observation = null;
+        return result;
     }
 
     /// Preferred typed ingestion path: sequence and validated observation
@@ -74,7 +78,22 @@ pub const OwnedCounterStream = struct {
         if (bound.envelope.quality != expected_quality)
             return error.UnsupportedObservationQuality;
 
-        return self.tracker.observe(self.contract, self.clock, sequence, value);
+        // A replay is idempotent only when the complete bound observation is
+        // identical. Sequence/value equality alone loses provenance and time.
+        if (self.tracker.initialized and sequence == self.tracker.last_sequence) {
+            if (value != self.tracker.previous) return error.SequenceConflict;
+            const previous_bound = self.last_bound_observation orelse
+                return error.BoundReplayIdentityUnavailable;
+            if (!std.meta.eql(previous_bound, bound)) return error.BoundReplayConflict;
+        }
+
+        const result = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        switch (result) {
+            .duplicate => {},
+            .baseline, .delta, .continuity_lost, .counter_discontinuity =>
+                self.last_bound_observation = bound,
+        }
+        return result;
     }
 
     pub fn beginTransfer(self: *OwnedCounterStream, token: Token, next_owner: u64) StreamError!TransferTicket {
@@ -281,4 +300,50 @@ test "owned stream accepts typed bound counter sample" {
         @as(std.meta.Tag(ObservationResult), .baseline),
         std.meta.activeTag(try initialized.stream.observeSample(initialized.token, sample)),
     );
+}
+
+test "bound replay requires complete observation identity" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{41} ** 16, .epoch = 5 };
+    var initialized = try OwnedCounterStream.init([_]u8{41} ** 16, 401, fixtureContract(), clock);
+    const first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    const replay = try initialized.stream.observeBound(initialized.token, 1, first);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .duplicate), std.meta.activeTag(replay));
+
+    var changed_provenance = first;
+    changed_provenance.envelope.provenance[0] +%= 1;
+    try std.testing.expectError(error.BoundReplayConflict, initialized.stream.observeBound(initialized.token, 1, changed_provenance));
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
+
+    var changed_timestamp = first;
+    changed_timestamp.envelope.observed_at_ns = 1;
+    try std.testing.expectError(error.BoundReplayConflict, initialized.stream.observeBound(initialized.token, 1, changed_timestamp));
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
+}
+
+test "bound replay after raw ingestion is rejected without identity" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{42} ** 16, .epoch = 5 };
+    var initialized = try OwnedCounterStream.init([_]u8{42} ** 16, 402, fixtureContract(), clock);
+    _ = try initialized.stream.observe(initialized.token, 1, 100);
+    const bound = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    try std.testing.expectError(error.BoundReplayIdentityUnavailable, initialized.stream.observeBound(initialized.token, 1, bound));
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
+}
+
+test "bound replay identity survives transfer and clears on release" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{43} ** 16, .epoch = 5 };
+    var initialized = try OwnedCounterStream.init([_]u8{43} ** 16, 403, fixtureContract(), clock);
+    const bound = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    _ = try initialized.stream.observeBound(initialized.token, 1, bound);
+    const ticket = try initialized.stream.beginTransfer(initialized.token, 404);
+    const next = try initialized.stream.commitTransfer(ticket);
+    const replay = try initialized.stream.observeBound(next, 1, bound);
+    try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .duplicate), std.meta.activeTag(replay));
+
+    try initialized.stream.release(next);
+    try std.testing.expect(initialized.stream.last_bound_observation == null);
+    try std.testing.expect(!initialized.stream.tracker.initialized);
 }
