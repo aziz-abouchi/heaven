@@ -142,3 +142,4 @@ Ceci est un exemple de schéma, pas un format CLI ou une implémentation existan
 - Stratégie target-native-first : [`_target_native_compilation.md`](./_target_native_compilation.md).
 - Interop produit : jalon 0.4.0 de [`PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md).
 - Implémentation de cette spécification : issue [#453](https://github.com/aziz-abouchi/heaven/issues/453).
+- Audit du prototype MLCPD existant (fail-closed, invariants d'arbre et provenance) : issue [#455](https://github.com/aziz-abouchi/heaven/issues/455).
