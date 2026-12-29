@@ -9,6 +9,7 @@ import json
 import math
 import os
 import platform
+import random
 import statistics
 import subprocess
 import sys
@@ -262,6 +263,33 @@ def percentile(values, fraction):
     return clean[rank - 1]
 
 
+def median_absolute_deviation(values):
+    clean = [v for v in values if isinstance(v, (int, float))]
+    if not clean:
+        return None
+    center = statistics.median(clean)
+    return statistics.median(abs(value - center) for value in clean)
+
+def bootstrap_median_ci(values, iterations=4000, confidence=0.95, seed=0):
+    """Deterministic percentile bootstrap CI for the median."""
+    clean = [v for v in values if isinstance(v, (int, float))]
+    if len(clean) < 2:
+        return None
+    if iterations < 100 or not 0 < confidence < 1:
+        raise ValueError("bootstrap requires >=100 iterations and confidence in (0, 1)")
+    rng = random.Random(seed)
+    estimates = []
+    size = len(clean)
+    for _ in range(iterations):
+        sample = [clean[rng.randrange(size)] for _ in range(size)]
+        estimates.append(statistics.median(sample))
+    estimates.sort()
+    tail = (1.0 - confidence) / 2.0
+    lower = max(0, min(iterations - 1, math.floor(tail * iterations)))
+    upper = max(0, min(iterations - 1, math.ceil((1.0 - tail) * iterations) - 1))
+    return {"confidence": confidence, "method": "percentile_bootstrap_median",
+            "iterations": iterations, "lower": estimates[lower], "upper": estimates[upper]}
+
 def pareto_axes(peers):
     """Use only metrics available for every successful implementation."""
     axes = ("wall_median_seconds", "rss_median_kib", "energy_median_uj")
@@ -370,15 +398,23 @@ def semantic_throughput(work_units, median_wall_seconds):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
-    parser.add_argument("--runs", type=int, default=7)
+    parser.add_argument("--runs", type=int, default=101,
+                        help="Valid fresh-process repetitions per implementation (campaign default: 101)")
+    parser.add_argument("--warmups", type=int, default=3,
+                        help="Warmup executions excluded from statistics (default: 3)")
+    parser.add_argument("--seed", type=int, default=20261229,
+                        help="Seed for reproducible implementation-order randomization and bootstrap")
+    parser.add_argument("--bootstrap-iterations", type=int, default=4000,
+                        help="Bootstrap resamples for the median confidence interval")
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
     parser.add_argument("--output", type=Path, help="JSON report path")
     args = parser.parse_args()
-    if args.runs < 1 or args.timeout <= 0:
-        parser.error("--runs and --timeout must be positive")
+    if args.runs < 1 or args.warmups < 0 or args.timeout <= 0 or args.bootstrap_iterations < 100:
+        parser.error("--runs must be positive, --warmups non-negative, --timeout positive, and --bootstrap-iterations >= 100")
+    rng = random.Random(args.seed)
 
     manifest_path = args.manifest.resolve()
     try:
@@ -407,7 +443,10 @@ def main():
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
-            "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
+            "execution": "W warmups excluded, then N fresh-process runs; randomized implementation order, raw samples, robust dispersion and bootstrap median CI retained",
+            "statistics": {"warmups": args.warmups, "runs_per_implementation": args.runs,
+                           "seed": args.seed, "bootstrap_iterations": args.bootstrap_iterations,
+                           "bootstrap_confidence": 0.95, "percentile_method": "nearest_rank"},
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
             "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; unsupported metrics remain null; allocation counts and bytes copied are not inferred",
         },
@@ -424,7 +463,10 @@ def main():
                   "work_units_per_invocation": work_units_per_invocation,
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
                   "implementations": []}
-        for impl in workload["implementations"]:
+        implementation_order = list(workload["implementations"])
+        rng.shuffle(implementation_order)
+        result["randomized_implementation_order"] = [impl["language"] for impl in implementation_order]
+        for order_index, impl in enumerate(implementation_order):
             language = impl["language"]
             algorithmic_strategy = impl["algorithmic_strategy"]
             if args.language and language.lower() not in {x.lower() for x in args.language}:
@@ -469,7 +511,8 @@ def main():
                     hard_failure = True
                     continue
                 row = {
-                    "language": language, "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
+                    "language": language, "implementation_order_index": order_index,
+                    "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
                     "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
@@ -483,12 +526,21 @@ def main():
                     hard_failure = True
                     result["implementations"].append(row)
                     continue
-                warmup = run_measured(row["run_command"], args.timeout)
-                row["warmup_status"] = warmup["status"]
-                row["warmup_stdout"] = observed_output(warmup)
-                if warmup["status"] != "success" or row["warmup_stdout"] != normalize_output(workload["expected_stdout"]):
+                warmup_samples = []
+                warmup_failed = False
+                for warmup_index in range(args.warmups):
+                    warmup = run_measured(row["run_command"], args.timeout)
+                    warmup["index"] = warmup_index
+                    warmup["output_matches"] = (warmup["status"] == "success" and
+                        observed_output(warmup) == normalize_output(workload["expected_stdout"]))
+                    warmup_samples.append(warmup)
+                    if not warmup["output_matches"]:
+                        warmup_failed = True
+                        break
+                row["warmups"] = warmup_samples
+                row["warmup_status"] = "success" if not warmup_failed else warmup_samples[-1]["status"]
+                if warmup_failed:
                     row["status"] = "wrong_output_or_runtime_failure"
-                    row["warmup"] = warmup
                     hard_failure = True
                     result["implementations"].append(row)
                     continue
@@ -512,7 +564,14 @@ def main():
                     "work_unit_name": work_unit_name,
                     "invocations_requested": args.runs,
                     "invocations_effective": len(walls),
+                    "wall_min_seconds": min(walls) if walls else None,
+                    "wall_max_seconds": max(walls) if walls else None,
+                    "wall_mad_seconds": median_absolute_deviation(walls),
+                    "wall_p90_seconds": percentile(walls, 0.90),
                     "wall_p95_seconds": percentile(walls, 0.95),
+                    "wall_p99_seconds": percentile(walls, 0.99),
+                    "wall_median_bootstrap_ci95_seconds": bootstrap_median_ci(
+                        walls, args.bootstrap_iterations, 0.95, args.seed + order_index),
                     "cpu_median_seconds": median(cpus), "rss_median_kib": median(rss),
                     "energy_median_uj": median(energy),
                     "cpu_available": any(v is not None for v in cpus),
@@ -537,7 +596,8 @@ def main():
     csv_output = output.with_suffix(".csv")
     columns = [
         "workload", "comparison_profile", "algorithm_profile_id", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
-        "build_seconds", "wall_median_seconds", "wall_p95_seconds",
+        "build_seconds", "wall_min_seconds", "wall_median_seconds", "wall_mad_seconds",
+        "wall_p90_seconds", "wall_p95_seconds", "wall_p99_seconds", "wall_max_seconds",
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
@@ -545,6 +605,7 @@ def main():
         "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
         "cpu_accounting_sources", "rss_accounting_sources",
         "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
+        "wall_median_ci95_lower_seconds", "wall_median_ci95_upper_seconds",
     ]
     with csv_output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns)
@@ -565,6 +626,8 @@ def main():
                     "cpu_accounting_sources": ",".join(sources("cpu_source")),
                     "rss_accounting_sources": ",".join(sources("rss_source")),
                     "wall_samples_seconds": json.dumps([sample.get("wall_seconds") for sample in samples]),
+                    "wall_median_ci95_lower_seconds": (row.get("wall_median_bootstrap_ci95_seconds") or {}).get("lower"),
+                    "wall_median_ci95_upper_seconds": (row.get("wall_median_bootstrap_ci95_seconds") or {}).get("upper"),
                     "cpu_samples_seconds": json.dumps([sample.get("cpu_seconds") for sample in samples]),
                     "rss_samples_kib": json.dumps([sample.get("rss_peak_kib") for sample in samples]),
                 })
