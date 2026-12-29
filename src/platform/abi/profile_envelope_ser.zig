@@ -342,3 +342,31 @@ test "HVP2 deterministic byte mutations never break canonicality" {
         }
     }
 }
+
+
+test "HVP2 rejects unsupported header and envelope versions" {
+    const encoded_empty = try encode(&.{});
+    var bad_header = encoded_empty;
+    bad_header.bytes[4] = VERSION + 1;
+    try std.testing.expectError(error.UnsupportedVersion, decode(bad_header.slice()));
+
+    const e = Envelope{
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .source = .profiler,
+        .value = .{ .measured = 1 },
+        .clock_domain = .thread_cpu,
+        .quality = .exact,
+        .availability_reason = .none,
+    };
+    var bad_envelope = try encode(&.{e});
+    bad_envelope.bytes[12] = envelope_mod.CURRENT_VERSION + 1;
+    try std.testing.expectError(error.InvalidEnvelope, decode(bad_envelope.slice()));
+}
+
+test "HVP2 rejects declared length mismatch before body decode" {
+    var encoded = try encode(&.{});
+    encoded.bytes[6] = 13;
+    try std.testing.expectError(error.LengthMismatch, decode(encoded.slice()));
+}
