@@ -46,6 +46,7 @@ pub const ResetEvent = enum(u8) {
 pub const Evidence = struct {
     version: u16 = CURRENT_VERSION,
     provider_contract_id: u64,
+    contract_snapshot: ProviderContract,
     provider_id: [16]u8,
     provider_version: u32,
     clock: ClockIdentity,
@@ -69,6 +70,11 @@ pub const Evidence = struct {
         if (allZero(&self.provider_id) or allZero(&self.collector_id))
             return error.MissingIdentity;
         if (self.provider_version == 0) return error.MissingProviderVersion;
+        self.contract_snapshot.validate() catch return error.ContractMismatch;
+        if (self.provider_contract_id != self.contract_snapshot.computeId() or
+            !std.mem.eql(u8, &self.provider_id, &self.contract_snapshot.provider_id) or
+            self.provider_version != self.contract_snapshot.provider_version)
+            return error.ContractMismatch;
         if (!self.clock.isIdentified()) return error.UnidentifiedClock;
         if (self.last_sequence <= self.first_sequence) return error.InvalidSequenceRange;
 
@@ -116,6 +122,7 @@ pub const Evidence = struct {
         try self.validate();
         contract.validate() catch return error.ContractMismatch;
         if (self.provider_contract_id != contract.computeId() or
+            !std.meta.eql(self.contract_snapshot, contract) or
             !std.mem.eql(u8, &self.provider_id, &contract.provider_id) or
             self.provider_version != contract.provider_version)
             return error.ContractMismatch;
@@ -171,6 +178,7 @@ fn fixture() Evidence {
     };
     return .{
         .provider_contract_id = contract.computeId(),
+        .contract_snapshot = contract,
         .provider_id = contract.provider_id,
         .provider_version = contract.provider_version,
         .clock = .{ .domain = .thread_cpu, .instance = [_]u8{2} ** 16, .epoch = 9 },
