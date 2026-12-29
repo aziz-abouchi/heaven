@@ -68,8 +68,8 @@ pub const CounterTracker = struct {
         sequence: u64,
         value: u64,
     ) TrackerError!ObservationResult {
-        contract.validate() catch return error.InvalidContract;
         if (contract.semantics != .cumulative) return error.UnsupportedSemantics;
+        contract.validate() catch return error.InvalidContract;
         if (contract.sampling == .multiplexed) return error.UnsupportedSampling;
         if (!clock.isIdentified()) return error.ClockDomainMismatch;
         if (clock.domain != contract.clock_domain) return error.ClockDomainMismatch;
