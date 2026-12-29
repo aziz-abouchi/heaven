@@ -100,7 +100,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
 
     var store = expr.Store.init(allocator);
     defer store.deinit();
-    var scope = Scope.init(allocator);
+    var scope = try Scope.init(allocator);
     defer scope.deinit();
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
@@ -253,7 +253,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
 
     var store = expr.Store.init(allocator);
     defer store.deinit();
-    var scope = Scope.init(allocator);
+    var scope = try Scope.init(allocator);
     defer scope.deinit();
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
