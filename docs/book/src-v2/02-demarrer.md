@@ -55,6 +55,8 @@ Trois choses à noter :
    commentaire du livre, pas une sortie littérale. Heaven affiche
    `3` tout court.
 
+![Deux parcours d'exécution pour deux exemples de couverture différente](images/02-execution-paths.svg)
+
 ## 3. Une fonction
 
 Le fichier suivant, `double.hvn` :
