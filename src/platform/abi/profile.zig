@@ -517,3 +517,15 @@ test "Profile : computeId encodes parent and metrics canonically" {
     child_b.parent = root_id +% 1;
     try std.testing.expect(child_a.id != child_b.computeId());
 }
+
+test "Profile : computeId preserves distinct IEEE-754 signed zero bit patterns" {
+    var positive = Profile.empty();
+    positive.energy = .{ .measured = 0.0 };
+    const positive_id = positive.computeId();
+
+    var negative = Profile.empty();
+    negative.energy = .{ .measured = -0.0 };
+    const negative_id = negative.computeId();
+
+    try std.testing.expect(positive_id != negative_id);
+}
