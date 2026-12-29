@@ -256,3 +256,5 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [Parcours d'apprentissage](./_learning_experience.md) : progression, exemples, exercices, illustrations et vérification éditoriale.
 - [Charte de performance](./_performance_charter.md) : règles Green & Fast.
 - [Benchmark](./_bench.md) : contrat historique du banc de mesure.
+
+- [Matrice de benchmarks GREEN & FAST](./_benchmark_matrix.md) : registre, profils, workloads et limites de comparaison.
