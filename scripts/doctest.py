@@ -112,6 +112,9 @@ def run_session(commands, timeout=30):
         elif any(p in line for p in ERROR_PATTERNS):
             if cmd_idx < len(commands):
                 errors.append((cmd_idx, commands[cmd_idx], line))
+    if r.returncode != 0:
+        errors.append((min(cmd_idx, len(commands) - 1), commands[min(cmd_idx, len(commands) - 1)],
+                       f"REPL exited with status {r.returncode}"))
     return (out, errors)
 
 
