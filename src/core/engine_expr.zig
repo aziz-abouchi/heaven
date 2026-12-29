@@ -3233,6 +3233,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
@@ -3255,6 +3256,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
@@ -3310,6 +3312,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return try store.boolean(false);
         return try store.boolean(proc.alive);
@@ -3323,6 +3326,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
         const flag_node = store.get(flag_val);
         if (flag_node.tag != .lit) return error.TypeError;
         const flag_lit = store.lits.items[flag_node.aux];
@@ -3392,6 +3396,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         var stack: std.ArrayListUnmanaged(u32) = .{};
         defer stack.deinit(engine.allocator);
@@ -3436,6 +3441,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         const pid_u32: u32 = @intCast(pid_lit.int);
         const proc0 = engine.processes.getPtr(pid_u32) orelse
