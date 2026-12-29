@@ -33,6 +33,11 @@ pub const AggregateError = error{
     OverlappingWindows,
     UnavailableInput,
     Overflow,
+    EmptyBatch,
+    TooManyInputs,
+    HashCollision,
+    EvidenceCountMismatch,
+    AttributionRejected,
 };
 
 pub const Sample = struct {
@@ -74,26 +79,194 @@ pub const AggregateResult = struct {
     /// non-cryptographic identifier, not an authenticity or trust proof.
     pub fn computeId(self: AggregateResult) u64 {
         var h = std.hash.Wyhash.init(0);
-        hashU64(&h, @intFromEnum(self.kind));
-        hashU64(&h, @intFromEnum(self.unit));
-        hashU64(&h, @intFromEnum(self.scope));
-        hashU64(&h, @intFromEnum(self.source));
-        hashU64(&h, self.method_id);
-        hashU64(&h, @intFromEnum(self.clock.domain));
-        h.update(&self.clock.instance);
-        hashU64(&h, self.clock.epoch);
-        hashU64(&h, self.window.start_ns);
-        hashU64(&h, self.window.end_ns);
-        hashU64(&h, self.covered_ns);
-        hashU64(&h, self.span_ns);
-        hashU64(&h, @intFromBool(self.has_gaps));
-        hashU64(&h, @intFromEnum(self.value.precision()));
-        hashU64(&h, self.value.valueOrNull() orelse 0);
+        hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
+        hashU64(&h, 2);
         hashU64(&h, self.input_ids[0]);
         hashU64(&h, self.input_ids[1]);
         return h.final();
     }
 };
+
+pub const MAX_BATCH_SAMPLES: usize = 64;
+
+pub const BatchAggregateResult = struct {
+    kind: Kind,
+    unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    window: Window,
+    covered_ns: u64,
+    span_ns: u64,
+    has_gaps: bool,
+    value: Metric(u64),
+    input_ids: [MAX_BATCH_SAMPLES]u64,
+    input_count: u8,
+
+    /// Deterministic non-cryptographic identity over the canonical sorted inputs.
+    pub fn computeId(self: BatchAggregateResult) u64 {
+        var h = std.hash.Wyhash.init(0);
+        hashAggregateFields(&h, self.kind, self.unit, self.scope, self.source, self.method_id,
+            self.clock, self.window, self.covered_ns, self.span_ns, self.has_gaps, self.value);
+        hashU64(&h, self.input_count);
+        for (self.input_ids[0..self.input_count]) |id| hashU64(&h, id);
+        return h.final();
+    }
+};
+
+/// Accept only attribution decisions defined by the canonical envelope contract.
+fn attributionAccepted(decision: envelope_mod.AttributionDecision) bool {
+    return switch (decision) {
+        .direct, .process_scoped, .hardware_scoped, .remote_reported => true,
+        .unavailable, .scope_mismatch, .insufficient_evidence, .incompatible_source_or_clock => false,
+    };
+}
+
+/// Guarded pair aggregation. Each sample is assessed at its declared scope
+/// before arithmetic; evidence remains a collector/runtime claim.
+pub fn sumDeltasGuarded(
+    a: Sample,
+    evidence_a: envelope_mod.AttributionEvidence,
+    b: Sample,
+    evidence_b: envelope_mod.AttributionEvidence,
+) AggregateError!AggregateResult {
+    try a.validate();
+    try b.validate();
+    if (!attributionAccepted(envelope_mod.assessAttribution(a.envelope, a.envelope.scope, evidence_a)) or
+        !attributionAccepted(envelope_mod.assessAttribution(b.envelope, b.envelope.scope, evidence_b)))
+    {
+        return error.AttributionRejected;
+    }
+    return sumDeltas(a, b);
+}
+
+/// Guarded bounded batch aggregation. Evidence is positionally paired with
+/// samples and every entry is assessed before deduplication or reduction.
+pub fn aggregateBatchGuarded(
+    samples: []const Sample,
+    evidence: []const envelope_mod.AttributionEvidence,
+) AggregateError!BatchAggregateResult {
+    if (samples.len != evidence.len) return error.EvidenceCountMismatch;
+    if (samples.len == 0) return error.EmptyBatch;
+    if (samples.len > MAX_BATCH_SAMPLES) return error.TooManyInputs;
+    for (samples, evidence) |candidate, proof| {
+        try candidate.validate();
+        if (!attributionAccepted(envelope_mod.assessAttribution(
+            candidate.envelope,
+            candidate.envelope.scope,
+            proof,
+        ))) return error.AttributionRejected;
+    }
+    return aggregateBatch(samples);
+}
+
+/// Bounded, permutation-independent reduction. Exact duplicate samples are
+/// ignored; a 64-bit identity collision with different sample content fails.
+pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResult {
+    if (samples.len == 0) return error.EmptyBatch;
+    if (samples.len > MAX_BATCH_SAMPLES) return error.TooManyInputs;
+
+    var unique: [MAX_BATCH_SAMPLES]Sample = undefined;
+    var ids: [MAX_BATCH_SAMPLES]u64 = undefined;
+    var count: usize = 0;
+    var total: u64 = 0;
+    var covered: u64 = 0;
+    var precision: Precision = .measured;
+    var start_ns: u64 = std.math.maxInt(u64);
+    var end_ns: u64 = 0;
+
+    for (samples) |candidate| {
+        try candidate.validate();
+        const id = computeSampleId(candidate);
+        var duplicate = false;
+        for (0..count) |i| {
+            if (ids[i] == id) {
+                if (!std.meta.eql(unique[i], candidate)) return error.HashCollision;
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate) continue;
+        if (count == MAX_BATCH_SAMPLES) return error.TooManyInputs;
+
+        if (count > 0) {
+            const first = unique[0].envelope;
+            if (candidate.envelope.kind != first.kind or
+                candidate.envelope.unit != first.unit or
+                candidate.envelope.scope != first.scope or
+                candidate.envelope.source != first.source or
+                candidate.envelope.method_id != first.method_id)
+            {
+                return error.MetadataMismatch;
+            }
+            if (!candidate.window.clock.sameOrigin(unique[0].window.clock)) return error.DifferentClockOrigin;
+            for (unique[0..count]) |prior| {
+                const overlaps = (Window.overlaps(candidate.window, prior.window) catch return error.InvalidWindow) orelse
+                    return error.DifferentClockOrigin;
+                if (overlaps) return error.OverlappingWindows;
+            }
+        }
+
+        const amount = candidate.envelope.value.valueOrNull() orelse return error.UnavailableInput;
+        total = std.math.add(u64, total, amount) catch return error.Overflow;
+        covered = std.math.add(u64, covered, try candidate.window.durationNs()) catch return error.Overflow;
+        precision = Precision.combine(precision, candidate.envelope.value.precision());
+        start_ns = @min(start_ns, candidate.window.start_ns);
+        end_ns = @max(end_ns, candidate.window.end_ns);
+
+        unique[count] = candidate;
+        ids[count] = id;
+        count += 1;
+    }
+
+    if (count == 0) return error.EmptyBatch;
+    // Insertion-sort the fixed-size identity prefix. No allocator or unbounded sort.
+    for (1..count) |i| {
+        const key = ids[i];
+        var j = i;
+        while (j > 0 and ids[j - 1] > key) : (j -= 1) ids[j] = ids[j - 1];
+        ids[j] = key;
+    }
+
+    const span = end_ns - start_ns;
+    const value: Metric(u64) = switch (precision) {
+        .measured => .{ .measured = total },
+        .estimated => .{ .estimated = total },
+        .unavailable => .unavailable,
+    };
+    var canonical_ids = [_]u64{0} ** MAX_BATCH_SAMPLES;
+    @memcpy(canonical_ids[0..count], ids[0..count]);
+    return .{
+        .kind = unique[0].envelope.kind,
+        .unit = unique[0].envelope.unit,
+        .scope = unique[0].envelope.scope,
+        .source = unique[0].envelope.source,
+        .method_id = unique[0].envelope.method_id,
+        .clock = unique[0].window.clock,
+        .window = .{ .clock = unique[0].window.clock, .start_ns = start_ns, .end_ns = end_ns },
+        .covered_ns = covered,
+        .span_ns = span,
+        .has_gaps = covered != span,
+        .value = value,
+        .input_ids = canonical_ids,
+        .input_count = @intCast(count),
+    };
+}
+
+/// Canonical identity of a validated sample, shared by pair and batch aggregation.
+pub fn computeSampleId(sample_value: Sample) u64 {
+    var h = std.hash.Wyhash.init(0);
+    hashU64(&h, sample_value.envelope.computeId());
+    hashU64(&h, @intFromEnum(sample_value.window.clock.domain));
+    h.update(&sample_value.window.clock.instance);
+    hashU64(&h, sample_value.window.clock.epoch);
+    hashU64(&h, sample_value.window.start_ns);
+    hashU64(&h, sample_value.window.end_ns);
+    hashU64(&h, @intFromEnum(sample_value.semantics));
+    return h.final();
+}
 
 /// Sum two non-overlapping deltas only when their measurement contracts match.
 /// The result retains both source identities and the weaker input precision.
@@ -128,8 +301,8 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     const end_ns = @max(a.window.end_ns, b.window.end_ns);
     const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
     const span_ns = end_ns - start_ns;
-    const a_id = a.envelope.computeId();
-    const b_id = b.envelope.computeId();
+    const a_id = computeSampleId(a);
+    const b_id = computeSampleId(b);
     return .{
         .kind = a.envelope.kind,
         .unit = a.envelope.unit,
@@ -144,6 +317,37 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
         .value = value,
         .input_ids = if (a_id <= b_id) .{ a_id, b_id } else .{ b_id, a_id },
     };
+}
+
+fn hashAggregateFields(
+    h: *std.hash.Wyhash,
+    kind: Kind,
+    unit: Unit,
+    scope: Scope,
+    source: Source,
+    method_id: u32,
+    clock: ClockIdentity,
+    window: Window,
+    covered_ns: u64,
+    span_ns: u64,
+    has_gaps: bool,
+    value: Metric(u64),
+) void {
+    hashU64(h, @intFromEnum(kind));
+    hashU64(h, @intFromEnum(unit));
+    hashU64(h, @intFromEnum(scope));
+    hashU64(h, @intFromEnum(source));
+    hashU64(h, method_id);
+    hashU64(h, @intFromEnum(clock.domain));
+    h.update(&clock.instance);
+    hashU64(h, clock.epoch);
+    hashU64(h, window.start_ns);
+    hashU64(h, window.end_ns);
+    hashU64(h, covered_ns);
+    hashU64(h, span_ns);
+    hashU64(h, @intFromBool(has_gaps));
+    hashU64(h, @intFromEnum(value.precision()));
+    hashU64(h, value.valueOrNull() orelse 0);
 }
 
 fn hashU64(h: *std.hash.Wyhash, value: u64) void {
@@ -197,8 +401,8 @@ test "sumDeltas sums adjacent compatible measured windows" {
     try std.testing.expectEqual(@as(u64, 20), result.covered_ns);
     try std.testing.expectEqual(@as(u64, 20), result.span_ns);
     try std.testing.expect(!result.has_gaps);
-    try std.testing.expectEqual(@min(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[0]);
-    try std.testing.expectEqual(@max(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[1]);
+    try std.testing.expectEqual(@min(computeSampleId(a), computeSampleId(b)), result.input_ids[0]);
+    try std.testing.expectEqual(@max(computeSampleId(a), computeSampleId(b)), result.input_ids[1]);
 }
 
 test "aggregate identity is deterministic and input-order independent" {
@@ -212,6 +416,38 @@ test "aggregate identity is deterministic and input-order independent" {
     var changed = ab;
     changed.covered_ns += 1;
     try std.testing.expect(ab.computeId() != changed.computeId());
+}
+
+test "aggregateBatch deduplicates exact repeats and is permutation independent" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{12} ** 16, .epoch = 3 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const input = [_]Sample{ a, b, a };
+    const reversed = [_]Sample{ b, a };
+    const result = try aggregateBatch(&input);
+    const other = try aggregateBatch(&reversed);
+    try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
+    try std.testing.expectEqual(@as(u8, 2), result.input_count);
+    try std.testing.expectEqual(result.computeId(), other.computeId());
+    const pair = try sumDeltas(a, b);
+    try std.testing.expectEqual(pair.input_ids[0], result.input_ids[0]);
+    try std.testing.expectEqual(pair.input_ids[1], result.input_ids[1]);
+    try std.testing.expectEqual(pair.computeId(), result.computeId());
+}
+
+test "aggregateBatch rejects empty oversized incompatible and overlapping batches" {
+    try std.testing.expectError(error.EmptyBatch, aggregateBatch(&.{}));
+    var too_many: [MAX_BATCH_SAMPLES + 1]Sample = undefined;
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{13} ** 16, .epoch = 1 };
+    const one = sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 1, .{ .measured = 1 }, .delta);
+    @memset(&too_many, one);
+    try std.testing.expectError(error.TooManyInputs, aggregateBatch(&too_many));
+
+    const overlap = [_]Sample{
+        sample(.network_bytes, .bytes, .node, .remote_agent, clock, 0, 5, .{ .measured = 1 }, .delta),
+        sample(.network_bytes, .bytes, .node, .remote_agent, clock, 4, 8, .{ .measured = 1 }, .delta),
+    };
+    try std.testing.expectError(error.OverlappingWindows, aggregateBatch(&overlap));
 }
 
 test "sumDeltas preserves estimated precision" {
@@ -279,6 +515,7 @@ test "sumDeltas reports gaps instead of claiming full interval coverage" {
     try std.testing.expectEqual(@as(u64, 15), ab.span_ns);
     try std.testing.expect(ab.has_gaps);
     try std.testing.expectEqual(ab.input_ids, ba.input_ids);
+    try std.testing.expectEqual(@min(computeSampleId(a), computeSampleId(b)), ab.input_ids[0]);
 }
 
 test "sumDeltas rejects different source and method metadata" {
@@ -290,4 +527,95 @@ test "sumDeltas rejects different source and method metadata" {
     b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 10, 20, .{ .measured = 3 }, .delta);
     b.envelope.method_id = 1;
     try std.testing.expectError(error.MetadataMismatch, sumDeltas(a, b));
+}
+
+test "aggregateBatch accepts the exact fixed capacity" {
+    const clock = ClockIdentity{ .domain = .monotonic, .instance = [_]u8{14} ** 16, .epoch = 1 };
+    var inputs: [MAX_BATCH_SAMPLES]Sample = undefined;
+    for (0..MAX_BATCH_SAMPLES) |i| {
+        const start: u64 = @intCast(i * 2);
+        inputs[i] = sample(.network_bytes, .bytes, .node, .remote_agent, clock,
+            start, start + 1, .{ .measured = 1 }, .delta);
+    }
+    const result = try aggregateBatch(&inputs);
+    try std.testing.expectEqual(@as(u8, @intCast(MAX_BATCH_SAMPLES)), result.input_count);
+    try std.testing.expectEqual(@as(u64, MAX_BATCH_SAMPLES), result.value.valueOrNull().?);
+}
+
+test "aggregateBatch rejects total overflow without publishing a partial result" {
+    const clock = ClockIdentity{ .domain = .device, .instance = [_]u8{15} ** 16, .epoch = 1 };
+    const inputs = [_]Sample{
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock,
+            0, 1, .{ .measured = std.math.maxInt(u64) }, .delta),
+        sample(.energy, .picojoules, .hardware_domain, .hardware_counter, clock,
+            1, 2, .{ .measured = 1 }, .delta),
+    };
+    try std.testing.expectError(error.Overflow, aggregateBatch(&inputs));
+}
+
+
+test "guarded aggregation requires task attribution evidence" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{21} ** 16, .epoch = 7 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const evidence = envelope_mod.AttributionEvidence{
+        .subject_id = 42,
+        .worker_id = 9,
+        .task_id = 42,
+        .exclusive_window = true,
+        .worker_task_binding = true,
+        .provenance_bound = true,
+    };
+    const result = try sumDeltasGuarded(a, evidence, b, evidence);
+    try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
+
+    var weak = evidence;
+    weak.exclusive_window = false;
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(a, weak, b, evidence));
+}
+
+test "guarded batch checks evidence cardinality and every sample before reduction" {
+    const clock = ClockIdentity{ .domain = .thread_cpu, .instance = [_]u8{22} ** 16, .epoch = 8 };
+    const a = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 0, 5, .{ .measured = 2 }, .delta);
+    const b = sample(.cpu_time, .nanoseconds, .task, .engine_counter, clock, 5, 10, .{ .measured = 3 }, .delta);
+    const inputs = [_]Sample{ a, b };
+    const evidence = [_]envelope_mod.AttributionEvidence{
+        .{ .subject_id = 1, .worker_id = 2, .task_id = 1, .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true },
+        .{ .subject_id = 3, .worker_id = 2, .task_id = 3, .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true },
+    };
+    const result = try aggregateBatchGuarded(&inputs, &evidence);
+    try std.testing.expectEqual(@as(u64, 5), result.value.valueOrNull().?);
+    try std.testing.expectError(error.EvidenceCountMismatch, aggregateBatchGuarded(&inputs, evidence[0..1]));
+
+    var rejected = evidence;
+    rejected[1].provenance_bound = false;
+    try std.testing.expectError(error.AttributionRejected, aggregateBatchGuarded(&inputs, &rejected));
+}
+
+test "guarded aggregation never upgrades process CPU to task CPU" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{23} ** 16, .epoch = 2 };
+    var forged_task = sample(.cpu_time, .nanoseconds, .process, .profiler, clock, 0, 5, .{ .measured = 2 }, .delta);
+    forged_task.envelope.scope = .task;
+    const task_claim = envelope_mod.AttributionEvidence{
+        .subject_id = 7, .worker_id = 1, .task_id = 7,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
+    try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(forged_task, task_claim, forged_task, task_claim));
+}
+
+
+test "guarded aggregation preserves process and hardware scopes" {
+    const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{24} ** 16, .epoch = 3 };
+    const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta);
+    const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta);
+    const process_evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
+    const process_result = try sumDeltasGuarded(p0, process_evidence, p1, process_evidence);
+    try std.testing.expectEqual(Scope.process, process_result.scope);
+
+    const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{25} ** 16, .epoch = 3 };
+    const e0 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta);
+    const e1 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta);
+    const energy_evidence = envelope_mod.AttributionEvidence{ .subject_id = 4, .provenance_bound = true };
+    const energy_result = try sumDeltasGuarded(e0, energy_evidence, e1, energy_evidence);
+    try std.testing.expectEqual(Scope.hardware_domain, energy_result.scope);
 }

@@ -594,3 +594,74 @@ Elle ne prouve ni l'authenticité des mesures, ni l'indépendance des sources, n
 la véracité de l'attribution. Les collisions restent théoriquement possibles ;
 un consommateur qui stocke les agrégats doit comparer le contenu en cas de
 collision au lieu d'écraser silencieusement une entrée existante.
+
+
+### Agrégation bornée de lots
+
+La première réduction de lots utilise un tableau fixe de 64 échantillons au maximum.
+Elle ne fait aucune allocation dynamique. Les entrées strictement identiques sont
+dédupliquées avant addition ; une collision entre identifiants d'échantillon et
+contenus différents est rejetée. Les identifiants retenus sont triés, ce qui rend
+l'identité du résultat indépendante de l'ordre d'arrivée.
+
+Les fenêtres doivent partager la même origine d'horloge, être compatibles en
+métadonnées et ne pas se chevaucher. Les trous restent visibles par
+`covered_ns`, `span_ns` et `has_gaps`. Cette première API refuse les lots
+vides, les lots dépassant 64 entrées, les mesures indisponibles et les
+contributions incompatibles.
+
+La déduplication ne prouve pas l'indépendance des sources. L'identité repose sur
+un hash 64 bits non cryptographique ; elle ne constitue pas une authentification.
+
+
+### Identité canonique des échantillons
+
+Les API d'agrégation par paire et par lot utilisent désormais la même fonction
+`computeSampleId`. L'identité couvre l'identité de l'enveloppe, le domaine,
+l'instance et l'époque d'horloge, les bornes de la fenêtre et la sémantique
+(`delta`, `gauge`, etc.). Deux échantillons ayant une enveloppe identique
+mais des fenêtres ou sémantiques différentes ne sont donc pas confondus.
+L'identifiant reste un hash 64 bits non cryptographique ; il ne remplace ni
+une comparaison de contenu en cas de collision, ni une validation d'attribution.
+
+
+### Identité commune des résultats d'agrégation
+
+L'agrégation par paire et l'agrégation par lot partagent maintenant un encodage
+canonique des champs de résultat. Le nombre d'entrées est inclus explicitement
+dans les deux identités : une paire utilise la cardinalité 2, comme un lot
+contenant exactement les deux mêmes échantillons. À contenu équivalent, les
+deux API produisent donc le même identifiant de résultat. Le test de parité
+vérifie à la fois les identifiants d'entrée et l'identité finale.
+
+Le hachage commun évite que les deux implémentations dérivent sur l'ordre ou
+l'encodage des champs. Il reste non cryptographique. La capacité exacte de
+64 entrées et le débordement de somme sont couverts par des tests de frontière ;
+ces tests ne constituent pas une preuve formelle de sûreté.
+
+
+### Agrégation protégée par attribution
+
+Les API `sumDeltasGuarded` et `aggregateBatchGuarded` imposent une
+évaluation par `assessAttribution` avant l'agrégation. Le tableau d'évidences
+est associé positionnellement aux échantillons et doit avoir exactement la
+même cardinalité. Chaque échantillon, y compris un doublon qui sera ensuite
+dédupliqué, doit passer le contrôle.
+
+Les décisions acceptées sont `direct`, `process_scoped`,
+`hardware_scoped` et `remote_reported`. Les autres décisions entraînent
+`AttributionRejected`. Les API bas niveau `sumDeltas` et
+`aggregateBatch` restent disponibles, mais leur appelant assume explicitement
+la validation d'attribution en amont.
+
+Le contrat d'attribution est inclus ici pour rendre cette branche autonome.
+Il reste distinct de `Envelope.validate()` et ne modifie pas le wire format
+HVP2 v2. Les preuves d'exclusivité, de liaison worker/tâche et de provenance
+sont des déclarations du collecteur/runtime, pas des attestations
+cryptographiques. Les métriques autres que CPU et énergie restent
+`insufficient_evidence` jusqu'à définition de contrats spécifiques.
+
+Tests : attribution CPU tâche acceptée avec les éléments requis ; rejet d'une
+fenêtre sans exclusivité ou provenance ; rejet d'une requalification processus
+vers tâche ; conservation des scopes processus et matériel ; cardinalité
+d'évidence exacte ; rejet atomique d'un lot si une seule entrée échoue.

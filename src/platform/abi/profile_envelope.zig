@@ -69,6 +69,84 @@ pub const Envelope = struct {
 };
 pub const ValidationError = error{ UnsupportedVersion, UnitMismatch, AvailabilityConflict, MissingAvailabilityReason, ClockUnavailable, QualityPrecisionMismatch };
 
+/// Conservative attribution assessment. Kept separate from Envelope.validate()
+/// so the HVP2 v2 structural contract remains unchanged.
+pub const AttributionDecision = enum {
+    direct,
+    process_scoped,
+    hardware_scoped,
+    remote_reported,
+    unavailable,
+    scope_mismatch,
+    insufficient_evidence,
+    incompatible_source_or_clock,
+};
+
+/// Collector/runtime claims, not cryptographic authentication.
+pub const AttributionEvidence = struct {
+    subject_id: ?u64 = null,
+    worker_id: ?u64 = null,
+    task_id: ?u64 = null,
+    exclusive_window: bool = false,
+    worker_task_binding: bool = false,
+    actor_membership_bound: bool = false,
+    provenance_bound: bool = false,
+};
+
+/// Never upgrades process or hardware-domain observations into task/actor scope.
+pub fn assessAttribution(
+    envelope: Envelope,
+    target: Scope,
+    evidence: AttributionEvidence,
+) AttributionDecision {
+    if (envelope.scope != target) return .scope_mismatch;
+    if (!envelope.value.isAvailable()) return .unavailable;
+
+    if (envelope.kind == .cpu_time) {
+        return switch (target) {
+            .task, .actor => blk: {
+                if (envelope.source != .engine_counter or envelope.clock_domain != .thread_cpu)
+                    break :blk .incompatible_source_or_clock;
+                if (envelope.window_ns == 0 or evidence.subject_id == null or
+                    evidence.worker_id == null or evidence.task_id == null or
+                    !evidence.exclusive_window or !evidence.worker_task_binding or
+                    !evidence.provenance_bound)
+                    break :blk .insufficient_evidence;
+                if (target == .task and evidence.subject_id.? != evidence.task_id.?)
+                    break :blk .insufficient_evidence;
+                if (target == .actor and !evidence.actor_membership_bound)
+                    break :blk .insufficient_evidence;
+                break :blk .direct;
+            },
+            .process => if (envelope.window_ns != 0 and
+                (envelope.source == .profiler or envelope.source == .operating_system) and
+                envelope.clock_domain == .process_cpu and evidence.provenance_bound)
+                .process_scoped
+            else
+                .incompatible_source_or_clock,
+            .node => if (envelope.window_ns != 0 and envelope.source == .remote_agent and
+                (envelope.clock_domain == .monotonic or envelope.clock_domain == .realtime) and
+                evidence.provenance_bound)
+                .remote_reported
+            else
+                .insufficient_evidence,
+            else => .incompatible_source_or_clock,
+        };
+    }
+
+    if (envelope.kind == .energy) {
+        if (target != .hardware_domain) return .incompatible_source_or_clock;
+        return if (envelope.window_ns != 0 and envelope.source == .hardware_counter and
+            envelope.clock_domain == .device and evidence.subject_id != null and
+            evidence.provenance_bound)
+            .hardware_scoped
+        else
+            .insufficient_evidence;
+    }
+
+    return .insufficient_evidence;
+}
+
 fn unitMatches(kind: Kind, unit: Unit) bool {
     return switch (kind) {
         .wall_time, .cpu_time => unit == .nanoseconds,
