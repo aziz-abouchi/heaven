@@ -1,0 +1,16 @@
+-- tests/test_mpst_runtime_p2_versioning.hvn — P2 partiel : versioning
+import "stdlib/mpst_runtime.hvn" as R
+
+test "compat_same": (R.compatible_versions 1 1) == true
+test "compat_plus_un": (R.compatible_versions 1 2) == true
+test "compat_plus_un_sym": (R.compatible_versions 2 1) == true
+test "compat_trop_loin": (R.compatible_versions 1 3) == false
+
+test "negotiate_same": (R.negotiate_version 1 1) == 1
+test "negotiate_compat": (R.negotiate_version 1 2) == 1
+test "negotiate_sym": (R.negotiate_version 2 1) == 1
+
+abort_negotiate_too_far _ = (R.negotiate_version 1 3)
+test "negotiate_incompat": assert_err (abort_negotiate_too_far 0)
+
+test "vep_version": (R.vep_version (R.MkVEP 1 (R.MkEndpoint 1 R.STTEnd "client"))) == 1

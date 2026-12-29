@@ -43,3 +43,21 @@ V0+V1-runtime commités :
 - effects-consolidation (sémantique perform/handle cohérente).
 - C1-C5 de `_concurrency.md` tranchées (stackful vs stackless,
   migration Store, préemption reprenable).
+
+## Gate P2 additions (2026-12-29)
+
+La Gate P2 / 0.6.0 (PRODUCT_ROADMAP) exige 5 éléments. Le plan V2 historique
+(2026-10-19) ne les couvrait pas tous :
+
+| Exigence P2 | État | PR |
+|---|---|---|
+| Choix multipartites | partiel (V2a, 2026-11-04) | STMulti + project_mult |
+| Compatibilité des versions | ce PR | compatible_versions, negotiate_version, VEndpoint |
+| Timeouts | à faire | — |
+| Annulation | à faire (transition protocole) | — |
+| Partitions réseau | à faire | — |
+
+Convention P2 : N et N-1 compatibles (tolérance rétroactive bornée).
+P3 exigera la compatibilité déclarée explicitement dans le protocole.
+Version mismatch = rejet de connexion (abort OK), pas une transition
+protocolaire (P2 exige des transitions explicites pour timeouts/annulations).

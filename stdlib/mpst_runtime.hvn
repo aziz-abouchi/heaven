@@ -53,3 +53,28 @@ ep_recv _ = (abort "ep_recv: session type not STTRecv")
 ep_close (MkEndpoint _ STTEnd _) = 0
 
 ep_close _ = (abort "ep_close: session not at STTEnd")
+
+-- === P2 partiel : versioning de protocole ===
+-- Gate P2 / 0.6.0 : compatibilité des versions de protocole.
+-- Convention P2 : N et N-1 compatibles (tolérance rétroactive bornée).
+-- P3 : la compatibilité sera déclarée explicitement dans le protocole.
+
+compatible_versions v1 v2 =
+  if (int_eq v1 v2) then true
+  else if (int_eq v1 (v2 + 1)) then true
+  else if (int_eq v2 (v1 + 1)) then true
+  else false
+
+negotiate_version v1 v2 =
+  (if (compatible_versions v1 v2)
+    (if (< v1 v2) v1 v2)
+    (abort "protocol version mismatch"))
+
+data VEndpoint = MkVEP Int Endpoint
+
+vep_version (MkVEP v _) = v
+vep_endpoint (MkVEP _ ep) = ep
+
+ep_send_v (MkVEP _ ep) payload = (ep_send ep payload)
+ep_recv_v (MkVEP _ ep) = (ep_recv ep)
+ep_close_v (MkVEP _ ep) = (ep_close ep)
