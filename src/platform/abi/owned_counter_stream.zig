@@ -345,6 +345,15 @@ test "bound replay with a different collection clock is rejected" {
     try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
 }
 
+test "owned stream rejects legacy bound observations without collection clock" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{45} ** 16, .epoch = 5 };
+    var initialized = try OwnedCounterStream.init([_]u8{45} ** 16, 405, fixtureContract(), clock);
+    const envelope = @import("profile_envelope.zig").Envelope{ .kind = fixtureContract().kind, .unit = fixtureContract().unit, .scope = fixtureContract().scope, .source = fixtureContract().source, .value = .{ .measured = 100 }, .clock_domain = fixtureContract().clock_domain, .observed_at_ns = 0, .window_ns = 10, .quality = .exact, .availability_reason = .none, .provenance = [_]u8{0x77} ** 32 };
+    const legacy = try BoundObservation.init(fixtureContract(), envelope, true);
+    try std.testing.expectError(error.MissingObservationClock, initialized.stream.observeBound(initialized.token, 1, legacy));
+    try std.testing.expect(!initialized.stream.tracker.initialized);
+}
+
 test "bound replay after raw ingestion is rejected without identity" {
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{42} ** 16, .epoch = 5 };
     var initialized = try OwnedCounterStream.init([_]u8{42} ** 16, 402, fixtureContract(), clock);
