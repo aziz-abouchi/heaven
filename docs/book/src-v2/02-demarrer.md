@@ -210,6 +210,8 @@ qu'on apprend.
 
 ## Parcours conseillé après ce chapitre
 
+![Les six étapes du parcours d'apprentissage de Heaven](images/02-learning-path.svg)
+
 Pour avancer sans brûler les étapes, garde le même petit programme et observe-le sous plusieurs angles :
 
 1. Évalue une expression infixe avec `heaven run`.
