@@ -1715,6 +1715,18 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }) });
 
+    const test_abi_clock_identity = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/platform/abi/clock_identity.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
+    const test_abi_metric_aggregate = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/platform/abi/metric_aggregate.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+
     const test_kernel_pi = b.addTest(.{ .root_module = b.createModule(.{
         .root_source_file = b.path("src/kernel/test_pi.zig"),
         .target = target,
@@ -2458,6 +2470,8 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_ser).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_tree).step);
     test_step.dependOn(&b.addRunArtifact(test_abi_profile_annotations).step);
+    test_step.dependOn(&b.addRunArtifact(test_abi_clock_identity).step);
+    test_step.dependOn(&b.addRunArtifact(test_abi_metric_aggregate).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_pi).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_proof_irrelevance).step);
     test_step.dependOn(&b.addRunArtifact(test_kernel_quotient).step);
