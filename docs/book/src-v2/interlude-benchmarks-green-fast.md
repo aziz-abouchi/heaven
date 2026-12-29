@@ -8,9 +8,10 @@ Un binaire natif AOT, une application JVM avec JIT, un programme JavaScript opti
 
 ## Ce qui est mesuré aujourd'hui
 
-Le manifeste `bench/compare/manifest.json` de la branche principale contient deux workloads natifs :
+Le manifeste `bench/compare/manifest.json` de la branche principale contient trois workloads natifs :
 - `sum_squares_3m` : calcul entier ;
-- `memory_touch_1m` : parcours d'un buffer de 8 MiB.
+- `memory_touch_1m` : parcours d'un buffer de 8 MiB ;
+- `fib_recursive_30` : Fibonacci naïf non terminal, n=30.
 
 Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Le runner `bench/compare/run.py` compile chaque implémentation, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il conserve le temps mural de build, la durée murale d'exécution, CPU et RSS du processus exécuté lorsque disponibles, ainsi que l'énergie package RAPL lorsqu'elle est lisible. Le CPU/RSS du processus de compilation, les builds cold/warm/incrémentaux et le temps jusqu'au premier diagnostic ne sont pas encore mesurés par ce runner ; voir #635.
 
@@ -42,7 +43,7 @@ Hôte : AMD EPYC 7763, Linux 7.0.0-1020-azure, 4 CPU visibles. Les temps incluen
 
 Les builds ont été mesurés une seule fois : Heaven ~0,23–0,24 s, C ~0,05–0,06 s, C++ ~0,30–0,46 s, Rust ~0,08–5,74 s, Zig ~0,21–0,64 s, Go ~0,11–8,34 s selon le workload. Ces valeurs sont exploratoires et fortement sensibles au cache et à l'état des toolchains ; elles ne constituent pas une comparaison fiable des temps de compilation.
 
-Le rapport n'a pas de RSS ni d'énergie package disponibles pour ces échantillons. Le CPU provient de `getrusage(RUSAGE_CHILDREN)` et couvre les processus enfants et descendants attendus. Les données brutes et les intervalles bootstrap à 95 % sont conservés dans l'artefact du run.
+Le rapport n'a pas de RSS ni d'énergie package disponibles pour ces échantillons. Le CPU provient de `getrusage(RUSAGE_CHILDREN)` dans la campagne historique #442 ; il comptabilise les enfants terminés collectés par le processus parent et ne constitue pas une garantie générale de mesure de tout arbre de processus. Les données brutes et les intervalles bootstrap à 95 % sont conservés dans l'artefact du run.
 
 ## Lire les résultats
 
@@ -84,11 +85,7 @@ dans Heaven, C, Rust et Zig est plus contrôlé. Cela ne prouve toujours pas
 l'équivalence des instructions machine : il faut examiner les sources, les
 options, les sorties et les profils générés.
 
-La PR [#671](https://github.com/aziz-abouchi/heaven/pull/671) ajoute
-`fib_recursive_30`, premier workload récursif apparié. La baseline de
-`main` ne change qu'après fusion et validation. L'issue
-[#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les variantes
-appariées pour les autres familles.
+Le workload `fib_recursive_30` est désormais présent dans le manifeste de main. Il est déclaré algorithmiquement contrôlé avec une stratégie récursive non terminale commune ; cette déclaration reste un contrat à auditer, pas une preuve d'équivalence du code machine. L'issue [#678](https://github.com/aziz-abouchi/heaven/issues/678) suit les variantes appariées pour les autres familles.
 
 ## Workloads à ajouter
 
@@ -116,6 +113,20 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 - Publier les résultats négatifs et les toolchains indisponibles.
 - Ne jamais transformer des métriques hétérogènes en score universel.
 - Ne jamais annoncer un speedup sans comparer le même travail utile, les mêmes résultats et des configurations compétentes.
+
+## Profilage et optimisation
+
+Le runner GREEN & FAST répond à « combien ? », mais pas toujours à « pourquoi ? ». Le nouvel outil Linux `profile_perf.py` permet d'examiner cycles, instructions, branches, défauts de cache, changements de contexte et défauts de page, lorsque les permissions et le processeur le permettent. Il conserve les lignes brutes de perf sans inventer de valeurs pour les événements indisponibles.
+
+![Boucle de profiling et d'optimisation](images/profiling-optimization-loop.svg)
+
+Le cycle recommandé est : mesurer, diagnostiquer, modifier une cause à la fois, vérifier par différentiel et fuzzing, puis accepter ou annuler selon les résultats. Un compteur n'est pas une preuve causale. Le profilage ne prouve pas non plus la préservation sémantique d'une transformation.
+
+Commande indicative depuis la racine du dépôt :
+
+    python3 bench/compare/profile_perf.py --runs 5 --warmups 1 --output perf-report.json -- ./zig-out/bin/heaven run workload.hvn
+
+Le temps mural de cet outil inclut le wrapper perf. Son rapport est diagnostique et ne doit pas être comparé directement au runner de benchmark. La spécification [`_profiling_toolchain.md`](../../spec/_profiling_toolchain.md) décrit les scopes, les limites et l'interprétation des compteurs.
 
 ## Carte de lecture
 
