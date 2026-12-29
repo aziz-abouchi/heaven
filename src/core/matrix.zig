@@ -348,14 +348,15 @@ pub const Matrix = struct {
         return self.findCanonicalLocked(id);
     }
 
-    fn fuseNodesLocked(self: *Matrix, a: BobId, b: BobId) void {
+    fn fuseNodesLocked(self: *Matrix, a: BobId, b: BobId) !void {
+        if (!self.nodes.contains(a) or !self.nodes.contains(b)) return error.UnknownNode;
         const root_a = self.findCanonicalLocked(a);
         const root_b = self.findCanonicalLocked(b);
         if (root_a != root_b) {
-            self.union_find.put(root_a, root_b) catch {};
+            try self.union_find.put(root_a, root_b);
         }
     }
-    pub fn fuseNodes(self: *Matrix, a: BobId, b: BobId) void {
+    pub fn fuseNodes(self: *Matrix, a: BobId, b: BobId) !void {
         self.mutex.lock();
         defer self.mutex.unlock();
         return self.fuseNodesLocked(a, b);
@@ -704,4 +705,21 @@ test "clear purge les messages qui référencent les anciens BobId" {
     matrix.saturate();
 
     try std.testing.expect(!matrix.typesEqual(new_target, new_message));
+}
+
+
+test "matrix fusion rejects unknown nodes without creating union-find entries" {
+    var matrix = Matrix.init(std.testing.allocator);
+    defer matrix.deinit();
+
+    const left = try matrix.addUniqueSymbol("left");
+    const right = try matrix.addUniqueSymbol("right");
+    try matrix.fuseNodes(left, right);
+    try std.testing.expect(matrix.typesEqual(left, right));
+
+    const unknown = std.math.maxInt(BobId);
+    try std.testing.expectError(error.UnknownNode, matrix.fuseNodes(left, unknown));
+    try std.testing.expect(!matrix.nodes.contains(unknown));
+    try std.testing.expect(!matrix.union_find.contains(unknown));
+    try std.testing.expect(matrix.typesEqual(left, right));
 }
