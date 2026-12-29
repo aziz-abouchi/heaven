@@ -479,7 +479,9 @@ The provenance field is a digest supplied by the collector, not proof of authent
 Le type `ClockDomain` de HVP2 v2 décrit une famille d'horloges, pas une
 origine temporelle. Le module additif `clock_identity.zig` introduit
 `ClockIdentity = (domain, instance[16], epoch)`. Deux timestamps ne sont
-comparables que si les trois composantes sont identiques. Une instance et une
+comparables que si les trois composantes sont identiques et que le domaine
+n'est pas `unavailable`. Une origine indisponible ne peut jamais servir de
+preuve de comparabilité. Une instance et une
 epoch sont fournies par le collecteur ; ce type ne prétend pas authentifier
 leur provenance.
 
