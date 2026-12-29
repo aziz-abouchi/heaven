@@ -49,8 +49,11 @@ pub const OwnedCounterStream = struct {
         return self.lease.cancelTransfer(ticket);
     }
 
+    /// Release ownership and erase the local baseline so a later lifecycle
+    /// cannot accidentally bridge an unobserved ownership gap.
     pub fn release(self: *OwnedCounterStream, token: Token) StreamError!void {
         try self.lease.release(token);
+        self.tracker.reset();
     }
 };
 
@@ -112,4 +115,13 @@ test "owned stream rejects invalid clock and contract at construction" {
     contract.semantics = .delta;
     const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{4} ** 16, .epoch = 3 };
     try std.testing.expectError(error.InvalidContract, OwnedCounterStream.init([_]u8{6} ** 16, 40, contract, clock));
+}
+
+test "release invalidates ownership and clears the counter baseline" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{8} ** 16, .epoch = 3 };
+    var initialized = try OwnedCounterStream.init([_]u8{12} ** 16, 60, fixtureContract(), clock);
+    _ = try initialized.stream.observe(initialized.token, 1, 100);
+    try initialized.stream.release(initialized.token);
+    try std.testing.expect(!initialized.stream.tracker.initialized);
+    try std.testing.expectError(error.NotOwned, initialized.stream.observe(initialized.token, 2, 120));
 }
