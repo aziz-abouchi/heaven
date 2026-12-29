@@ -154,32 +154,9 @@ pub fn assessAttribution(
             .insufficient_evidence;
     }
 
-    return switch (target) {
-        .task, .actor => if (envelope.source == .engine_counter and
-            evidence.subject_id != null and evidence.provenance_bound)
-            .direct
-        else
-            .insufficient_evidence,
-        .process => if ((envelope.source == .profiler or envelope.source == .operating_system) and
-            evidence.provenance_bound)
-            .process_scoped
-        else
-            .insufficient_evidence,
-        .node => if (envelope.source == .remote_agent and evidence.provenance_bound)
-            .remote_reported
-        else
-            .insufficient_evidence,
-        .hardware_domain, .device => if (envelope.source == .hardware_counter and
-            envelope.clock_domain == .device and evidence.subject_id != null and
-            evidence.provenance_bound)
-            .hardware_scoped
-        else
-            .insufficient_evidence,
-        .runtime => if (envelope.source == .engine_counter and evidence.provenance_bound)
-            .direct
-        else
-            .insufficient_evidence,
-    };
+    // Other metric kinds need their own attribution contracts. Do not
+    // infer task, actor, process or device attribution from source tags alone.
+    return .insufficient_evidence;
 }
 
 fn unitMatches(kind: Kind, unit: Unit) bool {
@@ -332,3 +309,19 @@ test "attribution actor scope requires explicit membership evidence" {
     try std.testing.expectEqual(AttributionDecision.direct, assessAttribution(e, .actor, bound));
 }
 
+
+test "attribution does not infer non-CPU task attribution from source alone" {
+    const e = Envelope{
+        .kind = .rss, .unit = .bytes, .scope = .task,
+        .source = .engine_counter, .value = .{ .measured = 4096 },
+        .clock_domain = .unavailable, .quality = .exact,
+        .availability_reason = .none,
+    };
+    try e.validate();
+    const evidence = AttributionEvidence{
+        .subject_id = 7, .task_id = 7, .worker_id = 2,
+        .worker_task_binding = true, .exclusive_window = true,
+        .provenance_bound = true,
+    };
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(e, .task, evidence));
+}
