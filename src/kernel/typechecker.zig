@@ -73,6 +73,9 @@ pub const TypeChecker = struct {
     }
 
     fn universeLevelsEqual(a: ast.UniverseLevel, b: ast.UniverseLevel) bool {
+        if (a.getConcrete()) |left| {
+            if (b.getConcrete()) |right| return left == right;
+        }
         if (std.meta.activeTag(a) != std.meta.activeTag(b)) return false;
         return switch (a) {
             .concrete => |level| level == b.concrete,
@@ -226,13 +229,15 @@ test "kernel - symbolic universe comparisons fail closed" {
 
     const u = ast.UniverseLevel{ .concrete = 2 };
     const v = ast.UniverseLevel{ .concrete = 3 };
+    const high = ast.UniverseLevel{ .concrete = 5 };
     const max_uv = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
-    const max_uv_copy = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
     const max_vu = ast.UniverseLevel{ .max = .{ .a = &v, .b = &u } };
+    const max_high = ast.UniverseLevel{ .max = .{ .a = &high, .b = &v } };
 
-    try std.testing.expect(tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = max_uv_copy }));
-    try std.testing.expect(!tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = max_vu }));
-    try std.testing.expect(!tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = .{ .concrete = 4 } }));
+    // max is commutative at the level of its computed universe value.
+    try std.testing.expect(tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = max_vu }));
+    try std.testing.expect(!tc.checkSortLeq(.{ .type_sort = max_high }, .{ .type_sort = max_uv }));
+    try std.testing.expect(tc.checkSortLeq(.{ .type_sort = max_uv }, .{ .type_sort = .{ .concrete = 4 } }));
 }
 
 test "kernel - symbolic universe successor is rejected instead of approximated" {
