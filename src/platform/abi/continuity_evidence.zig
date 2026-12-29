@@ -135,9 +135,9 @@ pub const Evidence = struct {
 
     /// Structural eligibility only. The caller must still authenticate the
     /// verifier/reference against a trusted verification service before use.
-    pub fn describesGap(self: Evidence) EvidenceError!bool {
+    pub fn hasGap(self: Evidence) EvidenceError!bool {
         try self.validate();
-        return self.missing_count != 0 and self.level != .local_observation;
+        return self.missing_count != 0;
     }
 };
 
@@ -203,7 +203,7 @@ fn fixture() Evidence {
 test "continuity evidence validates bounded sequence and loss accounting" {
     const evidence = fixture();
     try evidence.validate();
-    try std.testing.expect(try evidence.describesGap());
+    try std.testing.expect(try evidence.hasGap());
 }
 
 test "continuity evidence rejects inconsistent counts and loss" {
@@ -257,7 +257,7 @@ test "contiguous evidence has no loss and uses contiguous method" {
     evidence.method = .contiguous_sequence;
     evidence.level = .local_observation;
     try evidence.validate();
-    try std.testing.expect(!(try evidence.describesGap()));
+    try std.testing.expect(!(try evidence.hasGap()));
 }
 
 test "reset boundary cannot be used to bridge a counter interval" {
@@ -285,7 +285,7 @@ test "authentication failure is never structurally accepted" {
 test "collector assertion is not promoted to authenticated proof" {
     var evidence = fixture();
     try evidence.validate();
-    try std.testing.expect(try evidence.describesGap());
+    try std.testing.expect(try evidence.hasGap());
     evidence.level = .verification_claim;
     evidence.authentication = .verified_claim;
     evidence.verifier_id = [_]u8{6} ** 16;
