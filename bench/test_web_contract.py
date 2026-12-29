@@ -143,5 +143,18 @@ class WebContractTests(unittest.TestCase):
             normalize_json('{"schema_version":1,"value":NaN}')
 
 
+    def test_unknown_process_metric_scope_is_not_guessed(self):
+        report = sample_report()
+        impl = report["workloads"][0]["implementations"][0]
+        impl["runs"] = []
+        impl.pop("cpu_scope", None)
+        impl.pop("rss_scope", None)
+        env = report["environment"]
+        env.pop("rss_source", None)
+        metrics = normalize_report(report)["records"][0]["metrics"]
+        self.assertIsNone(metrics["cpu_median"]["scope"])
+        self.assertIsNone(metrics["rss_median"]["scope"])
+
+
 if __name__ == "__main__":
     unittest.main()
