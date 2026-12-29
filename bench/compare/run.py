@@ -89,6 +89,19 @@ def command_version(command):
         return None
 
 
+def implementation_metadata(workload, implementation):
+    """Preserve declared comparison context even when a tool is unavailable."""
+    return {
+        "profile": workload.get("profile", "unspecified"),
+        "comparison_class": workload.get("comparison_class", "unspecified"),
+        "numeric_representation": implementation.get("numeric_representation"),
+        "memory_management": implementation.get("memory_management"),
+        "access_semantics": implementation.get("access_semantics"),
+        "implementation_strategy": implementation.get("implementation_strategy"),
+        "runtime_engine": implementation.get("runtime_engine"),
+    }
+
+
 def command_output(command):
     """Return the first output line from an exact version/probe command."""
     try:
@@ -269,11 +282,12 @@ def main():
                   "implementations": []}
         for impl in workload["implementations"]:
             language = impl["language"]
+            metadata = implementation_metadata(workload, impl)
             if args.language and language.lower() not in {x.lower() for x in args.language}:
                 continue
             source = (ROOT / impl["source"]).resolve()
             if not source.is_file():
-                result["implementations"].append({"language": language, "status": "missing_source"})
+                result["implementations"].append({"language": language, **metadata, "status": "missing_source"})
                 hard_failure = True
                 continue
             source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -289,27 +303,22 @@ def main():
                                             capture_output=True, text=True, timeout=args.timeout)
                     build_time = time.perf_counter() - build_started
                 except FileNotFoundError as exc:
-                    row = {"language": language, "status": "unavailable",
+                    row = {"language": language, **metadata, "status": "unavailable",
                            "error": str(exc), "source_sha256": source_hash}
                     result["implementations"].append(row)
                     missing_tool = True
                     continue
                 except subprocess.TimeoutExpired:
-                    row = {"language": language, "status": "build_timeout",
+                    row = {"language": language, **metadata, "status": "build_timeout",
                            "build_seconds": time.perf_counter() - build_started,
                            "source_sha256": source_hash}
                     result["implementations"].append(row)
                     hard_failure = True
                     continue
                 row = {
-                    "language": language, "compiler": impl.get("compiler"),
+                    "language": language, **metadata, "compiler": impl.get("compiler"),
                     "compile_kind": impl.get("compile_kind", "compile"),
-                    "numeric_representation": impl.get("numeric_representation"),
-                    "memory_management": impl.get("memory_management"),
-                    "access_semantics": impl.get("access_semantics"),
-                    "implementation_strategy": impl.get("implementation_strategy"),
                     "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
-                    "runtime_engine": impl.get("runtime_engine"),
                     "runtime_engine_version": command_output(impl["engine_version_command"]) if impl.get("engine_version_command") else None,
                     "compile_command": expand(impl["compile"], values),
                     "run_command": expand(impl["run"], values),
