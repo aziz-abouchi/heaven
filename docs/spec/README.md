@@ -251,3 +251,11 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [River continuation leases v1](./_river_continuation_leases_v1.md)
 - [Sécurité Vessel et WebRTC](./_network_transport.md) — limites des files, validation des trames et séparation des ABI PeerId historiques/natives.
 - [`_qtt_usage_analysis.md`](./_qtt_usage_analysis.md): conservative, path-sensitive usage intervals and the current QTT soundness boundary.
+
+
+## Pédagogie et mesure
+
+- [Parcours d'apprentissage](./_learning_experience.md) : progression, exemples, exercices, illustrations et vérification éditoriale.
+- [Charte de performance](./_performance_charter.md) : règles Green & Fast.
+- [Benchmark](./_bench.md) : contrat historique du banc de mesure.
+- [Matrice de benchmarks GREEN & FAST](./_benchmark_matrix.md) : registre, profils, workloads et limites de comparaison.

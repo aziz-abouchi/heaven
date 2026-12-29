@@ -58,7 +58,7 @@ Références : [Learn You Some Erlang](https://learnyousomeerlang.com/content),
 - différence entre concurrence, parallélisme et distribution ;
 - compromis entre redémarrage, persistance et reprise.
 
-À comparer dans Heaven / River :
+À comparer dans Heaven :
 - prototype acteur actuel et scheduler réellement disponible ;
 - supervision OTP portée en Heaven, mais ne pas prétendre à une équivalence BEAM ;
 - mailbox FIFO, ordonnancement coopératif et limites de préemption ;
@@ -215,3 +215,24 @@ Tutoriels pilotes : « un chemin est-il une fonction ? », « transport dans une
 - Toute illustration de pipeline ou de théorie a une légende et un fichier source.
 - Les tutoriels ne transforment jamais une fonctionnalité de roadmap en
   fonctionnalité « disponible ».
+
+
+## Parcours d'apprentissage : du premier programme aux systèmes
+
+Le lecteur doit pouvoir avancer sans commencer par l'architecture interne. Le chemin recommandé est :
+
+1. Installer Heaven, exécuter un exemple et ouvrir le REPL.
+2. Lire et écrire les expressions infixes et fonctions effectivement prises en charge ; introduire motifs et équations multi-clauses selon leur statut réel dans le chapitre.
+3. Construire des types, parcourir des structures et composer des fonctions.
+4. Comprendre pureté, paresse explicite, effets et handlers.
+5. Comprendre ownership et QTT avant les API qui transfèrent des ressources.
+6. Découvrir les types dépendants, les trous, les contrats et les preuves.
+7. Construire des acteurs, protocoles et flux en distinguant prototype, concurrence, préemption et parallélisme réellement disponibles.
+8. Suivre un programme de la syntaxe vers AST, Core, MIR et backend.
+9. Étudier HoTT et Cubical Agda comme fondements de recherche, sans les confondre avec les capacités actuelles de Heaven.
+
+![Parcours d'apprentissage de Heaven](book/src-v2/images/learning-path.svg)
+
+Chaque chapitre doit proposer un exemple court, une trace, un diagnostic, un exercice et un lien vers la spécification correspondante. Les extraits doivent être marqués comme exécutables ou comme pseudocode. Les exemples exécutables sont vérifiés en CI ; les exemples de recherche sont explicitement séparés.
+
+Le contrat éditorial détaillé est dans [docs/spec/_learning_experience.md](spec/_learning_experience.md). Le livre v2 contient aussi un [interlude de mesure Green & Fast](book/src-v2/interlude-benchmarks-green-fast.md), pour apprendre à lire les comparaisons sans mélanger les modèles d'exécution.

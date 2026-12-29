@@ -22,7 +22,9 @@
 Le programme suivant est celui du parcours de démarrage :
 
 ```heaven
-fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
+fib 0 = 0
+fib 1 = 1
+fib n = fib (n - 1) + fib (n - 2)
 
 fib 25
 ```
@@ -36,7 +38,7 @@ Depuis la racine du dépôt :
 ./fib
 ```
 
-Résultat attendu : `75025`. Les trois chemins n'ont pas la même couverture :
+Résultat attendu : `75025`. Les deux premières équations traitent les cas de base ; la troisième traite le cas général. Heaven essaie les clauses dans l'ordre. Les trois chemins n'ont pas la même couverture :
 un programme accepté par l'interpréteur AST peut encore être refusé par MIR/QBE.
 Un rejet explicite est une limite du backend, pas une exécution réussie.
 

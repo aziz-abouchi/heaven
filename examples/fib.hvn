@@ -1,6 +1,9 @@
 -- Premier programme compilable de Heaven.
 -- Le backend MIR/QBE actuel cible un sous-ensemble explicite du langage.
+-- Les clauses sont ordonnées : les cas de base précèdent le cas général.
 
-fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
+fib 0 = 0
+fib 1 = 1
+fib n = fib (n - 1) + fib (n - 2)
 
 fib 25

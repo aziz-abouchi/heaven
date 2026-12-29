@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-labelledby="title desc">
+<title id="title">Deux équations, deux cas de la récursion</title>
+<desc id="desc">La valeur zéro sélectionne le cas de base. Toute valeur naturelle strictement positive sélectionne le cas récursif, qui rappelle fac avec n moins un.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#334155" stroke-width="1.2"/></marker></defs>
+<rect width="760" height="330" rx="18" fill="#f8fafc"/>
+<text x="380" y="34" text-anchor="middle" font-family="sans-serif" font-size="19" font-weight="600" fill="#0f172a">Une fonction, deux clauses ordonnées</text>
+<rect x="28" y="66" width="215" height="76" rx="12" fill="#e0f2fe" stroke="#0284c7"/>
+<text x="135" y="94" text-anchor="middle" font-family="monospace" font-size="18" fill="#0c4a6e">fac 0 = 1</text>
+<text x="135" y="120" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#0c4a6e">cas de base</text>
+<rect x="28" y="188" width="215" height="76" rx="12" fill="#fef3c7" stroke="#d97706"/>
+<text x="135" y="216" text-anchor="middle" font-family="monospace" font-size="15" fill="#78350f">fac n = n * fac (n - 1)</text>
+<text x="135" y="242" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#78350f">cas récursif</text>
+<rect x="318" y="110" width="165" height="108" rx="14" fill="#fff" stroke="#64748b" stroke-width="1.5"/>
+<text x="400" y="142" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="600" fill="#0f172a">Appel fac n</text>
+<text x="400" y="168" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#334155">essayer les clauses</text>
+<text x="400" y="190" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">dans l'ordre</text>
+<path d="M243 104 C278 104 280 140 318 140" stroke="#0284c7" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M243 226 C278 226 280 188 318 188" stroke="#d97706" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M483 140 C520 140 520 92 555 92" stroke="#0284c7" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M483 188 C520 188 520 235 555 235" stroke="#d97706" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="560" y="58" width="170" height="70" rx="12" fill="#e0f2fe" stroke="#0284c7"/>
+<text x="645" y="87" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="600" fill="#0c4a6e">n = 0</text>
+<text x="645" y="109" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#0c4a6e">résultat : 1</text>
+<rect x="560" y="200" width="170" height="70" rx="12" fill="#fef3c7" stroke="#d97706"/>
+<text x="645" y="229" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="600" fill="#78350f">n > 0</text>
+<text x="645" y="251" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#78350f">rappeler fac (n - 1)</text>
+<text x="380" y="305" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#475569">Le cas de base arrête la récursion ; le cas récursif réduit le problème.</text>
+</svg>

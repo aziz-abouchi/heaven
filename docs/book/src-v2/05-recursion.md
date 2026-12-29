@@ -74,42 +74,54 @@ En Heaven, avec les entiers natifs :
 Heaven essaie la première clause. Si `n` vaut 0, elle s'applique et
 rend 1. Sinon, il essaie la seconde, qui rappelle `fac` avec `n - 1`.
 
+![Sélection des clauses de la factorielle](images/05-equations.svg)
+
 Vous remarquez ? La deuxième clause s'appelle elle-même. C'est la
 récursion. La première clause est le **cas de base**.
 
-Sans le cas de base, la fonction ne s'arrête jamais. C'est le
-problème que Wittgenstein soulevait dans les *Investigations
-philosophiques* (§185-§242) : une règle ne contient pas en
-elle-même les conditions de son arrêt. C'est **l'application** de
-la règle — l'acte de suivre une règle — qui introduit la
-terminaison.
+Sans cas de base atteignable, cette définition ne termine pas. Il faut
+également que chaque appel récursif se rapproche effectivement d'un cas
+qui s'arrête. La présence d'une clause de base ne suffit donc pas, à elle
+seule, à démontrer la terminaison.
 
-Un programme récursif doit **dire** quand il s'arrête. Sinon il ne
-s'arrête pas.
+Un programme récursif doit rendre visible son **critère d'arrêt** et
+la manière dont chaque appel réduit le problème. Le compilateur ne
+vérifie pas automatiquement cette preuve de terminaison dans tous les
+cas.
 
-> **Piège** — Oublier le cas de base.
+> **Piège** — Confondre cas général et domaine valide.
 >
-> Voici une factorielle faussement correcte :
+> Les équations précédentes décrivent la factorielle sur les entiers
+> naturels. Elles ne définissent pas une factorielle entière pour les
+> entrées négatives : `fact (-1)` ne se rapproche jamais du cas `0`.
+> Une clause de base existe, mais elle n'est pas atteignable depuis
+> cette entrée.
 >
->     fact 0 = 1
->     fact n = n * fact (n - 1)
->
-> Dans le REPL, `fact 5` renvoie 120. Parfait. Mais `fact (-1)` ?
-> Le programme appelle `fact (-2)`, puis `fact (-3)`, puis
-> `fact (-4)`… jusqu'à ce que la pile déborde. En Heaven, ça donne
-> souvent un crash **silencieux** (le process meurt, rc=0, aucun
-> message) — c'est le piège qu'on a rencontré avec `bdiv 1000 / 7`
-> dans les tests bigint (`_bigint_d20_stack.md`).
->
-> **La règle** : tout cas récursif doit soit décroître vers le cas
-> de base, soit s'arrêter sur une garde. En Heaven, exprime ce cas
-> directement comme une clause gardée :
->
->     fact n | n <= 0 = 1
->     fact n = n * fact (n - 1)
->
-> Quand une garde suffit, elle évite d'enfouir un `if` dans le corps
-> et laisse les cas visibles au niveau des équations.
+> **Méthode** : préciser le domaine de la fonction, puis vérifier que
+> chaque appel récursif réduit une mesure bien fondée (par exemple
+> `n` pour `n : Nat`). Si le langage ou le type utilisé autorise des
+> valeurs hors domaine, il faut les traiter explicitement. Ne remplacez
+> pas arbitrairement les entrées négatives par `1` : ce serait changer
+> la fonction mathématique.
+
+## 2 bis. Tracer un appel à la main
+
+Avant d'exécuter une fonction récursive, écrivez les appels successifs.
+Pour `fac 3`, les équations donnent :
+
+| Étape | Appel | Clause choisie |
+|---:|---|---|
+| 1 | `fac 3` | cas général |
+| 2 | `3 * fac 2` | cas général |
+| 3 | `3 * (2 * fac 1)` | cas général |
+| 4 | `3 * (2 * (1 * fac 0))` | cas de base |
+| 5 | `3 * (2 * (1 * 1))` | retour des appels |
+| 6 | `6` | résultat |
+
+Ce tableau distingue deux phases : la descente vers le cas de base,
+puis le retour qui résout les opérations en attente. C'est précisément
+ce travail en attente que l'accumulateur élimine dans une version
+terminale.
 
 ## 3. Récursion structurelle
 
@@ -128,16 +140,18 @@ structure de la donnée :
 - `nil` est vide → cas de base.
 - `cons x xs` a un élément de tête → un + la longueur du reste.
 
-On appelle cela une **récursion structurelle** : elle ne tourne pas
-dans le vide, elle **consomme** la structure. Chaque appel réduit
-la liste d'un cran. À la fin, la liste est vide, et la fonction
-s'arrête.
+On appelle cela une **récursion structurelle** : elle suit la forme
+de la donnée et appelle la fonction sur le sous-terme `xs`. Pour une
+liste finie bien formée, chaque appel retire un constructeur `cons`.
+C'est l'argument mathématique de terminaison. Il ne faut pas le
+confondre avec une vérification automatique du compilateur.
 
 C'est différent d'une boucle `while` qui tourne jusqu'à ce qu'une
 condition devienne fausse. Ici, c'est la **forme de la donnée**
 qui dicte la forme de la fonction. Pas de compteur externe, pas de
-variable de contrôle. La terminaison est **garantie** par la
-structure.
+variable de contrôle. Pour une donnée finie et un appel récursif
+strictement effectué sur un sous-terme, on dispose d'un argument de
+terminaison par structure.
 
 Frege avait vu cela : une fonction récursive sur `Nat` mesure la
 structure de Peano. Une fonction récursive sur `List` mesure la
@@ -178,15 +192,19 @@ Réécrivons `fac` en version terminale avec un **accumulateur** :
     120
 
 Cette fois, l'appel récursif `facAux (n - 1) (n * acc)` est la
-**dernière** chose que la fonction fait. Rien n'est en attente.
-La pile **ne grandit pas**. `fac 100000` fonctionne — ou plutôt
-fonctionnerait si les entiers natifs ne débordaient pas.
+**dernière** chose que la fonction fait. C'est une forme terminale.
+Si le backend applique correctement la TCO à cet appel, la profondeur
+de pile reste bornée. Sans cette transformation, la forme du source
+ne suffit pas à empêcher la croissance de la pile. Les entiers natifs
+peuvent en outre déborder bien avant les grandes valeurs.
 
 C'est la découverte centrale de la programmation fonctionnelle des
 années 1970 : **la récursion terminale peut remplacer la boucle**.
 Un langage qui optimise la récursion terminale (TCO, *Tail Call
-Optimization*) peut écrire toutes ses boucles comme des fonctions
-récursives sans coût.
+Optimization*) peut exécuter certains appels récursifs terminaux sans
+empiler un nouveau cadre à chaque itération. Cela ne signifie pas que
+la fonction entière est « sans coût » : calculs, allocations et appels
+restent mesurables.
 
 Heaven supporte partiellement la TCO en V0. Pour les cas simples
 (comme `facAux`), l'optimisation fonctionne. Pour les cas complexes
@@ -300,8 +318,8 @@ chantier ouvert, comme la TCO simple.
   chaque appel consomme un cran de structure.
 - La **récursion terminale** place l'appel récursif en dernière
   position, ce qui évite d'empiler.
-- **TCO** (*Tail Call Optimization*) transforme la récursion
-  terminale en boucle sans coût mémoire.
+- **TCO** (*Tail Call Optimization*) permet de borner la croissance
+  de pile pour les appels terminaux effectivement optimisés.
 - **La tour de Hanoi** illustre la stratégie *diviser pour régner* :
   un problème récursif se résout en sous-problèmes identiques plus
   petits.

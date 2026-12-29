@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="420" viewBox="0 0 1120 420" role="img" aria-labelledby="title desc">
+  <title id="title">Phases de mesure selon le profil d'exécution</title>
+  <desc id="desc">Quatre lignes distinctes montrent les phases AOT natif, JVM, JavaScript et BEAM. Les phases de compilation, démarrage, échauffement, régime stable et terminaison sont séparées.</desc>
+  <defs>
+    <style>
+      .head{font:600 16px system-ui,sans-serif;fill:#0f172a}
+      .lab{font:600 13px system-ui,sans-serif;fill:#0f172a}
+      .sub{font:12px system-ui,sans-serif;fill:#334155}
+      .a{fill:#e2e8f0;stroke:#64748b;stroke-width:1.2;rx:8}
+      .b{fill:#f1f5f9;stroke:#94a3b8;stroke-width:1.2;rx:8}
+      .line{stroke:#94a3b8;stroke-width:1.4}
+    </style>
+  </defs>
+  <text class="head" x="24" y="30">Cycle de vie à mesurer séparément</text>
+  <text class="sub" x="24" y="52">Les barres sont conceptuelles : leur longueur ne représente aucune durée mesurée.</text>
+  <g transform="translate(24 80)">
+    <text class="lab" x="0" y="25">Natif AOT</text>
+    <rect class="a" x="150" y="0" width="150" height="52"/><text class="lab" x="225" y="22" text-anchor="middle">Build</text><text class="sub" x="225" y="39" text-anchor="middle">compile + link</text>
+    <path class="line" d="M302 26 H320"/>
+    <rect class="b" x="324" y="0" width="140" height="52"/><text class="lab" x="394" y="22" text-anchor="middle">Load</text><text class="sub" x="394" y="39" text-anchor="middle">mapping</text>
+    <path class="line" d="M466 26 H484"/>
+    <rect class="a" x="488" y="0" width="170" height="52"/><text class="lab" x="573" y="22" text-anchor="middle">Startup</text><text class="sub" x="573" y="39" text-anchor="middle">process init</text>
+    <path class="line" d="M660 26 H678"/>
+    <rect class="b" x="682" y="0" width="170" height="52"/><text class="lab" x="767" y="22" text-anchor="middle">Steady-state</text><text class="sub" x="767" y="39" text-anchor="middle">workload</text>
+    <path class="line" d="M854 26 H872"/>
+    <rect class="a" x="876" y="0" width="170" height="52"/><text class="lab" x="961" y="22" text-anchor="middle">Teardown</text><text class="sub" x="961" y="39" text-anchor="middle">exit + cleanup</text>
+  </g>
+  <g transform="translate(24 170)">
+    <text class="lab" x="0" y="25">JVM</text>
+    <rect class="a" x="150" y="0" width="150" height="52"/><text class="lab" x="225" y="22" text-anchor="middle">javac</text><text class="sub" x="225" y="39" text-anchor="middle">bytecode</text>
+    <path class="line" d="M302 26 H320"/>
+    <rect class="b" x="324" y="0" width="140" height="52"/><text class="lab" x="394" y="22" text-anchor="middle">JVM start</text><text class="sub" x="394" y="39" text-anchor="middle">class loading</text>
+    <path class="line" d="M466 26 H484"/>
+    <rect class="a" x="488" y="0" width="170" height="52"/><text class="lab" x="573" y="22" text-anchor="middle">Warmup</text><text class="sub" x="573" y="39" text-anchor="middle">tiered JIT</text>
+    <path class="line" d="M660 26 H678"/>
+    <rect class="b" x="682" y="0" width="170" height="52"/><text class="lab" x="767" y="22" text-anchor="middle">Steady-state</text><text class="sub" x="767" y="39" text-anchor="middle">optimized code</text>
+    <path class="line" d="M854 26 H872"/>
+    <rect class="a" x="876" y="0" width="170" height="52"/><text class="lab" x="961" y="22" text-anchor="middle">GC + teardown</text><text class="sub" x="961" y="39" text-anchor="middle">pauses / exit</text>
+  </g>
+  <g transform="translate(24 260)">
+    <text class="lab" x="0" y="25">JavaScript</text>
+    <rect class="a" x="150" y="0" width="150" height="52"/><text class="lab" x="225" y="22" text-anchor="middle">Parse/check</text><text class="sub" x="225" y="39" text-anchor="middle">syntax / bytecode</text>
+    <path class="line" d="M302 26 H320"/>
+    <rect class="b" x="324" y="0" width="140" height="52"/><text class="lab" x="394" y="22" text-anchor="middle">Runtime start</text><text class="sub" x="394" y="39" text-anchor="middle">module init</text>
+    <path class="line" d="M466 26 H484"/>
+    <rect class="a" x="488" y="0" width="170" height="52"/><text class="lab" x="573" y="22" text-anchor="middle">Warmup</text><text class="sub" x="573" y="39" text-anchor="middle">baseline + JIT</text>
+    <path class="line" d="M660 26 H678"/>
+    <rect class="b" x="682" y="0" width="170" height="52"/><text class="lab" x="767" y="22" text-anchor="middle">Steady-state</text><text class="sub" x="767" y="39" text-anchor="middle">deopt aware</text>
+    <path class="line" d="M854 26 H872"/>
+    <rect class="a" x="876" y="0" width="170" height="52"/><text class="lab" x="961" y="22" text-anchor="middle">GC + teardown</text><text class="sub" x="961" y="39" text-anchor="middle">exit</text>
+  </g>
+  <g transform="translate(24 350)">
+    <text class="lab" x="0" y="25">BEAM</text>
+    <rect class="a" x="150" y="0" width="150" height="52"/><text class="lab" x="225" y="22" text-anchor="middle">Compile</text><text class="sub" x="225" y="39" text-anchor="middle">BEAM bytecode</text>
+    <path class="line" d="M302 26 H320"/>
+    <rect class="b" x="324" y="0" width="140" height="52"/><text class="lab" x="394" y="22" text-anchor="middle">VM start</text><text class="sub" x="394" y="39" text-anchor="middle">boot + load</text>
+    <path class="line" d="M466 26 H484"/>
+    <rect class="a" x="488" y="0" width="170" height="52"/><text class="lab" x="573" y="22" text-anchor="middle">Actor start</text><text class="sub" x="573" y="39" text-anchor="middle">spawn + init</text>
+    <path class="line" d="M660 26 H678"/>
+    <rect class="b" x="682" y="0" width="170" height="52"/><text class="lab" x="767" y="22" text-anchor="middle">Throughput</text><text class="sub" x="767" y="39" text-anchor="middle">messages / latency</text>
+    <path class="line" d="M854 26 H872"/>
+    <rect class="a" x="876" y="0" width="170" height="52"/><text class="lab" x="961" y="22" text-anchor="middle">Shutdown</text><text class="sub" x="961" y="39" text-anchor="middle">supervision / stop</text>
+  </g>
+</svg>
