@@ -12,7 +12,7 @@ Le manifeste `bench/compare/manifest.json` de la branche principale contient tro
 
 Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Le runner rejette les deltas si le domaine ou la plage du compteur change, ou si une lecture est hors plage. Les métriques indisponibles restent nulles. Le delta RAPL n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon il reste indisponible.
 
-La CI exécute trois répétitions de smoke. Cela valide l'exécutabilité et les contrats de sortie, mais ne constitue pas une campagne statistique. Le CPU/RSS du compilateur, les builds cold/warm/incrémentaux, le premier diagnostic et le steady-state long-vivant ne sont pas encore couverts par le runner. Ces mesures sont suivies dans #635.
+La CI générale conserve un smoke court. Le runner de campagne accepte maintenant 101 répétitions valides par implémentation et trois warmups exclus, avec ordre des implémentations randomisé, seed enregistrée, MAD, p90/p95/p99 et intervalle bootstrap à 95 % de la médiane. Cette campagne longue n'a pas encore produit de nouvel artefact mesuré dans cette version du chapitre : le protocole est implémenté, mais les résultats restent à collecter. Les répétitions d'une implémentation restent groupées ; un contrebalancement par blocs et une analyse de dérive/autocorrélation restent nécessaires.
 
 Java/JVM et JavaScript/Node sont traités dans la PR #632, encore ouverte et distincte de la baseline intégrée à main. Ne pas les compter comme couverture main avant fusion et exécution des campagnes.
 
@@ -38,7 +38,18 @@ Hôte : AMD EPYC 7763, Linux 7.0.0-1020-azure, 4 CPU visibles. Les temps incluen
 
 Les builds ont été mesurés une seule fois : Heaven ~0,23–0,24 s, C ~0,05–0,06 s, C++ ~0,30–0,46 s, Rust ~0,08–5,74 s, Zig ~0,21–0,64 s, Go ~0,11–8,34 s selon le workload. Ces valeurs sont exploratoires et fortement sensibles au cache et à l'état des toolchains ; elles ne constituent pas une comparaison fiable des temps de compilation.
 
-Le rapport n'a pas de RSS ni d'énergie package disponibles pour ces échantillons. Le CPU provient de `getrusage(RUSAGE_CHILDREN)` et couvre les processus enfants et descendants attendus. Les données brutes et les intervalles bootstrap à 95 % sont conservés dans l'artefact du run.
+Le rapport n'a pas de RSS ni d'énergie package disponibles pour ces échantillons. Le CPU provient de `getrusage(RUSAGE_CHILDREN)` dans cette ancienne campagne et ne doit pas être confondu avec l'attribution wait4 du runner actuel. Les données de cet artefact historique ne doivent pas être présentées comme une nouvelle campagne.
+
+
+## Ce que nous reprenons du Computer Language Benchmarks Game
+
+Le [Computer Language Benchmarks Game](https://benchmarksgame-team.pages.debian.net/benchmarksgame/) fournit un corpus de petits problèmes avec des sources consultables, des implémentations communautaires et des mesures de temps, mémoire, CPU, charge CPU et taille compressée du code. Les familles incluent calcul numérique (spectral-norm, n-body, mandelbrot), arbres et récursion (binary-trees, fannkuch-redux), données textuelles (fasta, k-nucleotide, reverse-complement, regex-redux), concurrence (thread-ring, chameneos-redux) et calcul arbitraire (pidigits). Le projet encourage l'inspection des sources et permet plusieurs implémentations d'un même exercice.
+
+Cette méthode est une base, pas un oracle. Les solutions peuvent utiliser des stratégies différentes, du SIMD manuel ou du parallélisme, et les benchmarks synthétiques ne représentent pas seuls les applications réelles. Heaven doit donc maintenir deux catégories distinctes : comparaisons idiomatiques et comparaisons algorithmiquement contrôlées. Nous devons compléter le corpus avec des workloads applicatifs, compilation, services long-vivants, streams, acteurs, réseau, WASI et consommation.
+
+Le plan d'extension et les critères de validation sont suivis dans [l'issue #734](https://github.com/aziz-abouchi/heaven/issues/734).
+
+![Cartographie des familles de benchmarks et de leurs mesures](images/benchmark-corpus-map.svg)
 
 ## Lire les résultats
 
@@ -113,7 +124,7 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 
 ## Carte de lecture
 
-Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633 et #635.
+Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633, #635 et #734.
 
 
 ## Profilage et optimisation
