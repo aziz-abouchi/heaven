@@ -1,6 +1,6 @@
 # Interlude — Compilation certifiée et validation indépendante
 
-> **Statut : proposition.** Les mécanismes décrits ici ne sont pas encore implémentés dans le compilateur Heaven. Voir la spécification détaillée `docs/spec/_proof_carrying_compilation.md`.
+> **Statut : proposition.** Les mécanismes de certificats et de validation indépendante décrits ici ne sont pas encore implémentés dans le compilateur Heaven. Un prototype distinct de typage dépendant existe dans `src/kernel/typechecker.zig`, mais il ne certifie pas les passes et n'est pas relié au statut `kernel_certified`. Voir la spécification détaillée `docs/spec/_proof_carrying_compilation.md`.
 
 ![Pipeline de compilation avec certificats vérifiés indépendamment](images/interlude-compilation-certifiee.svg)
 
