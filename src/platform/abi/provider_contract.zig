@@ -35,6 +35,7 @@ pub const ProviderContract = struct {
     unit: envelope.Unit,
     scope: envelope.Scope,
     clock_domain: envelope.ClockDomain,
+    source: envelope.Source,
     semantics: ValueSemantics,
     reset: ResetBehavior,
     sampling: Sampling,
@@ -47,6 +48,7 @@ pub const ProviderContract = struct {
         if (self.provider_version == 0) return error.MissingProviderVersion;
         if (!unitMatches(self.kind, self.unit)) return error.UnitMismatch;
         if (self.clock_domain == .unavailable) return error.ClockUnavailable;
+        if (!sourceClockCompatible(self.source, self.clock_domain)) return error.SourceClockMismatch;
         if (!scopeClockCompatible(self.scope, self.clock_domain)) return error.ScopeClockMismatch;
         if (self.semantics == .unknown or self.sampling == .unknown or self.reset == .unknown)
             return error.IncompleteSemantics;
@@ -70,7 +72,36 @@ pub const ProviderContract = struct {
             (self.kind == .rss or self.kind == .peak_rss or self.kind == .temperature or self.kind == .frequency))
             return error.TimestampRequired;
     }
+
+    /// Stable non-cryptographic identity over the complete declared contract.
+    pub fn computeId(self: ProviderContract) u64 {
+        var h = std.hash.Wyhash.init(0);
+        h.update(&self.provider_id);
+        hashInt(&h, u32, self.provider_version);
+        hashInt(&h, u8, @intFromEnum(self.kind));
+        hashInt(&h, u8, @intFromEnum(self.unit));
+        hashInt(&h, u8, @intFromEnum(self.scope));
+        hashInt(&h, u8, @intFromEnum(self.clock_domain));
+        hashInt(&h, u8, @intFromEnum(self.source));
+        hashInt(&h, u8, @intFromEnum(self.semantics));
+        hashInt(&h, u8, @intFromEnum(self.reset));
+        hashInt(&h, u8, @intFromEnum(self.sampling));
+        hashInt(&h, u8, self.wrap_bits);
+        hashInt(&h, u8, @intFromBool(self.timestamp_required));
+        if (self.calibration_id) |id| { hashInt(&h, u8, 1); hashInt(&h, u32, id); } else { hashInt(&h, u8, 0); }
+        return h.final();
+    }
+
+    /// Timestamp presence is separate from observed_at_ns because zero may be valid.
+    pub fn validateObservation(self: ProviderContract, observation: envelope.Envelope, timestamp_present: bool) ObservationError!void {
+        try self.validate();
+        try observation.validate();
+        if (observation.kind != self.kind or observation.unit != self.unit or observation.scope != self.scope or observation.clock_domain != self.clock_domain or observation.source != self.source) return error.ContractMismatch;
+        if (self.timestamp_required and !timestamp_present) return error.TimestampMissing;
+    }
 };
+
+pub const ObservationError = ContractError || envelope.ValidationError || error{ ContractMismatch, TimestampMissing };
 
 pub const ContractError = error{
     MissingProviderIdentity,
@@ -78,6 +109,7 @@ pub const ContractError = error{
     UnitMismatch,
     ClockUnavailable,
     ScopeClockMismatch,
+    SourceClockMismatch,
     IncompleteSemantics,
     SemanticsMismatch,
     ResetPolicyRequired,
@@ -88,6 +120,21 @@ pub const ContractError = error{
     TimestampRequired,
 };
 
+fn sourceClockCompatible(source: envelope.Source, clock: envelope.ClockDomain) bool {
+    return switch (source) {
+        .engine_counter => clock == .thread_cpu or clock == .process_cpu or clock == .monotonic,
+        .profiler, .operating_system => clock == .process_cpu or clock == .monotonic or clock == .realtime,
+        .hardware_counter => clock == .device,
+        .remote_agent => clock == .monotonic or clock == .realtime,
+        .deterministic_test => clock != .unavailable,
+    };
+}
+
+fn hashInt(h: *std.hash.Wyhash, comptime T: type, value: T) void {
+    var bytes: [@sizeOf(T)]u8 = undefined;
+    std.mem.writeInt(T, &bytes, value, .little);
+    h.update(&bytes);
+}
 fn allZero(bytes: []const u8) bool {
     for (bytes) |byte| {
         if (byte != 0) return false;
@@ -133,6 +180,7 @@ test "provider contract requires explicit identity and complete semantics" {
         .unit = .nanoseconds,
         .scope = .process,
         .clock_domain = .process_cpu,
+        .source = .profiler,
         .semantics = .cumulative,
         .reset = .process_restart,
         .sampling = .exact,
@@ -178,6 +226,7 @@ test "provider contract requires calibration and timestamp for hardware gauges" 
         .unit = .millidegrees_celsius,
         .scope = .hardware_domain,
         .clock_domain = .device,
+        .source = .hardware_counter,
         .semantics = .gauge,
         .reset = .not_applicable,
         .sampling = .sampled,
@@ -201,6 +250,7 @@ test "provider contract rejects metric semantics mismatch" {
         .unit = .bytes,
         .scope = .process,
         .clock_domain = .monotonic,
+        .source = .engine_counter,
         .semantics = .delta,
         .reset = .never,
         .sampling = .exact,
@@ -224,4 +274,21 @@ test "provider contract rejects incompatible scope and clock families" {
     var invalid = base;
     invalid.scope = .process;
     try @import("std").testing.expectError(error.ScopeClockMismatch, invalid.validate());
+}
+
+test "provider contract identity is canonical and includes declarations" {
+    const base = ProviderContract{ .provider_id = [_]u8{6} ** 16, .provider_version = 1, .kind = .cpu_time, .unit = .nanoseconds, .scope = .process, .clock_domain = .process_cpu, .source = .profiler, .semantics = .cumulative, .reset = .process_restart, .sampling = .exact };
+    var same = base;
+    try std.testing.expectEqual(base.computeId(), same.computeId());
+    same.provider_version = 2;
+    try std.testing.expect(base.computeId() != same.computeId());
+}
+
+test "provider contract binds observation source and scope" {
+    const contract = ProviderContract{ .provider_id = [_]u8{7} ** 16, .provider_version = 1, .kind = .cpu_time, .unit = .nanoseconds, .scope = .process, .clock_domain = .process_cpu, .source = .profiler, .semantics = .cumulative, .reset = .process_restart, .sampling = .exact };
+    const observation = envelope.Envelope{ .kind = .cpu_time, .unit = .nanoseconds, .scope = .process, .source = .profiler, .value = .{ .measured = 20 }, .clock_domain = .process_cpu, .window_ns = 10, .quality = .exact, .availability_reason = .none };
+    try contract.validateObservation(observation, false);
+    var wrong = observation;
+    wrong.source = .operating_system;
+    try std.testing.expectError(error.ContractMismatch, contract.validateObservation(wrong, false));
 }
