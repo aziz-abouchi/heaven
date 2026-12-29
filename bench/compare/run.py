@@ -195,6 +195,12 @@ def randomized_order(items, seed):
     return ordered
 
 
+def interleaved_rounds(items, runs, seed):
+    """Create reproducible rounds with each implementation exactly once per round."""
+    rng = random.Random(seed)
+    return [randomized_order(items, rng.randrange(0, 2**63)) for _ in range(runs)]
+
+
 def median(values):
     clean = [v for v in values if isinstance(v, (int, float))]
     return statistics.median(clean) if clean else None
@@ -295,7 +301,6 @@ def main():
         selected = [impl for impl in workload["implementations"]
                     if not args.language or impl["language"].lower() in {x.lower() for x in args.language}]
         selected = randomized_order(selected, rng.randrange(0, 2**63))
-        result["measurement_order"] = [impl["language"] for impl in selected]
         prepared = []
         temp_dirs = []
         result["build_order"] = [impl["language"] for impl in selected]
@@ -360,8 +365,8 @@ def main():
                 prepared.append({"row": row, "language": language})
 
             measurement_rounds = []
-            for round_index in range(args.runs):
-                round_items = randomized_order(prepared, rng.randrange(0, 2**63))
+            rounds = interleaved_rounds(prepared, args.runs, rng.randrange(0, 2**63))
+            for round_index, round_items in enumerate(rounds):
                 measurement_rounds.append([item["language"] for item in round_items])
                 for position, item in enumerate(round_items):
                     row = item["row"]
