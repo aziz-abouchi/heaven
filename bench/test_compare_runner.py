@@ -80,6 +80,7 @@ class FixtureContractTests(unittest.TestCase):
         valid_impl = {"language": "C", "compiler": "cc -O3", "source": "fixture.c",
                       "compile": ["cc", "-O3", "{source}", "-o", "{binary}"],
                       "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
+                      "comparison_profile": "idiomatic", "algorithm_profile_id": None,
                       "source_git_blob_sha1": "0" * 40}
         valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
                  "expected_stdout": "10", "implementations": [valid_impl]}
@@ -125,6 +126,7 @@ class FixtureContractTests(unittest.TestCase):
         valid_impl = {"language": "C", "compiler": "cc -O3", "source": "x.c",
                       "compile": ["cc", "-O3", "{source}", "-o", "{binary}"],
                       "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
+                      "comparison_profile": "idiomatic", "algorithm_profile_id": None,
                       "source_git_blob_sha1": "0" * 40}
         base = {"work_unit_name": "terms", "work_units_per_invocation": 3, "expected_stdout": "3",
                 "implementations": [valid_impl]}
