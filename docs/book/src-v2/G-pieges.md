@@ -278,6 +278,10 @@ par QBE. Le wrapper a ensuite été déclaré avec un résultat long :
 3. imprime explicitement `%loop_r` ;
 4. termine le processus avec `ret 0`.
 
+Pour le paramètre `loop_count`, les valeurs 0 et 1 suivent le chemin
+à exécution unique ; une valeur supérieure à 1 génère la boucle QBE.
+Le mode `HEAVEN_NO_LIBC` ne suit pas actuellement cette boucle.
+
 Le résultat du programme est donc transmis sur stdout ; le code de sortie
 du wrapper signale le succès de l'exécution et n'est pas le résultat Heaven.
 L'ancien avertissement sur un résultat de boucle non initialisé est obsolète.
