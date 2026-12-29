@@ -593,9 +593,10 @@ test "MLCPD conversion fails closed and rolls back partial Store nodes" {
     var parsed = mlcpd_mod.ParsedFile.init(allocator);
     defer parsed.deinit();
 
-    // Root has two direct children. The first is valid; the second is a
-    // malformed binary expression. The old best-effort path skipped the
-    // malformed child and returned the first child's expression as the root.
+    // Root has two direct children. Reverse conversion visits the valid
+    // second child first (interning its symbol), then encounters a malformed
+    // first child. The old best-effort path skipped the error and returned
+    // the valid sibling as if it were the complete root.
     try parsed.nodes.append(allocator, .{
         .id = 0,
         .node_type = "translation_unit",
@@ -614,26 +615,26 @@ test "MLCPD conversion fails closed and rolls back partial Store nodes" {
     });
     try parsed.nodes.append(allocator, .{
         .id = 1,
-        .node_type = "integer_literal",
-        .category = .expression,
-        .role = .identifier_expr,
-        .code_snippet = "temporary_symbol",
-        .parent_id = 0,
-        .children_start = 3,
-        .children_count = 0,
-        .start_byte = 0,
-        .end_byte = 2,
-        .start_row = 0,
-        .start_col = 0,
-        .end_row = 0,
-        .end_col = 2,
-    });
-    try parsed.nodes.append(allocator, .{
-        .id = 2,
         .node_type = "binary_expression",
         .category = .expression,
         .role = .binary_expr,
         .code_snippet = "+",
+        .parent_id = 0,
+        .children_start = 3,
+        .children_count = 0,
+        .start_byte = 0,
+        .end_byte = 1,
+        .start_row = 0,
+        .start_col = 0,
+        .end_row = 0,
+        .end_col = 1,
+    });
+    try parsed.nodes.append(allocator, .{
+        .id = 2,
+        .node_type = "identifier",
+        .category = .expression,
+        .role = .identifier_expr,
+        .code_snippet = "temporary_symbol",
         .parent_id = 0,
         .children_start = 3,
         .children_count = 0,
