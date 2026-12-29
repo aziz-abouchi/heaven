@@ -100,7 +100,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
 
     var store = expr.Store.init(allocator);
     defer store.deinit();
-    var scope = Scope.init(allocator);
+    var scope = try Scope.init(allocator);
     defer scope.deinit();
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
@@ -109,7 +109,7 @@ pub fn handleHoverWithText(allocator: std.mem.Allocator, id: i64, parser: *ts.TS
     var bridge = Bridge.init(allocator, &store, &scope, &diags, text);
     defer bridge.deinitRoots();
     defer bridge.deinitPositions();
-    bridge.buildFile(root) catch {};
+    try bridge.buildFile(root);
 
     const info = scope.lookup(name);
     var msg_buf: [256]u8 = undefined;
@@ -253,7 +253,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
 
     var store = expr.Store.init(allocator);
     defer store.deinit();
-    var scope = Scope.init(allocator);
+    var scope = try Scope.init(allocator);
     defer scope.deinit();
     try scope.addBuiltins();
     var diags = DiagnosticList.init(allocator);
@@ -261,9 +261,9 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
 
     var bridge = Bridge.init(allocator, &store, &scope, &diags, text);
     defer bridge.deinitRoots();
-    bridge.buildFile(root) catch {};
+    try bridge.buildFile(root);
 
-    var typer = Typer.init(allocator, &store, &diags);
+    var typer = try Typer.init(allocator, &store, &diags);
     defer typer.deinit();
     typer.node_positions = &bridge.node_positions;
     typer.node_end_positions = &bridge.node_end_positions;
