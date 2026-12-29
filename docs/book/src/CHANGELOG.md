@@ -1,6 +1,7 @@
 ## 2026-12-29 — Propagation des erreurs Matrix et validation des identifiants
 
 - Les identifiants `BobId` ne rebouclent plus après `maxInt(u32)` : le dernier identifiant est attribué une seule fois, puis `IdExhausted` est retourné ; `clear` réinitialise explicitement l'état d'épuisement.
+- L'ingesteur Tree-sitter déclare et propage explicitement `UnknownNode` et `IdExhausted` provenant de Matrix ; correction issue de l'échec de compilation observé en CI sur la première révision.
 
 
 - Les fusions et saturations Matrix propagent les erreurs d'allocation au lieu de les ignorer.
