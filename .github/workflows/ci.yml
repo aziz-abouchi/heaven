@@ -253,7 +253,25 @@ jobs:
           bash tests/selfhost_parser.sh
 
       # Executes the manifest workloads on optimized native binaries; results go to the job summary.
-      - name: GREEN & FAST native Heaven/C/Rust/Zig smoke benchmarks
+      - name: Install pinned Java benchmark toolchain
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.1+8'
+
+      - name: Install pinned Node.js benchmark toolchain
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.12.0'
+          check-latest: false
+
+      - name: Record benchmark toolchain versions
+        run: |
+          javac --version
+          java --version
+          node --version
+
+      - name: GREEN & FAST Heaven/C/Rust/Zig/JVM/Node.js smoke benchmarks
         run: |
           python3 bench/compare/run.py --runs 3 --require-all --output "$RUNNER_TEMP/heaven-green-fast.json" | tee "$RUNNER_TEMP/heaven-green-fast-summary.txt"
           cat "$RUNNER_TEMP/heaven-green-fast-summary.txt" >> "$GITHUB_STEP_SUMMARY"
