@@ -106,6 +106,10 @@ if (( wasm_enabled )); then
         echo "[FORGE] Missing or empty WASM artifact: $wasm_artifact" >&2
         exit 1
     fi
+    # Preserve the long-standing ABI-check artifact path while keeping
+    # the actual WASM build isolated from the native Zig prefix.
+    mkdir -p "$NATIVE_PREFIX/bin"
+    cp "$wasm_artifact" "$NATIVE_PREFIX/bin/heaven-freestanding.wasm"
     cp "$wasm_artifact" src/vessel/public/heaven.wasm
     mkdir -p site/repl
     cp "$wasm_artifact" site/repl/heaven.wasm
