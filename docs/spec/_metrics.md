@@ -860,3 +860,21 @@ redémarrage, restauration ou partition. L'epoch persistant, les snapshots
 anti-rollback et la récupération transactionnelle sont suivis dans #569.
 L'intégration aux continuations, à la migration de workers et au scheduler
 reste suivie dans #563. Aucun verrou global n'est ajouté au chemin de mesure.
+
+
+### Handle de stream avec ownership
+
+`OwnedCounterStream` compose le lease mono-écrivain et le `CounterTracker`
+dans un handle unique. Chaque observation valide le token de lease avant
+d'appeler le tracker. Pendant un transfert pending, l'ancien propriétaire
+ne peut plus observer. Un commit remet un token de nouvelle génération au
+propriétaire cible tout en conservant la baseline du tracker ; une annulation
+restaure l'accès à la baseline existante. Les transferts invalides échouent
+avant toute mutation du tracker.
+
+Cette composition est une primitive locale et synchrone. Elle ne rend pas
+les accès concurrents thread-safe : le handle complet doit être sérialisé
+par un propriétaire d'exécution. Elle ne fournit ni persistance, ni fencing
+après redémarrage, ni transfert inter-processus. Ces garanties restent
+distinctement suivies dans #563 et #569. Une restauration après crash devra
+établir une baseline conservatrice.
