@@ -172,6 +172,91 @@
       ],
       "work_unit_name": "element_accesses",
       "work_units_per_invocation": 2000000
+    },
+    {
+      "id": "fib_recursive_30",
+      "description": "Naive non-tail recursive Fibonacci with identical recurrence fib(n)=n for n<2 else fib(n-1)+fib(n-2), n=30. C/Rust/Zig mark the function noinline to retain recursive calls; Heaven uses the corresponding direct recursive definition. This is the first strategy-aligned recursion workload, not a complete cross-language ranking.",
+      "expected_stdout": "832040",
+      "unit": "one naive fib(30) evaluation",
+      "work_unit_name": "recursive_calls",
+      "work_units_per_invocation": 2692537,
+      "implementations": [
+        {
+          "language": "Heaven",
+          "compiler": "heaven-qbe",
+          "source": "bench/compare/programs/fib_recursive.hvn",
+          "compile": [
+            "./zig-out/bin/heaven",
+            "compile-qbe",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "0666dd5eed0a3c2c085187d18047359e40c61aa8",
+          "algorithmic_strategy": "non_tail_recursive"
+        },
+        {
+          "language": "C",
+          "compiler": "cc -O3",
+          "source": "bench/compare/programs/fib_recursive.c",
+          "compile": [
+            "cc",
+            "-O3",
+            "-DNDEBUG",
+            "-march=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "b5d511c877c0b3b844bfe61c0a3a2efeb1a780d0",
+          "algorithmic_strategy": "non_tail_recursive_noinline"
+        },
+        {
+          "language": "Rust",
+          "compiler": "rustc -C opt-level=3",
+          "source": "bench/compare/programs/fib_recursive.rs",
+          "compile": [
+            "rustc",
+            "-C",
+            "opt-level=3",
+            "-C",
+            "target-cpu=native",
+            "{source}",
+            "-o",
+            "{binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "13a26aac63485287f91f2ea347ffa2916a9535cc",
+          "algorithmic_strategy": "non_tail_recursive_noinline"
+        },
+        {
+          "language": "Zig",
+          "compiler": "zig build-exe -O ReleaseFast",
+          "source": "bench/compare/programs/fib_recursive.zig",
+          "compile": [
+            "zig",
+            "build-exe",
+            "-O",
+            "ReleaseFast",
+            "-mcpu=native",
+            "{source}",
+            "-femit-bin={binary}"
+          ],
+          "run": [
+            "{binary}"
+          ],
+          "source_git_blob_sha1": "0979cb273ae56eb7fd4b9f1548cca6df84b5f76b",
+          "algorithmic_strategy": "non_tail_recursive_noinline"
+        }
+      ]
     }
   ]
 }
