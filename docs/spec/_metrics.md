@@ -750,3 +750,9 @@ automatiquement l'attribution d'instructions ou de réseau. Le champ
 multiplexée exacte. Le contrat est additif et ne modifie pas les octets
 HVP2 v2. Les preuves cryptographiques, les règles de reset observées et
 la liaison entre descripteur et chaque enveloppe restent à implémenter.
+
+
+La variante `rate` est réservée dans le vocabulaire, mais n'est acceptée
+par aucune famille dans cette première version : il manque une unité
+dimensionnelle explicite « quantité par durée » et un contrat de fenêtre
+approprié. Elle ne doit pas être interprétée comme un delta ou une gauge.
