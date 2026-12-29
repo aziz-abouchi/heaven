@@ -23,6 +23,7 @@ pub const LeaseError = error{
     TransferPending,
     InvalidTransfer,
     GenerationExhausted,
+    TransferIdExhausted,
     StreamMismatch,
 };
 
@@ -63,7 +64,7 @@ pub const Lease = struct {
     pub fn beginTransfer(self: *Lease, token: Token, next_owner: u64) LeaseError!TransferTicket {
         try self.validate(token);
         if (next_owner == self.owner_id) return error.InvalidTransfer;
-        if (self.transfer_serial == std.math.maxInt(u64)) return error.GenerationExhausted;
+        if (self.transfer_serial == std.math.maxInt(u64)) return error.TransferIdExhausted;
         self.transfer_serial += 1;
         self.active_transfer_id = self.transfer_serial;
         self.transfer_pending = true;
@@ -94,6 +95,7 @@ pub const Lease = struct {
         try self.validateTicket(ticket);
         self.transfer_pending = false;
         self.transfer_to = 0;
+        self.active_transfer_id = 0;
         return self.token();
     }
 
