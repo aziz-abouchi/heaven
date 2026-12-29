@@ -321,6 +321,10 @@ test "bound replay requires complete observation identity" {
     changed_timestamp.envelope.observed_at_ns = 1;
     try std.testing.expectError(error.BoundReplayConflict, initialized.stream.observeBound(initialized.token, 1, changed_timestamp));
     try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
+
+    const changed_value = try fixtureBound(fixtureContract(), .{ .measured = 101 }, .exact);
+    try std.testing.expectError(error.SequenceConflict, initialized.stream.observeBound(initialized.token, 1, changed_value));
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
 }
 
 test "bound replay after raw ingestion is rejected without identity" {
