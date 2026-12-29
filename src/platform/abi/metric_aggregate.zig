@@ -232,7 +232,8 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
     };
 }
 
-/// Canonical identity of a validated sample, shared by pair and batch aggregation.\npub fn computeSampleId(sample_value: Sample) u64 {
+/// Canonical identity of a validated sample, shared by pair and batch aggregation.
+pub fn computeSampleId(sample_value: Sample) u64 {
     var h = std.hash.Wyhash.init(0);
     hashU64(&h, sample_value.envelope.computeId());
     hashU64(&h, @intFromEnum(sample_value.window.clock.domain));
