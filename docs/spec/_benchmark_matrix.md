@@ -188,3 +188,10 @@ Références : [méthode de mesure CLBG](https://benchmarksgame-team.pages.debia
 ### Métadonnées de version fiables
 
 Une sortie `Unknown option: --version` ou une sortie d'aide n'est pas une version de compilateur. Le runner rejette maintenant ces diagnostics et renvoie `null` si le code de sortie est non nul ou si la première ligne ressemble à une erreur/usage. Le commit du compilateur, les hashes des fixtures, les commandes et les flags restent obligatoires pour la reproductibilité. Ajouter une commande Heaven native de version stable reste un chantier CLI.
+
+
+### Niveaux de campagne et accounting des descendants
+
+Le workflow GitHub Actions garde 101 observations pour les événements pull request et propose une campagne manuelle de 101/201/501 observations, avec 501 par défaut. Les campagnes 501 restent une étape distincte : ne pas confondre le paramètre configuré et un run réellement exécuté.
+
+Le runner courant utilise `wait4` pour le processus enfant direct. Il ne couvre pas automatiquement l'arbre de processus d'un compilateur ou runtime qui engendre des descendants. Le chantier [#500](https://github.com/aziz-abouchi/heaven/issues/500) doit ajouter un backend Linux cgroup v2 pour le CPU/mémoire du groupe, tout en conservant le backend direct-child portable. Chaque rapport devra garder le scope d'accounting explicite ; cgroup memory peak, RSS et allocations cumulées sont des métriques différentes.
