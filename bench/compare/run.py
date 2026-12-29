@@ -105,58 +105,84 @@ def observed_output(sample):
 
 
 def run_measured(argv, timeout):
-    """Measure one executable. Procfs/RAPL are optional and explicitly nullable."""
+    """Measure one direct child; use wait4 rusage where the OS exposes it."""
     out_file = tempfile.TemporaryFile()
     err_file = tempfile.TemporaryFile()
     before_energy = rapl_counter()
     started = time.perf_counter()
-    try:
-        process = subprocess.Popen(argv, cwd=ROOT, stdout=out_file, stderr=err_file)
-    except OSError as exc:
+    if hasattr(os, "fork") and hasattr(os, "wait4"):
+        try:
+            pid = os.fork()
+        except OSError as exc:
+            out_file.close()
+            err_file.close()
+            return {"status": "unavailable", "error": f"fork failed: {exc}"}
+        if pid == 0:
+            try:
+                os.chdir(ROOT)
+                os.dup2(out_file.fileno(), 1)
+                os.dup2(err_file.fileno(), 2)
+                os.execvpe(argv[0], argv, os.environ.copy())
+            except BaseException as exc:
+                try:
+                    os.write(2, (f"exec failed: {exc}\\n").encode("utf-8", "replace"))
+                finally:
+                    os._exit(127)
+        timed_out = False
+        status = None
+        usage = None
+        deadline = started + timeout
+        while status is None:
+            try:
+                waited, child_status, child_usage = os.wait4(pid, os.WNOHANG)
+            except OSError as exc:
+                out_file.close()
+                err_file.close()
+                return {"status": "wait_failed", "error": str(exc)}
+            if waited == pid:
+                status, usage = child_status, child_usage
+                break
+            if time.perf_counter() > deadline:
+                timed_out = True
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+                _, status, usage = os.wait4(pid, 0)
+                break
+            time.sleep(0.001)
+        elapsed = time.perf_counter() - started
+        after_energy = rapl_counter()
+        out_file.seek(0)
+        err_file.seek(0)
+        stdout = out_file.read().decode("utf-8", "replace")
+        stderr = err_file.read().decode("utf-8", "replace")
         out_file.close()
         err_file.close()
-        return {"status": "unavailable", "error": str(exc)}
-    peak_rss = None
-    cpu_seconds = None
-    deadline = started + timeout
-    timed_out = False
-    while process.poll() is None:
-        cpu, rss = read_proc(process.pid)
-        if cpu is not None:
-            cpu_seconds = cpu
-        if rss is not None:
-            peak_rss = max(peak_rss or 0, rss)
-        if time.perf_counter() > deadline:
-            timed_out = True
-            process.kill()
-            process.wait()
-            break
-        time.sleep(0.001)
-    # A final sample catches workloads that outlive the first polling interval.
-    cpu, rss = read_proc(process.pid)
-    if cpu is not None:
-        cpu_seconds = cpu
-    if rss is not None:
-        peak_rss = max(peak_rss or 0, rss)
-    elapsed = time.perf_counter() - started
-    after_energy = rapl_counter()
-    out_file.seek(0)
-    err_file.seek(0)
-    stdout = out_file.read().decode("utf-8", "replace")
-    stderr = err_file.read().decode("utf-8", "replace")
+        returncode = os.waitstatus_to_exitcode(status)
+        # wait4 reports ru_maxrss in KiB on Linux and bytes on macOS.
+        rss_kib = usage.ru_maxrss / 1024 if sys.platform == "darwin" else usage.ru_maxrss
+        return {
+            "status": "timeout" if timed_out else ("success" if returncode == 0 else "failed"),
+            "returncode": returncode,
+            "wall_seconds": elapsed,
+            "cpu_seconds": usage.ru_utime + usage.ru_stime,
+            "rss_peak_kib": rss_kib,
+            "cpu_source": "wait4_rusage_direct_child",
+            "rss_source": "wait4_ru_maxrss_direct_child",
+            "energy_package_uj": energy_delta(before_energy, after_energy),
+            "energy_domain": before_energy.get("domain") if before_energy else None,
+            "stdout": stdout, "stderr": stderr,
+        }
+
+    # Portable fallback: procfs sampling is explicitly weaker and may miss
+    # short-lived children. Unsupported metrics remain null.
     out_file.close()
     err_file.close()
-    status = "timeout" if timed_out else (
-        "success" if process.returncode == 0 else "failed"
-    )
-    return {
-        "status": status, "returncode": process.returncode,
-        "wall_seconds": elapsed, "cpu_seconds": cpu_seconds,
-        "rss_peak_kib": peak_rss,
-        "energy_package_uj": energy_delta(before_energy, after_energy),
-        "energy_domain": before_energy.get("domain") if before_energy else None,
-        "stdout": stdout, "stderr": stderr,
-    }
+    return {"status": "unavailable",
+            "error": "per-child wait4 accounting is unavailable on this platform",
+            "wall_seconds": None, "cpu_seconds": None, "rss_peak_kib": None,
+            "cpu_source": None, "rss_source": None}
 
 
 def expand(argv, values):
@@ -230,13 +256,13 @@ def main():
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
-            "rss_source": "/proc/<pid>/status VmHWM/VmRSS sampled at 1ms; may miss very short peaks",
+            "cpu_source": "wait4 rusage for the exact direct child on POSIX; null where unavailable",\n            "rss_source": "wait4 ru_maxrss for the exact direct child on POSIX; units normalized to KiB",
         },
         "method": {
             "build": "one optimized build per implementation; build wall time reported separately",
             "execution": "one warmup excluded, then N fresh-process runs; median and raw samples retained",
             "fairness": "same workload, input, expected output and target host; compiler flags are recorded",
-            "limitations": "package energy includes system noise; CPU/RSS/energy may be null when unsupported; allocation counts and bytes copied are not inferred",
+            "limitations": "wait4 accounts for the direct child, not an untracked process tree; package energy includes system noise; unsupported metrics remain null; allocation counts and bytes copied are not inferred",
         },
         "workloads": [],
     }
