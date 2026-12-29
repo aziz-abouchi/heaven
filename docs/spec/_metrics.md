@@ -704,3 +704,8 @@ Le compteur `instructions` reste `insufficient_evidence` dans la matrice v2 actu
 #### Limite de représentation de la température dans HVP2 v2
 
 HVP2 v2 encode la valeur numérique sous forme non signée `u64`. Pour `temperature/millidegrees_celsius`, cela ne représente donc que les valeurs supérieures ou égales à zéro. Les températures négatives ne peuvent pas être encodées fidèlement dans cette version. Elles ne doivent pas être décalées implicitement vers une autre échelle ni converties en Kelvin sans que l'unité et la transformation soient explicites. Le futur contrat signé de #537 devra prendre en charge les valeurs négatives avec des tags et unités versionnés. La matrice d'attribution v2 ne lève pas cette limitation de représentation.
+
+
+#### Fenêtre temporelle des métriques matérielles ponctuelles
+
+Les observations `temperature` et `frequency` sont des points de mesure dans HVP2 v2 : elles exigent une horloge `device`, un identifiant de sujet matériel, une provenance déclarée, un `observed_at_ns` non nul et `window_ns = 0`. À l'inverse, `energy` est une mesure de delta et exige une fenêtre non nulle. L'horodatage non nul ne prouve pas l'authenticité de l'horloge ni sa synchronisation ; il empêche seulement d'accepter comme observation ponctuelle une valeur sans temps d'observation déclaré. Les tests vérifient explicitement le rejet d'une température non horodatée.
