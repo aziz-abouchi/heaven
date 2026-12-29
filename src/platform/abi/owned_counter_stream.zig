@@ -46,6 +46,12 @@ pub const OwnedCounterStream = struct {
         try self.lease.validate(token);
         try bound.matches(self.contract);
 
+        const value = switch (bound.envelope.value) {
+            .measured => |measured| measured,
+            .estimated => return error.EstimatedCounterValue,
+            .unavailable => return error.UnavailableCounterValue,
+        };
+
         const expected_quality: envelope_mod.Quality = switch (self.contract.sampling) {
             .exact => .exact,
             .sampled => .sampled,
@@ -55,11 +61,6 @@ pub const OwnedCounterStream = struct {
         if (bound.envelope.quality != expected_quality)
             return error.UnsupportedObservationQuality;
 
-        const value = switch (bound.envelope.value) {
-            .measured => |measured| measured,
-            .estimated => return error.EstimatedCounterValue,
-            .unavailable => return error.UnavailableCounterValue,
-        };
         return self.tracker.observe(self.contract, self.clock, sequence, value);
     }
 
@@ -228,7 +229,7 @@ test "owned stream rejects bound observation quality and value it cannot preserv
     try std.testing.expect(!initialized.stream.tracker.initialized);
 
     const estimated = try fixtureBound(fixtureContract(), .{ .estimated = 100 }, .estimated);
-    try std.testing.expectError(error.UnsupportedObservationQuality, initialized.stream.observeBound(initialized.token, 1, estimated));
+    try std.testing.expectError(error.EstimatedCounterValue, initialized.stream.observeBound(initialized.token, 1, estimated));
     try std.testing.expect(!initialized.stream.tracker.initialized);
 
     const unavailable = try fixtureBound(fixtureContract(), .unavailable, .partial);
