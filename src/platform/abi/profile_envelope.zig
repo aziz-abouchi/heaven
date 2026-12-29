@@ -103,7 +103,10 @@ pub fn assessAttribution(
     if (!envelope.value.isAvailable()) return .unavailable;
 
     return switch (envelope.kind) {
-        .cpu_time, .instructions, .allocations => assessCounter(envelope, target, evidence),
+        .cpu_time, .allocations => assessCounter(envelope, target, evidence),
+        // Instruction counters are provider-specific (multiplexing, sampling,
+        // privilege filters and reset semantics); v2 evidence is insufficient.
+        .instructions => .insufficient_evidence,
         .wall_time => assessWallTime(envelope, target, evidence),
         .rss, .peak_rss => assessProcessGauge(envelope, target, evidence),
         .energy, .temperature, .frequency => assessHardwareMetric(envelope, target, evidence),
@@ -335,16 +338,23 @@ test "RSS attribution requires an identified observation time" {
     try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(unidentified, .process, evidence));
 }
 
-test "attribution accepts process instruction counters only at process scope" {
-    const evidence = AttributionEvidence{ .subject_id = 5, .provenance_bound = true };
+test "instruction counters remain unavailable for attribution without provider semantics" {
+    const evidence = AttributionEvidence{
+        .subject_id = 5, .worker_id = 2, .task_id = 5,
+        .exclusive_window = true, .worker_task_binding = true, .provenance_bound = true,
+    };
     const instructions = Envelope{
         .kind = .instructions, .unit = .count, .scope = .process,
         .source = .operating_system, .value = .{ .measured = 1000 },
         .clock_domain = .process_cpu, .window_ns = 20,
         .quality = .exact, .availability_reason = .none,
     };
-    try std.testing.expectEqual(AttributionDecision.process_scoped, assessAttribution(instructions, .process, evidence));
-    try std.testing.expectEqual(AttributionDecision.incompatible_source_or_clock, assessAttribution(instructions, .task, evidence));
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(instructions, .process, evidence));
+    var task = instructions;
+    task.scope = .task;
+    task.source = .engine_counter;
+    task.clock_domain = .thread_cpu;
+    try std.testing.expectEqual(AttributionDecision.insufficient_evidence, assessAttribution(task, .task, evidence));
 }
 
 test "attribution accepts remote wall time only as node scoped report" {
