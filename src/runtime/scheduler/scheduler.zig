@@ -239,7 +239,7 @@ pub const Scheduler = struct {
         task.continuation_id = null;
     }
 
-    pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted };
+    pub const WaitError = error{ InvalidTaskIndex, TaskNotWaitable, GenerationExhausted, TimeOverflow };
 
     /// Register a wait and block the task in one scheduler-owned transition.
     /// The source should be armed for source_id first; its callback must enqueue
@@ -261,7 +261,18 @@ pub const Scheduler = struct {
         task.wait_generation = generation;
         task.wait_previous_state = task.state;
         task.active_wait = key;
+        task.wait_deadline_ns = null;
         task.state = .blocked;
+        return key;
+    }
+
+    /// Register a wait that expires at an absolute monotonic deadline.
+    /// Deadline overflow is rejected before the task state is changed.
+    pub fn beginTimedWait(self: *Scheduler, task_index: usize, source_id: u64, timeout_ns: u64) WaitError!WaitKey {
+        const deadline = std.math.add(u64, self.now_ns, timeout_ns) catch
+            return WaitError.TimeOverflow;
+        const key = try self.beginWait(task_index, source_id);
+        self.taskAt(task_index).?.wait_deadline_ns = deadline;
         return key;
     }
 
@@ -285,6 +296,25 @@ pub const Scheduler = struct {
         return task;
     }
 
+    /// Expire all timed waits whose monotonic deadline has been reached.
+    /// This is a deterministic scheduler operation; the runtime coordinator
+    /// must advance tick() from its monotonic clock and call this while serialized
+    /// with wake/cancel events. Each wait has exactly one winning resolution.
+    pub fn expireTimedWaits(self: *Scheduler) usize {
+        var expired: usize = 0;
+        for (self.tasks.items) |*task| {
+            const deadline = task.wait_deadline_ns orelse continue;
+            if (task.state != .blocked or task.active_wait == null or self.now_ns < deadline) continue;
+            task.active_wait = null;
+            task.wait_previous_state = null;
+            task.wait_deadline_ns = null;
+            task.last_wait_resolution = .timed_out;
+            task.state = .ready;
+            expired += 1;
+        }
+        return expired;
+    }
+
     /// Resolve a wait from an event source. A valid key can wake exactly once.
     /// Scheduler methods are serialized by the owning runtime coordinator;
     /// this method does not claim to be independently thread-safe.
@@ -297,6 +327,7 @@ pub const Scheduler = struct {
 
         task.active_wait = null;
         task.wait_previous_state = null;
+        task.wait_deadline_ns = null;
         task.last_wait_resolution = .woken;
         task.state = .ready;
     }
@@ -313,6 +344,7 @@ pub const Scheduler = struct {
 
         task.active_wait = null;
         task.wait_previous_state = null;
+        task.wait_deadline_ns = null;
         task.last_wait_resolution = .aborted;
         task.state = previous;
     }
@@ -331,6 +363,7 @@ pub const Scheduler = struct {
 
         task.active_wait = null;
         task.wait_previous_state = null;
+        task.wait_deadline_ns = null;
         task.last_wait_resolution = .cancelled;
         task.state = .cancelled;
         return .cancelled;
@@ -352,6 +385,7 @@ pub const Scheduler = struct {
             task.wait_previous_state = null;
             task.last_wait_resolution = .terminated;
         }
+        task.wait_deadline_ns = null;
         task.state = .finished;
     }
 
@@ -367,6 +401,7 @@ pub const Scheduler = struct {
             task.wait_previous_state = null;
             task.last_wait_resolution = .terminated;
         }
+        task.wait_deadline_ns = null;
         task.state = .cancelled;
     }
 
@@ -383,6 +418,7 @@ pub const Scheduler = struct {
         if (task.active_wait != null) task.last_wait_resolution = .woken;
         task.active_wait = null; // Legacy wake invalidates any generation key.
         task.wait_previous_state = null;
+        task.wait_deadline_ns = null;
         task.state = .ready;
     }
     pub const ActorWakeError = error{ ActorTaskNotFound, AmbiguousActorTasks, ActorTaskNotBlocked };
@@ -405,6 +441,7 @@ pub const Scheduler = struct {
         if (task.active_wait != null) task.last_wait_resolution = .woken;
         task.active_wait = null; // Actor mailbox wake resolves a legacy wait.
         task.wait_previous_state = null;
+        task.wait_deadline_ns = null;
         task.state = .ready;
         return index;
     }
@@ -609,6 +646,64 @@ test "CPU accounting overflow and invalid index are transactional" {
     try std.testing.expectError(Scheduler.CpuAccountingError.TimeOverflow, scheduler.chargeCpu(0, 1));
     try std.testing.expectEqual(std.math.maxInt(u64), scheduler.taskAt(0).?.cpu_consumed_ns);
     try std.testing.expectError(Scheduler.CpuAccountingError.InvalidTaskIndex, scheduler.chargeCpu(1, 1));
+}
+
+test "timed waits expire exactly at their monotonic deadline" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 801, .state = .running });
+
+    const key = try scheduler.beginTimedWait(0, 7001, 25);
+    try std.testing.expectEqual(@as(?u64, 25), scheduler.taskAt(0).?.wait_deadline_ns);
+    try scheduler.tick(24);
+    try std.testing.expectEqual(@as(usize, 0), scheduler.expireTimedWaits());
+    try std.testing.expectEqual(TaskState.blocked, scheduler.taskAt(0).?.state);
+
+    try scheduler.tick(1);
+    try std.testing.expectEqual(@as(usize, 1), scheduler.expireTimedWaits());
+    const task = scheduler.taskAt(0).?;
+    try std.testing.expectEqual(TaskState.ready, task.state);
+    try std.testing.expectEqual(WaitResolution.timed_out, task.last_wait_resolution);
+    try std.testing.expect(task.active_wait == null);
+    try std.testing.expect(task.wait_deadline_ns == null);
+    try std.testing.expectError(Scheduler.WaitResolutionError.WaitAlreadyResolved, scheduler.wakeWait(key));
+    try std.testing.expectEqual(@as(usize, 0), scheduler.expireTimedWaits());
+}
+
+test "event wake wins over a later timeout and clears its deadline" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 802, .state = .ready });
+
+    const key = try scheduler.beginTimedWait(0, 7002, 10);
+    try scheduler.wakeWait(key);
+    try scheduler.tick(10);
+    try std.testing.expectEqual(@as(usize, 0), scheduler.expireTimedWaits());
+    try std.testing.expectEqual(WaitResolution.woken, scheduler.taskAt(0).?.last_wait_resolution);
+    try std.testing.expect(scheduler.taskAt(0).?.wait_deadline_ns == null);
+}
+
+test "zero-duration timed wait expires immediately when polled" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 803, .state = .running });
+    _ = try scheduler.beginTimedWait(0, 7003, 0);
+    try std.testing.expectEqual(@as(usize, 1), scheduler.expireTimedWaits());
+    try std.testing.expectEqual(WaitResolution.timed_out, scheduler.taskAt(0).?.last_wait_resolution);
+}
+
+test "timed wait deadline overflow leaves task unchanged" {
+    var scheduler = Scheduler.init(std.testing.allocator);
+    defer scheduler.deinit();
+    try scheduler.add(.{ .id = 804, .state = .running });
+    try scheduler.tick(std.math.maxInt(u64) - 2);
+
+    try std.testing.expectError(Scheduler.WaitError.TimeOverflow, scheduler.beginTimedWait(0, 7004, 3));
+    const task = scheduler.taskAt(0).?;
+    try std.testing.expectEqual(TaskState.running, task.state);
+    try std.testing.expect(task.active_wait == null);
+    try std.testing.expect(task.wait_deadline_ns == null);
+    try std.testing.expectEqual(@as(u64, 0), task.wait_generation);
 }
 
 test "wait keys block and wake a task exactly once" {
