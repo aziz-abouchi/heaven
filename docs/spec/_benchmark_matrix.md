@@ -165,3 +165,12 @@ Le runner `bench/compare/run.py` accepte désormais une campagne standard de 101
 101 n'est pas une garantie statistique universelle. Les campagnes doivent vérifier la stabilité, l'autocorrélation et les intervalles ; 501 répétitions peuvent être pertinentes pour des microbenchmarks courts et stables. Les mesures d'énergie package, RSS et CPU restent soumises aux limites de leur scope. Aucune valeur n'est extrapolée lorsque la mesure est indisponible.
 
 L'issue [#734](https://github.com/aziz-abouchi/heaven/issues/734) pilote l'extension du corpus CLBG et des workloads d'usage réel.
+
+
+## Référence CLBG et limites de transposition
+
+La documentation CLBG 25.02 décrit BenchExec, cgroups Linux pour suivre les groupes de processus et namespaces utilisateurs pour limiter l'interférence avec l'hôte. Le protocole annoncé isole l'hôte du réseau et des charges concurrentes, réinitialise caches fichiers et swap, exclut la première mesure, puis répète onze fois. Pour les programmes courts, il publie selon le cas le meilleur temps écoulé des douze mesures ou un intervalle t-score à 95 % sur onze mesures CPU ; certains programmes très longs ne sont mesurés qu'une fois. La taille compressée du code source est également publiée.
+
+Heaven ne doit pas copier aveuglément le choix « meilleur temps » : nous publierons médiane, dispersion et intervalles bootstrap, en conservant toutes les mesures brutes. Les environnements isolés et les workloads de production sont deux profils distincts. La documentation CLBG recommande aussi d'examiner les séquences, réordonnancements, lag plots et autocorrélations ; un warmup fixe ne garantit pas une amélioration JIT. Notre campagne v3 randomise l'ordre des implémentations, mais les répétitions d'une même implémentation restent groupées. L'analyse de dérive et le contrebalancement par blocs restent à implémenter.
+
+Références : [méthode de mesure CLBG](https://benchmarksgame-team.pages.debian.net/benchmarksgame/how-programs-are-measured.html), [pourquoi les toy benchmarks](https://benchmarksgame-team.pages.debian.net/benchmarksgame/why-measure-toy-benchmark-programs.html).
