@@ -2173,6 +2173,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pn.tag != .lit) return error.ActorIdNotLiteral;
         const pl = store.lits.items[pn.aux];
         if (pl != .int) return error.ActorIdNotLiteral;
+        if (pl.int < 0 or pl.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
         const proc = engine.processes.getPtr(@intCast(pl.int)) orelse
             return error.ProcessNotFound;
         // Concat labels avec ","
