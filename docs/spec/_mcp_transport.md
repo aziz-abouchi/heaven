@@ -19,8 +19,9 @@
 
 ## JSON-RPC behavior
 
-- String and numeric request IDs are serialized as JSON values, not coerced to null.
-- Notifications (requests without an ID) do not receive responses.
+- The `jsonrpc` member must be exactly `"2.0"`; malformed JSON, invalid requests, unknown methods and invalid parameters use distinct JSON-RPC error classes.
+- String and numeric request IDs are serialized as JSON values, not coerced to null, including in error responses whenever the frame is parseable and the ID is valid.
+- Notifications are identified by the absence of an ID, not by raw substring matching or method-name heuristics; a request carrying an ID is never silently discarded.
 - Heaven string results are decoded from their JSON representation before being embedded in MCP results.
 
 ## Tool admission and schema validation
