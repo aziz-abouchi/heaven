@@ -89,6 +89,7 @@ pub const Env = expr.Env;
 pub const EvalError = error{
     SuspendRequested,
     InvalidCapture,
+    PromptNotFound,
     NotSupported,
     TypeError,
     ArityMismatch,
