@@ -1,3 +1,10 @@
+## 2026-12-29 — MCP : erreurs JSON-RPC corrélées et validation de version
+
+- Préserve les IDs numériques et chaînes dans les réponses d'erreur lorsque la trame est analysable.
+- Distingue ParseError (-32700), Invalid Request (-32600), Method not found (-32601) et Invalid params (-32602).
+- Exige `jsonrpc: "2.0"` et identifie les notifications par l'absence d'ID ; les noms de méthode ne court-circuitent plus les requêtes identifiées.
+- Ajoute des tests unitaires pour les IDs, les versions absentes/incorrectes et les paramètres invalides. Validation CI et test de processus à confirmer sur le HEAD exact.
+
 ## 2026-12-28 — MCP : validation du registre via le processus stdio
 
 - Ajoute un test de processus séparés pour les trames fragmentées et groupées, les notifications, EOF tronqué et dépassement de 1 MiB.
