@@ -1,6 +1,6 @@
 # Runtime telemetry contract
 
-**Status:** implemented for the current Engine/Store counters and browser HDE panel; host RSS/CPU sampling is not implemented.
+**Status:** implemented for the current Engine/Store counters and browser HDE panel; host RSS/CPU sampling is not implemented. This is the current local baseline, not the complete native telemetry or distributed load-balancing design. See [`_distributed_resource_scheduling.md`](./_distributed_resource_scheduling.md) for the typed cross-node contract and staged implementation path.
 
 ## Metrics
 
