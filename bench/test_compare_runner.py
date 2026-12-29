@@ -70,8 +70,12 @@ class FixtureContractTests(unittest.TestCase):
                          "ee8c1ee49b4799bbd170233915a897c19e3b55e1")
 
     def test_semantic_workload_contract_rejects_invalid_counts(self):
+        valid_impl = {"language": "C", "compiler": "cc -O3", "source": "fixture.c",
+                      "compile": ["cc", "-O3", "{source}", "-o", "{binary}"],
+                      "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
+                      "source_git_blob_sha1": "0" * 40}
         valid = {"work_unit_name": "terms", "work_units_per_invocation": 10,
-                 "expected_stdout": "10", "implementations": [{"source": "fixture.hvn", "algorithmic_strategy": "iterative_loop", "source_git_blob_sha1": "0" * 40}]}
+                 "expected_stdout": "10", "implementations": [valid_impl]}
         self.assertEqual(RUNNER.validate_workload(valid), ("terms", 10))
         for count in (0, -1, True, 1.5, None):
             with self.assertRaises(ValueError):
@@ -96,8 +100,12 @@ class FixtureContractTests(unittest.TestCase):
 
 
     def test_workload_contract_rejects_non_object_implementations(self):
+        valid_impl = {"language": "C", "compiler": "cc -O3", "source": "x.c",
+                      "compile": ["cc", "-O3", "{source}", "-o", "{binary}"],
+                      "run": ["{binary}"], "algorithmic_strategy": "iterative_loop",
+                      "source_git_blob_sha1": "0" * 40}
         base = {"work_unit_name": "terms", "work_units_per_invocation": 3, "expected_stdout": "3",
-                "implementations": [{"source": "x.hvn", "algorithmic_strategy": "iterative_loop", "source_git_blob_sha1": "0" * 40}]}
+                "implementations": [valid_impl]}
         with self.assertRaises(ValueError):
             RUNNER.validate_workload([])
         with self.assertRaises(ValueError):
@@ -106,10 +114,10 @@ class FixtureContractTests(unittest.TestCase):
             RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn", "algorithmic_strategy": "iterative_loop"}]))
         with self.assertRaises(ValueError):
             RUNNER.validate_workload(dict(base, implementations=[{"source": "x.hvn", "source_git_blob_sha1": "0" * 40}]))
-        malformed = dict(base, implementations=[dict(base["implementations"][0], language="C", compiler="cc")])
+        malformed = dict(base, implementations=[dict(valid_impl, language="")])
         with self.assertRaises(ValueError):
             RUNNER.validate_workload(malformed)
-        malformed = dict(base, implementations=[dict(base["implementations"][0], compile=["cc"], run=[])])
+        malformed = dict(base, implementations=[dict(valid_impl, compile=["cc"], run=[])])
         with self.assertRaises(ValueError):
             RUNNER.validate_workload(malformed)
         empty_output = dict(base, expected_stdout="")
