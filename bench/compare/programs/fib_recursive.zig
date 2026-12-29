@@ -5,6 +5,8 @@ noinline fn fib(n: i64) i64 {
     return fib(n - 1) + fib(n - 2);
 }
 
-pub fn main() void {
-    std.debug.print("{d}\n", .{fib(30)});
+pub fn main() !void {
+    var buffer: [32]u8 = undefined;
+    const output = try std.fmt.bufPrint(&buffer, "{d}\n", .{fib(30)});
+    try std.fs.File.stdout().writeAll(output);
 }
