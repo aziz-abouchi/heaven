@@ -12,3 +12,11 @@ test "and_binds_tighter_than_or":
 
 test "parentheses_override_boolean_precedence":
   ((true or false) and false) == false
+
+-- Short-circuit regression: the RHS must not be evaluated when the LHS
+-- already determines the result. Division by zero makes eager evaluation fail.
+test "and_short_circuits_false":
+  (false and (1 / 0)) == false
+
+test "or_short_circuits_true":
+  (true or (1 / 0)) == true
