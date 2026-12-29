@@ -12,7 +12,7 @@ Le manifeste `bench/compare/manifest.json` de la branche principale contient deu
 - `sum_squares_3m` : calcul entier ;
 - `memory_touch_1m` : parcours d'un buffer de 8 MiB.
 
-Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Le runner `bench/compare/run.py` compile chaque implémentation, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il conserve le temps de build, la durée murale, CPU et RSS lorsque disponibles, ainsi que l'énergie package RAPL lorsqu'elle est lisible.
+Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Le runner `bench/compare/run.py` compile chaque implémentation, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il conserve le temps mural de build, la durée murale d'exécution, CPU et RSS du processus exécuté lorsque disponibles, ainsi que l'énergie package RAPL lorsqu'elle est lisible. Le CPU/RSS du processus de compilation, les builds cold/warm/incrémentaux et le temps jusqu'au premier diagnostic ne sont pas encore mesurés par ce runner ; voir #635.
 
 Java/JVM et JavaScript/Node ont des fixtures et adaptateurs développés séparément dans la PR #632, mais cette PR est encore ouverte. Ils ne doivent pas être comptés comme couverture intégrée de la branche principale avant intégration et exécution des campagnes.
 
@@ -74,4 +74,4 @@ Chaque workload doit vérifier la sortie et les propriétés sémantiques avant 
 
 ## Carte de lecture
 
-Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627 et #633.
+Pour lancer le banc natif actuel, voir [bench/compare/README.md](../../../bench/compare/README.md). Pour les critères complets, lire [la charte Green & Fast](../../spec/_performance_charter.md) et [le contrat benchmark](../../spec/_bench.md). Le chantier d'extension de la matrice est suivi dans les issues #465, #627, #633 et #635.
