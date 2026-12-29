@@ -27,6 +27,7 @@ pub const Error = error{
 pub const HoleState = struct {
     allocator: std.mem.Allocator,
     next_id: u32 = 0,
+    ids_exhausted: bool = false,
     holes: std.AutoHashMapUnmanaged(u32, HoleInfo) = .{},
     subst: std.AutoHashMapUnmanaged(u32, Id) = .{},
     last_root_expr: ?Id = null,
@@ -42,8 +43,8 @@ pub const HoleState = struct {
 
     /// Create a fresh hole. The id advances only after both allocations succeed.
     pub fn fresh(self: *HoleState, store: *Store) Error!Id {
+        if (self.ids_exhausted) return Error.StoreCapacityExceeded;
         const id = self.next_id;
-        if (id == std.math.maxInt(u32)) return Error.StoreCapacityExceeded;
 
         try self.holes.ensureUnusedCapacity(self.allocator, 1);
         const node_id = try store.hole(id);
@@ -51,7 +52,11 @@ pub const HoleState = struct {
             .id = id,
             .seen_in = self.last_root_expr,
         });
-        self.next_id = id + 1;
+        if (id == std.math.maxInt(u32)) {
+            self.ids_exhausted = true;
+        } else {
+            self.next_id = id + 1;
+        }
         return node_id;
     }
 
@@ -258,9 +263,12 @@ test "hole ids do not wrap at the u32 boundary" {
     defer store.deinit();
 
     hs.next_id = std.math.maxInt(u32);
+    const final_hole = try hs.fresh(&store);
+    try std.testing.expectEqual(std.math.maxInt(u32), store.get(final_hole).payload);
+    try std.testing.expect(hs.ids_exhausted);
     try std.testing.expectError(error.StoreCapacityExceeded, hs.fresh(&store));
     try std.testing.expectEqual(std.math.maxInt(u32), hs.next_id);
-    try std.testing.expectEqual(@as(usize, 0), hs.holes.count());
+    try std.testing.expectEqual(@as(usize, 1), hs.holes.count());
 }
 
 test "hole refinement is monotonic and rejects invalid expressions" {
