@@ -47,6 +47,12 @@ def _sample_sources(samples: list[dict[str, Any]], field: str) -> str | None:
     return ", ".join(values) if values else None
 
 
+def _scope_from_source(source: str | None) -> str | None:
+    if source and all("direct_child" in item for item in source.split(", ")):
+        return "direct_child_process"
+    return None
+
+
 def _validate_samples(samples: Any) -> list[dict[str, Any]]:
     if not isinstance(samples, list):
         raise ValueError("implementation runs must be an array")
@@ -122,9 +128,9 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
                     "wall_median": _metric(impl.get("wall_median_seconds"), "s", "process", "monotonic_clock", "median"),
                     "wall_p95": _metric(impl.get("wall_p95_seconds"), "s", "process", "monotonic_clock", "nearest_rank_p95"),
                     "throughput": _metric(impl.get("throughput_units_per_second"), "workload/s", "process", "derived_from_wall_median", "reciprocal_median"),
-                    "cpu_median": _metric(impl.get("cpu_median_seconds"), "s", impl.get("cpu_scope"), cpu_source, "median"),
-                    "rss_median": _metric(impl.get("rss_median_kib"), "KiB", impl.get("rss_scope"), rss_source, "median"),
-                    "energy_median": _metric(impl.get("energy_median_uj"), "uJ", impl.get("energy_scope") or "package", energy_source or "powercap_rapl", "median"),
+                    "cpu_median": _metric(impl.get("cpu_median_seconds"), "s", impl.get("cpu_scope") or _scope_from_source(cpu_source), cpu_source, "median"),
+                    "rss_median": _metric(impl.get("rss_median_kib"), "KiB", impl.get("rss_scope") or _scope_from_source(rss_source), rss_source, "median"),
+                    "energy_median": _metric(impl.get("energy_median_uj"), "uJ", impl.get("energy_scope") or "package", energy_source, "median"),
                     "allocation_count": _metric(impl.get("allocation_count"), "allocations", impl.get("allocation_scope"), impl.get("allocation_source"), "count"),
                     "allocated_bytes": _metric(impl.get("allocated_bytes"), "bytes", impl.get("allocation_scope"), impl.get("allocation_source"), "sum"),
                 },
