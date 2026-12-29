@@ -157,10 +157,22 @@ fn allZero(bytes: []const u8) bool {
 }
 
 fn fixture() Evidence {
-    return .{
-        .provider_contract_id = 0x1234,
+    const contract = ProviderContract{
         .provider_id = [_]u8{1} ** 16,
         .provider_version = 2,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .clock_domain = .thread_cpu,
+        .source = .engine_counter,
+        .semantics = .cumulative,
+        .reset = .process_restart,
+        .sampling = .exact,
+    };
+    return .{
+        .provider_contract_id = contract.computeId(),
+        .provider_id = contract.provider_id,
+        .provider_version = contract.provider_version,
         .clock = .{ .domain = .thread_cpu, .instance = [_]u8{2} ** 16, .epoch = 9 },
         .first_sequence = 10,
         .last_sequence = 14,
