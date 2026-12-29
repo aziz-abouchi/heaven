@@ -783,3 +783,68 @@ La liaison d'une observation vérifie aussi la famille Source, en plus de
 Kind/Unit/Scope/ClockDomain. Cela reste une vérification déclarative :
 sans liaison authentifiée, un provider peut mentir sur son identité ou ses
 capacités.
+
+
+### Suivi borné des compteurs cumulatifs
+
+`CounterTracker` est un état local borné, sans allocation dynamique. Il ne
+traite que les contrats `cumulative` et refuse les providers `multiplexed`
+tant qu'une correction de multiplexage fiable n'est pas spécifiée.
+
+- Le premier échantillon établit une baseline et ne produit aucun delta.
+- Un delta est calculé uniquement pour le même identifiant de contrat et la
+  même origine d'horloge (domaine, instance, époque).
+- Les nouvelles séquences doivent être strictement croissantes. La répétition
+  exacte de la dernière séquence et de sa valeur retourne `duplicate`, sans
+  mutation ni second delta. La même séquence avec une autre valeur renvoie
+  `SequenceConflict` ; une séquence plus ancienne reste rejetée. Tout trou
+  abandonne l'ancien intervalle et établit une nouvelle baseline, sans calculer
+  de delta. Aucun booléen fourni par l'appelant ne peut autoriser le franchissement
+  d'un trou ; une future API exigera une évidence typée liée aux bornes exactes.
+- Une baisse sous politique `wraps` est calculée selon la largeur déclarée,
+  avec validation de la plage et arithmétique bornée.
+- Une baisse sous une politique autorisant un reset renvoie
+  `counter_discontinuity` et réinitialise la baseline. La baisse seule ne
+  permet pas de conclure à un reset : elle ne devient jamais un delta négatif.
+  La confirmation causale d'un reset exige une preuve d'événement typée, suivie
+  dans #564.
+- Une baisse sous `never` est une régression et renvoie une erreur sans modifier
+  l'état précédemment accepté. La séquence rejetée n'est pas consommée ; un
+  échantillon ultérieur qui saute cette séquence provoque un rebasage sans delta.
+- Un changement de contrat ou d'origine d'horloge est rejeté ; l'appelant
+  doit réinitialiser explicitement le tracker pour commencer une nouvelle
+  série.
+
+Le résultat `duplicate` est idempotent et ne rafraîchit aucun état. Le tracker
+ne conserve que le dernier échantillon : les replays plus anciens sont rejetés,
+et une séquence identique avec une valeur différente est un conflit. Cela ne
+constitue pas une authentification de l'émetteur. Les résultats conservent la
+distinction `exact` / `sampled`. Les valeurs
+multiplexées sont refusées : aucun facteur de correction n'est inventé.
+Le tracker ne prouve pas l'honnêteté du provider ni la continuité déclarée
+par le collecteur. L'ancienne assertion booléenne a été retirée : elle ne permettait pas de
+lier une déclaration de continuité à l'intervalle exact. Jusqu'à l'arrivée
+d'une évidence typée, tout trou provoque un rebasage sans delta.
+
+Les tests couvrent baseline, delta, wrap 8 bits, reset, régression, trou de
+séquence, rejet d'une continuité non établie, changement de contrat/époque,
+sémantique non cumulative, multiplexage, replay exact, conflit de séquence
+et absence de mutation après replay rejeté. Leur exécution reste à confirmer
+par CI sur la tête exacte de la PR.
+
+
+Contrôles supplémentaires : la largeur déclarée est vérifiée sur chaque
+valeur, y compris la baseline et les valeurs croissantes. Une régression
+sous `never` est rejetée de façon atomique : baseline et dernière séquence
+acceptée restent inchangées. Si un échantillon ultérieur saute la séquence
+rejetée, le tracker rebase sans delta. Le tracker conserve aussi la structure
+complète du contrat en mémoire et compare son contenu, en plus de son ID
+64 bits, afin qu'une collision Wyhash ne puisse pas faire accepter un
+contrat différent comme identique.
+
+
+Le tracker est mutable et n'embarque aucun verrou. Il exige un propriétaire
+unique par flux de compteur, ou une sérialisation externe des appels
+`observe`. Le partager simultanément entre workers sans protocole
+d'ownership est incorrect. L'intégration de cet ownership avec acteurs,
+continuations et scheduler est suivie séparément.
