@@ -11,10 +11,42 @@ const envelope_mod = @import("profile_envelope.zig");
 
 pub const Token = lease_mod.Token;
 pub const TransferTicket = lease_mod.TransferTicket;
-pub const ObservationResult = tracker_mod.ObservationResult;
+pub const DeltaQuality = tracker_mod.DeltaQuality;
 pub const ProviderContract = contract_mod.ProviderContract;
 pub const ClockIdentity = clock_mod.ClockIdentity;
 pub const Instant = clock_mod.Instant;
+pub const Window = clock_mod.Window;
+
+pub const Delta = struct {
+    value: u64,
+    quality: DeltaQuality,
+    wrapped: bool = false,
+    /// Collection interval between two accepted bound observations.
+    /// Null for raw ingestion, gaps, resets, replays or missing prior instant.
+    collection_window: ?Window = null,
+};
+
+pub const ObservationResult = union(enum) {
+    baseline,
+    duplicate,
+    delta: Delta,
+    continuity_lost,
+    counter_discontinuity,
+};
+
+fn liftTrackerResult(result: tracker_mod.ObservationResult) ObservationResult {
+    return switch (result) {
+        .baseline => .baseline,
+        .duplicate => .duplicate,
+        .delta => |delta| .{ .delta = .{
+            .value = delta.value,
+            .quality = delta.quality,
+            .wrapped = delta.wrapped,
+        } },
+        .continuity_lost => .continuity_lost,
+        .counter_discontinuity => .counter_discontinuity,
+    };
+}
 pub const BoundObservation = observation_mod.BoundObservation;
 
 /// Sequence is paired with its validated observation. The counter clock is
@@ -34,8 +66,13 @@ pub const OwnedCounterStream = struct {
     /// Full identity of the last accepted typed observation. Null means the
     /// baseline was created or most recently advanced through the raw API.
     last_bound_observation: ?BoundObservation = null,
-    /// Last accepted collection instant; null after any raw ingestion.
-    last_observation_instant: ?Instant = null,
+    /// Derive the collection instant from the full bound observation instead
+    /// of storing a second copy of its clock identity and timestamp.
+    fn lastCollectionInstant(self: *const OwnedCounterStream) ?Instant {
+        const previous = self.last_bound_observation orelse return null;
+        const clock = previous.observation_clock orelse return null;
+        return .{ .clock = clock, .timestamp_ns = previous.envelope.observed_at_ns };
+    }
 
     pub fn init(stream_id: [16]u8, owner_id: u64, contract: ProviderContract, clock: ClockIdentity) StreamError!struct { stream: OwnedCounterStream, token: Token } {
         contract.validate() catch return error.InvalidContract;
@@ -50,12 +87,11 @@ pub const OwnedCounterStream = struct {
     /// The lease is checked before any tracker mutation.
     pub fn observe(self: *OwnedCounterStream, token: Token, sequence: u64, value: u64) StreamError!ObservationResult {
         try self.lease.validate(token);
-        const result = try self.tracker.observe(self.contract, self.clock, sequence, value);
-        // The raw path carries no envelope identity. Do not retain a stale
-        // binding that could authorize a later typed replay.
+        const tracked = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        // The raw path carries no envelope identity or collection interval.
+        // Do not retain stale binding metadata from an earlier typed sample.
         self.last_bound_observation = null;
-        self.last_observation_instant = null;
-        return result;
+        return liftTrackerResult(tracked);
     }
 
     /// Preferred typed ingestion path: sequence and validated observation
@@ -93,7 +129,7 @@ pub const OwnedCounterStream = struct {
             const previous_bound = self.last_bound_observation orelse
                 return error.BoundReplayIdentityUnavailable;
             if (!std.meta.eql(previous_bound, bound)) return error.BoundReplayConflict;
-        } else if (self.last_observation_instant) |previous_instant| {
+        } else if (self.lastCollectionInstant()) |previous_instant| {
             const instant = Instant{
                 .clock = observation_clock,
                 .timestamp_ns = bound.envelope.observed_at_ns,
@@ -105,15 +141,32 @@ pub const OwnedCounterStream = struct {
                 return error.ObservationTimestampRegressed;
         }
 
-        const result = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        const previous_instant = self.lastCollectionInstant();
+        const tracked = try self.tracker.observe(self.contract, self.clock, sequence, value);
+        var result = liftTrackerResult(tracked);
+        switch (result) {
+            .delta => |delta| {
+                var enriched = delta;
+                // Only a monotonic collection clock can support an elapsed-time
+                // interval. Realtime may jump forward after clock correction;
+                // retaining its timestamp must not turn that jump into a rate.
+                if (previous_instant) |previous| {
+                    if (observation_clock.domain == .monotonic) {
+                        enriched.collection_window = .{
+                            .clock = observation_clock,
+                            .start_ns = previous.timestamp_ns,
+                            .end_ns = bound.envelope.observed_at_ns,
+                        };
+                    }
+                }
+                result = .{ .delta = enriched };
+            },
+            else => {},
+        }
         switch (result) {
             .duplicate => {},
             .baseline, .delta, .continuity_lost, .counter_discontinuity => {
                 self.last_bound_observation = bound;
-                self.last_observation_instant = .{
-                    .clock = observation_clock,
-                    .timestamp_ns = bound.envelope.observed_at_ns,
-                };
             },
         }
         return result;
@@ -137,7 +190,6 @@ pub const OwnedCounterStream = struct {
         try self.lease.release(token);
         self.tracker.reset();
         self.last_bound_observation = null;
-        self.last_observation_instant = null;
     }
 };
 
@@ -430,7 +482,7 @@ test "collection timestamps must be nondecreasing within one clock origin" {
     try std.testing.expectError(error.ObservationTimestampRegressed, initialized.stream.observeBound(initialized.token, 3, backwards));
     try std.testing.expectEqual(@as(u64, 2), initialized.stream.tracker.last_sequence);
     try std.testing.expectEqual(@as(u64, 110), initialized.stream.tracker.previous);
-    try std.testing.expectEqual(@as(u64, 100), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expectEqual(@as(u64, 100), initialized.stream.lastCollectionInstant().?.timestamp_ns);
 }
 
 test "collection clock origin change is rejected atomically" {
@@ -446,7 +498,7 @@ test "collection clock origin change is rejected atomically" {
     try std.testing.expectError(error.ObservationClockOriginChanged, initialized.stream.observeBound(initialized.token, 2, changed));
     try std.testing.expectEqual(@as(u64, 1), initialized.stream.tracker.last_sequence);
     try std.testing.expectEqual(@as(u64, 100), initialized.stream.tracker.previous);
-    try std.testing.expectEqual(@as(u64, 10), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expectEqual(@as(u64, 10), initialized.stream.lastCollectionInstant().?.timestamp_ns);
 }
 
 test "counter reset discontinuity rebases collection instant without delta" {
@@ -462,13 +514,64 @@ test "counter reset discontinuity rebases collection instant without delta" {
     const discontinuity = try initialized.stream.observeBound(initialized.token, 2, reset);
     try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .counter_discontinuity), std.meta.activeTag(discontinuity));
     try std.testing.expectEqual(@as(u64, 5), initialized.stream.tracker.previous);
-    try std.testing.expectEqual(@as(u64, 110), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expectEqual(@as(u64, 110), initialized.stream.lastCollectionInstant().?.timestamp_ns);
 
     var next = try fixtureBound(fixtureContract(), .{ .measured = 9 }, .exact);
     next.envelope.observed_at_ns = 120;
     const delta = try initialized.stream.observeBound(initialized.token, 3, next);
     try std.testing.expectEqual(@as(u64, 4), delta.delta.value);
-    try std.testing.expectEqual(@as(u64, 120), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expectEqual(@as(u64, 120), initialized.stream.lastCollectionInstant().?.timestamp_ns);
+}
+
+test "bound counter delta carries collection window" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA7} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA7} ** 16, 0xA7, fixtureContract(), clock);
+
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.envelope.observed_at_ns = 100;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    var second = try fixtureBound(fixtureContract(), .{ .measured = 125 }, .exact);
+    second.envelope.observed_at_ns = 125;
+    const result = try initialized.stream.observeBound(initialized.token, 2, second);
+    try std.testing.expectEqual(
+        Window{ .clock = second.observation_clock.?, .start_ns = 100, .end_ns = 125 },
+        result.delta.collection_window.?,
+    );
+    try std.testing.expectEqual(@as(u64, 25), try result.delta.collection_window.?.durationNs());
+}
+
+test "realtime collection clock does not produce elapsed delta window" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA9} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA9} ** 16, 0xA9, fixtureContract(), clock);
+    const collection_clock = ClockIdentity{ .domain = .realtime, .instance = [_]u8{0xB9} ** 16, .epoch = 2 };
+
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.observation_clock = collection_clock;
+    first.envelope.observed_at_ns = 1_000;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+
+    var second = try fixtureBound(fixtureContract(), .{ .measured = 125 }, .exact);
+    second.observation_clock = collection_clock;
+    second.envelope.observed_at_ns = 9_000_000_000;
+    const result = try initialized.stream.observeBound(initialized.token, 2, second);
+
+    try std.testing.expectEqual(@as(u64, 25), result.delta.value);
+    try std.testing.expect(result.delta.collection_window == null);
+}
+
+test "equal collection timestamps yield an explicit empty delta window" {
+    const clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{0xA8} ** 16, .epoch = 9 };
+    var initialized = try OwnedCounterStream.init([_]u8{0xA8} ** 16, 0xA8, fixtureContract(), clock);
+    var first = try fixtureBound(fixtureContract(), .{ .measured = 100 }, .exact);
+    first.envelope.observed_at_ns = 100;
+    _ = try initialized.stream.observeBound(initialized.token, 1, first);
+    var second = try fixtureBound(fixtureContract(), .{ .measured = 110 }, .exact);
+    second.envelope.observed_at_ns = 100;
+    const result = try initialized.stream.observeBound(initialized.token, 2, second);
+    const window = result.delta.collection_window.?;
+    try std.testing.expectEqual(window.start_ns, window.end_ns);
+    try std.testing.expectEqual(@as(u64, 0), try window.durationNs());
 }
 
 test "sequence gap rebases counter and collection time without bridging delta" {
@@ -485,13 +588,13 @@ test "sequence gap rebases counter and collection time without bridging delta" {
     const lost = try initialized.stream.observeBound(initialized.token, 3, after_gap);
     try std.testing.expectEqual(@as(std.meta.Tag(ObservationResult), .continuity_lost), std.meta.activeTag(lost));
     try std.testing.expectEqual(@as(u64, 500), initialized.stream.tracker.previous);
-    try std.testing.expectEqual(@as(u64, 120), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expectEqual(@as(u64, 120), initialized.stream.lastCollectionInstant().?.timestamp_ns);
 
     var next = try fixtureBound(fixtureContract(), .{ .measured = 515 }, .exact);
     next.envelope.observed_at_ns = 130;
     const delta = try initialized.stream.observeBound(initialized.token, 4, next);
     try std.testing.expectEqual(@as(u64, 15), delta.delta.value);
-    try std.testing.expectEqual(@as(u64, 130), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expectEqual(@as(u64, 130), initialized.stream.lastCollectionInstant().?.timestamp_ns);
 }
 
 test "raw ingestion clears collection-clock continuity" {
@@ -501,13 +604,14 @@ test "raw ingestion clears collection-clock continuity" {
     first.envelope.observed_at_ns = 100;
     _ = try initialized.stream.observeBound(initialized.token, 1, first);
     _ = try initialized.stream.observe(initialized.token, 2, 110);
-    try std.testing.expect(initialized.stream.last_observation_instant == null);
+    try std.testing.expect(initialized.stream.lastCollectionInstant() == null);
 
     var next = try fixtureBound(fixtureContract(), .{ .measured = 120 }, .exact);
     next.envelope.observed_at_ns = 1;
     const result = try initialized.stream.observeBound(initialized.token, 3, next);
     try std.testing.expectEqual(@as(u64, 10), result.delta.value);
-    try std.testing.expectEqual(@as(u64, 1), initialized.stream.last_observation_instant.?.timestamp_ns);
+    try std.testing.expect(result.delta.collection_window == null);
+    try std.testing.expectEqual(@as(u64, 1), initialized.stream.lastCollectionInstant().?.timestamp_ns);
 }
 
 test "deterministic bounded stream replay properties" {
