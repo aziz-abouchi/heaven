@@ -2371,7 +2371,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 &engine.capture_stack,
                 record.prompt,
                 engine.allocator,
-            ) catch null;
+            );
         }
         engine.pending_capture = PendingCapture{
             .kind = .throw_to_prompt,
@@ -2456,7 +2456,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 &engine.capture_stack,
                 ctx.prompt,
                 engine.allocator,
-            ) catch null;
+            );
         }
         engine.pending_capture = PendingCapture{
             .kind = .resume_from_k,
@@ -3615,7 +3615,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                     &engine.capture_stack,
                     ctx.prompt,
                     engine.allocator,
-                ) catch null;
+                );
             }
             engine.pending_capture = PendingCapture{
                 .kind = .perform,
