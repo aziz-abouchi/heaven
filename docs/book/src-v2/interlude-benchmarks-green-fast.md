@@ -14,7 +14,7 @@ Le manifeste `bench/compare/manifest.json` de la branche principale contient deu
 
 Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Le runner `bench/compare/run.py` compile chaque implémentation, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il conserve le temps de build, la durée murale, CPU et RSS lorsque disponibles, ainsi que l'énergie package RAPL lorsqu'elle est lisible.
 
-Java/JVM et JavaScript/Node ont des fixtures et adaptateurs développés séparément dans la PR #484, mais cette PR est encore ouverte. Ils ne doivent pas être comptés comme couverture intégrée de la branche principale avant intégration et exécution des campagnes.
+Java/JVM et JavaScript/Node ont des fixtures et adaptateurs développés séparément dans la PR #632, mais cette PR est encore ouverte. Ils ne doivent pas être comptés comme couverture intégrée de la branche principale avant intégration et exécution des campagnes.
 
 ## Lire les résultats
 
