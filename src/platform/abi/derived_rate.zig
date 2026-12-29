@@ -283,6 +283,15 @@ test "derived rate rejects incompatible numerator unit after direct construction
     try std.testing.expectError(error.InvalidAggregate, derived.validate());
 }
 
+test "derived rate rejects inconsistent estimated quality and precision" {
+    var derived = try DerivedRate.fromAggregate(fixtureAggregate());
+    derived.quality.estimated = true;
+    try std.testing.expectError(error.InvalidAggregate, derived.validate());
+    derived.quality.estimated = false;
+    derived.precision = .estimated;
+    try std.testing.expectError(error.InvalidAggregate, derived.validate());
+}
+
 test "derived rate rejects inconsistent coverage metadata" {
     var aggregate = fixtureAggregate();
     aggregate.covered_ns -= 1;
