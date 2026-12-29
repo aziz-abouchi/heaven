@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
 from run import (bootstrap_median_ci, counterbalanced_round_order, energy_delta, is_dominated, median_absolute_deviation,
-                 observed_output, pareto_axes, parse_version_output, percentile, run_measured)
+                 observed_output, pareto_axes, command_version, parse_version_output, percentile, run_measured)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -85,6 +85,9 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_counterbalanced_order_rejects_negative_round(self):
         with self.assertRaises(ValueError):
             counterbalanced_round_order(["A"], -1)
+
+    def test_command_version_accepts_explicit_version_argv(self):
+        self.assertEqual(command_version([sys.executable, "--version"]).split()[0], "Python")
 
     def test_version_parser_rejects_successful_unknown_option_diagnostic(self):
         self.assertIsNone(parse_version_output("Unknown option: --version\n", "", 0))
