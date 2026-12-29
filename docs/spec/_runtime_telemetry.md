@@ -1,6 +1,6 @@
 # Runtime telemetry contract
 
-**Status:** implemented for the current Engine/Store counters and browser HDE panel; host RSS/CPU sampling is not implemented.
+**Status:** legacy Engine/Store counters and the browser HDE panel are implemented. A typed local `RuntimeTelemetrySnapshot` API is now exposed by Engine; host RSS, task-attributed CPU, hardware energy and temperature providers remain unavailable.
 
 ## Metrics
 
@@ -10,6 +10,10 @@ The formatter reports two distinct domains:
 - store_*: live lengths and capacities for Store nodes, literals, pool IDs, symbols and interner map, plus used/reserved buffer bytes and interned-string payload bytes.
 
 mem_kb is retained for compatibility and is derived from the same process-capacity estimate. Consumers should prefer process_mem and must label it estimated.
+
+## Typed local snapshot API
+
+`Engine.runtimeTelemetrySnapshot()` returns schema version 1 with a saturating monotonic sequence and the same Engine/Store counter domains as the legacy formatter. Process reserved bytes remain an estimate. Host RSS, task CPU, hardware energy and temperature availability flags default to false until attributable providers are implemented. The snapshot is a local in-process value; it does not imply remote node telemetry or adaptive placement.
 
 ## Resource and transport guarantees
 
