@@ -19,7 +19,7 @@ pub const Budget = struct {
 /// Accounting scope of an observation. More precise than Profile.ScopeKind.
 pub const Scope = enum { task, actor, process, runtime, node, device, hardware_domain };
 
-pub const BudgetStatus = enum { not_configured, unavailable, scope_mismatch, within_budget, exhausted };
+pub const BudgetStatus = enum { not_configured, unavailable, scope_mismatch, within_budget, exhausted, estimated_within_budget, estimated_exhausted };
 
 /// One observation plus its attribution boundary.
 pub const Observation = struct {
@@ -60,7 +60,7 @@ pub fn evaluate(limit: ?u64, observation: Observation, expected_scope: Scope) Ev
         .limit = allowance, .observation = observation, .expected_scope = expected_scope,
         .remaining = if (used >= allowance) 0 else allowance - used,
         .overrun = if (used > allowance) used - allowance else null,
-        .status = if (used >= allowance) .exhausted else .within_budget,
+        .status = if (observation.value.precision() == .estimated)\n            (if (used >= allowance) .estimated_exhausted else .estimated_within_budget)\n        else if (used >= allowance) .exhausted else .within_budget,
     };
 }
 
