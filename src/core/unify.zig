@@ -109,7 +109,7 @@ pub fn unify(matrix: *matrix_lib.Matrix, subst: *Substitution, a_id: BobId, b_id
     };
 
     if (structurally_equal) {
-        matrix.fuseNodes(a, b);
+        try matrix.fuseNodes(a, b);
         return true;
     }
 
