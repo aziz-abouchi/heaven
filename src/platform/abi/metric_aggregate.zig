@@ -602,3 +602,20 @@ test "guarded aggregation never upgrades process CPU to task CPU" {
     };
     try std.testing.expectError(error.AttributionRejected, sumDeltasGuarded(forged_task, task_claim, forged_task, task_claim));
 }
+
+
+test "guarded aggregation preserves process and hardware scopes" {
+    const process_clock = ClockIdentity{ .domain = .process_cpu, .instance = [_]u8{24} ** 16, .epoch = 3 };
+    const p0 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 0, 5, .{ .measured = 2 }, .delta);
+    const p1 = sample(.cpu_time, .nanoseconds, .process, .profiler, process_clock, 5, 10, .{ .measured = 3 }, .delta);
+    const process_evidence = envelope_mod.AttributionEvidence{ .provenance_bound = true };
+    const process_result = try sumDeltasGuarded(p0, process_evidence, p1, process_evidence);
+    try std.testing.expectEqual(Scope.process, process_result.scope);
+
+    const device_clock = ClockIdentity{ .domain = .device, .instance = [_]u8{25} ** 16, .epoch = 3 };
+    const e0 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 0, 5, .{ .measured = 20 }, .delta);
+    const e1 = sample(.energy, .picojoules, .hardware_domain, .hardware_counter, device_clock, 5, 10, .{ .measured = 30 }, .delta);
+    const energy_evidence = envelope_mod.AttributionEvidence{ .subject_id = 4, .provenance_bound = true };
+    const energy_result = try sumDeltasGuarded(e0, energy_evidence, e1, energy_evidence);
+    try std.testing.expectEqual(Scope.hardware_domain, energy_result.scope);
+}
