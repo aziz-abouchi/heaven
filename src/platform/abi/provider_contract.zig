@@ -278,7 +278,7 @@ test "provider contract rejects incompatible scope and clock families" {
         .clock_domain = .thread_cpu,
         .source = .engine_counter,
         .semantics = .delta,
-        .reset = .runtime_restart,
+        .reset = .not_applicable,
         .sampling = .exact,
     };
     try base.validate();
@@ -312,4 +312,36 @@ test "provider contract version is distinct from provider version" {
     changed = base;
     changed.contract_version = 0;
     try std.testing.expectError(error.MissingContractVersion, changed.validate());
+}
+
+
+test "provider contract separates delta reset semantics from cumulative counters" {
+    const delta = ProviderContract{
+        .provider_id = [_]u8{0x71} ** 16,
+        .provider_version = 1,
+        .kind = .cpu_time,
+        .unit = .nanoseconds,
+        .scope = .task,
+        .clock_domain = .thread_cpu,
+        .source = .engine_counter,
+        .semantics = .delta,
+        .reset = .not_applicable,
+        .sampling = .exact,
+    };
+    try delta.validate();
+
+    var invalid_delta = delta;
+    invalid_delta.reset = .runtime_restart;
+    try std.testing.expectError(error.ResetPolicyMismatch, invalid_delta.validate());
+    invalid_delta = delta;
+    invalid_delta.wrap_bits = 32;
+    try std.testing.expectError(error.UnexpectedWrapWidth, invalid_delta.validate());
+
+    var cumulative = delta;
+    cumulative.semantics = .cumulative;
+    cumulative.reset = .not_applicable;
+    try std.testing.expectError(error.ResetPolicyRequired, cumulative.validate());
+    cumulative.reset = .wraps;
+    cumulative.wrap_bits = 32;
+    try cumulative.validate();
 }
