@@ -278,8 +278,8 @@ pub fn sumDeltas(a: Sample, b: Sample) AggregateError!AggregateResult {
     const end_ns = @max(a.window.end_ns, b.window.end_ns);
     const covered_ns = std.math.add(u64, try a.window.durationNs(), try b.window.durationNs()) catch return error.Overflow;
     const span_ns = end_ns - start_ns;
-    const a_id = a.envelope.computeId();
-    const b_id = b.envelope.computeId();
+    const a_id = computeSampleId(a);
+    const b_id = computeSampleId(b);
     return .{
         .kind = a.envelope.kind,
         .unit = a.envelope.unit,
@@ -347,8 +347,8 @@ test "sumDeltas sums adjacent compatible measured windows" {
     try std.testing.expectEqual(@as(u64, 20), result.covered_ns);
     try std.testing.expectEqual(@as(u64, 20), result.span_ns);
     try std.testing.expect(!result.has_gaps);
-    try std.testing.expectEqual(@min(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[0]);
-    try std.testing.expectEqual(@max(a.envelope.computeId(), b.envelope.computeId()), result.input_ids[1]);
+    try std.testing.expectEqual(@min(computeSampleId(a), computeSampleId(b)), result.input_ids[0]);
+    try std.testing.expectEqual(@max(computeSampleId(a), computeSampleId(b)), result.input_ids[1]);
 }
 
 test "aggregate identity is deterministic and input-order independent" {
@@ -456,7 +456,8 @@ test "sumDeltas reports gaps instead of claiming full interval coverage" {
     try std.testing.expectEqual(@as(u64, 10), ab.covered_ns);
     try std.testing.expectEqual(@as(u64, 15), ab.span_ns);
     try std.testing.expect(ab.has_gaps);
-    try std.testing.expectEqual(ab.input_ids, ba.input_ids);\n    try std.testing.expectEqual(computeSampleId(a), ab.input_ids[0] if computeSampleId(a) < computeSampleId(b) else ab.input_ids[1]);
+    try std.testing.expectEqual(ab.input_ids, ba.input_ids);
+    try std.testing.expectEqual(@min(computeSampleId(a), computeSampleId(b)), ab.input_ids[0]);
 }
 
 test "sumDeltas rejects different source and method metadata" {
