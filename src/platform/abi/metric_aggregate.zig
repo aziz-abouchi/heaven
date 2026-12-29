@@ -156,7 +156,7 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
 
     for (samples) |candidate| {
         try candidate.validate();
-        const id = sampleId(candidate);
+        const id = computeSampleId(candidate);
         var duplicate = false;
         for (0..count) |i| {
             if (ids[i] == id) {
@@ -232,7 +232,7 @@ pub fn aggregateBatch(samples: []const Sample) AggregateError!BatchAggregateResu
     };
 }
 
-fn sampleId(sample_value: Sample) u64 {
+/// Canonical identity of a validated sample, shared by pair and batch aggregation.\npub fn computeSampleId(sample_value: Sample) u64 {
     var h = std.hash.Wyhash.init(0);
     hashU64(&h, sample_value.envelope.computeId());
     hashU64(&h, @intFromEnum(sample_value.window.clock.domain));
@@ -455,7 +455,7 @@ test "sumDeltas reports gaps instead of claiming full interval coverage" {
     try std.testing.expectEqual(@as(u64, 10), ab.covered_ns);
     try std.testing.expectEqual(@as(u64, 15), ab.span_ns);
     try std.testing.expect(ab.has_gaps);
-    try std.testing.expectEqual(ab.input_ids, ba.input_ids);
+    try std.testing.expectEqual(ab.input_ids, ba.input_ids);\n    try std.testing.expectEqual(computeSampleId(a), ab.input_ids[0] if computeSampleId(a) < computeSampleId(b) else ab.input_ids[1]);
 }
 
 test "sumDeltas rejects different source and method metadata" {
