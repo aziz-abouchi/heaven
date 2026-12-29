@@ -4,6 +4,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Pilotage et pédagogie
 
+- [`_benchmark_methodology.md`](./_benchmark_methodology.md) — protocole de comparaison équitable : équivalence des workloads, profils séparés, ordre des essais, métriques, statistiques et reproductibilité ; les règles sont des critères de campagne, pas des résultats de performance.
+
 - [`_theory_map_heaven.md`](./_theory_map_heaven.md) — cartographie de théories utiles : HoTT cubique, QTT, Iris, effets, MPST, CALM/CRDT, e-graphs, interprétation abstraite, SMT et dataflow différentiel ; recherche et propositions, pas implémentations revendiquées.
 
 - [`_hcf_store.md`](./_hcf_store.md) — contrat d'admission atomique et bornée du futur ContentStore HCF.
