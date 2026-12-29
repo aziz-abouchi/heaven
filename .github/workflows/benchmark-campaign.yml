@@ -58,7 +58,7 @@ jobs:
           # build.sh may regenerate tracked status pages or create untracked ones.
           # Restore tracked inputs and remove generated untracked status output without
           # assuming every generated page exists in Git.
-          for path in README.md STATUS.md; do
+          for path in README.md STATUS.md docs/STATUS.md; do
             if git ls-files --error-unmatch "$path" >/dev/null 2>&1; then
               git restore -- "$path"
             elif [ -e "$path" ]; then
