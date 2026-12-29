@@ -222,9 +222,12 @@ pub const TypeChecker = struct {
         return switch (term) {
             .sort => |s| switch (s) {
                 .prop => ast.Term{ .sort = .{ .type_sort = .{ .concrete = 0 } } }, // Prop : Type_0
-                .type_sort => |l| switch (l) {
-                    .concrete => |c| ast.Term{ .sort = .{ .type_sort = .{ .concrete = std.math.add(u32, c, 1) catch return TypeError.UniverseLevelOverflow } } }, // Type_i : Type_{i+1}
-                    .max => return TypeError.UnsupportedUniverseLevel,
+                .type_sort => |l| blk: {
+                    // UniverseLevel.max is reducible when all leaves are concrete.
+                    // Do not reject a concrete maximum merely because its AST tag is .max.
+                    const level = l.getConcrete() orelse return TypeError.UnsupportedUniverseLevel;
+                    const successor = std.math.add(u32, level, 1) catch return TypeError.UniverseLevelOverflow;
+                    break :blk ast.Term{ .sort = .{ .type_sort = .{ .concrete = successor } } };
                 },
             },
             .variable => |idx| {
@@ -440,13 +443,17 @@ test "kernel - dependent substitution shifts free variables under nested binders
 }
 
 
-test "kernel - symbolic universe successor fails closed" {
+test "kernel - concrete maximum universe successor is computed" {
     var tc = TypeChecker.init(std.testing.allocator);
     defer tc.deinit();
     const u = ast.UniverseLevel{ .concrete = 0 };
     const v = ast.UniverseLevel{ .concrete = 1 };
-    const symbolic = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
-    try std.testing.expectError(TypeError.UnsupportedUniverseLevel, tc.infer(.{ .sort = .{ .type_sort = symbolic } }));
+    const maximum = ast.UniverseLevel{ .max = .{ .a = &u, .b = &v } };
+    const inferred = try tc.infer(.{ .sort = .{ .type_sort = maximum } });
+    try std.testing.expect(ast.termsStructurallyEqual(
+        inferred,
+        .{ .sort = .{ .type_sort = .{ .concrete = 2 } } },
+    ));
 }
 
 test "kernel - concrete universe successor rejects overflow" {
