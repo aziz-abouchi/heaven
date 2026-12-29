@@ -118,3 +118,16 @@ Un rapport public inclut la couverture, les résultats bruts, la méthode, les l
 ## Chantiers liés
 
 #465 matrice 15 langages ; #632 adaptateurs Java/JavaScript ; #480 profils natif/WASI/OCI/VM ; #495/#496/#497 équité et télémétrie ; #499 apprentissage concurrentiel ; #627 extension du registre ; #633 workloads appariés et profils JIT long-vivants ; #635 ressources de compilation et builds cold/warm/incrémentaux ; #636 archivage et scorecard ; #638 optimisation pilotée par les profils mesurés.
+
+
+## Validation des profils déclarés
+
+Le manifeste sépare désormais explicitement `idiomatic` et
+`algorithmically_controlled`. Le second profil exige un
+`algorithm_profile_id` et une stratégie identique déclarée par chaque
+implémentation. Le premier interdit de revendiquer cet identifiant contrôlé.
+Le runner valide ces invariants avant les compilations et conserve les deux
+champs dans JSON/CSV.
+
+Ce contrôle est structurel : il empêche les incohérences de métadonnées, mais
+ne démontre pas que deux sources réalisent réellement le même algorithme.
