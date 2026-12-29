@@ -37,6 +37,17 @@ class GreenFastHarnessTests(unittest.TestCase):
         after = {"value_uj": 10, "max_uj": 1000, "domain": "package-0"}
         self.assertIsNone(energy_delta(before, after))
 
+    def test_energy_counter_rejects_increasing_values_outside_range(self):
+        before = {"value_uj": 1001, "max_uj": 1000, "domain": "package-0"}
+        after = {"value_uj": 1002, "max_uj": 1000, "domain": "package-0"}
+        self.assertIsNone(energy_delta(before, after))
+
+    def test_energy_counter_rejects_invalid_range_metadata(self):
+        for maximum in (0, -1, "1000", True):
+            before = {"value_uj": 10, "max_uj": maximum, "domain": "package-0"}
+            after = {"value_uj": 20, "max_uj": maximum, "domain": "package-0"}
+            self.assertIsNone(energy_delta(before, after))
+
     def test_stdout_is_the_only_program_result(self):
         self.assertEqual(observed_output({"stdout": "42\n", "stderr": "warning"}), "42")
         self.assertEqual(observed_output({"stdout": " 42 \n", "stderr": "warning"}), " 42 ")
