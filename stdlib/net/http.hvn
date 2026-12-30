@@ -38,7 +38,7 @@ _parse_request_line raw line_end =
 
 parse_request raw =
   -- Refuser les en-têtes incomplets avant de découper la ligne de requête.
-  let header_end = (string_find_bytes raw "\\r\\n\\r\\n") in
+  let header_end = (string_find_bytes raw "\r\n\r\n") in
   (if (< header_end 0)
     (invalid_request unit)
     (let line_end = (string_index_of_byte raw 13) in
@@ -46,7 +46,7 @@ parse_request raw =
         (invalid_request unit)
         (if (>= (+ line_end 2) (string_length raw))
           (invalid_request unit)
-          (if ((string_substring raw line_end 2) == "\\r\\n")
+          (if ((string_substring raw line_end 2) == "\r\n")
             (_parse_request_line raw line_end)
             (invalid_request unit))))))
 
