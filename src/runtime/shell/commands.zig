@@ -153,8 +153,8 @@ pub fn cmdLoad(self: *Shell, input: []const u8) void {
             return;
         };
         defer file.close();
-        const ttl_content = file.readToEndAlloc(self.allocator, std.math.maxInt(usize)) catch {
-            platform.debug.print("error: cannot read {s}\n", .{path});
+        const ttl_content = file.readToEndAlloc(self.allocator, 10 * 1024 * 1024) catch |err| {
+            platform.debug.print("error: cannot read {s}: {s} (limit 10 MiB)\n", .{ path, @errorName(err) });
             return;
         };
         defer self.allocator.free(ttl_content);
@@ -167,7 +167,16 @@ pub fn cmdLoad(self: *Shell, input: []const u8) void {
         return;
     }
     
-    self.ingestor.ingest(path, "") catch return;
+    const source = platform.fs.cwd().readFileAlloc(self.allocator, path, 10 * 1024 * 1024) catch |err| {
+        platform.debug.print("error: cannot read {s}: {s} (limit 10 MiB)\n", .{ path, @errorName(err) });
+        return;
+    };
+    defer self.allocator.free(source);
+
+    self.ingestor.ingest(path, source) catch |err| {
+        platform.debug.print("error: cannot load {s}: {s}\n", .{ path, @errorName(err) });
+        return;
+    };
     self.prolog.loaded = false;
 }
 
