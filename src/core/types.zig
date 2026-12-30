@@ -1710,6 +1710,31 @@ test "DependentChecker rejects unsupported dependent type constructors" {
 }
 
 
+test "HM isolated root inference rolls back partial substitutions on failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try store.sym("a");
+    const arrow = try store.sym("->");
+    const same_type = try store.apply(
+        arrow,
+        &.{
+            variable,
+            try store.apply(arrow, &.{ variable, variable }),
+        },
+    );
+    try infer.env.put("same", same_type);
+
+    const bad_call = try store.lowerRec(
+        try store.apply(try store.sym("same"), &.{ try store.int(1), try store.boolean(true) }),
+    );
+    try std.testing.expectError(error.TypeMismatch, infer.typeOfIsolated(bad_call));
+    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+}
+
 test "HM inference rejects unbound symbols but preserves explicit holes" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
