@@ -43,6 +43,18 @@ Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--lang
 
 Les métriques indisponibles restent `null`. RAPL package ne doit jamais être présenté comme énergie du processus. Le delta n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon la mesure reste `null`. Le runner utilise `wait4` pour collecter CPU et pic RSS du processus enfant direct. Sous Linux, il attend la fin du processus via un pidfd pollable, sans réveil parent périodique ; les autres systèmes gardent un fallback `wait4` avec polling borné. Cela réduit le bruit d'ordonnancement ajouté par le parent sur les exécutions courtes, sans modifier la portée des compteurs du processus enfant. Il ne prétend pas mesurer CPU/RSS du compilateur séparément de ses éventuels sous-processus.
 
+### Compteurs allocateur Heaven (diagnostic opt-in)
+
+Le CLI natif expose un premier compteur process-level, désactivé par défaut :
+
+```sh
+HEAVEN_ALLOC_STATS=1 ./zig-out/bin/heaven run workload.hvn
+```
+
+La ligne `HEAVEN_ALLOC_STATS` est écrite sur stderr à la fin du processus. Elle rapporte les appels `alloc` réussis, les octets demandés cumulés par ces appels, les octets demandés encore vivants et leur maximum, ainsi que les échecs de `alloc`. Les `resize`/`remap` réussis ajustent le live/peak mais ne sont pas ajoutés au cumul `allocated_bytes`. Les compteurs couvrent l'allocateur principal du processus CLI, pas les processus enfants, les réservations internes du système, le RSS ni les copies sémantiques. `copied_bytes` reste indisponible.
+
+Ce mode est destiné au diagnostic et à l'attribution, pas aux campagnes de temps/énergie : les atomiques et la sortie de diagnostic ajoutent un coût. Les mesures de performance standard restent en mode instrumentation désactivée. Le runner comparatif ne collecte pas encore automatiquement cette ligne dans ses colonnes JSON/CSV ; les valeurs restent donc nulles jusqu'à l'intégration et la validation de cette collecte.
+
 ## Lire les chiffres sans les surinterpréter
 
 - **Compilation** : durée de la commande de build, séparée de l'exécution. Le protocole actuel ne suffit pas à comparer proprement les builds cold, warm et incrémentaux.
