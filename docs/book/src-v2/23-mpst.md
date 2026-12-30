@@ -2,8 +2,7 @@
 
 > **Version 2 (2026-11-04)** — intro from scratch + §2-6 repris
 > de `29-mpst.md` (v1, 47 l. — étoffé). V2a (multipartite +
-> `project_mult`) livré le 2026-11-04 (`stdlib/mpst.hvn`,
-> 14 tests).
+> `project_mult`) livré le 2026-11-04 (`stdlib/mpst.hvn`).
 > Référentiel de style : `05-recursion.md` (v2, pilote).
 
 > *« Un protocole, c'est une promesse sur le futur. »*
@@ -18,8 +17,8 @@ message qui ne viendra jamais. **Deadlock silencieux.**
 **MPST** (Multiparty Session Types, Honda-Yoshida-Carbone 2008)
 est la réponse théorique. Un **protocole** décrit les messages
 autorisés, dans l'ordre. Chaque participant a une **projection
-locale** — ce qu'il voit du protocole. Et le runtime **vérifie**
-que la trace correspond.
+locale** — ce qu'il voit du protocole. Un contrôle compare ensuite
+la trace observée au protocole ; ce contrôle est post-hoc dans la version actuelle.
 
 Heaven implémente MPST en deux couches (`stdlib/mpst.hvn`) :
 1. **Protocole binaire** (V0) : `STSend`/`STRecv`, dualité,
@@ -27,8 +26,9 @@ Heaven implémente MPST en deux couches (`stdlib/mpst.hvn`) :
 2. **Multipartite** (V2a, 2026-11-04) : `STMulti`, `project_mult`
    vers le binaire, exemples 3-party.
 
-Le chapitre explique les deux, avec le **runtime** (trace) et la
-**théorie** (dualité).
+Le chapitre explique les deux : la trace est comparée par un contrôle
+post-hoc ; ce n'est pas encore une vérification en ligne qui bloque
+chaque message avant son admission.
 
 ## 1. Le problème : un message peut se perdre sans erreur
 
@@ -46,8 +46,8 @@ correspond pas, `check` renvoie `false` — l'erreur est **explicite**.
 
 ## Deux couches coexistent
 
-- stdlib/mpst.hvn : algèbre binaire (STSend, STRecv, dual, check).
-  9 tests verts. Prédécesseur (Honda 1993).
+- stdlib/mpst.hvn : algèbre binaire (STSend, STRecv, dual, check),
+  avec des tests ciblés. Prédécesseur (Honda 1993).
 - core/std/otp/protocol.hvn : helpers OTP-spécifiques sur
   mpst_trace(pid) — check_no_trace, check_has_trace,
   check_protocol, check_dual.
@@ -110,8 +110,8 @@ sémantique). On déclare les deux specs :
 >   extraire le point de vue local, puis `check` sur la **trace
 >   locale** de ce rôle.
 >
-> **Cas vécu** : `tests/test_mpst_multipartite.hvn` (14 tests,
-> 2026-11-04) teste exactement cette distinction. `proj_unknown`
+> **Cas vécu** : `tests/test_mpst_multipartite.hvn` (snapshot de
+> tests livré le 2026-11-04) teste exactement cette distinction. `proj_unknown`
 > vérifie qu'un rôle inconnu retourne `STEnd` (pas une erreur).
 > `proj_A` / `proj_B` / `proj_C` vérifient les 3 projections du même
 > protocole. C'est ce qui rend le multipartite **utilisable** — sans
