@@ -148,5 +148,5 @@ hvn_http_serve_v2 port =
   let write_cap = (cap_acquire "net:write") in
   let close_cap = (cap_acquire "net:close") in
   let listen_fd = (net_listen listen_cap port) in
-  let _ = (print (string_concat "🌌 Heaven HTTP on http://127.0.0.1:" (int_to_string port))) in
+  let _ = (print (string_concat "Heaven HTTP on http://127.0.0.1:" (int_to_string port))) in
   (server_loop accept_cap read_cap write_cap close_cap listen_fd)
