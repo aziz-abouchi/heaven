@@ -35,6 +35,10 @@ la généralisation et l'instanciation HM de `Infer`.
   un identifiant de variable. Un test force cette frontière.
 - Les expressions Core non prises en charge par `Infer` continuent de
   retourner une erreur explicite.
+- Un identifiant non résolu renvoie `UnboundVariable`. Il ne doit pas être
+  confondu avec un trou ou une evar explicitement inconnue, qui conservent
+  leur type exploratoire `?`. Le comportement permissif précédent masquait
+  les fautes de nommage et pouvait faire passer une expression invalide.
 - Cette délégation implémente l'inférence HM prise en charge par le moteur,
   pas le typage dépendant, Pi/Sigma ni les vecteurs indexés.
 - Aucun gain de performance n'est revendiqué : le moteur est créé par appel.
