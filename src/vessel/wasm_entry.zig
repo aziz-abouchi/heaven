@@ -1149,6 +1149,10 @@ fn checkedAddEgraphClassSize(total: usize, member_count: usize) ?usize {
 
 /// v1 omits Store side tables, source spans and EGraph indexes.
 /// Refuse to export states that would silently lose information on restore.
+const EGRAPH_SNAPSHOT_MAGIC: u32 = 0x53474548; // "HEGS" on the wire (little-endian)
+const EGRAPH_SNAPSHOT_VERSION: u16 = 1;
+const EGRAPH_SNAPSHOT_FLAGS: u16 = 0;
+
 fn isEgraphSnapshotV1Representable(store: *const expr_mod.Store, graph: *const egraph_mod.EGraph) bool {
     // v1 omits the Store's literal and symbol tables, so even scalar nodes
     // cannot be reconstructed safely from payload/aux alone.
@@ -1218,8 +1222,8 @@ test "checkedEgraphSnapshotSize computes exact v1 framing" {
         .{ .nodes = .{ .items = @constCast(ids_a[0..]) }, .allocator = std.testing.allocator },
         .{ .nodes = .{ .items = @constCast(ids_b[0..]) }, .allocator = std.testing.allocator },
     };
-    try std.testing.expectEqual(@as(?usize, 8 + 9 * 3 + 4 + 4 * 2 + 4 + 4), checkedEgraphSnapshotSize(3, &classes));
-    try std.testing.expectEqual(@as(?usize, 8), checkedEgraphSnapshotSize(0, &.{}));
+    try std.testing.expectEqual(@as(?usize, 16 + 9 * 3 + 4 + 4 * 2 + 4 + 4), checkedEgraphSnapshotSize(3, &classes));
+    try std.testing.expectEqual(@as(?usize, 16), checkedEgraphSnapshotSize(0, &.{}));
 }
 
 test "checkedEgraphSnapshotSize rejects arithmetic overflow" {
@@ -1253,6 +1257,9 @@ export fn get_egraph_state_ptr() u32 {
     var fbs = std.io.fixedBufferStream(&buf);
     const writer = fbs.writer();
 
+    writer.writeInt(u32, EGRAPH_SNAPSHOT_MAGIC, .little) catch return 0;
+    writer.writeInt(u16, EGRAPH_SNAPSHOT_VERSION, .little) catch return 0;
+    writer.writeInt(u16, EGRAPH_SNAPSHOT_FLAGS, .little) catch return 0;
     writer.writeInt(u32, @intCast(global_store.nodes.items.len), .little) catch return 0;
 
     for (global_store.nodes.items) |node| {
@@ -1289,7 +1296,7 @@ export fn get_egraph_state_len() u32 {
 export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     // Parse and validate the complete snapshot into temporary ownership first.
     // No global state is changed unless parsing and all capacity reservations succeed.
-    if (data_len < 8 or data_len > 65536) return;
+    if (data_len < 16 or data_len > 65536) return;
     // v1 class member IDs are snapshot-local. Appending them to a populated
     // Store would silently reinterpret those IDs and leave EGraph indexes stale.
     // Until restore can rebuild every Store/EGraph index, accept only a fresh graph.
@@ -1310,9 +1317,16 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     const reader = fbs.reader();
     const alloc = global_store.allocator;
 
+    const magic = reader.readInt(u32, .little) catch return;
+    if (magic != EGRAPH_SNAPSHOT_MAGIC) return;
+    const version = reader.readInt(u16, .little) catch return;
+    if (version != EGRAPH_SNAPSHOT_VERSION) return;
+    const flags = reader.readInt(u16, .little) catch return;
+    if (flags != EGRAPH_SNAPSHOT_FLAGS) return;
+
     const store_count = reader.readInt(u32, .little) catch return;
     // Each serialized node occupies exactly nine bytes.
-    if (@as(u64, store_count) * 9 > data_len - 8) return;
+    if (@as(u64, store_count) * 9 > data_len - 16) return;
 
     var new_nodes: std.ArrayListUnmanaged(expr_mod.Node) = .empty;
     defer new_nodes.deinit(alloc);
