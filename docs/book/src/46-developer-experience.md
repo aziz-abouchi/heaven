@@ -1,4 +1,4 @@
-# Developer Experience : de l'intention au changement vérifié
+# Chapitre 46 — Developer Experience : de l'intention au changement vérifié
 
 L'expérience développeur de Heaven ne doit pas se réduire à une interface agréable posée sur le compilateur. Elle doit raccourcir et fiabiliser la boucle complète : comprendre, modifier, diagnostiquer, vérifier, mesurer et intégrer.
 
