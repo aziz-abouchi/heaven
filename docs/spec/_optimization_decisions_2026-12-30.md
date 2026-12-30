@@ -73,3 +73,14 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Cause : inconnue ; ne pas l'attribuer sans inspection du workflow et des chemins modifiés.
 - Action : capturer le statut tracked/untracked avant/après, enregistrer les chemins, distinguer les sorties ignorées, et rendre non publiable toute campagne dirty tout en autorisant un smoke diagnostique étiqueté.
 - Promotion : baseline propre uniquement si `dirty=false`, arbre/fixtures identifiés et CI exacte verte.
+
+
+### OPT-013, séparer baseline propre, smoke diagnostique et campagne de branche
+
+- Statut : règle de publication adoptée pour les prochains rapports ; aucune nouvelle mesure promue.
+- Main courant observé : ab5431759d504acd408d2c6ce7aa430b89fa5236 (merge #943). La CI complète était encore en cours au contrôle ; le déploiement Book/WASM REPL était réussi.
+- Campagne #43 : propre mais exécutée sur le commit de branche c51856d9563f8eb16199e54caa069cbf64e5aea2, donc non représentative du HEAD main courant.
+- Campagne #52 : lancée sur le HEAD de PR 88bef2e0609eabdff1213200155abf411bd5abf0 ; bootstrap natif en cours, mesures non démarrées au dernier contrôle.
+- Le smoke mainline dirty à trois répétitions reste un diagnostic, jamais une baseline propre.
+- Action : déclencher une campagne sur un HEAD aligné avec main, exiger --require-clean-tree, inspecter l'artefact brut et publier les SHA de code, arbre, fixtures et toolchains.
+- Interdiction : aucune comparaison avant/après entre la campagne #43 et un nouveau patch ne doit être décrite comme appariée, car les commits et potentiellement les environnements diffèrent.
