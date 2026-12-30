@@ -152,7 +152,7 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Statut : **test de régression ajouté ; validation CI exacte en attente**.
 - Le backend WAT avait un test d'émission général, mais aucun test isolé ne démontrait qu'un self-tail-call était effectivement abaissé en `return_call` et exécuté avec une profondeur importante.
 - Une fixture MIR dédiée construit `f42(n) = if n == 0 then 42 else f42(n - 1)`, appelle `f42(100000)`, vérifie qu'un unique `return_call $f42` est émis et qu'un unique appel ordinaire reste au point d'entrée.
-- Le test exécute ensuite le WAT avec Wasmtime et vérifie le résultat exact. Si Wasmtime est absent, il suit la convention existante `SkipZigTest`; la validation d'émission reste active.
+- Le test exécute ensuite le WAT avec Wasmtime et vérifie le résultat exact. Si Wasmtime est absent, le test suit la convention existante `SkipZigTest` et est marqué comme ignoré ; ses assertions d'émission ont toutefois été exécutées avant l'appel à Wasmtime.
 - Ce test couvre le self-tail-call WASM. Il ne prouve pas encore la parité complète des SCC mutuellement récursives, les cas d'effets/handlers, ni l'équivalence de toutes les formes de CFG.
 - Aucun gain de performance n'est revendiqué : le but est de verrouiller la sémantique et l'utilisation réelle de `return_call`.
 
