@@ -508,6 +508,9 @@ pub const ExprParser = struct {
                     depth += 1;
                 },
                 ')' => {
+                    // A closing delimiter without an open group is malformed.
+                    // Check before decrementing: depth is usize and must never wrap.
+                    if (depth == 0) return error.InvalidSyntax;
                     depth -= 1;
                     if (depth == 0 and in_token) {
                         try tokens.append(self.allocator, inner[start .. idx + 1]);
@@ -530,7 +533,9 @@ pub const ExprParser = struct {
                 },
             }
         }
-        if (in_token and depth == 0) {
+        // Reject unterminated nested expressions instead of treating them as unit.
+        if (depth != 0) return error.InvalidSyntax;
+        if (in_token) {
             try tokens.append(self.allocator, inner[start..]);
         }
 
@@ -848,6 +853,19 @@ fn isInfixOp(tok: []const u8) bool {
         if (std.mem.eql(u8, tok, o)) return true;
     }
     return false;
+}
+
+test "ExprParser rejects unbalanced delimiters in S-expression tokenization" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var holes = hole_mod.HoleState.init(allocator);
+    defer holes.deinit();
+    var last_root: ?Id = null;
+    var parser = ExprParser.init(&store, allocator, &holes, &last_root);
+
+    try std.testing.expectError(error.InvalidSyntax, parser.parseSExpr("f )"));
+    try std.testing.expectError(error.InvalidSyntax, parser.parseSExpr("(f x"));
 }
 
 test "ExprParser parses empty parentheses as the unit literal" {
