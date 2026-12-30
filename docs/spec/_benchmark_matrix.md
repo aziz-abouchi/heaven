@@ -196,3 +196,20 @@ Une sortie `Unknown option: --version` ou une sortie d'aide n'est pas une versio
 Le workflow GitHub Actions garde 101 observations pour les événements pull request et propose une campagne manuelle de 101/201/501 observations, avec 501 par défaut. Les campagnes 501 restent une étape distincte : ne pas confondre le paramètre configuré et un run réellement exécuté.
 
 Le runner courant utilise `wait4` pour le processus enfant direct. Il ne couvre pas automatiquement l'arbre de processus d'un compilateur ou runtime qui engendre des descendants. Le chantier [#500](https://github.com/aziz-abouchi/heaven/issues/500) doit ajouter un backend Linux cgroup v2 pour le CPU/mémoire du groupe, tout en conservant le backend direct-child portable. Chaque rapport devra garder le scope d'accounting explicite ; cgroup memory peak, RSS et allocations cumulées sont des métriques différentes.
+
+
+### Couverture WASM/WASI : statut explicite (2026-12-30)
+
+Le libellé générique « WASM/WASI » dans la matrice est une famille de profils, pas une preuve de couverture homogène. Sur la branche de référence :
+
+| Profil | Statut observé | Benchmark |
+|---|---|---|
+| WebAssembly Core exécuté par Wasmtime | backend/runner existant | `bench-wasm` existe ; le protocole actuel ne sépare pas toutes les phases du runtime |
+| WASI Preview 1 | plateforme et entrée WASI existantes, subset | aucun profil dédié démontré par le runner historique ; ne pas assimiler `bench-wasm` à WASI |
+| WASI Component Model 0.3.3 | cible Heaven non implémentée | non benchmarkable tant qu'un composant WIT valide et exécutable n'est pas produit |
+
+La campagne doit traiter chaque profil comme une configuration indépendante avec runtime et versions épinglés. Mesurer séparément build, validation, instantiation, startup, premier appel, warmup, steady-state, appels hôte/Canonical ABI, teardown et end-to-end. Consigner le world WIT, imports, capabilities accordées, feature gates, taille d'artefact, mémoire, CPU, énergie et coûts de marshalling/copies lorsqu'ils sont instrumentés. Les valeurs absentes restent null.
+
+L'ajout du profil Preview 1 exige un runner qui construit et exécute explicitement le binaire WASI avec les préopens et droits minimaux, vérifie le résultat attendu et classe distinctement unavailable, failed, timeout et wrong_output. Le profil Component Model 0.3.3 ne pourra entrer dans la campagne qu'après génération d'un composant depuis MIR, validation WIT/Component Model et exécution avec un runtime dont le support 0.3.3 est confirmé. Les benchmarks de composants doivent isoler le coût Canonical ABI et des interfaces async/future/stream ; ils ne doivent pas être comparés directement à un module Core sans préciser le travail et les frontières mesurés.
+
+**État de cette mise à jour :** documentation du protocole et de la couverture, sans implémentation de runner WASI et sans résultat de performance nouveau.
