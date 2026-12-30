@@ -471,7 +471,6 @@ pub const Infer = struct {
 
     fn resolveDeep(self: *Infer, ty: Id) TypeError!Id {
         const Frame = struct {
-            original: Id,
             resolved: Id,
             args: []Id,
             children: std.ArrayListUnmanaged(Id) = .{},
@@ -500,7 +499,6 @@ pub const Infer = struct {
                     &.{};
                 errdefer if (args.len != 0) engine.env.allocator.free(args);
                 try frames.append(engine.env.allocator, .{
-                    .original = id,
                     .resolved = resolved,
                     .args = args,
                 });
@@ -524,10 +522,15 @@ pub const Infer = struct {
                     // Preserve the original node when substitutions changed
                     // nothing; rebuilding would grow Store without semantic gain.
                     if (changed) {
-                        result = try @constCast(self.store).apply(
+                        result = @constCast(self.store).apply(
                             completed.children.items[0],
                             completed.children.items[1..],
-                        );
+                        ) catch |err| {
+                            if (completed.args.len != 0) self.env.allocator.free(completed.args);
+                            var failed_children = completed.children;
+                            failed_children.deinit(self.env.allocator);
+                            return err;
+                        };
                     }
                 }
                 if (completed.args.len != 0) self.env.allocator.free(completed.args);
