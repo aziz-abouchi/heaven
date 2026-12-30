@@ -27,6 +27,7 @@
 | Convergence MIR/CLI | HEAD expose encore `run` (AST) et `run-mir` (MIR), alors que la décision cible #676 prévoit MIR comme chemin unique puis renommage progressif. Les docs doivent distinguer l'état actuel de la cible. | #676, #711 |
 | Shell `:load` | L'ingestion Turtle utilise `readToEndAlloc(..., maxInt(usize))` et l'ingestion Heaven absorbe les erreurs avec `catch return`. Risque d'allocation non bornée et d'échec silencieux. | #820 |
 | CLI source commands | `parse/check/fmt/doc/transpile` absorbent les erreurs `readFileAlloc` et retournent normalement, ce qui peut faire croire qu'un check a réussi sans lire le fichier. | #826 |
+| REPL diagnostics | `exprEval/exprFact/exprRule/exprQuery` et `cmdHandleLine` absorbent les erreurs ; l'utilisateur ne reçoit ni résultat ni diagnostic. | #828 |
 | ProofCore ownership | `ProofCore.deinit` libère les théorèmes mais pas les buffers name/statement des axiomes ; `axiom/theorem` n'ont pas d'errdefer sur les allocations partielles. Les pointeurs ProofTerm sont shallow-copiés entre alias et nécessitent un contrat distinct. | #823 |
 
 ## Code à ne pas classer à tort comme mort
