@@ -1,4 +1,4 @@
--- Standard list algorithms over the canonical CoreList ADT.
+-- Standard list algorithms over the canonical core List ADT.
 import "core/std/list.hvn" as List
 import "stdlib/collections/list.hvn" as Collections
 
