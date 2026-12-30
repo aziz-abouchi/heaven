@@ -14,7 +14,7 @@
   <g>
     <rect class="node" x="30" y="65" width="250" height="82"/>
     <text class="label" x="155" y="96">1. Mesurer</text>
-    <text class="sub" x="155" y="120">données brutes, versions, environnement</text>
+    <text class="sub" x="155" y="120">SHA propre, toolchain, arbre et fixtures</text>
     <rect class="node" x="355" y="65" width="250" height="82"/>
     <text class="label" x="480" y="96">2. Diagnostiquer</text>
     <text class="sub" x="480" y="120">faits, hypothèses, causes à isoler</text>
@@ -31,7 +31,7 @@
     <text class="sub" x="480" y="275">avant/après, mêmes workloads</text>
     <rect class="node" x="30" y="220" width="250" height="82"/>
     <text class="label" x="155" y="251">6. Publier</text>
-    <text class="sub" x="155" y="275">provenance, limites, statut réel</text>
+    <text class="sub" x="155" y="275">artefact inspecté, limites, statut réel</text>
     <path class="edge" d="M805 147 V215"/>
     <path class="edge" d="M680 261 H610"/>
     <path class="edge" d="M355 261 H285"/>
