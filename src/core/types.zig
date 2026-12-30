@@ -973,15 +973,21 @@ pub const Infer = struct {
     }
 
     fn freshTypeVar(self: *Infer) TypeError!Id {
-        // Do not wrap the variable namespace: a collision would alias two
-        // distinct HM metavariables and could make an invalid program appear
-        // well-typed. Commit the counter only after Store.sym succeeds.
-        const next_var = std.math.add(u32, self.next_var, 1) catch return error.StoreCapacityExceeded;
-        const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
-        defer self.env.allocator.free(name);
-        const id = try @constCast(self.store).sym(name);
-        self.next_var = next_var;
-        return id;
+        // User symbols may already occupy the textual _tN namespace. Skip
+        // every interned name so a fresh metavariable can never alias one.
+        // Commit the counter only after Store.sym succeeds.
+        var candidate = self.next_var;
+        while (true) {
+            const next_var = std.math.add(u32, candidate, 1) catch return error.StoreCapacityExceeded;
+            const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{candidate});
+            defer self.env.allocator.free(name);
+            if (self.store.interner.lookup(name) == null) {
+                const id = try @constCast(self.store).sym(name);
+                self.next_var = next_var;
+                return id;
+            }
+            candidate = next_var;
+        }
     }
 };
 
