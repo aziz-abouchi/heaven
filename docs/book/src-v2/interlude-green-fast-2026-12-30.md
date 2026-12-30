@@ -63,14 +63,14 @@ Un nouveau garde-fou de campagne est proposé : état Git brut avant/après, con
 
 La campagne statistique #43 est terminée sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2 avec 101 échantillons effectifs par implémentation, 3 warmups et dirty=false avant/après. Heaven mesure 3,6565 ms sur somme, 7,9495 ms sur mémoire et 6,8414 ms sur Fibonacci. Les comparaisons C/Zig et les intervalles sont consignés dans le rapport de benchmarks. Les deux premières charges restent différentes en stratégie ; le résultat propre n'établit pas de causalité.
 
-Les priorités d'optimisation sont le lowering self-tail-call, une variante mémoire réellement comparable et le profilage du code généré pour Fibonacci. La découverte SCC concerne le coût de compilation, à mesurer séparément. La campagne est un résultat du HEAD PR, pas une baseline main tant que les commits et le contexte d'intégration ne sont pas alignés.
+Les priorités sont l'audit des chemins TCO déjà implémentés, une variante mémoire réellement comparable et le profilage du code généré pour Fibonacci. La découverte SCC concerne le coût de compilation, à mesurer séparément. La campagne est un résultat du HEAD PR, pas une baseline main tant que les commits et le contexte d'intégration ne sont pas alignés.
 
 
 ## Rectification technique : TCO déjà implémentée
 
-L'audit du code montre que les prépasses TCO existent déjà dans les backends : QBE détecte les self-tail-calls et émet une boucle ; WASM émet `return_call` pour les tail-calls éligibles. La fusion SCC des récursions mutuelles se trouve séparément dans `src/core/mir.zig`. Le chantier n'est donc pas d'ajouter une première TCO, mais de vérifier les cas effectivement couverts, de confirmer que les benchmarks l'utilisent, puis de profiler le code MIR/QBE/WASM émis. La recommandation précédente d'implémenter la TCO est remplacée par cet audit.
+L'audit du code montre que les prépasses TCO existent déjà dans les backends : QBE détecte les self-tail-calls et émet une boucle ; WASM émet `return_call` pour les tail-calls éligibles. Pour la récursion mutuelle QBE, la fusion SCC est effectuée dans `src/core/mir.zig`, avant l'émission backend. Le chantier n'est donc pas d'ajouter une première TCO, mais de vérifier les cas effectivement couverts, de confirmer que les benchmarks l'utilisent, puis de profiler le code MIR/QBE/WASM émis. La recommandation précédente d'implémenter la TCO est remplacée par cet audit.
 
-En revanche, la découverte SCC conserve une matrice dense et une fermeture de Floyd-Warshall. #928 reste une optimisation de temps/mémoire de compilation, à mesurer séparément des performances d'exécution.
+En revanche, la découverte SCC conserve une matrice dense et une fermeture de Floyd-Warshall. #928 propose une version sparse, mais le gain doit être mesuré selon V/E et le coût de scan des corps MIR ; le code indique actuellement une taille visée inférieure à 100 fonctions. Il s'agit d'une optimisation de compilation, pas d'une explication des temps d'exécution.
 
 Le Typer est un chantier de correction prioritaire : #889 décrit les règles d'inférence incomplètes et #907 le risque de cache périmé lorsque l'environnement ou les substitutions changent. Ces garanties ne doivent pas être confondues avec les validations différentielles du backend.
 
