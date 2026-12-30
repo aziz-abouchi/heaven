@@ -25,6 +25,10 @@ pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) {
+        platform.debug.print("Cannot check {s}: source contains syntax errors\n", .{file_path});
+        return error.InvalidSyntax;
+    }
 
     // platform.debug.print("ROOT={s} children={d} error={}\n", .{ts.ts_node_type(root), ts.ts_node_child_count(root), ts.ts_node_has_error(root),},);
 
