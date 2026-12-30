@@ -759,3 +759,23 @@ Le test `HM type rendering preserves dependent binder syntax` vérifie égalemen
 Le renderer itératif doit respecter le paramètre `subst` explicite de `typeStr`, et non lire implicitement `Infer.subst`. `resolveTypeInSubst` partage désormais la résolution itérative et la détection des cycles entre les deux contextes. Deux régressions vérifient qu'une table externe est honorée sans modifier la substitution interne, et qu'une table cyclique est rejetée par `TypeMismatch`. Cette correction rétablit le contrat de l'API et rend le parcours indépendant de l'état mutable interne de l'inférence.
 
 La CI du HEAD précédent avait également révélé une incompatibilité Zig entre les tranches mutables retournées par les snapshots et les tranches constantes vides. Les frames de `resolveDeep` et `substituteSchemeType` utilisent maintenant `[]const Id`, qui exprime leur usage en lecture seule et accepte les deux sources.
+
+
+## Validation des références Core pendant l'inférence
+
+### Défaut observé
+
+`Infer.typeOfInner` validait l'identifiant de l'expression racine, mais certains chemins d'enfants appelaient ensuite `Store.get` directement. En particulier, une application dont le callee était hors bornes pouvait atteindre le chemin de panic de `Store.get` au lieu de produire un diagnostic de typage.
+
+### Correction
+
+- Vérification du callee d'une application avant tout accès au nœud.
+- Vérification des identifiants du corps lambda et des deux enfants d'un binding.
+- Retour de `InvalidExprId` pour ces références structurellement invalides.
+- Test de régression construisant une application Core avec un callee hors bornes et vérifiant le rejet par l'inférence.
+
+### Portée
+
+Cette correction durcit les références enfants traitées par `Infer.typeOfInner`. Elle ne constitue pas encore un validateur global du Store : les spans, les références internes aux autres formes Core et les graphes importés doivent faire l'objet d'un audit distinct.
+
+Aucun gain de performance n'est revendiqué.
