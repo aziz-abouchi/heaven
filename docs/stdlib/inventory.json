@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "generated_on": "2026-12-30",
+  "source_glob": "stdlib/**/*.hvn",
+  "scope_note": "This first inventory covers only stdlib/. It deliberately excludes core/std/ and lib/std/; those roots require a separate ownership/API audit. Status audit-pending means no current API stability claim has been made.",
+  "modules": [
+    {
+      "path": "stdlib/effects.hvn",
+      "family": "effects",
+      "status": "audit-pending",
+      "note": "Facade des primitives d'effets ; vérifier signatures, capture et sémantique actuelle."
+    },
+    {
+      "path": "stdlib/fantasy_land.hvn",
+      "family": "abstractions",
+      "status": "audit-pending",
+      "note": "Dispatch explicite Fantasy Land ; vérifier instances, lois et limites HKT."
+    },
+    {
+      "path": "stdlib/fs.hvn",
+      "family": "filesystem",
+      "status": "audit-pending",
+      "note": "Wrappers filesystem capability-gated ; vérifier kinds, scopes et confinement."
+    },
+    {
+      "path": "stdlib/http_body.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Parseur de corps form-urlencoded ; vérifier encodage, valeurs vides et limites."
+    },
+    {
+      "path": "stdlib/json/parse.hvn",
+      "family": "json",
+      "status": "audit-pending",
+      "note": "Parseur JSON ; vérifier grammaire, valeurs supportées, erreurs et tests."
+    },
+    {
+      "path": "stdlib/legacy/build.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Construction JSON historique ; vérifier consommateurs avant suppression."
+    },
+    {
+      "path": "stdlib/legacy/free.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Encodage Free historique et limité par le dispatch explicite."
+    },
+    {
+      "path": "stdlib/legacy/optics.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Encodage d'optiques historique ; limites HKT/profunctor documentées dans le source."
+    },
+    {
+      "path": "stdlib/legacy/profunctor.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Profunctor partiel historique ; restrictions de closures documentées dans le source."
+    },
+    {
+      "path": "stdlib/legacy/transformers.hvn",
+      "family": "legacy",
+      "status": "legacy",
+      "note": "Transformers encodés par tags ; compatibilité et consommateurs à auditer."
+    },
+    {
+      "path": "stdlib/mpst.hvn",
+      "family": "protocols",
+      "status": "audit-pending",
+      "note": "Algèbre de sessions, projection et checker ; distinguer validation post-hoc et preuve."
+    },
+    {
+      "path": "stdlib/mpst_runtime.hvn",
+      "family": "protocols",
+      "status": "audit-pending",
+      "note": "Métadonnées d'endpoints et sessions typées ; vérifier les garanties réellement runtime."
+    },
+    {
+      "path": "stdlib/net/dns.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Client DNS sur UDP ; vérifier configuration réseau, erreurs et tests."
+    },
+    {
+      "path": "stdlib/net/dns_parse.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Parseur DNS pur ; vérifier bornes, compression et types de réponses."
+    },
+    {
+      "path": "stdlib/net/http.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Helpers HTTP côté serveur ; vérifier parsing, framing et sécurité."
+    },
+    {
+      "path": "stdlib/net/http_client.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Client HTTP ; vérifier méthodes, framing, timeouts, redirects et TLS."
+    },
+    {
+      "path": "stdlib/net/https.hvn",
+      "family": "http",
+      "status": "audit-pending",
+      "note": "Helpers HTTPS via TLS natif ; vérifier résolution, certificats et limites plateforme."
+    },
+    {
+      "path": "stdlib/net/ip.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Utilitaires IPv4 ; vérifier conversion et domaines d'entrée."
+    },
+    {
+      "path": "stdlib/net/tcp.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Wrappers TCP avec capabilities et handles opaques ; vérifier cycle de vie."
+    },
+    {
+      "path": "stdlib/net/udp.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Wrappers UDP capability-gated ; vérifier tailles, timeouts et erreurs."
+    },
+    {
+      "path": "stdlib/net/urlencode.hvn",
+      "family": "network",
+      "status": "audit-pending",
+      "note": "Encodage URL ; vérifier conformité RFC 3986 et absence de confusion avec decode."
+    },
+    {
+      "path": "stdlib/ontology.hvn",
+      "family": "ontology",
+      "status": "audit-pending",
+      "note": "RDF/KB en Heaven pur ; vérifier modèle, requêtes et couverture de tests."
+    },
+    {
+      "path": "stdlib/option.hvn",
+      "family": "data",
+      "status": "audit-pending",
+      "note": "Maybe et helpers ; vérifier payload non paramétrique et conventions."
+    },
+    {
+      "path": "stdlib/string.hvn",
+      "family": "strings",
+      "status": "audit-pending",
+      "note": "Helpers chaînes ; vérifier indexation, octets, allocations et UTF-8."
+    }
+  ]
+}
