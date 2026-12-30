@@ -51,7 +51,7 @@ Utiliser `std.debug.print` (natif seulement, wasm KO).
     // case .apply (résolution de fonction)
     std.debug.print("[APPLY] depth={d} op={s}\n", .{depth, op});
 
-Puis `./zig-out/bin/heaven run /tmp/t1.hvn` (rec + let m différent).
+Puis `./zig-out/bin/heaven run-mir /tmp/t1.hvn` (rec + let m différent).
 Voir si `depth > 1000` (budget) ou `ArityMismatch` (apply).
 
 ## Impact
