@@ -226,7 +226,12 @@
               (commands.length === 2 && !proveCommand.test(commands[1]))) break;
           (async () => {
             const results = [];
-            for (const command of commands) results.push(await processInput(command, {localOnly:true}));
+            try {
+              await wasmReadyPromise;
+              for (const command of commands) results.push(await processInput(command, {localOnly:true}));
+            } catch (error) {
+              results.push('WASM initialization failed: ' + (error && error.message ? error.message : String(error)));
+            }
             window.parent.postMessage({type:'proof-result', requestId, results, timestamp:Date.now()}, window.location.origin);
           })();
           break;
@@ -496,7 +501,7 @@
         addLine('✗ Failed to load WASM: ' + e.message, 'error');
       }
     }
-    loadWasm();
+    const wasmReadyPromise = loadWasm();
 
     function addLine(text, cls) {
       const el = document.createElement('div');
