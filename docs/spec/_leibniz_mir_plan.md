@@ -17,20 +17,24 @@ farfelues) selon trois marqueurs ●/◐/○, recalibrés contre le code réel a
 
 ## Reconnaissance — 5 faits majeurs
 
-1. **L'interpréteur MIR existe déjà.** `execute()` dans `src/core/mir.zig`
-   matérialise `values: ArrayList(i64)`, gère blocs, phi, globals,
-   `call_user`. Il n'est PAS câblé sur `heaven run` — il sert d'oracle
-   aux tests (`test_mir_qbe.zig`, `test_mir_wat.zig`).
-   → « MIR chemin unique » n'est pas farfelu : c'est câbler un
-   interpréteur qui existe. Marqueur promu de ○ à ● en tête de séquence.
+1. **L'interpréteur MIR est livré et câblé sur `run-mir`.** `MirFunction.run`
+   dans `src/core/mir/interp.zig` exécute le MIR abaissé par
+   `src/commands/mir_lower.zig`. La commande publique cible est donc
+   réellement câblée ; sa couverture reste partielle (résultat CLI `i64`,
+   parité valeurs/effets/imports à compléter). L'ancienne commande `run`
+   continue d'appeler l'évaluateur AST et doit être retirée après migration.
+   → P1 et le câblage initial de l'interpréteur sont livrés ; la convergence
+   sémantique complète et le retrait CLI restent ouverts.
 
-2. **130 magics** dans `src/core/engine_expr.zig`
-   (`grep -c 'std.mem.eql(u8, op'` = 130). C'est l'ampleur de
-   l'absorption MIR. Nommable et énumérable — pas infini.
+2. **130 magics** : comptage historique au 2026-11-30 dans
+   `src/core/engine_expr.zig` (`grep -c 'std.mem.eql(u8, op'` = 130).
+   Ce nombre n'est pas présenté comme un comptage courant ; l'inventaire
+   MIR doit être régénéré avant de quantifier le travail restant.
 
-3. **Deux `compileRoot` dupliqués** : `src/commands/qbe_cmd.zig:33` et
-   `src/commands/wasm_cmd.zig:21`. La lowering racine MIR est dupliquée
-   entre backends. Point d'unification évident.
+3. **Le lowering racine est désormais partagé** dans
+   `src/commands/mir_lower.zig` (commit `3eef653`). Les backends QBE,
+   WASM et la commande `run-mir` consomment ce module commun ; la duplication
+   initiale de `compileRoot` n'est plus un état courant.
 
 4. **QTT est dans le type-checker, pas dans le runtime.**
    `src/core/types.zig:84-199` a `.zero/.one/.many`,
@@ -90,7 +94,7 @@ métaphysique (théodicée, monadologie cosmologique).
 **Note** : `MIR_CONTRACT.md` §6 est clair — « Un backend doit rejeter
 (error explicite — jamais de repli silencieux) ». Discipline déjà
 respectée (`31b5ba1`). La décision 1 l'étend : ce qui vaut pour les
-backends vaut pour `run`.
+backends vaut pour `run-mir`.
 
 ### Décision 2 — QTT → runtime (◐)
 
