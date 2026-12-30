@@ -808,6 +808,58 @@ pub const Infer = struct {
         };
     }
 
+    /// Register a module-level Core binding in this persistent HM engine.
+    ///
+    /// Store.bind encodes a declaration as [value, body], with Unit as the
+    /// default body. A module declaration must register/generalize its value;
+    /// treating the whole node as a lexical let would infer only that Unit body.
+    ///
+    /// The binding is first installed monomorphically so direct self-recursion
+    /// can constrain its own type. After inferring the value, the placeholder
+    /// is unified and generalized. Declarations must be registered in source
+    /// order; mutually recursive top-level groups are not handled by this API.
+    pub fn registerTopLevelBinding(self: *Infer, binding_id: Id) TypeError!Id {
+        if (binding_id == expr.NULL or binding_id >= self.store.len())
+            return error.InvalidExprId;
+        const binding_node = self.store.get(binding_id);
+        if (binding_node.tag != .bind) return error.ExtensionNotLowered;
+
+        const children = binding_node.span_a.slice(self.store.pool.items);
+        if (children.len != 2) return error.ExtensionNotLowered;
+        const value_id = children[0];
+        const name = self.store.interner.resolve(binding_node.payload);
+
+        const placeholder = try self.freshTypeVar();
+        const mono_quantified = try self.env.allocator.alloc([]const u8, 0);
+        var mono = TypeScheme{ .ty = placeholder, .quantified = mono_quantified };
+        var mono_owned = true;
+        errdefer if (mono_owned) self.deinitScheme(&mono);
+
+        const previous = try self.replaceScheme(name, mono);
+        mono_owned = false;
+        var temporary_binding_active = true;
+        errdefer if (temporary_binding_active) self.restoreScheme(name, previous);
+
+        const value_type = try self.typeOf(value_id);
+        try self.unify(placeholder, value_type);
+
+        self.restoreScheme(name, previous);
+        temporary_binding_active = false;
+
+        var generalized = try self.generalize(placeholder);
+        var generalized_owned = true;
+        errdefer if (generalized_owned) self.deinitScheme(&generalized);
+
+        const replaced = try self.replaceScheme(name, generalized);
+        generalized_owned = false;
+        if (replaced) |old_scheme| {
+            var old = old_scheme;
+            self.deinitScheme(&old);
+        }
+
+        return try self.resolveType(placeholder);
+    }
+
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
         if (t >= self.store.len()) return try allocator.dupe(u8, "?");
         const resolved = try self.resolveType(t);
@@ -1533,4 +1585,63 @@ test "TypeEnv.infer rejects an unbound symbol" {
     const missing = try store.sym("not_in_environment");
     const lowered = try store.lowerRec(missing);
     try std.testing.expectError(error.UnboundVariable, env.infer(&store, lowered));
+}
+
+
+
+test "HM registers a top-level polymorphic binding for later declarations" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const declaration = try store.bind("identity", identity);
+    _ = try infer.registerTopLevelBinding(declaration);
+
+    const identity_sym = try store.sym("identity");
+    const integer_call = try store.lowerRec(try store.apply(identity_sym, &.{try store.int(7)}));
+    const integer_type = try infer.typeOf(integer_call);
+    const integer_text = try infer.typeStr(&infer.subst, integer_type, allocator);
+    defer allocator.free(integer_text);
+    try std.testing.expectEqualStrings("Int", integer_text);
+
+    const boolean_call = try store.lowerRec(try store.apply(identity_sym, &.{try store.boolean(true)}));
+    const boolean_type = try infer.typeOf(boolean_call);
+    const boolean_text = try infer.typeStr(&infer.subst, boolean_type, allocator);
+    defer allocator.free(boolean_text);
+    try std.testing.expectEqualStrings("Bool", boolean_text);
+}
+
+test "HM top-level binding rejects a later application with the wrong type" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const body = try store.binop("+", x, one);
+    const increment = try store.lambdaNative(&.{"x"}, body);
+    const declaration = try store.bind("increment", increment);
+    _ = try infer.registerTopLevelBinding(declaration);
+
+    const increment_sym = try store.sym("increment");
+    const invalid_call = try store.lowerRec(try store.apply(increment_sym, &.{try store.boolean(true)}));
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(invalid_call));
+}
+
+test "HM top-level registration rejects invalid and non-binding Core IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    try std.testing.expectError(error.InvalidExprId, infer.registerTopLevelBinding(expr.NULL));
+    const value = try store.int(1);
+    try std.testing.expectError(error.ExtensionNotLowered, infer.registerTopLevelBinding(value));
 }
