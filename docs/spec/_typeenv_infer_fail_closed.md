@@ -519,3 +519,8 @@ Ces tests sont ajoutés au code mais leur exécution doit être confirmée par l
 ### Correction du contrat statique des exports snapshot
 
 Le test statique délimitait le corps des exports au premier `}` rencontré, qui pouvait être celui d'une boucle interne. Il inspecte maintenant le corps complet jusqu'au prochain export pour `get_egraph_state_ptr` et `restore_egraph_state`. Cette correction évite les faux négatifs dus à une extraction tronquée du code source. Elle ne modifie pas le format binaire ni le comportement runtime.
+
+
+### Compatibilité ESM du contrat WASM
+
+La CI exécute les scripts JavaScript en contexte ESM (Node.js 22). Le contrat `wasm_input_bounds_contract.js` utilisait encore `require`, ce qui provoquait un échec avant toute assertion. Les imports sont remplacés par les imports ESM natifs (`node:assert/strict` et `node:fs`). Le défaut était dans le harnais de test, pas dans l'export WASM. La validation doit être rejouée sur le HEAD contenant cette correction.
