@@ -1366,7 +1366,7 @@ naive casserait le reseau.
 
 **Validation exigée :** test d'émission, différentiels interpréteur/MIR/QBE/WASM, CI exacte, inspection IL/assembleur/désassemblage, puis comparaison appariée AB/BA sur le même hôte et les mêmes entrées/sorties. Si les appels ne disparaissent pas du code machine ou si la mesure appariée ne confirme aucun bénéfice, abandonner ou réviser.
 
-**Statut :** prototype candidat, non accepté, sans gain mesuré. La CI initiale a révélé une régression indépendante dans le format de sortie QBE ; elle a été corrigée dans le commit `ebf36be`, dont la validation exacte reste en cours.
+**Statut :** prototype candidat, non accepté, sans gain mesuré. La campagne #62 confirme la disparition des appels helpers dans le workload, mais pas un gain de performance. La CI exacte du dernier HEAD et la campagne qui vérifie la provenance QBE/checksums restent bloquantes.
 
 ### D13 — Campagne #52 comme preuve propre d'intégration, non baseline main (OBSERVÉE)
 
@@ -1375,8 +1375,14 @@ La campagne #52 a achevé 101 mesures effectives par implémentation sur le comm
 **Décision :** conserver cette campagne comme point de référence d'intégration. Ne pas comparer directement ses chiffres à #43 comme gain/régression, car commits et hôtes diffèrent. Énergie par processus, allocations et octets copiés restent non mesurés.
 
 
-### D12 — mise à jour après campagne #62
+### Résultat empirique D12 — campagne #62
 
 La campagne #62 a terminé avec 101 mesures effectives et toutes les sorties attendues correctes. L'IL QBE et l'assembleur montrent que les callsites de memory_touch n'appellent plus les helpers __peek_int64/__poke_int64 : les boucles f476/f477 effectuent directement les accès indexés. Les définitions helpers restent présentes mais non appelées par ce workload. C'est une validation statique du lowering, pas une preuve de gain. Heaven mesure 6,7952 ms sur memory_touch, contre 6,7181 ms dans #52 ; les hôtes sont distincts et les références C/Zig varient fortement, donc aucune causalité n'est attribuée. Le rapport complet est dans docs/benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md.
 
 La même capture révèle une piste séparée pour Fibonacci : les tests de base produisent des séquences de matérialisation booléenne et deux appels récursifs non terminaux. L'optimisation de branchement direct est une hypothèse à vérifier, pas une transformation acceptée.
+
+
+### D14 — Branchement direct pour booléens à usage conditionnel (HYPOTHÈSE)
+
+La représentation actuelle matérialise des comparaisons en booléens 64 bits puis les reteste avant `jnz` (constat F6 de `docs/spec/_representation_model.md`, confirmé dans les boucles memory_touch de la campagne #62). Étudier un chemin d'émission directe `cmp` + branchement uniquement lorsque l'analyse d'usage SSA prouve que le résultat n'est consommé que par le terminator conditionnel. Les valeurs booléennes réutilisées, stockées, retournées ou passées en argument doivent garder leur matérialisation. Comparer les coûts en IL, assembleur et temps apparié sur Fibonacci et memory_touch. Prévoir tests signés/non signés, égalité/inégalité, inversion, limites, usages mixtes et différentiel QBE/WASM/interpréteur. Aucun changement de code ni gain n'est encore accepté. Suivi : #899.
+
