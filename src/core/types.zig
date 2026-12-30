@@ -350,6 +350,9 @@ pub const Infer = struct {
     schemes: std.StringHashMap(TypeScheme),
     next_var: u32 = 0,
     type_of_depth: usize = 0,
+    // Keys inserted during the active root inference. Each entry aliases the
+    // owned key stored in subst; it is freed only when rollback removes it.
+    subst_undo: std.ArrayListUnmanaged([]const u8) = .{},
 
     pub fn init(store: *const Store, allocator: std.mem.Allocator) Infer {
         return .{
@@ -370,20 +373,6 @@ pub const Infer = struct {
         substitution.deinit(self.env.allocator);
     }
 
-    fn cloneSubstitution(self: *Infer) TypeError!TypeSubst {
-        var snapshot: TypeSubst = .{};
-        errdefer self.deinitSubstitution(&snapshot);
-        var it = self.subst.iterator();
-        while (it.next()) |entry| {
-            const key = try self.env.allocator.dupe(u8, entry.key_ptr.*);
-            snapshot.put(self.env.allocator, key, entry.value_ptr.*) catch |err| {
-                self.env.allocator.free(key);
-                return err;
-            };
-        }
-        return snapshot;
-    }
-
     pub fn deinit(self: *Infer) void {
         var schemes_it = self.schemes.iterator();
         while (schemes_it.next()) |entry| {
@@ -392,6 +381,7 @@ pub const Infer = struct {
         }
         self.schemes.deinit();
         self.deinitSubstitution(&self.subst);
+        self.subst_undo.deinit(self.env.allocator);
         self.env.deinit();
     }
 
@@ -698,9 +688,15 @@ pub const Infer = struct {
             return;
         if (try self.occurs(name, resolved)) return error.TypeMismatch;
 
+        // Reserve the undo entry before mutating subst. The log stores the
+        // exact owned map key, so rollback needs no second allocation.
+        if (self.type_of_depth != 0)
+            try self.subst_undo.ensureUnusedCapacity(self.env.allocator, 1);
         const key = try self.env.allocator.dupe(u8, name);
         errdefer self.env.allocator.free(key);
         try self.subst.put(self.env.allocator, key, resolved);
+        if (self.type_of_depth != 0)
+            self.subst_undo.appendAssumeCapacity(key);
     }
 
     fn unify(self: *Infer, left: Id, right: Id) TypeError!void {
@@ -829,17 +825,26 @@ pub const Infer = struct {
             return self.typeOfInner(id);
         }
 
-        var snapshot = try self.cloneSubstitution();
+        const undo_mark = self.subst_undo.items.len;
         const saved_next_var = self.next_var;
         self.type_of_depth = 1;
         defer self.type_of_depth = 0;
         const result = self.typeOfInner(id);
         if (result) |inferred| {
-            self.deinitSubstitution(&snapshot);
+            // Committed map entries remain owned by subst. Forget only their
+            // undo records; no map traversal or key duplication is required.
+            self.subst_undo.items.len = undo_mark;
             return inferred;
         } else |err| {
-            self.deinitSubstitution(&self.subst);
-            self.subst = snapshot;
+            var index = self.subst_undo.items.len;
+            while (index > undo_mark) {
+                index -= 1;
+                const key = self.subst_undo.items[index];
+                if (self.subst.fetchRemove(key)) |removed| {
+                    self.env.allocator.free(removed.key);
+                }
+            }
+            self.subst_undo.items.len = undo_mark;
             self.next_var = saved_next_var;
             return err;
         }
