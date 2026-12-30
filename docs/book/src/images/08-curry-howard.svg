@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 340" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 340" font-family="Georgia, serif" role="img" aria-labelledby="curry-howard-title curry-howard-desc">
+  <title id="curry-howard-title">Triangle de Curry–Howard</title>
+  <desc id="curry-howard-desc">Le triangle relie une proposition à un type et à un programme qui en constitue un témoin ; l'exemple associe x + 0 = x à une fonction de type Int vers Int.</desc>
   <rect width="500" height="340" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Le triangle de Curry-Howard
