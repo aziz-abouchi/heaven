@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOKS = (
@@ -172,4 +173,42 @@ if errors:
     print("Book render validation failed:")
     print("\n".join(errors))
     sys.exit(1)
-print("Book render validation passed: Mermaid diagrams, MathJax, links, and numbering.")
+
+# Structural/accessibility inventory for authored SVG illustrations.
+svg_roots = (
+    ROOT / "docs/book/src/images",
+    ROOT / "docs/book/src-v2/images",
+    ROOT / "site/images",
+)
+svg_files = sorted(path for directory in svg_roots if directory.is_dir()
+                   for path in directory.rglob("*.svg"))
+svg_missing_name = []
+svg_missing_viewbox = []
+for svg_path in svg_files:
+    try:
+        root = ET.parse(svg_path).getroot()
+    except (ET.ParseError, OSError) as exc:
+        errors.append(f"SVG: invalid XML in {svg_path.relative_to(ROOT)}: {exc}")
+        continue
+    if not root.tag.endswith("svg"):
+        errors.append(f"SVG: root element is not svg: {svg_path.relative_to(ROOT)}")
+        continue
+    if not root.attrib.get("viewBox"):
+        svg_missing_viewbox.append(svg_path.relative_to(ROOT).as_posix())
+    local_names = {element.tag.rsplit("}", 1)[-1] for element in root.iter()}
+    has_title = "title" in local_names
+    has_desc = "desc" in local_names
+    has_accessible_name = bool(root.attrib.get("aria-label") or root.attrib.get("aria-labelledby"))
+    if not has_title or not has_desc or not has_accessible_name:
+        svg_missing_name.append(svg_path.relative_to(ROOT).as_posix())
+print(f"SVG inventory: {len(svg_files)} files; XML parsed successfully where present.")
+if svg_missing_viewbox:
+    print(f"SVG accessibility/render warning: {len(svg_missing_viewbox)} files lack viewBox.")
+if svg_missing_name:
+    print(f"SVG accessibility warning: {len(svg_missing_name)} files lack title, desc, or an accessible name.")
+    for relative in svg_missing_name[:20]:
+        print(f"  - {relative}")
+    if len(svg_missing_name) > 20:
+        print(f"  ... and {len(svg_missing_name) - 20} more")
+
+print("Book render validation passed: chapter sources/pages, Mermaid, MathJax, numbering, and SVG structure.")
