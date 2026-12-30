@@ -456,44 +456,41 @@ isolément.
 
 ### Tail Call Optimization
 
-Deux formes de TCO sont implémentées (octobre 2026) :
+La TCO est un contrat de lowering dépendant du backend. Le motif MIR
+reconnu est un `call_user` en dernière instruction d'un bloc, suivi
+d'un `ret` de son résultat ou d'un saut vers un bloc de jointure
+contenant uniquement des `phi` et un `ret`.
 
-**Self-tail-calls** — une fonction qui s'appelle elle-même en
-position terminale. Détectés dans les deux backends, transformés en
-boucle. Le pattern : `call_user` en dernière instruction d'un bloc,
-suivi d'un `ret` direct ou d'un `jump` vers un bloc join pur
-(`phi + ret`). Le backend émet alors : instructions normales, copie
-des args vers temporaires, copie des temporaires vers les registres
-de paramètres, saut au bloc d'entrée.
+- **QBE — self-tail-call** : le backend remplace l'appel récursif par
+  un backedge vers le bloc d'entrée. Les paramètres sont transportés
+  par des temporaires puis des `phi` SSA. L'ordre est important :
+  tous les arguments sont évalués et copiés avant la réaffectation
+  des paramètres.
+- **WASM — self et appels terminaux inter-fonctions** : le backend
+  émet l'instruction native `return_call`. Le moteur WASM réutilise
+  la frame d'appel. Le test de régression construit un self-tail-call
+  MIR profond, vérifie la présence exacte de `return_call` et exécute
+  100 000 itérations avec Wasmtime.
+- **QBE — récursion mutuelle** : QBE 1.2 ne connaît pas les tail-calls.
+  La fusion SCC au niveau MIR regroupe les fonctions mutuellement
+  récursives dans une fonction avec dispatch par tag ; les appels
+  internes deviennent des sauts.
 
-En QBE, qui est en SSA strict, le bloc d'entrée porte des **phi
-nodes** pour chaque paramètre (valeur prise de `@entry` ou d'un bloc
-TCO). En WASM, les locals sont mutables, un simple `local.set`
-suffit.
+La découverte SCC et la fusion sont deux opérations distinctes :
+l'analyse trouve les composantes, puis la fusion vérifie ses propres
+préconditions, notamment les arités et la compatibilité des membres.
+Les SCC de taille 3+ sont couvertes par les tests MIR.
 
-**Récursion mutuelle** — deux fonctions qui s'appellent l'une
-l'autre en position terminale (`isEven`/`isOdd`). Chaque backend a
-sa stratégie :
+Le backend WAT ne déclare plus les huit locals supplémentaires qui
+étaient historiquement réservés à des temporaires TCO mais qui ne sont
+pas utilisés par le lowering actuel : les arguments sont lus dans les
+locals de registres déjà présents. Cela réduit le WAT produit, sans
+impliquer à lui seul un gain de temps d'exécution.
 
-- **WASM** : instruction native `return_call` (proposal tail-call,
-  supportée par wasmtime 49). Aucune transformation, le moteur fait
-  le travail.
-- **QBE** : QBE 1.2 ne connaît pas les tail-calls. La solution est
-  une **fusion SCC au niveau MIR** : les deux fonctions deviennent
-  une seule fonction avec un tag de dispatch, les appels internes
-  deviennent des sauts. Le backend ne voit qu'une fonction normale.
-
-Conséquence : `count_down 10000000` et `isEven 100000000` compilent
-et tournent sans exploser la pile. Sur WASM, le flag
-`-W max-wasm-stack=67108864` n'est plus nécessaire.
-
-**SCC de taille arbitraire** — depuis octobre 2026, la fusion SCC
-couvre aussi les cycles de 3+ fonctions (`f -> g -> h -> f`). Chaque
-SCC devient une fonction avec un tag dispatch à N branches. Vérifié :
-`f 1000000 = 200` sur un cycle de 3.
-
-**Non couvert** : trampolines généraux (tail-calls inter-fonction
-hors du SCC), et SCC dont les membres ont des arités différentes.
+**Limites** : ces tests ciblés ne démontrent pas à eux seuls la
+correction de toutes les formes de CFG, des frontières d'effets,
+handlers et captures, ni des SCC de toute arité. Les mesures de
+performance restent séparées des tests de correction.
 
 ### Cross-compilation
 
