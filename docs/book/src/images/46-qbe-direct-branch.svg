@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="420" viewBox="0 0 1040 420" role="img" aria-labelledby="title desc">
+  <title id="title">QBE condition lowering: materialized boolean versus direct branch</title>
+  <desc id="desc">The current path materializes a comparison as a 64-bit boolean and tests it again. The candidate path branches directly only when the comparison result has no other SSA use.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+    <style>
+      .h{font:700 19px sans-serif;fill:#0f172a}.t{font:15px sans-serif;fill:#1e293b}.s{font:13px sans-serif;fill:#475569}
+      .box{fill:#f8fafc;stroke:#64748b;stroke-width:1.5;rx:12}.old{fill:#fff7ed;stroke:#c2410c}.new{fill:#ecfdf5;stroke:#047857}
+      .arr{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="20" y="20" width="480" height="380" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <rect x="540" y="20" width="480" height="380" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <text x="260" y="55" text-anchor="middle" class="h">Chemin actuel : booléen matérialisé</text>
+  <text x="780" y="55" text-anchor="middle" class="h">Candidat : branchement direct</text>
+  <rect x="90" y="85" width="340" height="60" class="box"/>
+  <text x="260" y="110" text-anchor="middle" class="t">comparaison (ex. a == b)</text>
+  <text x="260" y="132" text-anchor="middle" class="s">résultat booléen 32 bits</text>
+  <path d="M260 145 V175" class="arr"/>
+  <rect x="90" y="180" width="340" height="70" class="box old"/>
+  <text x="260" y="207" text-anchor="middle" class="t">extension / matérialisation i64</text>
+  <text x="260" y="230" text-anchor="middle" class="s">extsw, puis test de zéro</text>
+  <path d="M260 250 V280" class="arr"/>
+  <rect x="90" y="285" width="340" height="65" class="box"/>
+  <text x="260" y="311" text-anchor="middle" class="t">jnz sur le registre booléen</text>
+  <text x="260" y="333" text-anchor="middle" class="s">comparaison et branchement séparés</text>
+  <rect x="610" y="85" width="340" height="60" class="box"/>
+  <text x="780" y="110" text-anchor="middle" class="t">analyse des usages SSA</text>
+  <text x="780" y="132" text-anchor="middle" class="s">résultat utilisé uniquement comme condition ?</text>
+  <path d="M780 145 V175" class="arr"/>
+  <rect x="610" y="180" width="340" height="70" class="box new"/>
+  <text x="780" y="207" text-anchor="middle" class="t">cmp + branchement conditionnel</text>
+  <text x="780" y="230" text-anchor="middle" class="s">sans valeur booléenne intermédiaire</text>
+  <path d="M780 250 V280" class="arr"/>
+  <rect x="610" y="285" width="340" height="65" class="box new"/>
+  <text x="780" y="311" text-anchor="middle" class="t">branche vraie / fausse</text>
+  <text x="780" y="333" text-anchor="middle" class="s">si usage mixte : garder le chemin actuel</text>
+  <text x="520" y="390" text-anchor="middle" class="s">Hypothèse liée à F6. Aucun changement de code ni gain mesuré à ce stade.</text>
+</svg>
