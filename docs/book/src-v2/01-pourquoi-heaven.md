@@ -77,7 +77,9 @@ programmation exécutable et raisonnement vérifiable. Aujourd'hui, le dépôt
 contient des mécanismes de preuve et un noyau expérimental de portée
 limitée ; ils ne vérifient pas encore arbitrairement la correction de tout
 programme. Les tests, les vérifications locales et une preuve acceptée
-par un noyau formel sont trois niveaux de garantie différents.
+par un noyau formel sont des niveaux d'évidence différents.
+
+![Tests, propriétés, comparaison différentielle et preuve vérifiée](images/01-evidence-levels.svg)
 
 Heaven vise à réunir dans le **même environnement** deux gestes
 habituellement séparés : *programmer pour exécuter* et *construire des
