@@ -108,3 +108,14 @@ Les artefacts GREEN & FAST associés au prototype comprennent l'IL QBE, l'assemb
 ## Résultat de capture #62
 
 La capture du prototype montre que les fonctions chaudes memory_touch effectuent directement le calcul index × 8 et les opérations load/store. Les callsites ne contiennent plus d'appels aux helpers __peek_int64 et __poke_int64, même si les définitions de ces helpers restent dans le module. Dans l'assembleur natif, les accès utilisent une adresse indexée à échelle 8. Cette observation valide le lowering attendu ; elle ne prouve pas une accélération. Le benchmark #62 n'est pas apparié à #52 et le temps Heaven mémoire est de 6,7952 ms contre 6,7181 ms sur un hôte différent. Voir [rapport #62](../../benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md).
+
+
+## Conditions booléennes : prolongement de F6
+
+La capture native #62 confirme le constat F6 de `docs/spec/_representation_model.md` : une comparaison peut être matérialisée en booléen 32 bits, étendue à 64 bits, puis retestée avant le branchement. Le même motif apparaît dans Fibonacci et dans les boucles memory_touch.
+
+Une optimisation candidate consiste à émettre directement une comparaison suivie d'un branchement lorsque l'analyse SSA établit que le résultat n'est consommé que par le terminator conditionnel. Si le booléen est stocké, retourné, transmis ou réutilisé comme valeur, le chemin actuel doit être conservé. Cette distinction évite de changer le comportement des usages mixtes.
+
+![Hypothèse de branchement direct QBE](images/46-qbe-direct-branch.svg)
+
+Cette piste est suivie dans [#899](https://github.com/aziz-abouchi/heaven/issues/899). Elle n'est pas encore implémentée. Les tests devront couvrir les comparaisons signées et non signées, les cas limites, les inversions et les usages SSA mixtes, puis établir un résultat apparié sur Fibonacci et memory_touch.
