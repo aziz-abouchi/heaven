@@ -163,7 +163,7 @@ test "wat — self tail call emits return_call and runs without stack growth" {
     const source = try wat.emitWat(alloc, &root);
     defer alloc.free(source);
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, "(return_call $f42"));
-    try std.testing.expect(has(source, "(call $f42"));
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, "(call $f42"));
     try std.testing.expectEqual(@as(i64, 42), try runWasmtime(alloc, source));
 }
 
