@@ -1386,3 +1386,12 @@ La même capture révèle une piste séparée pour Fibonacci : les tests de base
 
 La représentation actuelle matérialise des comparaisons en booléens 64 bits puis les reteste avant `jnz` (constat F6 de `docs/spec/_representation_model.md`, confirmé dans les boucles memory_touch de la campagne #62). Étudier un chemin d'émission directe `cmp` + branchement uniquement lorsque l'analyse d'usage SSA prouve que le résultat n'est consommé que par le terminator conditionnel. Les valeurs booléennes réutilisées, stockées, retournées ou passées en argument doivent garder leur matérialisation. Comparer les coûts en IL, assembleur et temps apparié sur Fibonacci et memory_touch. Prévoir tests signés/non signés, égalité/inégalité, inversion, limites, usages mixtes et différentiel QBE/WASM/interpréteur. Aucun changement de code ni gain n'est encore accepté. Suivi : #899.
 
+
+
+### Résultat empirique D12 — campagne #86 et intégrité QBE
+
+La campagne #86 a terminé avec 101 mesures effectives par implémentation. L'artefact `18259781704` (SHA-256 `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`) indique dirty=false avant/après, commit d'intégration `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`. Les huit empreintes codegen et toolchain.txt passent. QBE 1.3 est identifié, SHA-256 binaire `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`.
+
+Heaven mesure 3,5408 ms sur sum_squares, 5,8158 ms sur memory_touch et 7,8023 ms sur Fibonacci. Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. Les IC bootstrap 95 % Heaven sont 3,5352–3,5466, 5,6221–6,6708 et 7,7984–7,8078 ms. Le large intervalle mémoire impose de conserver une interprétation prudente. Les résultats complets sont dans `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
+
+**Rectification du statut D12 :** la campagne confirme la disparition des appels helpers ciblés dans l'IL, et confirme la chaîne de provenance/checksums. Elle ne constitue pas un A/B apparié baseline/candidate. Aucun gain du lowering inline n'est démontré. #950 reste expérimental jusqu'à l'expérience appariée de #946 et la CI complète exacte.
