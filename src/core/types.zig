@@ -987,6 +987,21 @@ pub const Infer = struct {
 
 // ─── Tests ───
 
+test "infer — fresh type variable counter rejects overflow without mutation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var inf = Infer.init(&store, allocator);
+    defer inf.deinit();
+
+    inf.next_var = std.math.maxInt(u32);
+    const store_len_before = store.len();
+    try std.testing.expectError(error.StoreCapacityExceeded, inf.freshTypeVar());
+    try std.testing.expectEqual(std.math.maxInt(u32), inf.next_var);
+    try std.testing.expectEqual(store_len_before, store.len());
+}
+
+
 test "infer — int literal" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
