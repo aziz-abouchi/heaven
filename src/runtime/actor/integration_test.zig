@@ -30,16 +30,12 @@ test "actor → mailbox → task → scheduler" {
     var sched = Scheduler.init(allocator);
     defer sched.deinit();
 
-    try sched.add(.{
-        .id = 1001,
-        .actor_id = actor.id,
-        .priority = actor.priority,
-        .state = .ready,
-    });
+    try sched.add(actor.makeTask(1001));
 
-    const task = sched.next() orelse {
+    const task_index = sched.next() orelse {
         return error.ExpectedTask;
     };
+    const task = sched.taskAt(task_index) orelse return error.ExpectedTask;
 
     try std.testing.expectEqual(
         @as(u64, 1001),
@@ -64,4 +60,35 @@ test "actor → mailbox → task → scheduler" {
         @as(usize, 1),
         registered.mailboxLen(),
     );
+}
+
+
+test "actor mailbox admission wakes its unique blocked scheduler task" {
+    const allocator = std.testing.allocator;
+
+    var actor = Actor.init(allocator, 43);
+    defer actor.deinit();
+    try actor.start();
+    try actor.run();
+    try actor.block();
+
+    var sched = Scheduler.init(allocator);
+    defer sched.deinit();
+    try sched.add(actor.makeTask(1002));
+    try std.testing.expectEqual(TaskState.blocked, sched.taskAt(0).?.state);
+
+    // The coordinator wakes only after successful mailbox admission.
+    _ = try actor.send(null, "wake");
+    const awakened = try sched.wakeActor(actor.id);
+
+    try std.testing.expectEqual(@as(usize, 0), awakened);
+    try std.testing.expectEqual(TaskState.ready, sched.taskAt(awakened).?.state);
+    try std.testing.expectEqual(@as(usize, 1), actor.mailboxLen());
+
+    // A duplicate wake cannot create a second runnable instance.
+    try std.testing.expectError(
+        Scheduler.ActorWakeError.ActorTaskNotBlocked,
+        sched.wakeActor(actor.id),
+    );
+    try std.testing.expectEqual(TaskState.ready, sched.taskAt(awakened).?.state);
 }
