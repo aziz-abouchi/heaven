@@ -32,7 +32,7 @@ class BenchmarkCodegenContractTests(unittest.TestCase):
     def test_static_ci_runs_this_contract(self):
         ci = CI.read_text(encoding="utf-8")
         self.assertIn("Benchmark codegen evidence contract", ci)
-        self.assertIn("python3 -m unittest tests.test_benchmark_codegen_contract -v", ci)
+        self.assertIn("python3 -m unittest discover -s tests -p 'test_benchmark_codegen_contract.py' -v", ci)
 
 
 if __name__ == "__main__":
