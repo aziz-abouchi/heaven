@@ -5,6 +5,7 @@ language = "en"
 
 [output.html]
 site-url = "/heaven/"
+numbered = false
 mathjax-support = true
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
 
