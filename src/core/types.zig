@@ -442,8 +442,16 @@ pub const Infer = struct {
         const new_func = try self.resolveDeep(node.payload);
         var new_args = std.ArrayListUnmanaged(Id){};
         defer new_args.deinit(self.env.allocator);
-        for (args) |arg|
-            try new_args.append(self.env.allocator, try self.resolveDeep(arg));
+        var changed = new_func != node.payload;
+        for (args) |arg| {
+            const resolved_arg = try self.resolveDeep(arg);
+            changed = changed or resolved_arg != arg;
+            try new_args.append(self.env.allocator, resolved_arg);
+        }
+        // Preserve the original Core node when substitution changed nothing.
+        // Store.apply always appends a node and span, so rebuilding every
+        // already-normalized application needlessly grows the Store.
+        if (!changed) return resolved;
         return @constCast(self.store).apply(new_func, new_args.items) catch |err| return err;
     }
 
