@@ -637,7 +637,6 @@ test "Typer checkRoots reports type errors inside recursive function groups" {
     const f_fn = try store.lambdaNative(&.{"group_f_arg"}, f_body);
     const f_decl = try store.bind("group_f", f_fn);
 
-    const g_arg = try store.sym("group_g_arg");
     const f_call = try store.apply(try store.sym("group_f"), &.{try store.boolean(true)});
     const g_fn = try store.lambdaNative(&.{"group_g_arg"}, f_call);
     const g_decl = try store.bind("group_g", g_fn);
