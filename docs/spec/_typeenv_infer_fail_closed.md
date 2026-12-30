@@ -123,3 +123,34 @@ l'auto-référence directe et le rejet des identifiants invalides / nœuds non-`
 Cette tranche fournit l'API nécessaire à un environnement HM persistant ;
 elle ne branche pas encore le moteur sur `Typer`, `heaven check` ou le LSP.
 Aucune amélioration de performance n'est revendiquée.
+
+
+## Branchement du moteur HM dans le contrôle de fichiers et le LSP
+
+Le passage suivant branche désormais le moteur HM persistant sur les racines
+produites par `Bridge.buildFile` :
+
+- `Typer.checkRoots(roots)` crée un moteur HM par passe de vérification ;
+- les racines top-level `.bind` sont enregistrées dans l'ordre source par
+  `registerTopLevelBinding` ;
+- les autres racines sont inférées dans le même environnement ;
+- les erreurs HM sont converties en diagnostics localisés avec codes stables
+  `E2001` (symbole non lié), `E2002` (incompatibilité), `E2003`
+  (arité), `E2004` (ID Core invalide) et `E2099` (autre erreur HM) ;
+- `heaven check` et les diagnostics LSP appellent désormais `checkRoots`
+  au lieu de parcourir tous les nœuds du Store avec le Typer legacy.
+
+Les noms de builtins sont centralisés dans `Scope.builtin_names`. En attendant
+des signatures natives explicites, ils sont injectés dans HM avec le type
+permissif `?`. Par conséquent, cette tranche détecte les erreurs sur les
+fonctions définies dans le fichier, mais **ne vérifie pas encore les types des
+appels aux builtins**. Les imports/modules et les signatures d'API externes ne
+sont pas encore résolus par ce moteur.
+
+Deux tests ciblent le parcours intégré : rejet d'un appel de fonction top-level
+avec un argument incompatible, et diagnostic d'un symbole non déclaré.
+L'ancien `Typer.checkAll` demeure présent pour compatibilité avec ses tests,
+mais n'est plus utilisé par `heaven check` ni par le LSP.
+
+La CI exacte de cette branche reste requise avant de qualifier le branchement
+de validé.
