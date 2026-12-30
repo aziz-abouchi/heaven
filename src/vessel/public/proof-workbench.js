@@ -20,17 +20,17 @@
     source: document.getElementById('proof-view-source')
   };
   const labels = {
-    pending: 'Checking...',
-    kernel_certified: 'Kernel certified',
-    solved: 'Goals solved (not certified)',
-    canonically_equivalent: 'Canonical equivalence',
-    axiom: 'Axiom / assumption',
-    trusted: 'External trust',
-    unclassified: 'Unclassified result',
-    rejected: 'Rejected',
-    unknown: 'No structured status',
-    stale: 'Stale result',
-    timeout: 'No response'
+    pending: 'Verification en cours...',
+    kernel_certified: 'Certifie par le noyau',
+    solved: 'Objectifs resolus (non certifies)',
+    canonically_equivalent: 'Equivalence canonique',
+    axiom: 'Axiome / hypothese',
+    trusted: 'Source de confiance externe',
+    unclassified: 'Resultat non classe',
+    rejected: 'Rejete',
+    unknown: 'Statut non structure',
+    stale: 'Resultat obsolete',
+    timeout: 'Aucune reponse'
   };
   let activeRequest = null;
   let timeoutHandle = null;
@@ -128,7 +128,7 @@
     intuitionEl.textContent = explainClaim(request.statement);
     explanationEl.textContent = explain('pending');
     scopeEl.textContent = 'Les hypotheses et dependances detaillees ne sont pas encore exposees par le pont navigateur.';
-    formalEl.textContent = 'Waiting for the local Heaven REPL...';
+    formalEl.textContent = 'En attente du REPL Heaven local...';
     limitsEl.textContent = 'Le pont actuel expose le texte de resultat, mais pas le terme de preuve, les hypotheses, la fermeture des dependances ni l identite du binaire kernel.';
     sourceEl.textContent = request.source;
     provenanceEl.textContent = 'Source soumise pour cette tentative. Toute modification ulterieure rendra ce resultat obsolete.';
@@ -138,7 +138,7 @@
       if (!activeRequest || activeRequest.requestId !== request.requestId) return;
       setStatus('timeout');
       explanationEl.textContent = explain('timeout');
-      formalEl.textContent = 'No correlated response received from the REPL.';
+      formalEl.textContent = 'Aucune reponse associee recue du REPL.';
     }, 30000);
   }
 
@@ -148,7 +148,7 @@
     const results = Array.isArray(response.results) ? response.results : [];
     const resultText = results.filter(value => typeof value === 'string').join('\n');
     const state = classify(resultText);
-    formalEl.textContent = resultText || '(The engine returned no textual result.)';
+    formalEl.textContent = resultText || '(Le moteur n a retourne aucun resultat textuel.)';
     if (stale) {
       setStatus('stale');
       explanationEl.textContent = explain('stale');
