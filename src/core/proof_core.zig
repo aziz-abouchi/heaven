@@ -105,17 +105,7 @@ pub const ProofCore = struct {
     }
 
     pub fn theorem(self: *ProofCore, name: []const u8, statement: []const u8, lhs: u32, rhs: u32) !void {
-        if (self.theorems.getPtr(name)) |existing| {
-            const owned_stmt = try self.allocator.dupe(u8, statement);
-            const old_stmt = existing.statement;
-            existing.statement = owned_stmt;
-            existing.lhs = lhs;
-            existing.rhs = rhs;
-            existing.proof = null;
-            existing.status = .proposed;
-            self.allocator.free(old_stmt);
-            return;
-        }
+        if (self.theorems.contains(name)) return error.DuplicateTheorem;
 
         const owned_name = try self.allocator.dupe(u8, name);
         errdefer self.allocator.free(owned_name);
@@ -572,13 +562,13 @@ test "ProofCore libère les buffers des axiomes et théorèmes" {
     core.deinit();
 }
 
-test "redéfinir un théorème libère l'ancien statement sans dupliquer sa clé" {
+test "les redéfinitions de théorème sont rejetées sans perdre l'entrée existante" {
     var core = ProofCore.init(std.testing.allocator);
     try core.theorem("same", "1 = 1", 1, 1);
-    try core.theorem("same", "2 = 2", 2, 2);
+    try std.testing.expectError(error.DuplicateTheorem, core.theorem("same", "2 = 2", 2, 2));
     const theorem_entry = core.theorems.get("same").?;
     try std.testing.expectEqualStrings("same", theorem_entry.name);
-    try std.testing.expectEqualStrings("2 = 2", theorem_entry.statement);
-    try std.testing.expectEqual(@as(u32, 2), theorem_entry.lhs);
+    try std.testing.expectEqualStrings("1 = 1", theorem_entry.statement);
+    try std.testing.expectEqual(@as(u32, 1), theorem_entry.lhs);
     core.deinit();
 }
