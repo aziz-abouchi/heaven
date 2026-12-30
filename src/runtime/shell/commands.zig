@@ -148,26 +148,35 @@ pub fn cmdLoad(self: *Shell, input: []const u8) void {
     // Détection des fichiers Turtle (.ttl)
     const ext = platform.fs.path.extension(path);
     if (std.mem.eql(u8, ext, ".ttl")) {
-        const file = platform.fs.cwd().openFile(path, .{}) catch {
-            platform.debug.print("error: cannot open {s}\n", .{path});
+        const file = platform.fs.cwd().openFile(path, .{}) catch |err| {
+            platform.debug.print("error: cannot open {s}: {s}\n", .{ path, @errorName(err) });
             return;
         };
         defer file.close();
-        const ttl_content = file.readToEndAlloc(self.allocator, std.math.maxInt(usize)) catch {
-            platform.debug.print("error: cannot read {s}\n", .{path});
+        const ttl_content = file.readToEndAlloc(self.allocator, 10 * 1024 * 1024) catch |err| {
+            platform.debug.print("error: cannot read {s}: {s} (limit 10 MiB)\n", .{ path, @errorName(err) });
             return;
         };
         defer self.allocator.free(ttl_content);
         
-        const count = self.triple_store.addTurtle(ttl_content) catch {
-            platform.debug.print("error: parse failed for {s}\n", .{path});
+        const count = self.triple_store.addTurtle(ttl_content) catch |err| {
+            platform.debug.print("error: cannot import Turtle {s}: {s}\n", .{ path, @errorName(err) });
             return;
         };
         platform.debug.print("✓ loaded {d} triples from {s}\n", .{ count, path });
         return;
     }
     
-    self.ingestor.ingest(path, "") catch return;
+    const source = platform.fs.cwd().readFileAlloc(self.allocator, path, 10 * 1024 * 1024) catch |err| {
+        platform.debug.print("error: cannot read {s}: {s} (limit 10 MiB)\n", .{ path, @errorName(err) });
+        return;
+    };
+    defer self.allocator.free(source);
+
+    self.ingestor.ingest(path, source) catch |err| {
+        platform.debug.print("error: cannot load {s}: {s}\n", .{ path, @errorName(err) });
+        return;
+    };
     self.prolog.loaded = false;
 }
 
