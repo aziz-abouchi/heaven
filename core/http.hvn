@@ -20,17 +20,18 @@ http_mk_sa_8080 unit =
   buf
 
 http_404 unit =
-  "HTTP/1.1 404 Not Found\\r\\nContent-Length: 9\\r\\n\\r\\nnot found"
+  "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nnot found"
 
 http_build_response body =
   let len = (string_length body) in
-  let h1 = (string_concat "HTTP/1.1 200 OK\\r\\nContent-Type: text/html\\r\\nContent-Length: " (int_to_string len)) in
-  let h2 = (string_concat h1 "\\r\\n\\r\\n") in
+  let h1 = (string_concat "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: " (int_to_string len)) in
+  let h2 = (string_concat h1 "\r\n\r\n") in
   (string_concat h2 body)
 
 -- Pure path normalizer retained for compatibility; it performs no IO.
+_http_normalize_nonempty p =
+  let last = (peek_byte (string_ptr p) (- (string_length p) 1)) in
+  (if (eq last 47) (string_concat p "index.html") p)
+
 http_normalize_path p =
-  (if (<= (string_length p) 0)
-    p
-    (let last = (peek_byte (string_ptr p) (- (string_length p) 1)) in
-      (if (eq last 47) (string_concat p "index.html") p)))
+  (if (<= (string_length p) 0) p (_http_normalize_nonempty p))
