@@ -750,3 +750,5 @@ Un test rend une chaîne de 4 096 flèches et vérifie longueur, préfixe et suf
 `Infer.substInType` parcourt maintenant les termes avec une pile explicite, pour les applications et les liaisons `bind`. Les enfants source sont copiés avant toute descente susceptible de faire croître le Store. La reconstruction est post-ordre et n'est effectuée que si au moins un enfant change ; une substitution absente conserve donc l'identifiant du nœud d'origine et n'ajoute pas de nœud au Store. Les snapshots et résultats intermédiaires sont libérés sur les chemins normaux et lors des erreurs de reconstruction.
 
 Les tests existants couvrent la croissance du Store pendant les substitutions d'applications et de liaisons. Un nouveau test parcourt 4 096 flèches imbriquées, vérifie le remplacement de la variable terminale et vérifie qu'une substitution sans correspondance ne modifie ni l'identifiant ni la taille du Store. Cette profondeur est un cas de test, pas une garantie de borne maximale.
+
+Le test `HM type rendering preserves dependent binder syntax` vérifie également le rendu `Π(x:Int).Bool`, afin de couvrir le format dépendant en plus du parcours profond des flèches.
