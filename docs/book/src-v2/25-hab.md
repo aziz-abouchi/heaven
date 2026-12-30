@@ -8,52 +8,35 @@
 
 ## 1. Pourquoi un framework Web natif
 
-Un langage sans Web est un langage de niche. Heaven dispose d'un
-serveur HTTP natif (ch. 24) et de modules réseau (TCP, UDP, bitstrings).
-Dans le serveur HTTP, le routage et la construction des réponses sont
-écrits en Heaven, tandis que les opérations socket et fichiers passent
-par des capacités hôtes : ce n'est donc pas une pile I/O entièrement
-implémentée en Heaven. Le framework Hab vise à relier le côté serveur,
-les applications et le runtime navigateur ; l'intégration complète de
-ces couches reste un chantier.
-
 Hab est le **framework Web général de Heaven**, pas seulement une
-bibliothèque MVU ni l'IDE Studio. Son périmètre architectural couvre
-l'organisation des applications Web, le modèle et le rendu d'interface,
-le routage, l'intégration au serveur et au runtime navigateur, ainsi que
-les outils de développement qui s'y connectent. MVU et les optiques
-constituent son modèle de composition ; ils ne résument pas à eux seuls
-le framework.
+bibliothèque MVU ni l'IDE Studio. Il vise l'organisation d'applications
+Web, les composants, le rendu, le routage, les intégrations serveur et
+navigateur, ainsi que les outils qui peuvent s'y connecter. Studio est
+une application construite sur Hab, pas la définition ni la limite de Hab.
 
-Il faut toutefois séparer ce périmètre de la livraison actuelle :
-les modules `lib/hab/` et leurs tests couvrent aujourd'hui surtout
-l'application MVU, le rendu HTML et le routage. Le serveur natif et les
-pages Studio sont des intégrations distinctes, encore partielles ; les
-services workspace, build, test, run, proof, diagnostics et gestion des
-processus/ressources ne doivent pas être présentés comme une plateforme
-Hab complète tant que leurs contrats, implémentations et tests de bout
-en bout ne sont pas raccordés. Studio est une application construite
-sur Hab, pas la définition ni la limite de Hab.
+Il faut distinguer cette identité du framework de son état de livraison.
+Le serveur HTTP Heaven et les pages Studio sont des intégrations
+distinctes ; les services workspace, build, test, run, proof, diagnostics
+et gestion des processus/ressources ne forment pas encore une plateforme
+Hab complète raccordée de bout en bout.
 
-Les modules Heaven actuels se trouvent dans `hab/` (et non `lib/hab/`). Les
-neuf tests Heaven de `tests/hab/` couvrent surtout les fonctions pures
-d'application, de rendu et de routage.
+Les sources Heaven actuelles se trouvent dans `hab/` (pas `lib/hab/`) :
 
 | Module | Rôle réellement présent | Limite |
 |---|---|---|
 | `hab/component.hvn` | Composant MVU pur, accès init/update/view et arbre `Tree` | Ne pilote pas le DOM |
 | `hab/app.hvn` | Composition de composants enfants et ticks séquentiels | Pas de cycle de vie navigateur complet |
-| `hab/component_actor.hvn` | Optiques et `dispatch_from` pur | L'intégration mailbox/actor est explicitement différée à cause de dettes runtime |
-| `hab/supervisor.hvn` | Liste pure d'enfants MVU et dispatch | Ce n'est pas un superviseur OTP branché au scheduler |
+| `hab/component_actor.hvn` | Optiques et `dispatch_from` pur | L'intégration mailbox/actor est différée à cause de dettes runtime |
+| `hab/supervisor.hvn` | Liste pure d'enfants MVU et dispatch | Pas un superviseur OTP branché au scheduler |
 | `hab/render/html.hvn` | Catamorphisme qui sérialise `Tree` en chaîne HTML | N'échappe pas le texte et ne valide pas les tags |
-| `hab/web/router.hvn` | Lookup du premier chemin exact et dispatch pur | Pas de paramètres, préfixes, regex ou historique de navigation |
+| `hab/web/router.hvn` | Lookup du premier chemin exact et dispatch pur | Pas de paramètres, préfixes, regex ou historique |
 
-Le navigateur possède aussi un prototype JavaScript distinct :
+Le navigateur possède des prototypes JavaScript distincts :
 
 - `hab/runtime/reactive.js` : cellules, valeurs dérivées, effets,
   transactions, propagateurs, scopes et budgets de propagation ;
 - `hab/runtime/web_components.js` : adaptateur Custom Elements /
-  Shadow DOM, propriétés typées et événements ;
+  Shadow DOM, propriétés typées, attributs et événements ;
 - `hab/runtime/hab_runtime.js` : pont vers le moteur WASM embarqué,
   qui installe un prélude et évalue un exemple compteur restreint.
 
@@ -62,24 +45,12 @@ d'application Heaven vers un artefact navigateur autonome. Le runtime
 réactif JavaScript n'est pas encore relié à un pipeline de bindings
 générés par le compilateur Heaven ni au scheduler River.
 
-**Tests et limites.** `tests/hab/` contient neuf tests Heaven ciblés.
-Le runtime réactif a son propre test Node dans `hab/tests/reactive.test.js`,
-et les contrats Web Components, manifeste et détection d'erreurs sont
-testés séparément dans `tests/hab_*.js`. Le contrat Web Components
-utilise un DOM simulé : il ne remplace pas un E2E réel Chromium/Firefox/WebKit.
-
-Hab est le **framework Web général de Heaven**, pas seulement une
-bibliothèque MVU ni l'IDE Studio. Son périmètre architectural couvre
-l'organisation des applications Web, le modèle et le rendu d'interface,
-le routage, l'intégration au serveur et au runtime navigateur. Studio est
-une application construite sur Hab, pas la définition ni la limite de Hab.
-
-Il faut distinguer ce périmètre de la livraison actuelle : le serveur
-natif et les pages Studio sont des intégrations distinctes, encore
-partielles. Les services workspace, build, test, run, proof, diagnostics
-et gestion des processus/ressources ne doivent pas être présentés comme
-une plateforme Hab complète tant que leurs contrats, implémentations et
-tests de bout en bout ne sont pas raccordés.
+**Tests et limites.** `tests/hab/` contient neuf tests Heaven ciblés
+pour l'application, le renderer et le lookup. Le runtime réactif a son
+test Node dans `hab/tests/reactive.test.js`. Les contrats Web Components,
+manifeste et détection d'erreurs sont testés séparément dans
+`tests/hab_*.js`. Le contrat Web Components utilise un DOM simulé :
+il ne remplace pas un E2E Chromium/Firefox/WebKit.
 
 Dans `/hab/ide`, les tests Playwright vérifient le routage natif sans
 iframe, l'édition du scratch buffer, le raccourci Tab, le viewport mobile,
@@ -97,8 +68,8 @@ et le service de preuve ne sont pas raccordés. `/hab/repl` et
 
 > **Capot d'entrée.** Ce chapitre décrit Hab **tel qu'il est testé**,
 > pas tel qu'il est rêvé. Le noyau MVU pur, le renderer HTML historique,
-> le runtime réactif JavaScript et le pont WASM sont quatre éléments
-> distincts ; ne pas les présenter comme un seul pipeline déjà intégré.
+> le runtime réactif JavaScript, l'adaptateur Web Components, le pont WASM
+> et Studio sont des éléments distincts, pas un pipeline intégré.
 
 ## 2. Piège : MVU ≠ React ≠ MVC
 
@@ -154,7 +125,7 @@ Le composant de démonstration expose trois fonctions : `counter_init`,
 à jour pure ; le runtime navigateur n'est pas automatiquement invoqué
 par cet appel.
 
-`dispatch_from` — le threading pur
+### `dispatch_from` — le threading pur
 
 Dans `27-hab.md` v1, une fonction revient sans cesse :
 `dispatch_from`. C'est le cœur du MVU avec optiques.
@@ -203,7 +174,7 @@ propriétés et les schémas URL autorisés, puis remplace les enfants du
 ShadowRoot. Ce n'est pas un diff d'arbre, ni une intégration générale
 de `html_render` dans le navigateur.
 
-## 5. Router : Lens + foncteur + HKT
+## 5. Router : helpers purs et supervision
 
 Le fichier `hab/web/router.hvn` contient des helpers purs et un helper
 de supervision. Il ne constitue pas encore un routeur HTTP complet.
@@ -260,30 +231,35 @@ un DOM simulé ne prouve pas le comportement dans un navigateur réel.
 Une spécification ou une route HTTP présente ne suffit pas à démontrer
 une intégration de bout en bout.
 
-## 7. État du runtime navigateur au 25 décembre 2026
+## 7. État du runtime navigateur au 30 décembre 2026
 
 Le runtime navigateur comprend plusieurs prototypes distincts dans
 `hab/runtime/`, avec des ressources servies depuis
 `src/vessel/public/hab/runtime/`. Le pont WASM charge `heaven.wasm`,
-installe un prélude Hab et monte un composant compteur restreint. Le
-runtime réactif JS (`reactive.js`) et l'adaptateur Web Components
-(`web_components.js`) fournissent des prototypes séparés, testés par
-Node et des contrats DOM simulés.
+installe un prélude Hab et monte un composant compteur restreint.
 
 Le pont vérifie les exports WASM attendus et les plages mémoire avant
 lecture/écriture. Il refuse les noms d'applications invalides, les tags
 hors liste autorisée et les résultats qui ne sont pas des entiers sûrs.
-Le prelude échoue explicitement si une définition ne peut pas être installée.
+Le prélude échoue explicitement si une définition ne peut pas être installée.
 
-**Limites :** le pont WASM ne constitue pas un renderer générique de
-l'arbre Hab et n'exécute pas une application compilée depuis MIR. Le
-runtime Web Components sait gérer des propriétés typées, des événements
-et des schémas URL autorisés, mais remplace le contenu du ShadowRoot à
-chaque rendu. Les contrats actuels utilisent un DOM simulé, pas une suite
-E2E navigateur complète. Le pont WASM et son proxy d'import générique ne
-sont pas un sandbox ni une frontière de capabilities de production. Les
-cellules réactives JS ne sont pas encore reliées à du code Heaven généré
-ni à River.
+L'adaptateur Web Components est un prototype distinct : il prend en charge
+les Custom Elements, Shadow DOM, propriétés typées, attributs observés,
+événements et validation de certains schémas URL. Il remplace actuellement
+les enfants du ShadowRoot à chaque rendu ; il n'applique pas de diff
+général et n'est pas encore alimenté par des composants compilés depuis
+Heaven. Le runtime réactif JS propose cellules versionnées, derived,
+effects, transactions, propagateurs, scopes et budgets de propagation ;
+ses tests Node ne démontrent pas encore son intégration au compilateur,
+à River ou à une application Web complète.
+
+**Limites :** le pont WASM ne parcourt pas encore génériquement l'arbre
+Hab, ne compile pas les applications depuis MIR et n'établit pas une
+frontière de capabilities de production. Le proxy d'import générique
+du prototype WASM ne remplace pas un ABI hôte explicite et fail-closed.
+Les tests Web Components utilisent un DOM simulé, pas une suite E2E
+navigateur complète. Les pages IDE/REPL/Dashboard restent partiellement
+déléguées à des frames et des ponts JavaScript.
 
 Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
 critères d'acceptation. Le runtime doit être décrit selon ce qui est
@@ -335,8 +311,8 @@ de supervision passée à `router_mk`.
 
 ## Ce qu'il faut retenir
 
-1. **Hab = MVU + optiques** — ni React, ni MVC. La différence est le
-   rendu par **catamorphisme**, pas par diff.
+1. **Hab est un framework Web généraliste.** MVU et les optiques sont
+   un modèle de composition parmi ses briques, pas tout le framework.
 2. **`update` est pure** — prend un message et un modèle, rend un
    nouveau modèle. Pas de mutation, pas d'état caché.
 3. **`dispatch_from` est une optique** — le parent sait ce qui change
@@ -347,10 +323,6 @@ de supervision passée à `router_mk`.
 5. **Les couches sont distinctes** : MVU/Tree en Heaven, renderer HTML
    historique, runtime réactif JS, Web Components, pont WASM et Studio.
    Les tests ciblés ne démontrent pas une application Hab complète.
-
-Le chapitre 25 (annexe ? ou ouverture vers la suite) reprend du
-service — le livre va maintenant vers les outils, l'écosystème, et
-les promesses à long terme (selfhost, HoTT, essaim).
 
 
 ## 8. Parcours pratique : utiliser la suite Web
