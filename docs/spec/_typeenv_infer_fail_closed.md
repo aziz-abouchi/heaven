@@ -329,3 +329,18 @@ garde de fuite. Il vérifie les valeurs retournées pour les deux arités
 acceptées et le diagnostic `too many patterns` pour la troisième. Ce test
 doit encore être exécuté par la CI du HEAD exact ; sa publication ne vaut pas
 preuve de réussite.
+
+### Alignement de l'analyse scalaire MIR
+
+Le chemin `MirFunction.callScalarSrc` utilisait encore un plafond littéral de
+huit arguments pour décider si une fonction utilisateur pouvait être analysée
+comme appel scalaire. Cette garde ne changeait pas la sémantique : au-delà de
+huit, l'analyse retournait `ScalarSrc.unknown` et abandonnait cette
+spécialisation. Elle empêchait toutefois l'analyse des fonctions désormais
+admises à 9–16 motifs.
+
+La garde utilise maintenant `engine_mod.MAX_FUNCTION_PATTERN_ARITY`.
+Le buffer local d'environnements scalaires est déjà de capacité 16 et les
+motifs simples y sont ajoutés sous garde de capacité. Il s'agit d'un
+élargissement de l'analyse statique, pas d'une preuve de gain de performance.
+Aucun benchmark MIR/QBE apparié n'a encore mesuré son effet.
