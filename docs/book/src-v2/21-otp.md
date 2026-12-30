@@ -49,7 +49,7 @@ enfants morts).
 Heaven porte ces briques **nativement**, sur le même niveau que les
 effets algébriques.
 
-## GenServer — protocole standard
+## GenServer — wrapper de bibliothèque, pas comportement OTP complet
 
 ![Arbre superviseur : enfant crashé + restart](images/28-otp-supervisor.svg)
 
@@ -176,7 +176,7 @@ uniquement des scénarios finis décrits plus loin.
 >   V0 redémarre **toujours** (pas de limite, pas de backoff). Un
 >   enfant qui crash en boucle crash le superviseur.
 >
-> **Propriétés exercées par les tests** (chapitre 4) : `restart_one`,
+> **Scénarios exercés par les tests** (chapitre 4) : `restart_one`,
 > `restart_all`, `trap_exit`, `link` bidirectionnel. Ce sont des tests
 > de comportement, pas des théorèmes formellement prouvés. Ils ne
 > démontrent pas la stabilité sous charge, qui reste à tester.
