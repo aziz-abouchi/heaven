@@ -955,19 +955,39 @@ pub const Infer = struct {
             generalized_count += 1;
         }
 
-        // Each name already has a stable map key from its temporary entry in
-        // the first phase only when it had a prior scheme. replaceScheme may
-        // allocate for new names, so keep rollback ownership explicit.
-        // If allocation fails while installing the finalized schemes, the
-        // caller must discard this Infer engine. Earlier inference failures
-        // are fully rolled back; the final map update is not transactional.
-        for (pending, 0..) |item, index| {
-            const old = try self.replaceScheme(item.name, generalized[index]);
-            generalized_count -= 1;
-            if (old) |old_scheme| {
-                var old_owned = old_scheme;
-                self.deinitScheme(&old_owned);
+        // Prepare all allocations before mutating the final environment.
+        // This makes the commit phase allocation-free and therefore atomic
+        // with respect to allocator failures.
+        var new_key_count: usize = 0;
+        for (pending) |item| {
+            if (!self.schemes.contains(item.name)) new_key_count += 1;
+        }
+        try self.schemes.ensureUnusedCapacity(new_key_count);
+        const prepared_keys = try allocator.alloc(?[]u8, pending.len);
+        defer {
+            for (prepared_keys) |maybe_key| {
+                if (maybe_key) |key| allocator.free(key);
             }
+            allocator.free(prepared_keys);
+        }
+        for (pending, 0..) |item, index| {
+            prepared_keys[index] = if (self.schemes.contains(item.name))
+                null
+            else
+                try allocator.dupe(u8, item.name);
+        }
+
+        // No operation below this point can allocate or fail.
+        for (pending, 0..) |item, index| {
+            if (self.schemes.getPtr(item.name)) |slot| {
+                var old_scheme = slot.*;
+                slot.* = generalized[index];
+                self.deinitScheme(&old_scheme);
+            } else {
+                self.schemes.putAssumeCapacity(prepared_keys[index].?, generalized[index]);
+                prepared_keys[index] = null;
+            }
+            generalized_count -= 1;
         }
     }
 
