@@ -218,6 +218,50 @@ pub const Typer = struct {
     /// Run the HM engine over source roots in declaration order.
     /// Complete Core signatures are imported first; only builtins without
     /// authoritative contracts retain the explicit unknown type.
+    fn isLambdaBinding(self: *Typer, id: Id) bool {
+        if (id == expr.NULL or id >= self.store.len()) return false;
+        const node = self.store.get(id);
+        if (node.tag != .bind) return false;
+        const children = node.span_a.slice(self.store.pool.items);
+        if (children.len != 2) return false;
+        const value_id = children[0];
+        return value_id != expr.NULL and
+            value_id < self.store.len() and
+            self.store.get(value_id).tag == .lambda;
+    }
+
+    fn reportHmError(self: *Typer, err: anyerror, root_id: Id) void {
+        const pos = if (self.node_positions) |map|
+            map.get(root_id) orelse .{ .line = 0, .col = 0 }
+        else
+            .{ .line = 0, .col = 0 };
+        const end_pos = if (self.node_end_positions) |map|
+            map.get(root_id) orelse pos
+        else
+            pos;
+        const code: []const u8 = switch (err) {
+            error.UnboundVariable => "E2001",
+            error.TypeMismatch => "E2002",
+            error.ArityMismatch => "E2003",
+            error.InvalidExprId => "E2004",
+            error.UninitializedBinding => "E2005",
+            error.DuplicateBinding => "E2006",
+            else => "E2099",
+        };
+        const message = switch (err) {
+            error.UnboundVariable => "Symbole non lié dans cette portée.",
+            error.TypeMismatch => "Incompatibilité de types dans cette expression.",
+            error.ArityMismatch => "Nombre d'arguments incompatible avec la fonction.",
+            error.InvalidExprId => "Identifiant d'expression Core invalide.",
+            error.UninitializedBinding => "Déclaration sans initialiseur : le type ne peut pas être inféré par le pont actuel.",
+            error.DuplicateBinding => "Nom déclaré plusieurs fois dans le même groupe de récursion.",
+            error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
+            error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
+            error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
+        };
+        self.diags.errDetailed(pos.line, pos.col, end_pos.line, end_pos.col, code, message, null);
+    }
+
     pub fn checkRoots(self: *Typer, roots: []const Id) void {
         var engine = types_mod.Infer.init(self.store, self.allocator);
         defer engine.deinit();
@@ -315,53 +359,44 @@ pub const Typer = struct {
             };
         }
 
-        for (roots) |root_id| {
+        var root_index: usize = 0;
+        while (root_index < roots.len) {
+            const root_id = roots[root_index];
             if (root_id == expr.NULL or root_id >= self.store.len()) {
-                self.diags.err(0, 0, "Racine Core invalide produite par le pont syntaxique.");
+                self.reportHmError(error.InvalidExprId, root_id);
+                root_index += 1;
                 continue;
             }
+
             const root_tag = self.store.get(root_id).tag;
-            // The bridge also emits marker symbols for type/effect/actor
-            // declarations. They are not value expressions and must not be
-            // reported as unbound HM variables. Test declarations are calls.
-            if (root_tag != .bind and root_tag != .apply) continue;
+            // Type/effect/actor declarations are marker symbols, not values.
+            if (root_tag != .bind and root_tag != .apply) {
+                root_index += 1;
+                continue;
+            }
+
+            if (root_tag == .bind and self.isLambdaBinding(root_id)) {
+                // Consecutive top-level function equations form one recursive
+                // HM group. Values and non-function roots remain sequencing
+                // boundaries; this avoids accidentally making the whole module
+                // monomorphic during inference.
+                var group_end = root_index + 1;
+                while (group_end < roots.len and self.isLambdaBinding(roots[group_end])) : (group_end += 1) {}
+
+                engine.registerTopLevelBindingGroup(roots[root_index..group_end]) catch |err| {
+                    self.reportHmError(err, root_id);
+                };
+                root_index = group_end;
+                continue;
+            }
 
             const result = if (root_tag == .bind)
                 engine.registerTopLevelBinding(root_id)
             else
                 engine.typeOf(root_id);
 
-            result catch |err| {
-                const pos = if (self.node_positions) |map|
-                    map.get(root_id) orelse .{ .line = 0, .col = 0 }
-                else
-                    .{ .line = 0, .col = 0 };
-                const end_pos = if (self.node_end_positions) |map|
-                    map.get(root_id) orelse pos
-                else
-                    pos;
-                const code: []const u8 = switch (err) {
-                    error.UnboundVariable => "E2001",
-                    error.TypeMismatch => "E2002",
-                    error.ArityMismatch => "E2003",
-                    error.InvalidExprId => "E2004",
-                    error.UninitializedBinding => "E2005",
-                    error.DuplicateBinding => "E2006",
-                    else => "E2099",
-                };
-                const message = switch (err) {
-                    error.UnboundVariable => "Symbole non lié dans cette portée.",
-                    error.TypeMismatch => "Incompatibilité de types dans cette expression.",
-                    error.ArityMismatch => "Nombre d'arguments incompatible avec la fonction.",
-                    error.InvalidExprId => "Identifiant d'expression Core invalide.",
-                    error.UninitializedBinding => "Déclaration sans initialiseur : le type ne peut pas être inféré par le pont actuel.",
-                    error.DuplicateBinding => "Nom déclaré plusieurs fois dans le même groupe de récursion.",
-                    error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
-                    error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
-                    error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
-                };
-                self.diags.errDetailed(pos.line, pos.col, end_pos.line, end_pos.col, code, message, null);
-            };
+            result catch |err| self.reportHmError(err, root_id);
+            root_index += 1;
         }
     }
 
@@ -546,6 +581,43 @@ test "Typer checkRoots uses persistent HM bindings and reports type errors" {
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
 }
+
+ 
+test "Typer checkRoots infers mutually recursive top-level function groups" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const even_arg = try store.sym("even_arg");
+    const odd_ref = try store.sym("odd_group");
+    const even_body = try store.apply(odd_ref, &.{even_arg});
+    const even_fn = try store.lambdaNative(&.{"even_arg"}, even_body);
+    const even_decl = try store.bind("even_group", even_fn);
+
+    const odd_arg = try store.sym("odd_arg");
+    const odd_body = try store.sym("odd_arg");
+    const odd_fn = try store.lambdaNative(&.{"odd_arg"}, odd_body);
+    const odd_decl = try store.bind("odd_group", odd_fn);
+
+    const even_int = try store.lowerRec(
+        try store.apply(try store.sym("even_group"), &.{try store.int(1)}),
+    );
+    const odd_bool = try store.lowerRec(
+        try store.apply(try store.sym("odd_group"), &.{try store.boolean(true)}),
+    );
+    const roots = [_]Id{ even_decl, odd_decl, even_int, odd_bool };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 0), diags.items.items.len);
+}
+
 
 test "Typer checkRoots imports complete Core function signatures" {
     const allocator = std.testing.allocator;
