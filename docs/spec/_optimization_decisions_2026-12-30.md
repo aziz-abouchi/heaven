@@ -155,3 +155,12 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Le test exécute ensuite le WAT avec Wasmtime et vérifie le résultat exact. Si Wasmtime est absent, il suit la convention existante `SkipZigTest`; la validation d'émission reste active.
 - Ce test couvre le self-tail-call WASM. Il ne prouve pas encore la parité complète des SCC mutuellement récursives, les cas d'effets/handlers, ni l'équivalence de toutes les formes de CFG.
 - Aucun gain de performance n'est revendiqué : le but est de verrouiller la sémantique et l'utilisation réelle de `return_call`.
+
+
+### OPT-021 — Suppression des locals WASM TCO inutilisés
+
+- Statut : **optimisation implémentée dans la PR #979 ; CI exacte en attente**.
+- L'émetteur WAT déclarait huit locals i64 supplémentaires par fonction au motif de temporaires TCO.
+- L'abaissement actuel de la TCO émet directement les arguments via les locals de registres existants et ne lit ni n'écrit ces huit locals.
+- Les déclarations mortes ont été supprimées. Le test de self-tail-call vérifie désormais le nombre exact de locals de registres attendus à partir des compteurs MIR, en plus de vérifier `return_call` et l'exécution Wasmtime.
+- Effet attendu limité : WAT généré plus petit et moins de locals à traiter lors de la validation/compilation WASM. Aucun gain d'exécution n'est revendiqué.
