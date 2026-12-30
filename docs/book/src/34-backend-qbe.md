@@ -86,3 +86,4 @@ Voir [ch. 39 selfhosting](39-selfhosting.md). Résumé :
 Pièges connus (non résolus) : [G.25](G-pieges.md) multi-clauses,
 [G.33](G-pieges.md) `@argv` fn user, [G.34](G-pieges.md)
 `@strcmp` fn user.
+undefined
