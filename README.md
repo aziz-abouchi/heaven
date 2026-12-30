@@ -56,8 +56,8 @@ Sur `main` au 2026-12-30, deux chemins distincts coexistent encore :
 `run` utilise l'évaluateur AST historique ; `run-mir` abaisse vers MIR
 puis utilise l'interpréteur MIR. La convergence vers MIR comme moteur unique
 est en cours, mais n'est pas encore intégrée à `main`. Voir
-[`_leibniz_mir_plan.md`](docs/spec/_leibniz_mir_plan.md) et la PR de migration
-en cours avant de considérer ces commandes comme équivalentes.
+[`_leibniz_mir_plan.md`](docs/spec/_leibniz_mir_plan.md) et la [PR #967](https://github.com/aziz-abouchi/heaven/pull/967)
+avant de considérer ces commandes comme équivalentes.
 
 Commandes disponibles sur ce snapshot :
 
@@ -72,19 +72,20 @@ couverture identique pour toutes les constructions du langage.
 
 ### Premier binaire natif
 
-Le sous-ensemble MIR/QBE ne compile pas encore toutes les fonctions à
-clauses paramétrées. Pour découvrir le chemin natif, un exemple distinct
-et volontairement compatible avec ce sous-ensemble est fourni :
+Le backend QBE accepte également la fixture pédagogique à clauses
+`examples/fib.hvn` :
 
 ```sh
-./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
+./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
 ./fib
 ```
 
-Cet exemple utilise `if` pour rester dans le sous-ensemble QBE actuel.
-Il ne remplace pas les équations comme forme de branchement privilégiée
-dans le parcours du langage. Un rejet explicite d'une construction par
-QBE indique une limite du backend, pas une compilation réussie.
+Résultat observé : `75025`. Cette fixture prouve la prise en charge de
+ce cas précis, pas celle de toutes les formes de fonctions à clauses,
+patterns ou gardes. `examples/fib_qbe.hvn` reste un exemple alternatif
+à base de `if`, mais n'est pas nécessaire pour compiler Fibonacci en QBE.
+Un rejet explicite d'une construction par QBE indique une limite du
+backend, pas une compilation réussie.
 
 L'outillage développeur et ses contrats sont décrits dans
 [`docs/TOOLING.md`](docs/TOOLING.md). Le diagnostic initial s'exécute avec
