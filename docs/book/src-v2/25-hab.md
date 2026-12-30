@@ -35,39 +35,70 @@ Hab complète tant que leurs contrats, implémentations et tests de bout
 en bout ne sont pas raccordés. Studio est une application construite
 sur Hab, pas la définition ni la limite de Hab.
 
-Les modules Heaven actuels se trouvent dans `lib/hab/` et leurs tests
-dans `tests/hab/`. Les nombres de fichiers et de tests sont des détails
-de dépôt, pas un contrat de l'API :
+Les modules Heaven actuels se trouvent dans `hab/` (et non `lib/hab/`). Les
+neuf tests Heaven de `tests/hab/` couvrent surtout les fonctions pures
+d'application, de rendu et de routage.
 
-| Module | Rôle | Tests |
+| Module | Rôle réellement présent | Limite |
 |---|---|---|
-| `app` | cycle MVU, composition d'enfants | 3 (`app_2children`, `app_3children`, `app_tick_list`) |
-| `render` | HTML par catamorphisme | 3 (`render_basic`, `render_quickcheck`, `render_smocker`) |
-| `router` | dispatch par route, optiques | 3 (`router_basic`, `router_quickcheck`, `router_smocker`) |
+| `hab/component.hvn` | Composant MVU pur, accès init/update/view et arbre `Tree` | Ne pilote pas le DOM |
+| `hab/app.hvn` | Composition de composants enfants et ticks séquentiels | Pas de cycle de vie navigateur complet |
+| `hab/component_actor.hvn` | Optiques et `dispatch_from` pur | L'intégration mailbox/actor est explicitement différée à cause de dettes runtime |
+| `hab/supervisor.hvn` | Liste pure d'enfants MVU et dispatch | Ce n'est pas un superviseur OTP branché au scheduler |
+| `hab/render/html.hvn` | Catamorphisme qui sérialise `Tree` en chaîne HTML | N'échappe pas le texte et ne valide pas les tags |
+| `hab/web/router.hvn` | Lookup du premier chemin exact et dispatch pur | Pas de paramètres, préfixes, regex ou historique de navigation |
 
-**Ce qui est testé** : les modules MVU, rendu HTML et routage ont des
-tests ciblés. Le runtime navigateur possède un prototype WASM exécutable
-restreint, mais pas de suite DOM automatisée complète. Le serveur HTTP
-(ch. 24) sert des fichiers statiques et plusieurs routes `/hab` ; cela
-ne signifie pas que le runtime Hab dynamique (model/update/render dans
-le navigateur) est déjà une intégration complète. En particulier, `/hab/ide` est maintenant une page Studio native et
-responsive : trois panneaux (workspace, éditeur, diagnostics/runtime), un
-éditeur local, insertion de deux espaces avec Tab et compteur de caractères.
-Les tests Playwright vérifient le routage natif sans iframe, l'édition du
-scratch buffer, le raccourci Tab, le viewport mobile, l'accès à la page Docs
-et l'absence d'erreur JavaScript non capturée (`tests/web/studio_browser_smoke.mjs`).
-Les contrôles HTTP vérifient les routes Hab, le 404, le type CSS et les
-réponses GET/POST (`tests/web/studio_http_smoke.sh`).
+Le navigateur possède aussi un prototype JavaScript distinct :
 
-Ce n'est toutefois pas encore un IDE connecté : `Open`, `Save`, `Build`,
-`Test`, `Run` et `Proof` restent désactivés ; le workspace natif, l'accès
-aux fichiers, les jobs du compilateur, les diagnostics LSP et le service
-de preuve ne sont pas raccordés. `/hab/repl` et `/hab/dashboard`
-embarquent encore des frames distinctes.
+- `hab/runtime/reactive.js` : cellules, valeurs dérivées, effets,
+  transactions, propagateurs, scopes et budgets de propagation ;
+- `hab/runtime/web_components.js` : adaptateur Custom Elements /
+  Shadow DOM, propriétés typées et événements ;
+- `hab/runtime/hab_runtime.js` : pont vers le moteur WASM embarqué,
+  qui installe un prélude et évalue un exemple compteur restreint.
+
+Ces prototypes ne constituent pas encore une chaîne de compilation
+d'application Heaven vers un artefact navigateur autonome. Le runtime
+réactif JavaScript n'est pas encore relié à un pipeline de bindings
+générés par le compilateur Heaven ni au scheduler River.
+
+**Tests et limites.** `tests/hab/` contient neuf tests Heaven ciblés.
+Le runtime réactif a son propre test Node dans `hab/tests/reactive.test.js`,
+et les contrats Web Components, manifeste et détection d'erreurs sont
+testés séparément dans `tests/hab_*.js`. Le contrat Web Components
+utilise un DOM simulé : il ne remplace pas un E2E réel Chromium/Firefox/WebKit.
+
+Hab est le **framework Web général de Heaven**, pas seulement une
+bibliothèque MVU ni l'IDE Studio. Son périmètre architectural couvre
+l'organisation des applications Web, le modèle et le rendu d'interface,
+le routage, l'intégration au serveur et au runtime navigateur. Studio est
+une application construite sur Hab, pas la définition ni la limite de Hab.
+
+Il faut distinguer ce périmètre de la livraison actuelle : le serveur
+natif et les pages Studio sont des intégrations distinctes, encore
+partielles. Les services workspace, build, test, run, proof, diagnostics
+et gestion des processus/ressources ne doivent pas être présentés comme
+une plateforme Hab complète tant que leurs contrats, implémentations et
+tests de bout en bout ne sont pas raccordés.
+
+Dans `/hab/ide`, les tests Playwright vérifient le routage natif sans
+iframe, l'édition du scratch buffer, le raccourci Tab, le viewport mobile,
+l'accès à la page Docs et l'absence d'erreur JavaScript non capturée
+(`tests/web/studio_browser_smoke.mjs`). Les contrôles HTTP vérifient
+les routes Hab, le 404, le type CSS et les réponses GET/POST
+(`tests/web/studio_http_smoke.sh`). Ce sont des tests de Studio et du
+serveur, pas une preuve d'intégration complète du runtime Hab.
+
+Ce n'est toutefois pas encore un IDE connecté : `Open`, `Save`,
+`Build`, `Test`, `Run` et `Proof` restent désactivés ; le workspace
+natif, l'accès aux fichiers, les jobs du compilateur, les diagnostics LSP
+et le service de preuve ne sont pas raccordés. `/hab/repl` et
+`/hab/dashboard` embarquent encore des frames distinctes.
 
 > **Capot d'entrée.** Ce chapitre décrit Hab **tel qu'il est testé**,
-> pas tel qu'il est rêvé. Quand un bout est cible (runtime navigateur,
-> supervision OTP-like, HKT complet), c'est écrit.
+> pas tel qu'il est rêvé. Le noyau MVU pur, le renderer HTML historique,
+> le runtime réactif JavaScript et le pont WASM sont quatre éléments
+> distincts ; ne pas les présenter comme un seul pipeline déjà intégré.
 
 ## 2. Piège : MVU ≠ React ≠ MVC
 
@@ -77,21 +108,24 @@ Voici les trois architectures que les gens confondent :
 |---|---|---|---|
 | **MVC** (Rails, Django) | mutable | controlleur modifie | template re-rendu |
 | **React** | immutable (useState) | setState → re-render | virtual DOM diff |
-| **MVU (Hab)** | immutable | `update : Msg -> Model -> Model` | catamorphisme |
+| **MVU (noyau Hab)** | immutable | `update : Msg -> Model -> Model` | arbre `Tree` pur, puis sérialisation HTML historique ou adaptateur navigateur séparé |
 
-La différence critique est la **colonne 3** :
+La différence critique est la **frontière entre modèle et hôte** :
 
 - **MVC** re-rend le template à chaque requête. Pas d'état entre deux
   requêtes (sauf en session).
-- **React** diff un virtual DOM pour minimiser les écritures réelles.
-  Le state est local au composant (`useState`), propagé par hooks.
-- **MVU (Hab)** applique un **catamorphisme** sur l'AST du modèle pour
-  produire du HTML. Pas de virtual DOM, pas de diff — juste un fold.
+- **React** utilise des composants et un virtual DOM pour calculer des
+  mises à jour du DOM.
+- **MVU (noyau Hab)** applique une fonction pure `update` au modèle et
+  produit un arbre `Tree`. `hab/render/html.hvn` peut sérialiser cet
+  arbre en chaîne HTML ; l'adaptateur navigateur Web Components est un
+  autre chemin, fondé sur des nœuds DOM.
 
-Vous voyez la conséquence ? **MVU ne fait pas de diff**. Le modèle est
-la source de vérité, et à chaque `update`, on **re-fold** tout. C'est
-lent en théorie, suffisant en pratique, et **beaucoup plus simple** à
-raisonner : pas d'état caché, pas de hooks, pas de cycle de vie.
+Le noyau MVU ne contient ni hooks React ni DOM. L'adaptateur
+`web_components.js` gère les éléments personnalisés et le Shadow DOM ;
+il remplace actuellement le contenu du ShadowRoot lors d'un rendu, sans
+stratégie générale de diff ou d'hydratation. Ne confonds pas ces deux
+couches avec un renderer DOM incrémental déjà livré.
 
 ## 3. Le counter — modèle minimal
 
@@ -100,30 +134,27 @@ exerce, c'est un compteur. Trois choses : un modèle, un message, une
 fonction `update`.
 
 ```heaven
--- modèle : un entier
-model = 0
+import "hab/apps/counter.hvn" as C
+import "hab/component.hvn" as H
 
--- message : incrémenter ou décrémenter
-msg_inc = Inc
-msg_dec = Dec
+-- Le composant est une fonction : l'appel produit une valeur fraîche.
+(H.component_init (C.counter unit)) unit
+-- 0
 
--- update : Msg -> Model -> Model
-update m s =
-  match m with
-  | Inc -> s + 1
-  | Dec -> s - 1
+H.apply_one (C.counter unit) 0 "inc"
+-- 1
 
--- vue : Model -> Html
-view s = html_div [ text (show s) ]
+H.tree_tag ((H.component_view (C.counter unit)) 1)
+-- "button"
 ```
 
-`update` est **pure** : elle prend un message et un modèle, rend un
-nouveau modèle. Pas d’effet, pas d’état caché, pas de `setState`.
-C’est le point que React rend difficile à voir : `setState` **mute**
-l’état interne du composant ; `update` en MVU **construit** un
-nouveau modèle.
+Le composant de démonstration expose trois fonctions : `counter_init`,
+`counter_update` et `counter_view`. La vue retourne un arbre `Tree`
+(`node` / `leaf`), pas un élément DOM. `apply_one` applique une mise
+à jour pure ; le runtime navigateur n'est pas automatiquement invoqué
+par cet appel.
 
-### `dispatch_from` — le threading pur
+`dispatch_from` — le threading pur
 
 Dans `27-hab.md` v1, une fonction revient sans cesse :
 `dispatch_from`. C'est le cœur du MVU avec optiques.
@@ -148,127 +179,111 @@ une frontière d'exécution.
 
 ## 4. Capot : render par catamorphisme (pas de virtual DOM)
 
-Voici le point où Hab s'éloigne le plus de React. `36-hab-render.md`
-tient en 35 l. et pose une idée simple : **rendre = un fold sur l'AST**.
+Le module `hab/render/html.hvn` implémente un catamorphisme simple sur
+`Tree` : les feuilles fournissent leur texte et les nœuds concatènent
+leurs enfants entre des balises.
 
-Concrètement, le modèle est un arbre. `render` est une fonction qui :
+```heaven
+html_render (leaf "hello")
+-- "hello"
 
-1. parcourt l'arbre,
-2. à chaque nœud, applique une transformation,
-3. concatène les résultats en HTML.
+html_render (node "div" (cons (leaf "hello") nil))
+-- "<div>hello</div>"
+```
 
-C'est exactement une **catamorphisme** — un fold qui consomme un
-arbre récursif. `render_basic.hvn`, `render_quickcheck.hvn` et
-`render_smocker.hvn` testent trois aspects :
+Ce renderer est une **sérialisation de chaîne**, pas un renderer DOM
+sécurisé. Il n'échappe pas automatiquement `<`, `>` ou `&`, et ne
+valide pas les noms de tags. Ne lui passe pas de texte ou de tags
+contrôlés par un utilisateur non fiable. Un rendu sûr doit échapper
+les données et appliquer une politique de tags/attributs.
 
-| Test | Ce qu'il vérifie |
-|---|---|
-| `render_basic` | cas triviaux : `text`, `div` vide, `div` avec un enfant |
-| `render_quickcheck` | propriétés aléatoires : profondeur, largeur, ordre |
-| `render_smocker` | effets simulés (mock I/O) — voir `_runtime_gaps.md` |
-
-**Conséquence** : à chaque `update`, on **re-fold tout**. Pas de diff,
-pas de reconciliation, pas de "shouldComponentUpdate". Le HTML produit
-est **le même** à modèle égal — c'est testé par `render_quickcheck`
-(propriété : `render s = render (update (noop) s)`).
-
-Vous vous demandez : « mais c'est lent, non ? » Oui, en théorie. En
-pratique, pour les composants que Hab cible (formulaires, listes,
-dashboards), le coût de re-fold est négligeable devant le coût de
-transmission HTTP. **MVU échange de la performance brute contre de la
-simplicité de raisonnement** — c'est un choix, pas un défaut.
+L'adaptateur `hab/runtime/web_components.js` suit une autre voie :
+il exige que `render()` retourne un `Node`, vérifie les types des
+propriétés et les schémas URL autorisés, puis remplace les enfants du
+ShadowRoot. Ce n'est pas un diff d'arbre, ni une intégration générale
+de `html_render` dans le navigateur.
 
 ## 5. Router : Lens + foncteur + HKT
 
-`37-hab-router.md` (49 l.) est le morceau théorique. Trois concepts
-s'empilent :
+Le fichier `hab/web/router.hvn` contient des helpers purs et un helper
+de supervision. Il ne constitue pas encore un routeur HTTP complet.
 
-### Lens(RouteState, Child)
+### Optique de paire
 
-Un router a un état global (`RouteState`) et un état par route
-(`Child`). L'optique `Lens(RouteState, Child)` donne :
+`router_get`, `router_set` et `router_over` lisent ou remplacent la
+seconde composante d'une paire `(Path, Child)`. C'est un encodage
+« lens-like » simple, pas une abstraction Lens générique certifiée.
 
-- `get` : `RouteState → Child`
-- `set` : `Child → RouteState → RouteState`
+### Lookup exact
 
-C'est exactement ce que §3 (`dispatch_from`) utilise. Rien de nouveau,
-juste une composition.
+`route_lookup routes path default` parcourt la liste et retourne le
+premier enfant dont la clé est exactement égale à `path`, sinon
+`default`. Les tests couvrent hit, second élément, miss, liste vide
+et une loi simple sur les accesseurs.
 
-### Foncteur `Path → A`
+Il n'y a pas de correspondance par préfixe, paramètres de route,
+expressions régulières, guards, historique, layouts imbriqués ni
+navigation navigateur dans ce module.
 
-Une route est une fonction `Path → A`. `Path` est la clé (string), `A`
-est le composant. C'est un foncteur au sens strict : on peut mapper
-sur `A` sans toucher à `Path`.
+### Supervision distincte du routage
 
-```heaven
-router_mk : (Path -> A) -> Router A
-router_map : (A -> B) -> Router A -> Router B
-```
+`router_mk strat h inits` délègue à `sup_spawn_v2` de
+`core/std/otp/supervisor.hvn`. Le paramètre `strat` est une stratégie
+de supervision des processus, pas une stratégie de matching d'URL.
+`router_dispatch` réutilise `dispatch_from` pour une mise à jour pure.
 
-### HKT : `router_mk strat = ∀h`
-
-`router_mk` prend une stratégie `strat` (match exact, préfixe, regex)
-et rend un router **polymorphe en son handler**. C'est du HKT (Higher-
-Kinded Type) — le `∀h` que `32-hab-app.md` appelle « Imports
-unprefixed » est un artefact du parser, pas du typage. Ce qui compte,
-c'est que `router_mk` **ne sait pas** ce qu'il va rendre, et c'est
-voulu.
-
-**Tests** : `router_basic` (3 cas), `router_quickcheck` (propriétés
-sur le dispatch), `router_smocker` (mock du handler). Comme render :
-mêmes 3 angles (basique, propriété, mock).
-
-> **Capot.** HKT est **partiel** en Heaven. Le `∀h` de `router_mk`
-> est testé, mais pas garanti pour tous les cas de figure. Si vous
-> avez besoin d'un HKT complet, vous êtes en avance sur le langage —
-> voyez `docs/spec/_hkt.md` si elle existe, sinon remontez à
-> `_runtime_gaps.md`.
+Le commentaire du module parle de HKT, mais ce code ne démontre pas à
+lui seul un HKT complet : il transmet un handler générique au helper de
+supervision. Les garanties de polymorphisme restent celles du système
+de types réellement implémenté et testé, pas celles d'une signature
+`∀h` écrite dans un document.
 
 ## 6. Ce qui tourne vraiment (vs ce qui est cible)
 
 Comme pour le chapitre 24, la frontière est explicite. Voici l'état
-tiré de `27-hab.md` §6 (« Contraintes connues ») et des 9 tests :
+tiré des fichiers et tests présents :
 
-| Chose | État | Preuve |
+| Élément | État | Preuve / limite |
 |---|---|---|
-| Composition d'enfants (`app_2children`, `app_3children`) | ✅ | tests |
-| `dispatch_from` par optique | ✅ | `app_tick_list` |
-| Render HTML par catamorphisme | ✅ | `render_basic` |
-| Propriétés render (`render ∘ noop = render`) | ✅ | `render_quickcheck` |
-| Router par `Lens(RouteState, Child)` | ✅ | `router_basic` |
-| Propriétés router (dispatch pur) | ✅ | `router_quickcheck` |
-| Mocks I/O (render, router) | ✅ | `render_smocker`, `router_smocker` |
-| **Runtime navigateur WASM** | ⚠️ prototype exécutable restreint | §7 ci-dessous ; pont et prélude testés manuellement, pas de suite DOM automatisée |
-| **Supervision OTP-like** | ⚠️ vision | `31-hab-mvu.md` §« Vision — supervision » |
-| **HKT complet** | ⚠️ partiel | voir §5 capot |
+| Composants MVU et arbre `Tree` | implémentés en Heaven pur | `hab/component.hvn`, `hab/apps/counter.hvn`, `hab/tests/test_component.hvn` |
+| Composition et dispatch enfants | partiels, purs | `hab/app.hvn`, `hab/supervisor.hvn`, `tests/hab/app_*.hvn` ; pas d'actor mailbox Hab fiable |
+| Renderer HTML | prototype pur | `hab/render/html.hvn`, tests `render_*.hvn` ; concaténation non sûre pour contenu non fiable |
+| Lookup route | prototype pur exact | `hab/web/router.hvn`, tests `router_*.hvn` ; pas de routeur Web complet |
+| Runtime réactif JS | prototype | `hab/runtime/reactive.js`, tests Node `hab/tests/reactive.test.js` ; pas encore intégré au codegen Heaven/River |
+| Web Components / Shadow DOM | adaptateur prototype | `hab/runtime/web_components.js`, contrats JS sur DOM simulé ; remplacement du ShadowRoot |
+| Pont navigateur WASM | prototype exécutable restreint | `hab/runtime/hab_runtime.js` ; installe un prélude et monte un compteur, pas une application compilée depuis MIR |
+| Studio / serveur Web | intégrations partielles testées séparément | tests Playwright/HTTP ciblés ; workspace et services IDE non raccordés |
 
-**Règle de lecture** : les 9 tests couvrent la **logique** MVU
-(update, render, dispatch), pas l'intégration navigateur. Un prototype
-WASM exécutable existe désormais, mais il ne parcourt pas encore
-l'arbre Hab : il monte un cas compteur très restreint. Le pont JavaScript
-n'a pas encore de suite DOM automatisée. Pour diagnostiquer un composant
-qui ne s'affiche pas, distinguez donc les tests MVU, le pont WASM/JS
-et le rendu DOM réel.
+Les neuf tests de `tests/hab/` couvrent la logique Heaven ciblée.
+Les tests JavaScript supplémentaires vérifient des contrats ciblés, mais
+un DOM simulé ne prouve pas le comportement dans un navigateur réel.
+Une spécification ou une route HTTP présente ne suffit pas à démontrer
+une intégration de bout en bout.
 
 ## 7. État du runtime navigateur au 25 décembre 2026
 
-Le runtime navigateur n'est plus seulement une cible décrite : un prototype
-WASM exécutable existe dans `hab/runtime/`, avec une copie servie depuis
-`src/vessel/public/hab/runtime/`. Les deux fichiers doivent rester
-identiques. Le prototype charge `heaven.wasm`, installe un prelude Hab
-et monte le composant compteur.
+Le runtime navigateur comprend plusieurs prototypes distincts dans
+`hab/runtime/`, avec des ressources servies depuis
+`src/vessel/public/hab/runtime/`. Le pont WASM charge `heaven.wasm`,
+installe un prélude Hab et monte un composant compteur restreint. Le
+runtime réactif JS (`reactive.js`) et l'adaptateur Web Components
+(`web_components.js`) fournissent des prototypes séparés, testés par
+Node et des contrats DOM simulés.
 
 Le pont vérifie les exports WASM attendus et les plages mémoire avant
 lecture/écriture. Il refuse les noms d'applications invalides, les tags
 hors liste autorisée et les résultats qui ne sont pas des entiers sûrs.
 Le prelude échoue explicitement si une définition ne peut pas être installée.
 
-**Limites :** ce prototype ne constitue pas un renderer générique de
-l'arbre Hab. Il n'effectue pas encore le parcours récursif des enfants,
-la gestion générale des attributs/événements, le diff ciblé, ni les tests
-DOM automatisés. Les contrôles du pont ne sont pas un sandbox complet
-du code Heaven. Les pages IDE/REPL/Dashboard restent partiellement
-déléguées à des iframes et des ponts JavaScript.
+**Limites :** le pont WASM ne constitue pas un renderer générique de
+l'arbre Hab et n'exécute pas une application compilée depuis MIR. Le
+runtime Web Components sait gérer des propriétés typées, des événements
+et des schémas URL autorisés, mais remplace le contenu du ShadowRoot à
+chaque rendu. Les contrats actuels utilisent un DOM simulé, pas une suite
+E2E navigateur complète. Le pont WASM et son proxy d'import générique ne
+sont pas un sandbox ni une frontière de capabilities de production. Les
+cellules réactives JS ne sont pas encore reliées à du code Heaven généré
+ni à River.
 
 Voir `docs/spec/_hab_workbench.md` pour les jalons H0-H6 et leurs
 critères d'acceptation. Le runtime doit être décrit selon ce qui est
@@ -308,12 +323,13 @@ regardez `render_basic.hvn`.)
 
 ### Ex. 4 — Router avec stratégie (casse)
 
-Écrivez `router_mk` avec deux stratégies : match exact (`"/foo"`) et
-préfixe (`"/foo/*"`). Testez `"/foo"` et `"/foo/bar"`.
+Utilisez `route_lookup` avec deux entrées pour `"/foo"` et `"/bar"`.
+Testez le chemin exact, un chemin absent et `"/foo/child"`.
 
-**Question** : que se passe-t-il si deux routes matchent ? Le premier
-gagne, le dernier gagne, ou erreur ? (Indice : `router_quickcheck`
-teste cette propriété — vérifiez ce qu'il attend.)
+**Question** : `"/foo/child"` correspond-il à `"/foo"` ? Que retourne
+la fonction si deux entrées ont exactement la même clé ? Lisez le corps
+de `route_lookup` et distinguez le premier match exact d'une stratégie
+de supervision passée à `router_mk`.
 
 ---
 
@@ -325,12 +341,12 @@ teste cette propriété — vérifiez ce qu'il attend.)
    nouveau modèle. Pas de mutation, pas d'état caché.
 3. **`dispatch_from` est une optique** — le parent sait ce qui change
    chez l'enfant via `Lens(Parent, Child)`.
-4. **Render = fold sur l'arbre** — pas de virtual DOM. Re-fold à
-   chaque update. Lent en théorie, suffisant en pratique, simple à
-   raisonner.
-5. **Ce qui est testé = la logique MVU** (9 tests). Ce qui n'est pas
-   testé = le pont JS navigateur. Ne confondez pas les deux quand
-   vous debuggez.
+4. **Le renderer HTML historique = fold sur Tree** — sérialisation
+   simple, sans échappement automatique. Le navigateur utilise un
+   adaptateur Web Components distinct ; pas de diff général livré.
+5. **Les couches sont distinctes** : MVU/Tree en Heaven, renderer HTML
+   historique, runtime réactif JS, Web Components, pont WASM et Studio.
+   Les tests ciblés ne démontrent pas une application Hab complète.
 
 Le chapitre 25 (annexe ? ou ouverture vers la suite) reprend du
 service — le livre va maintenant vers les outils, l'écosystème, et
