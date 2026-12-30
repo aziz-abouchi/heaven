@@ -157,3 +157,15 @@ mais n'est plus utilisé par `heaven check` ni par le LSP.
 
 La CI exacte de cette branche reste requise avant de qualifier le branchement
 de validé.
+
+
+## Diagnostic des déclarations sans initialiseur
+
+Le pont syntaxique actuel construit un nœud `.bind` dont la valeur vaut
+`expr.NULL` lorsqu'une déclaration `var` ne possède pas d'initialiseur.
+Ce cas est distinct d'un identifiant Core hors bornes : le moteur HM le
+signale désormais comme `UninitializedBinding`, traduit en diagnostic
+`E2005`. Le pont ne conserve pas encore de type explicite exploitable pour
+ces déclarations ; aucune inférence implicite n'est inventée. La prise en
+charge de déclarations mutables non initialisées nécessite une règle de
+typage et une représentation de leur annotation explicites.
