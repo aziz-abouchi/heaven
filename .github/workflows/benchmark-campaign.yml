@@ -30,7 +30,9 @@ permissions:
 
 concurrency:
   group: heaven-benchmark-campaign-${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # A 101/501-sample campaign is long-running; documentation pushes must not
+  # cancel an in-flight statistical run on the same PR branch.
+  cancel-in-progress: false
 
 env:
   ZIG_VERSION: 0.15.2
