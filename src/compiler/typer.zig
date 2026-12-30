@@ -511,13 +511,15 @@ test "Typer checkRoots enforces known Boolean builtin signatures" {
     const invalid_not = try store.apply(try store.sym("not"), &.{integer});
     const valid_and = try store.apply(try store.sym("and"), &.{ true_value, false_value });
     const invalid_and = try store.apply(try store.sym("and"), &.{ true_value, integer });
-    const roots = [_]Id{ valid_not, invalid_not, valid_and, invalid_and };
+    const valid_or = try store.apply(try store.sym("or"), &.{ false_value, true_value });
+    const invalid_or = try store.apply(try store.sym("or"), &.{ integer, true_value });
+    const roots = [_]Id{ valid_not, invalid_not, valid_and, invalid_and, valid_or, invalid_or };
 
     typer.checkRoots(&roots);
 
-    try std.testing.expectEqual(@as(usize, 2), diags.items.items.len);
-    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
-    try std.testing.expectEqualStrings("E2002", diags.items.items[1].code);
+    try std.testing.expectEqual(@as(usize, 3), diags.items.items.len);
+    for (diags.items.items) |diagnostic|
+        try std.testing.expectEqualStrings("E2002", diagnostic.code);
 }
 
 test "Typer checkRoots reports uninitialized declarations distinctly" {
