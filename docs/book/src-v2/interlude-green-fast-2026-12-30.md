@@ -121,3 +121,6 @@ La campagne #86 a terminé avec 101 mesures effectives par implémentation, troi
 Heaven mesure 3,5408 ms sur somme, 5,8158 ms sur mémoire et 7,8023 ms sur Fibonacci. Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. Les IC bootstrap 95 % sont 3,5352–3,5466, 5,6221–6,6708 et 7,7984–7,8078 ms. La charge mémoire a une dispersion notable. Le détail est publié dans [le rapport #86](../../benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
 
 L'IL memory_touch ne contient plus d'appels aux helpers `__peek_int64` et `__poke_int64`. C'est un constat de génération, pas une preuve de gain. #86 et #62 sont des campagnes sur des hôtes et arbres distincts : leurs deltas ne sont pas causaux. La prochaine étape est une expérience A/B appariée dans le même job, avec ordre AB/BA, mêmes entrées, sorties et toolchain, au moins 101 paires. Fibonacci reste un chantier séparé de profilage des appels et branches ; F6 ne doit être appliqué que si l'usage SSA est exclusivement conditionnel.
+
+
+![Médianes de la campagne GREEN & FAST #86](../src/images/47-green-fast-campaign-86.svg)
