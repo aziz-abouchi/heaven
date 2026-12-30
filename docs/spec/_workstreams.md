@@ -4,7 +4,7 @@
 
 
 **Revue d'architecture :** 2026-12-28.  
-**Synchronisation des branches/CI :** 2026-12-30 (instantané ci-dessous).
+**Synchronisation des branches/CI :** 2026-12-30 ; PR documentaire #962, HEAD `7507b445`, base `ae6325f`, zéro commit de retard.
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -98,7 +98,13 @@ annulés ou les checks en échec ne sont pas intégrables.
 | CLI version | #960 | CI verte sur `a193325`, non fusionnée | Pas encore disponible sur `main` |
 | QBE / performance | #961 | checks verts sur `42f72e4`, draft, base ancienne | Un gain ciblé ne prouve pas une supériorité globale FAST/GREEN |
 | Bibliothèque standard | #927 | checks verts sur `1caa0d3`, draft, base ancienne | L'inventaire/référence API complète reste suivi par #935 |
-| Documentation / livres | #962 | CI code et livres verte sur `62650f3`, draft ; branche en retard d'un commit sur `main` au contrôle | Une CI verte ne suffit pas tant que la branche n'est pas resynchronisée et les écarts factuels corrigés |
+| Documentation / livres | #962 | HEAD `7507b44`, base `ae6325f`, à jour ; liens + build des deux livres verts ; CI générale en cours ; draft | La CI générale doit encore réussir sur le HEAD exact avant de quitter le draft |
+
+### Corrections intégrées à main pendant cette synchronisation
+
+| PR | Changement confirmé | Portée réelle |
+|---|---|---|
+| #968 | Suppression du cache d'inférence indexé uniquement par ID de nœud (commit `ae6325f`, fusionné le 2026-12-30) | Évite de réutiliser un type calculé sous un autre `type_env` mutable ; ne rend pas le Typer complet ni sound à lui seul |
 
 ### État des chantiers sans livraison de bout en bout démontrée
 
