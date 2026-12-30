@@ -26,7 +26,7 @@
 | Frontière de preuve/kernel | `mlcpd_equiv` produit un `ProofTerm` non revérifié par `kernel.verify`; le kernel expose Peano, sans pipeline `.hvn → certificat` complet. `canonically_equivalent` doit rester distinct de `proved/verified`. | #819 |
 | Convergence MIR/CLI | HEAD expose encore `run` (AST) et `run-mir` (MIR), alors que la décision cible #676 prévoit MIR comme chemin unique puis renommage progressif. Les docs doivent distinguer l'état actuel de la cible. | #676, #711 |
 | Shell `:load` | L'ingestion Turtle utilise `readToEndAlloc(..., maxInt(usize))` et l'ingestion Heaven absorbe les erreurs avec `catch return`. Risque d'allocation non bornée et d'échec silencieux. | #820 |
-| CLI source commands | `parse/check/fmt/doc/transpile` absorbent les erreurs `readFileAlloc` et retournent normalement, ce qui peut faire croire qu'un check a réussi sans lire le fichier. | #826 |
+| CLI source commands | `parse/check/fmt/doc/transpile` absorbaient les erreurs `readFileAlloc` et pouvaient accepter des arbres syntaxiquement invalides ; les commandes doivent échouer avec diagnostic et `fmt` ne doit pas réécrire un fichier malformé. Correctif en PR #827. | #826, #827 |
 | REPL diagnostics | `exprEval/exprFact/exprRule/exprQuery` et `cmdHandleLine` absorbent les erreurs ; l'utilisateur ne reçoit ni résultat ni diagnostic. | #828 |
 | ProofCore ownership | `ProofCore.deinit` libère les théorèmes mais pas les buffers name/statement des axiomes ; `axiom/theorem` n'ont pas d'errdefer sur les allocations partielles. Les pointeurs ProofTerm sont shallow-copiés entre alias et nécessitent un contrat distinct. | #823 |
 
