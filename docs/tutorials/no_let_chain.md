@@ -56,5 +56,7 @@ L'acquisition identique est idempotente dans un même Engine.
   comme un statement separe. Ecrire en une ligne, ou indenter les
   continuations (mais `convertLetIn` multi-ligne est aussi casse).
 - CRLF dans les strings : `"\r\n"` devient des vrais newlines,
-  casse le parse. Utiliser `\n` seul, ou `@net_http_respond`.
+  casse le parse. Utiliser `\\n` seul. Ne pas utiliser `@net_http_respond` :
+  cette primitive est désactivée (`NotSupported`) pour préserver les contrôles
+  de capabilities TCP. Construire la réponse puis l'envoyer avec `@net_write`.
 
