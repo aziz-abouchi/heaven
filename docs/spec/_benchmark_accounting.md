@@ -148,3 +148,8 @@ L'audit indépendant confirme `sha256sum -c codegen/SHA256SUMS` pour les huit ca
 Médianes Heaven : 3,5408 ms sum_squares, 5,8158 ms memory_touch, 7,8023 ms fib_recursive. IC bootstrap 95 % : 3,5352–3,5466 ; 5,6221–6,6708 ; 7,7984–7,8078 ms. Énergie, allocations, octets alloués et copiés restent null. Le rapport complet est `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
 
 La campagne valide la provenance et le lowering statique, mais n'est pas appariée à la baseline. Les différences #62/#86 ne sont pas des deltas causaux. Une expérience A/B appariée dans le même job/hôte, AB/BA randomisé, mêmes fixtures et toolchain, au moins 101 paires et sorties validées est nécessaire avant d'attribuer un gain au prototype.
+
+
+### Bootstrap : échec fermé après nettoyage des pages de statut
+
+La capture #86 montre que `build.sh` modifie temporairement `README.md` et `docs/STATUS.md`. Le workflow enregistre ces chemins dans `build-generated-files.txt`, restaure les fichiers suivis (ou supprime les sorties non suivies), puis capture `post-build-git-status.txt`. Une nouvelle assertion échoue désormais si ce dernier fichier n'est pas vide. Cela transforme le statut post-bootstrap en gate explicite plutôt qu'en simple information d'artefact. Le snapshot final du runner reste nécessaire : cette assertion couvre uniquement la phase bootstrap, pas les étapes suivantes.
