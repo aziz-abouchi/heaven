@@ -148,6 +148,8 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 
 
 ### OPT-019 — Reprise du lowering QBE indexed-i64 sur main courant
+- Automatisation de la mesure : le filtre `pull_request.paths` de `benchmark-campaign.yml` inclut désormais `src/backend/mir_qbe.zig`, `src/core/mir/compile.zig` et `src/core/mir/types.zig`. Les changements de backend/MIR déclenchent ainsi une campagne au lieu de dépendre d'un lancement manuel. La campagne #97 est déclenchée par la mise à jour de ce filtre sur la PR #961 ; ses résultats restent en attente.
+
 
 - Statut : **prototype repris dans PR #961 ; CI et campagne à examiner ; aucun gain causal démontré**.
 - Contexte : l'ancienne branche #950 avait divergé de main (63 commits en avance, 4 en retard au moment de la reprise), ce qui rendait une fusion directe inappropriée.
