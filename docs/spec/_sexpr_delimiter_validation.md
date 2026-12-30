@@ -7,7 +7,7 @@ The S-expression tokenizer and the infix-operator scanners track nested parenthe
 ## Contract
 
 - A closing parenthesis is accepted only when the current nesting depth is positive in every scanner.
-- The S-expression tokenizer rejects a nonzero nesting depth at end of input.
+- The S-expression tokenizer and both infix scanners reject a nonzero nesting depth at end of input.
 - Malformed delimiter sequences return `error.InvalidSyntax`.
 - The tokenizer must not wrap its depth counter or reinterpret malformed input as the unit value.
 
@@ -21,6 +21,6 @@ Option 3 is selected.
 
 ## Validation
 
-The regression tests cover a stray closing delimiter in both S-expression tokenization and infix scans, plus an unterminated nested expression.
+The regression tests cover stray closing delimiters in S-expression tokenization and infix scans, plus unterminated nested expressions in all three paths.
 
 This is a parser correctness hardening. No performance improvement is claimed. The exact commit's CI must pass before the change is considered validated.
