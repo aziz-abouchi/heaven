@@ -3500,7 +3500,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 if (!linked.alive) continue;
                 if (linked.trap_exit) {
                     // O2.4 : un seul message "EXIT". Le sup detecte via is_alive.
-                    try linked.mailbox.append(engine.allocator, exit_marker);
+                    try linked.enqueue(engine.allocator, exit_marker);
                 } else {
                     try stack.append(engine.allocator, linked_id);
                 }
