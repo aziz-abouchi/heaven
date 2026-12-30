@@ -1,0 +1,81 @@
+# Groupes de bindings HM mutuellement récursifs
+
+## Problème
+
+L'enregistrement top-level unitaire installe un placeholder monomorphe pour
+autoriser l'auto-récursion directe. Il ne suffit pas pour un groupe où plusieurs
+déclarations se référencent mutuellement : inférer la première avant d'avoir
+installé les noms suivants produit un faux diagnostic de symbole non lié.
+
+## Contrat
+
+`Infer.registerTopLevelBindingGroup` reçoit un groupe explicite de nœuds Core
+`.bind`. Il :
+
+1. valide tous les identifiants, tags, initialisateurs et noms avant mutation ;
+2. refuse les noms dupliqués dans le groupe ;
+3. installe un placeholder monomorphe pour chaque membre ;
+4. infère chaque RHS dans l'environnement contenant tous les placeholders ;
+5. unifie chaque placeholder avec le type inféré ;
+6. retire les placeholders temporaires, puis généralise les types par rapport à
+   l'environnement extérieur ;
+7. installe les schémas généralisés.
+
+Les bindings restent monomorphes pendant toute l'inférence du groupe. La
+généralisation n'intervient qu'après la résolution de toutes les références
+réciproques.
+
+## Échec et transaction
+
+Les erreurs de validation ou d'inférence restaurent les schémas HM précédents.
+Les substitutions et les nœuds Core éventuellement créés pendant l'inférence
+ne sont pas annulés : après une erreur d'inférence, l'appelant doit abandonner
+le moteur `Infer` concerné. L'installation finale prépare toutes les clés et
+réserve la capacité de la table avant la mutation ; la phase de commit ne fait
+ensuite aucune allocation. Une erreur d'allocation pendant cette préparation
+laisse donc les schémas antérieurs intacts.
+
+Le Store Core n'est jamais restauré par cette API. Les identifiants de nœuds
+créés pendant l'inférence restent donc valides dans le Store.
+
+## Limites
+
+Cette API ne détecte pas elle-même les frontières de groupes dans le programme
+source. Le pont syntaxique et `Typer.checkRoots` enregistrent encore les
+bindings individuellement, dans l'ordre des racines. L'intégration au contrôle
+de fichiers et au LSP exige une représentation explicite des groupes
+mutuellement récursifs dans le Core ou les métadonnées du pont.
+
+Les quantités QTT ne sont pas vérifiées par cette passe HM. Aucun gain de
+performance n'est revendiqué.
+
+## Validation
+
+Les tests couvrent deux fonctions `even` et `odd` qui se référencent
+mutuellement, leurs instanciations indépendantes en `Int` et `Bool`, la
+restauration des schémas après une erreur d'inférence, le rejet des noms
+répétés avec un diagnostic d'erreur dédié et la validation complète avant mutation et l'atomicité de l'environnement face
+aux échecs d'allocation injectés (`FailingAllocator`). La validation CI exacte
+du HEAD de la PR reste requise avant fusion.
+
+
+## Intégration dans le contrôle de module
+
+ `Typer.checkRoots` reconnaît désormais les racines Core `.bind` dont
+l'initialiseur est une `.lambda`. Une séquence contiguë de ces racines est
+transmise en un seul appel à `registerTopLevelBindingGroup`, ce qui rend
+effectives les références mutuelles entre fonctions dans `heaven check` et
+dans le chemin de diagnostic LSP qui réutilise `checkRoots`.
+
+Les racines non fonctionnelles constituent des frontières : elles continuent
+à être inférées dans l'ordre source avec `registerTopLevelBinding`. Les
+déclarations de types/effets/acteurs restent ignorées par l'inférence de
+valeurs. Ce choix ne prétend pas résoudre les dépendances mutuelles séparées
+par une déclaration non fonctionnelle ; le langage ne possède pas encore de
+délimiteur explicite de groupe récursif ni de graphe de dépendances de module.
+Le diagnostic d'une erreur de groupe est actuellement ancré sur la première
+racine du groupe, faute de provenance d'erreur HM plus fine.
+
+Un test de `Typer.checkRoots` vérifie maintenant qu'une première fonction peut
+référencer une seconde définie plus bas, et que les deux schémas généralisés
+restent instanciables avec des types différents après le groupe.

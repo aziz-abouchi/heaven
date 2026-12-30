@@ -215,6 +215,192 @@ pub const Typer = struct {
         return false;
     }
 
+    /// Run the HM engine over source roots in declaration order.
+    /// Complete Core signatures are imported first; only builtins without
+    /// authoritative contracts retain the explicit unknown type.
+    fn isLambdaBinding(self: *Typer, id: Id) bool {
+        if (id == expr.NULL or id >= self.store.len()) return false;
+        const node = self.store.get(id);
+        if (node.tag != .bind) return false;
+        const children = node.span_a.slice(self.store.pool.items);
+        if (children.len != 2) return false;
+        const value_id = children[0];
+        return value_id != expr.NULL and
+            value_id < self.store.len() and
+            self.store.get(value_id).tag == .lambda;
+    }
+
+    fn reportHmError(self: *Typer, err: anyerror, root_id: Id) void {
+        const pos = if (self.node_positions) |map|
+            map.get(root_id) orelse .{ .line = 0, .col = 0 }
+        else
+            .{ .line = 0, .col = 0 };
+        const end_pos = if (self.node_end_positions) |map|
+            map.get(root_id) orelse pos
+        else
+            pos;
+        const code: []const u8 = switch (err) {
+            error.UnboundVariable => "E2001",
+            error.TypeMismatch => "E2002",
+            error.ArityMismatch => "E2003",
+            error.InvalidExprId => "E2004",
+            error.UninitializedBinding => "E2005",
+            error.DuplicateBinding => "E2006",
+            else => "E2099",
+        };
+        const message = switch (err) {
+            error.UnboundVariable => "Symbole non lié dans cette portée.",
+            error.TypeMismatch => "Incompatibilité de types dans cette expression.",
+            error.ArityMismatch => "Nombre d'arguments incompatible avec la fonction.",
+            error.InvalidExprId => "Identifiant d'expression Core invalide.",
+            error.UninitializedBinding => "Déclaration sans initialiseur : le type ne peut pas être inféré par le pont actuel.",
+            error.DuplicateBinding => "Nom déclaré plusieurs fois dans le même groupe de récursion.",
+            error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
+            error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
+            error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
+            else => "Erreur interne pendant l'inférence HM.",
+        };
+        self.diags.errDetailed(pos.line, pos.col, end_pos.line, end_pos.col, code, message, null);
+    }
+
+    pub fn checkRoots(self: *Typer, roots: []const Id) void {
+        var engine = types_mod.Infer.init(self.store, self.allocator);
+        defer engine.deinit();
+
+        const unknown_type = @constCast(self.store).sym("?") catch {
+            self.diags.err(0, 0, "Impossible d'initialiser les types des fonctions natives.");
+            return;
+        };
+        for (Scope.builtin_names) |name| {
+            engine.env.put(name, unknown_type) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'initialisation des types natifs.");
+                return;
+            };
+        }
+
+        const arrow_sym = @constCast(self.store).sym("->") catch {
+            self.diags.err(0, 0, "Impossible de construire le constructeur de fonction.");
+            return;
+        };
+
+        // Import authoritative Core signatures into the HM environment.
+        // A missing parameter or result type means the signature is partial:
+        // do not manufacture a type for it. QTT quantities remain in the
+        // Core signature and are not erased or reinterpreted by HM.
+        for (self.store.function_signatures.items) |signature| {
+            const function_name = self.store.interner.resolve(signature.name);
+            const result_ty = signature.return_type orelse {
+                // A declared but incomplete native contract must not inherit
+                // the permissive unknown placeholder from builtin_names.
+                engine.env.remove(function_name);
+                continue;
+            };
+            var complete = true;
+            for (signature.params) |parameter| {
+                if (parameter.ty == null) {
+                    complete = false;
+                    break;
+                }
+            }
+            if (!complete) {
+                engine.env.remove(function_name);
+                continue;
+            }
+
+            var function_ty = result_ty;
+            var index = signature.params.len;
+            while (index > 0) {
+                index -= 1;
+                const parameter_ty = signature.params[index].ty.?;
+                function_ty = @constCast(self.store).apply(
+                    arrow_sym,
+                    &.{ parameter_ty, function_ty },
+                ) catch {
+                    self.diags.err(0, 0, "Impossible de construire une signature HM depuis Core.");
+                    return;
+                };
+            }
+            engine.env.put(function_name, function_ty) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'import des signatures Core.");
+                return;
+            };
+        }
+
+        // These three builtins have fixed, first-order Boolean contracts.
+        // Keep the remaining native surface explicitly unknown until its
+        // runtime implementation and arity have an authoritative signature.
+        const bool_ty = @constCast(self.store).sym("Bool") catch {
+            self.diags.err(0, 0, "Impossible de construire le type Bool.");
+            return;
+        };
+        const bool_to_bool = @constCast(self.store).apply(arrow_sym, &.{ bool_ty, bool_ty }) catch {
+            self.diags.err(0, 0, "Impossible de construire la signature native de not.");
+            return;
+        };
+        if (engine.env.get("not") == unknown_type) {
+            engine.env.put("not", bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de not.");
+                return;
+            };
+        }
+        const bool_to_bool_to_bool = @constCast(self.store).apply(arrow_sym, &.{ bool_ty, bool_to_bool }) catch {
+            self.diags.err(0, 0, "Impossible de construire la signature native des opérateurs booléens.");
+            return;
+        };
+        if (engine.env.get("and") == unknown_type) {
+            engine.env.put("and", bool_to_bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de and.");
+                return;
+            };
+        }
+        if (engine.env.get("or") == unknown_type) {
+            engine.env.put("or", bool_to_bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de or.");
+                return;
+            };
+        }
+
+        var root_index: usize = 0;
+        while (root_index < roots.len) {
+            const root_id = roots[root_index];
+            if (root_id == expr.NULL or root_id >= self.store.len()) {
+                self.reportHmError(error.InvalidExprId, root_id);
+                root_index += 1;
+                continue;
+            }
+
+            const root_tag = self.store.get(root_id).tag;
+            // Type/effect/actor declarations are marker symbols, not values.
+            if (root_tag != .bind and root_tag != .apply) {
+                root_index += 1;
+                continue;
+            }
+
+            if (root_tag == .bind and self.isLambdaBinding(root_id)) {
+                // Consecutive top-level function equations form one recursive
+                // HM group. Values and non-function roots remain sequencing
+                // boundaries; this avoids accidentally making the whole module
+                // monomorphic during inference.
+                var group_end = root_index + 1;
+                while (group_end < roots.len and self.isLambdaBinding(roots[group_end])) : (group_end += 1) {}
+
+                engine.registerTopLevelBindingGroup(roots[root_index..group_end]) catch |err| {
+                    self.reportHmError(err, root_id);
+                };
+                root_index = group_end;
+                continue;
+            }
+
+            const result = if (root_tag == .bind)
+                engine.registerTopLevelBinding(root_id)
+            else
+                engine.typeOf(root_id);
+
+            result catch |err| self.reportHmError(err, root_id);
+            root_index += 1;
+        }
+    }
+
     pub fn checkAll(self: *Typer) void {
         const count = self.store.len();
         var i: u32 = 0;
@@ -367,4 +553,217 @@ test "typer does not reuse a node type across mutable environments" {
     // 41 here, despite the typing environment now assigning 73.
     try typer.type_env.put(allocator, "contextual_value", 73);
     try std.testing.expectEqual(@as(Type, 73), typer.infer(symbol));
+}
+
+
+test "Typer checkRoots uses persistent HM bindings and reports type errors" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const increment_body = try store.binop("+", x, one);
+    const increment_fn = try store.lambdaNative(&.{"x"}, increment_body);
+    const declaration = try store.bind("increment", increment_fn);
+
+    const increment_sym = try store.sym("increment");
+    const invalid_call = try store.lowerRec(try store.apply(increment_sym, &.{try store.boolean(true)}));
+    const roots = [_]Id{ declaration, invalid_call };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+ 
+test "Typer checkRoots infers mutually recursive top-level function groups" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const even_arg = try store.sym("even_arg");
+    const odd_ref = try store.sym("odd_group");
+    const even_body = try store.apply(odd_ref, &.{even_arg});
+    const even_fn = try store.lambdaNative(&.{"even_arg"}, even_body);
+    const even_decl = try store.bind("even_group", even_fn);
+
+    const odd_arg = try store.sym("odd_arg");
+    const odd_body = try store.sym("odd_arg");
+    const odd_fn = try store.lambdaNative(&.{"odd_arg"}, odd_body);
+    const odd_decl = try store.bind("odd_group", odd_fn);
+
+    const even_int = try store.lowerRec(
+        try store.apply(try store.sym("even_group"), &.{try store.int(1)}),
+    );
+    const odd_bool = try store.lowerRec(
+        try store.apply(try store.sym("odd_group"), &.{try store.boolean(true)}),
+    );
+    const roots = [_]Id{ even_decl, odd_decl, even_int, odd_bool };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 0), diags.items.items.len);
+}
+
+
+test "Typer checkRoots imports complete Core function signatures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const bool_ty = try store.sym("Bool");
+    const parameter_name = try store.interner.intern("value");
+    try store.setFunctionSignature(
+        "native_checked",
+        &.{.{ .name = parameter_name, .ty = bool_ty }},
+        bool_ty,
+    );
+
+    const true_value = try store.boolean(true);
+    const integer = try store.int(1);
+    const valid_call = try store.apply(try store.sym("native_checked"), &.{true_value});
+    const invalid_call = try store.apply(try store.sym("native_checked"), &.{integer});
+    const roots = [_]Id{ valid_call, invalid_call };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+test "Typer checkRoots imports multi-parameter Core signatures as curried arrows" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const bool_ty = try store.sym("Bool");
+    const first_name = try store.interner.intern("first");
+    const second_name = try store.interner.intern("second");
+    try store.setFunctionSignature(
+        "native_select",
+        &.{
+            .{ .name = first_name, .ty = bool_ty },
+            .{ .name = second_name, .ty = bool_ty },
+        },
+        bool_ty,
+    );
+
+    const yes = try store.boolean(true);
+    const no = try store.boolean(false);
+    const integer = try store.int(0);
+    const valid = try store.apply(try store.sym("native_select"), &.{ yes, no });
+    const invalid_second = try store.apply(try store.sym("native_select"), &.{ yes, integer });
+    const roots = [_]Id{ valid, invalid_second };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+test "Typer checkRoots does not invent types for partial Core signatures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const parameter_name = try store.interner.intern("value");
+    const bool_ty = try store.sym("Bool");
+    try store.setFunctionSignature(
+        "print",
+        &.{.{ .name = parameter_name, .ty = null }},
+        bool_ty,
+    );
+
+    const argument = try store.boolean(true);
+    const call = try store.apply(try store.sym("print"), &.{argument});
+    typer.checkRoots(&.{call});
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2001", diags.items.items[0].code);
+}
+
+test "Typer checkRoots enforces known Boolean builtin signatures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const true_value = try store.boolean(true);
+    const false_value = try store.boolean(false);
+    const integer = try store.int(1);
+    const valid_not = try store.apply(try store.sym("not"), &.{true_value});
+    const invalid_not = try store.apply(try store.sym("not"), &.{integer});
+    const valid_and = try store.apply(try store.sym("and"), &.{ true_value, false_value });
+    const invalid_and = try store.apply(try store.sym("and"), &.{ true_value, integer });
+    const valid_or = try store.apply(try store.sym("or"), &.{ false_value, true_value });
+    const invalid_or = try store.apply(try store.sym("or"), &.{ integer, true_value });
+    const roots = [_]Id{ valid_not, invalid_not, valid_and, invalid_and, valid_or, invalid_or };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 3), diags.items.items.len);
+    for (diags.items.items) |diagnostic|
+        try std.testing.expectEqualStrings("E2002", diagnostic.code);
+}
+
+test "Typer checkRoots reports uninitialized declarations distinctly" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+    const declaration = try store.bind("pending", expr.NULL);
+    typer.checkRoots(&.{declaration});
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2005", diags.items.items[0].code);
+}
+
+test "Typer checkRoots reports unbound symbols instead of inventing a type" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const missing = try store.sym("not_declared");
+    const declaration = try store.bind("uses_missing", missing);
+    typer.checkRoots(&.{declaration});
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2001", diags.items.items[0].code);
 }

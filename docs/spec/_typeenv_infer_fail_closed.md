@@ -94,3 +94,115 @@ Cette correction concerne la compilation WASM freestanding, qui échouait
 explicitement à `src/core/heaven_expr.zig:4600` sur l'incompatibilité
 des ensembles d'erreurs. La nouvelle exécution CI du HEAD exact doit confirmer
 la correction.
+
+
+## Enregistrement persistant des déclarations top-level
+
+La nouvelle API `Infer.registerTopLevelBinding(binding_id)` traite explicitement
+un nœud de déclaration `.bind` produit par `Store.bind`. Ce nœud contient
+la valeur dans son premier enfant et un corps `Unit` par défaut dans le second.
+Il ne faut donc pas l'inférer comme un `let` lexical ordinaire : cela ne
+retournerait que le type du corps.
+
+L'API :
+1. installe provisoirement une variable de type monomorphe sous le nom déclaré ;
+2. infère la valeur et unifie son type avec cette variable ;
+3. restaure l'ancien schéma, puis généralise le type résolu ;
+4. enregistre le schéma généralisé dans le moteur HM persistant.
+
+Le placeholder monomorphe permet l'auto-référence d'une déclaration pendant
+l'inférence de sa propre valeur. Les déclarations doivent toutefois être
+enregistrées dans l'ordre source. Les groupes top-level mutuellement récursifs,
+les pré-déclarations de signatures et les environnements de module incrémentaux
+avec invalidation de dépendances ne sont pas encore pris en charge.
+
+Quatre tests couvrent la généralisation/instanciation d'une identité à `Int`
+et `Bool`, le rejet d'une application avec un argument incompatible,
+l'auto-référence directe et le rejet des identifiants invalides / nœuds non-`bind`.
+
+Cette tranche fournit l'API nécessaire à un environnement HM persistant ;
+elle ne branche pas encore le moteur sur `Typer`, `heaven check` ou le LSP.
+Aucune amélioration de performance n'est revendiquée.
+
+
+## Branchement du moteur HM dans le contrôle de fichiers et le LSP
+
+Le passage suivant branche désormais le moteur HM persistant sur les racines
+produites par `Bridge.buildFile` :
+
+- `Typer.checkRoots(roots)` crée un moteur HM par passe de vérification ;
+- les racines top-level `.bind` sont enregistrées dans l'ordre source par
+  `registerTopLevelBinding` ;
+- les racines `.apply` (expressions/appels) sont inférées dans le même
+  environnement ;
+- les symboles marqueurs émis pour les déclarations de types, effets, acteurs,
+  signatures et preuves sont ignorés par l'inférence de valeurs ;
+- les erreurs HM sont converties en diagnostics localisés avec codes stables
+  `E2001` (symbole non lié), `E2002` (incompatibilité), `E2003`
+  (arité), `E2004` (ID Core invalide) et `E2099` (autre erreur HM) ;
+- `heaven check` et les diagnostics LSP appellent désormais `checkRoots`
+  au lieu de parcourir tous les nœuds du Store avec le Typer legacy.
+
+Les noms de builtins sont centralisés dans `Scope.builtin_names`. En attendant
+des signatures natives explicites, ils sont injectés dans HM avec le type
+permissif `?`. Par conséquent, cette tranche détecte les erreurs sur les
+fonctions définies dans le fichier, mais **ne vérifie pas encore les types des
+appels aux builtins**. Les imports/modules et les signatures d'API externes ne
+sont pas encore résolus par ce moteur.
+
+Deux tests ciblent le parcours intégré : rejet d'un appel de fonction top-level
+avec un argument incompatible, et diagnostic d'un symbole non déclaré.
+L'ancien `Typer.checkAll` demeure présent pour compatibilité avec ses tests,
+mais n'est plus utilisé par `heaven check` ni par le LSP.
+
+La CI exacte de cette branche reste requise avant de qualifier le branchement
+de validé.
+
+
+## Diagnostic des déclarations sans initialiseur
+
+Le pont syntaxique actuel construit un nœud `.bind` dont la valeur vaut
+`expr.NULL` lorsqu'une déclaration `var` ne possède pas d'initialiseur.
+Ce cas est distinct d'un identifiant Core hors bornes : le moteur HM le
+signale désormais comme `UninitializedBinding`, traduit en diagnostic
+`E2005`. Le pont ne conserve pas encore de type explicite exploitable pour
+ces déclarations ; aucune inférence implicite n'est inventée. La prise en
+charge de déclarations mutables non initialisées nécessite une règle de
+typage et une représentation de leur annotation explicites.
+
+
+## Signatures natives vérifiées
+
+Le passage HM de `Typer.checkRoots` ne traite plus les trois primitives
+booléennes suivantes comme des types inconnus :
+
+- `not : Bool -> Bool`
+- `and : Bool -> Bool -> Bool`
+- `or : Bool -> Bool -> Bool`
+
+Les flèches sont curryfiées dans Core. Les tests vérifient les applications
+valides et le rejet d'arguments `Int` à la place de `Bool` (diagnostic E2002).
+Cette liste est volontairement minimale : les autres noms de `Scope.builtin_names`
+restent associés à `?` tant que leur contrat d'arité, de types d'entrée et de
+type de sortie n'est pas relié à une signature native faisant autorité. Une
+signature absente n'est pas remplacée par une supposition.
+
+## Import des signatures Core dans HM
+
+`Typer.checkRoots` importe désormais les entrées complètes de
+`Store.function_signatures` dans l'environnement HM. Une signature n'est
+importée que si son type de résultat et le type de chacun de ses paramètres
+sont présents. Une signature partielle est ignorée plutôt que complétée par
+un type inventé. La construction de la flèche HM est curryfiée de droite à
+gauche.
+
+Les quantités QTT restent conservées dans `FunctionSignature`, mais cette
+étape ne les vérifie pas et ne les réduit pas à une multiplicité implicite :
+elle ne projette que les types paramètre/résultat nécessaires à l'inférence
+HM. Les signatures Core explicites priment sur les contrats booléens de
+secours de `Typer`. Un test déclare une fonction native `Bool -> Bool`,
+vérifie l'appel avec `Bool` et attend E2002 pour un argument `Int`.
+
+Le test négatif couvre également une signature partielle (paramètre sans type) : elle n'est pas importée, et l'appel correspondant reste non lié (E2001). L'absence d'information de type ne devient donc pas un contrat permissif implicite.
+
+Une signature Core déclarée mais partielle masque également le placeholder permissif éventuellement injecté pour un builtin de même nom. Ainsi, `print` avec un paramètre sans type n'est pas accepté comme `?` : son contrat incomplet retire le binding HM et l'appel produit E2001. Une API explicitement déclarée mais insuffisamment spécifiée ne bénéficie donc pas du fallback réservé aux natives sans déclaration.

@@ -258,6 +258,8 @@ pub const LinearChecker = struct {
 
 pub const TypeError = error{
     InvalidExprId,
+    UninitializedBinding,
+    DuplicateBinding,
     UnboundVariable,
     TypeMismatch,
     ArityMismatch,
@@ -806,6 +808,188 @@ pub const Infer = struct {
             },
             .relation => self.relation(),
         };
+    }
+
+    /// Register a module-level Core binding in this persistent HM engine.
+    ///
+    /// Store.bind encodes a declaration as [value, body], with Unit as the
+    /// default body. A module declaration must register/generalize its value;
+    /// treating the whole node as a lexical let would infer only that Unit body.
+    ///
+    /// The binding is first installed monomorphically so direct self-recursion
+    /// can constrain its own type. After inferring the value, the placeholder
+    /// is unified and generalized. Declarations must be registered in source
+    /// order; mutually recursive top-level groups are not handled by this API.
+    pub fn registerTopLevelBinding(self: *Infer, binding_id: Id) TypeError!Id {
+        if (binding_id == expr.NULL or binding_id >= self.store.len())
+            return error.InvalidExprId;
+        const binding_node = self.store.get(binding_id);
+        if (binding_node.tag != .bind) return error.ExtensionNotLowered;
+
+        const children = binding_node.span_a.slice(self.store.pool.items);
+        if (children.len != 2) return error.ExtensionNotLowered;
+        const value_id = children[0];
+        if (value_id == expr.NULL) return error.UninitializedBinding;
+        const name = self.store.interner.resolve(binding_node.payload);
+
+        const placeholder = try self.freshTypeVar();
+        const mono_quantified = try self.env.allocator.alloc([]const u8, 0);
+        var mono = TypeScheme{ .ty = placeholder, .quantified = mono_quantified };
+        var mono_owned = true;
+        errdefer if (mono_owned) self.deinitScheme(&mono);
+
+        const previous = try self.replaceScheme(name, mono);
+        mono_owned = false;
+        var temporary_binding_active = true;
+        errdefer if (temporary_binding_active) self.restoreScheme(name, previous);
+
+        const value_type = try self.typeOf(value_id);
+        try self.unify(placeholder, value_type);
+
+        self.restoreScheme(name, previous);
+        temporary_binding_active = false;
+
+        var generalized = try self.generalize(placeholder);
+        var generalized_owned = true;
+        errdefer if (generalized_owned) self.deinitScheme(&generalized);
+
+        const replaced = try self.replaceScheme(name, generalized);
+        generalized_owned = false;
+        if (replaced) |old_scheme| {
+            var old = old_scheme;
+            self.deinitScheme(&old);
+        }
+
+        return try self.resolveType(placeholder);
+    }
+
+    /// Register a mutually recursive top-level group as one HM binding unit.
+    ///
+    /// All names receive monomorphic placeholders before any body is inferred.
+    /// This permits mutual recursion while preventing premature polymorphic
+    /// instantiation inside the group. Schemes are generalized only after every
+    /// body has constrained the shared placeholders.
+    ///
+    /// The operation restores the previous schemes if inference fails. It does
+    /// not roll back Store nodes or substitutions created while attempting the
+    /// inference; callers should discard the Infer engine after an error.
+    pub fn registerTopLevelBindingGroup(self: *Infer, binding_ids: []const Id) TypeError!void {
+        if (binding_ids.len == 0) return;
+
+        const Pending = struct {
+            name: []const u8,
+            value_id: Id,
+            placeholder: Id,
+            previous: ?TypeScheme = null,
+        };
+        const allocator = self.env.allocator;
+        const pending = try allocator.alloc(Pending, binding_ids.len);
+        defer allocator.free(pending);
+
+        // Validate the entire group before mutating the HM environment.
+        for (binding_ids, 0..) |binding_id, index| {
+            if (binding_id == expr.NULL or binding_id >= self.store.len())
+                return error.InvalidExprId;
+            const node = self.store.get(binding_id);
+            if (node.tag != .bind) return error.ExtensionNotLowered;
+            const children = node.span_a.slice(self.store.pool.items);
+            if (children.len != 2) return error.ExtensionNotLowered;
+            if (children[0] == expr.NULL) return error.UninitializedBinding;
+
+            const name = self.store.interner.resolve(node.payload);
+            for (pending[0..index]) |earlier| {
+                if (std.mem.eql(u8, earlier.name, name))
+                    return error.DuplicateBinding;
+            }
+            pending[index] = .{
+                .name = name,
+                .value_id = children[0],
+                .placeholder = expr.NULL,
+            };
+        }
+
+        var installed: usize = 0;
+        errdefer {
+            while (installed > 0) {
+                installed -= 1;
+                self.restoreScheme(pending[installed].name, pending[installed].previous);
+            }
+        }
+
+        // Install every monomorphic placeholder before checking any RHS.
+        for (pending) |*item| {
+            item.placeholder = try self.freshTypeVar();
+            const quantified = try allocator.alloc([]const u8, 0);
+            var mono = TypeScheme{ .ty = item.placeholder, .quantified = quantified };
+            const previous = self.replaceScheme(item.name, mono) catch |err| {
+                self.deinitScheme(&mono);
+                return err;
+            };
+            item.previous = previous;
+            installed += 1;
+        }
+
+        // Infer all definitions in the environment containing the whole group.
+        for (pending) |item| {
+            const value_type = try self.typeOf(item.value_id);
+            try self.unify(item.placeholder, value_type);
+        }
+
+        // Remove temporary placeholders before generalization. The outer
+        // environment is then exactly the one against which each scheme is
+        // generalized.
+        while (installed > 0) {
+            installed -= 1;
+            self.restoreScheme(pending[installed].name, pending[installed].previous);
+        }
+
+        const generalized = try allocator.alloc(TypeScheme, pending.len);
+        defer allocator.free(generalized);
+        var generalized_count: usize = 0;
+        errdefer {
+            for (generalized[0..generalized_count]) |*scheme|
+                self.deinitScheme(scheme);
+        }
+        for (pending, 0..) |item, index| {
+            generalized[index] = try self.generalize(item.placeholder);
+            generalized_count += 1;
+        }
+
+        // Prepare all allocations before mutating the final environment.
+        // This makes the commit phase allocation-free and therefore atomic
+        // with respect to allocator failures.
+        var new_key_count: usize = 0;
+        for (pending) |item| {
+            if (!self.schemes.contains(item.name)) new_key_count += 1;
+        }
+        try self.schemes.ensureUnusedCapacity(new_key_count);
+        const prepared_keys = try allocator.alloc(?[]u8, pending.len);
+        @memset(prepared_keys, null);
+        defer {
+            for (prepared_keys) |maybe_key| {
+                if (maybe_key) |key| allocator.free(key);
+            }
+            allocator.free(prepared_keys);
+        }
+        for (pending, 0..) |item, index| {
+            prepared_keys[index] = if (self.schemes.contains(item.name))
+                null
+            else
+                try allocator.dupe(u8, item.name);
+        }
+
+        // No operation below this point can allocate or fail.
+        for (pending, 0..) |item, index| {
+            if (self.schemes.getPtr(item.name)) |slot| {
+                var old_scheme = slot.*;
+                slot.* = generalized[index];
+                self.deinitScheme(&old_scheme);
+            } else {
+                self.schemes.putAssumeCapacity(prepared_keys[index].?, generalized[index]);
+                prepared_keys[index] = null;
+            }
+            generalized_count -= 1;
+        }
     }
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
@@ -1529,4 +1713,242 @@ test "TypeEnv.infer rejects an unbound symbol" {
     const missing = try store.sym("not_in_environment");
     const lowered = try store.lowerRec(missing);
     try std.testing.expectError(error.UnboundVariable, env.infer(&store, lowered));
+}
+
+
+
+test "HM registers a top-level polymorphic binding for later declarations" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const declaration = try store.bind("identity", identity);
+    _ = try infer.registerTopLevelBinding(declaration);
+
+    const identity_sym = try store.sym("identity");
+    const integer_call = try store.lowerRec(try store.apply(identity_sym, &.{try store.int(7)}));
+    const integer_type = try infer.typeOf(integer_call);
+    const integer_text = try infer.typeStr(&infer.subst, integer_type, allocator);
+    defer allocator.free(integer_text);
+    try std.testing.expectEqualStrings("Int", integer_text);
+
+    const boolean_call = try store.lowerRec(try store.apply(identity_sym, &.{try store.boolean(true)}));
+    const boolean_type = try infer.typeOf(boolean_call);
+    const boolean_text = try infer.typeStr(&infer.subst, boolean_type, allocator);
+    defer allocator.free(boolean_text);
+    try std.testing.expectEqualStrings("Bool", boolean_text);
+}
+
+test "HM top-level binding rejects a later application with the wrong type" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const one = try store.int(1);
+    const body = try store.binop("+", x, one);
+    const increment = try store.lambdaNative(&.{"x"}, body);
+    const declaration = try store.bind("increment", increment);
+    _ = try infer.registerTopLevelBinding(declaration);
+
+    const increment_sym = try store.sym("increment");
+    const invalid_call = try store.lowerRec(try store.apply(increment_sym, &.{try store.boolean(true)}));
+    try std.testing.expectError(error.TypeMismatch, infer.typeOf(invalid_call));
+}
+
+test "HM top-level registration distinguishes uninitialized bindings from invalid IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+    const declaration = try store.bind("uninitialized", expr.NULL);
+    try std.testing.expectError(error.UninitializedBinding, infer.registerTopLevelBinding(declaration));
+}
+
+test "HM top-level registration rejects invalid and non-binding Core IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    try std.testing.expectError(error.InvalidExprId, infer.registerTopLevelBinding(expr.NULL));
+    const value = try store.int(1);
+    try std.testing.expectError(error.ExtensionNotLowered, infer.registerTopLevelBinding(value));
+}
+
+
+
+test "HM top-level binding groups support mutual recursion" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x_even = try store.sym("x");
+    const odd_ref = try store.sym("odd");
+    const even_body = try store.apply(odd_ref, &.{x_even});
+    const even_fn = try store.lambdaNative(&.{"x"}, even_body);
+    const even_decl = try store.bind("even", even_fn);
+
+    const x_odd = try store.sym("x");
+    const even_ref = try store.sym("even");
+    const odd_body = try store.apply(even_ref, &.{x_odd});
+    const odd_fn = try store.lambdaNative(&.{"x"}, odd_body);
+    const odd_decl = try store.bind("odd", odd_fn);
+
+    try infer.registerTopLevelBindingGroup(&.{ even_decl, odd_decl });
+
+    const even_call = try store.lowerRec(try store.apply(try store.sym("even"), &.{try store.int(2)}));
+    const even_type = try infer.typeOf(even_call);
+    const even_text = try infer.typeStr(&infer.subst, even_type, allocator);
+    defer allocator.free(even_text);
+    try std.testing.expectEqualStrings("Int", even_text);
+
+    const odd_call = try store.lowerRec(try store.apply(try store.sym("odd"), &.{try store.boolean(false)}));
+    const odd_type = try infer.typeOf(odd_call);
+    const odd_text = try infer.typeStr(&infer.subst, odd_type, allocator);
+    defer allocator.free(odd_text);
+    try std.testing.expectEqualStrings("Bool", odd_text);
+}
+
+test "HM top-level binding groups restore schemes after inference failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const g_ref = try store.sym("group_g");
+    const f_decl = try store.bind("group_f", g_ref);
+
+    const one = try store.int(1);
+    const truth = try store.boolean(true);
+    const bad_body = try store.binop("+", one, truth);
+    const g_decl = try store.bind("group_g", bad_body);
+
+    try std.testing.expectError(
+        error.TypeMismatch,
+        infer.registerTopLevelBindingGroup(&.{ f_decl, g_decl }),
+    );
+    try std.testing.expect(!infer.schemes.contains("group_f"));
+    try std.testing.expect(!infer.schemes.contains("group_g"));
+}
+
+test "HM top-level binding groups restore replaced outer schemes on failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("saved_x");
+    const identity = try store.lambdaNative(&.{"saved_x"}, x);
+    const original = try store.bind("preserved_name", identity);
+    _ = try infer.registerTopLevelBinding(original);
+
+    const g_ref = try store.sym("group_g_restore");
+    const replacement = try store.bind("preserved_name", g_ref);
+    const one = try store.int(1);
+    const truth = try store.boolean(true);
+    const invalid = try store.bind("group_g_restore", try store.binop("+", one, truth));
+
+    try std.testing.expectError(
+        error.TypeMismatch,
+        infer.registerTopLevelBindingGroup(&.{ replacement, invalid }),
+    );
+
+    const preserved_call = try store.lowerRec(
+        try store.apply(try store.sym("preserved_name"), &.{try store.boolean(false)}),
+    );
+    const preserved_type = try infer.typeOf(preserved_call);
+    const preserved_text = try infer.typeStr(&infer.subst, preserved_type, allocator);
+    defer allocator.free(preserved_text);
+    try std.testing.expectEqualStrings("Bool", preserved_text);
+}
+
+test "HM top-level binding group commit remains atomic under allocation failure" {
+    for (0..64) |fail_after| {
+        const allocator = std.testing.allocator;
+        var store = Store.init(allocator);
+        defer store.deinit();
+
+        const one = try store.int(1);
+        const two = try store.int(2);
+        const first = try store.bind("oom_group_first", one);
+        const second = try store.bind("oom_group_second", two);
+
+        var failing = std.testing.FailingAllocator.init(allocator, .{});
+        failing.fail_index = failing.alloc_index + fail_after;
+        var infer = Infer.init(&store, failing.allocator());
+        const result = infer.registerTopLevelBindingGroup(&.{ first, second });
+
+        if (failing.has_induced_failure) {
+            try std.testing.expectError(error.OutOfMemory, result);
+            try std.testing.expectEqual(@as(usize, 0), infer.schemes.count());
+        } else {
+            try result;
+            try std.testing.expectEqual(@as(usize, 2), infer.schemes.count());
+        }
+        infer.deinit();
+    }
+}
+
+test "HM top-level binding groups reject duplicate names before mutation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const one = try store.int(1);
+    const first = try store.bind("duplicate_group_name", one);
+    const second = try store.bind("duplicate_group_name", one);
+    try std.testing.expectError(
+        error.DuplicateBinding,
+        infer.registerTopLevelBindingGroup(&.{ first, second }),
+    );
+    try std.testing.expect(!infer.schemes.contains("duplicate_group_name"));
+}
+
+test "HM top-level binding groups validate all members before mutation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+
+    const one = try store.int(1);
+    const valid = try store.bind("valid_group_member", one);
+    try std.testing.expectError(
+        error.InvalidExprId,
+        infer.registerTopLevelBindingGroup(&.{ valid, expr.NULL }),
+    );
+    try std.testing.expect(!infer.schemes.contains("valid_group_member"));
+    infer.deinit();
+}
+
+test "HM top-level registration supports direct self recursion" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const n = try store.sym("n");
+    const self_ref = try store.sym("repeat");
+    const recursive_body = try store.apply(self_ref, &.{n});
+    const recursive_fn = try store.lambdaNative(&.{"n"}, recursive_body);
+    const declaration = try store.bind("repeat", recursive_fn);
+
+    _ = try infer.registerTopLevelBinding(declaration);
+    const call = try store.lowerRec(try store.apply(self_ref, &.{try store.int(3)}));
+    _ = try infer.typeOf(call);
 }
