@@ -341,6 +341,9 @@ pub const Infer = struct {
     env: TypeEnv,
     schemes: std.StringHashMap(TypeScheme),
     next_var: u32 = 0,
+    // Active nested unification transaction. Keys remain owned by subst;
+    // the trail only records which insertions must be removed on rollback.
+    active_trail: ?*std.ArrayListUnmanaged([]const u8) = null,
 
     pub fn init(store: *const Store, allocator: std.mem.Allocator) Infer {
         return .{
@@ -375,14 +378,30 @@ pub const Infer = struct {
         snapshot.* = .{};
     }
 
-    /// Infer one root without retaining partial unification after an error.
-    /// This lets a module checker continue with independent roots safely.
+    fn rollbackTrail(self: *Infer, trail: *std.ArrayListUnmanaged([]const u8), checkpoint: usize) void {
+        while (trail.items.len > checkpoint) {
+            const key = trail.pop().?;
+            if (self.subst.fetchRemove(key)) |removed| {
+                self.env.allocator.free(removed.key);
+            }
+        }
+    }
+
+    /// Infer one root transactionally. Successful insertions remain in the
+    /// substitution; failed roots remove only bindings inserted since entry.
+    /// Nested calls share the outer trail and therefore remain rollback-safe.
     pub fn typeOfIsolated(self: *Infer, id: Id) TypeError!Id {
-        var snapshot = try self.snapshotSubstitution();
-        errdefer self.rollbackSubstitution(&snapshot);
-        const result = try self.typeOf(id);
-        self.deinitSubstitution(&snapshot);
-        return result;
+        var local_trail: std.ArrayListUnmanaged([]const u8) = .{};
+        const parent_trail = self.active_trail;
+        const trail = parent_trail orelse &local_trail;
+        const checkpoint = trail.items.len;
+        if (parent_trail == null) self.active_trail = trail;
+        defer if (parent_trail == null) {
+            self.active_trail = null;
+            local_trail.deinit(self.env.allocator);
+        };
+        errdefer self.rollbackTrail(trail, checkpoint);
+        return try self.typeOf(id);
     }
 
     fn deinitScheme(self: *Infer, scheme: *TypeScheme) void {
@@ -653,8 +672,22 @@ pub const Infer = struct {
         if (try self.occurs(name, resolved)) return error.TypeMismatch;
 
         const key = try self.env.allocator.dupe(u8, name);
-        errdefer self.env.allocator.free(key);
-        try self.subst.put(self.env.allocator, key, resolved);
+        if (self.active_trail) |trail| {
+            // Record ownership before publishing the map entry. If either
+            // allocation fails, the enclosing transaction can still unwind.
+            trail.append(self.env.allocator, key) catch |err| {
+                self.env.allocator.free(key);
+                return err;
+            };
+            self.subst.put(self.env.allocator, key, resolved) catch |err| {
+                _ = trail.pop();
+                self.env.allocator.free(key);
+                return err;
+            };
+        } else {
+            errdefer self.env.allocator.free(key);
+            try self.subst.put(self.env.allocator, key, resolved);
+        }
     }
 
     fn unify(self: *Infer, left: Id, right: Id) TypeError!void {
