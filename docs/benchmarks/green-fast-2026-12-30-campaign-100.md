@@ -28,7 +28,7 @@ Médianes murales en ms :
 Ratios Heaven/C : **1,263×**, **1,174×**, **1,884×**.
 
 IC bootstrap 95 % des médianes Heaven :
-- somme : 4,8383–4,8559 ms ;
+- somme : 4,8372–4,8559 ms ;
 - mémoire : 8,1826–8,2638 ms ;
 - Fibonacci : 9,0672–9,0745 ms.
 
