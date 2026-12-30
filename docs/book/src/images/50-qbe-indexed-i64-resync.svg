@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420">
+  <rect width="960" height="420" rx="18" fill="#101820"/>
+  <text x="48" y="52" fill="#f3f6f8" font-family="sans-serif" font-size="25" font-weight="700">QBE · indexed i64 memory lowering</text>
+  <text x="48" y="82" fill="#aebbc5" font-family="sans-serif" font-size="15">Structural code-generation change · performance gain not yet established</text>
+  <rect x="48" y="118" width="405" height="238" rx="12" fill="#1d2b36" stroke="#718494"/>
+  <rect x="507" y="118" width="405" height="238" rx="12" fill="#1d2b36" stroke="#718494"/>
+  <text x="74" y="153" fill="#d9e3ea" font-family="sans-serif" font-size="19" font-weight="700">Generic helper path</text>
+  <text x="533" y="153" fill="#d9e3ea" font-family="sans-serif" font-size="19" font-weight="700">Inline QBE path</text>
+  <g font-family="monospace" font-size="16" fill="#d9e3ea">
+    <text x="74" y="205">call $__peek_int64(base, index)</text>
+    <text x="74" y="245" fill="#9fb0bc">  ABI / call boundary</text>
+    <text x="74" y="285" fill="#9fb0bc">  helper body</text>
+    <text x="533" y="205">%off =l mul %index, 8</text>
+    <text x="533" y="245">%addr =l add %base, %off</text>
+    <text x="533" y="285">%value =l loadl %addr</text>
+  </g>
+  <path d="M455 237 H500" stroke="#9fb0bc" stroke-width="2" fill="none"/>
+  <path d="M490 229 L500 237 L490 245" stroke="#9fb0bc" stroke-width="2" fill="none"/>
+  <text x="48" y="390" fill="#aebbc5" font-family="sans-serif" font-size="14">Arity-gated lowering; other extern calls retain the generic path. Bounds and pointer validity are unchanged.</text>
+</svg>
