@@ -49,6 +49,20 @@ la généralisation et l'instanciation HM de `Infer`.
   Une réutilisation persistante nécessiterait un contrat d'invalidation et
   de propriété du Store.
 
+## Représentation canonique des variables HM
+
+Les noms internes `_tN` reflètent l'historique de création des variables dans
+un moteur `Infer`. Ils ne constituent pas une identité sémantique et ne doivent
+pas rendre le résultat observable dépendant des inférences antérieures.
+`Infer.typeStr` renumérote donc les variables libres par première occurrence
+dans le type rendu. Deux types alpha-équivalents ont ainsi une représentation
+textuelle stable, par exemple `_t2 -> _t2` devient `_t0 -> _t0`.
+
+Un test infère deux fois la même lambda identité dans un même moteur et vérifie
+que les deux rendus sont identiques. Le test des variables libres importées
+vérifie séparément que la variable du paramètre et celle de l'environnement
+restent distinctes après canonicalisation.
+
 ## Validation
 
 Tests ajoutés pour un littéral entier, un binding monomorphe et la propagation
