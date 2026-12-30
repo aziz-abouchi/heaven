@@ -119,8 +119,11 @@ pub const EvalError = error{
     StoreCapacityExceeded,
 };
 
+/// Shared bound for source-pattern arity across clauses and REPL call buffers.
+pub const MAX_FUNCTION_PATTERN_ARITY: usize = 16;
+
 pub const FunctionClause = struct {
-    patterns: [16]expr.Id,
+    patterns: [MAX_FUNCTION_PATTERN_ARITY]expr.Id,
     num_patterns: u8,
     guard: ?Id = null,
     body: expr.Id,
@@ -169,7 +172,7 @@ pub const FunctionDef = struct {
 
     pub fn addClause(self: *FunctionDef, patterns: []const Id, body: Id, ret_type: ?Id) AddClauseError!void {
         if (self.num_clauses >= 64) return error.TooManyClauses;
-        if (patterns.len > 16) return error.ArityTooHigh;
+        if (patterns.len > MAX_FUNCTION_PATTERN_ARITY) return error.ArityTooHigh;
         var clause = FunctionClause{
             .patterns = undefined,
             .num_patterns = @intCast(patterns.len),
