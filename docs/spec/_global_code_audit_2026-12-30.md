@@ -24,6 +24,7 @@
 | Stubs WASI/Windows à faux succès | WebRTC `init/send` réussissent sans backend, SDP est vide/no-op, et `installShutdownHandler` WASI/freestanding retourne true sans installer de handler. | #817 |
 | Modes de préemption incohérents | `PreemptMode` est réduit à `preempt_armed: bool`; `Engine.eval` applique les checks fuel + horloge quel que soit le mode demandé. Les stubs timer sont masqués par le fallback horloge. | #818 |
 | Frontière de preuve/kernel | `mlcpd_equiv` produit un `ProofTerm` non revérifié par `kernel.verify`; le kernel expose Peano, sans pipeline `.hvn → certificat` complet. `canonically_equivalent` doit rester distinct de `proved/verified`. | #819 |
+| Convergence MIR/CLI | HEAD expose encore `run` (AST) et `run-mir` (MIR), alors que la décision cible #676 prévoit MIR comme chemin unique puis renommage progressif. Les docs doivent distinguer l'état actuel de la cible. | #676, #711 |
 
 ## Code à ne pas classer à tort comme mort
 
