@@ -106,9 +106,10 @@ jobs:
           OUT="$RUNNER_TEMP/heaven-benchmark/codegen"
           mkdir -p "$OUT"
           for workload in fib_recursive memory_touch; do
-            ./zig-out/bin/heaven compile-qbe "bench/compare/programs/$workload.hvn" -o "$OUT/$workload.bin"
+            ./zig-out/bin/heaven compile-qbe "bench/compare/programs/$workload.hvn" -o ".zig-qbe-tmp/$workload.bin"
             cp .zig-qbe-tmp/prog.ssa "$OUT/$workload.ssa"
             cp .zig-qbe-tmp/prog.s "$OUT/$workload.qbe.s"
+            cp ".zig-qbe-tmp/$workload.bin" "$OUT/$workload.bin"
             objdump -dr --no-show-raw-insn "$OUT/$workload.bin" > "$OUT/$workload.disasm"
           done
           sha256sum "$OUT"/* > "$OUT/SHA256SUMS"
