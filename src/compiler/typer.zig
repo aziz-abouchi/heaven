@@ -238,7 +238,13 @@ pub const Typer = struct {
                 self.diags.err(0, 0, "Racine Core invalide produite par le pont syntaxique.");
                 continue;
             }
-            const result = if (self.store.get(root_id).tag == .bind)
+            const root_tag = self.store.get(root_id).tag;
+            // The bridge also emits marker symbols for type/effect/actor
+            // declarations. They are not value expressions and must not be
+            // reported as unbound HM variables. Test declarations are calls.
+            if (root_tag != .bind and root_tag != .apply) continue;
+
+            const result = if (root_tag == .bind)
                 engine.registerTopLevelBinding(root_id)
             else
                 engine.typeOf(root_id);
