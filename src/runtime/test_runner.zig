@@ -3,6 +3,42 @@ const builtin = @import("builtin");
 const platform = @import("platform");
 const heaven_expr_mod = @import("heaven_expr");
 
+fn asciiTerminalText(allocator: std.mem.Allocator, input: []const u8) ![]u8 {
+    var output = std.ArrayListUnmanaged(u8){};
+    errdefer output.deinit(allocator);
+    var i: usize = 0;
+    while (i < input.len) {
+        const replacements = .{
+            .{ "✓", "PASS" },
+            .{ "✗", "FAIL" },
+            .{ "→", "->" },
+            .{ "·", "INFO" },
+            .{ "──", "--" },
+            .{ "─", "-" },
+        };
+        inline for (replacements) |entry| {
+            if (std.mem.startsWith(u8, input[i..], entry[0])) {
+                try output.appendSlice(allocator, entry[1]);
+                i += entry[0].len;
+                break;
+            }
+        } else if (input[i] < 0x80) {
+            try output.append(allocator, input[i]);
+            i += 1;
+        } else {
+            // Preserve every non-ASCII byte reversibly while keeping the
+            // terminal stream ASCII-only (also handles invalid UTF-8).
+            const byte = input[i];
+            const hex = "0123456789ABCDEF";
+            try output.appendSlice(allocator, "\\x");
+            try output.append(allocator, hex[@as(usize, byte >> 4)]);
+            try output.append(allocator, hex[@as(usize, byte & 0x0f)]);
+            i += 1;
+        }
+    }
+    return output.toOwnedSlice(allocator);
+}
+
 fn cpuNs(usage: anytype) u64 {
     return @as(u64, @intCast(usage.utime.sec + usage.stime.sec)) * std.time.ns_per_s +
         @as(u64, @intCast(usage.utime.usec + usage.stime.usec)) * std.time.ns_per_us;
@@ -115,7 +151,9 @@ pub fn runTestFile(allocator: std.mem.Allocator, path: []const u8) !bool {
     const C_BOLD = if (use_color) "\x1b[1m" else "";
     const C_RESET = if (use_color) "\x1b[0m" else "";
 
-    platform.debug.print("── Running tests from {s} ──\n\n", .{path});
+    const display_path = try asciiTerminalText(allocator, path);
+    defer allocator.free(display_path);
+    platform.debug.print("== Running tests from {s} ==\n\n", .{display_path});
 
     var passed: usize = 0;
     var failed: usize = 0;
@@ -135,7 +173,9 @@ pub fn runTestFile(allocator: std.mem.Allocator, path: []const u8) !bool {
 
     for (statements.items) |stmt| {
         if (isSkippable(stmt)) continue;
-        const name = displayName(stmt);
+        const raw_name = displayName(stmt);
+        const name = try asciiTerminalText(allocator, raw_name);
+        defer allocator.free(name);
         const payload = std.mem.trim(u8, stmt, " \t\r\n");
 
         const ru0 = platform.profiler.getResourceUsage();
@@ -150,10 +190,10 @@ pub fn runTestFile(allocator: std.mem.Allocator, path: []const u8) !bool {
             const cpu_ns = if (cpu1 >= cpu0) cpu1 - cpu0 else 0;
             total_wall_ns += wall_ns;
             total_cpu_ns += cpu_ns;
-            platform.debug.print("{s}✗{s} {s} {s}({d:.2}ms, cpu {d:.2}ms){s}\n  {s}error:{s} {}\n", .{
+            platform.debug.print("{s}[FAIL]{s} {s} {s}({d:.2}ms, cpu {d:.2}ms){s}\n  {s}error:{s} {s}\n", .{
                 C_RED,                                          C_RESET,                                       name,    C_DIM,
                 @as(f64, @floatFromInt(wall_ns)) / 1_000_000.0, @as(f64, @floatFromInt(cpu_ns)) / 1_000_000.0, C_RESET, C_RED,
-                C_RESET,                                        err,
+                C_RESET,                                        @errorName(err),
             });
             failed += 1;
             continue;
@@ -184,14 +224,16 @@ pub fn runTestFile(allocator: std.mem.Allocator, path: []const u8) !bool {
             (std.mem.startsWith(u8, result, "✓") or
                 std.mem.indexOf(u8, result, ": ✓") != null);
 
+        const display_result = try asciiTerminalText(allocator, result);
+        defer allocator.free(display_result);
         if (is_fail) {
-            platform.debug.print("{s}✗{s} {s} → {s} {s}\n", .{ C_RED, C_RESET, name, result, timing });
+            platform.debug.print("{s}[FAIL]{s} {s} -> {s} {s}\n", .{ C_RED, C_RESET, name, display_result, timing });
             failed += 1;
         } else if (is_pass) {
-            platform.debug.print("{s}✓{s} {s} → {s} {s}\n", .{ C_GREEN, C_RESET, name, result, timing });
+            platform.debug.print("{s}[PASS]{s} {s} -> {s} {s}\n", .{ C_GREEN, C_RESET, name, display_result, timing });
             passed += 1;
         } else {
-            platform.debug.print("· {s} → {s} {s}\n", .{ name, result, timing });
+            platform.debug.print("[INFO] {s} -> {s} {s}\n", .{ name, display_result, timing });
             neutral += 1;
         }
     }
@@ -203,12 +245,12 @@ pub fn runTestFile(allocator: std.mem.Allocator, path: []const u8) !bool {
     else
         final_usage.maxrss;
 
-    platform.debug.print("\n── Tests finished ──\n", .{});
-    platform.debug.print("{s}  ✓ {d} passed{s}\n", .{ C_GREEN, passed, C_RESET });
+    platform.debug.print("\n== Tests finished ==\n", .{});
+    platform.debug.print("{s}  [PASS] {d} passed{s}\n", .{ C_GREEN, passed, C_RESET });
     if (failed > 0)
-        platform.debug.print("{s}  ✗ {d} failed{s}\n", .{ C_RED, failed, C_RESET });
-    platform.debug.print("  ·  {d} neutral\n", .{neutral});
-    platform.debug.print("{s}  ─────────────{s}\n", .{ C_BOLD, C_RESET });
+        platform.debug.print("{s}  [FAIL] {d} failed{s}\n", .{ C_RED, failed, C_RESET });
+    platform.debug.print("  [INFO] {d} neutral\n", .{neutral});
+    platform.debug.print("{s}  -------------{s}\n", .{ C_BOLD, C_RESET });
     platform.debug.print("{s}  Total: {d} / {d}{s}\n", .{ C_BOLD, passed, total, C_RESET });
 
     const n_meas = passed + failed + neutral;
@@ -221,7 +263,7 @@ pub fn runTestFile(allocator: std.mem.Allocator, path: []const u8) !bool {
     else
         0.0;
 
-    platform.debug.print("\n{s}  ── Performance ──{s}\n", .{ C_BOLD, C_RESET });
+    platform.debug.print("\n{s}  == Performance =={s}\n", .{ C_BOLD, C_RESET });
     platform.debug.print("  {s}wall time:{s} {d:>8.2} ms  {s}(avg {d:.2} ms / test){s}\n", .{
         C_DIM,                                                C_RESET,
         @as(f64, @floatFromInt(total_wall_ns)) / 1_000_000.0, C_DIM,
@@ -287,7 +329,7 @@ pub fn runEvalFile(allocator: std.mem.Allocator, path: []const u8) !void {
         const payload = std.mem.trim(u8, stmt, " \t\r\n");
         if (payload.len == 0) continue;
         const result = heaven.eval(payload) catch |err| {
-            platform.debug.print("error: {}\n", .{err});
+            platform.debug.print("error: {s}\n", .{@errorName(err)});
             failed = true;
             continue;
         };
@@ -360,6 +402,7 @@ pub fn runTestDir(allocator: std.mem.Allocator, dir_path: []const u8) !bool {
     while (i < files.items.len) {
         const end = @min(i + BATCH, files.items.len);
         var children: [BATCH]std.process.Child = undefined;
+        var spawned_files: [BATCH][]const u8 = undefined;
         var n: usize = 0;
         for (files.items[i..end]) |f| {
             children[n] = std.process.Child.init(
@@ -368,27 +411,44 @@ pub fn runTestDir(allocator: std.mem.Allocator, dir_path: []const u8) !bool {
             );
             children[n].stdin_behavior = .Ignore;
             _ = children[n].spawn() catch {
-                platform.debug.print("✗ {s}: (spawn failed)\n", .{f});
+                const display_file = try asciiTerminalText(allocator, f);
+                defer allocator.free(display_file);
+                platform.debug.print("[FAIL] {s}: (spawn failed)\n", .{display_file});
                 any_failed = true;
                 continue;
             };
+            spawned_files[n] = f;
             n += 1;
         }
         for (children[0..n], 0..) |*c, idx| {
             const term = c.wait() catch {
-                platform.debug.print("✗ {s}: wait failed\n", .{files.items[i + idx]});
+                const display_file = try asciiTerminalText(allocator, spawned_files[idx]);
+                defer allocator.free(display_file);
+                platform.debug.print("[FAIL] {s}: wait failed\n", .{display_file});
                 any_failed = true;
                 continue;
             };
             switch (term) {
                 .Exited => |code| {
-                    if (code != 0) any_failed = true;
+                    if (code != 0) {
+                        const display_file = try asciiTerminalText(allocator, spawned_files[idx]);
+                        defer allocator.free(display_file);
+                        platform.debug.print("[FAIL] {s}: exited with code {d}\n", .{ display_file, code });
+                        any_failed = true;
+                    }
                 },
                 .Signal => |sig| {
-                    platform.debug.print("✗ {s}: CRASHED (signal {d})\n", .{ files.items[i + idx], sig });
+                    const display_file = try asciiTerminalText(allocator, spawned_files[idx]);
+                    defer allocator.free(display_file);
+                    platform.debug.print("[FAIL] {s}: CRASHED (signal {d})\n", .{ display_file, sig });
                     any_failed = true;
                 },
-                else => any_failed = true,
+                else => {
+                    const display_file = try asciiTerminalText(allocator, spawned_files[idx]);
+                    defer allocator.free(display_file);
+                    platform.debug.print("[FAIL] {s}: unexpected process termination\n", .{display_file});
+                    any_failed = true;
+                },
             }
         }
         i = end;
@@ -564,4 +624,17 @@ pub fn runDiffMirFile(allocator: std.mem.Allocator, path: []const u8) !void {
             platform.debug.print("DIFF DIVERGE | {s} | {s}  [ast={d} mir={d}]\n", .{ base, name, av, mv.? });
         }
     }
+}
+
+
+test "asciiTerminalText replaces status glyphs and separators" {
+    const actual = try asciiTerminalText(std.testing.allocator, "✓ passed → ✗ failed · ──");
+    defer std.testing.allocator.free(actual);
+    try std.testing.expectEqualStrings("PASS passed -> FAIL failed INFO --", actual);
+    const ascii_only = try asciiTerminalText(std.testing.allocator, "café 🚀");
+    defer std.testing.allocator.free(ascii_only);
+    try std.testing.expectEqualStrings("caf\\xC3\\xA9 \\xF0\\x9F\\x9A\\x80", ascii_only);
+    const invalid_utf8 = try asciiTerminalText(std.testing.allocator, &[_]u8{0xff});
+    defer std.testing.allocator.free(invalid_utf8);
+    try std.testing.expectEqualStrings("\\xFF", invalid_utf8);
 }
