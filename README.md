@@ -66,9 +66,10 @@ Commandes disponibles sur ce snapshot :
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 
-Résultat attendu : `75025`. Les clauses de base sont essayées avant
-la clause générale. Le parcours AST et le parcours MIR n'ont pas une
-couverture identique pour toutes les constructions du langage.
+Sur cette fixture, `run` échoue actuellement avec
+`RecursionLimitExceeded`, tandis que `run-mir` renvoie `75025`.
+Les clauses de base sont essayées avant la clause générale ; ce résultat
+ne démontre pas la parité des moteurs pour les autres constructions.
 
 ### Premier binaire natif
 
