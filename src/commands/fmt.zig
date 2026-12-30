@@ -9,11 +9,20 @@ pub fn runFmt(allocator: std.mem.Allocator, file_path: []const u8) anyerror!void
     };
     defer allocator.free(source);
 
-    const parser = ts.ts_parser_new() orelse return;
+    const parser = ts.ts_parser_new() orelse {
+        platform.debug.print("Cannot format {s}: Tree-sitter parser allocation failed\n", .{file_path});
+        return error.ParserAllocationFailed;
+    };
     defer ts.ts_parser_delete(parser);
-    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) return;
+    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) {
+        platform.debug.print("Cannot format {s}: Heaven grammar is unavailable\n", .{file_path});
+        return error.GrammarUnavailable;
+    }
 
-    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse return;
+    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse {
+        platform.debug.print("Cannot format {s}: Tree-sitter returned no syntax tree\n", .{file_path});
+        return error.ParseFailed;
+    };
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
