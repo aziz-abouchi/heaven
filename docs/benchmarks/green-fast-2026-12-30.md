@@ -146,3 +146,17 @@ L'anomalie `dirty=true` est suivie dans [#938](https://github.com/aziz-abouchi/h
 ## Mesures absentes
 
 Énergie par processus, allocations, octets copiés, p95/p99 et profils détaillés du backend : **non mesurés dans cette campagne**. Ne pas interpréter une valeur absente comme zéro.
+
+
+## Rafraîchissement du statut, HEAD main ab5431759d504acd408d2c6ce7aa430b89fa5236
+
+Ce point de contrôle évite de confondre les campagnes exécutées sur des arbres différents.
+
+- Main a avancé jusqu'à ab5431759d504acd408d2c6ce7aa430b89fa5236 avec le merge de la tranche E2E Studio (#943). Le déploiement Book/WASM REPL associé a réussi ; la CI complète de ce commit était encore en cours lors de cette revue.
+- La campagne statistique propre #43 reste disponible sur le commit de branche c51856d9563f8eb16199e54caa069cbf64e5aea2, pas sur main. Ses 101 échantillons effectifs et ses ratios ne doivent pas être présentés comme une mesure du HEAD main.
+- La campagne #52 de la PR #944 est attachée au HEAD de PR 88bef2e0609eabdff1213200155abf411bd5abf0, antérieur au merge #943. Lors du dernier contrôle, le bootstrap natif Heaven/QBE était encore en cours et l'étape de mesure n'avait pas démarré. Aucun artefact statistique #52 n'était disponible.
+- Le dernier smoke mainline documenté dans cette page reste diagnostique (dirty=true, trois répétitions effectives). Il ne devient pas une baseline propre par le seul fait que sa CI a réussi.
+
+### Règle de promotion
+
+Ne comparer une optimisation qu'à une baseline construite avec le même commit de référence, mêmes workloads, toolchains identifiées, protocole apparié et état propre. Si le bootstrap ou la campagne est annulé, conserver l'événement comme incident de campagne sans inventer de cause ni de résultat. Les mesures manquantes restent null.
