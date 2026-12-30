@@ -2,6 +2,9 @@
 
 **Statut :** feuille de route et critères d'acceptation. Ce document décrit une application distincte qui consomme le framework Hab. Il ne définit pas Hab et ne prétend pas que l'IDE ou le self-hosting complet sont déjà implémentés.
 
+**Spécification fonctionnelle détaillée :** [Heaven Studio — spécification fonctionnelle](./_heaven_studio_functional_spec.md). Elle définit les écrans, interactions, services, capacités, tests, audit de l'interface actuelle et chantiers parallèles. Ce document reste la référence pour la frontière architecturale et les jalons H0–H4.
+
+
 ## 1. Frontière architecturale
 
 - **Heaven** fournit le langage, le compilateur, le runtime, les bibliothèques et les protocoles/outils de base.
