@@ -552,3 +552,12 @@ L'audit du schéma `Node` montre que le couple `tag/payload/aux` ne suffit pas �
 La garde `isEgraphSnapshotV1Representable` refuse désormais tout Store contenant au moins un nœud. Le format v1 ne peut ainsi exporter que l'état vide compatible avec ses champs réellement sérialisés. Un test Zig vérifie explicitement le rejet d'un nœud `unit_lit`, et le contrat statique vérifie cette nouvelle condition.
 
 Cette décision réduit fortement l'utilité de v1, mais évite de qualifier de restaurable un Store dont les références ne peuvent pas être résolues. Le travail utile est désormais un format v2 versionné qui encode les tables et spans, valide les références et reconstruit les index EGraph. Aucun round-trip non vide n'est revendiqué pour v1.
+
+
+## En-tête versionné du snapshot EGraph v1
+
+Le framing binaire commence désormais par un en-tête fixe de huit octets : magic `HEGS`, version `1` et flags réservés à zéro. Les deux compteurs suivent cet en-tête. Le lecteur rejette un magic inconnu, une version non prise en charge ou des flags non nuls avant d'allouer les structures temporaires. La taille minimale passe de 8 à 16 octets et le pré-calcul de taille inclut l'en-tête.
+
+Cette évolution ne rend pas le contenu v1 plus expressif : l'export reste limité à l'état vide compatible. Elle établit toutefois une frontière de version explicite afin qu'un futur format complet ne soit pas interprété comme une séquence de compteurs v1. Le contrat statique vérifie l'émission et la validation de chaque champ d'en-tête.
+
+Validation : source et contrat statique ajoutés ; compilation Zig et exécution CI du HEAD exact restent requises. Aucun gain de performance n'est revendiqué.
