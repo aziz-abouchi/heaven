@@ -79,6 +79,7 @@ pub const Scope = struct {
     }
 
     pub const builtin_names = [_][]const u8{
+            "__test",
             "print",
             "println",
             "debug",
