@@ -79,7 +79,7 @@
 
 ## Guides complémentaires
 
-- [Parcours pédagogique et lignées de référence](../../LEARNING_GUIDE.md)
+- [Parcours pédagogique et lignées de référence](LEARNING_GUIDE.md)
 
 ## Annexes
 
@@ -91,7 +91,7 @@
 - [G — Pièges runtime et parser](G-pieges.md)
 - [H — Limitations connues](limitations/guards-and-recursion.md)
 - [I — Spécifications MIR](spec/mir-nested-patterns.md)
-  - [Pattern dispatch ordonné](../../spec/pattern-dispatch.md)
+  - [Pattern dispatch ordonné](spec/pattern-dispatch.md)
 
 ---
 
