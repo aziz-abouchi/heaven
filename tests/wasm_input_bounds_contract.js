@@ -1,6 +1,5 @@
-'use strict';
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 const source = fs.readFileSync('src/vessel/wasm_entry.zig', 'utf8');
 
