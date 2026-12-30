@@ -686,11 +686,20 @@ Le script `tests/dump_sexpr_cli.sh` couvre littéral, application, lambda, bind,
 
 ---
 
-## Décision de priorité — 2026-12-25 : selfhost avant MIR typé
+## Décision de priorité — 2026-12-25, état révisé au 2026-12-30
 
-La tranche M0 « signatures HIR → Core → MIR » est mise en pause. Elle conserve des métadonnées dans le Store, mais le chemin de précompilation historique (Engine.FunctionClause → precompileUserFns) ne les consomme pas. Elle ne débloque donc aucune capacité supplémentaire du compilateur auto-hébergé à ce stade.
+La décision du 25 décembre suspendait l'extension M0 parce que les signatures du Store n'étaient pas consommées par le chemin historique de précompilation. **Ce constat est désormais historique et ne décrit plus exactement HEAD** : le raccordement M0 partiel a depuis été implémenté dans `src/core/mir/compile.zig`.
 
-La priorité est la voie C de B3 : faire compiler par Heaven le Core produit par le frontend Zig, puis comparer MIR et QBE avec les références Zig.
+Sur HEAD observé le 30 décembre :
+- `declaredSignatureBinding` relie une déclaration à une signature du Store par index stable, en contrôlant arité et noms (ou correspondance positionnelle après désucrage) ;
+- les chemins `precompileUserFns`, `compileReachableUserFn` et les lambdas nommées appellent `attachTypedSignatureParameters` ;
+- cette projection attache les métadonnées logiques/QTT disponibles aux registres paramètres correspondants.
+
+**Limite importante : ce raccordement ne constitue pas une MIR typée complète.** Les registres de résultat, phi, appels, valeurs intermédiaires et transformations ne sont pas encore couverts de bout en bout ; les équations simples ne disposent pas toutes de signatures source ; les fonctions synthétiques doivent conserver une provenance explicite. Le validateur SSA V1 ne valide pas les types ni QTT.
+
+La priorité reste la voie C de B3 : faire compiler par Heaven le Core produit par le frontend Zig, puis comparer MIR et QBE avec les références Zig. Le dump S-expression actuel reste incomplet pour les déclarations : B0.2 (contrat de complétude), B0.1b (déclarations sérialisables), reconstruction Heaven, MIR puis QBE sont les étapes ordonnées.
+
+La suite M0 doit donc être **pilotée par un consommateur concret du selfhost**, pas par l'ajout isolé de métadonnées. Référence détaillée : `docs/spec/_mir_typed_m0_audit.md`, section « Premier raccordement M0 ».
 
 ### Verrou immédiat : protocole d'interchange incomplet
 
