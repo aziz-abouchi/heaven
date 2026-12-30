@@ -61,7 +61,7 @@ assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 
 
 const snapshotStart = source.indexOf('export fn get_egraph_state_ptr()');
-const snapshotEnd = source.indexOf('\\n}', snapshotStart);
+const snapshotEnd = source.indexOf('\n}', snapshotStart);
 const snapshotBody = source.slice(snapshotStart, snapshotEnd < 0 ? source.length : snapshotEnd);
 assert.match(snapshotBody, /global_store\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
 assert.match(snapshotBody, /global_egraph\.classes\.items\.len > std\.math\.maxInt\(u32\)/);
