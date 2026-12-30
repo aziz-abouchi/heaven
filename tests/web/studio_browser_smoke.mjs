@@ -16,6 +16,7 @@ try {
   await page.waitForURL('**/hab/ide');
   assert.equal(await page.title(), 'Heaven Studio');
   assert.match(await page.locator('strong').innerText(), /HEAVEN STUDIO/);
+  assert.equal(await page.locator('iframe').count(), 0, 'Native Studio route must not regress to the legacy iframe shell');
 
   const editor = page.locator('#source');
   await editor.fill('fn main = 42');
