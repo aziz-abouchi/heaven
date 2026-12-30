@@ -36,24 +36,25 @@ Depuis la racine du dépôt :
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 
-Résultat attendu : `75025`. Les clauses de base sont essayées avant la
-clause générale. AST et MIR sont deux moteurs distincts, avec des couvertures
-qui ne sont pas encore identiques.
+Sur le snapshot `main` du 2026-12-30, `run` utilise encore l'évaluateur AST
+et échoue sur `fib 25` avec `RecursionLimitExceeded`. `run-mir` renvoie
+`75025`. Les clauses de base sont essayées avant la clause générale.
+La migration de `run` vers MIR est suivie dans la [PR #967](https://github.com/aziz-abouchi/heaven/pull/967),
+non intégrée à ce snapshot. Utiliser `run-mir` pour ce parcours.
 
 ### Compiler un exemple en natif
 
-Le backend MIR/QBE ne prend pas encore en charge toutes les fonctions à
-clauses paramétrées. Pour essayer le sous-ensemble natif, utiliser
-`examples/fib_qbe.hvn`, qui conserve volontairement une forme `if` :
+Le backend MIR/QBE ne prend pas encore en charge toutes les formes du langage,
+mais il compile directement la fixture à équations `examples/fib.hvn` :
 
 ```sh
-./zig-out/bin/heaven compile-qbe examples/fib_qbe.hvn -o ./fib
+./zig-out/bin/heaven compile-qbe examples/fib.hvn -o ./fib
 ./fib
 ```
 
-Ce choix est une limite de couverture du backend, pas une préférence
-syntaxique du langage. Les équations restent la forme privilégiée pour
-exprimer les cas et le pattern matching.
+Résultat observé : `75025`. Cela valide cette fixture précise, pas toutes
+les fonctions à clauses paramétrées, gardes ou patterns. `fib_qbe.hvn`
+reste un exemple alternatif à base de `if`, pas un prérequis du parcours natif.
 
 ## Carte conceptuelle du pipeline
 
