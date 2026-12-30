@@ -47,6 +47,8 @@ pub const TcpServer = struct {
     allocator: std.mem.Allocator,
     server: server_mod.Server,
     port: u16,
+    /// Bind scope is loopback-only unless an operator explicitly opts in.
+    bind_ip: [4]u8 = .{ 127, 0, 0, 1 },
     bound_port: std.atomic.Value(u16) = std.atomic.Value(u16).init(0),
     exiting: *const std.atomic.Value(bool),
     worker_exiting: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
@@ -62,6 +64,20 @@ pub const TcpServer = struct {
             .port = port,
             .exiting = exiting,
         };
+    }
+
+    /// Explicit bind override for deployments that intentionally expose signaling.
+    /// Remote exposure still requires a separately secured transport; this API
+    /// does not provide TLS or peer authentication by itself.
+    pub fn initWithBindIp(
+        allocator: std.mem.Allocator,
+        port: u16,
+        exiting: *const std.atomic.Value(bool),
+        bind_ip: [4]u8,
+    ) TcpServer {
+        var result = init(allocator, port, exiting);
+        result.bind_ip = bind_ip;
+        return result;
     }
 
     /// À appeler après la fin de run et la jonction de tous les workers.
@@ -98,7 +114,9 @@ pub const TcpServer = struct {
 
     /// Écoute jusqu'à ce que exiting passe à true.
     pub fn run(self: *TcpServer) !void {
-        const address = try std.net.Address.parseIp4("0.0.0.0", self.port);
+        var address_buf: [16]u8 = undefined;
+        const bind_text = try std.fmt.bufPrint(&address_buf, "{d}.{d}.{d}.{d}", .{ self.bind_ip[0], self.bind_ip[1], self.bind_ip[2], self.bind_ip[3] });
+        const address = try std.net.Address.parseIp4(bind_text, self.port);
         var listener = try address.listen(.{ .reuse_address = true });
         defer listener.deinit();
 
@@ -549,4 +567,19 @@ test "le plafond de workers refuse toute connexion supplémentaire" {
     try std.testing.expect(canAdmitWorker(MAX_ACTIVE_WORKERS - 1));
     try std.testing.expect(!canAdmitWorker(MAX_ACTIVE_WORKERS));
     try std.testing.expect(!canAdmitWorker(MAX_ACTIVE_WORKERS + 1));
+}
+
+
+test "le bind par défaut du serveur de signalisation est loopback" {
+    const allocator = std.testing.allocator;
+    var exiting = std.atomic.Value(bool).init(false);
+    const server = TcpServer.init(allocator, 0, &exiting);
+    try std.testing.expectEqual([_]u8{ 127, 0, 0, 1 }, server.bind_ip);
+}
+
+test "le bind distant nécessite un opt-in explicite" {
+    const allocator = std.testing.allocator;
+    var exiting = std.atomic.Value(bool).init(false);
+    const server = TcpServer.initWithBindIp(allocator, 0, &exiting, .{ 192, 0, 2, 10 });
+    try std.testing.expectEqual([_]u8{ 192, 0, 2, 10 }, server.bind_ip);
 }
