@@ -1,8 +1,9 @@
 # Chapitre 25 — Hab : le framework Web de Heaven
 
 > **Piège d'entrée.** Hab n'est pas React. Ce n'est pas non plus du MVC,
-> ni du Svelte, ni du HTMX. C'est **MVU avec optiques** — et la
-> différence n'est pas cosmétique : elle détermine tout ce qui suit.
+> ni du Svelte, ni du HTMX. Son noyau est **MVU** ; le dépôt contient
+> aussi quelques helpers de paires de type optique, sans abstraction Lens
+> générique branchée à tout le dispatch.
 > Si vous lisez ce chapitre avec les réflexes React, vous allez écrire
 > du code qui compile et fait *presque* la bonne chose.
 
@@ -125,28 +126,32 @@ Le composant de démonstration expose trois fonctions : `counter_init`,
 à jour pure ; le runtime navigateur n'est pas automatiquement invoqué
 par cet appel.
 
-### `dispatch_from` — le threading pur
+### `dispatch_from` — application pure d'une mise à jour
 
-Dans `27-hab.md` v1, une fonction revient sans cesse :
-`dispatch_from`. C'est le cœur du MVU avec optiques.
+Dans `hab/component_actor.hvn`, `dispatch_from` ne reçoit pas une
+optique et ne lit/écrit pas un parent. Sa signature effective est :
 
 ```heaven
-dispatch_from lens msg model =
-  let child_state = lens.get model in
-  let new_child   = child_update msg child_state in
-  lens.set new_child model
+dispatch_from update_fn mvu msg =
+  (let many u = (force update_fn) in
+   (u mvu msg))
 ```
 
-Trois étapes, toutes pures :
-1. **Lire** l'état de l'enfant via une optique `lens.get`.
-2. **Appliquer** la mise à jour (`child_update msg`).
-3. **Écrire** le nouvel état via `lens.set`.
+Elle force la fonction de mise à jour puis l'applique à l'état et au
+message. C'est un helper pur de threading d'état, pas une abstraction
+Lens.
 
-Pas de mutation, pas de référence partagée, pas de `useState`. Le
-parent sait **exactement** ce qui change chez l'enfant, et l'enfant
-ne sait **rien** du parent. C'est ce que `31-hab-mvu.md` appelle
-« l'idée Hab » : la séparation Modèle / Vue est une **optique**, pas
-une frontière d'exécution.
+Le même module expose séparément `lens_mvu_get`, `lens_mvu_set` et
+`lens_mvu_over`, qui accèdent à la seconde composante d'une paire
+`(parent, child)`. Ces helpers sont « lens-like », mais le code actuel
+ne les passe pas à `dispatch_from` et ne fournit pas un type Lens
+générique avec composition et lois vérifiées.
+
+La composition des enfants est plutôt matérialisée par
+`hab/supervisor.hvn` : un enfant est une paire `(update_fn, model)`,
+et `child_dispatch` applique sa fonction au modèle puis reconstruit
+la paire. `hab/app.hvn` orchestre ces enfants avec `app_tick_all`
+et `app_tick_at`.
 
 ## 4. Capot : render par catamorphisme (pas de virtual DOM)
 
@@ -285,9 +290,11 @@ par `update m s = s + 1; s + 1` (double incrément) ? Notez le résultat.
 
 ### Ex. 2 — `dispatch_from` avec deux enfants (libre)
 
-Reprenez `app_2children.hvn`. Deux enfants, chacun avec son optique
-`Lens(ParentState, Child)`. Écrivez `dispatch_from` pour chacun, et
-vérifiez qu'un message sur l'enfant A ne touche pas l'enfant B.
+Reprenez `tests/hab/app_2children.hvn` et `hab/app.hvn`. Deux enfants
+sont représentés par `(update_fn, model)`. Utilisez `app_tick_at` pour
+mettre à jour l'enfant A, puis vérifiez que le modèle de l'enfant B reste
+inchangé. Ne passez pas un Lens à `dispatch_from` : cette fonction
+applique simplement `update_fn` à un état et un message.
 
 **Question** : pourquoi `dispatch_from` est-elle *pure* ? Que se
 passerait-il si elle mutait `model` en place plutôt que de rendre
@@ -321,8 +328,9 @@ de supervision passée à `router_mk`.
    un modèle de composition parmi ses briques, pas tout le framework.
 2. **`update` est pure** — prend un message et un modèle, rend un
    nouveau modèle. Pas de mutation, pas d'état caché.
-3. **`dispatch_from` est une optique** — le parent sait ce qui change
-   chez l'enfant via `Lens(Parent, Child)`.
+3. **`dispatch_from` est une application pure** de `update_fn` à un
+   état et un message. Les helpers de paire `lens_mvu_*` sont séparés ;
+   ils ne constituent pas encore un système Lens générique.
 4. **Le renderer HTML historique = fold sur Tree** — sérialisation
    simple, sans échappement automatique. Le navigateur utilise un
    adaptateur Web Components distinct ; pas de diff général livré.
