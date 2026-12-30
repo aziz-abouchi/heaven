@@ -779,3 +779,22 @@ La CI du HEAD précédent avait également révélé une incompatibilité Zig en
 Cette correction durcit les références enfants traitées par `Infer.typeOfInner`. Elle ne constitue pas encore un validateur global du Store : les spans, les références internes aux autres formes Core et les graphes importés doivent faire l'objet d'un audit distinct.
 
 Aucun gain de performance n'est revendiqué.
+
+
+## Validation des spans Core avant accès
+
+### Défaut observé
+
+Les gardes précédentes validaient plusieurs IDs enfants, mais Span.slice indexe directement le pool. Un span dont le début ou la longueur dépasse Store.pool pouvait donc provoquer un panic avant que l'inférence puisse retourner une erreur. Le renderer typeStr partageait ce risque sur les applications.
+
+### Correction
+
+- Ajout de Infer.validateSpan, qui vérifie sans débordement que start <= pool.len et len <= pool.len - start avant de produire une tranche.
+- Ajout de validateChildIds pour contrôler les références contenues dans le span.
+- Validation des spans lambda, binding et application avant toute lecture.
+- Validation équivalente des applications rendues par typeStr.
+- Test de régression qui corrompt volontairement le span d'un lambda et attend InvalidExprId.
+
+### Portée et limites
+
+Le contrôle protège les chemins HM et typeStr concernés. Il ne remplace pas un validateur structurel complet du Store : les spans secondaires, les tags qui possèdent d'autres références et les autres consommateurs de Span.slice doivent être audités séparément. Aucune amélioration de performance n'est revendiquée.
