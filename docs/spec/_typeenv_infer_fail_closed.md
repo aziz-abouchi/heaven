@@ -315,3 +315,17 @@ Le contrôle de source confirme que la collecte, la copie dans
 `FunctionClause.patterns` et le rendu de confirmation opèrent après ce garde.
 La validation de bout en bout par une commande REPL à neuf puis seize
 paramètres reste à ajouter/exécuter ; ce changement n'est pas déclaré testé.
+
+### Régression de bout en bout sur les déclarations REPL
+
+Le test unitaire du moteur ne suffisait pas à couvrir la limite historique
+présente dans `evalFnDef`. Un script d'intégration
+`tests/repl_arity.sh` exerce maintenant le chemin CLI complet :
+déclaration et appel d'une fonction à 9 paramètres, déclaration et appel à
+16 paramètres, puis rejet explicite d'une déclaration à 17 paramètres.
+
+Le script est exécuté dans le job `build-and-test`, après les tests de
+garde de fuite. Il vérifie les valeurs retournées pour les deux arités
+acceptées et le diagnostic `too many patterns` pour la troisième. Ce test
+doit encore être exécuté par la CI du HEAD exact ; sa publication ne vaut pas
+preuve de réussite.
