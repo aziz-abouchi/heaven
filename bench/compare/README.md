@@ -4,7 +4,7 @@ Ce banc compare des exécutables natifs compilés. Heaven est mesuré via QBE na
 
 ## Baseline intégrée à main
 
-Sur `main`, le manifeste contient **trois workloads** et **quatre implémentations** : Heaven/QBE, C, Rust et Zig. La PR #739 étend la branche de campagne à **six implémentations** en ajoutant C++ et Go sur les trois workloads ; cette extension reste à valider par CI et par une nouvelle campagne.
+Sur `main`, le manifeste contient **trois workloads**. `sum_squares_3m` et `memory_touch_1m` ont **huit implémentations** (Heaven/QBE, C, Rust, Zig, C++, Go, Java et JavaScript/Node.js) ; `fib_recursive_30` en a **six** (les mêmes sauf Java et JavaScript). Cette couverture décrit les fixtures présentes, pas la disponibilité de résultats statistiquement publiables pour chaque campagne.
 
 | Workload | Travail utile déclaré | Résultat exact |
 |---|---|---:|
@@ -16,7 +16,7 @@ Les deux premiers workloads sont idiomatiques et utilisent des stratégies diff�
 
 La CI exécute un smoke benchmark de trois répétitions. Il vérifie la disponibilité des toolchains, les sorties et l'exécution du runner. Trois répétitions ne constituent pas une campagne statistique suffisante pour publier un classement.
 
-### Extension C++ et Go
+### Profils C++, Go, Java et Node.js
 
 Les fixtures C++ sont compilées avec `g++ -O3 -DNDEBUG -march=native -std=c++20`. Les fixtures Go utilisent `go build -trimpath` et enregistrent explicitement `go version`. La somme et Fibonacci utilisent respectivement la boucle et la récurrence non terminale ; le workload mémoire Go utilise une slice gérée par le runtime, contrairement aux allocations explicitement libérées en C/C++/Rust/Zig. Cette différence est assumée dans le profil `idiomatic`, pas présentée comme une comparaison d'allocateurs à stratégie identique.
 
