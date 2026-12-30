@@ -8,6 +8,19 @@ const Store = expr.Store;
 const MirFunction = mir.MirFunction;
 const Reg = mir.Reg;
 
+fn envFlagEnabled(value: ?[]const u8) bool {
+    const raw = value orelse return false;
+    return raw.len > 0 and !std.mem.eql(u8, raw, "0");
+}
+
+test "MIR strict SSA validation is opt-in" {
+    try std.testing.expect(!envFlagEnabled(null));
+    try std.testing.expect(!envFlagEnabled(""));
+    try std.testing.expect(!envFlagEnabled("0"));
+    try std.testing.expect(envFlagEnabled("1"));
+    try std.testing.expect(envFlagEnabled("true"));
+}
+
 pub fn isSkippable(line: []const u8) bool {
     const t = std.mem.trim(u8, line, " \t\r");
     if (t.len == 0) return true;
@@ -79,6 +92,21 @@ pub fn compileRoot(
     while (fn_it.next()) |entry| {
         try mir.mir_validate.validate(&entry.value_ptr.fn_mir);
         try entry.value_ptr.fn_mir.validateTypedSsaMetadata();
+    }
+
+    // V1 dominance/use-def validation is deliberately opt-in until the full
+    // compiler corpus has been audited for unreachable blocks and legacy CFGs.
+    // Parameter registers come from FnDef's canonical lowering metadata; never
+    // infer them from undefined registers. The root expression has no formals.
+    if (envFlagEnabled(platform.getenv("HEAVEN_VALIDATE_MIR_SSA"))) {
+        try mir.mir_validate.validateSsa(&mf, &.{});
+        fn_it = mf.fn_defs.iterator();
+        while (fn_it.next()) |entry| {
+            try mir.mir_validate.validateSsa(
+                &entry.value_ptr.fn_mir,
+                entry.value_ptr.param_regs,
+            );
+        }
     }
 
     return mf;
