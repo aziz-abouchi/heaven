@@ -537,7 +537,7 @@ pub const Infer = struct {
             if (current_type >= self.store.len()) return error.ExtensionNotLowered;
             var func_node = self.store.get(current_type);
 
-            // An unknown function remains exploratory; it is not proof of callability.
+            // An unknown function is incomplete, not evidence of callability.
             if (func_node.tag == .sym) {
                 const name = self.store.interner.resolve(func_node.payload);
                 if (std.mem.eql(u8, name, "?")) return error.IncompleteType;
@@ -625,18 +625,23 @@ pub const Infer = struct {
     fn unify(self: *Infer, left: Id, right: Id) TypeError!void {
         const a = try self.resolveType(left);
         const b = try self.resolveType(right);
-        if (a == b) return;
-
         const an = self.store.get(a);
         const bn = self.store.get(b);
+
+        // Check incompleteness before the identity fast path: even ? = ?
+        // must not be reported as a completed type constraint.
+        if (an.tag == .sym and
+            std.mem.eql(u8, self.store.interner.resolve(an.payload), "?")) return error.IncompleteType;
+        if (bn.tag == .sym and
+            std.mem.eql(u8, self.store.interner.resolve(bn.payload), "?")) return error.IncompleteType;
+        if (a == b) return;
+
         if (an.tag == .sym) {
             const name = self.store.interner.resolve(an.payload);
-            if (std.mem.eql(u8, name, "?")) return error.IncompleteType;
             if (isTypeVariable(name)) return self.bindTypeVariable(name, b);
         }
         if (bn.tag == .sym) {
             const name = self.store.interner.resolve(bn.payload);
-            if (std.mem.eql(u8, name, "?")) return;
             if (isTypeVariable(name)) return self.bindTypeVariable(name, a);
         }
 
