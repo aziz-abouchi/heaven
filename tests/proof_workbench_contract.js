@@ -23,6 +23,7 @@ assert.ok(editor.includes("engineTheorem = 'studio_'"));
 assert.ok(editor.includes("proofRequestSequence >= 64"));
 assert.ok(repl.includes("case 'proof-evaluate'"));
 assert.ok(repl.includes("commands.length > 2"));
+assert.ok(repl.includes("proofEvaluationCount >= 64"));
 assert.ok(repl.includes("localOnly:true"));
 assert.ok(repl.includes("type:'proof-result'"));
 new vm.Script(workspace, {filename: "proof-workbench.js"});
