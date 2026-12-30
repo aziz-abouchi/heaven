@@ -30,17 +30,17 @@ class GreenFastHarnessTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(root), "config", "user.email", "bench-test@example.invalid"], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.name", "Benchmark Test"], check=True)
             tracked = root / "tracked.txt"
-            tracked.write_text("baseline\\n", encoding="utf-8")
-            (root / ".gitignore").write_text("build/\\n", encoding="utf-8")
+            tracked.write_text("baseline\n", encoding="utf-8")
+            (root / ".gitignore").write_text("build/\n", encoding="utf-8")
             subprocess.run(["git", "-C", str(root), "add", "tracked.txt", ".gitignore"], check=True)
             subprocess.run(["git", "-C", str(root), "commit", "-qm", "baseline"], check=True)
             self.assertEqual(git_status_snapshot(root), [])
 
-            tracked.write_text("modified\\n", encoding="utf-8")
+            tracked.write_text("modified\n", encoding="utf-8")
             self.assertTrue(dirty_from_status(git_status_snapshot(root)))
             subprocess.run(["git", "-C", str(root), "checkout", "--", "tracked.txt"], check=True)
 
-            (root / "new-source.hvn").write_text("x\\n", encoding="utf-8")
+            (root / "new-source.hvn").write_text("x\n", encoding="utf-8")
             self.assertTrue(dirty_from_status(git_status_snapshot(root)))
             (root / "new-source.hvn").unlink()
 
