@@ -913,6 +913,7 @@ pub const Infer = struct {
             original: Id,
             kind: FrameKind,
             payload: u32 = 0,
+            result: Id = expr.NULL,
             children: []Id = &.{},
             next_child: usize = 0,
             results: std.ArrayListUnmanaged(Id) = .{},
@@ -942,7 +943,7 @@ pub const Infer = struct {
                         try frames.append(engine.env.allocator, .{
                             .original = id,
                             .kind = .leaf,
-                            .payload = result,
+                            .result = result,
                         });
                     },
                     .apply => {
@@ -983,7 +984,7 @@ pub const Infer = struct {
                     else => try frames.append(engine.env.allocator, .{
                         .original = id,
                         .kind = .leaf,
-                        .payload = id,
+                        .result = id,
                     }),
                 }
             }
@@ -1000,7 +1001,12 @@ pub const Infer = struct {
             }
 
             const completed = stack.pop().?;
-            var result: Id = @intCast(completed.payload);
+            defer {
+                if (completed.children.len != 0) self.env.allocator.free(completed.children);
+                var completed_results = completed.results;
+                completed_results.deinit(self.env.allocator);
+            }
+            var result: Id = completed.result;
             switch (completed.kind) {
                 .leaf => {},
                 .apply => {
@@ -1031,9 +1037,6 @@ pub const Infer = struct {
                 },
             }
 
-            if (completed.children.len != 0) self.env.allocator.free(completed.children);
-            var results = completed.results;
-            results.deinit(self.env.allocator);
             if (stack.items.len == 0) return result;
             const parent = &stack.items[stack.items.len - 1];
             try parent.results.append(self.env.allocator, result);
