@@ -32,9 +32,10 @@ test "actor → mailbox → task → scheduler" {
 
     try sched.add(actor.makeTask(1001));
 
-    const task = sched.next() orelse {
+    const task_index = sched.next() orelse {
         return error.ExpectedTask;
     };
+    const task = sched.taskAt(task_index) orelse return error.ExpectedTask;
 
     try std.testing.expectEqual(
         @as(u64, 1001),
