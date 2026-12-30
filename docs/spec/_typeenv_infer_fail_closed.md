@@ -71,3 +71,16 @@ récursive explicite et une stratégie de point fixe, plutôt qu'une généralis
 prématurée. Aucun branchement automatique de `Typer` ou de
 `heaven check` n'est revendiqué par ce changement.
 
+## Frontière d'erreurs du rendu
+
+L'ajout de variantes à l'ensemble d'erreurs HM a révélé une frontière trop étroite
+dans `Heaven.evalTypeExpr` : `Infer.typeStr` pouvait propager
+des erreurs que `HeavenError` ne déclarait pas. Le rendu est maintenant
+encapsulé comme diagnostic textuel `type error: ...`, selon le même
+contrat que les erreurs renvoyées par `Infer.typeOf`. L'erreur
+d'allocation reste propagée par le formatage.
+
+Cette correction concerne la compilation WASM freestanding, qui échouait
+explicitement à `src/core/heaven_expr.zig:4600` sur l'incompatibilité
+des ensembles d'erreurs. La nouvelle exécution CI du HEAD exact doit confirmer
+la correction.
