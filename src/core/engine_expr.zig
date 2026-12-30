@@ -101,6 +101,7 @@ pub const EvalError = error{
     ActorNotFound,
     ProcessNotFound,
     ProcessDead,
+    ProcessIdExhausted,
     UnfilledHole,
     MailboxEmpty,
     InvalidInput,
@@ -297,6 +298,23 @@ pub const Process = struct {
         self.links.deinit(allocator);
     }
 };
+
+/// Returns a fresh process identifier without ever wrapping the u32 counter.
+/// The maximum value is reserved as the exhausted sentinel.
+fn takeNextProcessId(next: *u32) EvalError!u32 {
+    if (next.* == std.math.maxInt(u32)) return error.ProcessIdExhausted;
+    const id = next.*;
+    next.* += 1;
+    return id;
+}
+
+test "process id allocation never wraps" {
+    var next: u32 = std.math.maxInt(u32) - 1;
+    try std.testing.expectEqual(std.math.maxInt(u32) - 1, try takeNextProcessId(&next));
+    try std.testing.expectEqual(std.math.maxInt(u32), next);
+    try std.testing.expectError(error.ProcessIdExhausted, takeNextProcessId(&next));
+    try std.testing.expectEqual(std.math.maxInt(u32), next);
+}
 
 pub const ThunkState = struct {
     env: *Env,
@@ -2156,6 +2174,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pn.tag != .lit) return error.ActorIdNotLiteral;
         const pl = store.lits.items[pn.aux];
         if (pl != .int) return error.ActorIdNotLiteral;
+        if (pl.int < 0 or pl.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
         const proc = engine.processes.getPtr(@intCast(pl.int)) orelse
             return error.ProcessNotFound;
         // Concat labels avec ","
@@ -3139,6 +3158,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (actor_node.tag != .lit) return error.ActorIdNotLiteral;
         const actor_id_lit = store.lits.items[actor_node.aux];
         if (actor_id_lit != .int) return error.ActorIdNotLiteral;
+        if (actor_id_lit.int < 0 or actor_id_lit.int > std.math.maxInt(u32))
+            return error.ActorIdNotLiteral;
         const actor_id_u32: u32 = @intCast(actor_id_lit.int);
         const actor_ptr0 = engine.actors.getPtr(actor_id_u32) orelse return error.ActorNotFound;
         const handler_id = actor_ptr0.handler;
@@ -3215,8 +3236,9 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const handler_val = try evaluate(store, env, engine, args_snap[0], depth + 1);
         const init_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
-        const pid = engine.next_process_id;
-        engine.next_process_id += 1;
+        const pid = try takeNextProcessId(&engine.next_process_id);
+        // Never replace an existing process if allocator state is corrupted.
+        if (engine.processes.contains(pid)) return error.ProcessIdExhausted;
         try engine.processes.put(engine.allocator, pid, .{
             .handler = handler_val,
             .state = init_val,
@@ -3234,16 +3256,23 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
-        try proc.mailbox.append(engine.allocator, msg_val);
-        // MPST : si msg = literal string, append a la trace.
+        if (!proc.alive) return error.ProcessDead;
+        // Reserve both destinations before publishing either side: an OOM
+        // must not enqueue a message without its corresponding MPST trace.
         const msg_node = store.get(msg_val);
-        if (msg_node.tag == .lit) {
-            const ml = store.lits.items[msg_node.aux];
-            if (ml == .str) try proc.trace.append(engine.allocator, ml.str);
-        }
+        const trace_label: ?expr.Sym = if (msg_node.tag == .lit and
+            store.lits.items[msg_node.aux] == .str)
+            store.lits.items[msg_node.aux].str
+        else
+            null;
+        if (trace_label != null) try proc.trace.ensureUnusedCapacity(engine.allocator, 1);
+        try proc.mailbox.ensureUnusedCapacity(engine.allocator, 1);
+        proc.mailbox.appendAssumeCapacity(msg_val);
+        if (trace_label) |label| proc.trace.appendAssumeCapacity(label);
         return msg_val;
     }
 
@@ -3256,17 +3285,23 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
+        if (!proc.alive) return error.ProcessDead;
         if (proc.mailbox.items.len == 0) return error.MailboxEmpty;
+        // Reserve trace space before removing the message so OOM preserves FIFO.
+        const next_message = proc.mailbox.items[0];
+        const next_node = store.get(next_message);
+        const trace_label: ?expr.Sym = if (next_node.tag == .lit and
+            store.lits.items[next_node.aux] == .str)
+            store.lits.items[next_node.aux].str
+        else
+            null;
+        if (trace_label != null) try proc.trace.ensureUnusedCapacity(engine.allocator, 1);
         const m = proc.mailbox.orderedRemove(0);
-        // MPST : si le message poppe est un literal string, append.
-        const m_node = store.get(m);
-        if (m_node.tag == .lit) {
-            const ml = store.lits.items[m_node.aux];
-            if (ml == .str) try proc.trace.append(engine.allocator, ml.str);
-        }
+        if (trace_label) |label| proc.trace.appendAssumeCapacity(label);
         return m;
     }
 
@@ -3311,6 +3346,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return try store.boolean(false);
         return try store.boolean(proc.alive);
@@ -3324,6 +3360,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
         const flag_node = store.get(flag_val);
         if (flag_node.tag != .lit) return error.TypeError;
         const flag_lit = store.lits.items[flag_node.aux];
@@ -3346,24 +3383,34 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (b_node.tag != .lit) return error.ActorIdNotLiteral;
         const b_lit = store.lits.items[b_node.aux];
         if (b_lit != .int) return error.ActorIdNotLiteral;
+        // Validate before narrowing: malformed negative/oversized PIDs
+        // must return a language error, never trap in a checked cast.
+        if (a_lit.int < 0 or a_lit.int > std.math.maxInt(u32) or
+            b_lit.int < 0 or b_lit.int > std.math.maxInt(u32))
+            return error.ActorIdNotLiteral;
         const a_id: u32 = @intCast(a_lit.int);
         const b_id: u32 = @intCast(b_lit.int);
-        {
-            const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
-            var has_b = false;
-            for (pa.links.items) |x| {
-                if (x == b_id) { has_b = true; break; }
-            }
-            if (!has_b) try pa.links.append(engine.allocator, b_id);
+
+        // Resolve the first endpoint before handling a self-link: idempotence
+        // must not make a nonexistent PID appear valid.
+        const pa = engine.processes.getPtr(a_id) orelse return error.ProcessNotFound;
+        if (a_id == b_id) return try store.unitLit();
+
+        // Resolve both endpoints before mutating either one. Reserve both
+        // sides first so OOM cannot leave a half-installed asymmetric link.
+        const pb = engine.processes.getPtr(b_id) orelse return error.ProcessNotFound;
+        var has_b = false;
+        for (pa.links.items) |x| {
+            if (x == b_id) { has_b = true; break; }
         }
-        {
-            const pb = engine.processes.getPtr(b_id) orelse return error.ProcessNotFound;
-            var has_a = false;
-            for (pb.links.items) |x| {
-                if (x == a_id) { has_a = true; break; }
-            }
-            if (!has_a) try pb.links.append(engine.allocator, a_id);
+        var has_a = false;
+        for (pb.links.items) |x| {
+            if (x == a_id) { has_a = true; break; }
         }
+        if (!has_b) try pa.links.ensureTotalCapacity(engine.allocator, pa.links.items.len + 1);
+        if (!has_a) try pb.links.ensureTotalCapacity(engine.allocator, pb.links.items.len + 1);
+        if (!has_b) pa.links.appendAssumeCapacity(b_id);
+        if (!has_a) pb.links.appendAssumeCapacity(a_id);
         return try store.unitLit();
     }
 
@@ -3383,6 +3430,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         var stack: std.ArrayListUnmanaged(u32) = .{};
         defer stack.deinit(engine.allocator);
@@ -3427,6 +3475,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (pid_node.tag != .lit) return error.ActorIdNotLiteral;
         const pid_lit = store.lits.items[pid_node.aux];
         if (pid_lit != .int) return error.ActorIdNotLiteral;
+        if (pid_lit.int < 0 or pid_lit.int > std.math.maxInt(u32)) return error.ActorIdNotLiteral;
 
         const pid_u32: u32 = @intCast(pid_lit.int);
         const proc0 = engine.processes.getPtr(pid_u32) orelse
@@ -3448,22 +3497,25 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         while (true) {
             const proc_cur = engine.processes.getPtr(pid_u32) orelse return error.ProcessNotFound;
             if (proc_cur.mailbox.items.len == 0) break;
-            const msg_val = proc_cur.mailbox.orderedRemove(0);
 
-            var new_env = try Env.create(engine.allocator);
+            // Préparer complètement l'environnement avant de retirer le
+            // message : une erreur d'allocation/copie ne doit jamais le
+            // faire disparaître de la mailbox.
+            var new_env = try env.clone(engine.allocator);
             defer new_env.unref();
-            var it_env = env.bindings.iterator();
-            while (it_env.next()) |entry| {
-                try new_env.put(entry.key_ptr.*, entry.value_ptr.*);
-            }
+            try new_env.bindings.ensureTotalCapacity(
+                engine.allocator,
+                new_env.bindings.count() + @as(u32, @intCast(@min(clause.num_patterns, 2))),
+            );
 
+            const msg_val = proc_cur.mailbox.orderedRemove(0);
             if (clause.num_patterns >= 1) {
                 const p1 = store.get(clause.patterns[0]);
-                if (p1.tag == .sym) try new_env.put(p1.payload, current_state);
+                if (p1.tag == .sym) new_env.bindings.putAssumeCapacity(p1.payload, current_state);
             }
             if (clause.num_patterns >= 2) {
                 const p2 = store.get(clause.patterns[1]);
-                if (p2.tag == .sym) try new_env.put(p2.payload, msg_val);
+                if (p2.tag == .sym) new_env.bindings.putAssumeCapacity(p2.payload, msg_val);
             }
 
             // Preemptif : budget par message (10k reductions).
@@ -3595,6 +3647,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         if (actor_node.tag != .lit) return error.ActorIdNotLiteral;
         const actor_id_lit = store.lits.items[actor_node.aux];
         if (actor_id_lit != .int) return error.ActorIdNotLiteral;
+        if (actor_id_lit.int < 0 or actor_id_lit.int > std.math.maxInt(u32))
+            return error.ActorIdNotLiteral;
         const actor_ptr = engine.actors.getPtr(@intCast(actor_id_lit.int)) orelse return error.ActorNotFound;
         // platform.dbg("[DEBUG STATE] returning state: {d}\n", .{actor_ptr.state});
         return actor_ptr.state;
