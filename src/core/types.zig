@@ -428,7 +428,7 @@ pub const Infer = struct {
             const node = self.store.get(resolved);
             switch (node.tag) {
                 .sym => {
-                    const name = self.store.interner.resolve(node.payload);
+                    const name = try self.symbolName(node.payload);
                     if (!isTypeVariable(name)) continue;
                     var is_excluded = false;
                     for (excluded) |bound| {
@@ -441,7 +441,7 @@ pub const Infer = struct {
                 },
                 .apply => {
                     try pending.append(self.env.allocator, node.payload);
-                    for (self.store.applyArgs(node)) |arg|
+                    for (try self.validatedApplyArgs(node)) |arg|
                         try pending.append(self.env.allocator, arg);
                 },
                 // HM type terms currently consist only of symbols and
@@ -494,7 +494,7 @@ pub const Infer = struct {
                 const resolved = try engine.resolveType(id);
                 const node = engine.store.get(resolved);
                 const args = if (node.tag == .apply)
-                    try engine.store.snapshotArgs(engine.env.allocator, engine.store.applyArgs(node))
+                    try engine.store.snapshotArgs(engine.env.allocator, try engine.validatedApplyArgs(node))
                 else
                     &.{};
                 errdefer if (args.len != 0) engine.env.allocator.free(args);
@@ -622,11 +622,11 @@ pub const Infer = struct {
                 const resolved = try engine.resolveType(id);
                 const node = engine.store.get(resolved);
                 const replacement = if (node.tag == .sym)
-                    map.get(engine.store.interner.resolve(node.payload))
+                    map.get(try engine.symbolName(node.payload))
                 else
                     null;
                 const args = if (node.tag == .apply)
-                    try engine.store.snapshotArgs(engine.env.allocator, engine.store.applyArgs(node))
+                    try engine.store.snapshotArgs(engine.env.allocator, try engine.validatedApplyArgs(node))
                 else
                     &.{};
                 errdefer if (args.len != 0) engine.env.allocator.free(args);
@@ -720,7 +720,7 @@ pub const Infer = struct {
         // typeOf/unify may construct fresh type variables and arrows in the
         // Store. Snapshot before even inferring the callee so all operands
         // remain valid across recursive inference.
-        const app_args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(apply_node));
+        const app_args = try self.store.snapshotArgs(self.env.allocator, try self.validatedApplyArgs(apply_node));
         defer self.env.allocator.free(app_args);
         var current_type = try self.resolveType(try self.typeOf(apply_node.payload));
         if (app_args.len == 0) return current_type;
@@ -732,7 +732,7 @@ pub const Infer = struct {
 
             // An unknown function is incomplete, not evidence of callability.
             if (func_node.tag == .sym) {
-                const name = self.store.interner.resolve(func_node.payload);
+                const name = try self.symbolName(func_node.payload);
                 if (std.mem.eql(u8, name, "?")) return error.IncompleteType;
 
                 // HM application constrains an unconstrained function variable
@@ -750,10 +750,10 @@ pub const Infer = struct {
 
             const arrow_node = self.store.get(func_node.payload);
             if (arrow_node.tag != .sym) return error.TypeMismatch;
-            const arrow_name = self.store.interner.resolve(arrow_node.payload);
+            const arrow_name = try self.symbolName(arrow_node.payload);
             if (!std.mem.eql(u8, arrow_name, "->")) return error.TypeMismatch;
 
-            const arrow_args = self.store.applyArgs(func_node);
+            const arrow_args = try self.validatedApplyArgs(func_node);
             if (arrow_args.len != 2 and arrow_args.len != 3) return error.ExtensionNotLowered;
             const domain = if (arrow_args.len == 2) arrow_args[0] else arrow_args[1];
             const codomain = arrow_args[arrow_args.len - 1];
@@ -788,7 +788,7 @@ pub const Infer = struct {
             if (current >= self.store.len()) return error.ExtensionNotLowered;
             const node = self.store.get(current);
             if (node.tag != .sym) return current;
-            const name = self.store.interner.resolve(node.payload);
+            const name = try self.symbolName(node.payload);
             if (!isTypeVariable(name)) return current;
             const replacement = subst.get(name) orelse return current;
 
@@ -814,12 +814,12 @@ pub const Infer = struct {
             const node = self.store.get(resolved);
             switch (node.tag) {
                 .sym => {
-                    if (std.mem.eql(u8, self.store.interner.resolve(node.payload), variable))
+                    if (std.mem.eql(u8, try self.symbolName(node.payload), variable))
                         return true;
                 },
                 .apply => {
                     try pending.append(self.env.allocator, node.payload);
-                    for (self.store.applyArgs(node)) |arg|
+                    for (try self.validatedApplyArgs(node)) |arg|
                         try pending.append(self.env.allocator, arg);
                 },
                 // Type terms are restricted to symbols and applications. A
@@ -834,7 +834,7 @@ pub const Infer = struct {
     fn bindTypeVariable(self: *Infer, name: []const u8, ty: Id) TypeError!void {
         const resolved = try self.resolveType(ty);
         const node = self.store.get(resolved);
-        if (node.tag == .sym and std.mem.eql(u8, self.store.interner.resolve(node.payload), name))
+        if (node.tag == .sym and std.mem.eql(u8, try self.symbolName(node.payload), name))
             return;
         if (try self.occurs(name, resolved)) return error.TypeMismatch;
 
@@ -868,22 +868,22 @@ pub const Infer = struct {
 
             // Check incompleteness before identity: even ? = ? is unfinished.
             if (an.tag == .sym and
-                std.mem.eql(u8, self.store.interner.resolve(an.payload), "?"))
+                std.mem.eql(u8, try self.symbolName(an.payload), "?"))
                 return error.IncompleteType;
             if (bn.tag == .sym and
-                std.mem.eql(u8, self.store.interner.resolve(bn.payload), "?"))
+                std.mem.eql(u8, try self.symbolName(bn.payload), "?"))
                 return error.IncompleteType;
             if (a == b) continue;
 
             if (an.tag == .sym) {
-                const name = self.store.interner.resolve(an.payload);
+                const name = try self.symbolName(an.payload);
                 if (isTypeVariable(name)) {
                     try self.bindTypeVariable(name, b);
                     continue;
                 }
             }
             if (bn.tag == .sym) {
-                const name = self.store.interner.resolve(bn.payload);
+                const name = try self.symbolName(bn.payload);
                 if (isTypeVariable(name)) {
                     try self.bindTypeVariable(name, a);
                     continue;
@@ -893,14 +893,14 @@ pub const Infer = struct {
             if (an.tag != bn.tag) return error.TypeMismatch;
             switch (an.tag) {
                 .sym => {
-                    const left_name = self.store.interner.resolve(an.payload);
-                    const right_name = self.store.interner.resolve(bn.payload);
+                    const left_name = try self.symbolName(an.payload);
+                    const right_name = try self.symbolName(bn.payload);
                     if (!std.mem.eql(u8, left_name, right_name))
                         return error.TypeMismatch;
                 },
                 .apply => {
-                    const aa = self.store.applyArgs(an);
-                    const ba = self.store.applyArgs(bn);
+                    const aa = try self.validatedApplyArgs(an);
+                    const ba = try self.validatedApplyArgs(bn);
                     if (aa.len != ba.len) return error.TypeMismatch;
                     try pending.append(self.env.allocator, .{
                         .left = an.payload,
@@ -946,7 +946,7 @@ pub const Infer = struct {
                 const node = engine.store.get(id);
                 switch (node.tag) {
                     .sym => {
-                        const name = engine.store.interner.resolve(node.payload);
+                        const name = try engine.symbolName(node.payload);
                         const result = if (std.mem.eql(u8, name, variable)) replacement_id else id;
                         try frames.append(engine.env.allocator, .{
                             .original = id,
@@ -959,7 +959,7 @@ pub const Infer = struct {
                         // nodes and pool storage while child substitutions run.
                         const args = try engine.store.snapshotArgs(
                             engine.env.allocator,
-                            engine.store.applyArgs(node),
+                            try engine.validatedApplyArgs(node),
                         );
                         const children = engine.env.allocator.alloc(Id, args.len + 1) catch |err| {
                             engine.env.allocator.free(args);
@@ -1152,6 +1152,21 @@ pub const Infer = struct {
         }
     }
 
+    fn symbolName(self: *const Infer, symbol: expr.Sym) TypeError![]const u8 {
+        try self.validateSymbol(symbol);
+        return try self.symbolName(symbol);
+    }
+
+    fn validatedApplyArgs(self: *const Infer, node: expr.Node) TypeError![]const Id {
+        if (node.payload == expr.NULL or node.payload >= self.store.len())
+            return error.InvalidExprId;
+        const children = try self.validateSpan(node.span_a);
+        try self.validateChildIds(children);
+        if (children.len != 0 and children[0] == node.payload)
+            return children[1..];
+        return children;
+    }
+
     fn validateSymbol(self: *const Infer, symbol: expr.Sym) TypeError!void {
         if (symbol >= self.store.interner.list.items.len)
             return error.InvalidExprId;
@@ -1174,8 +1189,7 @@ pub const Infer = struct {
         return switch (prim) {
             .lit => self.litType(id),
             .sym => {
-                try self.validateSymbol(node.payload);
-                const name = self.store.interner.resolve(node.payload);
+                const name = try self.symbolName(node.payload);
                 // platform.debug.print("sym: looking for '{s}'\n", .{name});
                 if (self.schemes.get(name)) |scheme|
                     return try self.instantiate(scheme);
@@ -1202,8 +1216,7 @@ pub const Infer = struct {
                 if (body == expr.NULL or body >= self.store.len())
                     return error.InvalidExprId;
                 const param_sym = node.payload;
-                try self.validateSymbol(param_sym);
-                const param_name = self.store.interner.resolve(param_sym);
+                const param_name = try self.symbolName(param_sym);
                 const param_type = try self.freshTypeVar();
                 const previous = self.schemes.get(param_name);
                 const mono_quantified = try self.env.allocator.alloc([]const u8, 0);
@@ -1228,13 +1241,12 @@ pub const Infer = struct {
                 // Opérateurs binaires → Int
                 const func_node = self.store.get(node.payload);
                 if (func_node.tag == .sym) {
-                    try self.validateSymbol(func_node.payload);
-                    const name = self.store.interner.resolve(func_node.payload);
+                    const name = try self.symbolName(func_node.payload);
                     if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "-") or
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
                         std.mem.eql(u8, name, "^"))
                     {
-                        const args = self.store.applyArgs(node);
+                        const args = try self.validatedApplyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;
                         const left_arg = args[0];
                         const right_arg = args[1];
@@ -1263,7 +1275,7 @@ pub const Infer = struct {
                 try self.validateSymbol(name_sym);
 
                 const val_t = try self.typeOf(value_id);
-                const name = self.store.interner.resolve(name_sym);
+                const name = try self.symbolName(name_sym);
                 var scheme = try self.generalize(val_t);
                 var scheme_owned = true;
                 errdefer if (scheme_owned) self.deinitScheme(&scheme);
@@ -1306,7 +1318,7 @@ pub const Infer = struct {
                             try self.validateSymbol(node.payload);
                             try output.appendSlice(
                                 allocator,
-                                self.store.interner.resolve(node.payload),
+                                try self.symbolName(node.payload),
                             );
                         },
                         .apply => {
@@ -1323,8 +1335,7 @@ pub const Infer = struct {
                                 try output.appendSlice(allocator, "(apply ...)");
                                 continue;
                             }
-                            try self.validateSymbol(op_node.payload);
-                            const op_name = self.store.interner.resolve(op_node.payload);
+                            const op_name = try self.symbolName(op_node.payload);
                             if (std.mem.eql(u8, op_name, "->")) {
                                 if (children.len == 3) {
                                     try pending.append(allocator, .{ .node = children[2] });
@@ -1355,7 +1366,7 @@ pub const Infer = struct {
                             try self.validateChildIds(domain);
                             if (node.aux == expr.NULL or node.aux >= self.store.len())
                                 return error.InvalidExprId;
-                            const name = self.store.interner.resolve(node.payload);
+                            const name = try self.symbolName(node.payload);
                             if (domain.len > 0) {
                                 try output.appendSlice(allocator, "Π(");
                                 try output.appendSlice(allocator, name);
