@@ -72,12 +72,20 @@ assert.match(source, /if \(!isEgraphSnapshotV1Representable\(&global_store, &glo
 const restoreStart = source.indexOf('export fn restore_egraph_state(');
 const restoreEnd = source.indexOf('\n}', restoreStart);
 const restoreBody = source.slice(restoreStart, restoreEnd < 0 ? source.length : restoreEnd);
-assert.match(restoreBody, /data_len < 8 or data_len > 65536/);
+assert.match(restoreBody, /data_len < 16 or data_len > 65536/);
 
 assert.match(source, /payload_len <= payload_buffer\.len/);
 assert.equal(source.split('payload_len <= payload_buffer.len').length - 1, 2, 'both network processing loops must cap payload length');
 assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 
+
+assert.match(source, /const EGRAPH_SNAPSHOT_MAGIC: u32 = 0x53474548/);
+assert.match(source, /const EGRAPH_SNAPSHOT_VERSION: u16 = 1/);
+assert.match(source, /writer\.writeInt\(u32, EGRAPH_SNAPSHOT_MAGIC, \.little\)/);
+assert.match(source, /writer\.writeInt\(u16, EGRAPH_SNAPSHOT_VERSION, \.little\)/);
+assert.match(source, /if \(magic != EGRAPH_SNAPSHOT_MAGIC\) return/);
+assert.match(source, /if \(version != EGRAPH_SNAPSHOT_VERSION\) return/);
+assert.match(source, /if \(flags != EGRAPH_SNAPSHOT_FLAGS\) return/);
 
 const snapshotStart = source.indexOf('export fn get_egraph_state_ptr()');
 const snapshotEnd = source.indexOf('\nexport fn get_egraph_state_len', snapshotStart);
