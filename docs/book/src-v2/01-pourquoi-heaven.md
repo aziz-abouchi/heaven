@@ -122,10 +122,12 @@ Foucault montre comment les classifications savantes reposent sur
 un petit nombre de distinctions fondatrices. Heaven fait pareil :
 six primitives, pas une de plus. Le reste se dérive.
 
-Ces six primitives sont : `lit` (un littéral), `sym` (un nom),
-`apply` (une application), `bind` (une liaison), `lambda` (une
-abstraction), `relation` (une égalité). Toute autre construction
-se désucre vers ces six formes avant évaluation.
+Le modèle de noyau présenté ici distingue six formes : `lit` (un
+littéral), `sym` (un nom), `apply` (une application), `bind` (une
+liaison), `lambda` (une abstraction) et `relation` (une égalité).
+C'est un modèle de représentation et de conception, pas l'affirmation
+que chaque syntaxe, effet ou instruction du runtime est déjà réduite
+à ces six formes dans tous les backends.
 
 ### 2. L'esthétique comme critère
 
