@@ -3,7 +3,7 @@
 **Statut** : gap parseur/normalisation, indépendant de P1 (`3eef653`).
 **Impact** : `compile-qbe` / `compile-wasm` refusent les fichiers dont la
 racine est `let x = v in body` (forme nue ou `main = …`). L'interpréteur
-(`heaven run`) les exécute.
+(`heaven run-mir`) les exécute.
 
 ## Repro
 
@@ -11,7 +11,7 @@ racine est `let x = v in body` (forme nue ou `main = …`). L'interpréteur
     ./zig-out/bin/heaven compile-qbe /tmp/v11b.hvn -o /tmp/v11b.q
     # -> [COMPILE-QBE] Main body id=..., tag=apply
     # -> error: UnsupportedOp
-    ./zig-out/bin/heaven run /tmp/v11b.hvn
+    ./zig-out/bin/heaven run-mir /tmp/v11b.hvn
     # -> 42
 
 Même comportement avec `(let y = 1 in (y+41))` (forme parenthésée).
@@ -28,7 +28,7 @@ Le dispatch `op_name` dans `MIR.compileExpr`
 commentaire « lowering du let infix top-level, beta-réduction ») mais
 **pas** `let`. Donc `UnsupportedOp` au catch-all ~:828.
 
-Contraste : `heaven.eval` (utilisé par `heaven run`) applique
+Contraste historique : `heaven.eval` (utilisé par l'ancienne route AST `heaven run`) applique
 `normalizeLetChain` avant `eval`, donc MIR ne voit jamais `let` brut sur
 le chemin interpréteur — il voit `lambda`/`bind`.
 
@@ -51,7 +51,7 @@ Option 2 (locale) : ajouter une branche `let` dans le dispatch
 ## Lien E1
 
 `run-mir` (`2682109`, E1 étape 1) rend ce gap **mesurable** : tout
-programme accepté par `heaven run` et refusé par `compile-qbe` = soit
+programme accepté par l'ancien oracle AST `run` et refusé par `compile-qbe` = soit
 abaissement MIR manquant, soit normalisation parseur manquante. Ici,
 c'est la seconde.
 
