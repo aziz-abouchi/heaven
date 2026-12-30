@@ -244,8 +244,7 @@ Trois bugs séparés, voir `docs/spec/_let_chain_bug.md` :
   `docs/tutorials/no_let_chain.md`.
 - **S-expr nested** : `(let a 1 (let b 2 body))` au lieu de
   `let a = 1 in let b = 2 in body`.
-- **Éviter `\r\n` dans les strings** : utiliser `\n` seul ; ne pas utiliser `@net_http_respond`, désactivé (`NotSupported`) car il contournait les capabilities TCP. Construire la réponse dans Heaven puis l'envoyer avec `@net_write` et une capability `net:write`.
-  qui formate côté Zig.
+- **Éviter `\\r\\n` dans les strings** : utiliser `\\n` seul. Ne pas utiliser `@net_http_respond` : cette primitive est désactivée (`NotSupported`) car elle contournait les capabilities TCP. Construire la réponse dans Heaven puis l'envoyer avec `@net_write` et une capability `net:write`.
 
 ### Référence
 
