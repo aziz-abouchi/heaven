@@ -112,6 +112,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Contrats de fonctionnalités vérifiés — 2026-12-30
 
+- [`_stdlib_core_additions.md`](./_stdlib_core_additions.md) — collection/path APIs, canonical `List a` representation, edge semantics, allocation and recursion costs.
 - [`_algebras.md`](./_algebras.md) — état réel des déclarations Fantasy Land, dispatch runtime, instances présentes et limites HKT/QuickCheck.
 - [`_mir_typed_metadata_m1.md`](./_mir_typed_metadata_m1.md) — métadonnées MIR sparse, séparation type logique/représentation/layout et portée limitée de la validation.
 - [`_http.md`](./_http.md) — retrait du serveur HTTP historique et limites du serveur natif capability-backed.
