@@ -889,10 +889,32 @@ pub const Infer = struct {
         };
     }
 
+    /// Render inferred types with alpha-canonical variable names. Internal HM
+    /// variable IDs depend on inference history; exposing those IDs made
+    /// equivalent expressions print different names. The public representation
+    /// is stable by first occurrence.
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
+        var names = std.StringHashMapUnmanaged([]const u8){};
+        defer {
+            var values = names.valueIterator();
+            while (values.next()) |value| allocator.free(value.*);
+            names.deinit(allocator);
+        }
+        var next_name: u32 = 0;
+        return try self.typeStrCanonical(subst, t, allocator, &names, &next_name);
+    }
+
+    fn typeStrCanonical(
+        self: *Infer,
+        subst: *const TypeSubst,
+        t: Id,
+        allocator: std.mem.Allocator,
+        names: *std.StringHashMapUnmanaged([]const u8),
+        next_name: *u32,
+    ) ![]u8 {
         if (t >= self.store.len()) return try allocator.dupe(u8, "?");
         const resolved = try self.resolveType(t);
-        if (resolved != t) return try self.typeStr(subst, resolved, allocator);
+        if (resolved != t) return try self.typeStrCanonical(subst, resolved, allocator, names, next_name);
         const node = self.store.get(t);
         // platform.debug.print("typeStr: t={d}, tag={s}\n", .{ t, @tagName(node.tag) });
         switch (node.tag) {
@@ -902,7 +924,13 @@ pub const Infer = struct {
                 }
                 const name = self.store.interner.resolve(node.payload);
                 if (isTypeVariable(name)) {
-                    return try allocator.dupe(u8, name);
+                    const entry = try names.getOrPut(allocator, name);
+                    if (!entry.found_existing) {
+                        if (next_name.* == std.math.maxInt(u32)) return error.TypeVariableExhausted;
+                        entry.value_ptr.* = try std.fmt.allocPrint(allocator, "_t{d}", .{next_name.*});
+                        next_name.* += 1;
+                    }
+                    return try allocator.dupe(u8, entry.value_ptr.*);
                 }
                 return try allocator.dupe(u8, name);
             },
@@ -918,23 +946,23 @@ pub const Infer = struct {
                 if (std.mem.eql(u8, op_name, "->")) {
                     if (children.len == 3) {
                         // Cas : [sym("->"), arg, ret]
-                        const arg_str = try self.typeStr(subst, children[1], allocator);
+                        const arg_str = try self.typeStrCanonical(subst, children[1], allocator, names, next_name);
                         defer allocator.free(arg_str);
-                        const ret_str = try self.typeStr(subst, children[2], allocator);
+                        const ret_str = try self.typeStrCanonical(subst, children[2], allocator, names, next_name);
                         defer allocator.free(ret_str);
                         return try std.fmt.allocPrint(allocator, "{s} -> {s}", .{ arg_str, ret_str });
                     } else if (children.len == 2) {
                         // Cas : [arg, ret] (sans le symbole "->" en tête de children)
-                        const arg_str = try self.typeStr(subst, children[0], allocator);
+                        const arg_str = try self.typeStrCanonical(subst, children[0], allocator, names, next_name);
                         defer allocator.free(arg_str);
-                        const ret_str = try self.typeStr(subst, children[1], allocator);
+                        const ret_str = try self.typeStrCanonical(subst, children[1], allocator, names, next_name);
                         defer allocator.free(ret_str);
                         return try std.fmt.allocPrint(allocator, "{s} -> {s}", .{ arg_str, ret_str });
                     }
                     return try allocator.dupe(u8, "->"); // Fallback de sécurité
                 } else {
                     if (children.len == 1) {
-                        const arg_str = try self.typeStr(subst, children[0], allocator);
+                        const arg_str = try self.typeStrCanonical(subst, children[0], allocator, names, next_name);
                         defer allocator.free(arg_str);
                         return try std.fmt.allocPrint(allocator, "{s} {s}", .{ op_name, arg_str });
                     }
@@ -944,12 +972,12 @@ pub const Infer = struct {
             .bind => {
                 const name = self.store.interner.resolve(node.payload);
                 const cod = node.aux;
-                const cod_str = try self.typeStr(subst, cod, allocator);
+                const cod_str = try self.typeStrCanonical(subst, cod, allocator, names, next_name);
                 defer allocator.free(cod_str);
                 const p = self.store.pool.items;
                 const dom_span = node.span_a.slice(p);
                 if (dom_span.len > 0) {
-                    const dom_str = try self.typeStr(subst, dom_span[0], allocator);
+                    const dom_str = try self.typeStrCanonical(subst, dom_span[0], allocator, names, next_name);
                     defer allocator.free(dom_str);
                     return try std.fmt.allocPrint(allocator, "Π({s}:{s}).{s}", .{ name, dom_str, cod_str });
                 }
