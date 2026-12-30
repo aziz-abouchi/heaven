@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280" role="img" aria-labelledby="mir-title mir-desc">
+  <title id="mir-title">Pipeline d’exécution MIR de Heaven</title>
+  <desc id="mir-desc">Le parseur produit un AST abaissé en MirFunction. Trois voies de production partent du MIR : interpréteur run-mir, backend QBE et backend WebAssembly. L’évaluateur AST historique reste un oracle interne temporaire pour les tests différentiels, pas une voie de production.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
@@ -17,7 +19,7 @@
   <line x1="320" y1="140" x2="380" y2="200" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
   <rect x="380" y="55"  width="150" height="50" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" rx="6"/>
   <text x="455" y="78"  text-anchor="middle" font-family="monospace" font-size="12" fill="#1b5e20">interp.zig</text>
-  <text x="455" y="95"  text-anchor="middle" font-size="10" fill="#555">run-mir</text>
+  <text x="455" y="95"  text-anchor="middle" font-size="10" fill="#555">run-mir (canonique)</text>
   <rect x="380" y="115" width="150" height="50" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" rx="6"/>
   <text x="455" y="138" text-anchor="middle" font-family="monospace" font-size="12" fill="#1b5e20">mir_qbe.zig</text>
   <text x="455" y="155" text-anchor="middle" font-size="10" fill="#555">compile-qbe</text>
@@ -33,5 +35,5 @@
   <text x="635" y="145" text-anchor="middle" font-size="12" fill="#880e4f">ELF</text>
   <rect x="590" y="175" width="90" height="50" fill="#fce4ec" stroke="#c2185b" stroke-width="2" rx="6"/>
   <text x="635" y="205" text-anchor="middle" font-size="12" fill="#880e4f">WAT</text>
-  <text x="350" y="262" text-anchor="middle" font-size="10" fill="#666">4e jambe tests/diff : run = run-mir = QBE = WASM (même MIR, même résultat)</text>
+  <text x="350" y="262" text-anchor="middle" font-size="10" fill="#666">Oracle AST interne temporaire pour tests ; voies de production : run-mir / QBE / WASM</text>
 </svg>
