@@ -2134,6 +2134,7 @@ test "HM top-level binding group restores replaced schemes after OOM" {
         var failing = std.testing.FailingAllocator.init(allocator, .{});
         failing.fail_index = std.math.maxInt(usize);
         var infer = Infer.init(&store, failing.allocator());
+        defer infer.deinit();
         try infer.registerTopLevelBinding(old_decl);
 
         failing.fail_index = failing.alloc_index + fail_after;
@@ -2158,7 +2159,6 @@ test "HM top-level binding group restores replaced schemes after OOM" {
         defer allocator.free(rendered);
         try std.testing.expectEqualStrings(if (failed) "Int" else "Bool", rendered);
         try std.testing.expectEqual(infer.active_trail, null);
-        infer.deinit();
     }
 }
 
