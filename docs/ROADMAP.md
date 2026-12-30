@@ -1423,3 +1423,8 @@ L'audit de #86 montre que `build.sh` régénère temporairement README.md et doc
 ### Typer — blocage de soundness documenté
 
 L'audit statique de `src/compiler/typer.zig` et `src/core/types.zig` relève une représentation incohérente (`Type = expr.Id` face à des branches `.var_t`), un cache par Node ID sans contexte, des règles d'inférence placeholders et des erreurs d'allocation ignorées. Aucun patch local n'est accepté. Le chantier reste coordonné via #840/#889/#907 : établir les appels réellement compilés/utilisés, choisir un modèle HM cohérent ou déléguer au checker Core, puis ajouter les tests d'application, scopes, partage de nœuds, occurs-check et OOM. Jusqu'à cette validation, aucune garantie de soundness ne doit être attribuée à ce Typer.
+
+
+### Audit exact de l'artefact #86 — valeurs confirmées
+
+Ré-audit de l'archive `18259781704` : SHA-256 `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. Les médianes JSON confirment Java/Node.js à 28,1462/41,2913 ms pour sum_squares et 34,5127/49,6124 ms pour memory_touch. Les autres médianes et IC de Heaven sont dans le rapport détaillé. Les huit captures codegen et `toolchain.txt` passent le contrôle SHA-256 ; QBE 1.3 est identifié par son hash. Le snapshot post-build est vide après restauration des fichiers générés. L'illustration `docs/book/src/images/47-green-fast-campaign-86.svg` résume Heaven/C/Zig. Ce contrôle confirme provenance et codegen, pas un gain causal : l'A/B apparié #946 reste obligatoire.
