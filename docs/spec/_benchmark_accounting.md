@@ -95,3 +95,6 @@ Chaque workload ne peut déclarer qu'une implémentation par langage (comparaiso
 ## Provenance de l'arbre de travail (proposition 2026-12-30)
 
 Le statut de l'arbre doit être capturé avant le build et après toutes les mesures, au format Git porcelain v2 avec les fichiers non suivis. Le rapport conserve les deux instantanés bruts. `dirty` vaut `true` si l'un des deux instantanés contient un changement, `false` seulement si les deux sont disponibles et vides, et `null` si l'un des contrôles n'a pas pu être exécuté. Une campagne statistique de référence exige `dirty=false`. Les sorties de rapport écrites après le snapshot final ne doivent pas contaminer ce contrôle.
+
+
+La campagne conserve également le SHA de l'arbre Git (`tree_sha`), l'état des sous-modules et le SHA-256 du manifeste. L'identité du commit seule ne suffit pas à décrire un arbre de travail modifié ; ces champs complètent les snapshots porcelain v2 avant/après. Si Git ou le manifeste ne peut pas être lu, la valeur correspondante reste `null`.
