@@ -17,6 +17,7 @@
 | Tests désactivés | `src/syntax/lower_test.zig` contient un test vector literal avec `if (true) return error.SkipZigTest;` et une fixture `[1-3]` explicitement reconnue comme invalide/incomplète dans le pipeline HIR. Ce n'est pas du code mort : c'est un test de fonctionnalité inachevée qui doit rester visible dans la couverture et être relié à un chantier. | backlog syntax/HIR |
 | Erreurs absorbées | `Typer.init/infer/unify` et `Scope.init` absorbent des erreurs d'allocation ; `Typer.unify` retourne `true` même si `subst.bind` échoue. `Diags.add` et les walkers de `scope_check` peuvent aussi perdre des diagnostics sous OOM. | #803 |
 | Boucles runtime héritées | `runtime/loop.zig` ignore les erreurs de `addUniqueSymbol`, `unify` et `postMessage`; `bob_loop.zig` ignore certaines erreurs de broadcast/fact processing. Des commandes/messages peuvent disparaître sans résultat observable. | #804 |
+| Mesure énergétique | `readEnergyUJ()` retourne actuellement `0` sur macOS et Windows sans capteur/provider implémenté. Cela confond consommation réellement nulle et mesure indisponible, et peut fausser les comparaisons GREEN. | #805 |
 
 ## Code à ne pas classer à tort comme mort
 
