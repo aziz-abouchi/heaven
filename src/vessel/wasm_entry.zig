@@ -906,7 +906,7 @@ export fn process_network_messages() u32 {
         const payload_ptr = js_env.js_get_payload_ptr(msg_id);
         const payload_len = js_env.js_get_payload_len(msg_id);
 
-        if (payload_ptr > 0 and payload_len > 0) {
+        if (payload_ptr > 0 and payload_len > 0 and payload_len <= payload_buffer.len) {
             const payload = @as([*]const u8, @ptrFromInt(payload_ptr))[0..payload_len];
             const peer_id: []const u8 = &peer_id_buf;
 
@@ -1270,7 +1270,11 @@ const heaven_keywords = [_][]const u8{
 };
 
 export fn getCompletions(prefix_ptr: [*]const u8, prefix_len: u32) u32 {
-    const prefix = prefix_ptr[0..prefix_len];
+    if (prefix_len > input_buf.len) {
+        setOutput("completion prefix too large");
+        return 0;
+    }
+    const prefix = prefix_ptr[0..@as(usize, @intCast(prefix_len))];
     var buf_len: usize = 0;
 
     for (heaven_keywords) |kw| {
@@ -1293,6 +1297,7 @@ export fn getCompletions(prefix_ptr: [*]const u8, prefix_len: u32) u32 {
 }
 
 export fn wasm_entry_process_input(ptr: [*]const u8, len: usize) void {
+    if (len == 0 or len > input_buf.len) return;
     const data = ptr[0..len];
     if (heaven) |h| {
         // Appelez ici la fonction de votre moteur qui traite les données
