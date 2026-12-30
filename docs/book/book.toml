@@ -1,7 +1,7 @@
 [book]
 title = "Learn You Some Heaven for Great Good"
 authors = ["aziz-abouchi"]
-language = "en"
+language = "fr"
 
 [output.html]
 site-url = "/heaven/"
