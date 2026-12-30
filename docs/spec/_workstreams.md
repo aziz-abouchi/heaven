@@ -3,7 +3,8 @@
 > **Référence d'architecture :** [docs/ARCHITECTURE.md](../ARCHITECTURE.md) définit désormais les six composants propriétaires et les quatre programmes de convergence. Les axes A–F ci-dessous restent une vue de pilotage et de livraison, pas six architectures concurrentes. Les PR #743–#754 sont des lots rattachés à ces composants, pas douze sous-systèmes.
 
 
-**Synchronisation :** 2026-12-28.  
+**Revue d'architecture :** 2026-12-28.  
+**Synchronisation des branches/CI :** 2026-12-30 (instantané ci-dessous).
 **Base :** branche `main` au moment de la création de cette révision.  
 **Règle :** faire avancer les axes indépendamment, sans interrompre les travaux déjà engagés. Coordonner leurs contrats, dépendances, tests et livrables à chaque intégration.
 
@@ -81,6 +82,45 @@ Les statuts `planned`, `prototype`, `partial`, `implemented`, `tested`, `demonst
 | #245 | Runtime réactif Hab | branche à resynchroniser ; non mergeable et sans CI sur son HEAD observé |
 
 Cet instantané est historique dès qu'un HEAD ou un run change. Il doit être rafraîchi lors de la prochaine synchronisation, sans présenter les états précédents comme actuels.
+
+## Synchronisation réelle — 2026-12-30
+
+Cette photographie porte sur les SHA indiqués, pas sur l'état futur des PR.
+Les PR encore en draft, les branches basées sur un ancien `main`, les runs
+annulés ou les checks en échec ne sont pas intégrables.
+
+| Domaine | PR / preuve de travail | État observé au 2026-12-30 | Ce que cela ne signifie pas |
+|---|---|---|---|
+| CIC / HoTT | #955, docs du noyau | CI verte sur `64ea5af`, draft, base ancienne | Aucun CIC complet ni HoTT cubique livré par cette PR documentaire |
+| OTP / acteurs | #959, admission et cycle de vie | CI verte sur `fa259f6`, draft | Pas de mailbox MPSC/MPMC, de scheduler multi-worker ni d'OTP complet |
+| CLI / MIR canonique | #967 | CI en échec sur `72d0e46`, draft | La migration `run` → MIR n'est pas intégrée ; l'évaluateur AST n'est pas supprimé |
+| Studio / éditeur | #956 | CI en échec sur `64df012` | L'IDE reste un éditeur visuel partiel ; Open/Save/Build/Test/Run ne sont pas livrés |
+| CLI version | #960 | CI verte sur `a193325`, non fusionnée | Pas encore disponible sur `main` |
+| QBE / performance | #961 | checks verts sur `42f72e4`, draft, base ancienne | Un gain ciblé ne prouve pas une supériorité globale FAST/GREEN |
+| Bibliothèque standard | #927 | checks verts sur `1caa0d3`, draft, base ancienne | L'inventaire/référence API complète reste suivi par #935 |
+| Documentation / livres | #962 | CI code et livres verte sur `62650f3`, draft ; branche en retard d'un commit sur `main` au contrôle | Une CI verte ne suffit pas tant que la branche n'est pas resynchronisée et les écarts factuels corrigés |
+
+### État des chantiers sans livraison de bout en bout démontrée
+
+| Chantier | État à annoncer sans ambiguïté | Suite d'implémentation |
+|---|---|---|
+| CIC / HoTT cubique | Peano spécialisé et prototype CIC incomplet ; aucun noyau cubique natif | Substitution, conversion, ownership, TCB, puis Path/PathP avant Glue/HIT/univalence |
+| QTT / mémoire | Contrôles locaux et métadonnées partielles ; pas d'ownership global ni Perceus | Contextes, substitutions, usages 0/1/ω, transport à travers effets/continuations, puis drop-reuse |
+| Multitâche / scheduler | Concurrence logique partielle ; scheduler mono-coordinateur et scans O(N) | mailbox ownership, réveils sans perte, fairness, continuations reprenables, puis workers bornés |
+| OTP / supervision | Patterns de bibliothèque et primitives partielles | cycle de vie atomique, monitors, restart budgets, backoff, tests de panne/charge |
+| Distribution P2P | Transport/signaling et identifiants ne constituent pas une identité distribuée de confiance | identité crypto, sessions authentifiées, autorisation capability-scoped, réplication, placement et reprise |
+| Hot upgrades / migration | Contrats et roadmaps ; pas de migration atomique de processus ni rollback démontré | compatibilité de state/schema, quiescence, migration transactionnelle, health gate et rollback |
+| Capacités / sécurité | Contrats et contrôles ciblés ; pas de confinement général du code natif non fiable | authority model unique, scopes, révocation, audit, fuzzing et tests adversariaux de toutes les frontières |
+| LSP / MCP | Modules et serveurs partiels, avec tests de protocole ; intégration éditeur/outils incomplète | registry autoritaire, lifecycle à la demande, diagnostics et permissions par capability |
+| Hab / River | Hab framework généraliste en développement ; River reste un composant distinct dont les frontières doivent être prouvées | applications indépendantes Hab, contrats runtime River, services supervisés et E2E navigateur |
+| Auto-optimisation | Passes et campagnes locales ; aucune boucle récursive générale auto-mesure/auto-optimise/auto-valide | pass manager, cost model, preuve/trace, rollback, garde sécurité, benchmark FAST/GREEN |
+| FAST / GREEN | Harness de benchmark disponible ; aucune supériorité générale sur C/Rust/Zig démontrée | corpus équivalent, énergie/RSS/allocations/latence, variance, profils froid/chaud et publication des raw data |
+| Auto-hébergement | Composants Heaven présents, compilateur principal encore orchestré en Zig | frontend partagé, runner MIR, compilation du compilateur et bootstrap répété |
+
+Les chantiers de cette table restent des axes parallèles : les dépendances
+fondationnelles déterminent quand une fonctionnalité peut être activée ou
+revendiquée, pas si sa conception, ses tests isolés, son outillage et sa
+réduction de dette peuvent avancer en parallèle.
 
 ## Objectif de convergence
 
