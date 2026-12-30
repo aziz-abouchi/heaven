@@ -168,3 +168,11 @@ Ce test couvre le chemin singleton séparément du test d'atomicité des groupes
 les deux API ont des séquences d'allocation et de restauration distinctes.
 Il ne constitue pas une preuve générale d'absence de fuite mémoire ; la
 validation Zig/CI sur le HEAD exact reste requise.
+
+
+Le test couvre aussi le remplacement d'un schéma déjà installé. Pour chaque
+point d'injection OOM, il distingue l'ancien schéma polymorphe
+`a -> a` du candidat de remplacement `b -> Int` : après un échec, un appel
+avec `Bool` doit encore produire `Bool`; après succès, il doit produire
+`Int`. Cela vérifie le comportement observable de la restauration, et pas
+seulement le nombre d'entrées de la table.
