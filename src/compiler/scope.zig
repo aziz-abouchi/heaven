@@ -73,7 +73,12 @@ pub const Scope = struct {
         return self.frames.items[self.frames.items.len - 1].name;
     }
     pub fn addBuiltins(self: *Scope) !void {
-        const builtins = [_][]const u8{
+        for (builtin_names) |name| {
+            try self.define(name, .{ .type_name = "builtin", .kind = .function });
+        }
+    }
+
+    pub const builtin_names = [_][]const u8{
             "print",
             "println",
             "debug",
@@ -138,8 +143,4 @@ pub const Scope = struct {
             "promote",
             "independent",
         };
-        for (builtins) |name| {
-            try self.define(name, .{ .type_name = "builtin", .kind = .function });
-        }
-    }
 };
