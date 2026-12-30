@@ -1,5 +1,11 @@
 # Chapitre 26 — Outils : Heaven parle à lui-même
 
+> **Périmètre et fraîcheur.** Ce chapitre décrit des composants partiels,
+> pas un environnement d'outillage entièrement self-hosté. Les tableaux
+> datés de novembre et décembre 2026 sont des instantanés ; la matrice MCP
+> du 24 décembre doit être revalidée contre le registre et les tests du HEAD
+> avant d'être présentée comme un état courant. Voir #923 et #925.
+
 > **Piège d'entrée.** Vous vous attendez à ce qu'un langage en développement ait
 > des outils écrits dans son langage hôte (Zig, pour Heaven). C'est vrai pour le
 > compilateur. C'est **partiellement vrai** pour les outils — le LSP est en
@@ -254,7 +260,7 @@ les outils ont une couverture exhaustive succès/échec. Ce travail reste
 une étape séparée de la fiabilisation MCP.
 
 
-### Matrice actuelle
+### Matrice observée au 2026-12-24 (snapshot à revalider)
 
 | État | Outils |
 |---|---|
@@ -262,7 +268,8 @@ une étape séparée de la fiabilisation MCP.
 | experimental | heaven_integrate, heaven_solve, heaven_prove, mlcpd_parse, mlcpd_equiv |
 | disabled | heaven_expand, egraph_query |
 
-Seul heaven_prove est actuellement marqué validated=true, car son
+Dans ce snapshot, seul heaven_prove est marqué validated=true, car son
 discriminateur MCP est exécuté par la CI. Pour les autres outils,
 validated=false signifie « preuve de test MCP bloquante insuffisante »,
-et non « résultat faux ».
+et non « résultat faux ». Ces statuts ne sont pas une observation du HEAD
+2026-12-30 tant que le registre et la CI n'ont pas été relus.
