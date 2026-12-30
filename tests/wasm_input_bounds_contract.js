@@ -60,7 +60,7 @@ assert.equal(source.split('payload_len <= payload_buffer.len').length - 1, 2, 'b
 assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 
 const transactionalStart = source.indexOf('export fn restore_egraph_state(');
-const transactionalEnd = source.indexOf('\\n}', transactionalStart);
+const transactionalEnd = source.indexOf('\n}', transactionalStart);
 const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
 assert.match(transactionalBody, /std\.meta\.intToEnum\(expr_mod\.Tag, raw_tag\) catch return/);
 assert.match(transactionalBody, /node_id >= store_count/);
