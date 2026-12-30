@@ -523,7 +523,10 @@ def main():
         "suite": manifest.get("suite"),
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {
-            "commit": git("rev-parse", "HEAD"), "dirty": dirty_before,
+            "commit": git("rev-parse", "HEAD"), "tree_sha": git("rev-parse", "HEAD^{tree}"),
+            "submodule_status": git("submodule", "status", "--recursive"),
+            "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+            "dirty": dirty_before,
             "dirty_before": dirty_before, "dirty_after": None,
             "git_status_before": status_before,
             "git_status_after": None,
