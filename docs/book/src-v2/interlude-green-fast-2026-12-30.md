@@ -95,3 +95,8 @@ Le MIR représente les opérations indexées `peek_int64(p, i)` et `poke_int64(p
 Les arguments sont déjà évalués dans les registres MIR avant l'instruction externe. Les autres appels externes conservent leur chemin générique. Cette transformation n'ajoute ni contrôle de borne ni validation de pointeur.
 
 Le prototype est expérimental : test d'émission, CI, différentiels interpréteur/MIR/QBE/WASM, inspection du code natif et campagne appariée restent nécessaires. La suppression d'un appel helper dans l'IL ne garantit pas un gain mesuré.
+
+
+### Identité de l'arbre mesuré
+
+Le commit d'intégration #52 et le HEAD main après fusion squash de #944 ont des identifiants de commit différents, mais le même tree SHA : a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca. La campagne mesure donc exactement le contenu source de main actuel. Elle n'est toutefois pas appariée à #43 et ne prouve aucun gain du prototype QBE.
