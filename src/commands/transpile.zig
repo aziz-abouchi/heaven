@@ -34,15 +34,18 @@ pub fn runTranspile(allocator: std.mem.Allocator, args: []const []const u8) anye
         }
     }
 
-    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch {
-        // platform.debug.print("Error reading {s}: {}\n", .{ file_path, e });
-        return;
+    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch |err| {
+        platform.debug.print("Error reading {s}: {s}\n", .{ file_path, @errorName(err) });
+        return err;
     };
     defer allocator.free(source);
 
     const src_lang = detectLang(file_path);
 
-    const parser = ts.ts_parser_new() orelse return;
+    const parser = ts.ts_parser_new() orelse {
+        platform.debug.print("Cannot transpile {s}: Tree-sitter parser allocation failed\n", .{file_path});
+        return error.ParserAllocationFailed;
+    };
     defer ts.ts_parser_delete(parser);
 
     const lang_set_ok = switch (src_lang) {
@@ -53,13 +56,20 @@ pub fn runTranspile(allocator: std.mem.Allocator, args: []const []const u8) anye
     };
 
     if (!lang_set_ok) {
-        // platform.debug.print("Cannot set language for {s}\n", .{file_path});
-        return;
+        platform.debug.print("Cannot transpile {s}: source grammar is unavailable\n", .{file_path});
+        return error.GrammarUnavailable;
     }
 
-    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse return;
+    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse {
+        platform.debug.print("Cannot transpile {s}: Tree-sitter returned no syntax tree\n", .{file_path});
+        return error.ParseFailed;
+    };
     defer ts.ts_tree_delete(tree);
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) {
+        platform.debug.print("Cannot transpile {s}: source contains syntax errors\n", .{file_path});
+        return error.InvalidSyntax;
+    }
 
     var output = std.ArrayListUnmanaged(u8){};
     defer output.deinit(allocator);
@@ -76,8 +86,8 @@ pub fn runTranspile(allocator: std.mem.Allocator, args: []const []const u8) anye
         .latex => try transpileToLatex(source, root, &w),
         .heaven => try transpileToHeaven(source, root, &w, src_lang),
         .zig_lang => {
-            // platform.debug.print("Zig output not yet supported\n", .{});
-            return;
+            platform.debug.print("Cannot transpile {s}: Zig output is not supported yet\n", .{file_path});
+            return error.UnsupportedTarget;
         },
     }
 

@@ -233,6 +233,9 @@ jobs:
       - name: Canonical dump-sexpr CLI (including explicit rejects)
         run: bash tests/dump_sexpr_cli.sh
 
+      - name: CLI source read failures are explicit
+        run: bash tests/cli_source_errors.sh
+
       - name: Run unit tests (no network)
         env:
           HEAVEN_STRICT_QBE: "1"

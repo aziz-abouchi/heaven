@@ -10,21 +10,34 @@ const Typer = @import("../compiler/typer.zig").Typer;
 const scope_check = @import("../core/scope_check.zig");
 
 pub fn runCheck(allocator: std.mem.Allocator, file_path: []const u8) !void {
-    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch {
-        // platform.debug.print("Error reading {s}: {}\n", .{ file_path, e });
-        return;
+    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch |err| {
+        platform.debug.print("Error reading {s}: {s}\n", .{ file_path, @errorName(err) });
+        return err;
     };
     defer allocator.free(source);
 
-    const parser = ts.ts_parser_new() orelse return;
+    const parser = ts.ts_parser_new() orelse {
+        platform.debug.print("Cannot check {s}: Tree-sitter parser allocation failed\n", .{file_path});
+        return error.ParserAllocationFailed;
+    };
     defer ts.ts_parser_delete(parser);
 
-    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) return;
+    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) {
+        platform.debug.print("Cannot check {s}: Heaven grammar is unavailable\n", .{file_path});
+        return error.GrammarUnavailable;
+    }
 
-    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse return;
+    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse {
+        platform.debug.print("Cannot check {s}: Tree-sitter returned no syntax tree\n", .{file_path});
+        return error.ParseFailed;
+    };
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) {
+        platform.debug.print("Cannot check {s}: source contains syntax errors\n", .{file_path});
+        return error.InvalidSyntax;
+    }
 
     // platform.debug.print("ROOT={s} children={d} error={}\n", .{ts.ts_node_type(root), ts.ts_node_child_count(root), ts.ts_node_has_error(root),},);
 
