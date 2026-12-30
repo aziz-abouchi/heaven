@@ -696,3 +696,8 @@ La copie complète de `subst` à chaque inférence racine a été remplacée par
 Le coût mémoire temporaire du journal est proportionnel au nombre de nouvelles substitutions de la transaction, et non au nombre total de substitutions déjà présentes. Il n'y a plus de duplication de toutes les clés ni de parcours complet de `subst` pour ouvrir/valider une transaction. Le journal peut toutefois conserver une capacité réutilisable dans l'instance. Les nœuds Core ajoutés au Store pendant une tentative échouée ne sont toujours pas annulés.
 
 Le test de rollback vérifie la suppression d'une liaison partielle, la conservation d'une contrainte préexistante et la fermeture du journal après échec comme après succès. La correction est structurellement vérifiée par le code ; aucun gain de temps ou d'allocation mesuré n'est revendiqué à ce stade. Une campagne paired sera nécessaire avant toute conclusion de performance.
+
+
+### Portée transactionnelle des liaisons récursives
+
+La transaction couvre désormais l'opération complète `typeOfRecursiveBinding`, et pas seulement l'appel à `typeOf` sur le corps. Le schéma provisoire, les contraintes produites pendant l'inférence du corps et l'unification finale du type provisoire sont ainsi dans la même portée d'annulation. Cela évite de conserver des substitutions si l'unification finale échoue après une inférence de corps réussie. Les appels imbriqués partagent la transaction active ; le rollback est centralisé dans `rollbackSubstitutions`.
