@@ -50,3 +50,10 @@ Le cycle attendu est :
 ## Statut des autres axes
 
 Les axes River/continuations, QTT/mémoire, Hab/HKT/HIT, Studio/HDE, self-hosting et recherche HoTT/Cubical/CAS/e-graphs continuent en parallèle. Ils doivent partager la même discipline : contrats explicites, provenance, limites de confiance, validation indépendante et métriques reproductibles. Les propositions architecturales ne sont pas présentées comme fonctionnalités livrées.
+
+
+## Mise à jour diagnostique postérieure
+
+Un artefact supplémentaire du run PR #939 (`52771778001`, commit `8aeb325cd16dba3df3f7a1bfc63985669539d632`) donne 3,518 ms pour la somme, 6,667 ms pour l'accès mémoire et 7,757 ms pour Fibonacci côté Heaven. Les ratios Heaven/C sont 1,47×, 1,17× et 2,21×. Le run indique `dirty=true` et n'a que trois observations effectives : ces nombres sont diagnostiques, distincts de la revue mainline, et ne prouvent aucun gain de la PR. Le rapport détaillé a été enrichi dans [la revue du 30 décembre](../../benchmarks/green-fast-2026-12-30.md).
+
+Un nouveau garde-fou de campagne est proposé : état Git brut avant/après, conservation des chemins modifiés et refus de publier une baseline si l'état est sale ou inconnu. Le patch est soumis au CI ; il n'est pas encore validé.
