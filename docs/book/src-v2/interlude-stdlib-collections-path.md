@@ -33,18 +33,18 @@ Le module fournit des algorithmes génériques sur le type algébrique canonique
 Exemples :
 
 ```heaven
-import "core/std/list.hvn" as CoreList
-import "stdlib/collections/list.hvn" as List
+import "core/std/list.hvn" as List
+import "stdlib/collections/list.hvn" as Collections
 
-xs = CoreList.cons 1 (CoreList.cons 2 (CoreList.cons 3 CoreList.nil))
-List.list_map (lambda x (+ x 1)) xs
--- CoreList.cons 2 (CoreList.cons 3 (CoreList.cons 4 CoreList.nil))
+xs = List.cons 1 (List.cons 2 (List.cons 3 List.nil))
+Collections.list_map (lambda x (+ x 1)) xs
+-- List.cons 2 (List.cons 3 (List.cons 4 List.nil))
 
-List.list_take 2 xs
--- CoreList.cons 1 (CoreList.cons 2 CoreList.nil)
+Collections.list_take 2 xs
+-- List.cons 1 (List.cons 2 List.nil)
 
-List.list_zip xs xs
--- CoreList.cons (pair 1 1) (CoreList.cons (pair 2 2) (CoreList.cons (pair 3 3) CoreList.nil))
+Collections.list_zip xs xs
+-- List.cons (pair 1 1) (List.cons (pair 2 2) (List.cons (pair 3 3) List.nil))
 ```
 
 Les fonctions sont pures : elles ne font aucun appel système et ne
