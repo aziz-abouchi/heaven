@@ -566,6 +566,31 @@ test "Typer checkRoots imports complete Core function signatures" {
     try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
 }
 
+test "Typer checkRoots does not invent types for partial Core signatures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const parameter_name = try store.interner.intern("value");
+    const bool_ty = try store.sym("Bool");
+    try store.setFunctionSignature(
+        "native_partial",
+        &.{.{ .name = parameter_name, .ty = null }},
+        bool_ty,
+    );
+
+    const argument = try store.boolean(true);
+    const call = try store.apply(try store.sym("native_partial"), &.{argument});
+    typer.checkRoots(&.{call});
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2001", diags.items.items[0].code);
+}
+
 test "Typer checkRoots enforces known Boolean builtin signatures" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
