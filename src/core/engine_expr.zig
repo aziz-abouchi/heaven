@@ -1219,11 +1219,14 @@ pub const Engine = struct {
         var new_env = try Env.create(self.allocator);
         defer new_env.unref();
 
-        // Réserver les bindings hérités et jusqu'à 16 paramètres TCO.
-        // Évite les réallocations pendant la copie et le fast path.
+        // Réserver les bindings hérités et une marge proportionnelle à
+        // l'arité réelle de cet appel. Le plafond de 16 reste contrôlé plus
+        // haut ; éviter de réserver systématiquement 16 entrées pour les
+        // fonctions à faible arité. Les motifs destructurants peuvent encore
+        // nécessiter une croissance supplémentaire pendant le matching.
         try new_env.bindings.ensureTotalCapacity(
             self.allocator,
-            caller_env.bindings.count() + 16,
+            caller_env.bindings.count() + current_args_len,
         );
 
         // Copier caller_env UNE SEULE FOIS avant la boucle TCO
