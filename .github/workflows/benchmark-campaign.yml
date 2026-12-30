@@ -153,7 +153,9 @@ jobs:
             exit 1
           fi
           {
-            echo "qbe_submodule=$(git -C vendor/qbe-1.3 rev-parse HEAD)"
+            echo "repository_commit=$(git rev-parse HEAD)"
+                        echo "repository_tree_sha=$(git rev-parse HEAD^{tree})"
+                        echo "qbe_binary_sha256=$(sha256sum "$QBE_BIN" | cut -d' ' -f1)"
             echo "qbe_sha256=$(sha256sum "$QBE_BIN" | cut -d' ' -f1)"
             echo "zig=$(zig version)"
             echo "cc=$(cc --version | head -n1)"
