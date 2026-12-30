@@ -1370,3 +1370,10 @@ Ordre obligatoire :
 - [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
 
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
+
+
+## QBE — intrinsics mémoire i64 dans les boucles chaudes
+
+Le chantier [#946](https://github.com/aziz-abouchi/heaven/issues/946) passe de l'observation statique à un prototype limité dans [PR #947](https://github.com/aziz-abouchi/heaven/pull/947) : émission inline QBE de `__peek_int64` et `__poke_int64` à arité exacte. La transformation conserve l'index en éléments (`index * 8`), le calcul d'adresse, le load/store i64 et le résultat unité de l'écriture. Les appels externes génériques restent inchangés.
+
+Le workflow GREEN & FAST inclut désormais les modifications des sources QBE/MIR dans ses déclencheurs PR. La validation doit combiner tests d'émission, différentiels, CI et campagne appariée ; le prototype n'est pas encore une optimisation acceptée. Aucun chiffre de gain ne doit être publié avant les mesures appariées.
