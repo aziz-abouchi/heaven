@@ -19,6 +19,8 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 
 ## Manuscrits et compléments hors décompte
 
+- **Référence stdlib — collections et chemins** : première tranche documentant les fonctions Heaven pures, leur coût et la frontière de sécurité filesystem. Le catalogue complet est suivi par [#935](https://github.com/aziz-abouchi/heaven/issues/935).
+
 - **Interlude — Mesurer Heaven : Green & Fast sans classement artificiel** : guide pratique des profils AOT, JVM, JavaScript, BEAM, WASM et recherche ; aucun classement universel.
 
 | Élément | Statut | Règle éditoriale |
