@@ -228,3 +228,17 @@ Un test de régression couvre l'usage non déclaré, le diagnostic correspondant
 puis la résolution par déclaration. Ce contrôle reste un comptage global par
 nom : il ne constitue pas encore une analyse de portée lexicale, de shadowing
 ou une preuve de conformité QTT.
+
+### Diagnostics de linéarité déterministes
+
+`LinearChecker.formatErrors` trie lexicalement les noms déclarés et utilisés
+avant de produire les diagnostics. Les tables de hachage ne garantissent pas
+un ordre d'itération stable ; sans ce tri, deux exécutions du même contrôle
+pouvaient présenter les violations dans un ordre différent. Un test construit
+deux états équivalents avec des ordres d'insertion différents et compare les
+sorties octet par octet.
+
+Le tri ajoute un coût (O(D \\log D + U \\log U)) et une mémoire temporaire
+(O(D+U)), où (D) est le nombre de déclarations et (U) le nombre de noms
+utilisés. Ces coûts ne sont pas mesurés. L'objectif est la reproductibilité
+des diagnostics, pas une accélération.
