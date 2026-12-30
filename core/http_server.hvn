@@ -28,7 +28,7 @@ h_ide_page unit =
   .toolbar{background:#0e151e}.toolbar button{background:#1b2a38;color:#dce6ef;border:1px solid #35495d;border-radius:4px;padding:6px 12px}.toolbar button:disabled{opacity:.45;cursor:not-allowed}
   .state{margin-left:auto;color:#e3b341;font-size:12px}.work{flex:1 1 0;min-height:0;display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:1px;background:#293849}
   .panel{min-width:0;min-height:0;background:#0b1017;padding:12px;overflow:auto}.panel h2{flex:none;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9bb0c5;margin:0 0 12px}
-  .editor-panel{display:flex;flex-direction:column;overflow:hidden}.editor-shell{position:relative;flex:1 1 0;min-height:0;width:100%;background:#080c12;border:1px solid #293849;border-radius:4px;overflow:hidden}
+  .editor-panel{display:flex;flex-direction:column;overflow:hidden}.editor-shell{position:relative;flex:1 1 0;min-height:420px;width:100%;background:#080c12;border:1px solid #293849;border-radius:4px;overflow:hidden}
   #highlight,#source{position:absolute;inset:0;display:block;width:100%;height:100%;box-sizing:border-box;margin:0;padding:14px;border:0;border-radius:0;font:13px/1.6 monospace;tab-size:2;white-space:pre;overflow:auto;overflow-wrap:normal;word-break:normal}
   #highlight{z-index:1;color:#dce6ef;background:#080c12;pointer-events:none}
   #source{z-index:2;resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:#f4f8ff;outline:none}
@@ -36,7 +36,7 @@ h_ide_page unit =
   .tok-keyword{color:#ff9e64}.tok-builtin{color:#d2a8ff}.tok-string{color:#a5d6a7}.tok-number{color:#79c0ff}.tok-comment{color:#718096;font-style:italic}
   .editor-state{flex:none;margin-top:8px}.notice{border:1px solid #6b5425;background:#211b10;color:#e7d29b;padding:10px;border-radius:4px;line-height:1.5}.muted{color:#8193a6;line-height:1.5}
   .panel a{color:#7ee787}.foot{border-top:1px solid #293849;border-bottom:0;color:#8193a6;font-size:12px}
-  @media(max-width:900px){.work{grid-template-columns:1fr;grid-template-rows:auto minmax(55vh,1fr) auto}.panel{max-height:28vh}.editor-panel{height:55vh;max-height:none;min-height:360px}.top{flex-wrap:wrap}.top nav{flex-wrap:wrap}}
+  @media(max-width:900px){.work{grid-template-columns:1fr;grid-template-rows:auto minmax(55vh,1fr) auto}.panel{max-height:28vh}.editor-panel{height:55vh;max-height:none;min-height:480px}.editor-shell{min-height:400px}.top{flex-wrap:wrap}.top nav{flex-wrap:wrap}}
   </style></head><body><div class=studio><header class=top><strong>HEAVEN STUDIO</strong><nav><a href=/hab>Vision</a><a href=/hab/repl>REPL</a><a href=/hab/dashboard>Dashboard</a><a href=/hab/docs>Docs</a></nav><span class=state>WORKSPACE API NOT CONNECTED</span></header>
   <div class=toolbar><button disabled title='Native workspace API not yet available'>Open</button><button disabled title='Native workspace API not yet available'>Save</button><button disabled title='Native job API not yet available'>Build</button><button disabled title='Native job API not yet available'>Test</button><button disabled title='Native job API not yet available'>Run</button><button disabled title='Proof service not yet connected'>Proof</button></div>
   <main class=work><aside class=panel><h2>Workspace</h2><p class=muted>Native file tree will appear when the capability-scoped workspace service is connected.</p><div class=notice>File access is intentionally unavailable here. This screen does not pretend that browser storage is a native Heaven workspace.</div></aside>
