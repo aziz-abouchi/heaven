@@ -1020,6 +1020,23 @@ test "HM application rejects an unknown callee" {
     try std.testing.expectError(error.IncompleteType, infer.typeOf(application));
 }
 
+test "HM resolveDeep preserves an already-resolved application" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const integer = try infer.int();
+    const boolean = try infer.bool();
+    const function_type = try infer.func(integer, boolean);
+    const store_len_before = store.len();
+
+    const resolved = try infer.resolveDeep(function_type);
+    try std.testing.expectEqual(function_type, resolved);
+    try std.testing.expectEqual(store_len_before, store.len());
+}
+
 test "HM unification rejects an unknown hole as a proof of compatibility" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
