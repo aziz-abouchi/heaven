@@ -778,7 +778,7 @@ pub const Engine = struct {
     /// TCO : nom de la fonction courante (self-tail-call detection)
     tco_name: ?[]const u8 = null,
     /// TCO : buffer fixe pour args du self-tail-call (max 16)
-    tco_args_buf: [16]Id = undefined,
+    tco_args_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined,
     /// TCO : nombre d'args valides dans le buffer
     tco_args_len: u8 = 0,
     tco_spine_buf: [64]Id = undefined,
@@ -1715,7 +1715,7 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                                 // `args` est un slice sur store.pool.items ; evaluate() peut
                                 // reallouer pool.items et invalider args.ptr -> UAF a ~10000
                                 // iters (a 1000 pas de realloc, a 10000 oui). Snapshot sur
-                                // stack (max 16 args, deja garanti par le check <= 16).
+                                // stack (max MAX_FUNCTION_PATTERN_ARITY args, verifie ci-dessus).
                                 var tco_snap_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
                                 for (args, 0..) |a_, i_| {
                                     tco_snap_buf[i_] = a_;
