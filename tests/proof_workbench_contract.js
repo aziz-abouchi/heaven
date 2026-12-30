@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const vm = require("node:vm");
 
 const read = path => fs.readFileSync(path, "utf8");
 const server = read("core/http_server.hvn");
@@ -23,6 +24,7 @@ assert.match(repl, /case 'proof-evaluate'/);
 assert.match(repl, /commands\.length > 2/);
 assert.match(repl, /localOnly:true/);
 assert.match(repl, /type:'proof-result'/);
+new vm.Script(workspace, {filename: "proof-workbench.js"});
 assert.match(workspace, /kernel_certified/);
 assert.match(workspace, /canonically_equivalent/);
 assert.match(workspace, /Goals solved \(not certified\)/);
