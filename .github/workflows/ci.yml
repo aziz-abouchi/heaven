@@ -49,6 +49,8 @@ jobs:
         run: node tests/vessel_runtime_stats_contract.js
       - name: Check WASM definition arity contract
         run: node tests/wasm_definition_arity_contract.js
+      - name: Check WASM input bounds contract
+        run: node tests/wasm_input_bounds_contract.js
       - name: Check Vessel postMessage security
         run: node tests/vessel_postmessage_security.js
       - name: Check WebRTC message security
