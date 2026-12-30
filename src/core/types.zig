@@ -206,10 +206,19 @@ pub const LinearChecker = struct {
     }
 
     pub fn check(self: *LinearChecker) !void {
-        var it = self.declared.iterator();
-        while (it.next()) |e| {
-            const name = e.key_ptr.*;
-            const expected = e.value_ptr.*;
+        // Every observed use must belong to a declaration in this checking
+        // context. Otherwise an undeclared linear resource could evade the
+        // quantity checks below entirely.
+        var usage_it = self.usage.iterator();
+        while (usage_it.next()) |entry| {
+            if (!self.declared.contains(entry.key_ptr.*))
+                return error.LinearViolation;
+        }
+
+        var declared_it = self.declared.iterator();
+        while (declared_it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            const expected = entry.value_ptr.*;
             const actual = self.usage.get(name) orelse .zero;
             const ok = switch (expected) {
                 .zero => actual == .zero,
@@ -243,6 +252,18 @@ pub const LinearChecker = struct {
                 allocator,
                 "  linearity violation: {s} expects {s} use(s), observed {s}\n",
                 .{ name, expected.format(), actual.format() },
+            );
+            defer allocator.free(line);
+            try output.appendSlice(allocator, line);
+        }
+        var usage_it = self.usage.iterator();
+        while (usage_it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            if (self.declared.contains(name)) continue;
+            const line = try std.fmt.allocPrint(
+                allocator,
+                "  linearity violation: undeclared resource '{s}' was used {s} time(s)\n",
+                .{ name, entry.value_ptr.*.format() },
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
@@ -1440,4 +1461,16 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
     defer std.testing.allocator.free(diagnostics);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_unused expects 0 use(s), observed 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_used") == null);
+}
+
+
+test "LinearChecker rejects and reports use of undeclared resource" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.use("undeclared");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "undeclared resource 'undeclared'") != null);
 }
