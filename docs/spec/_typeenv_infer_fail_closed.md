@@ -94,3 +94,23 @@ Cette correction concerne la compilation WASM freestanding, qui échouait
 explicitement à `src/core/heaven_expr.zig:4600` sur l'incompatibilité
 des ensembles d'erreurs. La nouvelle exécution CI du HEAD exact doit confirmer
 la correction.
+
+
+## Compatibilité du chemin `:type` du REPL
+
+La CI du premier HEAD de cette tranche a révélé que fermer les symboles
+inconnus exposait des lacunes de l'environnement du REPL. Les corrections
+suivantes conservent le refus des identifiants réellement inconnus :
+
+- `nil` et `cons` reçoivent des types polymorphes frais à chaque occurrence :
+  `nil : List a` et `cons : a -> List a -> List a`.
+- `:type ()` reconnaît la syntaxe de l'unité, que le parseur S-expression
+  représente différemment du nœud Core `unitLit`.
+- Pour une fonction REPL enregistrée à clause unique dont tous les motifs
+  sont des symboles, `:type f` reconstruit une lambda Core et la passe au
+  moteur HM. Les fonctions multi-clauses, les motifs destructurants et la
+  vérification d'exhaustivité ne sont pas couverts par cette projection.
+
+Ces comportements sont des compatibilités ciblées du REPL, pas un prétexte
+pour réintroduire un type inconnu permissif. La nouvelle CI doit valider les
+doctests des deux chapitres concernés et les suites complètes.
