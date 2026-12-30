@@ -1154,7 +1154,7 @@ pub const Infer = struct {
 
     fn symbolName(self: *const Infer, symbol: expr.Sym) TypeError![]const u8 {
         try self.validateSymbol(symbol);
-        return try self.symbolName(symbol);
+        return self.store.interner.resolve(symbol);
     }
 
     fn validatedApplyArgs(self: *const Infer, node: expr.Node) TypeError![]const Id {
