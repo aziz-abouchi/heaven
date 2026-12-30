@@ -164,7 +164,8 @@ test "wat — self tail call emits return_call and runs without stack growth" {
     const source = try wat.emitWat(alloc, &root);
     defer alloc.free(source);
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, "(return_call $f42"));
-    try std.testing.expectEqual(root.next_value + fn_local_count + 1, std.mem.count(u8, source, "(local $r"));
+    // Exactly the root registers plus the callee registers; no synthetic scratch locals.
+    try std.testing.expectEqual(root.next_value + fn_local_count, std.mem.count(u8, source, "(local $r"));
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, source, "(call $f42"));
     try std.testing.expectEqual(@as(i64, 42), try runWasmtime(alloc, source));
 }
