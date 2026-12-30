@@ -645,11 +645,14 @@ test "proof evaluation closure rejects holes and unsupported nodes" {
     });
     try std.testing.expect(!ProofCore.exprIsClosed(&store, invalid_span_id));
 
+    const child_span = try store.reserveSpan(2);
+    store.pool.items[child_span.start] = 0; // apply function head
+    store.pool.items[child_span.start + 1] = std.math.maxInt(expr.Id);
     const invalid_child_id = try store.addNode(.{
         .tag = .apply,
         .payload = 0,
         .aux = 0,
-        .span_a = expr.Span.EMPTY,
+        .span_a = child_span,
         .span_b = expr.Span.EMPTY,
     });
     try std.testing.expect(!ProofCore.exprIsClosed(&store, std.math.maxInt(expr.Id)));
