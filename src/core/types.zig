@@ -908,57 +908,138 @@ pub const Infer = struct {
     }
 
     fn substInType(self: *Infer, t: Id, var_name: []const u8, replacement: Id) !Id {
-        const node = self.store.get(t);
-        switch (node.tag) {
-            .sym => {
-                const name = self.store.interner.resolve(node.payload);
-                if (std.mem.eql(u8, name, var_name)) return replacement;
-                return t;
-            },
-            .apply => {
-                // Both the callee and its arguments may recursively append
-                // nodes/pool entries. Snapshot all source data before descent.
-                const func_id = node.payload;
-                const args = try self.store.snapshotArgs(self.env.allocator, self.store.applyArgs(node));
-                defer self.env.allocator.free(args);
-                const new_func = try self.substInType(func_id, var_name, replacement);
-                var new_args = std.ArrayListUnmanaged(Id){};
-                defer new_args.deinit(self.env.allocator);
-                for (args) |arg| {
-                    try new_args.append(self.env.allocator, try self.substInType(arg, var_name, replacement));
-                }
-                return try @constCast(self.store).apply(new_func, new_args.items);
-            },
-            .bind => {
-                const p = self.store.pool.items;
-                const children = try self.store.snapshotArgs(self.env.allocator, node.span_a.slice(p));
-                defer self.env.allocator.free(children);
-                const binding_sym = node.payload;
-
-                if (children.len != 2) return error.ExtensionNotLowered;
-
-                var new_children = std.ArrayListUnmanaged(Id){};
-                defer new_children.deinit(self.env.allocator);
-
-                for (children) |child| {
-                    try new_children.append(
-                        self.env.allocator,
-                        try self.substInType(child, var_name, replacement),
-                    );
-                }
-
-                const sa = try @constCast(self.store).pushSpan(new_children.items);
-
-                return @constCast(self.store).addNode(.{
-                    .tag = .bind,
-                    .payload = binding_sym,
-                    .aux = 0,
-                    .span_a = sa,
-                    .span_b = expr.Span.EMPTY,
-                });
-            },
-            else => return t,
+        const FrameKind = enum { leaf, apply, bind };
+        const Frame = struct {
+            original: Id,
+            kind: FrameKind,
+            payload: u32 = 0,
+            children: []Id = &.{},
+            next_child: usize = 0,
+            results: std.ArrayListUnmanaged(Id) = .{},
+        };
+        var stack = std.ArrayListUnmanaged(Frame){};
+        defer {
+            for (stack.items) |*frame| {
+                if (frame.children.len != 0) self.env.allocator.free(frame.children);
+                frame.results.deinit(self.env.allocator);
+            }
+            stack.deinit(self.env.allocator);
         }
+
+        const pushFrame = struct {
+            fn call(
+                engine: *Infer,
+                frames: *std.ArrayListUnmanaged(Frame),
+                id: Id,
+                variable: []const u8,
+                replacement_id: Id,
+            ) !void {
+                const node = engine.store.get(id);
+                switch (node.tag) {
+                    .sym => {
+                        const name = engine.store.interner.resolve(node.payload);
+                        const result = if (std.mem.eql(u8, name, variable)) replacement_id else id;
+                        try frames.append(engine.env.allocator, .{
+                            .original = id,
+                            .kind = .leaf,
+                            .payload = result,
+                        });
+                    },
+                    .apply => {
+                        // Snapshot before descending: Store growth can move both
+                        // nodes and pool storage while child substitutions run.
+                        const args = try engine.store.snapshotArgs(
+                            engine.env.allocator,
+                            engine.store.applyArgs(node),
+                        );
+                        const children = engine.env.allocator.alloc(Id, args.len + 1) catch |err| {
+                            engine.env.allocator.free(args);
+                            return err;
+                        };
+                        children[0] = node.payload;
+                        @memcpy(children[1..], args);
+                        engine.env.allocator.free(args);
+                        errdefer engine.env.allocator.free(children);
+                        try frames.append(engine.env.allocator, .{
+                            .original = id,
+                            .kind = .apply,
+                            .children = children,
+                        });
+                    },
+                    .bind => {
+                        const children = try engine.store.snapshotArgs(
+                            engine.env.allocator,
+                            node.span_a.slice(engine.store.pool.items),
+                        );
+                        errdefer engine.env.allocator.free(children);
+                        if (children.len != 2) return error.ExtensionNotLowered;
+                        try frames.append(engine.env.allocator, .{
+                            .original = id,
+                            .kind = .bind,
+                            .payload = node.payload,
+                            .children = children,
+                        });
+                    },
+                    else => try frames.append(engine.env.allocator, .{
+                        .original = id,
+                        .kind = .leaf,
+                        .payload = id,
+                    }),
+                }
+            }
+        }.call;
+
+        try pushFrame(self, &stack, t, var_name, replacement);
+        while (stack.items.len != 0) {
+            const frame_index = stack.items.len - 1;
+            if (stack.items[frame_index].next_child < stack.items[frame_index].children.len) {
+                const child_index = stack.items[frame_index].next_child;
+                const child = stack.items[frame_index].children[child_index];
+                try pushFrame(self, &stack, child, var_name, replacement);
+                continue;
+            }
+
+            const completed = stack.pop().?;
+            var result: Id = @intCast(completed.payload);
+            switch (completed.kind) {
+                .leaf => {},
+                .apply => {
+                    var changed = false;
+                    for (completed.children, completed.results.items) |old, new| {
+                        changed = changed or old != new;
+                    }
+                    if (changed) result = try @constCast(self.store).apply(
+                        completed.results.items[0],
+                        completed.results.items[1..],
+                    ) else result = completed.original;
+                },
+                .bind => {
+                    var changed = false;
+                    for (completed.children, completed.results.items) |old, new| {
+                        changed = changed or old != new;
+                    }
+                    if (changed) {
+                        const span = try @constCast(self.store).pushSpan(completed.results.items);
+                        result = try @constCast(self.store).addNode(.{
+                            .tag = .bind,
+                            .payload = completed.payload,
+                            .aux = 0,
+                            .span_a = span,
+                            .span_b = expr.Span.EMPTY,
+                        });
+                    } else result = completed.original;
+                },
+            }
+
+            if (completed.children.len != 0) self.env.allocator.free(completed.children);
+            var results = completed.results;
+            results.deinit(self.env.allocator);
+            if (stack.items.len == 0) return result;
+            const parent = &stack.items[stack.items.len - 1];
+            try parent.results.append(self.env.allocator, result);
+            parent.next_child += 1;
+        }
+        unreachable;
     }
 
     /// Infère une liaison récursive monomorphe (restriction HM standard
