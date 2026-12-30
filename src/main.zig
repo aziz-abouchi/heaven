@@ -347,7 +347,8 @@ pub fn main() !void {
             \\  compile <file.hvn>                        Generate C code (output.c)
             \\  compile-qbe  <src.hvn> -o <bin>  [--target <name>]  Native via QBE
             \\  compile-wasm <src.hvn> -o <out.wat>                 WebAssembly
-            \\  run       <src.hvn>                         Execute through the canonical MIR interpreter\n            \\\\  run-mir   <src.hvn>                         Deprecated alias for run
+            \\  run       <src.hvn>                         Execute through the canonical MIR interpreter
+            \\  run-mir   <src.hvn>                         Deprecated alias for run
             \\  cost-run <src.hvn>                        Run in the MIR interpreter and report abstract cost (T, A, D)
             \\
             \\Benchmarks:
