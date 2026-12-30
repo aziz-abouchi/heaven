@@ -1389,3 +1389,16 @@ Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-96.md`.
 ### QBE indexed-i64 lowering — reprise sur main
 
 Le prototype __peek_int64 / __poke_int64 a été repris isolément dans PR #961, depuis le HEAD main d3c72bf9f21a1d76a166731d07517bb65b8811a6. L'ancienne branche #950 était divergente (63 commits en avance et 4 en retard au moment de la reprise) : aucune fusion directe n'a été tentée. Gate : CI exacte, tests différentiels et A/B apparié #946. Le codegen direct est une observation structurelle, pas un gain démontré.
+
+
+## GREEN & FAST — campagne #97 (2026-12-30)
+
+- Run : [52807013516](https://github.com/aziz-abouchi/heaven/actions/runs/52807013516), artefact 18264752915, archive SHA-256 `a7a603051516cd35b70783b77492b957e9904c42e34e43f6c0f6117a21ff1829`.
+- Commit/tree mesurés : `ed086453cb3e437eb6099070f6832c54ed184e27` / `c09e7cade48bbf5dd15ff0d6979140122574d6c9`; clean avant/après, snapshots vides.
+- 101 exécutions, 3 warmups exclus, seed 97, 4 000 bootstrap, 95 %, sorties toutes conformes.
+- Médianes Heaven : somme 3,6930 ms ; mémoire 6,9151 ms ; Fibonacci 6,8471 ms. Ratios Heaven/C : 1,368× ; 1,181× ; 1,861×.
+- La campagne #97 ne prouve aucun gain causal de la lowering QBE. Les stratégies somme/mémoire ne sont pas identiques ; Fibonacci reste la meilleure cible de profilage.
+- La campagne #98 tourne sur le HEAD actualisé de PR #961. Gate suivant : A/B apparié #946, même hôte/SHA/entrées, AB/BA randomisé, >=101 paires, sorties validées et IC bootstrap.
+- Énergie, allocations et octets copiés : non mesurés.
+
+Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-97.md`.
