@@ -7,10 +7,10 @@
 --
 --   ./zig-out/bin/heaven --http-serve 8080
 --
--- Do not restore raw_syscall6/io_open network serving here. The pure helpers
--- below remain only for compatibility with the historical unit tests.
+-- Do not restore raw_syscall6/io_open network serving here. The non-network compatibility fixtures
+-- below remain only for the historical unit tests.
 
--- Pure fixture helper retained by tests/test_http.hvn.
+-- Allocation-only sockaddr fixture retained by tests/test_http.hvn.
 http_mk_sa_8080 unit =
   let buf = raw_alloc 16 in
   let _ = memset buf 0 16 in
