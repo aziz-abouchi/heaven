@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" font-family="Georgia, serif" role="img" aria-labelledby="base-types-title base-types-desc">
+  <title id="base-types-title">Quatre types de base et leurs valeurs</title>
+  <desc id="base-types-desc">Quatre cases présentent Int avec 42, String avec « bonjour », Bool avec true et Unit avec la valeur vide ().</desc>
   <rect width="500" height="260" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Quatre manières d'être une valeur
