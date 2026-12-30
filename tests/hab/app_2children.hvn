@@ -14,6 +14,6 @@ test "app_tick_at_updates_only_selected_child":
    (let many c2 = (child_mk dec 0) in
     (let many app = (app_mk (cons c1 (cons c2 nil))) in
      (let many updated = (app_tick_at app 0 5) in
-      (if (= (app_child_model updated 0) 5)
-        (= (app_child_model updated 1) 0)
+      (if ((app_child_model updated 0) == 5)
+        ((app_child_model updated 1) == 0)
         false)))) == true
