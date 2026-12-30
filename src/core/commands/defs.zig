@@ -413,9 +413,9 @@ pub fn evalFnDef(cmds: anytype, input: []const u8) anyerror![]u8 {
         }
 
         const num_pats = num_args - patterns_start;
-        if (num_pats > 8) return cmds.allocator.dupe(u8, "too many patterns");
+        if (num_pats > engine_expr.MAX_FUNCTION_PATTERN_ARITY) return cmds.allocator.dupe(u8, "too many patterns");
 
-        var pat_ids: [8]u32 = undefined;
+        var pat_ids: [engine_expr.MAX_FUNCTION_PATTERN_ARITY]u32 = undefined;
         for (0..num_pats) |i| {
             pat_ids[i] = arg_span[patterns_start + i];
         }
