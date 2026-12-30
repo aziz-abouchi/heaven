@@ -84,7 +84,8 @@ métaphysique (théodicée, monadologie cosmologique).
    `engine.evalFunction` est l'amorce de `host_call`.
 4. Retirer le fallback `evalFunction` du chemin par défaut
    (opt-in `--mir-strict`).
-5. `heaven run` sans flag = MIR.
+5. ~~`heaven run` sans flag = MIR.~~ **Câblé** ; la validation de parité
+   et la migration des consommateurs AST restants continuent.
 
 **Critères de sortie** :
 - `heaven run f.hvn` ≡ `heaven compile-qbe f.hvn && ./out` sur 100 %
@@ -209,15 +210,17 @@ spéculatif / recherche longue.
 | **P0** | Ce document + annotation ROADMAP + `spec/README` | mergé |
 | ~~**P1**~~ ✅ | Unifier les 2 `compileRoot` → `mir_lower.zig` | **Fait** `3eef653` (2026-11-30) |
 | **P2a** | Etat d'exécution MIR persistant entre évaluations : globals + région guest stable | une valeur écrite par une Machine est relue par la suivante ; les adresses guest persistent jusqu'au deinit de l'état |
-| **P2b** | Câbler `execute()` sur `heaven run --mir-interp` | fixtures `tests/` passent par MIR interp |
+| **P2b** | Câbler `execute()` sur la CLI `heaven run` | Première tranche livrée : `run` appelle `runRunMir`; CI de parité complète encore requise |
 | **P3** | Absorber magics purement calculatoires en instructions MIR | magics `+`/`-`/`*`/`/`/`^`/`integrate`/`solve`/`expand` en MIR natif |
 | **P4** | `host_call` générique pour effets (`@net_*`, `@spawn`) | zéro `error.UnsupportedCall` sur fixtures |
-| **P5** | `heaven run` = MIR (retrait fallback) | test diff run ≡ qbe ≡ wasm en CI |
+| **P5** | `heaven run` = MIR (retrait fallback) | CLI basculée ; consommateurs AST restants et parité intégrale non terminés |
 | **P6** | QTT → runtime (Perceus sur multiplicity 1) | si `usage(x) == .one`, réutilisation destructive |
 
-P1-P5 = MIR chemin unique. P6 = premier item du socle suivant. Pas de
-parallélisation : un seul chantier sur la voie critique, conformément à
-`_selfhosting_roadmap.md` § Session 49.
+P1-P5 convergent vers un chemin sémantique MIR unique. Les chantiers HoTT/CIC,
+OTP, scheduler, distribution, capacités, Hab/River, LSP/MCP, auto-optimisation
+et FAST/GREEN avancent en parallèle, chacun avec ses critères de correction.
+Le travail MIR est un chantier transversal et ne bloque pas leur conception,
+leurs tests isolés ni leurs améliorations indépendantes.
 
 
 ### P2a — Etat MIR persistant (première tranche, 2026-12-26)
@@ -275,3 +278,47 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 `src/core/types.zig:84-199`, `src/core/semantic.zig:18`,
 `src/runtime/actor/mailbox.zig`, `src/core/mpst.zig`.
 
+
+
+## Audit des consommateurs de l'ancien évaluateur — 2026-12-30
+
+La commande publique `heaven run` est désormais routée vers le lowering et
+l'interpréteur MIR. `run-mir` ne constitue plus un second moteur : c'est un
+alias de compatibilité. `--mir-interp` est accepté sans effet. Le test CI
+`tests/diff/fib25-smoke.sh` couvre `run`, l'alias et
+`compile-qbe examples/fib.hvn`, avec le résultat attendu 75025.
+
+**L'ancien évaluateur AST n'est PAS encore supprimable.** L'audit du code
+identifie encore des consommateurs effectifs :
+- `src/runtime/test_runner.zig` : `runTestFile` exécute les payloads de
+  tests via `Heaven.eval`; `runEvalFile` reste accessible par
+  `--eval-file`, mais n'est plus le chemin de `heaven run`.
+- `src/commands/qbe_cmd.zig`, `wasm_cmd.zig` et
+  `bench_interp.zig` utilisent `Heaven.eval` pour enregistrer certaines
+  déclarations avant de parser/abaisser l'expression finale.
+- `src/core/std_loader.zig`, `src/vessel/bridge.zig`,
+  `src/runtime/shell/*`, `src/runtime/mcp_server.zig`,
+  `src/runtime/swarm/runtime.zig` et `src/vessel/wasi_main.zig`
+  conservent des chemins `Heaven.eval` pour chargement, REPL, outils,
+  distribution ou exécution WASI.
+
+**Migration nécessaire avant suppression** :
+1. Extraire un frontend partagé qui parse les modules, résout imports,
+   enregistre types/constructeurs/signatures/clauses et produit HIR/MIR
+   sans exécuter le programme avec `Heaven.eval`.
+2. Faire consommer ce frontend par QBE, WASM, benchs, stdlib, LSP/bridge,
+   MCP et WASI ; les effets passent par des host-calls MIR typés et
+   capability-scoped.
+3. Migrer le runner de tests : assertions et blocs `test` doivent être
+   abaissés en MIR avec diagnostics structurés, isolation et mesure ;
+   garder un oracle AST temporaire uniquement dans les tests différentiels.
+4. Migrer REPL/shell et les services runtime vers des sessions MIR
+   persistantes, avec hôtes d'effets explicites.
+5. Rechercher à nouveau tous les appels à `Heaven.eval`,
+   `engine_expr.evaluate` et `evalFunction`. Supprimer l'ancien moteur
+   seulement quand les consommateurs de production sont à zéro et que les
+   suites de parité, effets, diagnostics, ownership et sécurité passent.
+
+Ne pas confondre l'AST syntaxique (qui reste nécessaire au frontend) avec
+l'évaluateur AST (qui doit disparaître). La bascule CLI ne constitue donc
+pas la suppression complète de l'ancien évaluateur.
