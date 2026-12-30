@@ -492,7 +492,7 @@ pub fn emitQbeLoop(
         try w.writeAll("    ret 0\n");
     }
     try w.writeAll("}\n");
-    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\\n\", b 0 }\n");
+    if (!no_libc) try w.writeAll("data $fmt = { b \"%ld\n\", b 0 }\n");
     return buf.toOwnedSlice(allocator);
 }
 
@@ -800,17 +800,17 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
             // index * 8, l'addition de pointeur et le load/store 64 bits.
             // Le helper reste disponible pour les appels externes explicites.
             if (std.mem.eql(u8, name, "__peek_int64") and c.args.len == 2) {
-                try w.print("    %t{d} =l mul %r{d}, 8\\n", .{ tmp.*, c.args[1] });
-                try w.print("    %t{d} =l add %r{d}, %t{d}\\n", .{ tmp.* + 1, c.args[0], tmp.* });
-                try w.print("    %r{d} =l loadl %t{d}\\n", .{ c.dest, tmp.* + 1 });
+                try w.print("    %t{d} =l mul %r{d}, 8\n", .{ tmp.*, c.args[1] });
+                try w.print("    %t{d} =l add %r{d}, %t{d}\n", .{ tmp.* + 1, c.args[0], tmp.* });
+                try w.print("    %r{d} =l loadl %t{d}\n", .{ c.dest, tmp.* + 1 });
                 tmp.* += 2;
                 return;
             }
             if (std.mem.eql(u8, name, "__poke_int64") and c.args.len == 3) {
-                try w.print("    %t{d} =l mul %r{d}, 8\\n", .{ tmp.*, c.args[1] });
-                try w.print("    %t{d} =l add %r{d}, %t{d}\\n", .{ tmp.* + 1, c.args[0], tmp.* });
-                try w.print("    storel %r{d}, %t{d}\\n", .{ c.args[2], tmp.* + 1 });
-                try w.print("    %r{d} =l copy 0\\n", .{c.dest});
+                try w.print("    %t{d} =l mul %r{d}, 8\n", .{ tmp.*, c.args[1] });
+                try w.print("    %t{d} =l add %r{d}, %t{d}\n", .{ tmp.* + 1, c.args[0], tmp.* });
+                try w.print("    storel %r{d}, %t{d}\n", .{ c.args[2], tmp.* + 1 });
+                try w.print("    %r{d} =l copy 0\n", .{c.dest});
                 tmp.* += 2;
                 return;
             }
@@ -826,9 +826,9 @@ fn emitInstr(w: anytype, inst: Instr, tmp: *Reg, store: anytype) !void {
             for (c.args, 0..) |arg, i| {
                 try w.print("{s}l %r{d}", .{ if (i > 0) ", " else "", arg });
             }
-            try w.writeAll(")\\n");
+            try w.writeAll(")\n");
             if (rets_int) {
-                try w.print("    %r{d} =l extsw %t{d}\\n", .{ c.dest, tmp.* });
+                try w.print("    %r{d} =l extsw %t{d}\n", .{ c.dest, tmp.* });
                 tmp.* += 1;
             }
         },
