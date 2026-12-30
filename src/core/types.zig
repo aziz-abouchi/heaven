@@ -972,9 +972,14 @@ pub const Infer = struct {
         const unique = try allocator.alloc(Unique, binding_ids.len);
         defer allocator.free(unique);
         var unique_count: usize = 0;
+        // Interned names remain stable for the Store lifetime, so the index
+        // can borrow them without allocating duplicate key strings.
+        var unique_indices = std.StringHashMap(usize).init(allocator);
+        defer unique_indices.deinit();
 
         // Validate every member before changing the HM environment. Repeated
         // names are intentional: they encode separate equations for one fn.
+        // Hash indexing avoids the previous quadratic scan over unique names.
         for (binding_ids, 0..) |binding_id, index| {
             if (binding_id == expr.NULL or binding_id >= self.store.len())
                 return error.InvalidExprId;
@@ -985,21 +990,16 @@ pub const Infer = struct {
             if (children[0] == expr.NULL) return error.UninitializedBinding;
 
             const name = self.store.interner.resolve(node.payload);
-            var unique_index: ?usize = null;
-            for (unique[0..unique_count], 0..) |entry, candidate| {
-                if (std.mem.eql(u8, entry.name, name)) {
-                    unique_index = candidate;
-                    break;
-                }
-            }
-            if (unique_index == null) {
+            const unique_index = unique_indices.get(name) orelse blk: {
+                const new_index = unique_count;
                 unique[unique_count] = .{ .name = name };
-                unique_index = unique_count;
                 unique_count += 1;
-            }
+                try unique_indices.put(name, new_index);
+                break :blk new_index;
+            };
             pending[index] = .{
                 .value_id = children[0],
-                .unique_index = unique_index.?,
+                .unique_index = unique_index,
             };
         }
 

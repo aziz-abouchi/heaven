@@ -134,3 +134,20 @@ Les tests couvrent les appels valides et les rejets de types incorrects pour
 les trois opérateurs booléens symboliques, ainsi que le modulo entier. Cette
 correction aligne les contrats de typage avec le lowering observé ; elle ne
 constitue pas une preuve de soundness globale du Typer HM.
+
+
+## Coût d'indexation des noms dans les groupes récursifs
+
+La déduplication des noms de bindings dans
+`registerTopLevelBindingGroup` utilisait auparavant une recherche linéaire
+dans les noms déjà rencontrés pour chaque déclaration. Pour un groupe de
+`n` équations et `u` noms distincts, cette phase effectuait jusqu'à
+`O(n × u)` comparaisons, donc `O(n²)` lorsque les noms sont tous distincts.
+Elle utilise maintenant une table de hachage qui associe chaque nom interné à
+son index dans le tableau compact des membres uniques. Les clés empruntent les
+chaînes de l'interner, dont la durée de vie est celle du Store ; aucune copie
+de chaîne n'est nécessaire. La complexité attendue de cette phase devient
+`O(n)`, au prix de la mémoire de la table. Le tableau compact reste utilisé
+pour préserver l'ordre de déclaration et le traitement déterministe des
+équations. Il s'agit d'une amélioration structurelle ; aucun gain de temps
+mesuré n'est revendiqué.
