@@ -736,3 +736,10 @@ Le test de profondeur 4 096 vérifie qu'un type déjà résolu retourne son iden
 `Infer.substituteSchemeType` parcourt maintenant les types de schéma avec des frames explicites. Les variables quantifiées sont remplacées au niveau des feuilles ; les applications sont reconstruites en post-ordre uniquement si leur callee ou au moins un argument a changé. Les arguments source sont instantanés avant la descente, et les buffers possédés sont libérés sur les chemins normaux et les erreurs d'application. L'instanciation n'ajoute donc pas de nœuds Core pour les sous-arbres inchangés et ne consomme plus la pile native selon la profondeur du schéma.
 
 Un test substitue une variable quantifiée dans une chaîne de 4 096 flèches et vérifie que l'ancienne variable n'apparaît plus dans le résultat. Cette profondeur testée ne constitue pas une garantie de profondeur illimitée ; aucun résultat de performance n'est revendiqué.
+
+
+### Rendu des types profondément imbriqués
+
+`Infer.typeStr` utilise désormais une pile explicite de frames et construit les représentations en post-ordre. Les flèches, applications ordinaires et produits dépendants conservent leurs formats textuels existants ; les nœuds Core hors du domaine rendu restent représentés par `?`, et les identifiants invalides gardent le même fallback. La résolution des substitutions est effectuée à l'entrée de chaque frame sans récursion native. Les fragments textuels intermédiaires sont possédés par leur frame puis libérés après assemblage ; les petits vecteurs d'enfants des produits dépendants ont une propriété explicite et sont libérés aussi en cas d'erreur.
+
+Un test rend une chaîne de 4 096 flèches et vérifie longueur, préfixe et suffixe. Il couvre la profondeur testée, pas une borne maximale universelle. Le rendu conserve une sortie textuelle de taille proportionnelle au type ; la pile native n'est plus proportionnelle à sa profondeur, mais la mémoire totale de sortie et les buffers intermédiaires ne sont pas supprimés.
