@@ -7,6 +7,7 @@ on:
       - 'docs/book-v2/**'
       - 'scripts/check_book_links.py'
       - 'scripts/check_book_render.py'
+      - 'scripts/check_book_render.py'
       - 'scripts/install_docs_toolchain.sh'
       - '.github/workflows/book-links.yml'
       - '.github/workflows/deploy.yml'
