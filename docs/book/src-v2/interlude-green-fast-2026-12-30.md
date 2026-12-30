@@ -68,7 +68,7 @@ Les priorités d'optimisation sont le lowering self-tail-call, une variante mém
 
 ## Rectification technique : TCO déjà implémentée
 
-L'audit du code montre que le lowering des self-tail-calls et la fusion de SCC pour certains appels terminaux mutuels existent déjà dans `src/core/mir.zig`. Le chantier n'est donc pas d'ajouter une première TCO, mais de vérifier les cas effectivement couverts, de confirmer que les benchmarks l'utilisent, puis de profiler le code MIR/QBE émis. La recommandation précédente d'implémenter la TCO est remplacée par cet audit.
+L'audit du code montre que les prépasses TCO existent déjà dans les backends : QBE détecte les self-tail-calls et émet une boucle ; WASM émet `return_call` pour les tail-calls éligibles. La fusion SCC des récursions mutuelles se trouve séparément dans `src/core/mir.zig`. Le chantier n'est donc pas d'ajouter une première TCO, mais de vérifier les cas effectivement couverts, de confirmer que les benchmarks l'utilisent, puis de profiler le code MIR/QBE/WASM émis. La recommandation précédente d'implémenter la TCO est remplacée par cet audit.
 
 En revanche, la découverte SCC conserve une matrice dense et une fermeture de Floyd-Warshall. #928 reste une optimisation de temps/mémoire de compilation, à mesurer séparément des performances d'exécution.
 
