@@ -101,6 +101,7 @@ pub const EvalError = error{
     ActorNotFound,
     ProcessNotFound,
     ProcessDead,
+    ProcessIdExhausted,
     UnfilledHole,
     MailboxEmpty,
     InvalidInput,
@@ -275,6 +276,8 @@ pub const Process = struct {
     /// File de messages en attente (FIFO). Chaque message est un Id
     /// (expression Core).
     mailbox: std.ArrayListUnmanaged(expr.Id) = .{},
+    /// Prefix already consumed from the FIFO. Kept until amortized compaction.
+    mailbox_head: usize = 0,
     /// MPST : trace des labels strings emis/recus (pour check offline).
     trace: std.ArrayListUnmanaged(expr.Sym) = .{},
     /// Prototype 2-lite : handler + state attachés au process.
@@ -291,12 +294,102 @@ pub const Process = struct {
     // O2 : 0=normal, 1=crash.
     crash_reason: u8 = 0,
 
+    pub fn mailboxLen(self: *const Process) usize {
+        return self.mailbox.items.len - self.mailbox_head;
+    }
+
+    pub fn enqueue(self: *Process, allocator: std.mem.Allocator, message: expr.Id) !void {
+        try self.mailbox.append(allocator, message);
+    }
+
+    /// Returns the oldest pending message without shifting the remaining FIFO.
+    pub fn dequeue(self: *Process) ?expr.Id {
+        if (self.mailbox_head == self.mailbox.items.len) return null;
+
+        const message = self.mailbox.items[self.mailbox_head];
+        self.mailbox_head += 1;
+
+        if (self.mailbox_head == self.mailbox.items.len) {
+            self.mailbox.clearRetainingCapacity();
+            self.mailbox_head = 0;
+            return message;
+        }
+
+        const remaining = self.mailbox.items.len - self.mailbox_head;
+        if (self.mailbox_head >= 64 and self.mailbox_head >= remaining) {
+            std.mem.copyForwards(
+                expr.Id,
+                self.mailbox.items[0..remaining],
+                self.mailbox.items[self.mailbox_head..],
+            );
+            self.mailbox.items.len = remaining;
+            self.mailbox_head = 0;
+        }
+        return message;
+    }
+
+    /// Restore a message that was dequeued but not processed. Reuse the consumed
+    /// prefix slot when available, avoiding allocation on the normal error path.
+    /// This preserves FIFO priority over all later messages.
+    pub fn requeueFront(self: *Process, allocator: std.mem.Allocator, message: expr.Id) !void {
+        if (self.mailbox_head > 0) {
+            self.mailbox_head -= 1;
+            self.mailbox.items[self.mailbox_head] = message;
+            return;
+        }
+        try self.mailbox.insert(allocator, 0, message);
+    }
+
     pub fn deinit(self: *Process, allocator: std.mem.Allocator) void {
         self.mailbox.deinit(allocator);
+        self.mailbox_head = 0;
         self.trace.deinit(allocator);
         self.links.deinit(allocator);
     }
 };
+
+fn checkedFollowingProcessId(current: u32) EvalError!u32 {
+    return std.math.add(u32, current, 1) catch return error.ProcessIdExhausted;
+}
+
+test "Core process identifiers reject wraparound without advancing" {
+    try std.testing.expectEqual(@as(u32, 1), try checkedFollowingProcessId(0));
+    try std.testing.expectError(
+        error.ProcessIdExhausted,
+        checkedFollowingProcessId(std.math.maxInt(u32)),
+    );
+}
+
+test "Core process mailbox cursor preserves FIFO across dequeue and requeue" {
+    var process = Process{};
+    defer process.deinit(std.testing.allocator);
+
+    for (0..192) |i| {
+        try process.enqueue(std.testing.allocator, @intCast(i));
+    }
+    try std.testing.expectEqual(@as(usize, 192), process.mailboxLen());
+
+    for (0..96) |i| {
+        const message = process.dequeue() orelse return error.ExpectedMessage;
+        try std.testing.expectEqual(@as(expr.Id, @intCast(i)), message);
+    }
+
+    try process.requeueFront(std.testing.allocator, 95);
+    try process.requeueFront(std.testing.allocator, 94);
+    try std.testing.expectEqual(@as(usize, 98), process.mailboxLen());
+
+    const first = process.dequeue() orelse return error.ExpectedMessage;
+    const second = process.dequeue() orelse return error.ExpectedMessage;
+    try std.testing.expectEqual(@as(expr.Id, 94), first);
+    try std.testing.expectEqual(@as(expr.Id, 95), second);
+
+    for (96..192) |i| {
+        const message = process.dequeue() orelse return error.ExpectedMessage;
+        try std.testing.expectEqual(@as(expr.Id, @intCast(i)), message);
+    }
+    try std.testing.expectEqual(@as(usize, 0), process.mailboxLen());
+    try std.testing.expect(process.dequeue() == null);
+}
 
 pub const ThunkState = struct {
     env: *Env,
@@ -3216,11 +3309,14 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const init_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
         const pid = engine.next_process_id;
-        engine.next_process_id += 1;
+        const following_pid = try checkedFollowingProcessId(pid);
+        // Commit the monotone ID only after insertion succeeds. Overflow and
+        // allocation failure therefore leave the process table and counter intact.
         try engine.processes.put(engine.allocator, pid, .{
             .handler = handler_val,
             .state = init_val,
         });
+        engine.next_process_id = following_pid;
         return try store.int(@intCast(pid));
     }
 
@@ -3237,7 +3333,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
-        try proc.mailbox.append(engine.allocator, msg_val);
+        try proc.enqueue(engine.allocator, msg_val);
         // MPST : si msg = literal string, append a la trace.
         const msg_node = store.get(msg_val);
         if (msg_node.tag == .lit) {
@@ -3259,8 +3355,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
 
         const proc = engine.processes.getPtr(@intCast(pid_lit.int)) orelse
             return error.ProcessNotFound;
-        if (proc.mailbox.items.len == 0) return error.MailboxEmpty;
-        const m = proc.mailbox.orderedRemove(0);
+        const m = proc.dequeue() orelse return error.MailboxEmpty;
         // MPST : si le message poppe est un literal string, append.
         const m_node = store.get(m);
         if (m_node.tag == .lit) {
@@ -3406,7 +3501,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 if (!linked.alive) continue;
                 if (linked.trap_exit) {
                     // O2.4 : un seul message "EXIT". Le sup detecte via is_alive.
-                    try linked.mailbox.append(engine.allocator, exit_marker);
+                    try linked.enqueue(engine.allocator, exit_marker);
                 } else {
                     try stack.append(engine.allocator, linked_id);
                 }
@@ -3447,8 +3542,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // processes, reallouant le HashMap).
         while (true) {
             const proc_cur = engine.processes.getPtr(pid_u32) orelse return error.ProcessNotFound;
-            if (proc_cur.mailbox.items.len == 0) break;
-            const msg_val = proc_cur.mailbox.orderedRemove(0);
+            const msg_val = proc_cur.dequeue() orelse break;
 
             var new_env = try Env.create(engine.allocator);
             defer new_env.unref();
@@ -3478,7 +3572,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 // qu'un superviseur puisse le retraiter, et marque le
                 // process comme crash. Pour l'instant : requeue + abort.
                 if (engine.processes.getPtr(pid_u32)) |p_err| {
-                    p_err.mailbox.insert(engine.allocator, 0, msg_val) catch {};
+                    // Do not silently drop a message if front requeue itself fails.
+                    p_err.requeueFront(engine.allocator, msg_val) catch |requeue_err| {
+                        return requeue_err;
+                    };
                 }
                 return err;
             };
@@ -3490,7 +3587,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 .suspended => {
                     // Requeue le message au front (il n'a pas ete traite).
                     if (engine.processes.getPtr(pid_u32)) |p_sus| {
-                        p_sus.mailbox.insert(engine.allocator, 0, msg_val) catch {};
+                        try p_sus.requeueFront(engine.allocator, msg_val);
                     }
                     // Sauve l'etat courant (avant ce message).
                     if (engine.processes.getPtr(pid_u32)) |p_sus| {
