@@ -72,6 +72,9 @@ for f in "${selected_files[@]}"; do
         echo "FAIL $n: run (MIR) exit=$run_rc ast='$a_norm' run='$run_norm'"
         RUN_FAIL=$((RUN_FAIL+1))
     fi
+
+    rm -f "/tmp/$n.q" "/tmp/$n.wat"
+
     if [ "$QBE_DISABLED" = "1" ]; then
         echo "SKIP $n (qbe desactive)"
         QBE_SKIP=$((QBE_SKIP+1))
