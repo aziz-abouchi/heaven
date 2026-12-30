@@ -972,12 +972,16 @@ pub const Infer = struct {
         return try @constCast(self.store).sym("Relation");
     }
 
-    fn freshTypeVar(self: *Infer) !Id {
+    fn freshTypeVar(self: *Infer) TypeError!Id {
+        // Do not wrap the variable namespace: a collision would alias two
+        // distinct HM metavariables and could make an invalid program appear
+        // well-typed. Commit the counter only after Store.sym succeeds.
+        const next_var = std.math.add(u32, self.next_var, 1) catch return error.StoreCapacityExceeded;
         const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
         defer self.env.allocator.free(name);
-        self.next_var += 1;
-        const store_mut = @constCast(self.store);
-        return try store_mut.sym(name);
+        const id = try @constCast(self.store).sym(name);
+        self.next_var = next_var;
+        return id;
     }
 };
 
