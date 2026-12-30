@@ -6772,9 +6772,9 @@ test "evalTypeExpr does not project multi-clause REPL functions" {
     var heaven = try Heaven.init(allocator);
     defer heaven.deinit();
 
-    const first = try heaven.eval("classify true = 1");
+    const first = try heaven.eval("classify x = 1");
     defer allocator.free(first);
-    const second = try heaven.eval("classify false = 0");
+    const second = try heaven.eval("classify y = 0");
     defer allocator.free(second);
     try std.testing.expect(std.mem.startsWith(u8, second, "✓"));
 
