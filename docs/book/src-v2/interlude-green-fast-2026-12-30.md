@@ -107,3 +107,8 @@ Le commit d'intégration #52 et le HEAD main après fusion squash de #944 ont de
 La campagne #62 a terminé avec 101 mesures effectives par implémentation et des sorties correctes. Heaven mesure 6,7952 ms sur memory_touch, contre 6,7181 ms dans #52. Les hôtes sont distincts ; ce delta ne permet donc pas d'attribuer un gain ou une régression au patch. L'IL et l'assembleur confirment néanmoins que les boucles chaudes n'appellent plus les helpers __peek_int64/__poke_int64 : les accès sont émis directement. Le rapport complet est [ici](../../benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md).
 
 La capture Fibonacci montre deux appels récursifs et plusieurs instructions de matérialisation booléenne dans les tests de base. C'est une nouvelle hypothèse d'optimisation de branchement, distincte du chantier mémoire. Elle reste à tester et mesurer.
+
+
+## F6 : une piste de branchement, pas une découverte nouvelle
+
+La matérialisation booléenne puis son retest était déjà consignée dans F6. La campagne #62 confirme le motif dans les boucles memory_touch, en plus de Fibonacci. La piste raisonnable est un branchement direct uniquement lorsque l'analyse SSA prouve que le résultat n'a aucun autre usage. L'illustration et les conditions de validation figurent dans [le chapitre QBE](../src/34-backend-qbe.md). Aucun patch ni gain n'est encore revendiqué.
