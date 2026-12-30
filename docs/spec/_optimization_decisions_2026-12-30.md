@@ -65,3 +65,11 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 ## Publication et promotion
 
 Une optimisation ne passe de proposée à implémentée qu'avec un patch et des tests. Elle ne passe à validée que lorsque les tests et le différentiel passent sur le SHA exact. Elle ne passe à prouvée que si un argument formel ou certificat vérifié couvre effectivement le périmètre revendiqué. Elle ne passe à optimisée qu'après campagne appariée reproductible et publication des échantillons, intervalles et limites.
+
+### OPT-006 — Provenance benchmark clean-tree
+
+- Statut : **issue ouverte #938**.
+- Observation : l'artefact mainline #18248456555 est SHA-concordant mais indique `environment.dirty=true`.
+- Cause : inconnue ; ne pas l'attribuer sans inspection du workflow et des chemins modifiés.
+- Action : capturer le statut tracked/untracked avant/après, enregistrer les chemins, distinguer les sorties ignorées, et rendre non publiable toute campagne dirty tout en autorisant un smoke diagnostique étiqueté.
+- Promotion : baseline propre uniquement si `dirty=false`, arbre/fixtures identifiés et CI exacte verte.
