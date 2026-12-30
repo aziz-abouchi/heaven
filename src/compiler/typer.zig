@@ -620,6 +620,36 @@ test "Typer checkRoots infers mutually recursive top-level function groups" {
 }
 
 
+ 
+test "Typer checkRoots reports type errors inside recursive function groups" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const f_arg = try store.sym("group_f_arg");
+    const f_body = try store.binop("+", f_arg, try store.int(1));
+    const f_fn = try store.lambdaNative(&.{"group_f_arg"}, f_body);
+    const f_decl = try store.bind("group_f", f_fn);
+
+    const g_arg = try store.sym("group_g_arg");
+    const f_call = try store.apply(try store.sym("group_f"), &.{try store.boolean(true)});
+    const g_fn = try store.lambdaNative(&.{"group_g_arg"}, f_call);
+    const g_decl = try store.bind("group_g", g_fn);
+
+    const roots = [_]Id{ f_decl, g_decl };
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+
 test "Typer checkRoots imports complete Core function signatures" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
