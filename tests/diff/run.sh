@@ -64,7 +64,14 @@ for f in "${selected_files[@]}"; do
     # Commande publique : run doit utiliser le meme MIR que run-mir.
     run_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 30 "$H" run "$f" 2>&1)
     run_rc=$?
-    run_out=$(filter_output "$run_raw" '✓ clause enregistrée|Memory clean|^\\(\\)$|^    # QBE : le code de retour natif porte la valeur ; comparer stdout.
+    run_out=$(filter_output "$run_raw" '✓ clause enregistrée|Memory clean')
+    run_norm=$(printf '%s\n' "$run_out" | sed '/^$/d; s/^true$/1/; s/^false$/0/')
+    if [ "$run_rc" -eq 0 ] && [ "$a_norm" = "$run_norm" ]; then
+        RUN_OK=$((RUN_OK+1))
+    else
+        echo "FAIL $n: run (MIR) exit=$run_rc ast='$a_norm' run='$run_norm'"
+        RUN_FAIL=$((RUN_FAIL+1))
+    fi
     if [ "$QBE_DISABLED" = "1" ]; then
         echo "SKIP $n (qbe desactive)"
         QBE_SKIP=$((QBE_SKIP+1))
@@ -233,10 +240,11 @@ done
 echo ""
 echo "RESULT:"
 echo "  QBE : OK=$QBE_OK FAIL=$QBE_FAIL SKIP=$QBE_SKIP"
-echo "  MIR : OK=$MIR_OK FAIL=$MIR_FAIL"
+echo "  RUN : OK=$RUN_OK FAIL=$RUN_FAIL"
+echo "  MIR alias: OK=$MIR_OK FAIL=$MIR_FAIL"
 echo "  WASM: OK=$WASM_OK FAIL=$WASM_FAIL SKIP=$WASM_SKIP"
 echo "  INTERPRETEUR: FAIL=$BASE_FAIL"
 
-TOTAL_FAIL=$((QBE_FAIL + MIR_FAIL + WASM_FAIL + BASE_FAIL))
+TOTAL_FAIL=$((QBE_FAIL + RUN_FAIL + MIR_FAIL + WASM_FAIL + BASE_FAIL))
 echo "  TOTAL_FAIL=$TOTAL_FAIL"
 exit "$TOTAL_FAIL"
