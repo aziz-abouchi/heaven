@@ -662,23 +662,33 @@ pub const Infer = struct {
     }
 
     fn occurs(self: *Infer, variable: []const u8, ty: Id) TypeError!bool {
-        const resolved = try self.resolveType(ty);
-        const node = self.store.get(resolved);
-        switch (node.tag) {
-            .sym => return std.mem.eql(u8, self.store.interner.resolve(node.payload), variable),
-            .apply => {
-                if (try self.occurs(variable, node.payload)) return true;
-                for (self.store.applyArgs(node)) |arg| {
-                    if (try self.occurs(variable, arg)) return true;
-                }
-                return false;
-            },
-            // Type terms are restricted to symbols and applications. A Core
-            // expression node (hole/evar/lambda/...) in a type position is
-            // not an absent occurrence: reject it rather than silently
-            // accepting an incomplete occurs check.
-            else => return error.ExtensionNotLowered,
+        // Type terms can be deeply nested (including adversarial Core input).
+        // An explicit worklist avoids consuming the native call stack.
+        var pending = std.ArrayListUnmanaged(Id){};
+        defer pending.deinit(self.env.allocator);
+        try pending.append(self.env.allocator, ty);
+
+        while (pending.items.len != 0) {
+            const current = pending.pop().?;
+            const resolved = try self.resolveType(current);
+            const node = self.store.get(resolved);
+            switch (node.tag) {
+                .sym => {
+                    if (std.mem.eql(u8, self.store.interner.resolve(node.payload), variable))
+                        return true;
+                },
+                .apply => {
+                    try pending.append(self.env.allocator, node.payload);
+                    for (self.store.applyArgs(node)) |arg|
+                        try pending.append(self.env.allocator, arg);
+                },
+                // Type terms are restricted to symbols and applications. A
+                // Core expression node (hole/evar/lambda/...) in a type position
+                // is not an absent occurrence: reject an incomplete occurs check.
+                else => return error.ExtensionNotLowered,
+            }
         }
+        return false;
     }
 
     fn bindTypeVariable(self: *Infer, name: []const u8, ty: Id) TypeError!void {
@@ -1137,6 +1147,24 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM occurs check handles deeply nested type terms iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try store.sym("_t_occurs_deep");
+    const int_type = try infer.int();
+    var nested = variable;
+    for (0..4096) |_| {
+        nested = try infer.func(int_type, nested);
+    }
+
+    try std.testing.expectError(error.TypeMismatch, infer.unify(variable, nested));
+    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+}
 
 test "HM failed inference rolls back partial substitutions" {
     const allocator = std.testing.allocator;
