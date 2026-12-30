@@ -70,7 +70,7 @@ pub fn streamRead(stream: std.net.Stream, buffer: []u8) std.net.Stream.ReadError
 }
 
 pub fn readEnergyUJ() !u64 {
-    return 0;
+    return error.Unsupported;
 }
 
 // 2026-10-28 (macOS) : no-op pour compiler engine_expr.zig.
