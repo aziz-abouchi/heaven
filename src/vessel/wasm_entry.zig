@@ -1140,6 +1140,31 @@ export fn clear_pending_response() void {
 
 var serialized_state: ?[]u8 = null;
 
+/// Returns the exact v1 wire size, or null on arithmetic overflow.
+fn checkedEgraphSnapshotSize(node_count: usize, class_member_counts: []const usize) ?usize {
+    var total: usize = 8; // store count + class count
+    const node_bytes = std.math.mul(usize, node_count, 9) catch return null;
+    total = std.math.add(usize, total, node_bytes) catch return null;
+    for (class_member_counts) |member_count| {
+        const member_bytes = std.math.mul(usize, member_count, 4) catch return null;
+        const class_bytes = std.math.add(usize, 4, member_bytes) catch return null;
+        total = std.math.add(usize, total, class_bytes) catch return null;
+    }
+    return total;
+}
+
+test "checkedEgraphSnapshotSize computes exact v1 framing" {
+    const counts = [_]usize{ 0, 2, 1 };
+    try std.testing.expectEqual(@as(?usize, 8 + 9 * 3 + 4 * 3 + 4 * 3), checkedEgraphSnapshotSize(3, &counts));
+    try std.testing.expectEqual(@as(?usize, 8), checkedEgraphSnapshotSize(0, &.{}));
+}
+
+test "checkedEgraphSnapshotSize rejects arithmetic overflow" {
+    const counts = [_]usize{std.math.maxInt(usize)};
+    try std.testing.expectEqual(@as(?usize, null), checkedEgraphSnapshotSize(0, &counts));
+    try std.testing.expectEqual(@as(?usize, null), checkedEgraphSnapshotSize(std.math.maxInt(usize), &.{}));
+}
+
 export fn get_egraph_state_ptr() u32 {
     const alloc = platform.allocator;
 
@@ -1147,15 +1172,16 @@ export fn get_egraph_state_ptr() u32 {
     // Reject unrepresentable counts before any narrowing cast.
     if (global_store.nodes.items.len > std.math.maxInt(u32) or
         global_egraph.classes.items.len > std.math.maxInt(u32)) return 0;
-    var encoded_len: usize = 8;
-    const node_bytes = std.math.mul(usize, global_store.nodes.items.len, 9) catch return 0;
-    encoded_len = std.math.add(usize, encoded_len, node_bytes) catch return 0;
-    for (global_egraph.classes.items) |eclass| {
+    var member_counts: [4096]usize = undefined;
+    if (global_egraph.classes.items.len > member_counts.len) return 0;
+    for (global_egraph.classes.items, 0..) |eclass, index| {
         if (eclass.nodes.items.len > std.math.maxInt(u32)) return 0;
-        const member_bytes = std.math.mul(usize, eclass.nodes.items.len, 4) catch return 0;
-        const class_bytes = std.math.add(usize, 4, member_bytes) catch return 0;
-        encoded_len = std.math.add(usize, encoded_len, class_bytes) catch return 0;
+        member_counts[index] = eclass.nodes.items.len;
     }
+    const encoded_len = checkedEgraphSnapshotSize(
+        global_store.nodes.items.len,
+        member_counts[0..global_egraph.classes.items.len],
+    ) orelse return 0;
     // Preflight the complete wire size: avoid serializing a prefix that can
     // never fit in the fixed output buffer.
     if (encoded_len > 65536) return 0;
