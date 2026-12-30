@@ -267,7 +267,7 @@ pub fn runDiagnostics(allocator: std.mem.Allocator, parser: *ts.TSParser, uri: [
     defer typer.deinit();
     typer.node_positions = &bridge.node_positions;
     typer.node_end_positions = &bridge.node_end_positions;
-    typer.checkAll();
+    typer.checkRoots(bridge.roots.items);
 
     var diag_json = std.ArrayListUnmanaged(u8){};
     defer diag_json.deinit(allocator);
