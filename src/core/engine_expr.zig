@@ -1192,7 +1192,8 @@ pub const Engine = struct {
 
         // Buffer fixe pour current_args (max 16)
         var current_args_buf: [16]Id = undefined;
-        const current_args_len = @min(args_snap.len, 16);
+        if (args_snap.len > 16) return error.ArityMismatch;
+        const current_args_len = args_snap.len;
         for (args_snap[0..current_args_len], 0..) |a_, i_| {
             markArgDone(self, i_);
             current_args_buf[i_] = try evaluate(store, caller_env, self, a_, 0);
