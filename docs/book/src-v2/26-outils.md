@@ -98,7 +98,7 @@ end-to-end du serveur MCP par défaut.
 ![Instantané historique du registre MCP de novembre 2026](images/26-tool-status.svg)
 
 | Catégorie | Nombre | Outils |
-|---|---|
+|---|---:|---|
 | **Stable** (résultat correct) | 12 | `heaven_eval`, `heaven_derive`, `heaven_simplify`, `heaven_prove` (kernel + sémantique), `mlcpd_parse`, `mlcpd_equiv`, `echo`, `time_now`, `time_ms`, `fs_read`, `count_chars`, `heaven_theorems` |
 | **Expérimental** (résultat faux) | 2 | `heaven_integrate`, `heaven_solve` |
 | **Désactivé** (`3f878fc`) | 2 | `egraph_query` (panic), `heaven_expand` (rupture JSON-RPC) |
