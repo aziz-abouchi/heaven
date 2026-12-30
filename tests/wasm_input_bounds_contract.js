@@ -86,6 +86,7 @@ for (const invariant of [
   'global_store.lits.items.len != 0',
   'global_store.function_signatures.items.len != 0',
   'global_store.interner.list.items.len != 0',
+  'global_store.interner.map.count() != 0',
   'global_egraph.classes.items.len != 0',
   'global_egraph.uf.parent.items.len != 0',
   'global_egraph.uf.rank.items.len != 0',
