@@ -1,12 +1,13 @@
--- hab/component_actor.hvn — O4.1 (lens + dispatch_from pur)
+-- hab/component_actor.hvn — O4.1 (pair accessors + dispatch_from pur)
 -- L'actor mailbox est bloqué par 3 dettes runtime (cf. _runtime_gaps.md) :
 --   1. run multi-message perd des messages (STATUS.md:303)
 --   2. top-level `x = (mk_component ...)` crée un thunk non-déballable
 --   3. `force` sur fonction 2-params ne curryfie pas en application
--- On expose donc l'API pure : lens + dispatch_from (state-threadé par
--- l'appelant). L'actor mailbox reviendra quand 1+2+3 seront fixés.
+-- On expose donc des accesseurs de paire et un dispatch pur ;
+-- dispatch_from ne prend pas de Lens et l'état est threadé par l'appelant.
+-- L'actor mailbox reviendra quand 1+2+3 seront fixés.
 
--- ═══ Lens(State, MvuState) — lois testées ═══
+-- ═══ Accesseurs de la seconde composante d'une paire ═══
 lens_mvu_get s = (snd s)
 lens_mvu_set v s = (pair (fst s) v)
 lens_mvu_over f s = (pair (fst s) (f (snd s)))
