@@ -48,7 +48,7 @@ Le sommaire compte **36 entrées de chapitre publiées** : les suffixes `b` et `
 
 ## Historique de cette carte
 
-- **2026-12-30** — réconciliation des chapitres sur preuves, classes/Fantasy Land et self-hosting ; ajout de la référence stdlib, corrections des chapitres effets/OTP/MPST/Hab/HTTP/WebRTC/QTT-MIR, et correction des illustrations de pipeline MIR et de statut MCP.
+- **2026-12-30** — réconciliation des chapitres sur preuves, classes/Fantasy Land et self-hosting ; ajout de la référence stdlib ; corrections des statuts CIC/HoTT, OTP, MPST, Hab, HTTP/WebRTC et MIR ; alignement des parcours Fibonacci AST/MIR/QBE sur les résultats observés ; dix SVG historiques rendus accessibles et réduction du budget de dette SVG de 110 à 100.
 
 - **2026-12-24** — synchronisation avec le sommaire : décompte corrigé, chapitre SICP déplacé avant la conclusion, chapitre cible 37 et interlude distingués des chapitres publiés.
 - **2026-11-04 → 2026-11-09** — décisions de conception historiques conservées dans Git ; elles ne décrivent plus le plan de publication courant.
