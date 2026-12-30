@@ -113,7 +113,8 @@ par la substitution jusqu'à leur retrait ou à la destruction du moteur.
 
 Les nœuds Core temporaires créés pendant l'inférence échouée restent dans le
 Store append-only. Les tests vérifient le rollback après contraintes partielles,
-la préservation des contraintes antérieures et le commit des substitutions
-après succès. Les chemins d'enregistrement de bindings utilisent encore des
-snapshots ; leur migration vers le journal est distincte. Aucun gain de
-performance n'est revendiqué avant mesure comparative.
+la préservation des contraintes antérieures, le commit après succès et le
+comportement d'un échec imbriqué : les insertions du sous-appel sont annulées
+sans retirer celles déjà validées dans le journal parent. Le test vérifie
+également que le moteur peut poursuivre une inférence après cet échec.
+Aucun gain de performance n'est revendiqué avant mesure comparative.
