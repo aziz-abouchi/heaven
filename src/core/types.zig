@@ -733,6 +733,19 @@ pub const Infer = struct {
                 if (self.schemes.get(name)) |scheme|
                     return try self.instantiate(scheme);
                 if (self.env.get(name)) |t| return try self.resolveDeep(t);
+
+                // Core list constructors are part of the expression prelude.
+                // Give each occurrence fresh type variables, exactly as if
+                // their rank-1 schemes had been imported into this engine.
+                if (std.mem.eql(u8, name, "nil")) {
+                    return try self.list(try self.freshTypeVar());
+                }
+                if (std.mem.eql(u8, name, "cons")) {
+                    const element_type = try self.freshTypeVar();
+                    const list_type = try self.list(element_type);
+                    const tail_function = try self.func(list_type, list_type);
+                    return try self.func(element_type, tail_function);
+                }
                 return error.UnboundVariable;
             },
             .lambda => {
