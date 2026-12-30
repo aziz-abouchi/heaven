@@ -17,6 +17,10 @@ pub fn runFmt(allocator: std.mem.Allocator, file_path: []const u8) anyerror!void
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) {
+        platform.debug.print("Cannot format {s}: source contains syntax errors\n", .{file_path});
+        return error.InvalidSyntax;
+    }
 
     var output = std.ArrayListUnmanaged(u8){};
     defer output.deinit(allocator);
