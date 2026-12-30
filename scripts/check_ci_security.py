@@ -6,7 +6,7 @@ import sys
 
 from ci_permission_policy import action_reference_errors, permission_policy_errors
 
-workflow_paths = sorted(Path(".github/workflows").glob("*.yml"))
+workflow_paths = sorted([*Path(".github/workflows").glob("*.yml"), *Path(".github/workflows").glob("*.yaml")])
 if not Path(".github/dependabot.yml").exists():
     errors = ["GitHub Actions dependency updates must be scheduled"]
 else:
