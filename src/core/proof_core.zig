@@ -123,9 +123,10 @@ pub const ProofCore = struct {
 
     /// Une expression est close si elle ne contient aucun symbole libre.
     /// Conservateur : .sym → false (pas d'analyse de portée des bind).
-    /// Convention span_a : pour .apply, span_a[0] est le func_id —
-    /// les arguments réels sont span_a[1..]. La tête (payload) est un
-    /// opérateur/fonction, pas une variable libre à vérifier.
+    /// Store invariant .apply : payload = function Id and span_a =
+    /// [payload, arg0, arg1, ...]. Both representations are validated.
+    /// Symbolic function heads are resolved by evaluate(); holes/evars and
+    /// malformed references are rejected before evaluation.
     /// NOTE-AUX : bind porte sa valeur dans aux — si aux est un Id
     /// d'expression, l'ajouter au parcours (à confirmer selon l'encodage).
     fn validSpan(store: *const Store, span: expr.Span) bool {
