@@ -393,21 +393,34 @@ pub const Infer = struct {
         }
     }
 
-    fn collectTypeVariables(self: *Infer, ty: Id, set: *std.StringHashMap(void)) TypeError!void {
+    fn collectTypeVariablesExcept(
+        self: *Infer,
+        ty: Id,
+        set: *std.StringHashMap(void),
+        excluded: []const []const u8,
+    ) TypeError!void {
         const resolved = try self.resolveType(ty);
         const node = self.store.get(resolved);
         switch (node.tag) {
             .sym => {
                 const name = self.store.interner.resolve(node.payload);
-                if (isTypeVariable(name)) try set.put(name, {});
+                if (!isTypeVariable(name)) return;
+                for (excluded) |bound| {
+                    if (std.mem.eql(u8, name, bound)) return;
+                }
+                try set.put(name, {});
             },
             .apply => {
-                try self.collectTypeVariables(node.payload, set);
+                try self.collectTypeVariablesExcept(node.payload, set, excluded);
                 for (self.store.applyArgs(node)) |arg|
-                    try self.collectTypeVariables(arg, set);
+                    try self.collectTypeVariablesExcept(arg, set, excluded);
             },
             else => {},
         }
+    }
+
+    fn collectTypeVariables(self: *Infer, ty: Id, set: *std.StringHashMap(void)) TypeError!void {
+        return self.collectTypeVariablesExcept(ty, set, &.{});
     }
 
     fn collectEnvironmentVariables(self: *Infer, set: *std.StringHashMap(void)) TypeError!void {
@@ -415,17 +428,12 @@ pub const Infer = struct {
         while (env_it.next()) |entry|
             try self.collectTypeVariables(entry.value_ptr.*, set);
 
+        // Quantified variables are local to each scheme. Exclude them during
+        // traversal instead of allocating and merging one temporary set per
+        // binding.
         var scheme_it = self.schemes.iterator();
-        while (scheme_it.next()) |entry| {
-            var local = std.StringHashMap(void).init(self.env.allocator);
-            defer local.deinit();
-            try self.collectTypeVariables(entry.value_ptr.ty, &local);
-            for (entry.value_ptr.quantified) |quantified|
-                _ = local.remove(quantified);
-            var local_it = local.iterator();
-            while (local_it.next()) |variable|
-                try set.put(variable.key_ptr.*, {});
-        }
+        while (scheme_it.next()) |entry|
+            try self.collectTypeVariablesExcept(entry.value_ptr.ty, set, entry.value_ptr.quantified);
     }
 
     fn resolveDeep(self: *Infer, ty: Id) TypeError!Id {
