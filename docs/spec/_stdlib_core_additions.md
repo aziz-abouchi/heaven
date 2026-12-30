@@ -14,7 +14,7 @@ Pure Heaven functions over the canonical `List a` ADT from `core/std/list.hvn` (
 - `list_take`, `list_drop`
 - `list_any`, `list_all`, `list_find`, `list_zip`
 
-Contract tests: `tests/test_stdlib_list.hvn`. The tests must be run by the repository test harness before this module is marked stable. Each operation traverses at most the relevant input prefix and is O(n) in that prefix. Recursive implementations may consume stack proportional to the traversed list unless the compiler/runtime guarantees tail-call elimination; callers handling untrusted or very large lists must apply input/resource limits. `list_append`, `list_map`, `list_filter`, `list_reverse`, `list_take`, and `list_zip` allocate result list cells, while `list_drop` returns the untouched suffix. `list_length` returns an integer count rather than the CoreList Peano `zero`/`succ` value.
+Contract tests: `tests/test_stdlib_list.hvn`. The tests must be run by the repository test harness before this module is marked stable. Each operation traverses at most the relevant input prefix and is O(n) in that prefix. Recursive implementations may consume stack proportional to the traversed list unless the compiler/runtime guarantees tail-call elimination; callers handling untrusted or very large lists must apply input/resource limits. `list_append`, `list_map`, `list_filter`, `list_reverse`, `list_take`, and `list_zip` allocate result list cells, while `list_drop` returns the untouched suffix. `list_length` returns an integer count rather than the core List Peano `zero`/`succ` value.
 
 ### `stdlib/path.hvn` — lexical path operations
 
