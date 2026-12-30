@@ -1,8 +1,13 @@
 # Affirmations vs réalité — Heaven
 
-> Registre des affirmations du livre / de la spec confrontées au code
-> réel. But : éviter de confondre la **vision cible** avec l'**état du
-> binaire**. Mis à jour au 2026-12-24. Les statuts historiques non revalidés restent explicitement à confirmer.
+> **Snapshot historique au 2026-12-24 — non revalidé pour le HEAD du 2026-12-30.**
+> Ce registre confronte des affirmations du livre et des specs à un état du
+> code daté. Plusieurs lignes contiennent des compteurs, chemins, statuts et
+> conclusions qui ont pu évoluer depuis leur vérification. Ne pas l'utiliser
+> comme inventaire courant ni comme preuve de l'état du binaire. Les lignes
+> non revérifiées restent à confirmer ; l'actualisation systématique et la
+> provenance par affirmation sont suivies dans [#858](https://github.com/aziz-abouchi/heaven/issues/858)
+> et [#935](https://github.com/aziz-abouchi/heaven/issues/935).
 
 ## Statut du binaire
 
