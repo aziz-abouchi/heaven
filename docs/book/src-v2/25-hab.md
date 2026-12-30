@@ -227,7 +227,7 @@ tiré des fichiers et tests présents :
 | Composants MVU et arbre `Tree` | implémentés en Heaven pur | `hab/component.hvn`, `hab/apps/counter.hvn`, `hab/tests/test_component.hvn` |
 | Composition et dispatch enfants | partiels, purs | `hab/app.hvn`, `hab/supervisor.hvn`, `tests/hab/app_*.hvn` ; pas d'actor mailbox Hab fiable |
 | Renderer HTML | prototype pur | `hab/render/html.hvn`, tests `render_*.hvn` ; concaténation non sûre pour contenu non fiable |
-| Lookup route | prototype pur exact | `hab/web/router.hvn`, tests `router_*.hvn` ; pas de routeur Web complet |
+| Lookup route | prototype pur exact | `hab/web/router.hvn`, `router_basic.hvn` et `router_quickcheck.hvn` ; `router_smocker` ne teste que l'ordre du mocker |
 | Runtime réactif JS | prototype | `hab/runtime/reactive.js`, tests Node `hab/tests/reactive.test.js` ; pas encore intégré au codegen Heaven/River |
 | Web Components / Shadow DOM | adaptateur prototype | `hab/runtime/web_components.js`, contrats JS sur DOM simulé ; remplacement du ShadowRoot |
 | Pont navigateur WASM | prototype exécutable restreint | `hab/runtime/hab_runtime.js` ; installe un prélude et monte un compteur, pas une application compilée depuis MIR |
