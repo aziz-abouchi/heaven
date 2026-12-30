@@ -167,3 +167,39 @@ Ratios Heaven/C : 1,47×, 1,17×, 2,21×. Ratios Heaven/Zig : 2,62×, 1,49×, 2,
 Les charges somme et mémoire opposent encore récursion Heaven et boucles de référence. Fibonacci reste le meilleur candidat au profilage de code généré. Les trois observations par implémentation ne suffisent pas à une conclusion statistique robuste. Ce résultat est un diagnostic supplémentaire, pas une baseline propre.
 
 Le run CI exact du HEAD PR #939 a passé `static-contracts`, `vfs-manifest` et `build-and-test`. Cela valide le code de cette PR sur son HEAD, mais ne rend pas propre l'environnement du benchmark extrait.
+
+
+## Campagne statistique propre #43, 2026-12-30 15:27 UTC
+
+**Campagne terminée avec succès. Artefact admissible comme mesure propre du HEAD de branche PR, pas comme baseline de main.**
+
+- Run : https://github.com/aziz-abouchi/heaven/actions/runs/52779721167 ; artefact 18252838003.
+- HEAD mesuré : c51856d9563f8eb16199e54caa069cbf64e5aea2 ; arbre : 27a20180a3edca4fc3e88406641840973cdef79a.
+- Manifeste SHA-256 : c539015b8baa04e10bc651dc91ae93c45e5142eceb793b85a3c77a839043794a.
+- dirty_before=false, dirty_after=false ; les deux snapshots porcelain v2 sont vides.
+- Hôte : Linux 7.0.0-1020-azure x86_64, 4 CPU visibles, Python 3.12.3.
+- Protocole : 3 warmups exclus, 101 échantillons effectifs par implémentation, ordre randomisé, seed 43, 4 000 bootstrap resamples, IC 95 %.
+
+Médianes d'exécution en millisecondes :
+
+| Charge | Heaven | C | C++ | Rust | Zig | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,6565 | 2,5910 | 2,6359 | 2,6116 | 2,5824 | 3,6538 |
+| memory_touch_1m | 7,9495 | 5,8343 | 6,9487 | 5,8429 | 5,9282 | 6,9311 |
+| fib_recursive_30 | 6,8414 | 3,6628 | 3,6670 | 4,7255 | 3,6620 | 5,7829 |
+
+Java : 30,7610 / 37,4094 ms sur somme/mémoire ; JavaScript (Node.js) : 34,3745 / 45,1577 ms. Ces deux toolchains n'ont pas fourni Fibonacci dans ce manifeste.
+
+IC bootstrap 95 % pour Heaven : somme 3,6456–3,7634 ms ; mémoire 7,9215–8,0709 ms ; Fibonacci 6,8380–6,8451 ms. CPU médian Heaven : 3,016 / 6,872 / 5,558 ms. RSS maximal médian : 14 076 / 14 652 / 15 140 KiB. Temps de build Heaven : 54,23 / 54,50 / 57,95 ms. Énergie, allocations et octets copiés restent null (non mesurés).
+
+Ratios Heaven/C : 1,411× / 1,362× / 1,868×. Ratios Heaven/Zig : 1,416× / 1,341× / 1,868×. Les ratios sont descriptifs. sum_squares oppose récursion terminale Heaven à des références itératives ; memory_touch oppose aussi des modèles mémoire différents. Fibonacci est le workload le plus proche en stratégie, mais son résultat ne localise pas la cause dans le backend. Aucun gain d'optimisation n'est revendiqué.
+
+### Décisions dérivées
+
+1. Prioriser le lowering self-tail-call en boucle MIR, puis comparer récursion et boucle dans le même commit.
+2. Créer une variante memory_touch itérative Heaven strictement équivalente, avec allocation, ordre d'accès, checksum et durée de vie identiques.
+3. Profiler Fibonacci au niveau MIR/QBE/assembleur : appels, prologues/épilogues, spills, branches et ABI.
+4. Mesurer SCC séparément comme coût de compilation en fonction de V et E ; ne pas lui attribuer les écarts d'exécution ci-dessus.
+5. Conserver les métriques énergie/allocation/copies comme inconnues tant qu'elles ne sont pas instrumentées avec une portée attribuable.
+
+La campagne est propre pour le commit de branche cité. La CI PR exacte (run 52779721350) était encore en cours lors de la publication de cet addendum ; validation du code et admissibilité de la mesure sont deux statuts distincts.
