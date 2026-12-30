@@ -89,6 +89,7 @@ pub const Env = expr.Env;
 pub const EvalError = error{
     SuspendRequested,
     InvalidCapture,
+    PromptNotFound,
     NotSupported,
     TypeError,
     ArityMismatch,
@@ -2367,11 +2368,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // courante (le SuspendRequested n'a pas encore propage).
         var cont: ?continuation.Continuation = null;
         if (engine.capturing) {
-            cont = continuation.captureCont(
+            cont = try continuation.captureCont(
                 &engine.capture_stack,
                 record.prompt,
                 engine.allocator,
-            ) catch null;
+            );
         }
         engine.pending_capture = PendingCapture{
             .kind = .throw_to_prompt,
@@ -2452,11 +2453,11 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         // A3B2D : capture la pile jusqu'au prompt handle_rec.
         var cont: ?continuation.Continuation = null;
         if (engine.capturing) {
-            cont = continuation.captureCont(
+            cont = try continuation.captureCont(
                 &engine.capture_stack,
                 ctx.prompt,
                 engine.allocator,
-            ) catch null;
+            );
         }
         engine.pending_capture = PendingCapture{
             .kind = .resume_from_k,
