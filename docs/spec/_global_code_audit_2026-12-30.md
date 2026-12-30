@@ -6,7 +6,8 @@
 
 | Zone | Constat | Suite |
 |---|---|---|
-| Réseau WASM | `src/core/network/queue.zig` sélectionne un `WasmMutex` dont lock/unlock sont des no-op et tryLock retourne toujours true. C'est uniquement valable sous un contrat strictement single-threaded, qui n'est pas encodé par le type. | #795 |
+| Réseau / threads WASM | `src/core/network/queue.zig` et `src/platform/wasm32_freestanding.zig` exposent des verrous no-op ; `Thread.spawn` exécute immédiatement et synchroniquement, `join`/`detach` sont des no-op. Le profil single-threaded n'est pas encodé comme contrat, et un profil partagé ne doit pas compiler avec ces stubs. | #795 |
+| VFS WASM | `fs.readFileAlloc` ignore `max_size`, longueur zéro est confondue avec fichier absent, et `File.writeAll` retourne un succès sans écrire. L'ownership de `File.content` mérite un contrat explicite. | #799 |
 | Signalisation TCP | Le listener est lié à `0.0.0.0`; les boucles accept/read/write réessaient `WouldBlock` avec un sleep fixe de 1 ms. | #714, #715, #724 |
 | Files FIFO | `src/runtime/signaling/outbound_queue.zig` et `src/core/network/queue.zig` utilisent `ArrayList.orderedRemove(0)`, donc déplacement linéaire à chaque pop. | #719, #724 |
 | Erreurs worker | Le worker TCP et le reader/writer absorbent encore certains chemins d'erreur avec `catch {}`; la cause terminale n'est pas remontée à l'observabilité. | #773 |
