@@ -1402,3 +1402,17 @@ Le prototype __peek_int64 / __poke_int64 a été repris isolément dans PR #961,
 - Énergie, allocations et octets copiés : non mesurés.
 
 Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-97.md`.
+
+
+## GREEN & FAST — campagne #100 (2026-12-30)
+
+- Run [52808408346](https://github.com/aziz-abouchi/heaven/actions/runs/52808408346), artefact 18265263152 ; commit synthétique mesuré `5c89accce11951fffbb8a9d210d74c4758cbc943`, tree `634fe0ed5c701235e5dc2ef8bdb261c9961ad292`.
+- 101 échantillons, 3 warmups, seed 100, 4 000 bootstrap ; arbre propre avant/après ; sorties conformes.
+- Médianes Heaven : somme 4,8446 ms ; mémoire 8,2336 ms ; Fibonacci 9,0715 ms. Heaven/C : 1,263× ; 1,174× ; 1,884×.
+- CI associée [52808408360](https://github.com/aziz-abouchi/heaven/actions/runs/52808408360) entièrement verte, y compris différentiel, fuzz smoke, tests fonctionnels, Studio et doctests.
+- Hôte AMD EPYC 7763, 4 CPU visibles. Pas de comparaison causale avec #96/#97.
+- Décision : maintenir le prototype QBE sous gate A/B apparié #946 ; profilage Fibonacci #899 ; variantes contrôlées #926 ; SCC #928 mesuré séparément côté compilation.
+- Découverte : l'artefact #100 ne contient pas de captures SSA/assembleur/désassemblage et le workflow actuel n'a pas d'étape de capture. Un chantier de restauration/validation des artefacts codegen est requis avant de revendiquer une inspection instructionnelle.
+- Énergie, allocations et octets copiés non mesurés.
+
+Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-100.md`.
