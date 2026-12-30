@@ -54,10 +54,12 @@ path_dirname p =
           else (string_substring p 0 dir_end)
 
 path_extension p =
-  let base = (path_basename p) in
-  let dot = (path_last_byte_from base 46 0 (- 0 1)) in
-  if (<= dot 0) then ""
-  else (string_substring base dot (- (string_length base) dot))
+  let n = (path_trim_end_length p (string_length p)) in
+  let slash = (path_last_slash_before p n 0 (- 0 1)) in
+  let base_start = (+ slash 1) in
+  let dot = (path_last_byte_from p 46 base_start (- 0 1)) in
+  if (<= dot base_start) then ""
+  else (string_substring p dot (- n dot))
 
 path_join left right =
   if (path_is_absolute right) then right
