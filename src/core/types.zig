@@ -964,6 +964,7 @@ pub const Infer = struct {
         }
         try self.schemes.ensureUnusedCapacity(new_key_count);
         const prepared_keys = try allocator.alloc(?[]u8, pending.len);
+        @memset(prepared_keys, null);
         defer {
             for (prepared_keys) |maybe_key| {
                 if (maybe_key) |key| allocator.free(key);
