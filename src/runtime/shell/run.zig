@@ -126,7 +126,7 @@ fn runProofInteractive(
     while (true) {
         const tactic_line = reader.readLine("> ") catch |err| {
             if (err == error.EndOfStream) {
-                platform.debug.print("\n✗ EOF, preuve abandonnée.\n", .{});
+                platform.debug.print("\nERROR: EOF, proof aborted.\n", .{});
                 return;
             }
             platform.debug.print("  erreur de lecture : {}\n", .{err});
@@ -138,14 +138,14 @@ fn runProofInteractive(
 
         if (std.mem.eql(u8, trimmed, "}") or std.mem.eql(u8, trimmed, "qed")) {
             if (try session.finish()) {
-                platform.debug.print("✓ [{s}] tactics completed (not kernel-certified)\n", .{name});
+                platform.debug.print("OK: [{s}] tactics completed (not kernel-certified)\n", .{name});
             } else {
-                platform.debug.print("✗ preuve incomplète.\n", .{});
+                platform.debug.print("ERROR: incomplete proof.\n", .{});
             }
             return;
         }
         if (std.mem.eql(u8, trimmed, "abort")) {
-            platform.debug.print("✗ preuve abandonnée.\n", .{});
+            platform.debug.print("ERROR: proof aborted.\n", .{});
             return;
         }
 
@@ -342,7 +342,7 @@ fn processLine(self: *Shell, line: []const u8, history: *history_mod.History) !b
 pub fn printHelp(self: *Shell) void {
     _ = self;
     const is_wasm = platform.target.is_wasm;
-    platform.debug.print("\n═══ Commandes Disponibles ═══\n", .{});
+    platform.debug.print("\n=== Available Commands ===\n", .{});
     inline for (cmd_list.commands) |cmd| {
         const skip = switch (cmd.target) {
             .both => false,
@@ -359,7 +359,7 @@ pub fn printHelp(self: *Shell) void {
     }
     platform.debug.print("    :equiv <f1> <f2> \t- Prouve l'équivalence de 2 fichiers MLCPD JSON\n", .{});
     platform.debug.print("    !<num> \t- Répète une commande de l'historique\n", .{});
-    platform.debug.print("═════════════════════════════\n\n", .{});
+    platform.debug.print("=============================\n\n", .{});
 }
 
 /// Exécute la commande :equiv sur deux fichiers
@@ -422,7 +422,7 @@ fn runMlcpdEquivCommand(self: *Shell, args: []const u8) !void {
     if (result.equivalent) {
         platform.debug.print("EQUIVALENT! (Stratégie: {s})\n", .{@tagName(result.strategy)});
     } else {
-        platform.debug.print("❌ NOT EQUIVALENT.\n", .{});
+        platform.debug.print("NOT EQUIVALENT.\n", .{});
     }
 }
 
