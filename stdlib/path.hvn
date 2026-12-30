@@ -1,0 +1,43 @@
+-- stdlib/path.hvn
+-- Lexical POSIX-style path operations. These functions do not access the filesystem.
+-- Paths are byte strings; separator is '/'. No symlink or cwd resolution.
+
+path_is_empty p = (= (string_length p) 0)
+path_is_absolute p = if (path_is_empty p) then false else (= (string_char_at p 0) 47)
+
+path_last_slash_from p i last =
+  if (>= i (string_length p)) then last
+  else if (= (string_char_at p i) 47) then (path_last_slash_from p (+ i 1) i)
+  else (path_last_slash_from p (+ i 1) last)
+
+path_trim_trailing p =
+  if (= (string_length p) 0) then p
+  else if (= (string_char_at p (- (string_length p) 1)) 47)
+    then (path_trim_trailing (string_substring p 0 (- (string_length p) 1)))
+    else p
+
+path_basename p =
+  let clean = (path_trim_trailing p) in
+  let slash = (path_last_slash_from clean 0 (- 0 1)) in
+  if (< slash 0) then clean
+  else (string_substring clean (+ slash 1) (- (string_length clean) (+ slash 1)))
+
+path_dirname p =
+  let clean = (path_trim_trailing p) in
+  let slash = (path_last_slash_from clean 0 (- 0 1)) in
+  if (< slash 0) then "."
+  else if (= slash 0) then "/"
+  else (string_substring clean 0 slash)
+
+path_extension p =
+  let base = (path_basename p) in
+  let dot = (path_last_slash_from base 0 (- 0 1)) in
+  if (<= dot 0) then ""
+  else (string_substring base dot (- (string_length base) dot))
+
+path_join left right =
+  if (path_is_absolute right) then right
+  else if (= (string_length left) 0) then right
+  else if (= (string_char_at left (- (string_length left) 1)) 47)
+    then (string_concat left right)
+    else (string_concat (string_concat left "/") right)
