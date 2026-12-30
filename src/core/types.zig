@@ -220,10 +220,18 @@ pub const LinearChecker = struct {
     }
 
     pub fn check(self: *LinearChecker) !void {
-        var it = self.declared.iterator();
-        while (it.next()) |e| {
-            const name = e.key_ptr.*;
-            const expected = e.value_ptr.*;
+        // Every observed use must belong to a declaration in this checking
+        // context. Otherwise an undeclared resource could evade QTT checks.
+        var usage_it = self.usage.iterator();
+        while (usage_it.next()) |entry| {
+            if (!self.declared.contains(entry.key_ptr.*))
+                return error.LinearViolation;
+        }
+
+        var declared_it = self.declared.iterator();
+        while (declared_it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            const expected = entry.value_ptr.*;
             const actual = self.usage.get(name) orelse .zero;
             const ok = switch (expected) {
                 .zero => actual == .zero,
@@ -257,6 +265,18 @@ pub const LinearChecker = struct {
                 allocator,
                 "  linearity violation: {s} expects {s} use(s), observed {s}\n",
                 .{ name, expected.format(), actual.format() },
+            );
+            defer allocator.free(line);
+            try output.appendSlice(allocator, line);
+        }
+        var usage_it = self.usage.iterator();
+        while (usage_it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            if (self.declared.contains(name)) continue;
+            const line = try std.fmt.allocPrint(
+                allocator,
+                "  linearity violation: undeclared resource '{s}' was used {s} time(s)\n",
+                .{ name, entry.value_ptr.*.format() },
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
@@ -1530,6 +1550,19 @@ test "HM bind preserves body ID when value inference grows Store" {
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 }
 
+
+test "LinearChecker rejects and reports undeclared resource uses" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try checker.use("missing");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(
+        std.mem.indexOf(u8, diagnostics, "undeclared resource 'missing' was used 1 time(s)") != null,
+    );
+}
 
 test "LinearChecker enforces zero one and many usage quantities" {
     var checker = LinearChecker.init(std.testing.allocator);
