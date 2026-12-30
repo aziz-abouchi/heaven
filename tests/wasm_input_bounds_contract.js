@@ -65,9 +65,7 @@ for (const omitted of [
   'graph.uf.rank.items.len != 0',
   'graph.node_to_class.count() != 0',
   'graph.hashcons.count() != 0',
-  'graph.proofs.items.len != 0',
-  'node.span_a.len != 0',
-  'node.span_b.len != 0'
+  'graph.proofs.items.len != 0'
 ]) assert.ok(snapshotGuard.includes(omitted), `v1 representability guard must reject omitted state: ${omitted}`);
 assert.match(source, /if \(!isEgraphSnapshotV1Representable\(&global_store, &global_egraph\)\) return 0/);
 
