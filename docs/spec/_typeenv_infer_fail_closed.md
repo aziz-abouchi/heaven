@@ -752,3 +752,10 @@ Un test rend une chaîne de 4 096 flèches et vérifie longueur, préfixe et suf
 Les tests existants couvrent la croissance du Store pendant les substitutions d'applications et de liaisons. Un nouveau test parcourt 4 096 flèches imbriquées, vérifie le remplacement de la variable terminale et vérifie qu'une substitution sans correspondance ne modifie ni l'identifiant ni la taille du Store. Cette profondeur est un cas de test, pas une garantie de borne maximale.
 
 Le test `HM type rendering preserves dependent binder syntax` vérifie également le rendu `Π(x:Int).Bool`, afin de couvrir le format dépendant en plus du parcours profond des flèches.
+
+
+### Contrat de substitution du renderer
+
+Le renderer itératif doit respecter le paramètre `subst` explicite de `typeStr`, et non lire implicitement `Infer.subst`. `resolveTypeInSubst` partage désormais la résolution itérative et la détection des cycles entre les deux contextes. Deux régressions vérifient qu'une table externe est honorée sans modifier la substitution interne, et qu'une table cyclique est rejetée par `TypeMismatch`. Cette correction rétablit le contrat de l'API et rend le parcours indépendant de l'état mutable interne de l'inférence.
+
+La CI du HEAD précédent avait également révélé une incompatibilité Zig entre les tranches mutables retournées par les snapshots et les tranches constantes vides. Les frames de `resolveDeep` et `substituteSchemeType` utilisent maintenant `[]const Id`, qui exprime leur usage en lecture seule et accepte les deux sources.
