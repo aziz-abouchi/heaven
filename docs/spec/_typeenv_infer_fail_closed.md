@@ -30,6 +30,9 @@ la généralisation et l'instanciation HM de `Infer`.
   réinitialisé à zéro pouvait confondre sa première variable `_t0` avec une
   variable libre importée depuis le TypeEnv, imposant une égalité de types
   qui n'était pas justifiée.
+- Le compteur des variables fraîches est borné : avant un débordement de
+  `u32`, l'inférence renvoie `TypeVariableExhausted` plutôt que de recycler
+  un identifiant de variable. Un test force cette frontière.
 - Les expressions Core non prises en charge par `Infer` continuent de
   retourner une erreur explicite.
 - Cette délégation implémente l'inférence HM prise en charge par le moteur,
