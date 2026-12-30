@@ -133,7 +133,10 @@ produites par `Bridge.buildFile` :
 - `Typer.checkRoots(roots)` crée un moteur HM par passe de vérification ;
 - les racines top-level `.bind` sont enregistrées dans l'ordre source par
   `registerTopLevelBinding` ;
-- les autres racines sont inférées dans le même environnement ;
+- les racines `.apply` (expressions/appels) sont inférées dans le même
+  environnement ;
+- les symboles marqueurs émis pour les déclarations de types, effets, acteurs,
+  signatures et preuves sont ignorés par l'inférence de valeurs ;
 - les erreurs HM sont converties en diagnostics localisés avec codes stables
   `E2001` (symbole non lié), `E2002` (incompatibilité), `E2003`
   (arité), `E2004` (ID Core invalide) et `E2099` (autre erreur HM) ;
