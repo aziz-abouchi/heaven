@@ -21,6 +21,11 @@ for command in parse check fmt doc transpile; do
     cat "$TMP/$command.err" >&2
     exit 1
   fi
+  if [[ -s "$TMP/$command.out" ]]; then
+    echo "FAIL $command: failed command emitted success output" >&2
+    cat "$TMP/$command.out" >&2
+    exit 1
+  fi
   echo "OK $command rejects missing source"
 done
 
