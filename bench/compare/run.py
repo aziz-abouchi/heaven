@@ -108,6 +108,30 @@ def command_version(command):
         return None
 
 
+def command_output(command):
+    """Return the first output line from an exact version/probe command."""
+    try:
+        proc = subprocess.run(command, cwd=ROOT, capture_output=True,
+                              text=True, timeout=5)
+        lines = (proc.stdout or proc.stderr).strip().splitlines()
+        return lines[0] if proc.returncode == 0 and lines else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def implementation_metadata(workload, implementation):
+    """Preserve declared comparison context even when a tool is unavailable."""
+    return {
+        "profile": workload.get("profile", "unspecified"),
+        "comparison_class": workload.get("comparison_class", "unspecified"),
+        "numeric_representation": implementation.get("numeric_representation"),
+        "memory_management": implementation.get("memory_management"),
+        "access_semantics": implementation.get("access_semantics"),
+        "implementation_strategy": implementation.get("implementation_strategy"),
+        "runtime_engine": implementation.get("runtime_engine"),
+    }
+
+
 def normalize_output(value):
     """Remove at most one terminal line ending; preserve all other bytes."""
     if value.endswith("\r\n"):
@@ -272,9 +296,16 @@ def median(values):
 
 
 def percentile(values, fraction):
-    """Nearest-rank percentile over non-empty numeric samples."""
+    """Nearest-rank percentile; suppress tails without enough observations.
+
+    p95 needs at least 20 samples and p99 at least 100. Below that threshold,
+    returning the sample maximum as a tail estimate is misleading.
+    """
+    if not 0 < fraction < 1:
+        raise ValueError("fraction must be between 0 and 1")
     clean = sorted(v for v in values if isinstance(v, (int, float)))
-    if not clean:
+    minimum_samples = math.ceil(1 / (1 - fraction))
+    if len(clean) < minimum_samples:
         return None
     rank = max(1, min(len(clean), math.ceil(fraction * len(clean))))
     return clean[rank - 1]
@@ -497,6 +528,9 @@ def main():
                   "work_unit_name": work_unit_name,
                   "work_units_per_invocation": work_units_per_invocation,
                   "description": workload.get("description"), "expected_stdout": workload["expected_stdout"],
+                  "profile": workload.get("profile", "unspecified"),
+                  "comparison_class": workload.get("comparison_class", "unspecified"),
+                  "comparability_notes": workload.get("comparability_notes"),
                   "implementations": []}
         implementation_order = list(workload["implementations"])
         rng.shuffle(implementation_order)
@@ -505,11 +539,12 @@ def main():
         for order_index, impl in enumerate(implementation_order):
             language = impl["language"]
             algorithmic_strategy = impl["algorithmic_strategy"]
+            metadata = implementation_metadata(workload, impl)
             if args.language and language.lower() not in {x.lower() for x in args.language}:
                 continue
             source = resolve_fixture_path(impl["source"])
             if not source.is_file():
-                result["implementations"].append({"language": language, "status": "missing_source"})
+                result["implementations"].append({"language": language, **metadata, "status": "missing_source"})
                 hard_failure = True
                 continue
             source_bytes = source.read_bytes()
@@ -518,7 +553,7 @@ def main():
             expected_blob = impl["source_git_blob_sha1"]
             if actual_blob != expected_blob:
                 result["implementations"].append({
-                    "language": language, "algorithmic_strategy": algorithmic_strategy, "status": "fixture_contract_mismatch",
+                    "language": language, **metadata, "algorithmic_strategy": algorithmic_strategy, "status": "fixture_contract_mismatch",
                     "source_git_blob_sha1_expected": expected_blob,
                     "source_git_blob_sha1_actual": actual_blob,
                     "source_sha256": source_hash,
@@ -529,28 +564,34 @@ def main():
             temp_dirs.append(temp_dir)
             temp = temp_dir.name
             binary = str(Path(temp) / ("program.exe" if os.name == "nt" else "program"))
-            values = {"root": str(ROOT), "source": str(source), "binary": binary}
+            classes = Path(temp) / "classes"
+            classes.mkdir()
+            values = {"root": str(ROOT), "source": str(source), "binary": binary,
+                      "classes": str(classes)}
             build_started = time.perf_counter()
             try:
                 build = subprocess.run(expand(impl["compile"], values), cwd=ROOT,
                                         capture_output=True, text=True, timeout=args.timeout)
                 build_time = time.perf_counter() - build_started
             except FileNotFoundError as exc:
-                row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
+                row = {"language": language, **metadata, "algorithmic_strategy": algorithmic_strategy, "status": "unavailable",
                        "error": str(exc), "source_sha256": source_hash}
                 result["implementations"].append(row)
                 missing_tool = True
                 continue
             except subprocess.TimeoutExpired:
-                row = {"language": language, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
+                row = {"language": language, **metadata, "algorithmic_strategy": algorithmic_strategy, "status": "build_timeout",
                        "build_seconds": time.perf_counter() - build_started,
                        "source_sha256": source_hash}
                 result["implementations"].append(row)
                 hard_failure = True
                 continue
             row = {
-                "language": language, "implementation_order_index": order_index,
+                "language": language, **metadata, "implementation_order_index": order_index,
                 "algorithmic_strategy": algorithmic_strategy, "compiler": impl.get("compiler"),
+                "compile_kind": impl.get("compile_kind", "compile"),
+                "runtime_version": command_version(impl["runtime"]) if impl.get("runtime") else None,
+                "runtime_engine_version": command_output(impl["engine_version_command"]) if impl.get("engine_version_command") else None,
                 "compile_command": expand(impl["compile"], values),
                 "run_command": expand(impl["run"], values),
                 "source_sha256": source_hash, "source_git_blob_sha1": actual_blob, "build_seconds": build_time,
@@ -651,7 +692,7 @@ def main():
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     csv_output = output.with_suffix(".csv")
     columns = [
-        "workload", "comparison_profile", "algorithm_profile_id", "language", "algorithmic_strategy", "compiler", "compiler_version", "status",
+        "workload", "profile", "comparison_class", "comparison_profile", "algorithm_profile_id", "language", "algorithmic_strategy", "compiler", "compile_kind", "compiler_version", "runtime_version", "runtime_engine", "runtime_engine_version", "numeric_representation", "memory_management", "access_semantics", "implementation_strategy", "status",
         "build_seconds", "wall_min_seconds", "wall_median_seconds", "wall_mad_seconds",
         "wall_p90_seconds", "wall_p95_seconds", "wall_p99_seconds", "wall_max_seconds",
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
@@ -674,9 +715,11 @@ def main():
                 })
                 writer.writerow({
                     "workload": workload["id"],
+                    "profile": workload.get("profile"),
+                    "comparison_class": workload.get("comparison_class"),
                     "comparison_profile": workload.get("comparison_profile"),
                     "algorithm_profile_id": workload.get("algorithm_profile_id"),
-                    **{key: row.get(key) for key in columns if key not in ("workload", "comparison_profile", "algorithm_profile_id")},
+                    **{key: row.get(key) for key in columns if key not in ("workload", "profile", "comparison_class", "comparison_profile", "algorithm_profile_id")},
                     "platform": report["environment"].get("os"),
                     "accounting_scope": "direct_child_process" if samples else None,
                     "cpu_accounting_sources": ",".join(sources("cpu_source")),
