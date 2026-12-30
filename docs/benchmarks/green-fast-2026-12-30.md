@@ -160,3 +160,61 @@ Ce point de contrôle évite de confondre les campagnes exécutées sur des arbr
 ### Règle de promotion
 
 Ne comparer une optimisation qu'à une baseline construite avec le même commit de référence, mêmes workloads, toolchains identifiées, protocole apparié et état propre. Si le bootstrap ou la campagne est annulé, conserver l'événement comme incident de campagne sans inventer de cause ni de résultat. Les mesures manquantes restent null.
+
+
+## Campagne statistique propre #52, 2026-12-30 15:49 UTC
+
+**Run terminé avec succès ; artefact inspecté ; arbre propre avant et après.** Cette campagne mesure l'arbre d'intégration de la PR #944, pas main seul.
+
+- Run : https://github.com/aziz-abouchi/heaven/actions/runs/52783549321 ; artefact : 18253804938.
+- HEAD de PR : 88bef2e0609eabdff1213200155abf411bd5abf0.
+- Commit de fusion mesuré : 2f1957d36ca3bed96d414c90e7a3bb2857843bec, fusion de ce HEAD dans main ab5431759d504acd408d2c6ce7aa430b89fa5236.
+- SHA de l'arbre mesuré : a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca.
+- dirty_before=false, dirty_after=false ; snapshots Git porcelain v2 avant/après vides.
+- Manifeste SHA-256 : c539015b8baa04e10bc651dc91ae93c45e5142eceb793b85a3c77a839043794a.
+- Archive SHA-256 : ce810a37a9be37dce090e9c2fdb0ab3a584707f62661fd7edd94c1ef8511673f.
+- Hôte : Linux 7.0.0-1018-aws, Intel Xeon 6975P-C, 4 CPU visibles, Python 3.12.3.
+- Protocole : 3 warmups exclus, 101 échantillons effectifs par implémentation, ordre équilibré/cyclique, seed 52, 4 000 bootstrap resamples, IC 95 %. Toutes les sorties attendues correspondent.
+- Les implémentations Java et Node.js n'ont pas de résultat Fibonacci dans ce manifeste.
+
+Médianes d'exécution en millisecondes :
+
+| Charge | Heaven | C | C++ | Rust | Zig | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,4854 | 2,4776 | 2,4639 | 2,4795 | 1,4342 | 3,4958 |
+| memory_touch_1m | 6,7181 | 4,6679 | 5,5425 | 5,5894 | 4,5904 | 5,5972 |
+| fib_recursive_30 | 7,7543 | 3,5345 | 3,5272 | 4,6121 | 3,5002 | 5,6737 |
+
+Java : 27,5741 ms (somme), 32,4554 ms (mémoire). Node.js : 40,9906 ms (somme), 48,3497 ms (mémoire).
+
+IC bootstrap 95 % Heaven :
+- somme : 3,4791–3,4971 ms ;
+- mémoire : 6,6714–6,7538 ms ;
+- Fibonacci : 7,7340–7,7916 ms.
+
+Ratios Heaven/C : 1,407× / 1,439× / 2,194×.
+Ratios Heaven/Zig : 2,430× / 1,464× / 2,215×.
+Ratios Heaven/Go : 0,997× / 1,200× / 1,367×.
+
+CPU médian Heaven : 2,670 / 5,715 / 6,560 ms.
+RSS maximal médian Heaven : 14 044 / 14 632 / 15 112 KiB.
+Build Heaven : 40,02 / 40,36 / 39,00 ms.
+p95 mur Heaven : 3,5764 / 7,8427 / 7,8255 ms.
+Énergie, nombre d'allocations, octets alloués et copiés : null, donc non mesurés.
+
+### Interprétation et limites
+
+- Somme : Heaven est proche de Go sur cette charge (IC qui se recouvrent), mais derrière C/C++/Rust et surtout Zig. La stratégie de contrôle n'est pas identique entre implémentations ; le classement reste descriptif.
+- Mémoire : Heaven est 1,44× plus lent que C et 1,46× que Zig. Les modèles mémoire et stratégies d'accès diffèrent ; ce résultat ne désigne pas encore l'allocateur ou les bounds checks comme cause.
+- Fibonacci : écart le plus net et stratégie récursive plus proche entre implémentations ; priorité au profilage du code QBE généré (appels, branches, spills, prologue/épilogue, ABI). Il n'est pas terminal, donc le lowering self-tail-call n'explique pas directement ce cas.
+- Comparaison #43/#52 : ne pas interpréter la variation comme un gain ou une régression. Les campagnes ont des commits et hôtes différents ; elles ne sont pas appariées.
+
+### Actions d'optimisation dérivées
+
+1. **Fibonacci, P0 investigation** : capturer le QBE et l'assembleur, profiler les instructions/appels/branches/spills, comparer à C et Zig avec outils identifiés. Ne modifier le backend qu'après attribution.
+2. **memory_touch, P1** : ajouter une variante itérative Heaven strictement équivalente à la récursive, mêmes données, ordre d'accès, allocation et checksum ; comparer les deux dans le même binaire/protocole.
+3. **sum_squares, P1** : conserver le comparatif avec Go et ajouter une variante de boucle Heaven ; inspecter le chemin TCO déjà présent dans QBE avant toute nouvelle transformation.
+4. **SCC, P2 compilation** : mesurer V/E, temps de construction et temps SCC séparément ; l'optimisation sparse reste conditionnée par le coût réel.
+5. **Typer, P0 correction** : maintenir #889/#907 prioritaires ; aucun tuning de cache avant correction de la soundness et des règles d'environnement.
+
+Cette campagne fournit une nouvelle mesure propre de l'arbre d'intégration PR #944. Elle ne constitue pas une baseline main seule, et aucune amélioration de performance n'est revendiquée.
