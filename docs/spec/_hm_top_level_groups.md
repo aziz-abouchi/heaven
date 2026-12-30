@@ -107,6 +107,7 @@ aux deux API d'enregistrement.
 Les nœuds Core temporaires créés pendant l'inférence échouée restent dans le
 Store append-only, mais ne sont pas publiés dans l'environnement HM restauré.
 Un test force une première unification réussie puis une seconde incompatible
-et vérifie que la substitution revient à son état initial. Aucun coût
+et vérifie que la substitution revient à son état initial, sans effacer les
+contraintes établies par des racines précédentes. Aucun coût
 d'exécution n'est revendiqué : cette isolation ajoute une copie de la
 substitution par racine ou groupe et son coût devra être mesuré.
