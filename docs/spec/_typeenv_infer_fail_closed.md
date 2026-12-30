@@ -116,9 +116,9 @@ enregistrées dans l'ordre source. Les groupes top-level mutuellement récursifs
 les pré-déclarations de signatures et les environnements de module incrémentaux
 avec invalidation de dépendances ne sont pas encore pris en charge.
 
-Trois tests couvrent la généralisation/instanciation d'une identité à `Int`
-et `Bool`, le rejet d'une application avec un argument incompatible, ainsi
-que le rejet des identifiants invalides et des nœuds non-`bind`.
+Quatre tests couvrent la généralisation/instanciation d'une identité à `Int`
+et `Bool`, le rejet d'une application avec un argument incompatible,
+l'auto-référence directe et le rejet des identifiants invalides / nœuds non-`bind`.
 
 Cette tranche fournit l'API nécessaire à un environnement HM persistant ;
 elle ne branche pas encore le moteur sur `Typer`, `heaven check` ou le LSP.
