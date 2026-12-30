@@ -112,7 +112,7 @@ sémantique). On déclare les deux specs :
 >
 > **Cas vécu** : `tests/test_mpst_multipartite.hvn` (snapshot de
 > tests livré le 2026-11-04) teste exactement cette distinction. `proj_unknown`
-> vérifie qu'un rôle inconnu retourne `STEnd` (pas une erreur).
+> `proj_unknown` vérifie qu'un rôle inconnu retourne `STInvalid`, distinct de `STEnd`.
 > `proj_A` / `proj_B` / `proj_C` vérifient les 3 projections du même
 > protocole. C'est ce qui rend le multipartite **utilisable** — sans
 > `project_mult`, `dual` serait inutile dès 3 parties.
@@ -202,7 +202,7 @@ Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
    `dual_involution` sur `proto_client`. Généralise à 2 autres.
 
 4. **Le piège du rôle inconnu.** Que fait `(project_mult "D" proto_3)`
-   ? *Piège* : la version actuelle retourne `STInvalid`, pas `STEnd` ; l'échec\n> est explicite et ne doit pas être confondu avec une session terminée.
+    ? *Piège* : la version actuelle retourne `STInvalid`, pas `STEnd` ; l'échec est explicite et ne doit pas être confondu avec une session terminée.
    Est-ce le bon choix ? Propose une alternative (`InvalidRole`,
    `None`, exception). Argumente en 3 paragraphes. *Indice* :
    `tests/test_mpst_multipartite.hvn` `proj_unknown` teste
