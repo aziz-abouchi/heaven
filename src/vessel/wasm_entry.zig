@@ -1162,8 +1162,8 @@ test "checkedEgraphSnapshotSize computes exact v1 framing" {
     const ids_a = [_]expr_mod.Id{ 1, 2 };
     const ids_b = [_]expr_mod.Id{3};
     const classes = [_]egraph_mod.EClass{
-        .{ .nodes = .{ .items = @constCast(&ids_a) }, .allocator = std.testing.allocator },
-        .{ .nodes = .{ .items = @constCast(&ids_b) }, .allocator = std.testing.allocator },
+        .{ .nodes = .{ .items = @constCast(ids_a[0..]) }, .allocator = std.testing.allocator },
+        .{ .nodes = .{ .items = @constCast(ids_b[0..]) }, .allocator = std.testing.allocator },
     };
     try std.testing.expectEqual(@as(?usize, 8 + 9 * 3 + 4 + 4 * 2 + 4 + 4), checkedEgraphSnapshotSize(3, &classes));
     try std.testing.expectEqual(@as(?usize, 8), checkedEgraphSnapshotSize(0, &.{}));
