@@ -1494,3 +1494,30 @@ test "TypeEnv infer propagates HM type mismatches" {
     const lowered = try store.lowerRec(addition);
     try std.testing.expectError(error.TypeMismatch, env.infer(&store, lowered));
 }
+
+
+test "TypeEnv infer preserves HM let polymorphism" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const id_symbol = try store.sym("id");
+    const integer = try store.int(7);
+    const boolean = try store.boolean(true);
+    const int_call = try store.apply(id_symbol, &.{integer});
+    const bool_call = try store.apply(id_symbol, &.{boolean});
+
+    const first_name = try store.interner.intern("first");
+    const body = try store.bindSymWithBody(first_name, int_call, bool_call);
+    const id_name = try store.interner.intern("id");
+    const root = try store.bindSymWithBody(id_name, identity, body);
+    const lowered = try store.lowerRec(root);
+
+    const inferred = try env.infer(&store, lowered);
+    defer allocator.free(inferred);
+    try std.testing.expectEqualStrings("Bool", inferred);
+}
