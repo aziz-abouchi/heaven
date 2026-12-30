@@ -2,6 +2,11 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
+## Architecture et pilotage
+
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — architecture consolidée : six composants propriétaires, quatre programmes, contrats transversaux et règles de non-duplication.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des axes de livraison, rattachés à l'architecture consolidée.
+
 - [`_lightweight_processes.md`](./_lightweight_processes.md) — contrat des processus légers Erlang-like, consolidation PID/mailbox/scheduler/continuations, objectifs mémoire et benchmarks de densité.
 
 ## Pilotage et pédagogie
