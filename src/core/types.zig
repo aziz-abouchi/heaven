@@ -1178,6 +1178,8 @@ pub const Infer = struct {
                 const body_span = node.span_a.slice(p);
                 if (body_span.len == 0) return self.unknown();
                 const body = body_span[body_span.len - 1];
+                if (body == expr.NULL or body >= self.store.len())
+                    return error.InvalidExprId;
                 const param_sym = node.payload;
                 const param_name = self.store.interner.resolve(param_sym);
                 const param_type = try self.freshTypeVar();
@@ -1194,6 +1196,11 @@ pub const Infer = struct {
                 return try self.func(param_type, body_type);
             },
             .apply => {
+                // A Core application must reference an existing callee. Do not
+                // let malformed imported/deserialized Core reach Store.get's
+                // unchecked indexing path.
+                if (node.payload == expr.NULL or node.payload >= self.store.len())
+                    return error.InvalidExprId;
                 // Opérateurs binaires → Int
                 const func_node = self.store.get(node.payload);
                 if (func_node.tag == .sym) {
@@ -1221,6 +1228,9 @@ pub const Infer = struct {
                 const children = node.span_a.slice(p);
 
                 if (children.len != 2) return error.ExtensionNotLowered;
+                if (children[0] == expr.NULL or children[0] >= self.store.len() or
+                    children[1] == expr.NULL or children[1] >= self.store.len())
+                    return error.InvalidExprId;
                 // The value's inference/generalization may grow Store.pool.
                 // Keep the body ID as a scalar before entering that recursion.
                 const value_id = children[0];
