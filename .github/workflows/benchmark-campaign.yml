@@ -100,6 +100,25 @@ jobs:
           g++ --version
           go version
           zig version
+      - name: Capture QBE IL and native code for hot workloads
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/heaven-benchmark/codegen"
+          mkdir -p "$OUT"
+          for workload in fib_recursive memory_touch; do
+            ./zig-out/bin/heaven compile-qbe "bench/compare/programs/$workload.hvn" -o "$OUT/$workload.bin"
+            cp .zig-qbe-tmp/prog.ssa "$OUT/$workload.ssa"
+            cp .zig-qbe-tmp/prog.s "$OUT/$workload.qbe.s"
+            objdump -dr --no-show-raw-insn "$OUT/$workload.bin" > "$OUT/$workload.disasm"
+          done
+          sha256sum "$OUT"/* > "$OUT/SHA256SUMS"
+          {
+            qbe_path="$(find zig-out -type f -name qbe -perm -111 -print -quit || true)"
+            if [ -n "$qbe_path" ]; then "$qbe_path" -h 2>&1 | head -n 2 || true; fi
+            cc --version | head -n 1
+            objdump --version | head -n 1
+          } > "$OUT/toolchain.txt"
+
       - name: Run campaign
         env:
           HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven
