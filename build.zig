@@ -2204,7 +2204,7 @@ pub fn build(b: *std.Build) void {
     actor_runtime_test_step.dependOn(&run_test_actor_registry.step);
 
     const test_step = b.step("test", "Run all tests");
-    test_step.dependOn(&actor_runtime_test_step.step);
+    test_step.dependOn(actor_runtime_test_step);
     test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
