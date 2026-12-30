@@ -220,6 +220,13 @@ pub const LinearChecker = struct {
             };
             if (!ok) return error.LinearViolation;
         }
+
+        // Uses may be recorded before declarations, but every observed use
+        // must resolve to a declared resource by the time checking completes.
+        var used = self.usage.iterator();
+        while (used.next()) |entry| {
+            if (!self.declared.contains(entry.key_ptr.*)) return error.LinearViolation;
+        }
     }
 
     pub fn hasErrors(self: *LinearChecker) bool {
@@ -245,6 +252,18 @@ pub const LinearChecker = struct {
                 allocator,
                 "  linearity violation: {s} expects {s} use(s), observed {s}\n",
                 .{ name, expected.format(), actual.format() },
+            );
+            defer allocator.free(line);
+            try output.appendSlice(allocator, line);
+        }
+        var used = self.usage.iterator();
+        while (used.next()) |entry| {
+            const name = entry.key_ptr.*;
+            if (self.declared.contains(name)) continue;
+            const line = try std.fmt.allocPrint(
+                allocator,
+                "  linearity violation: {s} is used but not declared\\n",
+                .{name},
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
@@ -1726,6 +1745,21 @@ test "LinearChecker reports a concrete duplicate-use violation" {
     const diagnostics = try checker.formatErrors(std.testing.allocator);
     defer std.testing.allocator.free(diagnostics);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "x expects 1 use(s), observed many") != null);
+}
+
+test "LinearChecker rejects used names without declarations" {
+    var checker = LinearChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    // Usage collection may precede declarations; unresolved names fail at check.
+    try checker.use("misspelled");
+    try std.testing.expectError(error.LinearViolation, checker.check());
+    const diagnostics = try checker.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(diagnostics);
+    try std.testing.expect(std.mem.indexOf(u8, diagnostics, "misspelled is used but not declared") != null);
+
+    try checker.declare("misspelled", .one);
+    try checker.check();
 }
 
 test "LinearChecker distinguishes zero-use violation from satisfied zero quantity" {
