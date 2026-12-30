@@ -1,9 +1,16 @@
 # Heaven — Bibliothèque standard
 
-**État au 2026-10-19.** Document de référence pour `stdlib/`.
-Organisé par domaine. Chaque module a une responsabilité unique.
+> **Snapshot historique au 2026-10-19 — ne pas utiliser comme contrat courant.**
+> Ce catalogue n'a pas encore été réconcilié exhaustivement avec le HEAD du
+> 2026-12-30. Les statuts, signatures, nombres de tests et limites ci-dessous
+> peuvent être périmés ; ils ne prouvent ni l'état actuel d'un module ni sa
+> stabilité. Vérifier les sources `stdlib/`, les tests et les capacités
+> réellement enregistrées avant tout usage. L'audit complet, module par
+> module, est suivi dans [#935](https://github.com/aziz-abouchi/heaven/issues/935).
 
-Légende : ✅ stable (testé) · ⚠️ V0 (limites documentées) · 🚧 en chantier.
+Cette page conserve les notes historiques par domaine en attendant la
+référence exhaustive et vérifiable. Les labels historiques « stable »,
+« V0 » et « en chantier » ne sont pas des statuts actuels.
 
 ---
 
