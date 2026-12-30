@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 280" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 280" font-family="Georgia, serif" role="img" aria-labelledby="delay-force-title delay-force-desc">
+  <title id="delay-force-title">Différer un calcul puis le forcer</title>
+  <desc id="delay-force-desc">L'expression delay (1 + 2) capture un calcul non encore exécuté ; force déclenche le calcul et produit 3, qui est mémorisé.</desc>
   <rect width="500" height="280" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     delay : capturer un calcul, force : le declencher
