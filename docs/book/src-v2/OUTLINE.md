@@ -1,6 +1,6 @@
 # Learn You Some Heaven v2 — carte éditoriale
 
-> **État éditorial : 2026-12-24.** Ce document décrit la structure réellement présente dans le livre bêta publié. Il ne constitue plus un plan cible de 52 chapitres.
+> **État éditorial : 2026-12-30.** Ce document décrit la structure réellement présente dans le livre bêta publié. Il ne constitue plus un plan cible de 52 chapitres.
 >
 > **Source de vérité pour la navigation :** [SUMMARY.md](SUMMARY.md). Toute modification de l'ordre des chapitres doit commencer par ce sommaire et être répercutée ici.
 >
@@ -46,6 +46,8 @@ Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` dé
 - Les numéros de chapitre ne doivent pas être confondus avec les numéros de version du langage.
 
 ## Historique de cette carte
+
+- **2026-12-30** — ajout de la première référence stdlib v2 ; réconciliation des chapitres sur preuves, classes/Fantasy Land et self-hosting ; correction des illustrations de pipeline MIR et de statut MCP.
 
 - **2026-12-24** — synchronisation avec le sommaire : décompte corrigé, chapitre SICP déplacé avant la conclusion, chapitre cible 37 et interlude distingués des chapitres publiés.
 - **2026-11-04 → 2026-11-09** — décisions de conception historiques conservées dans Git ; elles ne décrivent plus le plan de publication courant.
