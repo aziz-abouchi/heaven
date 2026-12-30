@@ -8,7 +8,7 @@ Un binaire natif AOT, une application JVM avec JIT, un programme JavaScript opti
 
 ## Ce qui est mesuré aujourd'hui
 
-Le manifeste `bench/compare/manifest.json` de la branche principale contient trois workloads natifs : `sum_squares_3m`, `memory_touch_1m` et `fib_recursive_30`. Les implémentations actuellement inscrites sont Heaven/QBE, C, Rust et Zig. Les deux premiers workloads sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est déclaré algorithmiquement contrôlé avec une récursion naïve non terminale commune.
+Le manifeste `bench/compare/manifest.json` de `main` contient trois workloads. La somme et l'accès mémoire ont huit implémentations (Heaven/QBE, C, Rust, Zig, C++, Go, Java et JavaScript/Node) ; Fibonacci en a six (Heaven/QBE, C, Rust, Zig, C++ et Go). La couverture varie donc par workload. Les deux premiers sont idiomatiques et leurs stratégies diffèrent ; Fibonacci est déclaré algorithmiquement contrôlé avec une récursion naïve non terminale commune.
 
 Le runner compile les fixtures, vérifie la sortie exacte, effectue un warmup exclu puis des répétitions en processus frais. Il mesure le temps mural de build et le temps mural d'exécution. Sur POSIX, `wait4` fournit le CPU et le pic RSS du processus enfant direct. L'énergie RAPL, lorsqu'elle est disponible, reste une mesure du package matériel et non du processus. Le runner rejette les deltas si le domaine ou la plage du compteur change, ou si une lecture est hors plage. Les métriques indisponibles restent nulles. Le delta RAPL n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon il reste indisponible.
 
