@@ -1,5 +1,8 @@
 # OTP pour Heaven — spécification et prototypes (2026-10-28)
 
+> **État vérifié au 2026-12-30 — correction prioritaire :** ce document contient des historiques de prototypes O0/O1/O2/O3, mais les titres historiques « fermé » et « OTP complet » ne décrivent pas le runtime actuel intégré. Heaven ne fournit pas encore un OTP complet. Le scheduler reste un coordinateur mono-thread ; les continuations ne reprennent pas encore un évaluateur complet ; les mailboxes ne sont pas MPSC/MPMC ; la supervision et la distribution ne sont pas raccordées à un cycle d'exécution unifié. Les tests MPST runtime vérifient un sous-ensemble de traces, pas la progression statique ni une garantie distribuée. Voir aussi _lightweight_processes.md, _parallelism_roadmap.md et _preemptive_continuations_qtt.md. La PR #959 est une première tranche de linéarisation, non mergée et non suffisante pour activer plusieurs workers.
+
+
 > **Statut : bibliothèque/prototype partiel, pas un runtime OTP intégré.** GenServer, supervision en Heaven pur et plusieurs mécanismes de liens existent, mais leur raccordement à un scheduler local reprenable, à un cycle de vie d'acteur unifié et à une sémantique fiable de crash/restart reste à démontrer. Les affirmations historiques ci-dessous sur « scheduler préemptif » ne valent pas preuve de préemption reprenable. Voir [l'audit d'exécution](./_runtime_execution_audit.md).
 
 
@@ -388,7 +391,7 @@ OTP complet au sens Erlang minimal. Reste (O3+) : MPST typé +
 captureCont + parse-level verification.
 
 
-## O3 FERMÉ (2026-10-28) — MPST runtime-checked
+## O3 — sous-ensemble MPST runtime-checked (prototype historique, 2026-10-28)
 
 Coexistence de deux couches :
 - `stdlib/mpst.hvn` (V0/V1, préexistant) : algèbre de session types
