@@ -572,3 +572,38 @@ test "les redéfinitions de théorème sont rejetées sans perdre l'entrée exis
     try std.testing.expectEqual(@as(u32, 1), theorem_entry.lhs);
     core.deinit();
 }
+
+test "ProofCore.axiom libère les allocations partielles après OOM" {
+    // Les trois allocations attendues sont : nom, statement, capacité de liste.
+    // Chaque position est injectée séparément pour couvrir tous les errdefer.
+    for (0..3) |fail_after| {
+        var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+        var core = ProofCore.init(failing.allocator());
+        failing.fail_index = failing.alloc_index + fail_after;
+
+        try std.testing.expectError(
+            error.OutOfMemory,
+            core.axiom("axiom", "A = A", 1, 1),
+        );
+        try std.testing.expect(failing.has_induced_failure);
+        try std.testing.expectEqual(@as(usize, 0), core.axioms.items.len);
+        core.deinit();
+    }
+}
+
+test "ProofCore.theorem libère les allocations partielles après OOM" {
+    // Les trois allocations attendues sont : nom, statement, capacité de map.
+    for (0..3) |fail_after| {
+        var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+        var core = ProofCore.init(failing.allocator());
+        failing.fail_index = failing.alloc_index + fail_after;
+
+        try std.testing.expectError(
+            error.OutOfMemory,
+            core.theorem("theorem", "1 = 1", 1, 1),
+        );
+        try std.testing.expect(failing.has_induced_failure);
+        try std.testing.expectEqual(@as(usize, 0), core.theorems.count());
+        core.deinit();
+    }
+}
