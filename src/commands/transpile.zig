@@ -34,9 +34,9 @@ pub fn runTranspile(allocator: std.mem.Allocator, args: []const []const u8) anye
         }
     }
 
-    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch {
-        // platform.debug.print("Error reading {s}: {}\n", .{ file_path, e });
-        return;
+    const source = platform.fs.cwd().readFileAlloc(allocator, file_path, 10 * 1024 * 1024) catch |err| {
+        platform.debug.print("Error reading {s}: {s}\n", .{ file_path, @errorName(err) });
+        return err;
     };
     defer allocator.free(source);
 
