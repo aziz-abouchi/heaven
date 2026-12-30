@@ -194,7 +194,7 @@ Ratios Heaven/C : 1,411× / 1,362× / 1,868×. Ratios Heaven/Zig : 1,416× / 1,3
 
 ### Décisions dérivées
 
-1. Prioriser le lowering self-tail-call en boucle MIR, puis comparer récursion et boucle dans le même commit.
+1. Auditer les chemins TCO déjà présents : self-tail-call QBE, `return_call` WASM et fusion SCC mutuelle dans le MIR ; vérifier leur activation réelle dans les fixtures avant toute modification.
 2. Créer une variante memory_touch itérative Heaven strictement équivalente, avec allocation, ordre d'accès, checksum et durée de vie identiques.
 3. Profiler Fibonacci au niveau MIR/QBE/assembleur : appels, prologues/épilogues, spills, branches et ABI.
 4. Mesurer SCC séparément comme coût de compilation en fonction de V et E ; ne pas lui attribuer les écarts d'exécution ci-dessus.
@@ -209,7 +209,7 @@ L'audit confirme que la TCO n'est pas une fonctionnalité à implémenter depuis
 
 La recommandation antérieure « ajouter le lowering self-tail-call » est donc retirée. Le chantier #929 doit être recentré sur l'audit de couverture et la preuve que les fixtures GREEN & FAST empruntent réellement le chemin TCO attendu. Il faut conserver des dumps MIR avant/après, vérifier les backedges et la préservation des arguments/effets, puis mesurer une variante Heaven itérative et une variante récursive sur le même commit. Le gap mesuré ne peut pas être imputé à l'absence de TCO.
 
-L'audit confirme aussi que `findTailSCCs` utilise toujours une matrice dense `n*n` et Floyd-Warshall. #928 reste donc un chantier réel de complexité/robustesse de compilation, distinct du coût d'exécution des trois microbenchmarks.
+L'audit confirme aussi que `findTailSCCs` utilise toujours une matrice dense `n*n` et Floyd-Warshall. Le ticket #928 propose une découverte sparse en O(V+E), mais sa priorité doit être arbitrée par un benchmark de compilation sur plusieurs tailles V/E : le commentaire actuel du code indique un usage visé inférieur à 100 fonctions. Aucun gain n'est donc présumé.
 
 Le Typer demeure un risque de correction séparé : les règles placeholder et l'unification permissive décrites dans #889, ainsi que le cache indexé uniquement par ID de nœud décrit dans #907, doivent être traités avant de promouvoir les résultats de typage comme garanties HM.
 
