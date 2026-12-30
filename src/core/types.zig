@@ -1312,21 +1312,17 @@ pub const Infer = struct {
                             const name = self.store.interner.resolve(node.payload);
                             const domain = node.span_a.slice(self.store.pool.items);
                             if (domain.len > 0) {
+                                try output.appendSlice(allocator, "Π(");
+                                try output.appendSlice(allocator, name);
+                                try output.append(allocator, ':');
                                 try pending.append(allocator, .{ .node = node.aux });
                                 try pending.append(allocator, .{ .text = ")." });
                                 try pending.append(allocator, .{ .node = domain[0] });
-                                try pending.append(allocator, .{ .text = try std.fmt.allocPrint(
-                                    allocator,
-                                    "Π({s}:",
-                                    .{name},
-                                ) });
                             } else {
+                                try output.appendSlice(allocator, "Π(");
+                                try output.appendSlice(allocator, name);
+                                try output.appendSlice(allocator, ":?).");
                                 try pending.append(allocator, .{ .node = node.aux });
-                                try pending.append(allocator, .{ .text = try std.fmt.allocPrint(
-                                    allocator,
-                                    "Π({s}:?).",
-                                    .{name},
-                                ) });
                             }
                         },
                         else => try output.append(allocator, '?'),
