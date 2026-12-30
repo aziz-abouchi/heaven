@@ -1476,6 +1476,32 @@ test "DependentChecker rejects unsupported dependent type constructors" {
 }
 
 
+test "HM inference gives core list constructors polymorphic schemes" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const cons_int = try store.apply(
+        try store.sym("cons"),
+        &.{ try store.int(1), try store.sym("nil") },
+    );
+    const int_type = try infer.typeOf(try store.lowerRec(cons_int));
+    const int_text = try infer.typeStr(&infer.subst, int_type, allocator);
+    defer allocator.free(int_text);
+    try std.testing.expectEqualStrings("List Int", int_text);
+
+    const cons_string = try store.apply(
+        try store.sym("cons"),
+        &.{ try store.string("a"), try store.sym("nil") },
+    );
+    const string_type = try infer.typeOf(try store.lowerRec(cons_string));
+    const string_text = try infer.typeStr(&infer.subst, string_type, allocator);
+    defer allocator.free(string_text);
+    try std.testing.expectEqualStrings("List String", string_text);
+}
+
 test "HM inference rejects unbound symbols but preserves explicit holes" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
