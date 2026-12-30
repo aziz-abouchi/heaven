@@ -1,48 +1,50 @@
 -- stdlib/collections/list.hvn
--- Generic, allocation-transparent list algorithms over Heaven's native lists.
+-- Pure algorithms over the canonical core List a ADT.
+-- The representation is CoreList.nil / CoreList.cons, never tuple syntax.
 -- No host runtime or capability required.
+import "core/std/list.hvn" as CoreList
 
-list_length [] = 0
-list_length (cons _ rest) = (+ 1 (list_length rest))
+list_length CoreList.nil = 0
+list_length (CoreList.cons _ rest) = (+ 1 (list_length rest))
 
-list_reverse xs = list_reverse_go xs []
-list_reverse_go [] acc = acc
-list_reverse_go (cons x rest) acc = list_reverse_go rest (cons x acc)
+list_reverse xs = list_reverse_go xs CoreList.nil
+list_reverse_go CoreList.nil acc = acc
+list_reverse_go (CoreList.cons x rest) acc = list_reverse_go rest (CoreList.cons x acc)
 
-list_append [] ys = ys
-list_append (cons x rest) ys = cons x (list_append rest ys)
+list_append CoreList.nil ys = ys
+list_append (CoreList.cons x rest) ys = CoreList.cons x (list_append rest ys)
 
-list_map f [] = []
-list_map f (cons x rest) = cons (f x) (list_map f rest)
+list_map f CoreList.nil = CoreList.nil
+list_map f (CoreList.cons x rest) = CoreList.cons (f x) (list_map f rest)
 
-list_filter p [] = []
-list_filter p (cons x rest) = if (p x) then cons x (list_filter p rest) else (list_filter p rest)
+list_filter p CoreList.nil = CoreList.nil
+list_filter p (CoreList.cons x rest) = if (p x) then CoreList.cons x (list_filter p rest) else (list_filter p rest)
 
-list_foldl f acc [] = acc
-list_foldl f acc (cons x rest) = list_foldl f (f acc x) rest
+list_foldl f acc CoreList.nil = acc
+list_foldl f acc (CoreList.cons x rest) = list_foldl f (f acc x) rest
 
-list_foldr f acc [] = acc
-list_foldr f acc (cons x rest) = f x (list_foldr f acc rest)
+list_foldr f acc CoreList.nil = acc
+list_foldr f acc (CoreList.cons x rest) = f x (list_foldr f acc rest)
 
-list_take n xs = if (<= n 0) then [] else (list_take_go n xs)
-list_take_go 0 _ = []
-list_take_go n [] = []
-list_take_go n (cons x rest) = cons x (list_take_go (- n 1) rest)
+list_take n xs = if (<= n 0) then CoreList.nil else (list_take_go n xs)
+list_take_go 0 _ = CoreList.nil
+list_take_go n CoreList.nil = CoreList.nil
+list_take_go n (CoreList.cons x rest) = CoreList.cons x (list_take_go (- n 1) rest)
 
 list_drop n xs = if (<= n 0) then xs else (list_drop_go n xs)
 list_drop_go 0 xs = xs
-list_drop_go n [] = []
-list_drop_go n (cons _ rest) = list_drop_go (- n 1) rest
+list_drop_go n CoreList.nil = CoreList.nil
+list_drop_go n (CoreList.cons _ rest) = list_drop_go (- n 1) rest
 
-list_any p [] = false
-list_any p (cons x rest) = if (p x) then true else (list_any p rest)
+list_any p CoreList.nil = false
+list_any p (CoreList.cons x rest) = if (p x) then true else (list_any p rest)
 
-list_all p [] = true
-list_all p (cons x rest) = if (p x) then (list_all p rest) else false
+list_all p CoreList.nil = true
+list_all p (CoreList.cons x rest) = if (p x) then (list_all p rest) else false
 
-list_find p [] = None
-list_find p (cons x rest) = if (p x) then (Some x) else (list_find p rest)
+list_find p CoreList.nil = none
+list_find p (CoreList.cons x rest) = if (p x) then (some x) else (list_find p rest)
 
-list_zip [] _ = []
-list_zip _ [] = []
-list_zip (cons x xs) (cons y ys) = cons (Pair x y) (list_zip xs ys)
+list_zip CoreList.nil _ = CoreList.nil
+list_zip _ CoreList.nil = CoreList.nil
+list_zip (CoreList.cons x xs) (CoreList.cons y ys) = CoreList.cons (pair x y) (list_zip xs ys)
