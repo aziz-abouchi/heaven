@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 
-from ci_permission_policy import permission_policy_errors
+from ci_permission_policy import action_reference_errors, permission_policy_errors
 
 workflow_paths = sorted(Path(".github/workflows").glob("*.yml"))
 if not Path(".github/dependabot.yml").exists():
@@ -14,19 +14,29 @@ else:
 if not workflow_paths:
     errors.append("no active workflow YAML files found")
 
+# Every occurrence must use one of the explicitly reviewed immutable revisions.
+# Multiple revisions are allowed only when the repository intentionally keeps
+# different workflow generations; update this list as part of the review.
 expected_actions = {
-    "actions/checkout": "3d3c42e5aac5ba805825da76410c181273ba90b1",
-    "actions/cache": "55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
-    "actions/upload-pages-artifact": "184611a949513b20f61dfa428290541c8711cfdf",
-    "actions/deploy-pages": "368f82528645a54fb793d4d04e342629a3f51346",
-    "mlugg/setup-zig": "d1434d08867e3ee9daa34448df10607b98908d29",
-    "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+    "actions/checkout": {
+        "3d3c42e5aac5ba805825da76410c181273ba90b1",  # v7.0.1
+        "11bd71901bbe5b1630ceea73d27597364c9af683",  # v4
+    },
+    "actions/cache": {"55cc8345863c7cc4c66a329aec7e433d2d1c52a9"},  # v6.1.0
+    "actions/upload-pages-artifact": {"184611a949513b20f61dfa428290541c8711cfdf"},  # v5.0.1
+    "actions/deploy-pages": {"368f82528645a54fb793d4d04e342629a3f51346"},  # v5.0.1
+    "mlugg/setup-zig": {"d1434d08867e3ee9daa34448df10607b98908d29"},  # v2
+    "actions/upload-artifact": {
+        "ea165f8d65b6e75b540449e92b4886f43607fa02",  # v4.6.2
+        "cf430e030ddbb5b0abf93d22962f4752f3646cd9",  # v7.0.2
+    },
+    "actions/setup-java": {"d1374f8ac74474200d16ef8ecee22c7ae7a51880"},  # v6.3.0
+    "actions/setup-node": {"8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"},  # v7.2.0
 }
 
-all_text = ""
 for path in workflow_paths:
     text = path.read_text(encoding="utf-8")
-    all_text += text + "\n"
+    errors.extend(action_reference_errors(path, text, expected_actions))
     if not re.search(r"(?m)^permissions:\s*\n(?:.*\n){0,8}\s+contents:\s*read\s*$", text):
         errors.append(f"{path}: explicit contents: read permission required")
     errors.extend(f"{path}: {error}" for error in permission_policy_errors(path, text))
@@ -37,12 +47,6 @@ for path in workflow_paths:
     if not re.search(r"(?m)^concurrency:\s*$", text):
         errors.append(f"{path}: concurrency policy required")
 
-    for line in text.splitlines():
-        if "uses:" in line:
-            reference = line.split("uses:", 1)[1].strip().split()[0]
-            if "@" not in reference or not re.fullmatch(r"[0-9a-f]{40}", reference.rsplit("@", 1)[1]):
-                errors.append(f"{path}: mutable or malformed action reference: {reference}")
-
     job_section = text.split("jobs:", 1)[1] if "jobs:" in text else ""
     jobs = re.findall(r"(?ms)^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", job_section)
     if not jobs:
@@ -50,10 +54,6 @@ for path in workflow_paths:
     for name, body in jobs:
         if not re.search(r"(?m)^    timeout-minutes:\s*[1-9][0-9]*\s*$", body):
             errors.append(f"{path}: job {name} has no bounded timeout")
-
-for action, expected_sha in expected_actions.items():
-    if action in all_text and f"{action}@{expected_sha}" not in all_text:
-        errors.append(f"{action} must use its reviewed immutable commit")
 
 ci = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
 wasmtime_sha = "d9ba28a44c5eef07c6ca9290264433087895a601aef48ba7ea37d92922fdca9b"
