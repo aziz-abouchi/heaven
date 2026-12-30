@@ -172,3 +172,13 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Énergie, allocations, octets alloués et octets copiés : non mesurés.
 - Gate QBE : A/B apparié #946 obligatoire ; pas de promotion sur la seule suppression d'un callsite.
 - Rapport : `docs/benchmarks/green-fast-2026-12-30-campaign-100.md`.
+
+
+### OPT-021 — Captures QBE/objdump obligatoires et test de contrat
+
+- Statut : implémentation ajoutée sur PR #961, validation exacte en attente.
+- L'étape `Capture QBE codegen evidence` compile `fib_recursive` et `memory_touch`, conserve SSA, assembleur, binaire et désassemblage, consigne le sous-module QBE et les versions/hashes outils, puis vérifie `SHA256SUMS`.
+- Garde fail-closed : l'IL de `memory_touch` ne doit plus contenir d'appel aux helpers indexed-i64.
+- Test statique `tests/test_benchmark_codegen_contract.py` branché dans `ci.yml`.
+- Le run #100 reste historiquement sans ces fichiers ; ce correctif n'est pas rétroactif. Il faudra auditer l'artefact de la prochaine campagne.
+- Aucun gain d'exécution n'est revendiqué par la présence de captures.
