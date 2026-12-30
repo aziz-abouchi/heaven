@@ -260,3 +260,18 @@ fonctions au-delà de 16 paramètres restent rejetées par `ArityTooHigh`.
 Une représentation compacte à stockage dynamique devra être comparée avant
 d'être retenue. La CI du nouveau HEAD reste nécessaire pour valider la
 compilation et l'ensemble des chemins d'exécution.
+
+### Alignement des buffers de clauses dans les chemins de définition
+
+Le passage de la capacité de motifs des clauses de 8 à 16 doit être cohérent
+dans tous les constructeurs de `FunctionDef`, pas seulement dans
+`Engine.addClause`. Deux chemins de définition dans
+`src/core/commands/defs.zig` initialisaient encore `patterns` avec un
+tableau de 8 éléments. Le build WASM échouait donc à la compilation avec une
+incompatibilité de type `[16]u32` / `[8]u32`.
+
+Les deux initialisateurs utilisent maintenant 16 éléments, en cohérence avec
+la limite explicite de l'Engine. Cette correction ne rend pas l'arité illimitée :
+les appels de plus de 16 motifs doivent continuer à être rejetés explicitement.
+La CI a révélé cette incohérence lors du build `wasm32-freestanding` ; le
+correctif doit être revalidé sur le HEAD exact avant toute fusion.
