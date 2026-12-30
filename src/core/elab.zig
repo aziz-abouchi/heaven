@@ -1765,6 +1765,10 @@ fn elaborateSourceImpl(
     source: []const u8,
     registry: ?*engine_expr.FunctionRegistry,
 ) !Id {
+    if (source.len > 10 * 1024 * 1024 or source.len > std.math.maxInt(u32)) {
+        return error.SourceTooLarge;
+    }
+
     // The legacy fallback is allowed only for a genuinely unsupported node.
     // Parser setup, syntax, allocation and other fatal errors must propagate.
     const modern_root = elaborateViaCoreLowerer(allocator, store, source) catch |err| switch (err) {
