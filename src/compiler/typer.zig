@@ -233,6 +233,46 @@ pub const Typer = struct {
             };
         }
 
+        const arrow_sym_for_signature = @constCast(self.store).sym("->") catch {
+            self.diags.err(0, 0, "Impossible de construire le constructeur de fonction.");
+            return;
+        };
+
+        // Import authoritative Core signatures into the HM environment.
+        // A missing parameter or result type means the signature is partial:
+        // do not manufacture a type for it. QTT quantities remain in the
+        // Core signature and are not erased or reinterpreted by HM.
+        for (self.store.function_signatures.items) |signature| {
+            const result_ty = signature.return_type orelse continue;
+            var complete = true;
+            for (signature.params) |parameter| {
+                if (parameter.ty == null) {
+                    complete = false;
+                    break;
+                }
+            }
+            if (!complete) continue;
+
+            var function_ty = result_ty;
+            var index = signature.params.len;
+            while (index > 0) {
+                index -= 1;
+                const parameter_ty = signature.params[index].ty.?;
+                function_ty = @constCast(self.store).apply(
+                    arrow_sym_for_signature,
+                    &.{ parameter_ty, function_ty },
+                ) catch {
+                    self.diags.err(0, 0, "Impossible de construire une signature HM depuis Core.");
+                    return;
+                };
+            }
+            const function_name = self.store.interner.resolve(signature.name);
+            engine.env.put(function_name, function_ty) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'import des signatures Core.");
+                return;
+            };
+        }
+
         // These three builtins have fixed, first-order Boolean contracts.
         // Keep the remaining native surface explicitly unknown until its
         // runtime implementation and arity have an authoritative signature.
@@ -488,6 +528,35 @@ test "Typer checkRoots uses persistent HM bindings and reports type errors" {
     const increment_sym = try store.sym("increment");
     const invalid_call = try store.lowerRec(try store.apply(increment_sym, &.{try store.boolean(true)}));
     const roots = [_]Id{ declaration, invalid_call };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+test "Typer checkRoots imports complete Core function signatures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const bool_ty = try store.sym("Bool");
+    const parameter_name = try store.interner.intern("value");
+    try store.setFunctionSignature(
+        "native_checked",
+        &.{.{ .name = parameter_name, .ty = bool_ty }},
+        bool_ty,
+    );
+
+    const true_value = try store.boolean(true);
+    const integer = try store.int(1);
+    const valid_call = try store.apply(try store.sym("native_checked"), &.{true_value});
+    const invalid_call = try store.apply(try store.sym("native_checked"), &.{integer});
+    const roots = [_]Id{ valid_call, invalid_call };
 
     typer.checkRoots(&roots);
 
