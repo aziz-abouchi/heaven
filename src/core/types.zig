@@ -600,13 +600,23 @@ pub const Infer = struct {
     }
 
     fn resolveType(self: *Infer, ty: Id) TypeError!Id {
-        if (ty >= self.store.len()) return error.ExtensionNotLowered;
-        const node = self.store.get(ty);
-        if (node.tag != .sym) return ty;
-        const name = self.store.interner.resolve(node.payload);
-        if (!isTypeVariable(name)) return ty;
-        if (self.subst.get(name)) |replacement| return try self.resolveType(replacement);
-        return ty;
+        var current = ty;
+        var traversed: usize = 0;
+        while (true) {
+            if (current >= self.store.len()) return error.ExtensionNotLowered;
+            const node = self.store.get(current);
+            if (node.tag != .sym) return current;
+            const name = self.store.interner.resolve(node.payload);
+            if (!isTypeVariable(name)) return current;
+            const replacement = self.subst.get(name) orelse return current;
+
+            // Substitution is acyclic by the occurs check. Keep resolution
+            // iterative nevertheless: malformed/cyclic tables must fail
+            // closed instead of overflowing the native call stack.
+            if (traversed >= self.subst.count()) return error.TypeMismatch;
+            traversed += 1;
+            current = replacement;
+        }
     }
 
     fn occurs(self: *Infer, variable: []const u8, ty: Id) TypeError!bool {
