@@ -1240,174 +1240,102 @@ pub const Infer = struct {
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
         _ = subst;
-        const RenderKind = enum { atom, arrow, application, dependent };
-        const Frame = struct {
-            kind: RenderKind,
-            children: []const Id = &.{},
-            label: []const u8 = "",
-            next_child: usize = 0,
-            owns_children: bool = false,
-            rendered_children: std.ArrayListUnmanaged([]const u8) = .{},
+        const Task = union(enum) {
+            node: Id,
+            text: []const u8,
         };
-        var stack = std.ArrayListUnmanaged(Frame){};
-        defer {
-            for (stack.items) |*frame| {
-                for (frame.rendered_children.items) |part| allocator.free(part);
-                frame.rendered_children.deinit(allocator);
-                if (frame.owns_children) allocator.free(frame.children);
-            }
-            stack.deinit(allocator);
-        }
+        var pending = std.ArrayListUnmanaged(Task){};
+        defer pending.deinit(allocator);
+        var output = std.ArrayListUnmanaged(u8){};
+        errdefer output.deinit(allocator);
+        try pending.append(allocator, .{ .node = t });
 
-        const pushFrame = struct {
-            fn call(
-                engine: *Infer,
-                frames: *std.ArrayListUnmanaged(Frame),
-                id: Id,
-                alloc: std.mem.Allocator,
-            ) !void {
-                if (id >= engine.store.len()) {
-                    try frames.append(alloc, .{ .kind = .atom, .label = "?" });
-                    return;
-                }
-                const resolved = try engine.resolveType(id);
-                const node = engine.store.get(resolved);
-                switch (node.tag) {
-                    .sym => {
-                        if (node.payload >= engine.store.interner.list.items.len) {
-                            try frames.append(alloc, .{ .kind = .atom, .label = "?" });
-                        } else {
-                            try frames.append(alloc, .{
-                                .kind = .atom,
-                                .label = engine.store.interner.resolve(node.payload),
-                            });
-                        }
-                    },
-                    .apply => {
-                        const children = node.span_a.slice(engine.store.pool.items);
-                        if (children.len == 0) {
-                            try frames.append(alloc, .{ .kind = .atom, .label = "()" });
-                            return;
-                        }
-                        const op_node = engine.store.get(node.payload);
-                        if (op_node.tag != .sym) {
-                            try frames.append(alloc, .{ .kind = .atom, .label = "(apply ...)" });
-                            return;
-                        }
-                        const op_name = engine.store.interner.resolve(op_node.payload);
-                        if (std.mem.eql(u8, op_name, "->")) {
-                            if (children.len == 3) {
-                                try frames.append(alloc, .{
-                                    .kind = .arrow,
-                                    .children = children[1..3],
-                                });
-                            } else if (children.len == 2) {
-                                try frames.append(alloc, .{
-                                    .kind = .arrow,
-                                    .children = children,
-                                });
-                            } else {
-                                try frames.append(alloc, .{ .kind = .atom, .label = "->" });
-                            }
-                        } else {
-                            const arg_start: usize = if (children[0] == node.payload) 1 else 0;
-                            try frames.append(alloc, .{
-                                .kind = .application,
-                                .label = op_name,
-                                .children = children[arg_start..],
-                            });
-                        }
-                    },
-                    .bind => {
-                        const domain = node.span_a.slice(engine.store.pool.items);
-                        if (domain.len > 0) {
-                            const children = try alloc.alloc(Id, 2);
-                            errdefer alloc.free(children);
-                            children[0] = domain[0];
-                            children[1] = node.aux;
-                            try frames.append(alloc, .{
-                                .kind = .dependent,
-                                .label = engine.store.interner.resolve(node.payload),
-                                .children = children,
-                                .owns_children = true,
-                            });
-                            // The frame owns this small child vector. It is
-                            // released when the frame is completed or unwound.
-                        } else {
-                            const children = try alloc.alloc(Id, 1);
-                            errdefer alloc.free(children);
-                            children[0] = node.aux;
-                            try frames.append(alloc, .{
-                                .kind = .dependent,
-                                .label = engine.store.interner.resolve(node.payload),
-                                .children = children,
-                                .owns_children = true,
-                            });
-                        }
-                    },
-                    else => try frames.append(alloc, .{ .kind = .atom, .label = "?" }),
-                }
-            }
-        }.call;
-
-        try pushFrame(self, &stack, t, allocator);
-        while (stack.items.len != 0) {
-            const frame_index = stack.items.len - 1;
-            if (stack.items[frame_index].next_child < stack.items[frame_index].children.len) {
-                const child_index = stack.items[frame_index].next_child;
-                const child = stack.items[frame_index].children[child_index];
-                try pushFrame(self, &stack, child, allocator);
-                continue;
-            }
-
-            const completed = stack.pop().?;
-            defer {
-                for (completed.rendered_children.items) |part| allocator.free(part);
-                completed.rendered_children.deinit(allocator);
-                if (completed.owns_children) allocator.free(completed.children);
-            }
-            const rendered: []const u8 = switch (completed.kind) {
-                .atom => try allocator.dupe(u8, completed.label),
-                .arrow => try std.fmt.allocPrint(
-                    allocator,
-                    "{s} -> {s}",
-                    .{ completed.rendered_children.items[0], completed.rendered_children.items[1] },
-                ),
-                .application => blk: {
-                    var output = std.ArrayListUnmanaged(u8){};
-                    errdefer output.deinit(allocator);
-                    try output.appendSlice(allocator, completed.label);
-                    for (completed.rendered_children.items) |part| {
-                        try output.append(allocator, ' ');
-                        try output.appendSlice(allocator, part);
+        while (pending.items.len != 0) {
+            const task = pending.pop().?;
+            switch (task) {
+                .text => |literal| try output.appendSlice(allocator, literal),
+                .node => |id| {
+                    if (id >= self.store.len()) {
+                        try output.append(allocator, '?');
+                        continue;
                     }
-                    break :blk try output.toOwnedSlice(allocator);
+                    const resolved = try self.resolveType(id);
+                    const node = self.store.get(resolved);
+                    switch (node.tag) {
+                        .sym => {
+                            if (node.payload >= self.store.interner.list.items.len) {
+                                try output.append(allocator, '?');
+                            } else {
+                                try output.appendSlice(
+                                    allocator,
+                                    self.store.interner.resolve(node.payload),
+                                );
+                            }
+                        },
+                        .apply => {
+                            const children = node.span_a.slice(self.store.pool.items);
+                            if (children.len == 0) {
+                                try output.appendSlice(allocator, "()");
+                                continue;
+                            }
+                            const op_node = self.store.get(node.payload);
+                            if (op_node.tag != .sym) {
+                                try output.appendSlice(allocator, "(apply ...)");
+                                continue;
+                            }
+                            const op_name = self.store.interner.resolve(op_node.payload);
+                            if (std.mem.eql(u8, op_name, "->")) {
+                                if (children.len == 3) {
+                                    try pending.append(allocator, .{ .node = children[2] });
+                                    try pending.append(allocator, .{ .text = " -> " });
+                                    try pending.append(allocator, .{ .node = children[1] });
+                                } else if (children.len == 2) {
+                                    try pending.append(allocator, .{ .node = children[1] });
+                                    try pending.append(allocator, .{ .text = " -> " });
+                                    try pending.append(allocator, .{ .node = children[0] });
+                                } else {
+                                    try output.appendSlice(allocator, "->");
+                                }
+                            } else {
+                                try output.appendSlice(allocator, op_name);
+                                const arg_start: usize = if (children[0] == node.payload) 1 else 0;
+                                var i = children.len;
+                                while (i > arg_start) {
+                                    i -= 1;
+                                    try pending.append(allocator, .{ .node = children[i] });
+                                    if (i > arg_start)
+                                        try pending.append(allocator, .{ .text = " " });
+                                }
+                            }
+                        },
+                        .bind => {
+                            const name = self.store.interner.resolve(node.payload);
+                            const domain = node.span_a.slice(self.store.pool.items);
+                            if (domain.len > 0) {
+                                try pending.append(allocator, .{ .node = node.aux });
+                                try pending.append(allocator, .{ .text = ")." });
+                                try pending.append(allocator, .{ .node = domain[0] });
+                                try pending.append(allocator, .{ .text = try std.fmt.allocPrint(
+                                    allocator,
+                                    "Π({s}:",
+                                    .{name},
+                                ) });
+                            } else {
+                                try pending.append(allocator, .{ .node = node.aux });
+                                try pending.append(allocator, .{ .text = try std.fmt.allocPrint(
+                                    allocator,
+                                    "Π({s}:?).",
+                                    .{name},
+                                ) });
+                            }
+                        },
+                        else => try output.append(allocator, '?'),
+                    }
                 },
-                .dependent => if (completed.rendered_children.items.len == 2)
-                    try std.fmt.allocPrint(
-                        allocator,
-                        "Π({s}:{s}).{s}",
-                        .{ completed.label, completed.rendered_children.items[0], completed.rendered_children.items[1] },
-                    )
-                else
-                    try std.fmt.allocPrint(
-                        allocator,
-                        "Π({s}:?).{s}",
-                        .{ completed.label, completed.rendered_children.items[0] },
-                    ),
-            };
-            for (completed.rendered_children.items) |part| allocator.free(part);
-            completed.rendered_children.deinit(allocator);
-            if (completed.children.len != 0 and completed.kind == .dependent)
-                allocator.free(completed.children);
-
-            if (stack.items.len == 0) return rendered;
-            const parent = &stack.items[stack.items.len - 1];
-            errdefer allocator.free(rendered);
-            try parent.rendered_children.append(allocator, rendered);
-            parent.next_child += 1;
+            }
         }
-        unreachable;
+
+        return try output.toOwnedSlice(allocator);
     }
 
     fn litType(self: *Infer, id: Id) !Id {
