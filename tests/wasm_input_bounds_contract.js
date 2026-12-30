@@ -106,7 +106,7 @@ assert.match(source, /test "checkedEgraphSnapshotSize rejects arithmetic overflo
 
 
 const payloadGuardStart = source.indexOf('fn isEgraphSnapshotV1PayloadRepresentable(');
-const payloadGuardEnd = source.indexOf('\\n}', payloadGuardStart);
+const payloadGuardEnd = source.indexOf('\n}', payloadGuardStart);
 const payloadGuard = source.slice(payloadGuardStart, payloadGuardEnd < 0 ? source.length : payloadGuardEnd);
 assert.match(payloadGuard, /store_count == 0 and class_count == 0/);
 assert.match(source, /test "EGraph v1 payload rejects non-empty Store or classes"/);
