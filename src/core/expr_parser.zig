@@ -862,6 +862,9 @@ test "ExprParser parses empty parentheses as the unit literal" {
     const unit_id = try parser.parseExpression("()");
     try std.testing.expectEqual(expr.Tag.lit, store.get(unit_id).tag);
     try std.testing.expectEqual(@as(usize, 1), store.lits.items.len);
-    try std.testing.expect(store.lits.items[0] == .unit);
+    try std.testing.expect(switch (store.lits.items[0]) {
+        .unit => true,
+        else => false,
+    });
 }
 
