@@ -24,6 +24,16 @@ if [[ ! -x ./zig-out/bin/heaven ]]; then
   exit 1
 fi
 
+for version_arg in version --version -V; do
+  version_output="$(HEAVEN_NO_LEAK_CHECK=1 ./zig-out/bin/heaven "$version_arg" 2>&1)"
+  if [[ "$version_output" != *"Heaven Programming Language v0.1.0"* ]]; then
+    echo "Version command failed for $version_arg" >&2
+    printf '%s\\n' "$version_output" >&2
+    exit 1
+  fi
+  printf 'CLI OK %s\\n' "$version_arg"
+done
+
 HEAVEN_NO_LEAK_CHECK=1 ./zig-out/bin/heaven --http-serve "$port" >"$log" 2>&1 &
 server_pid=$!
 
