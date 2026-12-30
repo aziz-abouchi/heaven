@@ -125,3 +125,10 @@ La disparition d'un appel dans l'IL n'est pas une preuve de gain dans le binaire
 Le garde-fou de provenance est intégré dans main par PR #944. Le runner capture les snapshots Git porcelain v2 avant et après, conserve les chemins modifiés et calcule dirty à trois états. Le workflow statistique transmet --require-clean-tree et refuse un arbre sale ou inconnu. La CI exacte et la campagne #52 ont réussi ; les détails sont dans docs/benchmarks/green-fast-2026-12-30-campaign-52.md.
 
 Une modification du lowering MIR ou d'un backend peut invalider les conclusions d'un benchmark même si les fixtures ne changent pas. Les changements QBE/MIR doivent donc déclencher une campagne PR et conserver IL, assembleur, binaire et désassemblage comme artefacts de diagnostic. Ces captures ne remplacent ni un profil dynamique ni une comparaison appariée.
+
+
+## Campagne #62 — codegen QBE et réserve checksum
+
+La campagne #62 a terminé 101 mesures effectives, dirty=false avant/après, toutes les sorties validées. Artefact 18257748040, SHA-256 archive 7fc796447627c8a400f67f6d9326b7faa5dbea329763a23bc4282ef9c4f0c1ad, commit d'intégration 781a7bf175d7a74ce290b331d92035b5c9eff84d, tree d4c6901a57ca685fa09d57e478b4171c804660a4. L'IL et l'assembleur sont conservés dans le même artefact. Détails et limites dans docs/benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md.
+
+Réserve détectée : le fichier codegen/toolchain.txt a été écrit après la génération de codegen/SHA256SUMS et n'était donc pas couvert. Le workflow de PR #950 ajoute maintenant son SHA-256 au manifeste après sa création. Cette correction est une amélioration de provenance, pas une modification du résultat de mesure #62.
