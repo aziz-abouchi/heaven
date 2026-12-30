@@ -275,3 +275,17 @@ la limite explicite de l'Engine. Cette correction ne rend pas l'arité illimité
 les appels de plus de 16 motifs doivent continuer à être rejetés explicitement.
 La CI a révélé cette incohérence lors du build `wasm32-freestanding` ; le
 correctif doit être revalidé sur le HEAD exact avant toute fusion.
+
+### Source unique de la limite d'arité des motifs
+
+La limite de 16 motifs est maintenant exposée par
+`engine_expr.MAX_FUNCTION_PATTERN_ARITY`. Le type de
+`FunctionClause.patterns`, la validation de `FunctionDef.addClause` et les
+deux initialisateurs de `defs.zig` partagent cette constante. Cela évite
+qu'une future modification de capacité mette à jour le stockage sans mettre
+à jour les constructeurs de définitions, défaut précisément détecté par le
+build WASM précédent.
+
+Les buffers locaux de certains chemins d'évaluation restent bornés à 16 et
+doivent être audités séparément avant toute augmentation de cette constante.
+Aucun gain de performance n'est revendiqué.
