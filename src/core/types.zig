@@ -1420,6 +1420,20 @@ pub const Infer = struct {
 
 // ─── Tests ───
 
+test "HM inference rejects an application with an invalid callee ID" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    // Store.apply records the callee ID; Infer must validate it before get().
+    const malformed = try store.apply(999, &.{});
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(malformed));
+}
+
+
+
 test "HM scheme substitution handles deeply nested types iteratively" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
