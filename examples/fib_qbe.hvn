@@ -1,7 +1,9 @@
--- Exemple natif compatible avec le sous-ensemble MIR/QBE actuel.
--- Les fonctions à clauses paramétrées ne sont pas encore prises en charge
--- par tous les chemins du backend ; l'exemple pédagogique principal est
--- examples/fib.hvn, qui utilise des équations.
+-- Exemple natif alternatif utilisant une expression conditionnelle.
+-- La fixture pédagogique principale examples/fib.hvn (équations ordonnées)
+-- est également compilable par QBE pour fib 25 et reste préférable au
+-- contournement syntaxique de cet exemple.
+-- Le backend ne prend pas encore en charge toutes les fonctions à clauses
+-- paramétrées, gardes ou patterns.
 
 fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
 
