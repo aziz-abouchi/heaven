@@ -8,7 +8,7 @@ const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 
 try {
-  const landing = await page.goto(base + '/hab', { waitUntil: 'networkidle' });
+  const landing = await page.goto(base + '/hab', { waitUntil: 'domcontentloaded' });
   assert.equal(landing?.status(), 200, 'Hab landing page must load');
   assert.match(await page.locator('h1').innerText(), /HEAVEN VISION/);
 
