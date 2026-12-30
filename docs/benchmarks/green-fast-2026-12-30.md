@@ -229,3 +229,15 @@ Conclusion : aucune mesure #44 n'est admissible. Le log indique une annulation, 
 ## Correctif du workflow de campagne (proposé)
 
 L'audit du workflow sur la branche PR a trouvé deux écarts de contrat : l'option `--require-clean-tree` existait dans `bench/compare/run.py`, mais n'était pas passée par `.github/workflows/benchmark-campaign.yml` ; et `cancel-in-progress: true` pouvait interrompre une campagne longue lors d'un nouveau déclenchement dans le même groupe de concurrence. Le workflow a été corrigé pour activer le contrôle strict et préserver une campagne déjà démarrée. La validation reste en attente du run exact ; aucun résultat n'est présumé.
+
+
+## Addendum — campagne statistique propre #52
+
+La campagne #52 a depuis terminé avec succès : 101 échantillons effectifs par implémentation, snapshots Git avant/après vides, sur le commit d'intégration synthétique 2f1957d36ca3bed96d414c90e7a3bb2857843bec. Le commit d'intégration porte un identifiant distinct du commit squash de main, mais son tree SHA est identique à celui du HEAD main 17849ed090d7b30b1d7058230752c1e84fa89b2e (a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca) : le contenu source mesuré correspond exactement à l'arbre main actuel. Le rapport détaillé, les médianes, intervalles, ratios, provenance et limites sont publiés dans [le rapport de campagne #52](green-fast-2026-12-30-campaign-52.md).
+
+Cette mise à jour ne transforme pas les résultats en comparaison appariée avec #43 et ne revendique aucun gain du prototype QBE #947. Énergie par processus, allocations et octets copiés restent non mesurés.
+
+
+## Campagne #62 — prototype QBE inline
+
+La campagne #62 a terminé avec 101 mesures effectives, dirty=false avant/après, et des captures IL/assembleur/binaire. Les callsites memory_touch n'appellent plus les helpers mémoire. Les résultats, le codegen, les limites de comparabilité avec #52 et la réserve de checksum toolchain sont documentés dans [le rapport #62](green-fast-2026-12-30-campaign-62-qbe-prototype.md). Aucun gain n'est revendiqué sans A/B apparié.

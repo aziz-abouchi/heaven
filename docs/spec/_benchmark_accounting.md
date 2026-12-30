@@ -105,3 +105,51 @@ La campagne conserve également le SHA de l'arbre Git (`tree_sha`), l'état des 
 La campagne #43 a achevé 101 échantillons effectifs par implémentation, après 3 warmups, sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2. Le rapport contient les snapshots porcelain v2 vides avant et après (dirty=false), le SHA d'arbre 27a20180a3edca4fc3e88406641840973cdef79a, l'état du sous-module et le SHA-256 du manifeste. L'artefact est propre et traçable pour ce commit précis ; il ne constitue pas automatiquement une mesure de main.
 
 Les médianes Heaven/C/Zig sont respectivement 3,6565/2,5910/2,5824 ms pour somme, 7,9495/5,8343/5,9282 ms pour mémoire et 6,8414/3,6628/3,6620 ms pour Fibonacci. Les IC bootstrap 95 % Heaven sont 3,6456–3,7634, 7,9215–8,0709 et 6,8380–6,8451 ms. Les limites de comparabilité des deux premières charges sont maintenues ; énergie, allocations et octets copiés restent indisponibles.
+
+
+## Campagne propre #52 et interprétation actuelle
+
+La campagne #52 a terminé avec 101 échantillons effectifs par implémentation, trois warmups exclus, sur l'arbre d'intégration PR #944. Heaven mesure 3,4854 ms sur la somme des carrés, 6,7181 ms sur l'accès mémoire et 7,7543 ms sur Fibonacci récursif. Les ratios Heaven/C sont 1,407×, 1,439× et 2,194×. Les IC bootstrap 95 % Heaven sont respectivement 3,4791–3,4971, 6,6714–6,7538 et 7,7340–7,7916 ms.
+
+Cette campagne est propre avant/après, mais mesure le commit de fusion synthétique `2f1957d36ca3bed96d414c90e7a3bb2857843bec`, pas main seul. Les résultats #43 et #52 ne sont pas appariés : leurs hôtes et commits diffèrent. Énergie par processus, allocations et octets copiés restent non mesurés.
+
+## Intrinsics mémoire QBE : prototype expérimental
+
+Le prototype #950 remplace les appels helpers de `__peek_int64` et `__poke_int64` par calcul d'adresse et `loadl`/`storel` inline à arité exacte. Il conserve l'évaluation préalable des arguments MIR et le résultat unité zéro. Il n'ajoute pas de contrôle de borne ni de garantie de sûreté pointeur.
+
+La disparition d'un appel dans l'IL n'est pas une preuve de gain dans le binaire final. Il faut inspecter l'IL QBE, l'assembleur et le désassemblage, puis comparer avant/après avec le même SHA, les mêmes données, les mêmes sorties, l'ordre AB/BA et des intervalles bootstrap. La CI exacte et les tests différentiels sont des gates bloquants.
+
+
+## Implémentation de la provenance propre et invalidation des résultats
+
+Le garde-fou de provenance est intégré dans main par PR #944. Le runner capture les snapshots Git porcelain v2 avant et après, conserve les chemins modifiés et calcule dirty à trois états. Le workflow statistique transmet --require-clean-tree et refuse un arbre sale ou inconnu. La CI exacte et la campagne #52 ont réussi ; les détails sont dans docs/benchmarks/green-fast-2026-12-30-campaign-52.md.
+
+Une modification du lowering MIR ou d'un backend peut invalider les conclusions d'un benchmark même si les fixtures ne changent pas. Les changements QBE/MIR doivent donc déclencher une campagne PR et conserver IL, assembleur, binaire et désassemblage comme artefacts de diagnostic. Ces captures ne remplacent ni un profil dynamique ni une comparaison appariée.
+
+
+## Campagne #62 — codegen QBE et réserve checksum
+
+La campagne #62 a terminé 101 mesures effectives, dirty=false avant/après, toutes les sorties validées. Artefact 18257748040, SHA-256 archive 7fc796447627c8a400f67f6d9326b7faa5dbea329763a23bc4282ef9c4f0c1ad, commit d'intégration 781a7bf175d7a74ce290b331d92035b5c9eff84d, tree d4c6901a57ca685fa09d57e478b4171c804660a4. L'IL et l'assembleur sont conservés dans le même artefact. Détails et limites dans docs/benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md.
+
+Réserve détectée : le fichier codegen/toolchain.txt a été écrit après la génération de codegen/SHA256SUMS et n'était donc pas couvert. Le workflow de PR #950 ajoute maintenant son SHA-256 au manifeste après sa création. Cette correction est une amélioration de provenance, pas une modification du résultat de mesure #62.
+
+
+### Identité du compilateur QBE dans les artefacts
+
+La capture #62 a révélé que le workflow cherchait le binaire QBE sous zig-out alors que build.sh le construit dans vendor/qbe-1.3/qbe. Le fichier toolchain.txt #62 contient donc GCC/objdump mais pas l'identité binaire QBE. PR #950 corrige le chemin de découverte, enregistre la version épinglée et le SHA-256 du binaire, puis ajoute le SHA-256 de toolchain.txt à codegen/SHA256SUMS. Les artefacts antérieurs conservent explicitement cette limite.
+
+
+## Campagne #86 — validation checksums et QBE
+
+La campagne #86 (run 52794381662, artefact 18259781704) a terminé avec 101 mesures effectives par implémentation, trois warmups exclus, dirty=false avant/après. Archive SHA-256 : `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. Le JSON mesure le commit d'intégration `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`, sur Intel Xeon 6975P-C, 4 CPU visibles.
+
+L'audit indépendant confirme `sha256sum -c codegen/SHA256SUMS` pour les huit captures et `toolchain.txt`. QBE 1.3 est identifié à `vendor/qbe-1.3/qbe`, SHA-256 `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`. L'IL memory_touch ne contient aucun callsite `__peek_int64` ni `__poke_int64`.
+
+Médianes Heaven : 3,5408 ms sum_squares, 5,8158 ms memory_touch, 7,8023 ms fib_recursive. IC bootstrap 95 % : 3,5352–3,5466 ; 5,6221–6,6708 ; 7,7984–7,8078 ms. Énergie, allocations, octets alloués et copiés restent null. Le rapport complet est `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
+
+La campagne valide la provenance et le lowering statique, mais n'est pas appariée à la baseline. Les différences #62/#86 ne sont pas des deltas causaux. Une expérience A/B appariée dans le même job/hôte, AB/BA randomisé, mêmes fixtures et toolchain, au moins 101 paires et sorties validées est nécessaire avant d'attribuer un gain au prototype.
+
+
+### Bootstrap : échec fermé après nettoyage des pages de statut
+
+La capture #86 montre que `build.sh` modifie temporairement `README.md` et `docs/STATUS.md`. Le workflow enregistre ces chemins dans `build-generated-files.txt`, restaure les fichiers suivis (ou supprime les sorties non suivies), puis capture `post-build-git-status.txt`. Une nouvelle assertion échoue désormais si ce dernier fichier n'est pas vide. Cela transforme le statut post-bootstrap en gate explicite plutôt qu'en simple information d'artefact. Le snapshot final du runner reste nécessaire : cette assertion couvre uniquement la phase bootstrap, pas les étapes suivantes.

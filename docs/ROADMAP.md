@@ -1370,3 +1370,61 @@ Ordre obligatoire :
 - [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
 
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
+
+
+## Point de contrôle multi-axes — après campagne #52 (2026-12-30)
+
+Ce point de contrôle remplace les états historiques de benchmark sans effacer leur provenance. HEAD main après fusion de #944 : `17849ed090d7b30b1d7058230752c1e84fa89b2e`.
+
+| Axe | Priorité active | État et gate de sortie |
+|---|---|---|
+| A. Langage, Core, MIR, backends, self-hosting | Soundness du Typer avant tuning ; audit TCO existante ; SCC mesurée ; migration par tranches vers Heaven | #840/#889/#907 restent des chantiers de correction. #928 doit mesurer V/E et le coût de fermeture dense avant remplacement. #929 audite les TCO QBE/WASM existantes, sans dupliquer leur implémentation. #923 organise le self-hosting avec parité, coût et TCB mesurés. |
+| B. River, continuations, scheduler, acteurs | Reprise exacte et ownership des continuations, admission mailbox, fairness et budgets | #920 formalise les resumptions et leur multiplicité QTT. #901 définit la télémétrie bornée. Le worker pool et work stealing restent bloqués sur les invariants de capture/reprise et de propriété. |
+| C. QTT et mémoire | Séparer multiplicité, ownership, emprunts, régions et destruction | QTT ne doit pas être présenté comme garantie memory-safe tant que le vérificateur et les transferts à travers continuations/messages ne sont pas effectifs. Les compteurs mémoire doivent garder leur domaine d'attribution explicite. |
+| D. Hab, HKT/HIT et bibliothèque | Intégrer les abstractions de types au développement quotidien et documenter les contrats d'instances | Vérifier les implémentations et les tests existants ; aucune généralisation d'API ou d'instance n'est acceptée sans sémantique, négatifs et couverture différentielle. |
+| E. Studio/HDE et outillage | Stabiliser les contrats HTTP/browser, puis connecter les actions aux services Heaven | La tranche E2E #943 est dans main. Build/Test/Run/Proof ne doivent pas être annoncés comme disponibles tant que leurs backends ne sont pas connectés et testés. |
+| F. Formalisation, HoTT/Cubical, CAS, e-graphs et preuves | Protéger le noyau de confiance et formaliser les extensions avant leur promotion | Distinguer preuve du noyau, vérification de certificats et tests pratiques. Pas d'extension cubique de production ni de garantie globale issue d'un certificat local sans règles et tests de conversion explicites. |
+
+**Règle de parallélisation :** au plus deux lots actifs par axe ; les lots compiler/bootstrap dépendants restent sérialisés. Les chantiers transverses partagent les mêmes contrats de provenance, sécurité, différentiels, mesures appariées et statut de preuve.
+
+## GREEN & FAST — état mesuré et optimisation QBE
+
+La campagne propre #52 (101 mesures effectives) est documentée séparément de la campagne #43. Le prototype inline QBE #950 est expérimental et ne constitue pas un résultat de performance. La priorité immédiate est la validation exacte du patch et une campagne A/B appariée ; le profilage Fibonacci reste indépendant car cette récursion n'est pas terminale.
+
+
+### QBE — état après campagne #62
+
+Le lowering inline passe le bootstrap et la capture IL/assembleur. Dans memory_touch, les callsites n'appellent plus les helpers ; les boucles émettent directement les accès indexés. La campagne #62 est complète, mais n'est pas appariée à #52 : le temps Heaven mémoire est 6,7952 ms contre 6,7181 ms sur un hôte distinct. Aucun gain n'est démontré. Gate suivante : campagne baseline/candidate AB/BA sur un même hôte, mêmes workloads et sorties. Le workflow ajoute désormais toolchain.txt au SHA256SUMS après qu'une omission a été détectée dans l'artefact #62.
+
+### Fibonacci — nouvelle piste d'inspection
+
+Le code généré conserve deux appels récursifs directs et matérialise les conditions de base via plusieurs conversions booléennes avant branchement. Étudier une émission conditionnelle directe ou une simplification des tests de base, en conservant exactement le comportement pour tous les entiers. Ce chantier est distinct du lowering mémoire et doit avoir son propre benchmark différentiel.
+
+
+### QBE — contrôle F6 et provenance des captures
+
+La matérialisation booléenne suivie d'un retest est déjà documentée comme F6 dans `docs/spec/_representation_model.md`. La capture #62 la confirme aussi dans memory_touch. #899 suit l'étude d'un branchement direct conditionné par l'usage SSA exclusif : ne pas éliminer une valeur booléenne qui a d'autres consommateurs. Le workflow #950 produit maintenant des checksums relatifs et vérifie le manifeste avant upload ; la prochaine campagne doit valider cette chaîne, ainsi que l'identité et le hash du binaire QBE.
+
+
+### QBE — campagne #86 terminée
+
+La campagne #86 (run 52794381662, artefact 18259781704) a terminé avec 101 mesures effectives par implémentation. Archive SHA-256 : `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. Le JSON identifie le commit d'intégration `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`, dirty=false avant/après, sur Intel Xeon 6975P-C (4 CPU visibles). Les checksums des huit captures et de toolchain.txt passent ; QBE 1.3 et son SHA-256 sont enregistrés.
+
+Heaven mesure 3,5408 ms (sum_squares), 5,8158 ms (memory_touch) et 7,8023 ms (Fibonacci). Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. La comparaison #62/#86 n'est pas appariée (hôtes et arbres différents), donc aucun gain/régression n'est attribué au prototype. Rapport : [campagne #86](benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
+
+**Actions :** (1) #946, A/B baseline/candidate apparié sur le même hôte, AB/BA randomisé, 101+ paires ; (2) #899, profilage Fibonacci et F6 séparés ; (3) #926, fixtures boucle/boucle et récursion/récursion pour isoler les stratégies ; (4) #928, mesurer V/E et coût SCC avant remplacement. Aucun résultat de performance n'est déclaré tant que les expériences dédiées ne sont pas terminées.
+
+
+### Provenance benchmark — gate bootstrap fail-closed
+
+L'audit de #86 montre que `build.sh` régénère temporairement README.md et docs/STATUS.md. Le workflow les restaure et capture le statut après nettoyage. PR #950 ajoute désormais un échec explicite si le snapshot post-bootstrap n'est pas vide. Cette assertion doit encore être validée par la prochaine exécution CI/campagne ; elle ne remplace pas le snapshot final du runner.
+
+
+### Typer — blocage de soundness documenté
+
+L'audit statique de `src/compiler/typer.zig` et `src/core/types.zig` relève une représentation incohérente (`Type = expr.Id` face à des branches `.var_t`), un cache par Node ID sans contexte, des règles d'inférence placeholders et des erreurs d'allocation ignorées. Aucun patch local n'est accepté. Le chantier reste coordonné via #840/#889/#907 : établir les appels réellement compilés/utilisés, choisir un modèle HM cohérent ou déléguer au checker Core, puis ajouter les tests d'application, scopes, partage de nœuds, occurs-check et OOM. Jusqu'à cette validation, aucune garantie de soundness ne doit être attribuée à ce Typer.
+
+
+### Audit exact de l'artefact #86 — valeurs confirmées
+
+Ré-audit de l'archive `18259781704` : SHA-256 `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. Les médianes JSON confirment Java/Node.js à 28,1462/41,2913 ms pour sum_squares et 34,5127/49,6124 ms pour memory_touch. Les autres médianes et IC de Heaven sont dans le rapport détaillé. Les huit captures codegen et `toolchain.txt` passent le contrôle SHA-256 ; QBE 1.3 est identifié par son hash. Le snapshot post-build est vide après restauration des fichiers générés. L'illustration `docs/book/src/images/47-green-fast-campaign-86.svg` résume Heaven/C/Zig. Ce contrôle confirme provenance et codegen, pas un gain causal : l'A/B apparié #946 reste obligatoire.

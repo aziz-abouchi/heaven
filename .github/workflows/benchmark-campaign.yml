@@ -23,6 +23,11 @@ on:
       - "bench/compare/manifest.json"
       - "bench/compare/programs/**"
       - "bench/test_*.py"
+      # Compiler/backend changes can invalidate benchmark conclusions even when
+      # the benchmark fixtures themselves are unchanged.
+      - "src/backend/mir_qbe.zig"
+      - "src/core/mir/compile.zig"
+      - "src/core/mir/types.zig"
       - ".github/workflows/benchmark-campaign.yml"
 
 permissions:
@@ -30,8 +35,7 @@ permissions:
 
 concurrency:
   group: heaven-benchmark-campaign-${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  # A 101/501-sample campaign is long-running; documentation pushes must not
-  # cancel an in-flight statistical run on the same PR branch.
+  # Statistical campaigns are long-running; later docs/code pushes must not cancel them.
   cancel-in-progress: false
 
 env:
@@ -92,11 +96,52 @@ jobs:
             fi
           done
           git status --short > "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt"
+          if [ -s "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt" ]; then
+            cat "$RUNNER_TEMP/heaven-benchmark/post-build-git-status.txt" >&2
+            echo "bootstrap left tracked or untracked changes after generated status cleanup" >&2
+            exit 1
+          fi
           cc --version
           rustc --version
           g++ --version
           go version
           zig version
+      - name: Capture QBE IL and native code for hot workloads
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/heaven-benchmark/codegen"
+          mkdir -p "$OUT"
+          for workload in fib_recursive memory_touch; do
+            ./zig-out/bin/heaven compile-qbe "bench/compare/programs/$workload.hvn" -o ".zig-qbe-tmp/$workload.bin"
+            cp .zig-qbe-tmp/prog.ssa "$OUT/$workload.ssa"
+            cp .zig-qbe-tmp/prog.s "$OUT/$workload.qbe.s"
+            cp ".zig-qbe-tmp/$workload.bin" "$OUT/$workload.bin"
+            objdump -dr --no-show-raw-insn "$OUT/$workload.bin" > "$OUT/$workload.disasm"
+          done
+          if grep -E 'call \$__(peek|poke)_int64' "$OUT/memory_touch.ssa"; then
+            echo "memory_touch still calls an indexed i64 helper" >&2
+            exit 1
+          fi
+          (
+            cd "$OUT"
+            sha256sum ./*.bin ./*.disasm ./*.qbe.s ./*.ssa > SHA256SUMS
+          )
+          {
+            qbe_path="$(find vendor -maxdepth 2 -type f -path 'vendor/qbe-*/qbe' -perm -111 -print -quit || true)"
+            test -n "$qbe_path"
+            grep -m1 '^QBE_VERSION=' build.sh
+            echo "QBE binary: $qbe_path"
+            "$qbe_path" -h 2>&1 | head -n 2 || true
+            sha256sum "$qbe_path"
+            cc --version | head -n 1
+            objdump --version | head -n 1
+          } > "$OUT/toolchain.txt"
+          (
+            cd "$OUT"
+            sha256sum toolchain.txt >> SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+
       - name: Run campaign
         env:
           HEAVEN_BIN: ${{ github.workspace }}/zig-out/bin/heaven

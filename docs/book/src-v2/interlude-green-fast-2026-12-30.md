@@ -82,4 +82,45 @@ La campagne #44 a été annulée pendant le bootstrap/documentation avant le lan
 
 ## Fiabilité de la campagne
 
-L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. La CI doit confirmer ce correctif sur le SHA exact.
+L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. PR #944 a depuis été fusionnée dans main. Sa CI exacte a réussi (run 52783548835) et la campagne #52 a terminé avec 101 échantillons effectifs et des snapshots Git vides avant/après. La CI post-fusion de main est suivie séparément.
+
+
+## Intrinsics mémoire i64 : abaissement QBE ciblé
+
+Le MIR représente les opérations indexées `peek_int64(p, i)` et `poke_int64(p, i, v)` comme appels externes. Le prototype [PR #950](https://github.com/aziz-abouchi/heaven/pull/950) spécialise uniquement les symboles connus à arité exacte :
+
+- lecture : calcul de `i * 8`, addition à la base, puis `loadl` ;
+- écriture : même calcul, puis `storel` et résultat unité `0`.
+
+Les arguments sont déjà évalués dans les registres MIR avant l'instruction externe. Les autres appels externes conservent leur chemin générique. Cette transformation n'ajoute ni contrôle de borne ni validation de pointeur.
+
+Le prototype est expérimental : test d'émission, CI, différentiels interpréteur/MIR/QBE/WASM, inspection du code natif et campagne appariée restent nécessaires. La suppression d'un appel helper dans l'IL ne garantit pas un gain mesuré.
+
+
+### Identité de l'arbre mesuré
+
+Le commit d'intégration #52 et le HEAD main après fusion squash de #944 ont des identifiants de commit différents, mais le même tree SHA : a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca. La campagne mesure donc exactement le contenu source de main actuel. Elle n'est toutefois pas appariée à #43 et ne prouve aucun gain du prototype QBE.
+
+
+## Campagne #62 : premier contrôle du prototype inline
+
+La campagne #62 a terminé avec 101 mesures effectives par implémentation et des sorties correctes. Heaven mesure 6,7952 ms sur memory_touch, contre 6,7181 ms dans #52. Les hôtes sont distincts ; ce delta ne permet donc pas d'attribuer un gain ou une régression au patch. L'IL et l'assembleur confirment néanmoins que les boucles chaudes n'appellent plus les helpers __peek_int64/__poke_int64 : les accès sont émis directement. Le rapport complet est [ici](../../benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md).
+
+La capture Fibonacci montre deux appels récursifs et plusieurs instructions de matérialisation booléenne dans les tests de base. C'est une nouvelle hypothèse d'optimisation de branchement, distincte du chantier mémoire. Elle reste à tester et mesurer.
+
+
+## F6 : une piste de branchement, pas une découverte nouvelle
+
+La matérialisation booléenne puis son retest était déjà consignée dans F6. La campagne #62 confirme le motif dans les boucles memory_touch, en plus de Fibonacci. La piste raisonnable est un branchement direct uniquement lorsque l'analyse SSA prouve que le résultat n'a aucun autre usage. L'illustration et les conditions de validation figurent dans [le chapitre QBE](../src/34-backend-qbe.md). Aucun patch ni gain n'est encore revendiqué.
+
+
+## Campagne #86 : provenance QBE vérifiée, performance non attribuée
+
+La campagne #86 a terminé avec 101 mesures effectives par implémentation, trois warmups exclus et des snapshots Git vides avant/après. L'archive (SHA-256 `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`) contient les captures IL, assembleur, binaire et désassemblage. Les huit checksums, ainsi que celui de toolchain.txt, passent. QBE 1.3 et le hash du binaire sont consignés dans l'artefact.
+
+Heaven mesure 3,5408 ms sur somme, 5,8158 ms sur mémoire et 7,8023 ms sur Fibonacci. Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. Les IC bootstrap 95 % sont 3,5352–3,5466, 5,6221–6,6708 et 7,7984–7,8078 ms. La charge mémoire a une dispersion notable. Le détail est publié dans [le rapport #86](../../benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
+
+L'IL memory_touch ne contient plus d'appels aux helpers `__peek_int64` et `__poke_int64`. C'est un constat de génération, pas une preuve de gain. #86 et #62 sont des campagnes sur des hôtes et arbres distincts : leurs deltas ne sont pas causaux. La prochaine étape est une expérience A/B appariée dans le même job, avec ordre AB/BA, mêmes entrées, sorties et toolchain, au moins 101 paires. Fibonacci reste un chantier séparé de profilage des appels et branches ; F6 ne doit être appliqué que si l'usage SSA est exclusivement conditionnel.
+
+
+![Médianes de la campagne GREEN & FAST #86](../src/images/47-green-fast-campaign-86.svg)

@@ -133,3 +133,61 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Correction : transmettre explicitement `--require-clean-tree` et désactiver l'annulation d'une exécution déjà en cours. Les campagnes en attente peuvent encore être remplacées selon les règles GitHub Actions ; éviter les déclenchements concurrents inutiles.
 - Validation requise : run complet, artefact JSON/CSV, `dirty=false` avant/après, HEAD exact et CI verte. Un run annulé n'est jamais un résultat de mesure.
 - Aucun gain de performance applicative n'est revendiqué.
+
+
+## OPT-015 — validation de provenance QBE et campagne #86
+
+**Problème.** Le prototype D12 devait confirmer que la capture de codegen est reproductible, que le binaire QBE est identifié et que les checksums couvrent tous les fichiers, sans transformer une campagne descriptive en preuve de gain.
+
+**Observations.** Campagne #86, run 52794381662, artefact 18259781704, SHA-256 archive `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. 101 mesures effectives, 3 warmups exclus, dirty=false avant/après, snapshots porcelain v2 vides. `sha256sum -c codegen/SHA256SUMS` passe pour les huit captures et `toolchain.txt`. QBE 1.3, binaire SHA-256 `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`. L'IL memory_touch ne contient aucun callsite `__peek_int64`/`__poke_int64`.
+
+**Résultat mesuré.** Heaven : 3,5408 ms somme, 5,8158 ms mémoire, 7,8023 ms Fibonacci. Ratios Heaven/C : 1,434×, 1,040×, 2,216×. IC bootstrap 95 % : 3,5352–3,5466 ; 5,6221–6,6708 ; 7,7984–7,8078 ms.
+
+**Interprétation.** La provenance et l'effet structurel sur l'IL sont confirmés. Le gain de performance n'est pas établi : #86 n'est pas une comparaison appariée baseline/candidate, et #62/#86 ont des hôtes et arbres différents. La dispersion de memory_touch est large.
+
+**Décision.** Garder D12 expérimental. Exiger une expérience A/B appariée dans le même job/hôte, AB/BA randomisé, mêmes fixtures, sorties et toolchain, au moins 101 paires, deltas appariés et IC bootstrap. Conserver énergie, allocations et copies à `null`. Ne pas fusionner #950 sur la seule absence des appels helpers.
+
+**Risques et alternatives.** Une amélioration d'IL peut être neutralisée par QBE ou par le coût du calcul d'adresse ; une différence de charge machine peut masquer un petit effet. Alternative : garder les helpers génériques. La spécialisation ciblée reste limitée aux deux symboles/arités reconnus et n'ajoute aucune vérification de borne ni garantie de sûreté pointeur.
+
+**Validation.** Audit indépendant de l'archive, SHA-256 global, checksums individuels, lecture des SSA et toolchain. La CI complète sur le HEAD actualisé reste en attente ; l'expérience A/B reste à exécuter. Rapport : `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
+
+
+## OPT-016 — audit de cohérence du Typer legacy
+
+**Statut :** défauts structurels confirmés par inspection statique ; correctif non engagé.
+
+**Constats.**
+- `src/core/types.zig` expose `Type = expr.Id` et `TypeSubst = StringHashMapUnmanaged(Type)`.
+- `src/compiler/typer.zig` traite cependant les types comme une somme avec variantes `.var_t`, `.int_t`, etc., et appelle `subst.bind`. La compatibilité de ces expressions avec l'API déclarée n'est pas établie.
+- `infer` met en cache par seul `Id`, sans clé d'environnement ni version de substitution.
+- `apply` infère les arguments puis renvoie une variable fraîche sans contrainte de flèche ; `lambda`, `let`, `letrec` renvoient des variables fraîches ; les symboles non liés deviennent des variables fraîches.
+- Plusieurs écritures de maps ignorent les erreurs d'allocation.
+
+**Hypothèses.** Certaines méthodes peuvent être non instanciées et ne pas être compilées par les tests actuels. Le cache peut réutiliser un résultat hors du contexte lexical dans lequel il a été calculé. Ces hypothèses doivent être testées par appels explicites et scénarios de partage de nœuds.
+
+**Décision.** Ne pas appliquer un patch local `catch {} -> false`. Tracer les appels via `src/commands/check.zig` et le LSP ; choisir une représentation HM unique, ou réutiliser le checker Core existant. En mode non pris en charge, refuser de certifier le programme au lieu de renvoyer un type frais.
+
+**Validation exigée.** Appel fonctionnel, domaines/codomaines, lambda, let/letrec, symbole non lié, shadowing, même Node ID sous deux environnements, occurs-check, OOM injecté et cohérence check/LSP. Aucun gain ni soundness n'est revendiqué. Voir #889, #840 et #907.
+
+
+
+### OPT-017 — Ré-audit indépendant de l'artefact #86 et illustration des médianes
+
+**Statut :** artefact #86 téléchargé et vérifié localement ; chiffres et provenance confirmés.
+
+**Provenance observée.**
+- Run `52794381662`, artefact `18259781704`.
+- SHA-256 archive : `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`.
+- JSON : commit `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`.
+- `dirty=false` avant/après ; snapshots v2 vides ; `post-build-git-status.txt` de 0 octet.
+- Le fichier `build-generated-files.txt` documente `README.md` et `docs/STATUS.md` modifiés temporairement, puis restaurés avant le snapshot final.
+- Les huit fichiers de codegen et `toolchain.txt` valident le manifeste SHA-256.
+- QBE 1.3 ; hash du binaire `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`.
+
+**Chiffres JSON confirmés.** Les médianes Java/Node.js sont 28,1462/41,2913 ms pour sum_squares et 34,5127/49,6124 ms pour memory_touch. Les valeurs précédemment reprises dans un résumé conversationnel (29,0858/41,8925 et 35,2161/50,7783) ne correspondent pas à cet artefact et ne doivent pas être réutilisées. Les médianes Heaven/C/Zig restent respectivement 3,5408/2,4698/1,4033 ms, 5,8158/5,5943/4,5759 ms et 7,8023/3,5210/3,5349 ms.
+
+**Interprétation.** Les résultats sont descriptifs, non appariés. Aucun gain du lowering inline n'est démontré. Les ratios et intervalles de confiance restent ceux du rapport #86 ; énergie, allocations et octets copiés sont non mesurés.
+
+**Illustration.** `docs/book/src/images/47-green-fast-campaign-86.svg` synthétise Heaven/C/Zig. Elle est explicitement légendée comme comparaison descriptive et rappelle les différences de stratégie.
+
+**Action.** Maintenir l'expérience A/B appariée #946 comme gate de promotion de D12. Pas de nouvelle optimisation de code justifiée par #86 seul.

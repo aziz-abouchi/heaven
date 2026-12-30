@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="420" viewBox="0 0 1040 420" role="img" aria-labelledby="title desc">
+  <title id="title">QBE lowering of indexed 64-bit memory intrinsics</title>
+  <desc id="desc">Comparison between external helper calls and direct QBE address calculation followed by loadl or storel.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#64748b"/></marker>
+    <style>
+      .h{font:700 19px sans-serif;fill:#0f172a}.t{font:15px sans-serif;fill:#1e293b}.s{font:13px sans-serif;fill:#475569}
+      .box{fill:#f8fafc;stroke:#64748b;stroke-width:1.5;rx:12}.old{fill:#fff7ed;stroke:#c2410c}.new{fill:#ecfdf5;stroke:#047857}
+      .arr{stroke:#64748b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="20" y="20" width="480" height="380" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <rect x="540" y="20" width="480" height="380" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <text x="260" y="55" text-anchor="middle" class="h">Avant : appel helper</text>
+  <text x="780" y="55" text-anchor="middle" class="h">Prototype : inline QBE</text>
+
+  <rect x="90" y="85" width="340" height="58" class="box"/>
+  <text x="260" y="109" text-anchor="middle" class="t">MIR .extern_call</text>
+  <text x="260" y="130" text-anchor="middle" class="s">__peek_int64 / __poke_int64</text>
+  <path d="M260 143 V175" class="arr"/>
+  <rect x="90" y="180" width="340" height="58" class="box old"/>
+  <text x="260" y="204" text-anchor="middle" class="t">call $__peek_int64 / $__poke_int64</text>
+  <text x="260" y="225" text-anchor="middle" class="s">passage ABI + appel helper</text>
+  <path d="M260 238 V270" class="arr"/>
+  <rect x="90" y="275" width="340" height="78" class="box"/>
+  <text x="260" y="300" text-anchor="middle" class="t">index × 8 → base + offset</text>
+  <text x="260" y="324" text-anchor="middle" class="s">loadl ou storel, puis retour</text>
+
+  <rect x="610" y="85" width="340" height="58" class="box"/>
+  <text x="780" y="109" text-anchor="middle" class="t">MIR .extern_call</text>
+  <text x="780" y="130" text-anchor="middle" class="s">mêmes registres, même ordre d'évaluation</text>
+  <path d="M780 143 V175" class="arr"/>
+  <rect x="610" y="180" width="340" height="58" class="box new"/>
+  <text x="780" y="204" text-anchor="middle" class="t">index × 8 → base + offset</text>
+  <text x="780" y="225" text-anchor="middle" class="s">calcul d'adresse inline</text>
+  <path d="M780 238 V270" class="arr"/>
+  <rect x="610" y="275" width="340" height="78" class="box new"/>
+  <text x="780" y="300" text-anchor="middle" class="t">loadl / storel directement</text>
+  <text x="780" y="324" text-anchor="middle" class="s">résultat unité = 0 pour poke</text>
+  <text x="520" y="390" text-anchor="middle" class="s">Hypothèse de réduction des appels : gain à confirmer sur IL, assembleur et mesures appariées.</text>
+</svg>
