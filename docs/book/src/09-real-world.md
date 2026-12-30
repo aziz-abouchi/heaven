@@ -66,7 +66,9 @@ sur le temps.
 Heaven embarque un serveur HTTP. On l'a vu en détail au chapitre 6
 (le serveur statique natif, `core/http.hvn`). Reprenons l'idée :
 
-    $ ./zig-out/bin/heaven run serve.hvn
+> **Statut de l'exemple (2026-12-30)** : cette commande illustre l'ancienne route AST et les effets HTTP historiques. La commande cible est `run-mir`, mais son support des effets/IO n'est pas encore complet ; ne pas transposer mécaniquement cet exemple avant validation du host-call MIR.
+
+    $ ./zig-out/bin/heaven run serve.hvn  # exemple historique : route AST legacy
     # attendre ~8 secondes (chargement des modules std)
     # puis dans un autre terminal :
     $ curl http://localhost:8080/egraph-viz/
