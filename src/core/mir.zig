@@ -1,4 +1,5 @@
 pub const constant_fold_certificate = @import("mir/constant_fold_certificate.zig");
+pub const constant_fold = @import("mir/constant_fold.zig");
 const MAX_PATTERN_DEPTH = 8;
 const std = @import("std");
 const expr_mod = @import("expr");

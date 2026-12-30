@@ -35,6 +35,7 @@ pub const VerifyError = error{
     ResultMismatch,
     UnsupportedInstruction,
     RegisterMismatch,
+    InvalidLocation,
 };
 
 /// Recompute the operation under the current MIR i64 profile.
@@ -51,7 +52,7 @@ pub fn evaluate(op: Op, lhs: i64, rhs: i64) VerifyError!i64 {
         },
         .rem => blk: {
             if (rhs == 0) return error.DivisionByZero;
-            if (lhs == std.math.minInt(i64) and rhs == -1) break :blk 0;
+            if (lhs == std.math.minInt(i64) and rhs == -1) return error.ArithmeticOverflow;
             break :blk @rem(lhs, rhs);
         },
         .bit_and => lhs & rhs,
@@ -95,7 +96,7 @@ test "constant-fold certificate follows modulo-2^64 MIR arithmetic" {
     try std.testing.expectEqual(std.math.maxInt(i64), try evaluate(.sub, std.math.minInt(i64), 1));
     try std.testing.expectEqual(@as(i64, -2), try evaluate(.mul, std.math.maxInt(i64), 2));
     try std.testing.expectError(error.ArithmeticOverflow, evaluate(.div_trunc, std.math.minInt(i64), -1));
-    try std.testing.expectEqual(@as(i64, 0), try evaluate(.rem, std.math.minInt(i64), -1));
+    try std.testing.expectError(error.ArithmeticOverflow, evaluate(.rem, std.math.minInt(i64), -1));
     try std.testing.expectError(error.DivisionByZero, evaluate(.div_trunc, 1, 0));
     try std.testing.expectError(error.DivisionByZero, evaluate(.rem, 1, 0));
     // MIR masks shift counts to six bits, matching the interpreter and targets.
@@ -141,6 +142,77 @@ fn binaryInstruction(instruction: Instr) VerifyError!BinaryInstruction {
         .cmp_eq => |item| .{ .op = .compare_eq, .dest = item.dest, .lhs = item.lhs, .rhs = item.rhs },
         else => error.UnsupportedInstruction,
     };
+}
+
+fn destinationRegister(instruction: Instr) ?Reg {
+    return switch (instruction) {
+        .const_int => |item| item.dest,
+        .const_str => |item| item.dest,
+        .add => |item| item.dest,
+        .sub => |item| item.dest,
+        .mul => |item| item.dest,
+        .div => |item| item.dest,
+        .rem => |item| item.dest,
+        .band => |item| item.dest,
+        .bor => |item| item.dest,
+        .shl => |item| item.dest,
+        .shr => |item| item.dest,
+        .cmp_lt => |item| item.dest,
+        .cmp_eq => |item| item.dest,
+        .phi => |item| item.dest,
+        .load => |item| item.dest,
+        .alloc => |item| item.dest,
+        .load_at => |item| item.dest,
+        .call_user => |item| item.dest,
+        .extern_call => |item| item.dest,
+        .fn_ref => |item| item.dest,
+        .call_indirect => |item| item.dest,
+        .jump, .branch, .ret, .store, .store_at => null,
+    };
+}
+
+/// Verify a rewrite against the actual instruction sequence of one function.
+/// Both source definitions must occur before the operation in the same block;
+/// the replacement is checked against the exact operation and destination.
+pub fn verifyMirRewriteAt(
+    function: anytype,
+    block_index: usize,
+    left_position: usize,
+    right_position: usize,
+    operation_position: usize,
+    replacement: Instr,
+) VerifyError!void {
+    if (block_index >= function.blocks.items.len) return error.InvalidLocation;
+    const instructions = function.blocks.items[block_index].instrs.items;
+    if (left_position >= operation_position or
+        right_position >= operation_position or
+        operation_position >= instructions.len)
+    {
+        return error.InvalidLocation;
+    }
+
+    // Bind each witness to the reaching definition at the operation. Merely
+    // proving that a constant appeared earlier is insufficient if that
+    // register was redefined in between.
+    const left = try constantDefinition(instructions[left_position]);
+    const right = try constantDefinition(instructions[right_position]);
+    for (left_position + 1..operation_position) |position| {
+        if (destinationRegister(instructions[position])) |dest| {
+            if (dest == left.dest) return error.InvalidLocation;
+        }
+    }
+    for (right_position + 1..operation_position) |position| {
+        if (destinationRegister(instructions[position])) |dest| {
+            if (dest == right.dest) return error.InvalidLocation;
+        }
+    }
+
+    try verifyMirRewrite(.{
+        .left_definition = instructions[left_position],
+        .right_definition = instructions[right_position],
+        .operation = instructions[operation_position],
+        .replacement = replacement,
+    });
 }
 
 /// Verify a local MIR rewrite from two constant definitions and one binary
@@ -209,3 +281,31 @@ test "MIR rewrite certificate preserves modulo-2^64 overflow behavior" {
         .replacement = .{ .const_int = .{ .dest = 4, .value = std.math.minInt(i64) } },
     });
 }
+
+test "position-bound MIR rewrite rejects stale source definitions" {
+    const allocator = std.testing.allocator;
+    const TestFunction = struct {
+        blocks: std.ArrayListUnmanaged(mir_types.BasicBlock) = .{},
+    };
+    var function = TestFunction{};
+    defer {
+        for (function.blocks.items) |*block| block.instrs.deinit(allocator);
+        function.blocks.deinit(allocator);
+    }
+    var block = mir_types.BasicBlock{ .instrs = .{}, .terminator = .{ .ret = 2 } };
+    try block.instrs.append(allocator, .{ .const_int = .{ .dest = 0, .value = 20 } });
+    try block.instrs.append(allocator, .{ .const_int = .{ .dest = 1, .value = 22 } });
+    try block.instrs.append(allocator, .{ .const_int = .{ .dest = 0, .value = 99 } });
+    try block.instrs.append(allocator, .{ .add = .{ .dest = 2, .lhs = 0, .rhs = 1 } });
+    try function.blocks.append(allocator, block);
+
+    try std.testing.expectError(error.InvalidLocation, verifyMirRewriteAt(
+        &function,
+        0,
+        0,
+        1,
+        3,
+        .{ .const_int = .{ .dest = 2, .value = 42 } },
+    ));
+}
+
