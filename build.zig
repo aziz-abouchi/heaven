@@ -397,6 +397,37 @@ pub fn build(b: *std.Build) void {
         },
     });
 
+    // Lightweight actor runtime modules. Keep each test root explicit so
+    // imported-module tests cannot silently disappear from the CI graph.
+    const actor_lifecycle_mod = b.createModule(.{
+        .root_source_file = b.path("src/runtime/actor/lifecycle.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const actor_mailbox_mod = b.createModule(.{
+        .root_source_file = b.path("src/runtime/actor/mailbox.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const actor_mod = b.createModule(.{
+        .root_source_file = b.path("src/runtime/actor/actor.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "lifecycle", .module = actor_lifecycle_mod },
+            .{ .name = "mailbox", .module = actor_mailbox_mod },
+            .{ .name = "scheduler_task", .module = scheduler_task_mod },
+        },
+    });
+    const actor_registry_mod = b.createModule(.{
+        .root_source_file = b.path("src/runtime/actor/registry.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "actor", .module = actor_mod },
+        },
+    });
+
     const continuation_mod = b.createModule(.{
         .root_source_file = b.path("src/core/continuation.zig"),
         .target = target,
@@ -2140,7 +2171,35 @@ pub fn build(b: *std.Build) void {
     const scheduler_test_step = b.step("test-scheduler", "Run River scheduler state-machine tests");
     scheduler_test_step.dependOn(&run_test_scheduler.step);
 
+    const test_actor_runtime = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("src/runtime/actor/integration_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "actor", .module = actor_mod },
+            .{ .name = "registry", .module = actor_registry_mod },
+            .{ .name = "scheduler_task", .module = scheduler_task_mod },
+            .{ .name = "scheduler", .module = scheduler_mod },
+        },
+    }) });
+    const test_actor_lifecycle = b.addTest(.{ .root_module = actor_lifecycle_mod });
+    const test_actor_mailbox = b.addTest(.{ .root_module = actor_mailbox_mod });
+    const test_actor_unit = b.addTest(.{ .root_module = actor_mod });
+    const test_actor_registry = b.addTest(.{ .root_module = actor_registry_mod });
+    const run_test_actor_runtime = b.addRunArtifact(test_actor_runtime);
+    const run_test_actor_lifecycle = b.addRunArtifact(test_actor_lifecycle);
+    const run_test_actor_mailbox = b.addRunArtifact(test_actor_mailbox);
+    const run_test_actor_unit = b.addRunArtifact(test_actor_unit);
+    const run_test_actor_registry = b.addRunArtifact(test_actor_registry);
+    const actor_runtime_test_step = b.step("test-runtime-actors", "Run lightweight actor runtime and integration tests");
+    actor_runtime_test_step.dependOn(&run_test_actor_runtime.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_lifecycle.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_mailbox.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_unit.step);
+    actor_runtime_test_step.dependOn(&run_test_actor_registry.step);
+
     const test_step = b.step("test", "Run all tests");
+    test_step.dependOn(actor_runtime_test_step);
     test_step.dependOn(&run_test_scheduler.step);
     const test_package = b.addTest(.{ .root_module = package_mod });
     test_step.dependOn(&b.addRunArtifact(test_package).step);
