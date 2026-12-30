@@ -316,7 +316,7 @@ chaque opération ; le lien capability/fd reste une dette explicite.
     hvn_http_serve_v2 port =
       let cap = (cap_acquire (string_concat "net:listen:" (int_to_string port))) in
       let listen_fd = (net_listen cap port) in
-      let _ = (print (string_concat "🌌 Heaven HTTP on http://127.0.0.1:" (int_to_string port))) in
+      let _ = (print (string_concat "Heaven HTTP on http://127.0.0.1:" (int_to_string port))) in
       (server_loop cap listen_fd)
 
     server_loop cap listen_fd =
