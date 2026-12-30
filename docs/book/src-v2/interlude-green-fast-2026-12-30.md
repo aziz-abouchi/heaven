@@ -87,7 +87,7 @@ L'audit du workflow a révélé que le runner possédait l'option `--require-cle
 
 ## Intrinsics mémoire i64 : abaissement QBE ciblé
 
-Le MIR représente les opérations indexées `peek_int64(p, i)` et `poke_int64(p, i, v)` comme appels externes. Le prototype [PR #947](https://github.com/aziz-abouchi/heaven/pull/947) spécialise uniquement les symboles connus à arité exacte :
+Le MIR représente les opérations indexées `peek_int64(p, i)` et `poke_int64(p, i, v)` comme appels externes. Le prototype [PR #950](https://github.com/aziz-abouchi/heaven/pull/950) spécialise uniquement les symboles connus à arité exacte :
 
 - lecture : calcul de `i * 8`, addition à la base, puis `loadl` ;
 - écriture : même calcul, puis `storel` et résultat unité `0`.
