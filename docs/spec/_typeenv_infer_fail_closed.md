@@ -644,3 +644,10 @@ Le test de non-croissance de l'instanciation monomorphe `Int -> Bool` couvre ce 
 La résolution est maintenant itérative. Elle suit au plus le nombre d'entrées de la table ; si une substitution supplémentaire est rencontrée, elle retourne `TypeMismatch` au lieu de boucler ou de déborder la pile. Sous le contrat normal, l'acyclicité reste garantie par l'occurs-check de `bindTypeVariable`. La borne sert de défense en profondeur, pas de remplacement à cet invariant.
 
 Deux tests couvrent une chaîne de 256 variables terminant sur `Int` et une table cyclique artificielle à deux variables, qui doit échouer explicitement. Aucun benchmark de profondeur ou de temps n'est encore fourni.
+
+
+### Collecte des variables libres sans table temporaire par schéma
+
+`collectEnvironmentVariables` construisait auparavant une `StringHashMap` locale pour chaque schéma, y collectait ses variables, supprimait les variables quantifiées, puis fusionnait le résultat dans l'ensemble global. Le parcours utilise maintenant `collectTypeVariablesExcept` : les variables quantifiées sont exclues pendant la traversée de chaque schéma, directement dans l'ensemble global. Cela supprime une table temporaire par schéma et ses opérations de fusion.
+
+Deux tests vérifient la portée exacte de l'exclusion : une variable quantifiée dans un schéma mais libre dans un autre doit rester libre dans l'environnement ; une variable quantifiée dans tous les schémas ne doit pas y apparaître. La comparaison des noms quantifiés est linéaire dans le nombre de variables quantifiées du schéma. Aucun gain temporel ou mémoire n'est revendiqué sans mesure.
