@@ -1398,6 +1398,47 @@ test "infer occurs check rejects unsupported Core nodes conservatively" {
     try std.testing.expectError(error.ExtensionNotLowered, infer.occurs("_t0", wrapped_hole));
 }
 
+test "infer resolveType follows long substitution chains iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const chain_len = 256;
+    const variables = try allocator.alloc(Id, chain_len);
+    defer allocator.free(variables);
+    for (variables) |*variable| variable.* = try infer.freshTypeVar();
+
+    for (0..chain_len - 1) |i| {
+        const name = store.interner.resolve(store.get(variables[i]).payload);
+        try infer.bindTypeVariable(name, variables[i + 1]);
+    }
+    const integer = try infer.int();
+    const last_name = store.interner.resolve(store.get(variables[chain_len - 1]).payload);
+    try infer.bindTypeVariable(last_name, integer);
+
+    try std.testing.expectEqual(integer, try infer.resolveType(variables[0]));
+}
+
+test "infer resolveType rejects cyclic substitution tables" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const first = try infer.freshTypeVar();
+    const second = try infer.freshTypeVar();
+    const first_name = store.interner.resolve(store.get(first).payload);
+    const second_name = store.interner.resolve(store.get(second).payload);
+
+    try infer.subst.put(allocator, try allocator.dupe(u8, first_name), second);
+    try infer.subst.put(allocator, try allocator.dupe(u8, second_name), first);
+
+    try std.testing.expectError(error.TypeMismatch, infer.resolveType(first));
+}
+
 test "infer unification rejects infinite types with occurs check" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
