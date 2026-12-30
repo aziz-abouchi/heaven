@@ -32,3 +32,8 @@ test "join empty right": (P.path_join "src/core" "") == "src/core"
 test "join empty both": (P.path_join "" "") == ""
 test "join empty right preserves slash": (P.path_join "src/core/" "") == "src/core/"
 test "join repeated left separators": (P.path_join "src//" "main.hvn") == "src//main.hvn"
+
+test "extension nested path with trailing separators": (P.path_extension "src/archive.tar.gz///") == ".gz"
+test "extension dotfile in nested path": (P.path_extension "src/.env") == ""
+test "extension trailing dot": (P.path_extension "src/file.") == "."
+test "extension directory dots do not count": (P.path_extension "dir.name/file") == ""
