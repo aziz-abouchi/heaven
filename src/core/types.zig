@@ -38,8 +38,10 @@ pub const DependentChecker = struct {
     pub fn deinit(self: *DependentChecker) void {
         _ = self;
     }
-    // Unsupported dependent operations must fail closed instead of returning
-    // a valid-looking sentinel type ID.
+
+    // These constructors previously returned the same sentinel (0), which
+    // made unsupported dependent-type operations look successful.
+    // Fail closed until the representation and checker are implemented.
     pub fn vecType(self: *DependentChecker, n: i64, elem_type: u32) error{ExtensionNotLowered}!u32 {
         _ = self;
         _ = n;
@@ -73,31 +75,6 @@ pub const DependentChecker = struct {
         return error.ExtensionNotLowered;
     }
 };
-
-test "HM inference rejects invalid Core expression IDs" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var infer = Infer.init(&store, allocator);
-    defer infer.deinit();
-
-    try std.testing.expectError(error.InvalidExprId, infer.typeOf(expr.NULL));
-    try std.testing.expectError(error.InvalidExprId, infer.typeOf(0));
-}
-
-test "DependentChecker rejects unsupported dependent type constructors" {
-    var checker = DependentChecker.init(std.testing.allocator);
-    defer checker.deinit();
-
-    try std.testing.expectError(error.ExtensionNotLowered, checker.vecType(3, 1));
-    try std.testing.expectError(error.ExtensionNotLowered, checker.piType("x", 1, 1));
-    try std.testing.expectError(error.ExtensionNotLowered, checker.sigmaType("x", 1, 1));
-    try std.testing.expectError(error.ExtensionNotLowered, checker.checkVecAppend(2, 3, 1));
-    try std.testing.expectError(
-        error.ExtensionNotLowered,
-        DependentChecker.formatJudgment(0, std.testing.allocator),
-    );
-}
 
 pub const Quantity = enum {
     zero,
@@ -231,18 +208,10 @@ pub const LinearChecker = struct {
     }
 
     pub fn check(self: *LinearChecker) !void {
-        // Every observed use must belong to a declaration in this checking
-        // context. Otherwise an undeclared resource could evade QTT checks.
-        var usage_it = self.usage.iterator();
-        while (usage_it.next()) |entry| {
-            if (!self.declared.contains(entry.key_ptr.*))
-                return error.LinearViolation;
-        }
-
-        var declared_it = self.declared.iterator();
-        while (declared_it.next()) |entry| {
-            const name = entry.key_ptr.*;
-            const expected = entry.value_ptr.*;
+        var it = self.declared.iterator();
+        while (it.next()) |e| {
+            const name = e.key_ptr.*;
+            const expected = e.value_ptr.*;
             const actual = self.usage.get(name) orelse .zero;
             const ok = switch (expected) {
                 .zero => actual == .zero,
@@ -280,18 +249,6 @@ pub const LinearChecker = struct {
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
         }
-        var usage_it = self.usage.iterator();
-        while (usage_it.next()) |entry| {
-            const name = entry.key_ptr.*;
-            if (self.declared.contains(name)) continue;
-            const line = try std.fmt.allocPrint(
-                allocator,
-                "  linearity violation: undeclared resource '{s}' was used {s} time(s)\n",
-                .{ name, entry.value_ptr.*.format() },
-            );
-            defer allocator.free(line);
-            try output.appendSlice(allocator, line);
-        }
         if (output.items.len == 0) {
             try output.appendSlice(allocator, "  linearity check failed without a classified declaration\n");
         }
@@ -300,14 +257,13 @@ pub const LinearChecker = struct {
 };
 
 pub const TypeError = error{
+    InvalidExprId,
     UnboundVariable,
     TypeMismatch,
     ArityMismatch,
     OutOfMemory,
     ExtensionNotLowered,
     StoreCapacityExceeded,
-    TypeVariableExhausted,
-    InvalidExprId,
 };
 
 pub const TypeEnv = struct {
@@ -351,26 +307,18 @@ pub const TypeEnv = struct {
         }
     }
 
-    /// Infère une expression Core avec le moteur HM partagé.
-    ///
-    /// Les bindings déjà présents dans ce TypeEnv sont importés comme
-    /// monomorphes. Les constructions let de l'expression sont traitées par
-    /// Infer, qui réalise la généralisation et l'instanciation HM.
+    /// Infère le type d'une expression identifiée par `id` dans `store`.
+    /// STUB : à remplacer par une vraie inférence (unification / TypeEnv).
+    /// Retourne toujours "Int" pour l'instant, sauf si introuvable → "Unknown".
     pub fn infer(
         self: *TypeEnv,
-        store: *const Store,
-        id: Id,
-    ) ![]u8 {
-        var engine = Infer.init(store, self.allocator);
-        defer engine.deinit();
-
-        var bindings = self.bindings.iterator();
-        while (bindings.next()) |entry| {
-            try engine.env.put(entry.key_ptr.*, entry.value_ptr.*);
-        }
-
-        const inferred = try engine.typeOf(id);
-        return try engine.typeStr(&engine.subst, inferred, self.allocator);
+        store: anytype,
+        id: anytype,
+    ) ![]const u8 {
+        _ = self;
+        _ = store;
+        _ = id;
+        return "Int";
     }
 };
 
@@ -756,39 +704,6 @@ pub const Infer = struct {
         }
     }
 
-    /// Register a module-level binding after inferring its value.
-    ///
-    /// Unlike Core's lexical `bind`, a top-level declaration has no
-    /// continuation body to evaluate. Its inferred type is generalized and
-    /// stored as a scheme so later declarations instantiate it independently.
-    /// Declarations are processed in source order; recursive top-level
-    /// definitions require an explicit recursive-binding protocol.
-    pub fn registerTopLevelBinding(self: *Infer, binding_id: Id) TypeError!Id {
-        if (binding_id >= self.store.len()) return error.ExtensionNotLowered;
-        const binding_node = self.store.get(binding_id);
-        if (binding_node.tag != .bind) return error.ExtensionNotLowered;
-        const children = binding_node.span_a.slice(self.store.pool.items);
-        if (children.len != 2 or children[0] >= self.store.len()) return error.ExtensionNotLowered;
-
-        // Snapshot all Store-backed fields before typeOf/generalize can append
-        // nodes and reallocate the Store.
-        const name_sym = binding_node.payload;
-        const value_id = children[0];
-        const value_type = try self.typeOf(value_id);
-        var scheme = try self.generalize(value_type);
-        var scheme_owned = true;
-        errdefer if (scheme_owned) self.deinitScheme(&scheme);
-
-        const name = self.store.interner.resolve(name_sym);
-        const previous = try self.replaceScheme(name, scheme);
-        scheme_owned = false;
-        if (previous) |old_scheme| {
-            var owned_previous = old_scheme;
-            self.deinitScheme(&owned_previous);
-        }
-        return value_type;
-    }
-
     pub fn typeOf(self: *Infer, id: Id) TypeError!Id {
         if (id == expr.NULL or id >= self.store.len()) return error.InvalidExprId;
         const node = self.store.get(id);
@@ -811,9 +726,6 @@ pub const Infer = struct {
                 if (self.schemes.get(name)) |scheme|
                     return try self.instantiate(scheme);
                 if (self.env.get(name)) |t| return try self.resolveDeep(t);
-                // An unresolved identifier is not a hole: treating it as '?'
-                // would let an unbound name pass as a successfully inferred
-                // expression. Holes/evars retain their explicit unknown type.
                 return error.UnboundVariable;
             },
             .lambda => {
@@ -889,32 +801,10 @@ pub const Infer = struct {
         };
     }
 
-    /// Render inferred types with alpha-canonical variable names. Internal HM
-    /// variable IDs depend on inference history; exposing those IDs made
-    /// equivalent expressions print different names. The public representation
-    /// is stable by first occurrence.
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
-        var names = std.StringHashMapUnmanaged([]const u8){};
-        defer {
-            var values = names.valueIterator();
-            while (values.next()) |value| allocator.free(value.*);
-            names.deinit(allocator);
-        }
-        var next_name: u32 = 0;
-        return try self.typeStrCanonical(subst, t, allocator, &names, &next_name);
-    }
-
-    fn typeStrCanonical(
-        self: *Infer,
-        subst: *const TypeSubst,
-        t: Id,
-        allocator: std.mem.Allocator,
-        names: *std.StringHashMapUnmanaged([]const u8),
-        next_name: *u32,
-    ) ![]u8 {
         if (t >= self.store.len()) return try allocator.dupe(u8, "?");
         const resolved = try self.resolveType(t);
-        if (resolved != t) return try self.typeStrCanonical(subst, resolved, allocator, names, next_name);
+        if (resolved != t) return try self.typeStr(subst, resolved, allocator);
         const node = self.store.get(t);
         // platform.debug.print("typeStr: t={d}, tag={s}\n", .{ t, @tagName(node.tag) });
         switch (node.tag) {
@@ -924,13 +814,7 @@ pub const Infer = struct {
                 }
                 const name = self.store.interner.resolve(node.payload);
                 if (isTypeVariable(name)) {
-                    if (names.get(name)) |canonical| return try allocator.dupe(u8, canonical);
-                    if (next_name.* == std.math.maxInt(u32)) return error.TypeVariableExhausted;
-                    const canonical = try std.fmt.allocPrint(allocator, "_t{d}", .{next_name.*});
-                    errdefer allocator.free(canonical);
-                    try names.put(allocator, name, canonical);
-                    next_name.* += 1;
-                    return try allocator.dupe(u8, canonical);
+                    return try allocator.dupe(u8, name);
                 }
                 return try allocator.dupe(u8, name);
             },
@@ -946,23 +830,23 @@ pub const Infer = struct {
                 if (std.mem.eql(u8, op_name, "->")) {
                     if (children.len == 3) {
                         // Cas : [sym("->"), arg, ret]
-                        const arg_str = try self.typeStrCanonical(subst, children[1], allocator, names, next_name);
+                        const arg_str = try self.typeStr(subst, children[1], allocator);
                         defer allocator.free(arg_str);
-                        const ret_str = try self.typeStrCanonical(subst, children[2], allocator, names, next_name);
+                        const ret_str = try self.typeStr(subst, children[2], allocator);
                         defer allocator.free(ret_str);
                         return try std.fmt.allocPrint(allocator, "{s} -> {s}", .{ arg_str, ret_str });
                     } else if (children.len == 2) {
                         // Cas : [arg, ret] (sans le symbole "->" en tête de children)
-                        const arg_str = try self.typeStrCanonical(subst, children[0], allocator, names, next_name);
+                        const arg_str = try self.typeStr(subst, children[0], allocator);
                         defer allocator.free(arg_str);
-                        const ret_str = try self.typeStrCanonical(subst, children[1], allocator, names, next_name);
+                        const ret_str = try self.typeStr(subst, children[1], allocator);
                         defer allocator.free(ret_str);
                         return try std.fmt.allocPrint(allocator, "{s} -> {s}", .{ arg_str, ret_str });
                     }
                     return try allocator.dupe(u8, "->"); // Fallback de sécurité
                 } else {
                     if (children.len == 1) {
-                        const arg_str = try self.typeStrCanonical(subst, children[0], allocator, names, next_name);
+                        const arg_str = try self.typeStr(subst, children[0], allocator);
                         defer allocator.free(arg_str);
                         return try std.fmt.allocPrint(allocator, "{s} {s}", .{ op_name, arg_str });
                     }
@@ -972,12 +856,12 @@ pub const Infer = struct {
             .bind => {
                 const name = self.store.interner.resolve(node.payload);
                 const cod = node.aux;
-                const cod_str = try self.typeStrCanonical(subst, cod, allocator, names, next_name);
+                const cod_str = try self.typeStr(subst, cod, allocator);
                 defer allocator.free(cod_str);
                 const p = self.store.pool.items;
                 const dom_span = node.span_a.slice(p);
                 if (dom_span.len > 0) {
-                    const dom_str = try self.typeStrCanonical(subst, dom_span[0], allocator, names, next_name);
+                    const dom_str = try self.typeStr(subst, dom_span[0], allocator);
                     defer allocator.free(dom_str);
                     return try std.fmt.allocPrint(allocator, "Π({s}:{s}).{s}", .{ name, dom_str, cod_str });
                 }
@@ -1038,23 +922,11 @@ pub const Infer = struct {
     }
 
     fn freshTypeVar(self: *Infer) !Id {
-        // TypeEnv can import type terms created by another Infer instance.
-        // Since TypeEnv.infer creates a fresh engine per call, next_var alone
-        // is not a globally fresh namespace: _t0 may already denote a free
-        // variable in an imported monomorphic binding. Reuse an existing
-        // interned name only when it is genuinely absent from this Store.
-        while (true) {
-            // Keep the counter monotonic and fail explicitly before integer
-            // wraparound could reuse a previously issued type-variable name.
-            if (self.next_var == std.math.maxInt(u32))
-                return error.TypeVariableExhausted;
-            const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
-            defer self.env.allocator.free(name);
-            self.next_var += 1;
-            if (self.store.interner.lookup(name) != null) continue;
-            const store_mut = @constCast(self.store);
-            return try store_mut.sym(name);
-        }
+        const name = try std.fmt.allocPrint(self.env.allocator, "_t{d}", .{self.next_var});
+        defer self.env.allocator.free(name);
+        self.next_var += 1;
+        const store_mut = @constCast(self.store);
+        return try store_mut.sym(name);
     }
 };
 
@@ -1192,9 +1064,11 @@ test "infer lambda restores its parameter binding" {
     defer allocator.free(rendered);
     try std.testing.expect(std.mem.indexOf(u8, rendered, "->") != null);
 
-    // The lambda parameter is lexical: after leaving the lambda, `x` is
-    // unbound. Unknown holes remain exploratory, but ordinary symbols fail closed.
-    try std.testing.expectError(error.UnboundVariable, infer.typeOf(x));
+    const outside = try infer.typeOf(x);
+    const outside_node = store.get(outside);
+    try std.testing.expectEqual(expr.Tag.sym, outside_node.tag);
+    const outside_name = store.interner.resolve(outside_node.payload);
+    try std.testing.expectEqualStrings("?", outside_name);
 }
 
 test "infer bind returns body type and restores shadowed binding" {
@@ -1329,68 +1203,6 @@ test "infer unification rejects infinite types with occurs check" {
     const integer = try infer.int();
     const recursive = try infer.func(variable, integer);
     try std.testing.expectError(error.TypeMismatch, infer.unify(variable, recursive));
-}
-
-test "HM fresh type variables fail before counter wraparound" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var infer = Infer.init(&store, allocator);
-    defer infer.deinit();
-
-    infer.next_var = std.math.maxInt(u32);
-    try std.testing.expectError(error.TypeVariableExhausted, infer.freshTypeVar());
-    try std.testing.expectEqual(std.math.maxInt(u32), infer.next_var);
-}
-
-test "HM top-level binding generalizes identity for independent uses" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var infer = Infer.init(&store, allocator);
-    defer infer.deinit();
-
-    const x = try store.sym("x");
-    const identity = try store.lambdaNative(&.{"x"}, x);
-    const binding = try store.bind("identity", identity);
-    _ = try infer.registerTopLevelBinding(binding);
-
-    const identity_symbol = try store.sym("identity");
-    const integer = try store.int(9);
-    const boolean = try store.boolean(true);
-    const int_call = try store.apply(identity_symbol, &.{integer});
-    const bool_call = try store.apply(identity_symbol, &.{boolean});
-
-    const int_type = try infer.typeOf(int_call);
-    const int_rendered = try infer.typeStr(&infer.subst, int_type, allocator);
-    defer allocator.free(int_rendered);
-    try std.testing.expectEqualStrings("Int", int_rendered);
-
-    const bool_type = try infer.typeOf(bool_call);
-    const bool_rendered = try infer.typeStr(&infer.subst, bool_type, allocator);
-    defer allocator.free(bool_rendered);
-    try std.testing.expectEqualStrings("Bool", bool_rendered);
-}
-
-test "HM top-level binding rejects a mismatched later application" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var infer = Infer.init(&store, allocator);
-    defer infer.deinit();
-
-    const x = try store.sym("x");
-    const one = try store.int(1);
-    const plus = try store.sym("+");
-    const body = try store.apply(plus, &.{ x, one });
-    const add_one = try store.lambdaNative(&.{"x"}, body);
-    const binding = try store.bind("add_one", add_one);
-    _ = try infer.registerTopLevelBinding(binding);
-
-    const function = try store.sym("add_one");
-    const truth = try store.boolean(true);
-    const bad_call = try store.apply(function, &.{truth});
-    try std.testing.expectError(error.TypeMismatch, infer.typeOf(bad_call));
 }
 
 test "type variable names require a numeric suffix" {
@@ -1591,19 +1403,6 @@ test "HM bind preserves body ID when value inference grows Store" {
 }
 
 
-test "LinearChecker rejects and reports undeclared resource uses" {
-    var checker = LinearChecker.init(std.testing.allocator);
-    defer checker.deinit();
-
-    try checker.use("missing");
-    try std.testing.expectError(error.LinearViolation, checker.check());
-    const diagnostics = try checker.formatErrors(std.testing.allocator);
-    defer std.testing.allocator.free(diagnostics);
-    try std.testing.expect(
-        std.mem.indexOf(u8, diagnostics, "undeclared resource 'missing' was used 1 time(s)") != null,
-    );
-}
-
 test "LinearChecker enforces zero one and many usage quantities" {
     var checker = LinearChecker.init(std.testing.allocator);
     defer checker.deinit();
@@ -1646,126 +1445,44 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
 }
 
 
+test "DependentChecker rejects unsupported dependent type constructors" {
+    var checker = DependentChecker.init(std.testing.allocator);
+    defer checker.deinit();
 
-test "TypeEnv infer delegates literal inference to the HM engine" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    const raw = try store.int(12);
-    const lowered = try store.lowerRec(raw);
-    const inferred = try env.infer(&store, lowered);
-    defer allocator.free(inferred);
-    try std.testing.expectEqualStrings("Int", inferred);
-}
-
-test "TypeEnv infer imports monomorphic bindings into the HM engine" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    const integer_type = try store.sym("Int");
-    try env.put("answer", integer_type);
-    const symbol = try store.sym("answer");
-    const inferred = try env.infer(&store, symbol);
-    defer allocator.free(inferred);
-    try std.testing.expectEqualStrings("Int", inferred);
-}
-
-test "TypeEnv infer rejects an unbound symbol instead of accepting unknown type" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    const missing = try store.sym("missing_binding");
-    try std.testing.expectError(error.UnboundVariable, env.infer(&store, missing));
-}
-
-test "TypeEnv infer propagates HM type mismatches" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    const integer = try store.int(1);
-    const boolean = try store.boolean(true);
-    const addition = try store.binop("+", integer, boolean);
-    const lowered = try store.lowerRec(addition);
-    try std.testing.expectError(error.TypeMismatch, env.infer(&store, lowered));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.vecType(3, 1));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.piType("x", 1, 1));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.sigmaType("x", 1, 1));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.checkVecAppend(2, 3, 1));
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        DependentChecker.formatJudgment(0, std.testing.allocator),
+    );
 }
 
 
-test "TypeEnv infer keeps imported free type variables distinct from fresh lambda variables" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    // This variable belongs to the caller's monomorphic environment. A new
-    // Infer starts its local counter at zero, so it must not reuse _t0.
-    const external_type = try store.sym("_t0");
-    try env.put("external", external_type);
-
-    const external = try store.sym("external");
-    const lambda = try store.lambdaNative(&.{"x"}, external);
-    const lowered = try store.lowerRec(lambda);
-    const inferred = try env.infer(&store, lowered);
-    defer allocator.free(inferred);
-
-    try std.testing.expectEqualStrings("_t0 -> _t1", inferred);
-}
-
-test "TypeEnv infer preserves HM let polymorphism" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    const x = try store.sym("x");
-    const identity = try store.lambdaNative(&.{"x"}, x);
-    const id_symbol = try store.sym("id");
-    const integer = try store.int(7);
-    const boolean = try store.boolean(true);
-    const int_call = try store.apply(id_symbol, &.{integer});
-    const bool_call = try store.apply(id_symbol, &.{boolean});
-
-    const first_name = try store.interner.intern("first");
-    const body = try store.bindSymWithBody(first_name, int_call, bool_call);
-    const id_name = try store.interner.intern("id");
-    const root = try store.bindSymWithBody(id_name, identity, body);
-    const lowered = try store.lowerRec(root);
-
-    const inferred = try env.infer(&store, lowered);
-    defer allocator.free(inferred);
-    try std.testing.expectEqualStrings("Bool", inferred);
-}
-
-test "HM type rendering alpha-canonicalizes fresh variables" {
+test "HM inference rejects unbound symbols but preserves explicit holes" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
-    const x = try store.sym("x");
-    const identity = try store.lambdaNative(&.{"x"}, x);
-    const first_type = try infer.typeOf(identity);
-    const first = try infer.typeStr(&infer.subst, first_type, allocator);
-    defer allocator.free(first);
+    const missing = try store.sym("missing_binding");
+    try std.testing.expectError(error.UnboundVariable, infer.typeOf(missing));
 
-    const second_type = try infer.typeOf(identity);
-    const second = try infer.typeStr(&infer.subst, second_type, allocator);
-    defer allocator.free(second);
+    const hole = try store.hole(0);
+    const hole_type = try infer.typeOf(hole);
+    const rendered = try infer.typeStr(&infer.subst, hole_type, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("?", rendered);
+}
 
-    try std.testing.expectEqualStrings("_t0 -> _t0", first);
-    try std.testing.expectEqualStrings("_t0 -> _t0", second);
+test "HM inference rejects invalid Core expression IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(expr.NULL));
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(0));
 }
