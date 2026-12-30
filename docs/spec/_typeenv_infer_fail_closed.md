@@ -25,6 +25,11 @@ la généralisation et l'instanciation HM de `Infer`.
   en possède la mémoire et doit la libérer.
 - Les bindings importés sont monomorphes : cette API ne transporte pas de
   schémas polymorphes depuis un TypeEnv externe.
+- Les variables de type fraîches évitent désormais les noms déjà internés dans
+  le Store. Sans cette vérification, un moteur recréé avec un compteur local
+  réinitialisé à zéro pouvait confondre sa première variable `_t0` avec une
+  variable libre importée depuis le TypeEnv, imposant une égalité de types
+  qui n'était pas justifiée.
 - Les expressions Core non prises en charge par `Infer` continuent de
   retourner une erreur explicite.
 - Cette délégation implémente l'inférence HM prise en charge par le moteur,
