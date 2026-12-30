@@ -2080,10 +2080,12 @@ test "HM top-level binding group commit remains atomic under allocation failure"
         if (failing.has_induced_failure) {
             try std.testing.expectError(error.OutOfMemory, result);
             try std.testing.expectEqual(@as(usize, 0), infer.schemes.count());
+            try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
         } else {
             try result;
             try std.testing.expectEqual(@as(usize, 2), infer.schemes.count());
         }
+        try std.testing.expect(infer.active_trail == null);
         infer.deinit();
     }
 }
