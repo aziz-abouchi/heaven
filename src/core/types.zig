@@ -226,8 +226,31 @@ pub const LinearChecker = struct {
     }
 
     pub fn formatErrors(self: *LinearChecker, allocator: std.mem.Allocator) ![]u8 {
-        _ = self;
-        return allocator.dupe(u8, "") catch return error.OutOfMemory;
+        var output = std.ArrayListUnmanaged(u8){};
+        errdefer output.deinit(allocator);
+        var it = self.declared.iterator();
+        while (it.next()) |entry| {
+            const name = entry.key_ptr.*;
+            const expected = entry.value_ptr.*;
+            const actual = self.usage.get(name) orelse .zero;
+            const satisfied = switch (expected) {
+                .zero => actual == .zero,
+                .one => actual == .one,
+                .many => true,
+            };
+            if (satisfied) continue;
+            const line = try std.fmt.allocPrint(
+                allocator,
+                "  linearity violation: {s} expects {s} use(s), observed {s}\\n",
+                .{ name, expected.format(), actual.format() },
+            );
+            defer allocator.free(line);
+            try output.appendSlice(allocator, line);
+        }
+        if (output.items.len == 0) {
+            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\\n");
+        }
+        return try output.toOwnedSlice(allocator);
     }
 };
 
