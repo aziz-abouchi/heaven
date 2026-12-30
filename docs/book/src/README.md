@@ -1,5 +1,11 @@
 # Heaven
 
+> **Édition v1 — archive historique.** Cette édition est conservée pour
+> retracer les choix pédagogiques et techniques antérieurs. Elle n'est pas
+> la référence de l'état courant : utiliser le [livre v2](../src-v2/SUMMARY.md),
+> le [registre des chantiers](../../spec/_workstreams.md) et les sources de
+> vérité datées avant de déduire qu'une fonctionnalité est disponible.
+
 **Livre de référence du langage Heaven**
 
 Ce livre est organisé comme un parcours progressif, puis comme une
