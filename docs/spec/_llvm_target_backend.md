@@ -28,14 +28,14 @@ Ce bénéfice n'est pas gratuit : coût de compilation, taille des dépendances/
 
 Le fichier `src/core/mir/typed.zig` sépare l'identité logique, la classe de représentation et le layout, mais `ValueMetadata` porte actuellement un champ `layout: ?Layout`. La structure `Layout` décrit taille, alignement, offsets de champs et taille du tag.
 
-Ce fait observé ne suffit pas à conclure qu'un layout hôte est actuellement réutilisé à tort : il faut encore auditer tous les producteurs et consommateurs. Il révèle néanmoins une frontière à rendre explicite avant d'étendre les backends.
+Les contrats M0/M1 existants précisent déjà que le layout physique relève d'une policy cible et reste facultatif avant la passe de cible. L'audit ciblé de `MirFunction` n'a pas trouvé de producteur assignant actuellement un layout explicite dans les chemins de propagation inspectés. Aucun bug de réutilisation inter-cible n'est donc établi. Le point restant est que `Layout` ne porte pas lui-même d'identité de triple, ABI, data layout ou version de policy : lorsque la matérialisation commencera, la compatibilité de cible ne sera pas vérifiable à partir de cette valeur seule.
 
 Décision cible :
 
 - Les propriétés intrinsèques du type logique restent dans la MIR canonique.
 - Les contraintes de représentation restent explicites, sans supposer un layout physique.
 - Un layout physique est une décision de spécialisation, identifié par triple, ABI, data layout et version des règles de layout.
-- Une Target MIR peut référencer ce layout par identifiant/version ; elle ne doit pas le réinjecter dans une métadonnée canonique partagée sans provenance de cible.
+- Préférer une table latérale de layouts dans la Target MIR, ou un `TargetLayoutId` explicite contenant triple, ABI, data layout et version de policy ; les métadonnées canoniques logiques/QTT ne doivent pas absorber une décision ABI.
 - Les caches de layout et de Target MIR doivent inclure toutes les entrées qui peuvent changer taille, alignement, offsets ou conventions de passage.
 - Tant que le layout requis n'est pas résolu, un lowering qui en dépend doit échouer explicitement.
 
