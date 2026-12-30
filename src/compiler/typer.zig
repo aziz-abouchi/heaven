@@ -216,8 +216,8 @@ pub const Typer = struct {
     }
 
     /// Run the HM engine over source roots in declaration order.
-    /// Builtins currently receive the permissive unknown type until their
-    /// authoritative signatures are represented in the Core environment.
+    /// Complete Core signatures are imported first; only builtins without
+    /// authoritative contracts retain the explicit unknown type.
     pub fn checkRoots(self: *Typer, roots: []const Id) void {
         var engine = types_mod.Infer.init(self.store, self.allocator);
         defer engine.deinit();
