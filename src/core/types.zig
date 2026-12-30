@@ -305,8 +305,10 @@ pub const TypeEnv = struct {
     }
 
     /// Infère le type d'une expression identifiée par `id` dans `store`.
-    /// STUB : à remplacer par une vraie inférence (unification / TypeEnv).
-    /// Retourne toujours "Int" pour l'instant, sauf si introuvable → "Unknown".
+    ///
+    /// Cette API n'est pas encore implémentée. Elle échoue explicitement au
+    /// lieu de retourner un type arbitraire qui pourrait être pris pour un
+    /// résultat de vérification.
     pub fn infer(
         self: *TypeEnv,
         store: anytype,
@@ -315,7 +317,7 @@ pub const TypeEnv = struct {
         _ = self;
         _ = store;
         _ = id;
-        return "Int";
+        return error.ExtensionNotLowered;
     }
 };
 
@@ -1440,4 +1442,15 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
     defer std.testing.allocator.free(diagnostics);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_unused expects 0 use(s), observed 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_used") == null);
+}
+
+
+test "TypeEnv infer stub fails closed instead of claiming Int" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    try std.testing.expectError(error.ExtensionNotLowered, env.infer(&store, @as(Id, 0)));
 }
