@@ -4597,7 +4597,12 @@ const id = try self.qualifyCtorPattern(parsed);
         };
 
         // 3. Rendu : Infer.typeStr gère ->, List, Π, _tN, ?
-        return inf.typeStr(&inf.subst, ty, self.allocator);
+        return inf.typeStr(&inf.subst, ty, self.allocator) catch |err| {
+            // typeStr can propagate the full HM error set. Keep the public
+            // HeavenError boundary stable and report rendering failures as
+            // textual type diagnostics, just like typeOf failures above.
+            return std.fmt.allocPrint(self.allocator, "type error: {}", .{err});
+        };
     }
 
     pub fn evalGreenExpr(self: *Heaven, src: []const u8) HeavenError![]u8 {
