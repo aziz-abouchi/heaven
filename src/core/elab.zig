@@ -1765,25 +1765,38 @@ fn elaborateSourceImpl(
     source: []const u8,
     registry: ?*engine_expr.FunctionRegistry,
 ) !Id {
-    // Tente l'élaboration via le pipeline moderne HIR -> CoreLowerer
-    if (elaborateViaCoreLowerer(allocator, store, source)) |root_id| {
+    if (source.len > 10 * 1024 * 1024 or source.len > std.math.maxInt(u32)) {
+        return error.SourceTooLarge;
+    }
+
+    // The legacy fallback is allowed only for a genuinely unsupported node.
+    // Parser setup, syntax, allocation and other fatal errors must propagate.
+    const modern_root = elaborateViaCoreLowerer(allocator, store, source) catch |err| switch (err) {
+        error.UnsupportedNode => null,
+        else => return err,
+    };
+    if (modern_root) |root_id| {
         var checker = TypeChecker.init(allocator, store);
         var ctx = TypingContext.init(allocator);
         defer ctx.deinit();
         _ = checker.inferType(&ctx, root_id) catch {};
         return root_id;
-    } else |_| {}
-    if (platform.target.is_wasm) {
-        return error.UnsupportedNode;
     }
-    const parser = ts.ts_parser_new();
-    defer ts.ts_parser_delete(parser);
-    _ = ts.ts_parser_set_language(parser, platform.tree_sitter_heaven());
+    if (platform.target.is_wasm) return error.UnsupportedNode;
 
-    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len));
+    const parser = ts.ts_parser_new() orelse return error.ParserAllocationFailed;
+    defer ts.ts_parser_delete(parser);
+    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) {
+        return error.GrammarUnavailable;
+    }
+
+    const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse {
+        return error.ParseFailed;
+    };
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) return error.InvalidSyntax;
     var elab = Elaborator{ .allocator = allocator, .store = store, .source = source, .registry = registry };
     const root_id = try elab.elaborate(root);
 

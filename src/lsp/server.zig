@@ -6,9 +6,15 @@ const ts = platform.ts;
 pub fn runLsp(allocator: std.mem.Allocator) anyerror!void {
     // platform.debug.print("Heaven LSP starting...\n", .{});
 
-    const parser = ts.ts_parser_new() orelse return;
+    const parser = ts.ts_parser_new() orelse {
+        platform.debug.print("LSP startup failed: Tree-sitter parser allocation failed\n", .{});
+        return error.ParserAllocationFailed;
+    };
     defer ts.ts_parser_delete(parser);
-    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) return;
+    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) {
+        platform.debug.print("LSP startup failed: Heaven grammar is unavailable\n", .{});
+        return error.GrammarUnavailable;
+    }
 
     var doc_text: ?[]u8 = null;
     defer if (doc_text) |t| allocator.free(t);
