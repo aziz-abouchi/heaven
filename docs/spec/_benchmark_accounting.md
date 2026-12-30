@@ -90,3 +90,10 @@ Le délai est un mécanisme d'arrêt best-effort piloté par les observations du
 Le résultat observable du benchmark est exclusivement `stdout`. Les diagnostics et traces de débogage sur `stderr` ne valident jamais un résultat. Les fixtures Zig doivent écrire explicitement avec `std.fs.File.stdout().writeAll`; `std.debug.print` écrit sur stderr dans Zig 0.15.2 et ne convient donc pas au contrat. Le test du manifeste vérifie ce point pour chaque fixture Zig, en plus de l'empreinte Git blob.
 
 Chaque workload ne peut déclarer qu'une implémentation par langage (comparaison insensible à la casse). Le validateur rejette les doublons afin d'éviter qu'une ligne remplace ou masque une autre implémentation dans les rapports.
+
+
+## Changements de compilateur et invalidation des résultats
+
+Une modification du lowering MIR ou d'un backend peut invalider les conclusions d'un benchmark même si les fixtures ne changent pas. Le workflow GREEN & FAST déclenche donc une campagne PR également lorsque `src/backend/mir_qbe.zig`, `src/core/mir/compile.zig` ou `src/core/mir/types.zig` changent. La campagne PR mesure le commit d'intégration synthétique ; elle ne doit pas être présentée comme une mesure de `main` seul.
+
+Pour le prototype d'inlining `peek_int64` / `poke_int64` (#946/#947), comparer les deux versions sur le même hôte et avec des sources/outputs identiques. La campagne PR seule ne remplace pas une campagne appariée A/B, car deux commits exécutés à des instants distincts ne contrôlent pas la dérive de l'hôte. Conserver les sorties brutes, les versions QBE/compiler et l'IL/assembleur.
