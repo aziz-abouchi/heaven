@@ -378,3 +378,24 @@ acteurs River et workloads Hab avant de publier un classement global.
 Voir [bench/compare/README.md](../../bench/compare/README.md) pour le protocole,
 les limites et l'extension du manifeste.
 
+
+
+## Profils WASM et WASI : séparation obligatoire (2026-12-30)
+
+La commande historique `bench-wasm` mesure un module WebAssembly Core exécuté par Wasmtime. Elle ne constitue pas, à elle seule, une mesure du profil WASI : la présence d'un runtime Wasmtime ne prouve ni l'usage de WASI Preview 1 ni la génération d'un composant WASI.
+
+La couverture actuelle doit être déclarée ainsi :
+
+| Profil | État | Ce qui peut être mesuré |
+|---|---|---|
+| WebAssembly Core / Wasmtime | existant via `bench-wasm` | compilation/chargement selon le runner, startup, calcul, wall/CPU/RSS si collectés |
+| WASI Preview 1 / Wasmtime | cible d'exécution existante, benchmark dédié non établi par `bench-wasm` | mêmes workloads avec imports WASI explicites, droits préaccordés et arguments/env documentés |
+| WASI Component Model 0.3.3 | non implémenté comme cible Heaven à ce stade | aucune performance à publier avant génération, validation et exécution d'un composant réel |
+
+Un benchmark WASI dédié devra séparer au minimum : compilation du module/composant, validation, instantiation, startup, premier appel, warmup, steady-state, appels aux interfaces hôtes, teardown et coût end-to-end. Les mesures doivent préciser les imports et droits accordés, le runtime/version, le profil WASI exact, le world WIT, les feature gates et les versions de `wasm-tools`/Wasmtime.
+
+Pour Preview 1, comparer le même workload Heaven compilé en WASM Core sans imports WASI et en module WASI Preview 1 seulement si le travail utile et les effets observables sont identiques. Pour Component Model 0.3.3, ajouter un profil distinct après implémentation : coût Canonical ABI, marshalling/unmarshalling, copies, ressources/handles, async/future/stream et threading coopératif doivent être isolés. Ne pas agréger Core, Preview 1 et Component Model dans une seule ligne « WASM ».
+
+Les résultats doivent conserver taille du module/composant, mémoire initiale/peak, CPU, wall, énergie package (avec portée explicite), nombre et coût des crossings, allocations/copies si instrumentées, ainsi que les erreurs/timeouts. Les métriques indisponibles restent null. Une comparaison native/WASI ne doit jamais masquer les coûts de sandbox, runtime ou interface hôte.
+
+**État :** protocole ajouté ; aucun benchmark WASI dédié ni résultat WASI 0.3.3 n'est revendiqué par cette tranche.
