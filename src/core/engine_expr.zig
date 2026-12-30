@@ -327,10 +327,16 @@ pub const Process = struct {
         return message;
     }
 
-    /// Restore a message that was dequeued but not processed. This is used on
-    /// evaluator error/suspension and preserves FIFO priority over later items.
+    /// Restore a message that was dequeued but not processed. Reuse the consumed
+    /// prefix slot when available, avoiding allocation on the normal error path.
+    /// This preserves FIFO priority over all later messages.
     pub fn requeueFront(self: *Process, allocator: std.mem.Allocator, message: expr.Id) !void {
-        try self.mailbox.insert(allocator, self.mailbox_head, message);
+        if (self.mailbox_head > 0) {
+            self.mailbox_head -= 1;
+            self.mailbox.items[self.mailbox_head] = message;
+            return;
+        }
+        try self.mailbox.insert(allocator, 0, message);
     }
 
     pub fn deinit(self: *Process, allocator: std.mem.Allocator) void {
