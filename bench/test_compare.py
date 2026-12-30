@@ -224,7 +224,7 @@ class GreenFastHarnessTests(unittest.TestCase):
         result = run_measured([sys.executable, "-c", "import time; time.sleep(2)"], 0.02)
         self.assertEqual(result["status"], "timeout")
 
-    @unittest.skipUnless(hasattr(__import__("os"), "pidfd_open"), "Linux pidfd is unavailable")
+    @unittest.skipUnless(hasattr(__import__("os"), "pidfd_open") and hasattr(__import__("select"), "poll"), "Linux pidfd polling is unavailable")
     def test_pidfd_wait_avoids_millisecond_parent_polling(self):
         import os
         try:
