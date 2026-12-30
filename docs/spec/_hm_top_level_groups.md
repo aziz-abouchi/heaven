@@ -176,3 +176,21 @@ point d'injection OOM, il distingue l'ancien schéma polymorphe
 avec `Bool` doit encore produire `Bool`; après succès, il doit produire
 `Int`. Cela vérifie le comportement observable de la restauration, et pas
 seulement le nombre d'entrées de la table.
+
+
+## Restauration d'un groupe remplaçant des schémas existants
+
+Le test `HM top-level binding group restores replaced schemes after OOM`
+complète le test d'atomicité d'un groupe initial. Il installe d'abord un
+schéma polymorphe `Int -> Int` (identité), puis tente de le remplacer dans
+un groupe contenant une seconde déclaration. `FailingAllocator` injecte
+l'échec à 96 positions successives de la séquence d'allocation.
+
+Après chaque tentative, le test applique le nom remplacé à un argument `Int`
+et vérifie le type de retour : `Int` si l'ancien schéma identité a été restauré,
+`Bool` si le remplacement par une fonction constante `Bool` a été commis.
+
+Le test contrôle aussi la désactivation du journal transactionnel et libère
+le moteur HM après chaque itération. Il vérifie une restauration observable
+sur ce scénario précis ; il ne démontre ni l'absence générale de fuite, ni
+l'atomicité de toutes les opérations du moteur.
