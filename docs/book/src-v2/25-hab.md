@@ -14,9 +14,27 @@ serveur statique en Heaven pur. Ce qui manque, c'est le **côté
 navigateur** : un composant qui prend un modèle, le rend, et le met
 à jour.
 
-Hab est ce framework. Ses modules Heaven se trouvent dans `lib/hab/`
-et leurs tests dans `tests/hab/`. Les nombres de fichiers et de tests
-sont des détails de dépôt, pas un contrat de l'API :
+Hab est le **framework Web général de Heaven**, pas seulement une
+bibliothèque MVU ni l'IDE Studio. Son périmètre architectural couvre
+l'organisation des applications Web, le modèle et le rendu d'interface,
+le routage, l'intégration au serveur et au runtime navigateur, ainsi que
+les outils de développement qui s'y connectent. MVU et les optiques
+constituent son modèle de composition ; ils ne résument pas à eux seuls
+le framework.
+
+Il faut toutefois séparer ce périmètre de la livraison actuelle :
+les modules `lib/hab/` et leurs tests couvrent aujourd'hui surtout
+l'application MVU, le rendu HTML et le routage. Le serveur natif et les
+pages Studio sont des intégrations distinctes, encore partielles ; les
+services workspace, build, test, run, proof, diagnostics et gestion des
+processus/ressources ne doivent pas être présentés comme une plateforme
+Hab complète tant que leurs contrats, implémentations et tests de bout
+en bout ne sont pas raccordés. Studio est une application construite
+sur Hab, pas la définition ni la limite de Hab.
+
+Les modules Heaven actuels se trouvent dans `lib/hab/` et leurs tests
+dans `tests/hab/`. Les nombres de fichiers et de tests sont des détails
+de dépôt, pas un contrat de l'API :
 
 | Module | Rôle | Tests |
 |---|---|---|
