@@ -4,7 +4,7 @@ Cet interlude relie la méthode GREEN & FAST aux décisions prises à partir des
 
 ## Ce que les mesures disent
 
-La campagne smoke mainline compare trois charges : somme de carrés, accès mémoire et Fibonacci récursif. Heaven obtient respectivement 4,781 ms, 10,113 ms et 9,040 ms en médiane. Les résultats détaillés, intervalles bootstrap, CPU, RSS, provenance et réserves sont publiés dans [la revue GREEN & FAST du 30 décembre](../../../benchmarks/green-fast-2026-12-30.md).
+La campagne smoke mainline compare trois charges : somme de carrés, accès mémoire et Fibonacci récursif. Heaven obtient respectivement 4,781 ms, 10,113 ms et 9,040 ms en médiane. Les résultats détaillés, intervalles bootstrap, CPU, RSS, provenance et réserves sont publiés dans [la revue GREEN & FAST du 30 décembre](../../benchmarks/green-fast-2026-12-30.md).
 
 La campagne ne comporte que trois exécutions effectives par implémentation. Son intervalle bootstrap à 95 % ne doit pas être lu comme une estimation robuste de la variabilité générale. Le rapport indique aussi `environment.dirty=true`. Il s'agit d'une photographie diagnostique, pas d'une baseline propre.
 
