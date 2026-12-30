@@ -1387,3 +1387,10 @@ Priorités parallèles :
 - F, recherche/formalisation : le noyau dépendant minimal et la comparaison CCHM/Cartesian restent des gates séparés ; aucune extension cubique de production avant soundness et beta-conversion.
 
 Cette synchronisation ne marque aucun de ces chantiers comme terminé. Elle met à jour les références de commit et les critères de promotion des résultats.
+
+
+### Optimisation QBE issue de la revue GREEN & FAST (#946)
+
+Le workload mémoire expose un candidat précis à mesurer : les intrinsics `peek_int64` et `poke_int64` deviennent des `.extern_call` MIR, puis des appels à des helpers QBE qui calculent l'adresse et réalisent le load/store. La fixture fait un million de lectures et un million d'écritures. Une spécialisation inline ciblée peut éviter ces appels si QBE ne les élimine pas déjà.
+
+Ce point est une **observation statique**, pas un profil ni une preuve de cause. Le travail est suivi dans [#946](https://github.com/aziz-abouchi/heaven/issues/946), relié à #899 (profilage) et #926 (campagne appariée). Aucun patch backend ne doit précéder les tests de sémantique et la comparaison de l'IL QBE/assembleur. La soundness du Typer (#840/#889/#907), le runtime/continuations, QTT, Hab, Studio et la recherche restent des axes parallèles indépendants.
