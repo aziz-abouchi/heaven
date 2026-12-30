@@ -1404,3 +1404,12 @@ Le code généré conserve deux appels récursifs directs et matérialise les co
 ### QBE — contrôle F6 et provenance des captures
 
 La matérialisation booléenne suivie d'un retest est déjà documentée comme F6 dans `docs/spec/_representation_model.md`. La capture #62 la confirme aussi dans memory_touch. #899 suit l'étude d'un branchement direct conditionné par l'usage SSA exclusif : ne pas éliminer une valeur booléenne qui a d'autres consommateurs. Le workflow #950 produit maintenant des checksums relatifs et vérifie le manifeste avant upload ; la prochaine campagne doit valider cette chaîne, ainsi que l'identité et le hash du binaire QBE.
+
+
+### QBE — campagne #86 terminée
+
+La campagne #86 (run 52794381662, artefact 18259781704) a terminé avec 101 mesures effectives par implémentation. Archive SHA-256 : `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. Le JSON identifie le commit d'intégration `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`, dirty=false avant/après, sur Intel Xeon 6975P-C (4 CPU visibles). Les checksums des huit captures et de toolchain.txt passent ; QBE 1.3 et son SHA-256 sont enregistrés.
+
+Heaven mesure 3,5408 ms (sum_squares), 5,8158 ms (memory_touch) et 7,8023 ms (Fibonacci). Les ratios Heaven/C sont 1,434×, 1,040× et 2,216×. La comparaison #62/#86 n'est pas appariée (hôtes et arbres différents), donc aucun gain/régression n'est attribué au prototype. Rapport : [campagne #86](benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
+
+**Actions :** (1) #946, A/B baseline/candidate apparié sur le même hôte, AB/BA randomisé, 101+ paires ; (2) #899, profilage Fibonacci et F6 séparés ; (3) #926, fixtures boucle/boucle et récursion/récursion pour isoler les stratégies ; (4) #928, mesurer V/E et coût SCC avant remplacement. Aucun résultat de performance n'est déclaré tant que les expériences dédiées ne sont pas terminées.
