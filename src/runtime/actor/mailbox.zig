@@ -81,11 +81,13 @@ pub const Mailbox = struct {
     };
 
     fn validateAdmission(self: *const Mailbox, payload_len: usize) !Admission {
-        if (self.limits.max_messages) |limit| {
-            if (self.len() >= limit) return MailboxError.Full;
-        }
+        // Reject intrinsically oversized payloads before checking queue
+        // saturation, so the diagnostic does not depend on current occupancy.
         if (self.limits.max_payload_bytes) |limit| {
             if (payload_len > limit) return MailboxError.PayloadTooLarge;
+        }
+        if (self.limits.max_messages) |limit| {
+            if (self.len() >= limit) return MailboxError.Full;
         }
 
         const next_queued = std.math.add(usize, self.queued_bytes, payload_len) catch
