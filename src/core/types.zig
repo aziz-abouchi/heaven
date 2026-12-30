@@ -1047,6 +1047,27 @@ test "HM resolveDeep rebuilds an application after substitution" {
     try std.testing.expectEqualStrings("Int -> Bool", rendered);
 }
 
+test "HM instantiation of a monomorphic arrow does not grow the Store" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const integer = try infer.int();
+    const boolean = try infer.bool();
+    const function_type = try infer.func(integer, boolean);
+    const scheme = TypeScheme{
+        .ty = function_type,
+        .quantified = &.{},
+    };
+    const store_len_before = store.len();
+
+    const instantiated = try infer.instantiate(scheme);
+    try std.testing.expectEqual(function_type, instantiated);
+    try std.testing.expectEqual(store_len_before, store.len());
+}
+
 test "HM resolveDeep preserves an already-resolved application" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
