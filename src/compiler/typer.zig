@@ -574,6 +574,40 @@ test "Typer checkRoots imports complete Core function signatures" {
     try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
 }
 
+test "Typer checkRoots imports multi-parameter Core signatures as curried arrows" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const bool_ty = try store.sym("Bool");
+    const first_name = try store.interner.intern("first");
+    const second_name = try store.interner.intern("second");
+    try store.setFunctionSignature(
+        "native_select",
+        &.{
+            .{ .name = first_name, .ty = bool_ty },
+            .{ .name = second_name, .ty = bool_ty },
+        },
+        bool_ty,
+    );
+
+    const yes = try store.boolean(true);
+    const no = try store.boolean(false);
+    const integer = try store.int(0);
+    const valid = try store.apply(try store.sym("native_select"), &.{ yes, no });
+    const invalid_second = try store.apply(try store.sym("native_select"), &.{ yes, integer });
+    const roots = [_]Id{ valid, invalid_second };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
 test "Typer checkRoots does not invent types for partial Core signatures" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
