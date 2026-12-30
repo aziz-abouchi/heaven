@@ -4,6 +4,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 ## Architecture et pilotage
 
+- [`../ENVIRONMENT.md`](../ENVIRONMENT.md) — reference des variables d'environnement, valeurs par defaut, portees, risques et limites de portabilite.
+
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — architecture consolidée : six composants propriétaires, quatre programmes, contrats transversaux et règles de non-duplication.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des axes de livraison, rattachés à l'architecture consolidée.
 
