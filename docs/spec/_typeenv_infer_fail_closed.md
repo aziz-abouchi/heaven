@@ -435,3 +435,28 @@ Le buffer reste un allocateur circulaire rudimentaire : lorsqu'il manque de plac
 ### Validation
 
 Le test statique `tests/wasm_input_bounds_contract.js` vérifie le rejet des tailles nulles et supérieures à la capacité, l'utilisation du contrôle par soustraction et l'absence de l'addition non vérifiée. Aucune mesure de performance n'est revendiquée.
+
+
+## Pointeurs externes WASM : plafonds de longueur et remplacement de réponse
+
+### Problèmes observés
+
+- `send_work_steal_response` ignorait `peer_id_len`, lisait systématiquement 16 octets et pouvait allouer une réponse de taille arbitraire.
+- Une nouvelle réponse remplaçait `pending_response` sans libérer l'ancienne allocation.
+- `restore_egraph_state` acceptait une longueur sans plafond alors que la sérialisation locale est produite dans un buffer fixe de 64 Kio.
+- Les chemins de messages réseau et de complétion acceptaient des longueurs sans plafond local.
+
+### Corrections
+
+- La réponse work-steal exige un identifiant d'au moins 16 octets et un payload non vide ne dépassant pas 1 Mio.
+- Le nouveau payload est copié avant le remplacement ; l'ancienne réponse en attente est libérée après la copie réussie.
+- La restauration refuse les snapshots inférieurs à 8 octets ou supérieurs à 64 Kio avant de construire la tranche.
+- Les messages réseau sont plafonnés à 1 Mio ; les préfixes de complétion et les entrées de `wasm_entry_process_input` sont plafonnés à 4096 octets.
+
+### Limites de sécurité
+
+Ces contrôles bornent les longueurs, mais ne démontrent pas que les pointeurs fournis par JavaScript appartiennent à la mémoire linéaire WASM ni que leur plage est encore valide. Cette propriété doit être garantie par les wrappers JS ou par une API recevant des offsets dans une mémoire connue. Le format de restauration n'est pas encore validé transactionnellement : des données malformées peuvent encore provoquer une restauration partielle. Ces deux points restent ouverts.
+
+### Validation
+
+Le test statique `tests/wasm_input_bounds_contract.js` vérifie les plafonds, la vérification de longueur de l'identifiant et la libération de l'ancienne réponse. Il ne remplace ni les tests adversariaux WASM ni une validation complète du format sérialisé.
