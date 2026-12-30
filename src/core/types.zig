@@ -1023,6 +1023,7 @@ test "HM unification rejects an unknown hole as a proof of compatibility" {
     const integer = try infer.int();
     try std.testing.expectError(error.IncompleteType, infer.unify(hole, integer));
     try std.testing.expectError(error.IncompleteType, infer.unify(integer, hole));
+    try std.testing.expectError(error.IncompleteType, infer.unify(hole, hole));
 }
 
 test "infer — fresh type variable skips interned user names" {
