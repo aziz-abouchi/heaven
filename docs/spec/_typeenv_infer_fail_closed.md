@@ -500,3 +500,10 @@ Le test statique vérifie la conversion contrôlée des tags, les bornes des ré
 Le producteur du snapshot vérifie désormais que le nombre de nœuds, le nombre de classes et le nombre de membres de chaque classe sont représentables sur 32 bits avant les conversions de type. Cela évite qu'une conversion entière déclenche un trap avant que le writer puisse retourner son échec.
 
 Le buffer de sortie reste plafonné à 64 Kio : un snapshot qui ne tient pas dans ce format retourne toujours le pointeur nul. Aucun changement de format ni gain de performance n'est revendiqué. Le test statique vérifie les trois préconditions.
+
+
+### Prévalidation de la taille à l'export EGraph
+
+Avant d'écrire le snapshot, l'exporteur calcule sa taille encodée avec des additions et multiplications vérifiées : en-têtes, nœuds (9 octets chacun), en-têtes de classes et membres (4 octets chacun). Si le calcul déborde ou si la taille dépasse le buffer fixe de 64 Kio, l'export retourne le pointeur nul avant toute sérialisation.
+
+Cela évite de parcourir et d'écrire un préfixe voué à être rejeté par le writer. Le contrôle ne change pas le format et ne constitue pas une mesure de gain de performance. Le test statique vérifie les calculs et la limite.
