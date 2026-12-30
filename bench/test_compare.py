@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent / "compare"))
 from run import (bootstrap_median_ci, command_output, counterbalanced_round_order, energy_delta, expand,
                  implementation_metadata, is_dominated, median_absolute_deviation, observed_output,
                  pareto_axes, command_version, parse_version_output, percentile, run_measured,
-                 dirty_from_status, git_status_snapshot)
+                 dirty_from_status, git_status_snapshot, UNAVAILABLE_METRIC_REASONS)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
@@ -157,6 +157,13 @@ class GreenFastHarnessTests(unittest.TestCase):
                 for field in ("numeric_representation", "memory_management",
                               "access_semantics", "implementation_strategy"):
                     self.assertTrue(implementation.get(field), f"{language} missing {field}")
+
+    def test_uninstrumented_metrics_have_explicit_reasons(self):
+        self.assertEqual(set(UNAVAILABLE_METRIC_REASONS), {
+            "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason"
+        })
+        for reason in UNAVAILABLE_METRIC_REASONS.values():
+            self.assertTrue(reason.startswith("not_instrumented:"))
 
     def test_metadata_survives_unavailable_toolchains(self):
         metadata = implementation_metadata(

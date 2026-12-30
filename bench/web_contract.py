@@ -36,10 +36,13 @@ def _metric(
     source: str | None,
     method: str,
     available: bool | None = None,
+    unavailable_reason: str | None = None,
 ) -> dict[str, Any]:
     _validate_finite_number(value, "metric")
     if value is not None:
         status = "measured"
+    elif unavailable_reason:
+        status = "not_instrumented"
     elif available is False:
         status = "unavailable"
     else:
@@ -54,6 +57,7 @@ def _metric(
         "method": method,
         "precision": "runner-reported",
         "status": status,
+        "reason": unavailable_reason,
     }
 
 
@@ -158,8 +162,9 @@ def normalize_report(report: dict[str, Any]) -> dict[str, Any]:
                     "cpu_median": _metric(impl.get("cpu_median_seconds"), "s", impl.get("cpu_scope") or _scope_from_source(cpu_source), cpu_source, "median", impl.get("cpu_available")),
                     "rss_median": _metric(impl.get("rss_median_kib"), "KiB", impl.get("rss_scope") or _scope_from_source(rss_source), rss_source, "median", impl.get("rss_available")),
                     "energy_median": _metric(impl.get("energy_median_uj"), "uJ", impl.get("energy_scope") or "package", energy_source, "median", impl.get("energy_available")),
-                    "allocation_count": _metric(impl.get("allocation_count"), "allocations", impl.get("allocation_scope"), impl.get("allocation_source"), "count"),
-                    "allocated_bytes": _metric(impl.get("allocated_bytes"), "bytes", impl.get("allocation_scope"), impl.get("allocation_source"), "sum"),
+                    "allocation_count": _metric(impl.get("allocation_count"), "allocations", impl.get("allocation_scope"), impl.get("allocation_source"), "count", unavailable_reason=impl.get("allocation_count_reason")),
+                    "allocated_bytes": _metric(impl.get("allocated_bytes"), "bytes", impl.get("allocation_scope"), impl.get("allocation_source"), "sum", unavailable_reason=impl.get("allocated_bytes_reason")),
+                    "copied_bytes": _metric(impl.get("copied_bytes"), "bytes", impl.get("copy_scope"), impl.get("copy_source"), "sum", unavailable_reason=impl.get("copied_bytes_reason")),
                 },
                 "samples": samples,
             })

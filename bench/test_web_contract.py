@@ -29,6 +29,9 @@ def sample_report():
                 "rss_median_kib": 512, "energy_median_uj": None,
                 "cpu_available": True, "rss_available": True, "energy_available": False,
                 "allocation_count": None, "allocated_bytes": None, "copied_bytes": None,
+                "allocation_count_reason": "not_instrumented: allocator calls are not counted",
+                "allocated_bytes_reason": "not_instrumented: allocator bytes are not counted",
+                "copied_bytes_reason": "not_instrumented: copy operations are not attributed",
                 "pareto_axes": ["wall_median_seconds", "rss_median_kib"],
                 "pareto_dominated": False,
                 "runs": [{
@@ -56,6 +59,18 @@ class WebContractTests(unittest.TestCase):
         self.assertEqual(record["metrics"]["energy_median"]["status"], "unavailable")
         self.assertIsNone(record["metrics"]["energy_median"]["value"])
         self.assertEqual(record["samples"], sample_report()["workloads"][0]["implementations"][0]["runs"])
+
+    def test_uninstrumented_metrics_preserve_null_and_explain_why(self):
+        metrics = normalize_report(sample_report())["records"][0]["metrics"]
+        for name, reason in (
+            ("allocation_count", "allocator calls are not counted"),
+            ("allocated_bytes", "allocator bytes are not counted"),
+            ("copied_bytes", "copy operations are not attributed"),
+        ):
+            with self.subTest(metric=name):
+                self.assertIsNone(metrics[name]["value"])
+                self.assertEqual(metrics[name]["status"], "not_instrumented")
+                self.assertIn(reason, metrics[name]["reason"])
 
     def test_environment_sources_are_fallback_and_metadata_survives(self):
         report = sample_report()

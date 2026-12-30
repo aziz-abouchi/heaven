@@ -21,6 +21,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = Path(__file__).with_name("manifest.json")
 
+# Explicitly distinguish absent instrumentation from measured zero or a missing
+# field. These reasons are emitted with null values until counters are wired to
+# allocator/copy boundaries; no estimate is inferred from RSS or wall time.
+UNAVAILABLE_METRIC_REASONS = {
+    "allocation_count_reason": "not_instrumented: Heaven allocator boundaries are not yet counted",
+    "allocated_bytes_reason": "not_instrumented: allocator requested/committed bytes are not yet counted",
+    "copied_bytes_reason": "not_instrumented: copy and move operations are not yet attributed",
+}
+
 
 def git(*args):
     try:
@@ -705,6 +714,7 @@ def main():
                 "status": row["status"] if row["status"] != "built" else "success",
                 "allocation_count": None, "allocated_bytes": None,
                 "copied_bytes": None,
+                **UNAVAILABLE_METRIC_REASONS,
             })
         for temp_dir in temp_dirs:
             temp_dir.cleanup()
@@ -739,7 +749,9 @@ def main():
         "invocations_per_second", "work_units_per_invocation", "work_unit_name",
         "invocations_requested", "invocations_effective", "throughput_units_per_second",
         "cpu_median_seconds", "rss_median_kib", "energy_median_uj",
-        "cpu_available", "rss_available", "energy_available", "pareto_axes", "pareto_dominated",
+        "cpu_available", "rss_available", "energy_available",
+        "allocation_count_reason", "allocated_bytes_reason", "copied_bytes_reason",
+        "pareto_axes", "pareto_dominated",
         "source_sha256", "source_git_blob_sha1", "platform", "accounting_scope",
         "cpu_accounting_sources", "rss_accounting_sources",
         "wall_samples_seconds", "cpu_samples_seconds", "rss_samples_kib",
