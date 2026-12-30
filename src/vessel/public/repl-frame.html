@@ -215,6 +215,11 @@
           if (typeof requestId !== 'string' || requestId.length < 1 || requestId.length > 128 ||
               !Array.isArray(commands) || commands.length < 1 || commands.length > 2 ||
               !commands.every(command => typeof command === 'string' && command.length <= 4096)) break;
+          if (proofEvaluationCount >= 64) {
+            window.parent.postMessage({type:'proof-result', requestId, results:['Proof session limit reached; reload Studio.'], timestamp:Date.now()}, window.location.origin);
+            break;
+          }
+          proofEvaluationCount++;
           const theoremCommand = /^theorem\s+[A-Za-z_][A-Za-z0-9_']*\s*:\s*[^\r\n]{1,2048}$/;
           const proveCommand = /^prove\s+[A-Za-z_][A-Za-z0-9_']*\s+by\s+(?:simplify|eval|induction|rewrite)(?:\s+on\s+[A-Za-z_][A-Za-z0-9_]*)?$/;
           if (!theoremCommand.test(commands[0]) ||
@@ -502,6 +507,7 @@
     }
 
     let lastResult = '';
+    let proofEvaluationCount = 0;
 
     // ═══════════════════════════════════════════
     // TRAITEMENT DES ENTRÉES (VERSION AVEC ENVOI IMMÉDIAT)
