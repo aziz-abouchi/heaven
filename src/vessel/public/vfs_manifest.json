@@ -76,6 +76,7 @@
   "tests/test_http.hvn",
   "tests/test_http_body.hvn",
   "tests/test_http_client.hvn",
+  "tests/test_net_http.hvn",
   "tests/test_if_sexpr.hvn",
   "tests/test_io_stream.hvn",
   "tests/test_ip.hvn",
