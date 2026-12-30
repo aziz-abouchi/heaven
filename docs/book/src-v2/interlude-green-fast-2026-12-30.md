@@ -68,3 +68,10 @@ La campagne #52 a terminé 101 mesures effectives par implémentation sur le com
 Fibonacci reste le plus grand écart face à C/Zig. Il faut profiler le code généré, pas présumer que le lowering TCO est en cause : la charge est récursive non terminale. Pour la mémoire, comparer deux variantes Heaven à stratégie contrôlée avant d'attribuer le coût à l'allocateur ou aux accès. Les différences #43/#52 ne sont pas des gains ou régressions mesurés, car commits et hôtes diffèrent.
 
 Cette campagne n'établit pas une baseline main seule et ne démontre aucun gain de patch. Elle fournit un résultat propre sur un arbre d'intégration précis.
+
+
+## Une piste plus précise pour le workload mémoire
+
+L'inspection du code révèle une hypothèse testable : les accès `peek_int64` et `poke_int64` sont abaissés en appels externes MIR, puis en appels à des helpers QBE qui effectuent le calcul d'adresse et le load/store. Comme le workload réalise un million d'écritures et un million de lectures, le nombre d'appels helpers potentiels est élevé. Cela ne démontre pas encore que les appels restent présents dans le code machine ni qu'ils expliquent le temps observé.
+
+Le chantier [#946](https://github.com/aziz-abouchi/heaven/issues/946) impose donc de capturer l'IL QBE et l'assembleur avant toute transformation. Une émission inline ciblée sera comparée à la version actuelle, avec tests différentiels et mesures appariées. La piste ne doit pas être confondue avec la TCO : les boucles de remplissage/lecture sont récursives terminales, tandis que le candidat concerne les appels aux intrinsics mémoire.
