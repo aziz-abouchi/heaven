@@ -54,6 +54,7 @@ const snapshotGuardEnd = source.indexOf('\n}', snapshotGuardStart);
 const snapshotGuard = source.slice(snapshotGuardStart, snapshotGuardEnd < 0 ? source.length : snapshotGuardEnd);
 assert.ok(snapshotGuardStart >= 0, 'v1 representability guard must exist');
 for (const omitted of [
+  'store.nodes.items.len != 0',
   'store.pool.items.len != 0',
   'store.lits.items.len != 0',
   'store.function_signatures.items.len != 0',
