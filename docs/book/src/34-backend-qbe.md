@@ -103,3 +103,8 @@ Le prototype est suivi dans [#946](https://github.com/aziz-abouchi/heaven/issues
 
 
 Les artefacts GREEN & FAST associés au prototype comprennent l'IL QBE, l'assembleur QBE, le binaire natif et son désassemblage, avec empreintes SHA-256. Cette capture est exécutée hors des mesures chronométrées. Elle permet de vérifier que le chemin helper a bien disparu du code produit, mais ne mesure pas à elle seule le coût dynamique ni l'effet sur la latence.
+
+
+## Résultat de capture #62
+
+La capture du prototype montre que les fonctions chaudes memory_touch effectuent directement le calcul index × 8 et les opérations load/store. Les callsites ne contiennent plus d'appels aux helpers __peek_int64 et __poke_int64, même si les définitions de ces helpers restent dans le module. Dans l'assembleur natif, les accès utilisent une adresse indexée à échelle 8. Cette observation valide le lowering attendu ; elle ne prouve pas une accélération. Le benchmark #62 n'est pas apparié à #52 et le temps Heaven mémoire est de 6,7952 ms contre 6,7181 ms sur un hôte différent. Voir [rapport #62](../benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md).
