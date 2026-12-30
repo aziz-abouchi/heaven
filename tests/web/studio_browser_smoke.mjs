@@ -20,6 +20,7 @@ try {
 
   const initialEditorBox = await page.locator('.editor-shell').boundingBox();
   assert.ok(initialEditorBox && initialEditorBox.height >= 400, 'editor must start at a usable height without manual resizing');
+  assert.equal(await page.locator('.editor-shell').evaluate(el => getComputedStyle(el).resize), 'vertical', 'editor shell must retain its resize handle');
   const highlightStyle = await page.locator('#highlight').evaluate(el => getComputedStyle(el).color);
   assert.notEqual(highlightStyle, 'rgba(0, 0, 0, 0)', 'highlight layer must remain visibly rendered');
   const editor = page.locator('#source');
