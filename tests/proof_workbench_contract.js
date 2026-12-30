@@ -21,6 +21,8 @@ assert.ok(editor.includes("proof-workbench.js"));
 assert.ok(editor.includes("type:'proof-evaluate'"));
 assert.ok(editor.includes("engineTheorem = 'studio_'"));
 assert.ok(editor.includes("proofRequestSequence >= 64"));
+assert.ok(editor.includes("statement.length > 2048"));
+assert.ok(editor.includes("(simplify|eval|induction|rewrite)"));
 assert.ok(repl.includes("case 'proof-evaluate'"));
 assert.ok(repl.includes("commands.length > 2"));
 assert.ok(repl.includes("proofEvaluationCount >= 64"));
