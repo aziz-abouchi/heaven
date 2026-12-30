@@ -99,7 +99,7 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 ### OPT-009 — Audit de la TCO existante et attribution du benchmark
 
 - Statut : **audit du code effectué ; tests exacts des fixtures et campagne comparative à exécuter**.
-- Observation : `src/core/mir.zig` contient déjà la détection et le lowering des self-tail-calls, ainsi que `findTailSCCs` / fusion de SCC pour les appels terminaux mutuels. `docs/BACKENDS.md` documente ces mécanismes et leurs limites.
+- Observation : les backends `src/backend/mir_qbe.zig` et `src/backend/mir_wat.zig` contiennent déjà des prépasses TCO pour les appels terminaux éligibles. `src/core/mir.zig` contient séparément `findTailSCCs` et `fuseTailSCCs` pour la fusion de SCC mutuellement récursives. `docs/BACKENDS.md` documente ces mécanismes et leurs limites.
 - Correction : OPT-001 ne doit plus être interprété comme une fonctionnalité absente. L'issue #929 est à réorienter vers l'audit de couverture, la vérification des MIR émis et la mesure de variantes sémantiquement alignées.
 - Hypothèse à tester : une part de l'écart de `sum_squares` et `memory_touch` peut provenir d'autres coûts du pipeline MIR/QBE ou de différences de charge, mais aucune cause n'est établie.
 - Validation requise : dumps MIR, confirmation du backedge/chemin TCO, parité interpréteur/MIR/QBE/WASM, mesure boucle/récursion dans Heaven au même SHA.
