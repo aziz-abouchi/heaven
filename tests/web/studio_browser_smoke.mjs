@@ -30,7 +30,11 @@ try {
   await editor.fill(Array.from({ length: 60 }, (_, i) => 'let value' + i + ' = ' + i).join('\n'));
   assert.ok(await editor.evaluate(el => el.scrollHeight > el.clientHeight), 'long source must scroll inside the editor');
   await editor.evaluate(el => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); });
-  assert.equal(await page.locator('#highlight').evaluate(el => el.scrollTop), await editor.evaluate(el => el.scrollTop), 'highlight layer must stay scroll-synchronized');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const scrollState = await page.evaluate(() => ({ source: document.querySelector('#source').scrollTop, highlight: document.querySelector('#highlight').scrollTop, highlightHeight: document.querySelector('#highlight').scrollHeight, highlightClient: document.querySelector('#highlight').clientHeight }));
+  assert.ok(scrollState.source > 0, 'long source must reach a non-zero scroll position');
+  assert.ok(scrollState.highlightHeight > scrollState.highlightClient, 'highlight layer must have matching scrollable content');
+  assert.equal(scrollState.highlight, scrollState.source, 'highlight layer must stay scroll-synchronized');
   await editor.fill('fn main = 42');
   await editor.press('Tab');
   assert.equal(await editor.inputValue(), 'fn main = 42  ');
