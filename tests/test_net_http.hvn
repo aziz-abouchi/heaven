@@ -34,3 +34,12 @@ test "HTTP status phrase identifies bad requests":
 
 test "HTTP status phrase preserves not found":
   (H.http_reason_phrase 404) == "Not Found"
+
+test "HTTP parser status phrase identifies unsupported methods":
+  (H.http_reason_phrase 405) == "Method Not Allowed"
+
+test "HTTP response serializes 400 with the correct reason":
+  (string_starts_with (H.format_response_ct (pair 400 (pair "text/plain" (pair "bad" nil)))) "HTTP/1.1 400 Bad Request")
+
+test "HTTP response serializes 405 with the correct reason":
+  (string_starts_with (H.format_response_ct (pair 405 (pair "text/plain" (pair "method not allowed" nil)))) "HTTP/1.1 405 Method Not Allowed")
