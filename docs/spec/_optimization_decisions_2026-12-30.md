@@ -94,3 +94,21 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Décision : TCO self-tail-call, variante mémoire strictement équivalente, profilage Fibonacci. SCC est un chantier de compilation séparé.
 - Limites : les deux premières charges ne sont pas alignées sur la stratégie ; énergie, allocations et octets copiés non mesurés. Pas de causalité ni de gain attribué.
 - Promotion : ne pas appeler cet artefact « baseline main » ; il décrit le commit PR et son arbre exact.
+
+
+### OPT-009 — Audit de la TCO existante et attribution du benchmark
+
+- Statut : **audit du code effectué ; tests exacts des fixtures et campagne comparative à exécuter**.
+- Observation : `src/core/mir.zig` contient déjà la détection et le lowering des self-tail-calls, ainsi que `findTailSCCs` / fusion de SCC pour les appels terminaux mutuels. `docs/BACKENDS.md` documente ces mécanismes et leurs limites.
+- Correction : OPT-001 ne doit plus être interprété comme une fonctionnalité absente. L'issue #929 est à réorienter vers l'audit de couverture, la vérification des MIR émis et la mesure de variantes sémantiquement alignées.
+- Hypothèse à tester : une part de l'écart de `sum_squares` et `memory_touch` peut provenir d'autres coûts du pipeline MIR/QBE ou de différences de charge, mais aucune cause n'est établie.
+- Validation requise : dumps MIR, confirmation du backedge/chemin TCO, parité interpréteur/MIR/QBE/WASM, mesure boucle/récursion dans Heaven au même SHA.
+- Séparation : #928 reste pertinent, car la découverte SCC est encore dense O(V²) mémoire et O(V³) temps. Cette complexité affecte la compilation, pas directement le temps d'exécution des fixtures.
+
+### OPT-010 — Priorité de correction du Typer
+
+- Statut : **risque de correction ouvert, #889 et #907**.
+- Observation : les règles placeholder et l'unification permissive ne démontrent pas les contraintes HM ; le cache `inferred` est indexé uniquement par ID de nœud alors que `type_env` et `subst` changent pendant l'inférence.
+- Décision : ne pas optimiser le cache avant d'avoir défini la sémantique des environnements, scopes, substitutions et généralisations. En priorité, faire échouer explicitement les cas non pris en charge et propager toutes les erreurs d'allocation/unification.
+- Validation : tests négatifs, scopes/ombrage, réutilisation d'ID de nœud, occurs-check, OOM injecté et cohérence AST/Core/MIR.
+- Aucun gain de performance n'est revendiqué.
