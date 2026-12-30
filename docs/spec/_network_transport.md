@@ -1,8 +1,28 @@
 # Heaven — Architecture des transports réseau
 
-**Statut :** proposition architecturale
-**Date :** 2026-12-18
+**Statut :** proposition architecturale avec sous-systèmes en cours d'implémentation
+**Date de conception :** 2026-12-18
+**État du code vérifié :** 2026-12-30
 **Portée :** API réseau, transports, signalisation et protocole de messages.
+
+## État d'implémentation — 2026-12-30
+
+- **TCP signaling** : serveur modulaire et client présents, framing et
+  protocole JSON versionné, sessions/PeerId/routage, files sortantes
+  bornées ; tests locaux de connexion et de routage.
+- **Sécurité signaling** : loopback par défaut et plafond de workers,
+  mais pas de TLS ni d'authentification cryptographique des pairs.
+- **WebRTC natif** : backend libdatachannel et ABI moderne disponibles
+  avec `-Dwebrtc-native=true` ; stub par défaut.
+- **Intégration runtime** : le runtime utilise encore l'API historique ;
+  les callbacks modernes ne sont pas raccordés au serveur de signalisation
+  et à la file applicative. Aucun échange P2P complet entre deux processus
+  n'est validé.
+- **WebSocket / WebTransport / HTTP/3** : restent des pistes ou transports
+  non implémentés dans ce jalon.
+
+Le code de signalisation ne doit pas être confondu avec une preuve de
+transport pair-à-pair opérationnel.
 
 ## 1. Objectifs
 
