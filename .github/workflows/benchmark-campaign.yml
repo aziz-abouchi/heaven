@@ -133,6 +133,7 @@ jobs:
             --bootstrap-iterations 4000 \
             --seed "$GITHUB_RUN_NUMBER" \
             --require-all \
+            --require-clean-tree \
             --output "$RUNNER_TEMP/heaven-benchmark/green-fast.json"
           python3 - "$RUNNER_TEMP/heaven-benchmark/green-fast.json" <<'PY'
           import json, sys
