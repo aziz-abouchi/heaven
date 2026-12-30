@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
   <title id="title">Cycle d'optimisation vérifiable de Heaven</title>
-  <desc id="desc">Six étapes reliées : mesurer, diagnostiquer, proposer une transformation, vérifier la sémantique, comparer avant et après, publier la provenance et le statut.</desc>
+  <desc id="desc">Six étapes reliées : mesurer, diagnostiquer les appels helpers mémoire QBE, proposer une transformation ciblée, vérifier la sémantique, comparer avant et après, publier la provenance et le statut.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6 Z" fill="#526579"/></marker>
     <style>
@@ -17,7 +17,7 @@
     <text class="sub" x="155" y="120">SHA propre, toolchain, arbre et fixtures</text>
     <rect class="node" x="355" y="65" width="250" height="82"/>
     <text class="label" x="480" y="96">2. Diagnostiquer</text>
-    <text class="sub" x="480" y="120">faits, hypothèses, causes à isoler</text>
+    <text class="sub" x="480" y="120">QBE : appels helpers peek/poke à profiler</text>
     <rect class="node" x="680" y="65" width="250" height="82"/>
     <text class="label" x="805" y="96">3. Transformer</text>
     <text class="sub" x="805" y="120">petit changement, contrat explicite</text>
