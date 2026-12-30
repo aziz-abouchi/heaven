@@ -50,7 +50,7 @@ HEAVEN_NO_REPL=1 ./zig-out/bin/heaven --http-serve 8080
 Forcer le REPL depuis un pipe, par exemple pour un script de test :
 
 ```sh
-printf '1 + 2\\n' | HEAVEN_NO_REPL=0 ./zig-out/bin/heaven repl
+printf '1 + 2\n' | HEAVEN_NO_REPL=0 ./zig-out/bin/heaven repl
 ```
 
 Ajouter un repertoire d'imports :
@@ -83,7 +83,7 @@ HEAVEN_NO_LEAK_CHECK=0 bash build.sh
 
 ## Limites de portabilite et securite
 
-- **Windows et `HEAVEN_PATH`** : le code actuel separe les entrees avec le caractere `:` sur toutes les plateformes. Cela entre en conflit avec les chemins Windows de type `C:\\...\\modules`. Sur Windows, preferer pour l'instant les imports relatifs/absolus ; la resolution multi-repertoires doit etre corrigee pour utiliser le separateur natif avant d'etre consideree portable.
+- **Windows et `HEAVEN_PATH`** : le code actuel separe les entrees avec le caractere `:` sur toutes les plateformes. Cela entre en conflit avec les chemins Windows de type `C:\...\modules`. Sur Windows, preferer pour l'instant les imports relatifs/absolus ; la resolution multi-repertoires doit etre corrigee pour utiliser le separateur natif avant d'etre consideree portable.
 - **WASM freestanding et WASI Preview 1** : l'implementation plateforme actuelle peut retourner `null` pour `getenv`. Ne supposez pas que les variables du processus hote sont accessibles depuis un module WASM.
 - **Debug** : `HEAVEN_DEBUG_ARGS` imprime les arguments CLI. Ne pas y passer de secret lorsque cette option est activee.
 - **Options experimentales** : `HEAVEN_SCC_FUSION` et `HEAVEN_NO_STD_FNS` sont des commandes d'implementation, pas des garanties de compatibilite. Reproduisez les tests et relevez les flags dans les benchmarks.
