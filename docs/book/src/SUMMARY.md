@@ -1,6 +1,6 @@
 # Summary
 
-> **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-26.
+> **Édition v1 publiée** — édition historique maintenue à titre de référence. Mise à jour éditoriale : 2026-12-30.
 > Les nombres de tests et les statuts évoluent avec le dépôt : consulter `docs/STATUS.md` et `docs/spec/_claims_vs_reality.md` plutôt que les anciennes photographies de cette édition. L'annexe G conserve les pièges runtime documentés.
 
 ## Parcours de lecture recommandé
@@ -65,8 +65,8 @@
 - [Compilation certifiée](42-compilation-certifiee.md) — architecture proposée, certificats et limites des garanties
 - [Acteurs distribués : Erlang/OTP, Pony et River](43-acteurs-distribues.md) — architecture d'interopérabilité proposée, non implémentée
 - [Compilation Target-Native First et intégrations bidirectionnelles](44-compilation-cibles.md) — politique d'architecture ; backends JVM/BEAM prospectifs
-- [Developer Experience : de l'intention au changement vérifié](46-developer-experience.md) — boucle de travail, provenance, recipes et mesures
 - [Premières preuves formelles du noyau Heaven](45-premieres-preuves-formelles.md) — substitution, préservation et progression sur un fragment STLC, avec limites explicites
+- [Developer Experience : de l'intention au changement vérifié](46-developer-experience.md) — boucle de travail, provenance, recipes et mesures
 - [Guide pédagogique et lignées](LEARNING_GUIDE.md) — parcours Haskell, Erlang/OTP, Idris 2, Lys, Rattle et Cubical Agda
 
 ---
