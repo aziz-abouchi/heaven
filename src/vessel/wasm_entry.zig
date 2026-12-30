@@ -981,7 +981,7 @@ export fn tick_swarm() void {
         const payload_ptr = js_env.js_get_payload_ptr(msg_id);
         const payload_len = js_env.js_get_payload_len(msg_id);
 
-        if (payload_ptr > 0 and payload_len > 0) {
+        if (payload_ptr > 0 and payload_len > 0 and payload_len <= payload_buffer.len) {
             const payload = @as([*]const u8, @ptrFromInt(payload_ptr))[0..payload_len];
             const peer_id: []const u8 = &peer_id_buf;
 
@@ -1167,6 +1167,7 @@ export fn get_egraph_state_ptr() u32 {
     const data = fbs.getWritten();
     const copy = alloc.alloc(u8, data.len) catch return 0;
     @memcpy(copy, data);
+    if (serialized_state) |old| alloc.free(old);
     serialized_state = copy;
 
     return @intCast(@intFromPtr(copy.ptr));
