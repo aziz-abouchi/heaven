@@ -31,6 +31,9 @@
 | Ingestor / Matrix ownership | `UniversalIngestor.ingest` reset son arena alors que Matrix conserve des slices/payloads alloués dans cette arena ; des slices source peuvent également dépasser la durée de vie du buffer appelant. | #829, #830 |
 | Shell file loading | `cmdLoad(.hvn)` transmettait une chaîne vide au lieu du contenu du fichier ; le chargement Turtle avait une limite `maxInt(usize)`. Correctif en PR #830. | #820, #830 |
 | ProofCore ownership | `ProofCore.deinit` libère les théorèmes mais pas les buffers name/statement des axiomes ; `axiom/theorem` n'ont pas d'errdefer sur les allocations partielles. Les pointeurs ProofTerm sont shallow-copiés entre alias et nécessitent un contrat distinct. | #823 |
+
+| ProofEnv legacy façade | `src/core/proof.zig` ignore l'allocateur dans `init`, laisse `deinit` vide, alloue les axiomes avec `page_allocator`, et expose des méthodes de preuve/lookup qui sont des stubs à résultat constant ; `formatAll` retourne `ProofEnv: stub`. Plusieurs callsites restent présents dans Heaven, le shell, les sessions, les commandes et les handlers réseau. | #832 |
+| LSP transport | `src/lsp/server.zig::readMessage` accepte une longueur `Content-Length` sans plafond avant allocation, tronque les en-têtes longs sans rejet explicite, et `writeMessage` ignore les erreurs d'écriture. Le serveur ne conserve qu'un seul buffer de document pour toutes les URI. | chantier LSP existant : framing borné et cycle multi-document |
 | Elaboration/typecheck | `elaborateSourceImpl` absorbe l'erreur de `inferType` et masque toute erreur CoreLowerer par un fallback legacy ; le parser de fallback n'est pas contrôlé contre syntax errors. | #831 |
 
 ## Code à ne pas classer à tort comme mort
