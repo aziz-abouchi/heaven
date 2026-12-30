@@ -25,6 +25,8 @@ class BenchmarkCodegenContractTests(unittest.TestCase):
         for marker in required:
             with self.subTest(marker=marker):
                 self.assertIn(marker, workflow)
+        self.assertNotIn("qbe_submodule=", workflow)
+        self.assertNotIn("qbe_sha256=", workflow)
 
     def test_capture_runs_before_artifact_upload(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
