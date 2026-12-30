@@ -1351,7 +1351,7 @@ naive casserait le reseau.
 
 **Décision proposée :** distinguer les runs diagnostiques des campagnes publiables. Capturer l'état tracked/untracked avant et après le benchmark, les chemins concernés, l'identité de l'arbre et des fixtures. Refuser la promotion d'un artefact dirty en baseline propre. Ne pas masquer ni supposer la cause.
 
-**Suivi :** issue #938. Aucun changement de workflow n'est encore revendiqué.
+**Mise à jour 2026-12-30 :** le garde-fou est implémenté et intégré dans main par PR #944 (commit `17849ed090d7b30b1d7058230752c1e84fa89b2e`). La CI exacte de la PR et la campagne #52 ont réussi ; la campagne #52 a produit des snapshots vides avant et après. L'état de l'arbre indisponible reste `null`, jamais `false`.
 
 
 ## Amendement GREEN & FAST — campagne propre #52 et intrinsics QBE (2026-12-30)
