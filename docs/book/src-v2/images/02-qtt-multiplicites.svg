@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif" role="img" aria-labelledby="qtt-multiplicities-title qtt-multiplicities-desc">
   <title id="qtt-multiplicities-title">Les trois multiplicités QTT</title>
-  <desc id="qtt-multiplicities-desc">Trois colonnes distinguent la multiplicité 0, qui efface une valeur, la multiplicité 1, qui impose un usage linéaire, et ω, qui autorise un usage non restreint.</desc>
+  <desc id="qtt-multiplicities-desc">Schéma conceptuel des multiplicités QTT : 0 pour l'effacement, 1 pour l'usage linéaire et ω pour l'usage non restreint. Ce dessin décrit le modèle théorique, pas une garantie implémentée de bout en bout dans Heaven.</desc>
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Les trois multiplicites QTT
@@ -43,7 +43,10 @@
   </g>
 
   <!-- Note -->
-  <text x="250" y="290" text-anchor="middle" font-size="10" fill="#666" font-style="italic">
-    Girard (1987), Atkey (2018). Heaven V0 s'en inspire.
+  <text x="250" y="286" text-anchor="middle" font-size="10" fill="#666" font-style="italic">
+    Girard (1987), Atkey (2018). Modèle théorique.
+  </text>
+  <text x="250" y="305" text-anchor="middle" font-size="9" fill="#8a3d3d">
+    Heaven : enforcement global des multiplicités non livré.
   </text>
 </svg>
