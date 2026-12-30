@@ -132,3 +132,8 @@ Une modification du lowering MIR ou d'un backend peut invalider les conclusions 
 La campagne #62 a terminé 101 mesures effectives, dirty=false avant/après, toutes les sorties validées. Artefact 18257748040, SHA-256 archive 7fc796447627c8a400f67f6d9326b7faa5dbea329763a23bc4282ef9c4f0c1ad, commit d'intégration 781a7bf175d7a74ce290b331d92035b5c9eff84d, tree d4c6901a57ca685fa09d57e478b4171c804660a4. L'IL et l'assembleur sont conservés dans le même artefact. Détails et limites dans docs/benchmarks/green-fast-2026-12-30-campaign-62-qbe-prototype.md.
 
 Réserve détectée : le fichier codegen/toolchain.txt a été écrit après la génération de codegen/SHA256SUMS et n'était donc pas couvert. Le workflow de PR #950 ajoute maintenant son SHA-256 au manifeste après sa création. Cette correction est une amélioration de provenance, pas une modification du résultat de mesure #62.
+
+
+### Identité du compilateur QBE dans les artefacts
+
+La capture #62 a révélé que le workflow cherchait le binaire QBE sous zig-out alors que build.sh le construit dans vendor/qbe-1.3/qbe. Le fichier toolchain.txt #62 contient donc GCC/objdump mais pas l'identité binaire QBE. PR #950 corrige le chemin de découverte, enregistre la version épinglée et le SHA-256 du binaire, puis ajoute le SHA-256 de toolchain.txt à codegen/SHA256SUMS. Les artefacts antérieurs conservent explicitement cette limite.
