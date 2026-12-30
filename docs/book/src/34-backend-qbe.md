@@ -139,3 +139,5 @@ Cette transformation supprime une indirection d'appel dans l'IL QBE, mais ne con
 La campagne #100 a mesuré le commit synthétique `5c89accce11951fffbb8a9d210d74c4758cbc943`, sur AMD EPYC 7763 (4 CPU visibles), avec 101 échantillons, 3 warmups exclus et 4 000 bootstrap resamples. L'arbre était propre avant/après et les sorties conformes. La CI associée est verte. Les campagnes #96/#97 utilisent d'autres hôtes : aucune comparaison temporelle directe n'est valide.
 
 Le résultat ne démontre pas de gain du lowering inline. L'artefact audité ne contient pas de captures SSA/assembleur/désassemblage ; le workflow doit rétablir cette capture avant toute conclusion sur les instructions générées. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-100.md).
+
+![GREEN & FAST campaign 100](images/52-green-fast-campaign-100.svg)
