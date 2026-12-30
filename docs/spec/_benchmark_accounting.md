@@ -90,3 +90,12 @@ Le délai est un mécanisme d'arrêt best-effort piloté par les observations du
 Le résultat observable du benchmark est exclusivement `stdout`. Les diagnostics et traces de débogage sur `stderr` ne valident jamais un résultat. Les fixtures Zig doivent écrire explicitement avec `std.fs.File.stdout().writeAll`; `std.debug.print` écrit sur stderr dans Zig 0.15.2 et ne convient donc pas au contrat. Le test du manifeste vérifie ce point pour chaque fixture Zig, en plus de l'empreinte Git blob.
 
 Chaque workload ne peut déclarer qu'une implémentation par langage (comparaison insensible à la casse). Le validateur rejette les doublons afin d'éviter qu'une ligne remplace ou masque une autre implémentation dans les rapports.
+
+
+## Campagne clean-tree #52, arbre d'intégration PR #944
+
+Run 52783549321, artefact 18253804938. HEAD PR 88bef2e0609eabdff1213200155abf411bd5abf0 a été mesuré via le commit de fusion 2f1957d36ca3bed96d414c90e7a3bb2857843bec dans main ab5431759d504acd408d2c6ce7aa430b89fa5236. SHA d'arbre : a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca. dirty_before=false, dirty_after=false ; les snapshots porcelain v2 sont vides. Manifeste SHA-256 c539015b8baa04e10bc651dc91ae93c45e5142eceb793b85a3c77a839043794a.
+
+Le protocole utilise 3 warmups, 101 échantillons effectifs par implémentation, seed 52, ordre équilibré, 4 000 bootstrap resamples et IC 95 %. Toutes les sorties attendues sont validées. Médianes Heaven : somme 3,4854 ms, mémoire 6,7181 ms, Fibonacci 7,7543 ms. IC95 : 3,4791–3,4971 ; 6,6714–6,7538 ; 7,7340–7,7916 ms. Archive SHA-256 : ce810a37a9be37dce090e9c2fdb0ab3a584707f62661fd7edd94c1ef8511673f.
+
+Ce résultat est propre pour le commit de fusion indiqué. Il ne représente pas main seul et ne peut pas être apparié à la campagne #43, qui utilisait un autre commit et un autre hôte. Énergie, allocations, octets alloués et copiés sont non mesurés (null).
