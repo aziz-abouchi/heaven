@@ -706,15 +706,24 @@ test "UniversalIngestor conserve les slices de source entre plusieurs ingestions
     var ingestor = try UniversalIngestor.init(std.testing.allocator, &matrix);
     defer ingestor.deinit();
 
-    try ingestor.ingest("first.hvn", "\"first-payload\"");
-    try ingestor.ingest("second.hvn", "\"second-payload\"");
+    const first_source = try std.testing.allocator.dupe(u8, "\"first-payload\"");
+    const first_source_ptr: [*]const u8 = first_source.ptr;
+    try ingestor.ingest("first.hvn", first_source);
+    std.testing.allocator.free(first_source);
+
+    const second_source = try std.testing.allocator.dupe(u8, "\"second-payload\"");
+    try ingestor.ingest("second.hvn", second_source);
+    std.testing.allocator.free(second_source);
 
     var found_first = false;
     var values = matrix.nodes.valueIterator();
     while (values.next()) |node| {
         switch (node.*) {
             .HStringLit => |value| {
-                if (std.mem.eql(u8, value, "first-payload")) found_first = true;
+                if (std.mem.eql(u8, value, "first-payload")) {
+                    found_first = true;
+                    try std.testing.expect(value.ptr != first_source_ptr);
+                }
             },
             else => {},
         }
