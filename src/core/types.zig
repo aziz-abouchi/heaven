@@ -862,6 +862,119 @@ pub const Infer = struct {
         return try self.resolveType(placeholder);
     }
 
+    /// Register a mutually recursive top-level group as one HM binding unit.
+    ///
+    /// All names receive monomorphic placeholders before any body is inferred.
+    /// This permits mutual recursion while preventing premature polymorphic
+    /// instantiation inside the group. Schemes are generalized only after every
+    /// body has constrained the shared placeholders.
+    ///
+    /// The operation restores the previous schemes if inference fails. It does
+    /// not roll back Store nodes or substitutions created while attempting the
+    /// inference; callers should discard the Infer engine after an error.
+    pub fn registerTopLevelBindingGroup(self: *Infer, binding_ids: []const Id) TypeError!void {
+        if (binding_ids.len == 0) return;
+
+        const Pending = struct {
+            name: []const u8,
+            value_id: Id,
+            placeholder: Id,
+            previous: ?TypeScheme = null,
+        };
+        const allocator = self.env.allocator;
+        const pending = try allocator.alloc(Pending, binding_ids.len);
+        defer allocator.free(pending);
+
+        // Validate the entire group before mutating the HM environment.
+        for (binding_ids, 0..) |binding_id, index| {
+            if (binding_id == expr.NULL or binding_id >= self.store.len())
+                return error.InvalidExprId;
+            const node = self.store.get(binding_id);
+            if (node.tag != .bind) return error.ExtensionNotLowered;
+            const children = node.span_a.slice(self.store.pool.items);
+            if (children.len != 2) return error.ExtensionNotLowered;
+            if (children[0] == expr.NULL) return error.UninitializedBinding;
+
+            const name = self.store.interner.resolve(node.payload);
+            for (pending[0..index]) |earlier| {
+                if (std.mem.eql(u8, earlier.name, name))
+                    return error.ExtensionNotLowered;
+            }
+            pending[index] = .{
+                .name = name,
+                .value_id = children[0],
+                .placeholder = expr.NULL,
+            };
+        }
+
+        var installed: usize = 0;
+        errdefer {
+            while (installed > 0) {
+                installed -= 1;
+                self.restoreScheme(pending[installed].name, pending[installed].previous);
+            }
+        }
+
+        // Install every monomorphic placeholder before checking any RHS.
+        for (pending) |*item| {
+            item.placeholder = try self.freshTypeVar();
+            const quantified = try allocator.alloc([]const u8, 0);
+            var mono = TypeScheme{ .ty = item.placeholder, .quantified = quantified };
+            const previous = self.replaceScheme(item.name, mono) catch |err| {
+                self.deinitScheme(&mono);
+                return err;
+            };
+            item.previous = previous;
+            installed += 1;
+        }
+
+        // Infer all definitions in the environment containing the whole group.
+        for (pending) |item| {
+            const value_type = try self.typeOf(item.value_id);
+            try self.unify(item.placeholder, value_type);
+        }
+
+        // Remove temporary placeholders before generalization. The outer
+        // environment is then exactly the one against which each scheme is
+        // generalized.
+        while (installed > 0) {
+            installed -= 1;
+            self.restoreScheme(pending[installed].name, pending[installed].previous);
+        }
+
+        const generalized = try allocator.alloc(TypeScheme, pending.len);
+        defer allocator.free(generalized);
+        var generalized_count: usize = 0;
+        errdefer {
+            for (generalized[0..generalized_count]) |*scheme|
+                self.deinitScheme(scheme);
+        }
+        for (pending, 0..) |item, index| {
+            generalized[index] = try self.generalize(item.placeholder);
+            generalized_count += 1;
+        }
+
+        // Each name already has a stable map key from its temporary entry in
+        // the first phase only when it had a prior scheme. replaceScheme may
+        // allocate for new names, so keep rollback ownership explicit.
+        var committed: usize = 0;
+        errdefer {
+            while (committed > 0) {
+                committed -= 1;
+                self.restoreScheme(pending[committed].name, pending[committed].previous);
+            }
+        }
+        for (pending, 0..) |item, index| {
+            const old = try self.replaceScheme(item.name, generalized[index]);
+            generalized_count -= 1;
+            if (old) |old_scheme| {
+                var old_owned = old_scheme;
+                self.deinitScheme(&old_owned);
+            }
+            committed += 1;
+        }
+    }
+
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
         if (t >= self.store.len()) return try allocator.dupe(u8, "?");
         const resolved = try self.resolveType(t);
