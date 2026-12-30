@@ -91,7 +91,7 @@ HEAVEN_NO_LEAK_CHECK=0 bash build.sh
 
 ## Variables en cours de developpement (non disponibles sur `main`)
 
-La PR [#913](https://github.com/aziz-abouchi/heaven/pull/913) propose `HEAVEN_VALIDATE_MIR_SSA=1` pour activer opt-in le validateur SSA/dominance pendant le lowering MIR. Tant que cette PR n'est pas fusionnee et que ses tests ne sont pas verts, cette variable n'est **pas** une option disponible de la branche `main`. Elle ne declenche aucune optimisation MIR.
+Depuis la fusion de la PR [#913](https://github.com/aziz-abouchi/heaven/pull/913), `HEAVEN_VALIDATE_MIR_SSA=1` est disponible sur `main` pour activer opt-in le validateur SSA/dominance pendant le lowering MIR. La variable absente, vide ou egale a `0` laisse le comportement historique inchange. Ce controle n'active aucune optimisation MIR.
 
 La PR [#912](https://github.com/aziz-abouchi/heaven/pull/912) propose egalement `HEAVEN_MIR_CONST_FOLD=1` pour activer une passe experimentale de constant folding certifie, limitee au bloc MIR courant. Elle reste opt-in et ne doit pas etre consideree comme disponible sur `main` avant fusion et validation de ses tests differentiels. Aucun gain de performance n'est presume.
 
