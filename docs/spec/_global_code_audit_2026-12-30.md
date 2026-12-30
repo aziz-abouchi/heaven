@@ -22,6 +22,8 @@
 | Métriques enfants Windows | `getChildrenUsage()` retourne un `ResourceUsage` vide ; QBE/WASM calculent quand même un delta CPU à zéro et QBE affiche RSS=0. `bench_interp` ignore aussi `cpu_time_available` dans son helper. Ce sont des métriques indisponibles présentées comme zéro. | #811 |
 | Façades de profiling divergentes | `x86_64_windows.zig` définit un profiler inline distinct de `profiler_windows.zig` (qui contient notamment `GetProcessTimes` et des marqueurs de disponibilité). Les API historiques `readEnergyUJ` et modernes `profiler.readEnergyUj` divergent également. | #812 |
 | Stubs WASI/Windows à faux succès | WebRTC `init/send` réussissent sans backend, SDP est vide/no-op, et `installShutdownHandler` WASI/freestanding retourne true sans installer de handler. | #817 |
+| Modes de préemption incohérents | `PreemptMode` est réduit à `preempt_armed: bool`; `Engine.eval` applique les checks fuel + horloge quel que soit le mode demandé. Les stubs timer sont masqués par le fallback horloge. | #818 |
+| Frontière de preuve/kernel | `mlcpd_equiv` produit un `ProofTerm` non revérifié par `kernel.verify`; le kernel expose Peano, sans pipeline `.hvn → certificat` complet. `canonically_equivalent` doit rester distinct de `proved/verified`. | #819 |
 
 ## Code à ne pas classer à tort comme mort
 
