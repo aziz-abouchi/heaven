@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     else
         1793275169;
     options.addOption(i64, "build_timestamp", build_timestamp);
-    // Chemin absolu vers QBE v1.2, injecte a la compilation pour les
+    // Chemin absolu vers QBE v1.3, injecte a la compilation pour les
     // tests qui doivent l'invoquer (test_mir_qbe). Evite le piege du
     // CWD : `zig build test` execute les binaires depuis .zig-cache/,
     // pas depuis la racine du repo.
