@@ -1491,6 +1491,24 @@ test "HM occurs check handles deeply nested type terms iteratively" {
     try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
 }
 
+test "HM type rendering handles deeply nested arrows iteratively" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const int_type = try infer.int();
+    var nested = int_type;
+    for (0..4096) |_| nested = try infer.func(int_type, nested);
+
+    const rendered = try infer.typeStr(&infer.subst, nested, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqual(@as(usize, 7 * 4096 + 3), rendered.len);
+    try std.testing.expect(std.mem.startsWith(u8, rendered, "Int -> Int ->"));
+    try std.testing.expect(std.mem.endsWith(u8, rendered, "Int"));
+}
+
 test "HM failed inference rolls back partial substitutions" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
