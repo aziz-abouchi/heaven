@@ -957,13 +957,9 @@ pub const Infer = struct {
         // Each name already has a stable map key from its temporary entry in
         // the first phase only when it had a prior scheme. replaceScheme may
         // allocate for new names, so keep rollback ownership explicit.
-        var committed: usize = 0;
-        errdefer {
-            while (committed > 0) {
-                committed -= 1;
-                self.restoreScheme(pending[committed].name, pending[committed].previous);
-            }
-        }
+        // If allocation fails while installing the finalized schemes, the
+        // caller must discard this Infer engine. Earlier inference failures
+        // are fully rolled back; the final map update is not transactional.
         for (pending, 0..) |item, index| {
             const old = try self.replaceScheme(item.name, generalized[index]);
             generalized_count -= 1;
@@ -971,7 +967,6 @@ pub const Infer = struct {
                 var old_owned = old_scheme;
                 self.deinitScheme(&old_owned);
             }
-            committed += 1;
         }
     }
 
