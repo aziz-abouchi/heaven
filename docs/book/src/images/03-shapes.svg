@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 260" font-family="Georgia, serif" role="img" aria-labelledby="list-shapes-title list-shapes-desc">
+  <title id="list-shapes-title">Deux formes d'une liste</title>
+  <desc id="list-shapes-desc">Le schéma oppose le constructeur nil, qui représente la liste vide, au constructeur cons x xs, qui représente un élément suivi du reste de la liste.</desc>
   <rect width="500" height="260" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Deux aspects d'une même liste
