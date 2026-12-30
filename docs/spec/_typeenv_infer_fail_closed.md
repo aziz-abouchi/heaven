@@ -628,3 +628,10 @@ L'instanciation HM passait systématiquement par `substituteSchemeType`, qui rec
 La substitution compare désormais le callee et les arguments transformés. Si aucun identifiant enfant ne change, elle conserve le nœud source ; sinon elle reconstruit l'application. Un test dédié instancie un schéma monomorphe `Int -> Bool` et vérifie que l'identifiant et `Store.len()` restent inchangés. Les tests existants de généralisation/instanciation polymorphe restent les gardes-fous du chemin où une substitution est nécessaire.
 
 Il s'agit d'une garantie structurelle pour le chemin sans substitution, pas d'un gain temporel mesuré. Les coûts d'allocation des tables temporaires de substitution ne sont pas supprimés par ce changement.
+
+
+### Court-circuit des schémas monomorphes
+
+Après l'évitement de reconstruction des applications inchangées, `Infer.instantiate` évite désormais aussi de créer une table de substitutions vide lorsque `scheme.quantified.len == 0`. Il passe directement par `resolveDeep`, qui applique les substitutions déjà présentes sans inventer de nouvelles variables.
+
+Le test de non-croissance de l'instanciation monomorphe `Int -> Bool` couvre ce chemin et vérifie que le Store reste inchangé. Le changement supprime la construction de la table vide sur ce chemin ; il ne quantifie pas le coût global des instanciations polymorphes.
