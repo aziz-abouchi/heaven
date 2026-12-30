@@ -12,15 +12,14 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 ## Décisions
 
-### OPT-001 — TCO direct vers backedge MIR
+### OPT-001 — Audit de la TCO backend existante
 
-- Statut : **proposé, issue ouverte #929**.
-- Périmètre initial : appel direct à soi-même, position terminale, arité/types identiques.
-- Précondition : évaluer tous les arguments selon l'ordre actuel avant de réaffecter les paramètres.
-- Exclusions : frontières handler/effect/continuation, captures ou contextes dont la préservation n'est pas établie.
-- Validation : tests positifs/négatifs, MIR avant/après, témoin de transformation, interpréteur/MIR/QBE/WASM différentiels, CFG/SSA, grande itération et stack-safety.
-- Mesure : comparer variantes boucle et récursion dans Heaven, compilation et exécution séparées.
-- Risque : changement de sémantique des effets, de l'ordre d'évaluation, des traces ou de la gestion des budgets.
+- Statut : **mécanismes existants ; couverture des fixtures à vérifier**.
+- Observation : `src/backend/mir_qbe.zig` détecte les self-tail-calls et émet une boucle QBE ; `src/backend/mir_wat.zig` émet `return_call` pour les tail-calls éligibles.
+- La fusion des SCC mutuellement récursives est un mécanisme distinct dans `src/core/mir.zig`.
+- Décision : ne pas ajouter une seconde TCO. Vérifier les dumps MIR/QBE/WASM des workloads, l'ordre d'évaluation, les registres de paramètres, les effets/handlers et les continuations.
+- Mesure : comparer boucle et récursion Heaven strictement équivalentes au même SHA ; profiler Fibonacci séparément car il n'est pas terminal.
+- Correctif de code : uniquement si un cas manquant ou une divergence est démontré.
 
 ### OPT-002 — SCC sparse itératif
 
