@@ -1096,14 +1096,17 @@ var pending_response: ?[]u8 = null;
 var pending_peer_id: [16]u8 = undefined;
 
 export fn send_work_steal_response(peer_id_ptr: [*]const u8, peer_id_len: usize, data_ptr: [*]const u8, data_len: usize) void {
-    _ = peer_id_len;
+    // The peer identifier is a fixed 16-byte field. Reject undersized IDs and
+    // unbounded payload requests before dereferencing either external pointer.
+    if (peer_id_len < pending_peer_id.len or data_len == 0 or data_len > payload_buffer.len) return;
 
     const alloc = platform.allocator;
     const data_copy = alloc.alloc(u8, data_len) catch return;
     @memcpy(data_copy, data_ptr[0..data_len]);
-    pending_response = data_copy;
+    @memcpy(&pending_peer_id, peer_id_ptr[0..pending_peer_id.len]);
 
-    @memcpy(&pending_peer_id, peer_id_ptr[0..16]);
+    if (pending_response) |old| alloc.free(old);
+    pending_response = data_copy;
 }
 
 export fn get_pending_response_ptr() u32 {
@@ -1177,7 +1180,10 @@ export fn get_egraph_state_len() u32 {
 }
 
 export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
-    const data = data_ptr[0..data_len];
+    // Serialized snapshots are currently produced by a 64 KiB fixed buffer.
+    // Keep restore within the same bound before constructing the input slice.
+    if (data_len < 8 or data_len > 65536) return;
+    const data = data_ptr[0..@as(usize, @intCast(data_len))];
     var fbs = std.io.fixedBufferStream(data);
     const reader = fbs.reader();
 
