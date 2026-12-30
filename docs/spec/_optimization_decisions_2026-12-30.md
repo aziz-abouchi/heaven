@@ -133,3 +133,20 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Correction : transmettre explicitement `--require-clean-tree` et désactiver l'annulation d'une exécution déjà en cours. Les campagnes en attente peuvent encore être remplacées selon les règles GitHub Actions ; éviter les déclenchements concurrents inutiles.
 - Validation requise : run complet, artefact JSON/CSV, `dirty=false` avant/après, HEAD exact et CI verte. Un run annulé n'est jamais un résultat de mesure.
 - Aucun gain de performance applicative n'est revendiqué.
+
+
+## OPT-015 — validation de provenance QBE et campagne #86
+
+**Problème.** Le prototype D12 devait confirmer que la capture de codegen est reproductible, que le binaire QBE est identifié et que les checksums couvrent tous les fichiers, sans transformer une campagne descriptive en preuve de gain.
+
+**Observations.** Campagne #86, run 52794381662, artefact 18259781704, SHA-256 archive `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`. 101 mesures effectives, 3 warmups exclus, dirty=false avant/après, snapshots porcelain v2 vides. `sha256sum -c codegen/SHA256SUMS` passe pour les huit captures et `toolchain.txt`. QBE 1.3, binaire SHA-256 `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`. L'IL memory_touch ne contient aucun callsite `__peek_int64`/`__poke_int64`.
+
+**Résultat mesuré.** Heaven : 3,5408 ms somme, 5,8158 ms mémoire, 7,8023 ms Fibonacci. Ratios Heaven/C : 1,434×, 1,040×, 2,216×. IC bootstrap 95 % : 3,5352–3,5466 ; 5,6221–6,6708 ; 7,7984–7,8078 ms.
+
+**Interprétation.** La provenance et l'effet structurel sur l'IL sont confirmés. Le gain de performance n'est pas établi : #86 n'est pas une comparaison appariée baseline/candidate, et #62/#86 ont des hôtes et arbres différents. La dispersion de memory_touch est large.
+
+**Décision.** Garder D12 expérimental. Exiger une expérience A/B appariée dans le même job/hôte, AB/BA randomisé, mêmes fixtures, sorties et toolchain, au moins 101 paires, deltas appariés et IC bootstrap. Conserver énergie, allocations et copies à `null`. Ne pas fusionner #950 sur la seule absence des appels helpers.
+
+**Risques et alternatives.** Une amélioration d'IL peut être neutralisée par QBE ou par le coût du calcul d'adresse ; une différence de charge machine peut masquer un petit effet. Alternative : garder les helpers génériques. La spécialisation ciblée reste limitée aux deux symboles/arités reconnus et n'ajoute aucune vérification de borne ni garantie de sûreté pointeur.
+
+**Validation.** Audit indépendant de l'archive, SHA-256 global, checksums individuels, lecture des SSA et toolchain. La CI complète sur le HEAD actualisé reste en attente ; l'expérience A/B reste à exécuter. Rapport : `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
