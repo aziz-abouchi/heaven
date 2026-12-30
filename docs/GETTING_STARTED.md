@@ -69,14 +69,12 @@ Le dernier terme du fichier est l'expression évaluée.
 Depuis la racine du dépôt :
 
 ```sh
-./zig-out/bin/heaven run examples/fib.hvn
 ./zig-out/bin/heaven run-mir examples/fib.hvn
 ```
 
-- `run` utilise l'interpréteur AST de référence.
-- `run-mir` abaisse le programme en MIR et l'exécute avec l'interpréteur MIR.
-- Les deux chemins ont des couvertures distinctes ; un succès dans l'un ne
-  garantit pas que toute construction soit prise en charge par l'autre.
+- `run-mir` abaisse le programme en MIR et l'exécute avec l'interpréteur MIR ; c'est la commande à utiliser.
+- Sur le `main` audité, `run` subsiste encore comme commande AST historique, mais elle est en cours de retrait et ne doit plus être utilisée dans les nouveaux exemples ou scripts.
+- Le harnais différentiel conserve temporairement l'AST comme oracle interne ; cela ne justifie pas deux commandes publiques permanentes.
 
 Résultat attendu : `75025`.
 
@@ -158,10 +156,10 @@ compilateur ne doit pas produire un résultat fictif.
 ## 9. Cycle de travail conseillé
 
 1. Modifier un fichier `.hvn`.
-2. L'exécuter avec `run`.
-3. Le passer avec `run-mir`.
-4. Le compiler avec `compile-qbe`.
-5. Comparer les résultats et ajouter une fixture de régression si un écart apparaît.
+2. L'exécuter avec `run-mir`.
+3. Le compiler avec `compile-qbe`.
+4. Comparer les résultats et ajouter une fixture de régression si un écart apparaît.
+5. Utiliser le harnais différentiel pour comparer aussi l'oracle AST interne tant que celui-ci est conservé.
 
 Pour vérifier le corpus différentiel :
 
