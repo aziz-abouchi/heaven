@@ -6491,6 +6491,31 @@ test "addClause - 9 patterns are retained without truncation" {
     try std.testing.expectEqualSlices(Id, &patterns, def.clauses[0].patterns[0..9]);
 }
 
+test "evaluator rejects calls above the shared pattern arity bound" {
+    const allocator = std.testing.allocator;
+    var fx = try PatternFixture.init(allocator);
+    defer fx.deinit();
+
+    var patterns: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    var values: [MAX_FUNCTION_PATTERN_ARITY + 1]Id = undefined;
+    for (0..MAX_FUNCTION_PATTERN_ARITY) |index| {
+        patterns[index] = try fx.store.sym(try std.fmt.allocPrint(allocator, "arg_{d}", .{index}));
+    }
+    for (0..values.len) |index| {
+        values[index] = try fx.store.int(@intCast(index));
+    }
+    try fx.clause("bounded", &patterns, patterns[0]);
+
+    try std.testing.expectError(
+        error.ArityMismatch,
+        fx.engine.evalFunction(fx.env, "bounded", &values),
+    );
+    try std.testing.expectError(
+        error.ArityMismatch,
+        evalMagic(&fx.store, fx.env, &fx.engine, "add", &values, 0),
+    );
+}
+
 test "addClause - 16 patterns ok, 17 returns ArityTooHigh" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
     const p16 = [_]Id{0} ** MAX_FUNCTION_PATTERN_ARITY;
