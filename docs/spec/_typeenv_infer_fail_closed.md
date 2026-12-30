@@ -729,3 +729,10 @@ Un test confronte deux types fléchés de 4 096 niveaux dont les feuilles diffè
 `Infer.resolveDeep` utilise désormais une pile explicite de frames pour parcourir les callee et arguments des applications Core en post-ordre. Les identifiants des arguments sont copiés avant toute descente susceptible d'ajouter des nœuds au Store ; les frames possèdent et libèrent leurs instantanés et résultats intermédiaires, y compris sur les chemins d'erreur. Une application n'est reconstruite que si au moins un enfant change après résolution, afin de préserver les identifiants et d'éviter la croissance inutile du Store.
 
 Le test de profondeur 4 096 vérifie qu'un type déjà résolu retourne son identifiant original et que `Store.len()` reste inchangé. Cela valide la non-reconstruction sur ce cas ; ce n'est ni un benchmark ni une borne de profondeur universelle.
+
+
+### Instanciation de schémas sans récursion native
+
+`Infer.substituteSchemeType` parcourt maintenant les types de schéma avec des frames explicites. Les variables quantifiées sont remplacées au niveau des feuilles ; les applications sont reconstruites en post-ordre uniquement si leur callee ou au moins un argument a changé. Les arguments source sont instantanés avant la descente, et les buffers possédés sont libérés sur les chemins normaux et les erreurs d'application. L'instanciation n'ajoute donc pas de nœuds Core pour les sous-arbres inchangés et ne consomme plus la pile native selon la profondeur du schéma.
+
+Un test substitue une variable quantifiée dans une chaîne de 4 096 flèches et vérifie que l'ancienne variable n'apparaît plus dans le résultat. Cette profondeur testée ne constitue pas une garantie de profondeur illimitée ; aucun résultat de performance n'est revendiqué.
