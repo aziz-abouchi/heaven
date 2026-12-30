@@ -145,13 +145,16 @@ Voir ch. 06 (§8-9) pour `handle_rec` en syntaxe cible.
 
 API minimale (8 l.) :
 
-    fs_read  cap path          -- -> string
-    fs_write cap path content  -- -> 0
-    fs_read_public path        -- = fs_read cap ("src/vessel/public/" ++ path)
+    fs_read  cap path          -- -> string (primitive runtime)
+    fs_write cap path content  -- wrapper déclaré, primitive absente
+    fs_read_public path        -- wrapper sur src/vessel/public/
 
-`fs_read_public` est **restreint** à `src/vessel/public/` — c'est
-une capability : si le chemin sort de ce préfixe, l'appel échoue.
-C'est intentionnel (sandbox Vessel).
+`@fs_read` vérifie le kind et le scope du handle, et rejette NUL
+et les segments `..`. Cela ne constitue **pas** encore une sandbox
+filesystem complète : les chemins ne sont pas encore confinés de façon
+atomique face aux symlinks et aux courses TOCTOU (voir issue #100).
+Le mécanisme actuel de `cap_acquire` ne remplace pas un grant hôte
+autoritatif : le code appelant peut encore demander un scope lui-même.
 
 Exemple (testé dans `stdlib/http_body.hvn`) :
 
@@ -163,8 +166,9 @@ correspondante :
     let cap = (cap_acquire "fs:read:/tmp/*") in
     (fs_read cap "/tmp/file.txt")
 
-Note : `fs_write` n'a **pas** de variante `_public` (pas d'écriture
-publique par défaut, volontairement).
+Note : `fs_write` est seulement un wrapper source aujourd'hui ; le runtime
+ne reconnaît pas `@fs_write`. Ne pas l'utiliser comme API disponible
+ni le présenter comme une primitive sécurisée.
 
 ## 5. La cible — streams + effets algébriques (`handle_rec`)
 

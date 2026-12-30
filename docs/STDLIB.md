@@ -26,7 +26,7 @@ Tests : implicites via `test_http_body`, `test_json_parse`.
 
 ## `stdlib/fs.hvn`
 
-Accès fichier avec capabilities. ⚠️ V0 : `fs_read_public` restreint à `src/vessel/public/`.
+Accès fichier avec handles de capabilities. ⚠️ Protection de scope V0 uniquement : pas encore une sandbox filesystem complète (canonicalisation, confinement des symlinks et TOCTOU restent à traiter ; voir #100).
 
 | Fonction | Sémantique |
 |---|---|
