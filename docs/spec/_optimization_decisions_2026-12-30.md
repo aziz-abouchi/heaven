@@ -150,3 +150,21 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 **Risques et alternatives.** Une amélioration d'IL peut être neutralisée par QBE ou par le coût du calcul d'adresse ; une différence de charge machine peut masquer un petit effet. Alternative : garder les helpers génériques. La spécialisation ciblée reste limitée aux deux symboles/arités reconnus et n'ajoute aucune vérification de borne ni garantie de sûreté pointeur.
 
 **Validation.** Audit indépendant de l'archive, SHA-256 global, checksums individuels, lecture des SSA et toolchain. La CI complète sur le HEAD actualisé reste en attente ; l'expérience A/B reste à exécuter. Rapport : `docs/benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md`.
+
+
+## OPT-016 — audit de cohérence du Typer legacy
+
+**Statut :** défauts structurels confirmés par inspection statique ; correctif non engagé.
+
+**Constats.**
+- `src/core/types.zig` expose `Type = expr.Id` et `TypeSubst = StringHashMapUnmanaged(Type)`.
+- `src/compiler/typer.zig` traite cependant les types comme une somme avec variantes `.var_t`, `.int_t`, etc., et appelle `subst.bind`. La compatibilité de ces expressions avec l'API déclarée n'est pas établie.
+- `infer` met en cache par seul `Id`, sans clé d'environnement ni version de substitution.
+- `apply` infère les arguments puis renvoie une variable fraîche sans contrainte de flèche ; `lambda`, `let`, `letrec` renvoient des variables fraîches ; les symboles non liés deviennent des variables fraîches.
+- Plusieurs écritures de maps ignorent les erreurs d'allocation.
+
+**Hypothèses.** Certaines méthodes peuvent être non instanciées et ne pas être compilées par les tests actuels. Le cache peut réutiliser un résultat hors du contexte lexical dans lequel il a été calculé. Ces hypothèses doivent être testées par appels explicites et scénarios de partage de nœuds.
+
+**Décision.** Ne pas appliquer un patch local `catch {} -> false`. Tracer les appels via `src/commands/check.zig` et le LSP ; choisir une représentation HM unique, ou réutiliser le checker Core existant. En mode non pris en charge, refuser de certifier le programme au lieu de renvoyer un type frais.
+
+**Validation exigée.** Appel fonctionnel, domaines/codomaines, lambda, let/letrec, symbole non lié, shadowing, même Node ID sous deux environnements, occurs-check, OOM injecté et cohérence check/LSP. Aucun gain ni soundness n'est revendiqué. Voir #889, #840 et #907.
