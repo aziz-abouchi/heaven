@@ -117,10 +117,12 @@ sémantique). On déclare les deux specs :
 > protocole. C'est ce qui rend le multipartite **utilisable** — sans
 > `project_mult`, `dual` serait inutile dès 3 parties.
 >
-> **Limite V0** : `project_mult` ne gère **que** `STMulti` (pas de
-> récursion `μX`, pas de choix paramétré). Pour les protocoles
-> récursifs (`μX. ... X`), c'est le chantier V2c (roadmap, non
-> implémenté).
+> **Limites actuelles** : `project_mult` prend en charge les interactions
+> `STMulti` et les choix globaux polarisés `MTSelect`, avec un merge
+> conservateur des projections. Il rejette les choix globaux non polarisés et
+> les rôles absents via `STInvalid`. Il ne couvre pas encore toute l'algèbre
+> de merge MPST, les choix externes généraux, les messages typés, la récursion
+> `μX`, les sessions imbriquées ni la progression. Voir `docs/spec/_mpst_plan.md`.
 
 > **Sous le capot** — `check` est **post-hoc**, pas en ligne.
 >
@@ -158,10 +160,11 @@ sémantique). On déclare les deux specs :
 > (multipartite + projection) est livré, V2b (en ligne + rôles
 > runtime) est la prochaine étape.
 >
-> **Théorèmes prouvés** (tests) : `dual_involution` (binaire),
-> `check_server_ok` (binaire), `proj_*` (multipartite). Ce sont les
-> **propriétés de base** — pas la soundness complète (qui exigerait
-> le chantier en-ligne).
+> **Propriétés couvertes par les tests** : `dual_involution` (binaire),
+> `check_server_ok` (binaire), `proj_*` (multipartite). Ces tests vérifient
+> des cas finis ; ils ne constituent pas des théorèmes formellement prouvés
+> et ne démontrent pas la soundness complète (qui exigerait notamment le
+> checker en ligne).
 >
 > **Lien avec les chapitres 19-21** : les acteurs (19) envoient,
 > OTP (20) supervise, MPST (22) **vérifie**. Les trois sont
