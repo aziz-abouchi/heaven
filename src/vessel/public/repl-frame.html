@@ -209,6 +209,33 @@
         case 'work_steal_request':
         case 'work_steal_response':
           break;
+        case 'proof-evaluate': {
+          const requestId = data.requestId;
+          const commands = data.commands;
+          if (typeof requestId !== 'string' || requestId.length < 1 || requestId.length > 128 ||
+              !Array.isArray(commands) || commands.length < 1 || commands.length > 2 ||
+              !commands.every(command => typeof command === 'string' && command.length <= 4096)) break;
+          if (proofEvaluationCount >= 64) {
+            window.parent.postMessage({type:'proof-result', requestId, results:['Proof session limit reached; reload Studio.'], timestamp:Date.now()}, window.location.origin);
+            break;
+          }
+          proofEvaluationCount++;
+          const theoremCommand = /^theorem\s+[A-Za-z_][A-Za-z0-9_']*\s*:\s*[^\r\n]{1,2048}$/;
+          const proveCommand = /^prove\s+[A-Za-z_][A-Za-z0-9_']*\s+by\s+(?:simplify|eval|induction|rewrite)(?:\s+on\s+[A-Za-z_][A-Za-z0-9_]*)?$/;
+          if (!theoremCommand.test(commands[0]) ||
+              (commands.length === 2 && !proveCommand.test(commands[1]))) break;
+          (async () => {
+            const results = [];
+            try {
+              await wasmReadyPromise;
+              for (const command of commands) results.push(await processInput(command, {localOnly:true}));
+            } catch (error) {
+              results.push('WASM initialization failed: ' + (error && error.message ? error.message : String(error)));
+            }
+            window.parent.postMessage({type:'proof-result', requestId, results, timestamp:Date.now()}, window.location.origin);
+          })();
+          break;
+        }
         case 'proof_request':
           console.log('🔍 Preuve distribuée reçue:', data.payload);
           const parts = data.payload.split('|');
@@ -474,7 +501,7 @@
         addLine('✗ Failed to load WASM: ' + e.message, 'error');
       }
     }
-    loadWasm();
+    const wasmReadyPromise = loadWasm();
 
     function addLine(text, cls) {
       const el = document.createElement('div');
@@ -485,11 +512,12 @@
     }
 
     let lastResult = '';
+    let proofEvaluationCount = 0;
 
     // ═══════════════════════════════════════════
     // TRAITEMENT DES ENTRÉES (VERSION AVEC ENVOI IMMÉDIAT)
     // ═══════════════════════════════════════════
-    async function processInput(line) {
+    async function processInput(line, options) {
       if (typeof line !== 'string') {
         addLine('✗ REPL input must be text', 'error');
         return;
@@ -508,7 +536,7 @@
 
       // --- INTERCEPTION DES COMMANDES "prove" pour distribution (ENVOI IMMÉDIAT) ---
       const proveMatch = line.match(/^prove\s+(\w+)\s+by\s+(\w+)(?:\s+on\s+(\w+))?/);
-      if (proveMatch) {
+      if (proveMatch && !(options && options.localOnly)) {
         console.log('[PROCESS] Interception prove:', proveMatch);
         const [, theorem, method, varName = 'n'] = proveMatch;
         const payload = `${theorem}|${method}|${varName}`;
@@ -530,8 +558,9 @@
 
       if (!wasm) {
         addLine('✗ WASM not loaded', 'error');
-        return;
+        return 'WASM not loaded';
       }
+      let resultText = '';
       try {
         const ptr = wasm.getInputPtr();
         new Uint8Array(memory.buffer).set(bytes, ptr);
@@ -542,6 +571,7 @@
           const raw = new TextDecoder().decode(new Uint8Array(memory.buffer, outPtr, outLen));
           const [type, ...content] = raw.includes('|') ? raw.split('|') : ['info', raw];
           const text = content.join('|');
+          resultText = text;
           const clsMap = {
             'error': 'error', 'proof': 'proof', 'latex': 'latex', 'info': 'info'
           };
@@ -549,7 +579,9 @@
         }
       } catch (err) {
         addLine('✗ ' + err.message, 'error');
+        resultText = 'ERROR: ' + (err && err.message ? err.message : String(err));
       }
+      return resultText;
     }
 
     const originalAddLine = addLine;

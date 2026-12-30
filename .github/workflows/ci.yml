@@ -47,6 +47,8 @@ jobs:
         run: node tests/vessel_runtime_stats_contract.js
       - name: Check Vessel postMessage security
         run: node tests/vessel_postmessage_security.js
+      - name: Check formal proof workspace contract
+        run: node tests/proof_workbench_contract.js
       - name: Check WebRTC message security
         run: node tests/vessel_webrtc_message_security.js
       - name: Check Hab reactive cells and propagators

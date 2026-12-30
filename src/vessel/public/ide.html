@@ -179,6 +179,8 @@
       } else if (data.type === 'status' && typeof data.text === 'string' && data.text.length <= 256) {
         const status = document.getElementById('sb-wasm');
         if (status) status.textContent = data.text;
+      } else if (data.type === 'proof-result') {
+        postTo('editor-frame', data);
       }
     });
 
