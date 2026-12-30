@@ -1807,6 +1807,60 @@ test "HM nested isolated inference keeps successful bindings in parent trail" {
     try std.testing.expectEqual(@as(usize, 0), parent_trail.items.len);
 }
 
+test "HM nested isolated failure rolls back only its own substitutions" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const parent_var = try infer.freshTypeVar();
+    const integer = try infer.int();
+    const parent_identity = try infer.func(parent_var, parent_var);
+    try infer.env.put("parent_identity", parent_identity);
+    const parent_call = try store.lowerRec(
+        try store.apply(try store.sym("parent_identity"), &.{integer}),
+    );
+
+    const nested_var = try infer.freshTypeVar();
+    const boolean = try infer.boolType();
+    const unit_ty = try infer.unit();
+    const nested_fn = try infer.func(nested_var, try infer.func(boolean, unit_ty));
+    try infer.env.put("nested_two_arg", nested_fn);
+    // The first argument binds nested_var to Int. The second argument then
+    // conflicts with Bool, forcing a rollback after a partial unification.
+    const failing_call = try store.lowerRec(
+        try store.apply(try store.sym("nested_two_arg"), &.{ integer, integer }),
+    );
+
+    var parent_trail: std.ArrayListUnmanaged([]const u8) = .{};
+    defer parent_trail.deinit(allocator);
+    infer.active_trail = &parent_trail;
+    defer infer.active_trail = null;
+
+    _ = try infer.typeOfIsolated(parent_call);
+    try std.testing.expectEqual(@as(usize, 1), parent_trail.items.len);
+    try std.testing.expectEqual(integer, try infer.resolveType(parent_var));
+
+    try std.testing.expectError(error.TypeMismatch, infer.typeOfIsolated(failing_call));
+    // The parent substitution survives, while the nested partial binding is
+    // removed. The parent can continue using the same inference engine.
+    try std.testing.expectEqual(@as(usize, 1), parent_trail.items.len);
+    try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
+    try std.testing.expectEqual(integer, try infer.resolveType(parent_var));
+    try std.testing.expectEqual(nested_var, try infer.resolveType(nested_var));
+
+    const after_var = try infer.freshTypeVar();
+    const after_identity = try infer.func(after_var, after_var);
+    try infer.env.put("after_nested_failure", after_identity);
+    const after_call = try store.lowerRec(
+        try store.apply(try store.sym("after_nested_failure"), &.{integer}),
+    );
+    _ = try infer.typeOfIsolated(after_call);
+    try std.testing.expectEqual(@as(usize, 2), parent_trail.items.len);
+    try std.testing.expectEqual(integer, try infer.resolveType(after_var));
+}
+
 test "HM isolated root inference commits substitutions on success" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
