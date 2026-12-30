@@ -80,7 +80,7 @@ C'est l'écart le plus net et la charge récursive non terminale la plus proche 
 
 1. **Fibonacci : diagnostic avant transformation.** Capturer IL QBE, assembleur, binaire et désassemblage ; profiler séparément de la campagne chronométrée. Ne modifier le backend qu'après attribution d'un coût.
 2. **Mémoire : comparaison de stratégies contrôlée.** Ajouter une variante itérative Heaven strictement équivalente à la récursive et comparer au même SHA.
-3. **Intrinsics mémoire QBE (#946/#947).** Le code source montrait un chemin .extern_call vers les helpers __peek_int64 et __poke_int64. Le prototype inline à arité exacte vise à supprimer le passage ABI. C'est une hypothèse statique, pas un gain mesuré. Tests différentiels, inspection du code final et comparaison appariée AB/BA sont obligatoires.
+3. **Intrinsics mémoire QBE (#946/#950).** Le code source montrait un chemin .extern_call vers les helpers __peek_int64 et __poke_int64. Le prototype inline à arité exacte vise à supprimer le passage ABI. C'est une hypothèse statique, pas un gain mesuré. Tests différentiels, inspection du code final et comparaison appariée AB/BA sont obligatoires.
 4. **SCC (#928).** Mesurer le nombre de fonctions V, d'arêtes E, le coût de construction et le coût de l'algorithme dense avant de décider d'un remplacement par Kosaraju/Tarjan itératif.
 5. **Typer (#840/#889/#907).** La soundness et la propagation des erreurs priment sur toute optimisation du cache d'inférence.
 
