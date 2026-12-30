@@ -6438,6 +6438,24 @@ test "addClause - 64 clauses ok, 65th returns TooManyClauses" {
     try std.testing.expectError(error.TooManyClauses, def.addClause(&.{}, 0, null));
 }
 
+test "pattern — nine-argument function binds every parameter" {
+    const allocator = std.testing.allocator;
+    var fx = try PatternFixture.init(allocator);
+    defer fx.deinit();
+
+    const names = [_][]const u8{ "a", "b", "c", "d", "e", "f", "g", "h", "i" };
+    var patterns: [9]Id = undefined;
+    var values: [9]Id = undefined;
+    for (names, 0..) |name, index| {
+        patterns[index] = try fx.store.sym(name);
+        values[index] = try fx.store.int(@intCast(index + 10));
+    }
+    try fx.clause("nine", &patterns, patterns[8]);
+
+    const result = try fx.engine.evalFunction(fx.env, "nine", &values);
+    try std.testing.expectEqual(values[8], result);
+}
+
 test "addClause - 9 patterns are retained without truncation" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
     const patterns = [_]Id{ 0, 1, 2, 3, 4, 5, 6, 7, 8 };
