@@ -10,6 +10,7 @@ Marqueurs dans les .md :
     <!-- DOCGEN:key -->valeur<!-- /DOCGEN -->
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -17,63 +18,102 @@ from datetime import date
 from pathlib import Path
 
 DOCS = [Path("README.md")]
-
-
-# Codes de retour des suites : une suite qui echoue ne doit jamais
-# produire de chiffres verts dans la doc.
 EXIT_CODES = {}
 
 
+def command_timeout():
+    raw = os.environ.get("HEAVEN_DOCGEN_COMMAND_TIMEOUT", "900")
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError("HEAVEN_DOCGEN_COMMAND_TIMEOUT must be a positive integer") from exc
+    if value <= 0:
+        raise ValueError("HEAVEN_DOCGEN_COMMAND_TIMEOUT must be a positive integer")
+    return value
+
+
 def sh(*cmd):
-    r = subprocess.run(list(cmd), capture_output=True, text=True)
-    EXIT_CODES[" ".join(cmd)] = r.returncode
-    return r.stdout + r.stderr
+    label = " ".join(cmd)
+    try:
+        result = subprocess.run(
+            list(cmd), capture_output=True, text=True, timeout=command_timeout()
+        )
+    except subprocess.TimeoutExpired as exc:
+        EXIT_CODES[label] = 124
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", errors="replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
+        return stdout + stderr + f"\nDOCGEN ERROR: command timed out after {command_timeout()}s\n"
+    except OSError as exc:
+        EXIT_CODES[label] = 127
+        return f"DOCGEN ERROR: could not execute command: {exc}\n"
+    EXIT_CODES[label] = result.returncode
+    return result.stdout + result.stderr
+
+
+def parse_zig_test_summary(output):
+    match = re.search(r"(\d+)/(\d+) tests passed", output)
+    if not match:
+        return None
+    passed, total = map(int, match.groups())
+    return (passed, total) if total > 0 and passed <= total else None
+
+
+def parse_heaven_test_totals(output):
+    matches = re.findall(r"Total: (\d+) / (\d+)", output)
+    if not matches:
+        return None
+    totals = [(int(passed), int(total)) for passed, total in matches]
+    if any(passed > total for passed, total in totals):
+        return None
+    passed_total = sum(passed for passed, _ in totals)
+    test_total = sum(total for _, total in totals)
+    return (passed_total, test_total) if test_total > 0 else None
 
 
 def extract_facts():
     f = {}
+    red = []
 
-    # tests_zig : "N/M tests passed"
+    # Chaque commande doit réussir ET produire le résumé attendu. Un log vide
+    # ou un changement de format ne peut pas fabriquer un compteur « vert ».
     out = sh("zig", "build", "test", "--summary", "all")
-    m = re.search(r"(\d+)/(\d+) tests passed", out)
-    f["tests_zig"] = m.group(1) if m else "?"
-    f["tests_zig_total"] = m.group(2) if m else "?"
+    zig_totals = parse_zig_test_summary(out)
+    if zig_totals is None:
+        red.append("zig build test : résumé absent ou invalide")
+        f["tests_zig"] = f["tests_zig_total"] = "?"
+    else:
+        f["tests_zig"], f["tests_zig_total"] = map(str, zig_totals)
 
-    # tests_heaven : total des tests Heaven reellement executes par le CI
-    # = test-regression (core/test_suite.hvn) + test-files (tests/*.hvn)
-    # Ce n'est pas un compte de declarations `test "..."` mais de
-    # resultats "N passed" effectifs (assert_eq comptent aussi).
-    n_reg = 0
-    n_reg_total = 0
     out = sh("zig", "build", "-Dnetwork=false", "test-regression")
-    for m in re.finditer(r"Total: (\d+) / (\d+)", out):
-        n_reg, n_reg_total = int(m.group(1)), int(m.group(2))
+    regression_totals = parse_heaven_test_totals(out)
     n_reg_leaks = out.count("MEMORY LEAK DETECTED")
-    n_files = 0
-    n_files_total = 0
+    if regression_totals is None:
+        red.append("test-regression : résumé Total absent ou invalide")
+        n_reg, n_reg_total = 0, 0
+    else:
+        n_reg, n_reg_total = regression_totals
+
     out = sh("zig", "build", "-Dnetwork=false", "test-files")
+    files_totals = parse_heaven_test_totals(out)
     n_files_leaks = out.count("MEMORY LEAK DETECTED")
-    totals = re.findall(r"Total: (\d+) / (\d+)", out)
-    if totals:
-        # Somme de tous les "Total: X / Y" (une par fichier de tests)
-        n_files = sum(int(t[0]) for t in totals)
-        n_files_total = sum(int(t[1]) for t in totals)
+    if files_totals is None:
+        red.append("test-files : résumé Total absent ou invalide")
+        n_files, n_files_total = 0, 0
+    else:
+        n_files, n_files_total = files_totals
+
     f["tests_heaven"] = str(n_reg + n_files)
     f["tests_heaven_regression"] = str(n_reg)
     f["tests_heaven_files"] = str(n_files)
-
-    # date
     f["date"] = date.today().isoformat()
-
-    # test-regression / test-files : valeurs string pour README
-    # Le denominateur vient du log, PAS du numerateur : l'ancienne
-    # ecriture f"{n_reg}/{n_reg}" etait une tautologie incapable de
-    # rapporter un echec.
     f["test_regression"] = f"{n_reg}/{n_reg_total}" if n_reg_total else "?"
     f["test_files"] = f"{n_files}/{n_files_total}" if n_files_total else "?"
     f["test_files_count"] = str(len(list(Path("tests").glob("*.hvn"))))
 
-    red = []
     for cmd, rc in EXIT_CODES.items():
         if rc != 0:
             red.append(f"{cmd} -> exit {rc}")
@@ -82,7 +122,6 @@ def extract_facts():
     if n_files_leaks:
         red.append(f"test-files : {n_files_leaks} fuite(s)")
     f["_red"] = red
-
     return f
 
 
