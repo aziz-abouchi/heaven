@@ -82,3 +82,18 @@ Inspection du code fusionné dans `src/inference/forge/universal.zig` :
 Ces constats sont des observations statiques du code fusionné, pas des incidents d'exécution reproduits. Les risques sont donc qualifiés de potentiels jusqu'à l'ajout de tests ciblés. Le cycle de vie des références Matrix après `deinit` doit être vérifié avant de conclure à une use-after-free.
 
 Validation à réaliser : tests négatifs sur les conversions, échecs injectés après mutation partielle, budgets multi-fichiers, bilan des allocations et tests différentiels.
+
+## Compléments : QTT shell et fermeture des preuves
+
+Inspection statique de `src/runtime/shell/commands.zig::cmdQTT`, `src/core/types.zig::LinearChecker` et `src/core/proof_core.zig::exprIsClosed` :
+
+| Zone | Constat observé | Risque | Suivi |
+|---|---|---|---|
+| QTT shell | Après une déclaration, le shell parcourt `checker.usage` pour compter les occurrences dans l'expression ; ce chemin n'a pas encore inséré les variables déclarées dans cette map. | Les usages peuvent ne jamais être comptabilisés et des violations linéaires être manquées. | #835 |
+| QTT diagnostics | `formatErrors` renvoie une chaîne vide ; les erreurs de déclaration, d'usage et de check sont absorbées dans `cmdQTT`. | Un résultat incomplet peut être affiché comme satisfait. | #835 |
+| Fermeture des preuves | `exprIsClosed` traite `.hole` comme fermé et retourne `true` pour tous les tags non explicitement traités ; les binders ne sont pas analysés avec un contexte lexical. | Des termes incomplets ou non analysés peuvent passer la garde d'évaluation. | #848 |
+| Synthèse de preuve | `verifyBySynthesis` compare `res.eclass_id` à `thm.rhs` ; le contrat d'identité entre e-class et expression ID n'est pas établi par cette fonction. | Confusion potentielle entre identifiants de domaines différents. | #819, revue API requise |
+
+Ces observations sont issues de l'inspection statique. Elles ne constituent pas encore une reproduction de faux succès. Les tests doivent couvrir les chemins shell complets et vérifier les valeurs réellement retournées par le moteur de réécriture.
+
+Validation requise : QTT avec 0/1/2 usages, identifiants préfixes, erreurs OOM ; preuves avec holes/evars/tags non abaissés/binders ; test de cohérence des identifiants E-Graph et expressions.
