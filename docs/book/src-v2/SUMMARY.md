@@ -66,6 +66,7 @@
 - [Mesurer Heaven : Green & Fast sans classement artificiel](interlude-benchmarks-green-fast.md) — profils de comparaison, méthodologie, couverture réelle et limites des mesures.
 
 - [Mesurer le travail utile](interlude-benchmark-work-units.md) — unités sémantiques, débit, répétitions effectives et comparabilité.
+- [Mesurer et optimiser Heaven : état du 30 décembre 2026](interlude-green-fast-2026-12-30.md) — photographie mainline, décisions TCO/SCC et diagnostic du backend.
 
 ## Guides et parcours de recherche
 
