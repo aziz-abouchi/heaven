@@ -12,13 +12,14 @@ installé les noms suivants produit un faux diagnostic de symbole non lié.
 `Infer.registerTopLevelBindingGroup` reçoit un groupe explicite de nœuds Core
 `.bind`. Il :
 
-1. valide tous les identifiants, tags, initialisateurs et noms avant mutation ;
-2. refuse les noms dupliqués dans le groupe ;
-3. installe un placeholder monomorphe pour chaque membre ;
+1. valide tous les identifiants, tags et initialisateurs avant mutation ;
+2. regroupe les racines par nom, les noms répétés représentant les équations
+   successives d'une même fonction ;
+3. installe un placeholder monomorphe par nom distinct ;
 4. infère chaque RHS dans l'environnement contenant tous les placeholders ;
-5. unifie chaque placeholder avec le type inféré ;
-6. retire les placeholders temporaires, puis généralise les types par rapport à
-   l'environnement extérieur ;
+5. unifie chaque type de clause avec le placeholder partagé de son nom ;
+6. retire les placeholders temporaires, puis généralise une fois par fonction
+   par rapport à l'environnement extérieur ;
 7. installe les schémas généralisés.
 
 Les bindings restent monomorphes pendant toute l'inférence du groupe. La
@@ -41,10 +42,11 @@ créés pendant l'inférence restent donc valides dans le Store.
 ## Limites
 
 Cette API ne détecte pas elle-même les frontières de groupes dans le programme
-source. Le pont syntaxique et `Typer.checkRoots` enregistrent encore les
-bindings individuellement, dans l'ordre des racines. L'intégration au contrôle
-de fichiers et au LSP exige une représentation explicite des groupes
-mutuellement récursifs dans le Core ou les métadonnées du pont.
+source. `Typer.checkRoots` regroupe les racines `.bind` à valeur `.lambda`
+contiguës ; une déclaration non fonctionnelle termine le groupe. Les fonctions
+séparées par une valeur ne sont donc pas encore reconnues comme un même groupe
+récursif. Aucun graphe de dépendances de module ni délimiteur source explicite
+n'est encore disponible.
 
 Les quantités QTT ne sont pas vérifiées par cette passe HM. Aucun gain de
 performance n'est revendiqué.
@@ -52,16 +54,16 @@ performance n'est revendiqué.
 ## Validation
 
 Les tests couvrent deux fonctions `even` et `odd` qui se référencent
-mutuellement, leurs instanciations indépendantes en `Int` et `Bool`, la
-restauration des schémas après une erreur d'inférence, le rejet des noms
-répétés avec un diagnostic d'erreur dédié et la validation complète avant mutation et l'atomicité de l'environnement face
-aux échecs d'allocation injectés (`FailingAllocator`). La validation CI exacte
+mutuellement, l'unification de plusieurs équations de même nom, le rejet de
+clauses incompatibles, les instanciations indépendantes en `Int` et `Bool`, la
+restauration des schémas antérieurs après erreur et l'atomicité de
+l'environnement face aux échecs d'allocation injectés (`FailingAllocator`). La validation CI exacte
 du HEAD de la PR reste requise avant fusion.
 
 
 ## Intégration dans le contrôle de module
 
- `Typer.checkRoots` reconnaît désormais les racines Core `.bind` dont
+`Typer.checkRoots` reconnaît désormais les racines Core `.bind` dont
 l'initialiseur est une `.lambda`. Une séquence contiguë de ces racines est
 transmise en un seul appel à `registerTopLevelBindingGroup`, ce qui rend
 effectives les références mutuelles entre fonctions dans `heaven check` et
