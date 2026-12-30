@@ -3,6 +3,8 @@
 **Date :** 2026-12-27  
 **Statut :** audit documentaire fondé sur les sources du dépôt consultées à cette date. Ce document ne constitue ni une certification de sécurité ni une validation d'exécution en navigateur.
 
+**Addendum de revalidation — 2026-12-30 :** le code actuel comprend un renderer DOM récursif borné dans `hab/runtime/hab_runtime.js` (`SAFE_TAGS`, Custom Elements enregistrés, budgets `MAX_TREE_DEPTH` / `MAX_TREE_NODES`, remplacement de la racine). Les tests `tests/hab_runtime_error_detection.js` vérifient ces garde-fous et la parité des copies servies par Vessel. Le runtime réactif `hab/runtime/reactive.js` est présent sur `main` (travail intégré via #269, puis Behavior/Event via #286). Ces éléments corrigent le constat initial « renderer DOM sûr à établir » : un prototype borné existe, mais il ne constitue toujours pas une chaîne de compilation d'applications depuis MIR ni un renderer incrémental prêt pour la production.
+
 ## Verdict exécutif
 
 Hab possède déjà plusieurs briques réelles : noyau MVU pur, représentation d'arbre, renderer HTML historique, routeur minimal, intégration WASM navigateur, adaptateur Custom Elements/Shadow DOM, propriétés réactives typées et tests de contrat JavaScript. Cela suffit pour des démonstrateurs et des applications expérimentales contrôlées. Le nouveau prototype de cellules et bindings réactifs améliore le modèle d'exécution, mais ne change pas le verdict de livrabilité.
@@ -16,11 +18,11 @@ Hab possède déjà plusieurs briques réelles : noyau MVU pur, représentation 
 | Modèle applicatif | MVU pur dans `hab/component.hvn` : init/update/view, messages, arbre pur | Le raccordement au runtime acteur et au cycle de vie navigateur n'est pas démontré de bout en bout |
 | Composition | `hab/app.hvn`, composants et supervision/acteurs | Pas de preuve d'une application complète assemblée, routée et déployée |
 | Routage | `hab/web/router.hvn` et tests hit/miss | Correspondance exacte de chemins, pas de paramètres, layouts imbriqués, guards, historique, chargement différé ni navigation testée |
-| Rendu | Arbre pur et renderer HTML documenté | Le renderer historique par concaténation ne doit pas être utilisé pour injecter du HTML non fiable ; renderer DOM sûr et complet à établir |
+| Rendu | Renderer HTML pur historique + renderer DOM récursif borné dans `hab_runtime.js` | Le renderer HTML par concaténation n'échappe pas le contenu non fiable. Le renderer DOM applique une allowlist de tags, accepte les Custom Elements enregistrés et borne profondeur/nombre de nœuds, mais remplace toute la racine et ne reçoit que le modèle compteur du prototype WASM. |
 | Web Components | `HabElement`, Custom Elements, Shadow DOM, propriétés/attributs typés, événements, cycle de vie | Remplacement intégral du ShadowRoot à chaque update ; pas de stratégie d'hydratation/SSR |
-| Réactivité | PR #205 ajoute un prototype Hab de cellules versionnées, Derived, transactions, propagateurs directionnels, scopes et bindings DOM ciblés via Web Components | CI du HEAD courant encore en cours ; pas de KnowledgeCell multidirectionnelle, provenance/rétractation, enforcement QTT, scheduler River ni tests navigateur réels |
-| Runtime WASM | Chargement `/heaven.wasm`, validation de plages mémoire et exports | Le chemin `hab_runtime.js` écrit des expressions puis appelle `heavenEvalRaw` dans le moteur WASM : c'est un pont vers l'évaluateur, pas encore l'exécution d'une application compilée depuis MIR. Le proxy d'import actuel fournit des valeurs de repli génériques ; ABI d'hôtes, capacités et erreurs doivent être explicites |
-| Tests | Tests Heaven du routeur/rendu et test JS de contrat avec DOM simulé | Un DOM simulé ne remplace pas Chromium/Firefox/WebKit ; pas de preuve E2E |
+| Réactivité | `hab/runtime/reactive.js` est présent sur `main` (travaux intégrés via #269 ; Behavior/Event via #286) : cellules versionnées, Derived, transactions, propagateurs directionnels, scopes et bindings DOM ciblés | Pas de KnowledgeCell multidirectionnelle, provenance/rétractation, enforcement QTT, scheduler River ni tests navigateur réels ; contrats Node/DOM simulé seulement |
+| Runtime WASM | Chargement `/heaven.wasm`, vérification des exports et plages mémoire ; évaluation d'un prélude compteur et rendu récursif borné d'un `Tree` | Le chemin `hab_runtime.js` appelle `heavenEvalRaw` dans le moteur WASM : pont vers l'évaluateur, pas exécution d'une application compilée depuis MIR. Le proxy d'import fournit des valeurs de repli génériques ; ABI d'hôtes, capacités et erreurs doivent être explicites |
+| Tests | Tests Heaven routeur/rendu ; tests Node du runtime réactif ; contrats JS Web Components, manifeste, parité des copies et erreurs avec DOM simulé | Le DOM simulé ne remplace pas Chromium/Firefox/WebKit ; pas de preuve E2E navigateur du renderer Hab |
 | Serveur / API | Des briques HTTP existent dans le dépôt | Pas de contrat Hab complet démontré pour endpoints, sessions, auth, CSRF, limites, streaming et erreurs |
 | Accessibilité | Non démontrée par les tests consultés | Clavier, focus, ARIA, lecteurs d'écran et audits automatisés manquants |
 | Livraison | Ressources publiques servies par Vessel et artefact WASM | Pipeline reproductible d'application, manifestes, cache, CSP, observabilité et rollback à formaliser |
@@ -30,7 +32,7 @@ Hab possède déjà plusieurs briques réelles : noyau MVU pur, représentation 
 ## Décisions d'architecture
 
 1. **Web Components natifs restent la frontière de composants.** Custom Elements, Shadow DOM, slots et Custom Events sont la représentation navigateur ; Heaven conserve Model, Update, View, messages, effets et types.
-2. **Pas de Virtual DOM obligatoire.** Le renderer doit d'abord produire des opérations DOM sûres et ciblées. Un diff d'arbre ne sera ajouté qu'après mesures sur des applications représentatives.
+2. **Pas de Virtual DOM obligatoire.** Le renderer actuel construit des nœuds DOM depuis un `Tree` borné et remplace la racine ; les opérations DOM ciblées sont une évolution possible, pas une capacité déjà livrée. Un diff d'arbre ne sera ajouté qu'après mesures sur des applications représentatives.
 3. **Séparer les runtimes.** Le moteur WASM exécute la logique Heaven. L'adaptateur navigateur possède DOM, événements, navigation et APIs web. Aucune API DOM implicite dans le cœur WASM.
 4. **Capacités explicites.** Réseau, stockage, navigation, workers et accès serveur passent par des interfaces typées et des capabilities accordées par l'hôte. Une capability déclarée ne contourne jamais les permissions du navigateur ou du serveur.
 5. **Interopérabilité standard-first.** Fetch, Streams, URL, AbortSignal, Web Components, Service Worker et WASI restent des interfaces hôtes ; Hab ne réimplémente pas leurs mécanismes lorsqu'ils suffisent.
@@ -52,7 +54,7 @@ Ce rail transverse transforme les briques de Hab en suite web livrable. Il ne do
 - Remplacer le proxy WASM générique par un registre d'imports versionné, typé, borné et auditable.
 - Définir erreurs, cancellation, AbortSignal, backpressure, streams et limites mémoire.
 - Garantir destruction/reconnexion des composants et libération des abonnements, observers et ressources.
-- Introduire un renderer DOM sûr avec allowlists d'éléments/attributs, politique URL, propriétés booléennes, styles et événements.
+- Compléter le renderer DOM borné existant : lier les arbres issus d'applications compilées/manifestes, définir une politique exhaustive attributs/URL/styles/événements et conserver les limites fail-closed.
 - Préserver les nœuds stables lors des mises à jour ; mesurer avant de choisir une stratégie de diff.
 
 ### P2 — Navigation et données
