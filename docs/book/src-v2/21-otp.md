@@ -46,8 +46,11 @@ trois briques : GenServer (protocole standard), links (les acteurs
 meurent ensemble ou pas), superviseurs (restart automatique des
 enfants morts).
 
-Heaven porte ces briques **nativement**, sur le même niveau que les
-effets algébriques.
+Heaven fournit des primitives d'acteurs et certains mécanismes de liens,
+mais l'OTP présenté ici reste un **prototype de bibliothèque et de patterns
+en Heaven pur**. Ce n'est pas un runtime OTP intégré : l'unification du cycle
+de vie, du scheduler reprenable et des garanties de crash/restart reste à
+démontrer. Voir `docs/spec/_otp.md` et `docs/spec/_runtime_execution_audit.md`.
 
 ## GenServer — wrapper de bibliothèque, pas comportement OTP complet
 
@@ -136,8 +139,10 @@ uniquement des scénarios finis décrits plus loin.
 > **Sous le capot** — L'arbre de supervision est une **structure
 > de données** dans le Store.
 >
-> Un superviseur est un **acteur** comme les autres (ch19) : il a
-> une mailbox, un handler, un état. Son état contient :
+> Le superviseur du prototype est modélisé comme un **acteur** (ch19) : il a
+> une mailbox, un handler et un état. Cette modélisation et les tests finis ne
+> suffisent pas à établir une intégration complète au scheduler ou une garantie
+> de reprise après crash. Son état contient :
 >
 >     data SupervisorState = MkSupervisor (
 >       children : List (Pid, RestartStrategy, ChildSpec),
