@@ -879,52 +879,87 @@ pub fn cmdQTT(self: *Shell, input: []const u8) void {
     var checker = types.LinearChecker.init(self.allocator);
     defer checker.deinit();
 
+    // Pass 1: register every declaration before counting uses. This makes the
+    // result independent of declaration order and prevents an empty usage map
+    // from being mistaken for evidence that every variable is unused.
     var iter = std.mem.splitScalar(u8, input, ';');
     while (iter.next()) |stmt| {
-        const trimmed = std.mem.trim(u8, stmt, " ");
+        const trimmed = std.mem.trim(u8, stmt, " \t\r\n");
         if (trimmed.len == 0) continue;
+        if (trimmed.len < 3 or trimmed[1] != ' ') {
+            platform.debug.print("QTT incomplete: malformed declaration: {s}\n", .{trimmed});
+            return;
+        }
+        const qty: types.Quantity = switch (trimmed[0]) {
+            '0' => .zero,
+            '1' => .one,
+            'w' => .many,
+            else => {
+                platform.debug.print("QTT incomplete: unsupported quantity in: {s}\n", .{trimmed});
+                return;
+            },
+        };
+        const rest = std.mem.trim(u8, trimmed[2..], " \t");
+        const eq = std.mem.indexOfScalar(u8, rest, '=') orelse {
+            platform.debug.print("QTT incomplete: missing '=' in: {s}\n", .{trimmed});
+            return;
+        };
+        const name = std.mem.trim(u8, rest[0..eq], " \t");
+        if (name.len == 0 or checker.declared.contains(name)) {
+            platform.debug.print("QTT incomplete: empty or duplicate declaration: {s}\n", .{name});
+            return;
+        }
+        checker.declare(name, qty) catch |err| {
+            platform.debug.print("QTT incomplete: declaration {s} failed: {s}\n", .{ name, @errorName(err) });
+            return;
+        };
+    }
 
-        if (trimmed.len > 2 and trimmed[1] == ' ') {
-            const qty: types.Quantity = switch (trimmed[0]) {
-                '0' => .zero,
-                '1' => .one,
-                'w' => .many,
-                else => .many,
-            };
-            const rest = std.mem.trim(u8, trimmed[2..], " ");
-            if (std.mem.indexOfScalar(u8, rest, '=')) |eq| {
-                const name = std.mem.trim(u8, rest[0..eq], " ");
-                const val_str = std.mem.trim(u8, rest[eq + 1 ..], " ");
-                checker.declare(name, qty) catch continue;
-                var usage_it = checker.usage.iterator();
-                while (usage_it.next()) |uentry| {
-                    const var_name = uentry.key_ptr.*;
-                    var count: u32 = 0;
-                    var search = val_str;
-                    while (std.mem.indexOf(u8, search, var_name)) |found| {
-                        count += 1;
-                        if (found + var_name.len < search.len) {
-                            search = search[found + var_name.len ..];
-                        } else break;
-                    }
-                    var ci: u32 = 0;
-                    while (ci < count) : (ci += 1) {
-                        checker.use(var_name) catch {};
-                    }
-                }
-                platform.debug.print(" {s} {s} : {s} = {s}\n", .{ qty.format(), name, @tagName(qty), val_str });
+    // Pass 2: count identifier tokens, not substrings (x must not match xx).
+    iter = std.mem.splitScalar(u8, input, ';');
+    while (iter.next()) |stmt| {
+        const trimmed = std.mem.trim(u8, stmt, " \t\r\n");
+        if (trimmed.len == 0) continue;
+        const eq = std.mem.indexOfScalar(u8, trimmed, '=') orelse {
+            platform.debug.print("QTT incomplete: missing '=' in: {s}\n", .{trimmed});
+            return;
+        };
+        const rhs = trimmed[eq + 1 ..];
+        var pos: usize = 0;
+        while (pos < rhs.len) {
+            const c = rhs[pos];
+            const is_start = (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or c == '_';
+            if (!is_start) {
+                pos += 1;
+                continue;
+            }
+            const start = pos;
+            pos += 1;
+            while (pos < rhs.len) : (pos += 1) {
+                const ch = rhs[pos];
+                if (!((ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z') or
+                    (ch >= '0' and ch <= '9') or ch == '_')) break;
+            }
+            const identifier = rhs[start..pos];
+            if (checker.declared.contains(identifier)) {
+                checker.use(identifier) catch |err| {
+                    platform.debug.print("QTT incomplete: usage collection for {s} failed: {s}\n", .{ identifier, @errorName(err) });
+                    return;
+                };
             }
         }
     }
 
-    checker.check() catch {};
-    if (checker.hasErrors()) {
-        const errs = checker.formatErrors(self.allocator) catch return;
+    checker.check() catch |err| {
+        const errs = checker.formatErrors(self.allocator) catch |format_err| {
+            platform.debug.print("QTT rejected: {s}; diagnostics unavailable: {s}\n", .{ @errorName(err), @errorName(format_err) });
+            return;
+        };
         defer self.allocator.free(errs);
-        platform.debug.print("{s}", .{errs});
-    } else {
-        platform.debug.print(" \xe2\x9c\x93 QTT: all quantities satisfied\n", .{});
-    }
+        platform.debug.print("QTT rejected: {s}\n{s}", .{ @errorName(err), errs });
+        return;
+    };
+    platform.debug.print(" QTT: all collected quantities satisfied\n", .{});
 }
 
 pub fn cmdHook(self: *Shell, input: []const u8) void {
