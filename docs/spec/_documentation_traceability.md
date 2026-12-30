@@ -4,8 +4,8 @@
 Les contrôles de liens, de build des deux livres, de rendu Mermaid/MathJax,
 de numérotation et de structure XML SVG sont exécutés en CI via
 `.github/workflows/book-links.yml`, `check_book_links.py` et
-`check_book_render.py`. Le contrôle SVG signale encore 100 assets sans
-l'ensemble complet titre/description/nom accessible (budget CI actuel : 100).
+`check_book_render.py`. Le contrôle SVG signale encore 90 assets sans
+l'ensemble complet titre/description/nom accessible (budget CI actuel : 90).
 La provenance des affirmations, l'exécutabilité de tous les exemples, la
 fidélité sémantique des diagrammes et la fraîcheur des statuts ne sont pas
 encore garanties automatiquement. Ce contrat ne certifie ni la vérité des
@@ -84,7 +84,7 @@ Chaque illustration doit être classée comme :
 
 Pour chaque asset, conserver autant que possible : chemin, format, rôle, document consommateur, provenance/licence, texte alternatif ou description accessible, et statut de vérification.
 
-Les contrôles automatisés vérifient actuellement le parsing XML, le viewBox, la présence conjointe de title/desc/accessible-name sous un budget de dette, ainsi que les liens et le rendu des livres. Le budget de 100 SVG incomplets est une dette mesurée, pas une conformité d'accessibilité. Ils ne démontrent pas à eux seuls que le dessin est sémantiquement fidèle. Les diagrammes normatifs nécessitent une revue par rapport au contrat source.
+Les contrôles automatisés vérifient actuellement le parsing XML, le viewBox, la présence conjointe de title/desc/accessible-name sous un budget de dette, ainsi que les liens et le rendu des livres. Le budget de 90 SVG incomplets est une dette mesurée, pas une conformité d'accessibilité. Ils ne démontrent pas à eux seuls que le dessin est sémantiquement fidèle. Les diagrammes normatifs nécessitent une revue par rapport au contrat source.
 
 ## 7. Contrôles automatisés
 
