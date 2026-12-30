@@ -2,6 +2,8 @@
 
 Index des documents descriptifs, historiques, des spécifications et des décisions d'architecture. Leur présence ne signifie pas que toutes les fonctionnalités décrites sont implémentées.
 
+- [`_lightweight_processes.md`](./_lightweight_processes.md) — contrat des processus légers Erlang-like, consolidation PID/mailbox/scheduler/continuations, objectifs mémoire et benchmarks de densité.
+
 ## Pilotage et pédagogie
 
 - [`_learning_path_contract.md`](./_learning_path_contract.md) — contrat du parcours progressif, des exemples rejouables et de leur traçabilité.
