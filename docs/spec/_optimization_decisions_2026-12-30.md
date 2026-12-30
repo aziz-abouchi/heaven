@@ -148,10 +148,10 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 
 
 ### OPT-019 — Reprise du lowering QBE indexed-i64 sur main courant
-- Automatisation de la mesure : le filtre `pull_request.paths` de `benchmark-campaign.yml` inclut désormais `src/backend/mir_qbe.zig`, `src/core/mir/compile.zig` et `src/core/mir/types.zig`. Les changements de backend/MIR déclenchent ainsi une campagne au lieu de dépendre d'un lancement manuel. La campagne #97 est déclenchée par la mise à jour de ce filtre sur la PR #961 ; ses résultats restent en attente.
+- Automatisation de la mesure : le filtre `pull_request.paths` de `benchmark-campaign.yml` inclut désormais `src/backend/mir_qbe.zig`, `src/core/mir/compile.zig` et `src/core/mir/types.zig`. Les changements de backend/MIR déclenchent ainsi une campagne au lieu de dépendre d'un lancement manuel. La campagne #97 (run `52807013516`, artefact `18264752915`) est terminée : commit mesuré `ed086453cb3e437eb6099070f6832c54ed184e27`, tree `c09e7cade48bbf5dd15ff0d6979140122574d6c9`, clean avant/après, 101 échantillons, 3 warmups, seed 97, 4 000 bootstrap, sorties conformes. Médianes Heaven/C : somme 3,6930/2,7000 ms (1,368×), mémoire 6,9151/5,8572 ms (1,181×), Fibonacci 6,8471/3,6789 ms (1,861×). Le rapport brut et les limites sont publiés dans `docs/benchmarks/green-fast-2026-12-30-campaign-97.md`. La campagne #98 est en cours sur le HEAD actualisé.
 
 
-- Statut : **prototype repris dans PR #961 ; CI et campagne à examiner ; aucun gain causal démontré**.
+- Statut : **prototype repris dans PR #961 ; campagne #97 terminée, #98 en cours ; aucun gain causal démontré**.
 - Contexte : l'ancienne branche #950 avait divergé de main (63 commits en avance, 4 en retard au moment de la reprise), ce qui rendait une fusion directe inappropriée.
 - Changement isolé : reprise des 61 lignes du lowering et de son test unitaire dans une branche créée depuis d3c72bf9f21a1d76a166731d07517bb65b8811a6.
 - Sémantique préservée dans le lowering : index en éléments (index * 8), addition à la base, lecture/écriture 64 bits ; poke rend toujours l'unité représentée par 0 ; les autres externs gardent le chemin générique.
