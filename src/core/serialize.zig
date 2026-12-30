@@ -302,10 +302,14 @@ test "serialize - truncated rejected" {
 
 test "serialize - rejects nonzero reserved header flags" {
     const allocator = testing.allocator;
-    var bytes = try encodeToBytes(&Store.init(allocator), allocator);
-    defer allocator.free(bytes);
-    bytes[5] = 1;
-    try testing.expectError(error.Corrupted, decodeFromBytes(bytes, allocator));
+    var empty = Store.init(allocator);
+    defer empty.deinit();
+    const encoded = try encodeToBytes(&empty, allocator);
+    defer allocator.free(encoded);
+    var malformed = try allocator.dupe(u8, encoded);
+    defer allocator.free(malformed);
+    malformed[5] = 1;
+    try testing.expectError(error.Corrupted, decodeFromBytes(malformed, allocator));
 }
 
 test "serialize - rejects noncanonical boolean literal encoding" {
@@ -316,10 +320,10 @@ test "serialize - rejects noncanonical boolean literal encoding" {
 
     const encoded = try encodeToBytes(&store, allocator);
     defer allocator.free(encoded);
-    // HVN1 header (18 bytes), zero interner entries, one boolean literal:
-    // literal tag at 18, boolean payload at 19.
+    // Header: 4-byte magic + 1-byte version + 1-byte flags + 4 u32 counts.
+    // With no interner entries, the boolean literal tag/payload are at 22/23.
     var malformed = try allocator.dupe(u8, encoded);
     defer allocator.free(malformed);
-    malformed[19] = 2;
+    malformed[23] = 2;
     try testing.expectError(error.Corrupted, decodeFromBytes(malformed, allocator));
 }
