@@ -7,7 +7,7 @@ xs12 = CoreList.cons 1 (CoreList.cons 2 CoreList.nil)
 xs34 = CoreList.cons 3 (CoreList.cons 4 CoreList.nil)
 xs1234 = CoreList.cons 1 (CoreList.cons 2 (CoreList.cons 3 (CoreList.cons 4 CoreList.nil)))
 xs321 = CoreList.cons 3 (CoreList.cons 2 (CoreList.cons 1 CoreList.nil))
-xs234 = CoreList.cons 2 (CoreList.cons 3 (CoreList.cons 4 CoreList.nil)))
+xs234 = CoreList.cons 2 (CoreList.cons 3 (CoreList.cons 4 CoreList.nil))
 xs34list = CoreList.cons 3 (CoreList.cons 4 CoreList.nil)
 
 test "list length empty": (List.list_length CoreList.nil) == 0
