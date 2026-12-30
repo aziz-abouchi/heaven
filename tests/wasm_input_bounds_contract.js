@@ -49,6 +49,27 @@ assert.match(responseBody, /peer_id_len < pending_peer_id\.len/);
 assert.match(responseBody, /data_len > payload_buffer\.len/);
 assert.match(responseBody, /if \(pending_response\) \|old\| alloc\.free\(old\)/);
 
+const snapshotGuardStart = source.indexOf('fn isEgraphSnapshotV1Representable(');
+const snapshotGuardEnd = source.indexOf('\n}', snapshotGuardStart);
+const snapshotGuard = source.slice(snapshotGuardStart, snapshotGuardEnd < 0 ? source.length : snapshotGuardEnd);
+assert.ok(snapshotGuardStart >= 0, 'v1 representability guard must exist');
+for (const omitted of [
+  'store.pool.items.len != 0',
+  'store.lits.items.len != 0',
+  'store.function_signatures.items.len != 0',
+  'store.interner.list.items.len != 0',
+  'store.interner.map.count() != 0',
+  'graph.classes.items.len != 0',
+  'graph.uf.parent.items.len != 0',
+  'graph.uf.rank.items.len != 0',
+  'graph.node_to_class.count() != 0',
+  'graph.hashcons.count() != 0',
+  'graph.proofs.items.len != 0',
+  'node.span_a.len != 0',
+  'node.span_b.len != 0'
+]) assert.ok(snapshotGuard.includes(omitted), `v1 representability guard must reject omitted state: ${omitted}`);
+assert.match(source, /if \(!isEgraphSnapshotV1Representable\(&global_store, &global_egraph\)\) return 0/);
+
 const restoreStart = source.indexOf('export fn restore_egraph_state(');
 const restoreEnd = source.indexOf('\n}', restoreStart);
 const restoreBody = source.slice(restoreStart, restoreEnd < 0 ? source.length : restoreEnd);
