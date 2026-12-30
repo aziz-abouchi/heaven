@@ -1833,7 +1833,7 @@ test "HM top-level binding groups reject duplicate names before mutation" {
     const first = try store.bind("duplicate_group_name", one);
     const second = try store.bind("duplicate_group_name", one);
     try std.testing.expectError(
-        error.ExtensionNotLowered,
+        error.DuplicateBinding,
         infer.registerTopLevelBindingGroup(&.{ first, second }),
     );
     try std.testing.expect(!infer.schemes.contains("duplicate_group_name"));
