@@ -76,10 +76,13 @@ pub const ProofCore = struct {
     pub fn deinit(self: *ProofCore) void {
         var it = self.theorems.iterator();
         while (it.next()) |entry| {
-            // On libère le statement et la clé (qui est la même que le nom)
-            // self.allocator.free(entry.value_ptr.name);
+            // Le nom est la clé de la map : une seule libération.
             self.allocator.free(entry.value_ptr.statement);
             self.allocator.free(entry.key_ptr.*);
+        }
+        for (self.axioms.items) |axiom_entry| {
+            self.allocator.free(axiom_entry.name);
+            self.allocator.free(axiom_entry.statement);
         }
 
         self.theorems.deinit(self.allocator);
@@ -88,7 +91,9 @@ pub const ProofCore = struct {
 
     pub fn axiom(self: *ProofCore, name: []const u8, statement: []const u8, lhs: u32, rhs: u32) !void {
         const owned_name = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned_name);
         const owned_stmt = try self.allocator.dupe(u8, statement);
+        errdefer self.allocator.free(owned_stmt);
         try self.axioms.append(self.allocator, .{
             .name = owned_name,
             .statement = owned_stmt,
@@ -100,8 +105,12 @@ pub const ProofCore = struct {
     }
 
     pub fn theorem(self: *ProofCore, name: []const u8, statement: []const u8, lhs: u32, rhs: u32) !void {
+        if (self.theorems.contains(name)) return error.DuplicateTheorem;
+
         const owned_name = try self.allocator.dupe(u8, name);
+        errdefer self.allocator.free(owned_name);
         const owned_stmt = try self.allocator.dupe(u8, statement);
+        errdefer self.allocator.free(owned_stmt);
         try self.theorems.put(self.allocator, owned_name, .{
             .name = owned_name,
             .statement = owned_stmt,
@@ -543,4 +552,58 @@ test "normalizeNatNames snapshots parent application before recursive function n
 
     try std.testing.expectEqual(expr.Tag.apply, store.get(normalized).tag);
     try std.testing.expect(store.pool.capacity > capacity_before);
+}
+
+
+test "ProofCore libère les buffers des axiomes et théorèmes" {
+    var core = ProofCore.init(std.testing.allocator);
+    try core.axiom("A", "A = A", 1, 1);
+    try core.theorem("refl", "1 = 1", 1, 1);
+    core.deinit();
+}
+
+test "les redéfinitions de théorème sont rejetées sans perdre l'entrée existante" {
+    var core = ProofCore.init(std.testing.allocator);
+    try core.theorem("same", "1 = 1", 1, 1);
+    try std.testing.expectError(error.DuplicateTheorem, core.theorem("same", "2 = 2", 2, 2));
+    const theorem_entry = core.theorems.get("same").?;
+    try std.testing.expectEqualStrings("same", theorem_entry.name);
+    try std.testing.expectEqualStrings("1 = 1", theorem_entry.statement);
+    try std.testing.expectEqual(@as(u32, 1), theorem_entry.lhs);
+    core.deinit();
+}
+
+test "ProofCore.axiom libère les allocations partielles après OOM" {
+    // Les trois allocations attendues sont : nom, statement, capacité de liste.
+    // Chaque position est injectée séparément pour couvrir tous les errdefer.
+    for (0..3) |fail_after| {
+        var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+        var core = ProofCore.init(failing.allocator());
+        failing.fail_index = failing.alloc_index + fail_after;
+
+        try std.testing.expectError(
+            error.OutOfMemory,
+            core.axiom("axiom", "A = A", 1, 1),
+        );
+        try std.testing.expect(failing.has_induced_failure);
+        try std.testing.expectEqual(@as(usize, 0), core.axioms.items.len);
+        core.deinit();
+    }
+}
+
+test "ProofCore.theorem libère les allocations partielles après OOM" {
+    // Les trois allocations attendues sont : nom, statement, capacité de map.
+    for (0..3) |fail_after| {
+        var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{});
+        var core = ProofCore.init(failing.allocator());
+        failing.fail_index = failing.alloc_index + fail_after;
+
+        try std.testing.expectError(
+            error.OutOfMemory,
+            core.theorem("theorem", "1 = 1", 1, 1),
+        );
+        try std.testing.expect(failing.has_induced_failure);
+        try std.testing.expectEqual(@as(usize, 0), core.theorems.count());
+        core.deinit();
+    }
 }
