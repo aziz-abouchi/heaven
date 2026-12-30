@@ -97,16 +97,23 @@ déjà enrichi la substitution HM. Continuer l'analyse avec cette substitution
 partielle pouvait contaminer les racines suivantes et produire des diagnostics
 dépendant de l'ordre.
 
-Le moteur prend maintenant un instantané de la substitution avant
-`registerTopLevelBinding` et `registerTopLevelBindingGroup`, puis la restaure
-sur erreur. `typeOfIsolated` applique le même contrat aux expressions racines
-indépendantes ; `Typer.checkRoots` l'utilise pour les appels hors déclaration.
-Les schémas de binding restent gérés par les garanties de restauration propres
-aux deux API d'enregistrement.
+Les API d'enregistrement de bindings conservent leur instantané de
+substitution et leurs mécanismes propres de restauration des schémas.
+`typeOfIsolated`, utilisé pour les expressions racines indépendantes, emploie
+désormais un journal des insertions de substitution : chaque liaison nouvelle
+est enregistrée dans le journal actif. Un point de contrôle mémorise sa longueur.
+En cas d'erreur, seules les clés ajoutées après ce point sont retirées et
+libérées ; en cas de succès, les substitutions restent dans la table.
+
+Les appels imbriqués partagent le journal extérieur. Un succès imbriqué conserve
+ses entrées dans le journal parent, afin qu'un échec ultérieur du parent puisse
+encore les annuler. Un échec imbriqué ne retire que ses propres insertions.
+Le journal ne duplique pas les clés de la table : celles-ci restent possédées
+par la substitution jusqu'à leur retrait ou à la destruction du moteur.
 
 Les nœuds Core temporaires créés pendant l'inférence échouée restent dans le
-Store append-only, mais ne sont pas publiés dans l'environnement HM restauré.
-Un test force une première unification réussie puis une seconde incompatible
-et vérifie que la substitution revient à son état initial. Aucun coût
-d'exécution n'est revendiqué : cette isolation ajoute une copie de la
-substitution par racine ou groupe et son coût devra être mesuré.
+Store append-only. Les tests vérifient le rollback après contraintes partielles,
+la préservation des contraintes antérieures et le commit des substitutions
+après succès. Les chemins d'enregistrement de bindings utilisent encore des
+snapshots ; leur migration vers le journal est distincte. Aucun gain de
+performance n'est revendiqué avant mesure comparative.
