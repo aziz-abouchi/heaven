@@ -1020,6 +1020,26 @@ test "HM application rejects an unknown callee" {
     try std.testing.expectError(error.IncompleteType, infer.typeOf(application));
 }
 
+test "HM resolveDeep rebuilds an application after substitution" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const boolean = try infer.bool();
+    const function_type = try infer.func(variable, boolean);
+    const integer = try infer.int();
+    try infer.bindTypeVariable(store.interner.resolve(store.get(variable).payload), integer);
+
+    const resolved = try infer.resolveDeep(function_type);
+    try std.testing.expect(resolved != function_type);
+    const rendered = try infer.typeStr(&infer.subst, resolved, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int -> Bool", rendered);
+}
+
 test "HM resolveDeep preserves an already-resolved application" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
