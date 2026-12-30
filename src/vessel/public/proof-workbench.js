@@ -8,6 +8,7 @@
   const statusEl = document.getElementById('proof-status');
   const claimEl = document.getElementById('proof-claim');
   const explanationEl = document.getElementById('proof-explanation');
+  const intuitionEl = document.getElementById('proof-intuition');
   const scopeEl = document.getElementById('proof-scope');
   const formalEl = document.getElementById('proof-formal-result');
   const limitsEl = document.getElementById('proof-formal-limits');
@@ -79,6 +80,31 @@
     }
   }
 
+  function explainClaim(statement) {
+    const universal = statement.match(/^forall\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)\\.\\s*(.+)$/);
+    if (universal) {
+      const variable = universal[1];
+      const type = universal[2];
+      const body = universal[3];
+      const equality = body.indexOf(' = ');
+      if (equality >= 0) {
+        const left = body.slice(0, equality).trim();
+        const right = body.slice(equality + 3).trim();
+        return 'Quel que soit ' + variable + ', qui est une valeur de type ' + type + ', ' + left + ' doit produire la meme valeur que ' + right + '. La proposition porte sur toutes les valeurs possibles, pas seulement sur quelques exemples.';
+      }
+      return 'Pour toute valeur ' + variable + ' de type ' + type + ', la propriete suivante doit etre vraie : ' + body + '.';
+    }
+    const existential = statement.match(/^exists\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*\\)\\.\\s*(.+)$/);
+    if (existential) {
+      return 'La proposition affirme qu il existe au moins une valeur ' + existential[1] + ' de type ' + existential[2] + ' pour laquelle la propriete suivante est vraie : ' + existential[3] + '.';
+    }
+    const equality = statement.indexOf(' = ');
+    if (equality >= 0) {
+      return 'La proposition affirme que les deux expressions ' + statement.slice(0, equality).trim() + ' et ' + statement.slice(equality + 3).trim() + ' ont la meme valeur.';
+    }
+    return 'Cette proposition formule une propriete a etablir. Sa structure logique depasse encore les formes que le vulgarisateur automatique sait traduire; l enonce formel ci-dessus reste la reference.';
+  }
+
   function classify(resultText) {
     const match = resultText.match(/\[PROOF_STATUS:([a-z_]+)\]/);
     if (match) {
@@ -99,6 +125,7 @@
     stale = false;
     panel.hidden = false;
     claimEl.textContent = request.theorem + ' : ' + request.statement;
+    intuitionEl.textContent = explainClaim(request.statement);
     explanationEl.textContent = explain('pending');
     scopeEl.textContent = 'Les hypotheses et dependances detaillees ne sont pas encore exposees par le pont navigateur.';
     formalEl.textContent = 'Waiting for the local Heaven REPL...';
