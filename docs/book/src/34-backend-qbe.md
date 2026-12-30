@@ -141,3 +141,8 @@ La campagne #100 a mesuré le commit synthétique `5c89accce11951fffbb8a9d210d74
 Le résultat ne démontre pas de gain du lowering inline. L'artefact audité ne contient pas de captures SSA/assembleur/désassemblage ; le workflow doit rétablir cette capture avant toute conclusion sur les instructions générées. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-100.md).
 
 ![GREEN & FAST campaign 100](images/52-green-fast-campaign-100.svg)
+
+
+### Preuve du code généré : restauration en cours
+
+Après la lacune constatée sur l'artefact #100, PR #961 réintroduit la capture SSA QBE, assembleur, binaire natif et désassemblage pour Fibonacci et l'accès mémoire, avec empreintes et manifeste vérifié. Un test statique protège la présence de l'étape. Le correctif attend encore une campagne complète sur le HEAD exact ; les captures ne constituent pas une preuve de gain en elles-mêmes.
