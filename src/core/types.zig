@@ -785,7 +785,7 @@ pub const Infer = struct {
         var current = ty;
         var traversed: usize = 0;
         while (true) {
-            if (current >= self.store.len()) return error.ExtensionNotLowered;
+            if (current == expr.NULL or current >= self.store.len()) return error.InvalidExprId;
             const node = self.store.get(current);
             if (node.tag != .sym) return current;
             const name = try self.symbolName(node.payload);
@@ -942,7 +942,9 @@ pub const Infer = struct {
                 id: Id,
                 variable: []const u8,
                 replacement_id: Id,
-            ) !void {
+            ) TypeError!void {
+                if (id == expr.NULL or id >= engine.store.len())
+                    return error.InvalidExprId;
                 const node = engine.store.get(id);
                 switch (node.tag) {
                     .sym => {
@@ -976,9 +978,12 @@ pub const Infer = struct {
                         });
                     },
                     .bind => {
+                        _ = try engine.symbolName(node.payload);
+                        const span_children = try engine.validateSpan(node.span_a);
+                        try engine.validateChildIds(span_children);
                         const children = try engine.store.snapshotArgs(
                             engine.env.allocator,
-                            node.span_a.slice(engine.store.pool.items),
+                            span_children,
                         );
                         errdefer engine.env.allocator.free(children);
                         if (children.len != 2) return error.ExtensionNotLowered;
