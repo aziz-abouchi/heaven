@@ -48,6 +48,13 @@ séparées par une valeur ne sont donc pas encore reconnues comme un même group
 récursif. Aucun graphe de dépendances de module ni délimiteur source explicite
 n'est encore disponible.
 
+La passe HM infère les lambdas que le pont a effectivement produites ; elle
+ne vérifie pas encore la sémantique des motifs, l'exhaustivité ni la
+préservation de l'arité source pour les motifs littéraux ou destructurants.
+Le collecteur actuel de noms de motifs ne constitue pas une représentation
+Core complète du pattern matching. Un groupe accepté par HM n'est donc pas
+une preuve que ses clauses sont sémantiquement exhaustives ou équivalentes.
+
 Les quantités QTT ne sont pas vérifiées par cette passe HM. Aucun gain de
 performance n'est revendiqué.
 
