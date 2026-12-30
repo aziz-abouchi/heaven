@@ -105,3 +105,16 @@ La campagne conserve également le SHA de l'arbre Git (`tree_sha`), l'état des 
 La campagne #43 a achevé 101 échantillons effectifs par implémentation, après 3 warmups, sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2. Le rapport contient les snapshots porcelain v2 vides avant et après (dirty=false), le SHA d'arbre 27a20180a3edca4fc3e88406641840973cdef79a, l'état du sous-module et le SHA-256 du manifeste. L'artefact est propre et traçable pour ce commit précis ; il ne constitue pas automatiquement une mesure de main.
 
 Les médianes Heaven/C/Zig sont respectivement 3,6565/2,5910/2,5824 ms pour somme, 7,9495/5,8343/5,9282 ms pour mémoire et 6,8414/3,6628/3,6620 ms pour Fibonacci. Les IC bootstrap 95 % Heaven sont 3,6456–3,7634, 7,9215–8,0709 et 6,8380–6,8451 ms. Les limites de comparabilité des deux premières charges sont maintenues ; énergie, allocations et octets copiés restent indisponibles.
+
+
+## Campagne propre #52 et interprétation actuelle
+
+La campagne #52 a terminé avec 101 échantillons effectifs par implémentation, trois warmups exclus, sur l'arbre d'intégration PR #944. Heaven mesure 3,4854 ms sur la somme des carrés, 6,7181 ms sur l'accès mémoire et 7,7543 ms sur Fibonacci récursif. Les ratios Heaven/C sont 1,407×, 1,439× et 2,194×. Les IC bootstrap 95 % Heaven sont respectivement 3,4791–3,4971, 6,6714–6,7538 et 7,7340–7,7916 ms.
+
+Cette campagne est propre avant/après, mais mesure le commit de fusion synthétique `2f1957d36ca3bed96d414c90e7a3bb2857843bec`, pas main seul. Les résultats #43 et #52 ne sont pas appariés : leurs hôtes et commits diffèrent. Énergie par processus, allocations et octets copiés restent non mesurés.
+
+## Intrinsics mémoire QBE : prototype expérimental
+
+Le prototype #947 remplace les appels helpers de `__peek_int64` et `__poke_int64` par calcul d'adresse et `loadl`/`storel` inline à arité exacte. Il conserve l'évaluation préalable des arguments MIR et le résultat unité zéro. Il n'ajoute pas de contrôle de borne ni de garantie de sûreté pointeur.
+
+La disparition d'un appel dans l'IL n'est pas une preuve de gain dans le binaire final. Il faut inspecter l'IL QBE, l'assembleur et le désassemblage, puis comparer avant/après avec le même SHA, les mêmes données, les mêmes sorties, l'ordre AB/BA et des intervalles bootstrap. La CI exacte et les tests différentiels sont des gates bloquants.
