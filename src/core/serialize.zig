@@ -116,7 +116,8 @@ pub fn decode(reader: anytype, allocator: std.mem.Allocator) Error!Store {
 
     const version = reader.readByte() catch return error.Truncated;
     if (version != VERSION) return error.UnsupportedVersion;
-    _ = reader.readByte() catch return error.Truncated;
+    const flags = reader.readByte() catch return error.Truncated;
+    if (flags != 0) return error.Corrupted;
 
     const node_count = reader.readInt(u32, .little) catch return error.Truncated;
     const pool_count = reader.readInt(u32, .little) catch return error.Truncated;
@@ -177,7 +178,11 @@ fn decodeLit(reader: anytype) Error!expr.Lit {
         0 => .{ .int = reader.readInt(i64, .little) catch return error.Truncated },
         1 => .{ .float = @bitCast(reader.readInt(u64, .little) catch return error.Truncated) },
         2 => .{ .str = reader.readInt(u32, .little) catch return error.Truncated },
-        3 => .{ .boolean = (reader.readByte() catch return error.Truncated) != 0 },
+        3 => blk: {
+            const value = reader.readByte() catch return error.Truncated;
+            if (value > 1) return error.Corrupted;
+            break :blk .{ .boolean = value == 1 };
+        },
         4 => .unit,
         5 => blk: {
             const kind = reader.readByte() catch return error.Truncated;
@@ -292,4 +297,29 @@ test "serialize - truncated rejected" {
     const allocator = testing.allocator;
     const short = "HVN";
     try testing.expectError(error.Truncated, decodeFromBytes(short, allocator));
+}
+
+
+test "serialize - rejects nonzero reserved header flags" {
+    const allocator = testing.allocator;
+    var bytes = try encodeToBytes(&Store.init(allocator), allocator);
+    defer allocator.free(bytes);
+    bytes[5] = 1;
+    try testing.expectError(error.Corrupted, decodeFromBytes(bytes, allocator));
+}
+
+test "serialize - rejects noncanonical boolean literal encoding" {
+    const allocator = testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    _ = try store.boolean(true);
+
+    const encoded = try encodeToBytes(&store, allocator);
+    defer allocator.free(encoded);
+    // HVN1 header (18 bytes), zero interner entries, one boolean literal:
+    // literal tag at 18, boolean payload at 19.
+    var malformed = try allocator.dupe(u8, encoded);
+    defer allocator.free(malformed);
+    malformed[19] = 2;
+    try testing.expectError(error.Corrupted, decodeFromBytes(malformed, allocator));
 }
