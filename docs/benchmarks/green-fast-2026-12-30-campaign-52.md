@@ -19,7 +19,7 @@
 - Toutes les sorties attendues correspondent.
 - Java et Node.js n'ont pas d'implémentation Fibonacci dans le manifeste.
 
-Cette campagne mesure le commit d'intégration synthétique PR #944, pas main seul. Elle ne constitue pas un avant/après apparié avec #43.
+Le workflow a mesuré le commit d'intégration synthétique PR #944. Après fusion squash de #944, le HEAD main 17849ed090d7b30b1d7058230752c1e84fa89b2e possède exactement le même tree SHA a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca. **Le contenu source mesuré est donc identique à l'arbre de main actuel**, même si l'identifiant de commit inscrit dans l'artefact est le commit de fusion synthétique 2f1957d36ca3bed96d414c90e7a3bb2857843bec. Elle ne constitue pas un avant/après apparié avec #43.
 
 ## Temps d'exécution
 
