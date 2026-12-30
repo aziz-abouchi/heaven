@@ -1162,6 +1162,7 @@ pub const Infer = struct {
             children: []const Id = &.{},
             label: []const u8 = "",
             next_child: usize = 0,
+            owns_children: bool = false,
             rendered_children: std.ArrayListUnmanaged([]const u8) = .{},
         };
         var stack = std.ArrayListUnmanaged(Frame){};
@@ -1169,6 +1170,7 @@ pub const Infer = struct {
             for (stack.items) |*frame| {
                 for (frame.rendered_children.items) |part| allocator.free(part);
                 frame.rendered_children.deinit(allocator);
+                if (frame.owns_children) allocator.free(frame.children);
             }
             stack.deinit(allocator);
         }
@@ -1236,22 +1238,26 @@ pub const Infer = struct {
                         const domain = node.span_a.slice(engine.store.pool.items);
                         if (domain.len > 0) {
                             const children = try alloc.alloc(Id, 2);
+                            errdefer alloc.free(children);
                             children[0] = domain[0];
                             children[1] = node.aux;
                             try frames.append(alloc, .{
                                 .kind = .dependent,
                                 .label = engine.store.interner.resolve(node.payload),
                                 .children = children,
+                                .owns_children = true,
                             });
                             // The frame owns this small child vector. It is
                             // released when the frame is completed or unwound.
                         } else {
                             const children = try alloc.alloc(Id, 1);
+                            errdefer alloc.free(children);
                             children[0] = node.aux;
                             try frames.append(alloc, .{
                                 .kind = .dependent,
                                 .label = engine.store.interner.resolve(node.payload),
                                 .children = children,
+                                .owns_children = true,
                             });
                         }
                     },
@@ -1271,6 +1277,11 @@ pub const Infer = struct {
             }
 
             var completed = stack.pop().?;
+            defer {
+                for (completed.rendered_children.items) |part| allocator.free(part);
+                completed.rendered_children.deinit(allocator);
+                if (completed.owns_children) allocator.free(completed.children);
+            }
             const rendered: []const u8 = switch (completed.kind) {
                 .atom => try allocator.dupe(u8, completed.label),
                 .arrow => try std.fmt.allocPrint(
@@ -1308,6 +1319,7 @@ pub const Infer = struct {
 
             if (stack.items.len == 0) return rendered;
             const parent = &stack.items[stack.items.len - 1];
+            errdefer allocator.free(rendered);
             try parent.rendered_children.append(allocator, rendered);
             parent.next_child += 1;
         }
