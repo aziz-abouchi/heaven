@@ -504,8 +504,8 @@ test "Typer checkRoots enforces known Boolean builtin signatures" {
     var typer = Typer.init(allocator, &store, &diags);
     defer typer.deinit();
 
-    const true_value = try store.bool(true);
-    const false_value = try store.bool(false);
+    const true_value = try store.boolean(true);
+    const false_value = try store.boolean(false);
     const integer = try store.int(1);
     const valid_not = try store.apply(try store.sym("not"), &.{true_value});
     const invalid_not = try store.apply(try store.sym("not"), &.{integer});
