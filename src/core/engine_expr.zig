@@ -6496,10 +6496,14 @@ test "evaluator rejects calls above the shared pattern arity bound" {
     var fx = try PatternFixture.init(allocator);
     defer fx.deinit();
 
+    const names = [_][]const u8{
+        "arg_0", "arg_1", "arg_2", "arg_3", "arg_4", "arg_5", "arg_6", "arg_7",
+        "arg_8", "arg_9", "arg_10", "arg_11", "arg_12", "arg_13", "arg_14", "arg_15",
+    };
     var patterns: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
     var values: [MAX_FUNCTION_PATTERN_ARITY + 1]Id = undefined;
-    for (0..MAX_FUNCTION_PATTERN_ARITY) |index| {
-        patterns[index] = try fx.store.sym(try std.fmt.allocPrint(allocator, "arg_{d}", .{index}));
+    for (names, 0..) |name, index| {
+        patterns[index] = try fx.store.sym(name);
     }
     for (0..values.len) |index| {
         values[index] = try fx.store.int(@intCast(index));
