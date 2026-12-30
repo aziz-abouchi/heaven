@@ -41,4 +41,22 @@ assert.match(payloadBody, /if \(size == 0 or size > payload_buffer\.len\) return
 assert.match(payloadBody, /size > payload_buffer\.len - payload_offset/);
 assert.doesNotMatch(payloadBody, /payload_offset \+ size/);
 
+
+const responseStart = source.indexOf('export fn send_work_steal_response(');
+assert.notEqual(responseStart, -1, 'missing work-steal response export');
+const responseEnd = source.indexOf('\\n}', responseStart);
+const responseBody = source.slice(responseStart, responseEnd < 0 ? source.length : responseEnd);
+assert.match(responseBody, /peer_id_len < pending_peer_id\.len/);
+assert.match(responseBody, /data_len > payload_buffer\.len/);
+assert.match(responseBody, /if \(pending_response\) \|old\| alloc\.free\(old\)/);
+
+const restoreStart = source.indexOf('export fn restore_egraph_state(');
+const restoreEnd = source.indexOf('\\n}', restoreStart);
+const restoreBody = source.slice(restoreStart, restoreEnd < 0 ? source.length : restoreEnd);
+assert.match(restoreBody, /data_len < 8 or data_len > 65536/);
+
+assert.match(source, /payload_len <= payload_buffer\.len/);
+assert.match(source, /if \(prefix_len > input_buf\.len\)/);
+assert.match(source, /if \(len == 0 or len > input_buf\.len\) return;/);
+
 console.log('OK: WASM exports reject out-of-range input slices');
