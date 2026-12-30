@@ -199,7 +199,7 @@ Voir docs/spec/_mpst_plan.md et _mpst_v2_plan.md.
    `dual_involution` sur `proto_client`. Généralise à 2 autres.
 
 4. **Le piège du rôle inconnu.** Que fait `(project_mult "D" proto_3)`
-   ? *Piège* : V0 retourne `STEnd` (tolérance), pas une erreur.
+   ? *Piège* : la version actuelle retourne `STInvalid`, pas `STEnd` ; l'échec\n> est explicite et ne doit pas être confondu avec une session terminée.
    Est-ce le bon choix ? Propose une alternative (`InvalidRole`,
    `None`, exception). Argumente en 3 paragraphes. *Indice* :
    `tests/test_mpst_multipartite.hvn` `proj_unknown` teste
