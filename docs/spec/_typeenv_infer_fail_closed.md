@@ -701,3 +701,10 @@ Le test de rollback vérifie la suppression d'une liaison partielle, la conserva
 ### Portée transactionnelle des liaisons récursives
 
 La transaction couvre désormais l'opération complète `typeOfRecursiveBinding`, et pas seulement l'appel à `typeOf` sur le corps. Le schéma provisoire, les contraintes produites pendant l'inférence du corps et l'unification finale du type provisoire sont ainsi dans la même portée d'annulation. Cela évite de conserver des substitutions si l'unification finale échoue après une inférence de corps réussie. Les appels imbriqués partagent la transaction active ; le rollback est centralisé dans `rollbackSubstitutions`.
+
+
+### Occurs-check itératif pour les types profondément imbriqués
+
+Le parcours récursif de `Infer.occurs` consommait la pile native proportionnellement à la profondeur du terme de type. Il est remplacé par une worklist explicite d'identifiants Core. Le parcours résout chaque variable, visite les fonctions et arguments des applications, et conserve le rejet fermé des nœuds Core hors du domaine HM. La mémoire auxiliaire est proportionnelle au nombre de nœuds en attente et les erreurs d'allocation sont propagées via `TypeError.OutOfMemory`.
+
+Un test construit 4 096 flèches imbriquées contenant la variable recherchée en profondeur et vérifie que l'unification échoue par occurs-check sans ajouter de substitution. Cela établit le comportement sur cette profondeur testée, pas une borne universelle de profondeur ni une mesure de performance.
