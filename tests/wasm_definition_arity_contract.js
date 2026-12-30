@@ -12,4 +12,8 @@ assert.match(wasm, /if \(num_pats >= engine_expr\.MAX_FUNCTION_PATTERN_ARITY\)\s
 assert.doesNotMatch(wasm, /if \(num_pats >= 8\) break;/);
 assert.doesNotMatch(wasm, /pat_ids\[num_pats\] = h\.store\.(?:int|sym)\([^;]+\) catch 0;/);
 
-console.log('OK: WASM definition parser uses shared arity and rejects overflow without truncation');
+assert.match(wasm, /h\\.registerClause\\(name, pat_ids\\[0\\.\\.num_pats\\], body_id\\) catch/);
+assert.doesNotMatch(wasm, /\\/\\/h\\.engine\\.fns\\.register/);
+assert.doesNotMatch(wasm, /h\\.env\\.put\\(sym, body_id\\) catch \\{\\};/);
+
+console.log('OK: WASM definitions register clauses and reject overflow without truncation');
