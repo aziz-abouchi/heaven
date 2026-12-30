@@ -231,23 +231,24 @@ Notes :
 
 ---
 
-## 6. Ordre d'implementation (V1)
+## 6. Historique de la roadmap V1 et travail restant
 
-Dependances resolues dans l'ordre :
+La liste ci-dessous est conservee comme trace de la conception initiale ;
+elle n'est plus un plan d'implementation courant. Plusieurs modules cites
+n'ont pas ete crees sous ces chemins. L'etat de reference est la matrice
+verifiee en section 0 et le code `stdlib/fantasy_land.hvn`.
 
-1. **Setoid** (`equals`) -- deja partiel dans `core/std/eq.hvn`
-2. **Semigroup** (`concat`) -- deja partiel (`list.hvn`)
-3. **Monoid** (`mempty`) -- a creer (`core/std/monoid.hvn`)
-4. **Ord** (`lte`, `Ordering`) -- a creer (`core/std/ord.hvn`)
-5. **Functor** (`fmap`) -- a creer (`core/std/functor.hvn`)
-6. **Apply** (`ap`) -- depend de Functor
-7. **Applicative** (`pure`) -- depend de Apply
-8. **Chain** (`chain`) -- depend de Apply
-9. **Monad** -- depend de Applicative + Chain
-10. **Foldable** (`fold`) -- a creer (`core/std/foldable.hvn`)
-11. **Traversable** (`traverse`) -- depend de Functor + Foldable
-12. **Extend/Comonad** -- pour Stream, si utile
-13. **Bifunctor/Profunctor** -- pour Pair et fonctions
+La suite doit etre pilotee par des contrats et tests explicites :
+
+1. Corriger le contrat `Maybe` (payload `Int` aujourd'hui) et ses instances ; voir #942.
+2. Ajouter des tests positifs et negatifs de dispatch pour chaque instance declaree.
+3. Tester les lois des instances effectivement supportees, sans confondre tests echantillonnes et preuve universelle.
+4. Ajouter les classes/instances manquantes uniquement avec leur representation, dispatch et contrats verifies.
+5. Etudier ensuite une resolution statique des contraintes, distincte du dispatch runtime actuel.
+
+Les chemins historiques `core/std/monoid.hvn`, `core/std/ord.hvn`,
+`core/std/functor.hvn` et `core/std/foldable.hvn` ne doivent pas etre
+interpretes comme des fichiers existants ni comme des engagements de livraison.
 
 ---
 
