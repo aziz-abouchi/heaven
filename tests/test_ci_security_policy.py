@@ -189,6 +189,14 @@ jobs:
         self.assertEqual(1, len(errors))
         self.assertIn("Docker action must be pinned", errors[0])
 
+    def test_rejects_unreviewed_external_action(self):
+        source = """steps:
+  - uses: third-party/action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+"""
+        errors = POLICY.action_reference_errors("workflow.yml", source, {})
+        self.assertEqual(1, len(errors))
+        self.assertIn("not in the reviewed allowlist", errors[0])
+
     def test_imported_policy_module_has_no_workflow_side_effects(self):
         self.assertTrue(callable(POLICY.permission_policy_errors))
 
