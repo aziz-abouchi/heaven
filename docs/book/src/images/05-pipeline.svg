@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" font-family="Georgia, serif" role="img" aria-labelledby="pipeline-title pipeline-desc">
+  <title id="pipeline-title">Pipeline de transformations de gauche à droite</title>
+  <desc id="pipeline-desc">La liste [1, 2, 3] traverse les étapes inc, dbl, inc et sum, pour produire le résultat 21.</desc>
   <rect width="500" height="200" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Un pipeline se lit de gauche a droite
