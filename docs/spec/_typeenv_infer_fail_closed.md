@@ -460,3 +460,10 @@ Ces contrôles bornent les longueurs, mais ne démontrent pas que les pointeurs 
 ### Validation
 
 Le test statique `tests/wasm_input_bounds_contract.js` vérifie les plafonds, la vérification de longueur de l'identifiant et la libération de l'ancienne réponse. Il ne remplace ni les tests adversariaux WASM ni une validation complète du format sérialisé.
+
+
+### Compléments de gestion des buffers
+
+Les deux boucles de traitement réseau (`process_network_messages` et `tick_swarm`) appliquent désormais le même plafond de 1 Mio avant de former une tranche à partir du pointeur retourné par le bridge JavaScript. Le remplacement de `serialized_state` libère également le snapshot précédent après allocation et copie réussies du nouveau snapshot.
+
+Ces changements évitent une divergence entre les deux boucles et une fuite lors de snapshots successifs. Ils ne valident toujours pas l'appartenance des pointeurs à la mémoire linéaire WASM. Le test statique vérifie que les deux boucles appliquent le plafond et que l'ancien snapshot est libéré.
