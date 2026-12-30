@@ -19,9 +19,19 @@ try {
   assert.equal(await page.locator('iframe').count(), 0, 'Native Studio route must not regress to the legacy iframe shell');
 
   const editor = page.locator('#source');
+  await editor.fill("let answer = 42\\n-- a Heaven comment\\nfn main = answer");
+  assert.equal(await page.locator('#count').innerText(), String((await editor.inputValue()).length));
+  assert.equal(await editor.inputValue(), "let answer = 42\\n-- a Heaven comment\\nfn main = answer");
+  assert.ok(await page.locator('#highlight .tok-keyword').count() >= 2, 'Heaven keywords must be highlighted');
+  assert.equal(await page.locator('#highlight .tok-number').innerText(), '42', 'numeric literals must be highlighted');
+  assert.match(await page.locator('#highlight .tok-comment').innerText(), /Heaven comment/, 'comments must be highlighted');
+  const editorBox = await page.locator('.editor-shell').boundingBox();
+  assert.ok(editorBox && editorBox.height >= 400, 'editor must use the available vertical workspace');
+  await editor.fill(Array.from({ length: 60 }, (_, i) => 'let value' + i + ' = ' + i).join('\\n'));
+  assert.ok(await editor.evaluate(el => el.scrollHeight > el.clientHeight), 'long source must scroll inside the editor');
+  await editor.evaluate(el => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); });
+  assert.equal(await page.locator('#highlight').evaluate(el => el.scrollTop), await editor.evaluate(el => el.scrollTop), 'highlight layer must stay scroll-synchronized');
   await editor.fill('fn main = 42');
-  assert.equal(await page.locator('#count').innerText(), '12');
-  assert.equal(await editor.inputValue(), 'fn main = 42');
   await editor.press('Tab');
   assert.equal(await editor.inputValue(), 'fn main = 42  ');
   assert.equal(await page.locator('#count').innerText(), '14');
