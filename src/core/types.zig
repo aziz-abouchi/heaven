@@ -304,20 +304,26 @@ pub const TypeEnv = struct {
         }
     }
 
-    /// Infère le type d'une expression identifiée par `id` dans `store`.
+    /// Infère une expression Core avec le moteur HM partagé.
     ///
-    /// Cette API n'est pas encore implémentée. Elle échoue explicitement au
-    /// lieu de retourner un type arbitraire qui pourrait être pris pour un
-    /// résultat de vérification.
+    /// Les bindings déjà présents dans ce TypeEnv sont importés comme
+    /// monomorphes. Les constructions let de l'expression sont traitées par
+    /// Infer, qui réalise la généralisation et l'instanciation HM.
     pub fn infer(
         self: *TypeEnv,
-        store: anytype,
-        id: anytype,
-    ) ![]const u8 {
-        _ = self;
-        _ = store;
-        _ = id;
-        return error.ExtensionNotLowered;
+        store: *const Store,
+        id: Id,
+    ) ![]u8 {
+        var engine = Infer.init(store, self.allocator);
+        defer engine.deinit();
+
+        var bindings = self.bindings.iterator();
+        while (bindings.next()) |entry| {
+            try engine.env.put(entry.key_ptr.*, entry.value_ptr.*);
+        }
+
+        const inferred = try engine.typeOf(id);
+        return try engine.typeStr(&engine.subst, inferred, self.allocator);
     }
 };
 
@@ -1453,4 +1459,48 @@ test "TypeEnv infer stub fails closed instead of claiming Int" {
     defer env.deinit();
 
     try std.testing.expectError(error.ExtensionNotLowered, env.infer(&store, @as(Id, 0)));
+}
+
+
+test "TypeEnv infer delegates literal inference to the HM engine" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    const raw = try store.int(12);
+    const lowered = try store.lowerRec(raw);
+    const inferred = try env.infer(&store, lowered);
+    defer allocator.free(inferred);
+    try std.testing.expectEqualStrings("Int", inferred);
+}
+
+test "TypeEnv infer imports monomorphic bindings into the HM engine" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    const integer_type = try store.sym("Int");
+    try env.put("answer", integer_type);
+    const symbol = try store.sym("answer");
+    const inferred = try env.infer(&store, symbol);
+    defer allocator.free(inferred);
+    try std.testing.expectEqualStrings("Int", inferred);
+}
+
+test "TypeEnv infer propagates HM type mismatches" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    const integer = try store.int(1);
+    const boolean = try store.boolean(true);
+    const addition = try store.binop("+", integer, boolean);
+    const lowered = try store.lowerRec(addition);
+    try std.testing.expectError(error.TypeMismatch, env.infer(&store, lowered));
 }
