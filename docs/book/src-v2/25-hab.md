@@ -155,6 +155,9 @@ Le module `hab/render/html.hvn` implémente un catamorphisme simple sur
 leurs enfants entre des balises.
 
 ```heaven
+import "hab/component.hvn"
+import "hab/render/html.hvn"
+
 html_render (leaf "hello")
 -- "hello"
 
