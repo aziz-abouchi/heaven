@@ -146,6 +146,57 @@ jobs:
             for error in POLICY.permission_policy_errors("ci.yml", workflow)
         ))
 
+    def test_rejects_unapproved_action_occurrence_even_when_approved_sha_exists_elsewhere(self):
+        approved = {"actions/checkout": {"a" * 40}}
+        source = """steps:
+  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - uses: actions/checkout@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+"""
+        errors = POLICY.action_reference_errors("workflow.yml", source, approved)
+        self.assertEqual(1, len(errors))
+        self.assertIn("workflow.yml:3", errors[0])
+        self.assertIn("unapproved action revision", errors[0])
+
+    def test_allows_only_explicitly_approved_revisions_per_action(self):
+        approved = {
+            "actions/checkout": {"a" * 40, "b" * 40},
+            "actions/upload-artifact": {"c" * 40},
+        }
+        source = """steps:
+  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - uses: actions/checkout@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  - uses: actions/upload-artifact@cccccccccccccccccccccccccccccccccccccccc
+"""
+        self.assertEqual([], POLICY.action_reference_errors("workflow.yml", source, approved))
+
+    def test_local_action_is_allowed_but_dynamic_reference_is_rejected(self):
+        approved = {}
+        source = """steps:
+  - uses: ./tools/local-action
+  - uses: actions/checkout@\u0024{{ inputs.checkout_ref }}
+"""
+        errors = POLICY.action_reference_errors("workflow.yml", source, approved)
+        self.assertEqual(1, len(errors))
+        self.assertIn("mutable or malformed", errors[0])
+
+    def test_docker_action_requires_digest(self):
+        approved = {}
+        source = """steps:
+  - uses: docker://ghcr.io/example/action:latest
+  - uses: docker://ghcr.io/example/action@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+"""
+        errors = POLICY.action_reference_errors("workflow.yml", source, approved)
+        self.assertEqual(1, len(errors))
+        self.assertIn("Docker action must be pinned", errors[0])
+
+    def test_rejects_unreviewed_external_action(self):
+        source = """steps:
+  - uses: third-party/action@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+"""
+        errors = POLICY.action_reference_errors("workflow.yml", source, {})
+        self.assertEqual(1, len(errors))
+        self.assertIn("not in the reviewed allowlist", errors[0])
+
     def test_imported_policy_module_has_no_workflow_side_effects(self):
         self.assertTrue(callable(POLICY.permission_policy_errors))
 

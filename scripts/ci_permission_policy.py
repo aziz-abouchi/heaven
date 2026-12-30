@@ -80,3 +80,37 @@ def permission_policy_errors(path, source):
         if any(scope == "<inline>" for scope, _ in entries):
             errors.append("inline permissions are forbidden; use an auditable block")
     return errors
+
+
+def action_reference_errors(path, source, approved_actions):
+    """Validate every external GitHub Action/reusable-workflow reference."""
+    errors = []
+    for line_number, line in enumerate(source.splitlines(), start=1):
+        match = re.match(r"^\s*(?:-\s*)?uses:\s*(\S+)", line)
+        if not match:
+            continue
+        reference = match.group(1)
+        if reference.startswith("./"):
+            continue
+        if reference.startswith("docker://"):
+            if not re.search(r"@sha256:[0-9a-f]{64}$", reference):
+                errors.append(
+                    f"{path}:{line_number}: Docker action must be pinned by sha256 digest: {reference}"
+                )
+            continue
+        action, separator, revision = reference.rpartition("@")
+        if not separator or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            errors.append(
+                f"{path}:{line_number}: mutable or malformed action reference: {reference}"
+            )
+            continue
+        approved = approved_actions.get(action)
+        if approved is None:
+            errors.append(
+                f"{path}:{line_number}: action reference is not in the reviewed allowlist: {action}"
+            )
+        elif revision not in approved:
+            errors.append(
+                f"{path}:{line_number}: unapproved action revision: {reference}"
+            )
+    return errors
