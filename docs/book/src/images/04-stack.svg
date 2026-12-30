@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 400" font-family="Georgia, serif" role="img" aria-labelledby="call-stack-title call-stack-desc">
+  <title id="call-stack-title">Pile d'appels de la factorielle</title>
+  <desc id="call-stack-desc">La pile montre les appels imbriqués fac 4, fac 3, fac 2 et fac 1 en attente de leurs multiplications, jusqu'au cas de base.</desc>
   <rect width="500" height="400" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     La pile d'appels : fac 4
