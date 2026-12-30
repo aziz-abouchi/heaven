@@ -1152,6 +1152,11 @@ pub const Infer = struct {
         }
     }
 
+    fn validateSymbol(self: *const Infer, symbol: expr.Sym) TypeError!void {
+        if (symbol >= self.store.interner.list.items.len)
+            return error.InvalidExprId;
+    }
+
     fn typeOfInner(self: *Infer, id: Id) TypeError!Id {
         if (id == expr.NULL or id >= self.store.len()) return error.InvalidExprId;
         const node = self.store.get(id);
@@ -1169,6 +1174,7 @@ pub const Infer = struct {
         return switch (prim) {
             .lit => self.litType(id),
             .sym => {
+                try self.validateSymbol(node.payload);
                 const name = self.store.interner.resolve(node.payload);
                 // platform.debug.print("sym: looking for '{s}'\n", .{name});
                 if (self.schemes.get(name)) |scheme|
@@ -1196,6 +1202,7 @@ pub const Infer = struct {
                 if (body == expr.NULL or body >= self.store.len())
                     return error.InvalidExprId;
                 const param_sym = node.payload;
+                try self.validateSymbol(param_sym);
                 const param_name = self.store.interner.resolve(param_sym);
                 const param_type = try self.freshTypeVar();
                 const previous = self.schemes.get(param_name);
@@ -1221,6 +1228,7 @@ pub const Infer = struct {
                 // Opérateurs binaires → Int
                 const func_node = self.store.get(node.payload);
                 if (func_node.tag == .sym) {
+                    try self.validateSymbol(func_node.payload);
                     const name = self.store.interner.resolve(func_node.payload);
                     if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "-") or
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
@@ -1252,6 +1260,7 @@ pub const Infer = struct {
                 // typeOf(value_id) may append nodes and reallocate Store.nodes;
                 // copy the binding symbol before that recursive mutation too.
                 const name_sym = node.payload;
+                try self.validateSymbol(name_sym);
 
                 const val_t = try self.typeOf(value_id);
                 const name = self.store.interner.resolve(name_sym);
@@ -1294,14 +1303,11 @@ pub const Infer = struct {
                     const node = self.store.get(resolved);
                     switch (node.tag) {
                         .sym => {
-                            if (node.payload >= self.store.interner.list.items.len) {
-                                try output.append(allocator, '?');
-                            } else {
-                                try output.appendSlice(
-                                    allocator,
-                                    self.store.interner.resolve(node.payload),
-                                );
-                            }
+                            try self.validateSymbol(node.payload);
+                            try output.appendSlice(
+                                allocator,
+                                self.store.interner.resolve(node.payload),
+                            );
                         },
                         .apply => {
                             const children = try self.validateSpan(node.span_a);
@@ -1317,6 +1323,7 @@ pub const Infer = struct {
                                 try output.appendSlice(allocator, "(apply ...)");
                                 continue;
                             }
+                            try self.validateSymbol(op_node.payload);
                             const op_name = self.store.interner.resolve(op_node.payload);
                             if (std.mem.eql(u8, op_name, "->")) {
                                 if (children.len == 3) {
@@ -1343,8 +1350,12 @@ pub const Infer = struct {
                             }
                         },
                         .bind => {
+                            try self.validateSymbol(node.payload);
+                            const domain = try self.validateSpan(node.span_a);
+                            try self.validateChildIds(domain);
+                            if (node.aux == expr.NULL or node.aux >= self.store.len())
+                                return error.InvalidExprId;
                             const name = self.store.interner.resolve(node.payload);
-                            const domain = node.span_a.slice(self.store.pool.items);
                             if (domain.len > 0) {
                                 try output.appendSlice(allocator, "Π(");
                                 try output.appendSlice(allocator, name);
@@ -1436,6 +1447,22 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM inference rejects invalid symbol interner IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const symbol_id = try store.sym("valid");
+    var symbol_node = store.get(symbol_id);
+    symbol_node.payload = @intCast(store.interner.list.items.len);
+    store.set(symbol_id, symbol_node);
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(symbol_id));
+}
+
+
 
 test "HM inference rejects malformed Core spans" {
     const allocator = std.testing.allocator;
