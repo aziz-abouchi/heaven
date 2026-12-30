@@ -86,3 +86,20 @@ Voir [ch. 39 selfhosting](39-selfhosting.md). Résumé :
 Pièges connus (non résolus) : [G.25](G-pieges.md) multi-clauses,
 [G.33](G-pieges.md) `@argv` fn user, [G.34](G-pieges.md)
 `@strcmp` fn user.
+
+
+## Intrinsics mémoire i64 : appels helpers et abaissement inline
+
+Le chemin MIR représente historiquement `peek_int64` et `poke_int64` par `.extern_call`. L'émetteur QBE peut traiter ces deux symboles connus comme des intrinsics :
+
+- `peek_int64(p, i)` : `i * 8`, adresse `p + offset`, puis `loadl` ;
+- `poke_int64(p, i, v)` : même calcul, puis `storel`, avec résultat unité `0`.
+
+L'ordre d'évaluation des arguments est déjà matérialisé par les registres MIR. L'abaissement inline n'ajoute ni contrôle de borne ni validation de pointeur ; il doit préserver exactement le contrat mémoire existant. Les appels externes génériques ne sont pas concernés et les helpers restent disponibles pour les autres usages.
+
+![Abaissement des intrinsics mémoire i64](images/45-qbe-inline-memory.svg)
+
+Le prototype est suivi dans [#946](https://github.com/aziz-abouchi/heaven/issues/946) et [PR #947](https://github.com/aziz-abouchi/heaven/pull/947). Son statut reste expérimental jusqu'à réussite des tests différentiels, de la CI et d'une campagne appariée. Le fait de supprimer un appel helper dans l'IL n'implique pas automatiquement un gain mesuré dans le binaire final.
+
+
+Les artefacts GREEN & FAST associés au prototype comprennent l'IL QBE, l'assembleur QBE, le binaire natif et son désassemblage, avec empreintes SHA-256. Cette capture est exécutée hors des mesures chronométrées. Elle permet de vérifier que le chemin helper a bien disparu du code produit, mais ne mesure pas à elle seule le coût dynamique ni l'effet sur la latence.
