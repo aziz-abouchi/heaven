@@ -813,7 +813,7 @@ pub const Infer = struct {
                     const name = self.store.interner.resolve(func_node.payload);
                     if (std.mem.eql(u8, name, "+") or std.mem.eql(u8, name, "-") or
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
-                        std.mem.eql(u8, name, "^"))
+                        std.mem.eql(u8, name, "%") or std.mem.eql(u8, name, "^"))
                     {
                         const args = self.store.applyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;

@@ -118,3 +118,19 @@ comportement d'un échec imbriqué : les insertions du sous-appel sont annulées
 sans retirer celles déjà validées dans le journal parent. Le test vérifie
 également que le moteur peut poursuivre une inférence après cet échec.
 Aucun gain de performance n'est revendiqué avant mesure comparative.
+
+
+## Alignement des opérateurs Core et des contrats HM
+
+Le lowering des nœuds Core `.not`, `.and_tag` et `.or_tag` produit les
+symboles `!`, `&` et `|`. L'environnement HM exposait auparavant les seuls
+noms source `not`, `and` et `or`, ce qui laissait les opérateurs abaissés
+sans contrat booléen explicite. Les deux graphies sont désormais enregistrées
+avec les mêmes signatures, sans écraser une signature Core native explicite.
+L'opérateur `%` est également reconnu comme opérateur entier dans l'inférence
+des applications, conformément au lowering de `.mod`.
+
+Les tests couvrent les appels valides et les rejets de types incorrects pour
+les trois opérateurs booléens symboliques, ainsi que le modulo entier. Cette
+correction aligne les contrats de typage avec le lowering observé ; elle ne
+constitue pas une preuve de soundness globale du Typer HM.

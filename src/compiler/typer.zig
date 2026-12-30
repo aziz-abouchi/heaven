@@ -357,6 +357,26 @@ pub const Typer = struct {
                 return;
             };
         }
+        // Core lowering emits symbolic operators, not the source-level
+        // builtin names. Register both spellings against the same contracts.
+        if (engine.env.get("!") == null) {
+            engine.env.put("!", bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de !.");
+                return;
+            };
+        }
+        if (engine.env.get("&") == null) {
+            engine.env.put("&", bool_to_bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de &.");
+                return;
+            };
+        }
+        if (engine.env.get("|") == null) {
+            engine.env.put("|", bool_to_bool_to_bool) catch {
+                self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de |.");
+                return;
+            };
+        }
 
         var root_index: usize = 0;
         while (root_index < roots.len) {
@@ -796,6 +816,54 @@ test "Typer checkRoots enforces known Boolean builtin signatures" {
     try std.testing.expectEqual(@as(usize, 3), diags.items.items.len);
     for (diags.items.items) |diagnostic|
         try std.testing.expectEqualStrings("E2002", diagnostic.code);
+}
+
+test "Typer checkRoots enforces lowered symbolic Boolean operators" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const yes = try store.boolean(true);
+    const no = try store.boolean(false);
+    const integer = try store.int(1);
+
+    const valid_not = try store.apply(try store.sym("!"), &.{yes});
+    const invalid_not = try store.apply(try store.sym("!"), &.{integer});
+    const valid_and = try store.apply(try store.sym("&"), &.{ yes, no });
+    const invalid_and = try store.apply(try store.sym("&"), &.{ integer, no });
+    const valid_or = try store.apply(try store.sym("|"), &.{ no, yes });
+    const invalid_or = try store.apply(try store.sym("|"), &.{ yes, integer });
+
+    typer.checkRoots(&.{ valid_not, invalid_not, valid_and, invalid_and, valid_or, invalid_or });
+
+    try std.testing.expectEqual(@as(usize, 3), diags.items.items.len);
+    for (diags.items.items) |diagnostic|
+        try std.testing.expectEqualStrings("E2002", diagnostic.code);
+}
+
+test "Typer checkRoots types modulo as an integer operator" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const one = try store.int(1);
+    const two = try store.int(2);
+    const boolean = try store.boolean(true);
+    const valid = try store.apply(try store.sym("%"), &.{ one, two });
+    const invalid = try store.apply(try store.sym("%"), &.{ one, boolean });
+
+    typer.checkRoots(&.{ valid, invalid });
+
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
 }
 
 test "Typer checkRoots reports uninitialized declarations distinctly" {
