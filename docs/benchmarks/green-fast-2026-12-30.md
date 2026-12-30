@@ -224,3 +224,8 @@ Le Typer demeure un risque de correction séparé : les règles placeholder et l
 - CI associée `52781587840` : `static-contracts` et `vfs-manifest` ont réussi ; `build-and-test` a été annulé pendant `Prepare vendor + build`.
 
 Conclusion : aucune mesure #44 n'est admissible. Le log indique une annulation, mais n'établit pas sa cause racine ; ne pas l'attribuer à un défaut de code ou à une limite de temps sans preuve. La campagne #43 reste le dernier jeu statistique complet disponible. Une nouvelle exécution doit partir d'un HEAD exact et être observée jusqu'à la fin du bootstrap, de la mesure et de l'upload.
+
+
+## Correctif du workflow de campagne (proposé)
+
+L'audit du workflow sur la branche PR a trouvé deux écarts de contrat : l'option `--require-clean-tree` existait dans `bench/compare/run.py`, mais n'était pas passée par `.github/workflows/benchmark-campaign.yml` ; et `cancel-in-progress: true` pouvait interrompre une campagne longue lors d'un nouveau déclenchement dans le même groupe de concurrence. Le workflow a été corrigé pour activer le contrôle strict et préserver une campagne déjà démarrée. La validation reste en attente du run exact ; aucun résultat n'est présumé.
