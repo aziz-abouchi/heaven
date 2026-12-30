@@ -619,3 +619,12 @@ Limite : cette politique fail-closed peut interrompre des inférences interactiv
 Le parcours conserve désormais l'identifiant de l'application source lorsque le callee et tous les arguments résolus sont inchangés. Une reconstruction n'a lieu que si au moins un enfant a réellement changé. Un test vérifie l'identité du nœud retourné et l'absence de croissance de `Store.len()` pour une application déjà résolue. Un second test couvre le chemin complémentaire : après liaison d'une variable de type, l'application est reconstruite et rendue `Int -> Bool`.
 
 C'est une optimisation structurelle locale, pas une mesure de gain temporel ou mémoire globale. Le cas avec substitutions effectives reste à tester séparément, notamment pour vérifier que les nouveaux enfants sont bien reconstruits.
+
+
+### Instanciation des schémas sans reconstruction des sous-arbres inchangés
+
+L'instanciation HM passait systématiquement par `substituteSchemeType`, qui reconstruisait chaque nœud `apply` même lorsque le schéma était monomorphe ou que la substitution ne touchait pas le sous-arbre. Comme `Store.apply` ajoute un nœud et une plage, cette opération pouvait faire croître le Store sans modifier le type obtenu.
+
+La substitution compare désormais le callee et les arguments transformés. Si aucun identifiant enfant ne change, elle conserve le nœud source ; sinon elle reconstruit l'application. Un test dédié instancie un schéma monomorphe `Int -> Bool` et vérifie que l'identifiant et `Store.len()` restent inchangés. Les tests existants de généralisation/instanciation polymorphe restent les gardes-fous du chemin où une substitution est nécessaire.
+
+Il s'agit d'une garantie structurelle pour le chemin sans substitution, pas d'un gain temporel mesuré. Les coûts d'allocation des tables temporaires de substitution ne sont pas supprimés par ce changement.
