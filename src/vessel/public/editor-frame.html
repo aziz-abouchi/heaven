@@ -422,7 +422,16 @@
 
     let proofRequestSequence = 0;
     function proveTheorem() {
-      const theoremMatch = editor.value.match(/^\s*theorem\s+([A-Za-z_][A-Za-z0-9_']*)\s*:\s*(.+)$/m);
+      const lines = editor.value.split(/\r?\n/);
+      const cursorLine = editor.value.slice(0, editor.selectionStart).split(/\r?\n/).length - 1;
+      let theoremLineIndex = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (/^\s*theorem\s+[A-Za-z_][A-Za-z0-9_']*\s*:\s*.+$/.test(lines[i]) && i <= cursorLine) theoremLineIndex = i;
+      }
+      if (theoremLineIndex < 0) theoremLineIndex = lines.findIndex(line => /^\s*theorem\s+[A-Za-z_][A-Za-z0-9_']*\s*:\s*.+$/.test(line));
+      const theoremMatch = theoremLineIndex >= 0
+        ? lines[theoremLineIndex].trim().match(/^theorem\s+([A-Za-z_][A-Za-z0-9_']*)\s*:\s*(.+)$/)
+        : null;
       if (!theoremMatch) {
         if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('No theorem declaration was found in the editor.');
         return;
@@ -437,8 +446,6 @@
         if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('This REPL session reached its bounded proof-attempt limit. Reload Studio to start a fresh session.');
         return;
       }
-      const lines = editor.value.split(/\r?\n/);
-      const theoremLineIndex = lines.findIndex(line => line.trim().startsWith('theorem ' + theorem + ' :'));
       let proofLine = null;
       let proofMatch = null;
       for (let i = theoremLineIndex + 1; i < lines.length; i++) {
