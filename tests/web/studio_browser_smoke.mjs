@@ -18,6 +18,11 @@ try {
   assert.match(await page.locator('strong').innerText(), /HEAVEN STUDIO/);
   assert.equal(await page.locator('iframe').count(), 0, 'Native Studio route must not regress to the legacy iframe shell');
 
+  const initialEditorBox = await page.locator('.editor-shell').boundingBox();
+  assert.ok(initialEditorBox && initialEditorBox.height >= 400, 'editor must start at a usable height without manual resizing');
+  const highlightStyle = await page.locator('#highlight').evaluate(el => getComputedStyle(el).color);
+  const keywordStyle = await page.locator('#highlight .tok-keyword').evaluate(el => getComputedStyle(el).color).catch(() => null);
+  assert.notEqual(highlightStyle, 'rgba(0, 0, 0, 0)', 'highlight layer must remain visibly rendered');
   const editor = page.locator('#source');
   await editor.fill("let answer = 42\n-- a Heaven comment\nfn main = answer");
   assert.equal(await page.locator('#count').innerText(), String((await editor.inputValue()).length));
