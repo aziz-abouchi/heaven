@@ -63,9 +63,9 @@ La syntaxe exacte est la décision **K1** : le contenu ne dépend pas d'elle.
 
 | Mode | Ce que fait le contrat | Commande (proposée) | Statut obtenu |
 |---|---|---|---|
-| **run** | ignoré (zéro coût) | `heaven run` | — |
+| **run** | ignoré (zéro coût) | commande publique cible : `heaven run-mir` | — |
 | **check** | généré, évalué, rapporté | `heaven contract-check f.hvn` | `testé(n)` |
-| **assert** | évalué à chaque appel, abandon à la violation | `heaven run --contracts` | `observé` |
+| **assert** | évalué à chaque appel, abandon à la violation | `heaven run-mir --contracts` | `observé` |
 | **prove** | obligation envoyée au noyau | `heaven prove f.hvn` | `prouvé` ou `non prouvé` |
 
 ### 3.1 Mode check (cœur de C0)
