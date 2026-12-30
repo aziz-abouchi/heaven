@@ -55,6 +55,7 @@
 ## Référence de la bibliothèque standard
 
 - [Première référence — collections et chemins](interlude-stdlib-collections-path.md) — préversion de l'API proposée par la PR #927, pas encore disponible sur `main`.
+- [Inventaire des modules stdlib](../../stdlib/INVENTORY.md) — recensement des fichiers `stdlib/`, pas encore une référence API complète.
 
 ## Interlude technique
 
