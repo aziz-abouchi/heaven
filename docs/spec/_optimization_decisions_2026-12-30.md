@@ -168,3 +168,26 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 **Décision.** Ne pas appliquer un patch local `catch {} -> false`. Tracer les appels via `src/commands/check.zig` et le LSP ; choisir une représentation HM unique, ou réutiliser le checker Core existant. En mode non pris en charge, refuser de certifier le programme au lieu de renvoyer un type frais.
 
 **Validation exigée.** Appel fonctionnel, domaines/codomaines, lambda, let/letrec, symbole non lié, shadowing, même Node ID sous deux environnements, occurs-check, OOM injecté et cohérence check/LSP. Aucun gain ni soundness n'est revendiqué. Voir #889, #840 et #907.
+
+
+
+### OPT-017 — Ré-audit indépendant de l'artefact #86 et illustration des médianes
+
+**Statut :** artefact #86 téléchargé et vérifié localement ; chiffres et provenance confirmés.
+
+**Provenance observée.**
+- Run `52794381662`, artefact `18259781704`.
+- SHA-256 archive : `e5b049e97e2e2625196aaf654ad7c68f379f254d3349a449c092eb65a66d6cfc`.
+- JSON : commit `ec9382245ca1af27653fc4904d48c1760ca84e35`, tree `58807139b2e6e0946fdacc943708a9540d6a9444`.
+- `dirty=false` avant/après ; snapshots v2 vides ; `post-build-git-status.txt` de 0 octet.
+- Le fichier `build-generated-files.txt` documente `README.md` et `docs/STATUS.md` modifiés temporairement, puis restaurés avant le snapshot final.
+- Les huit fichiers de codegen et `toolchain.txt` valident le manifeste SHA-256.
+- QBE 1.3 ; hash du binaire `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`.
+
+**Chiffres JSON confirmés.** Les médianes Java/Node.js sont 28,1462/41,2913 ms pour sum_squares et 34,5127/49,6124 ms pour memory_touch. Les valeurs précédemment reprises dans un résumé conversationnel (29,0858/41,8925 et 35,2161/50,7783) ne correspondent pas à cet artefact et ne doivent pas être réutilisées. Les médianes Heaven/C/Zig restent respectivement 3,5408/2,4698/1,4033 ms, 5,8158/5,5943/4,5759 ms et 7,8023/3,5210/3,5349 ms.
+
+**Interprétation.** Les résultats sont descriptifs, non appariés. Aucun gain du lowering inline n'est démontré. Les ratios et intervalles de confiance restent ceux du rapport #86 ; énergie, allocations et octets copiés sont non mesurés.
+
+**Illustration.** `docs/book/src/images/47-green-fast-campaign-86.svg` synthétise Heaven/C/Zig. Elle est explicitement légendée comme comparaison descriptive et rappelle les différences de stratégie.
+
+**Action.** Maintenir l'expérience A/B appariée #946 comme gate de promotion de D12. Pas de nouvelle optimisation de code justifiée par #86 seul.
