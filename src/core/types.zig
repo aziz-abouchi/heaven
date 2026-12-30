@@ -1764,6 +1764,40 @@ test "HM top-level registration rejects invalid and non-binding Core IDs" {
 
 
 
+test "HM top-level binding groups support mutual recursion" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x_even = try store.sym("x");
+    const odd_ref = try store.sym("odd");
+    const even_body = try store.apply(odd_ref, &.{x_even});
+    const even_fn = try store.lambdaNative(&.{"x"}, even_body);
+    const even_decl = try store.bind("even", even_fn);
+
+    const x_odd = try store.sym("x");
+    const even_ref = try store.sym("even");
+    const odd_body = try store.apply(even_ref, &.{x_odd});
+    const odd_fn = try store.lambdaNative(&.{"x"}, odd_body);
+    const odd_decl = try store.bind("odd", odd_fn);
+
+    try infer.registerTopLevelBindingGroup(&.{ even_decl, odd_decl });
+
+    const even_call = try store.lowerRec(try store.apply(try store.sym("even"), &.{try store.int(2)}));
+    const even_type = try infer.typeOf(even_call);
+    const even_text = try infer.typeStr(&infer.subst, even_type, allocator);
+    defer allocator.free(even_text);
+    try std.testing.expectEqualStrings("Int", even_text);
+
+    const odd_call = try store.lowerRec(try store.apply(try store.sym("odd"), &.{try store.boolean(false)}));
+    const odd_type = try infer.typeOf(odd_call);
+    const odd_text = try infer.typeStr(&infer.subst, odd_type, allocator);
+    defer allocator.free(odd_text);
+    try std.testing.expectEqualStrings("Bool", odd_text);
+}
+
 test "HM top-level registration supports direct self recursion" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
