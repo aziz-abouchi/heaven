@@ -1,5 +1,7 @@
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -20,6 +22,31 @@ class GreenFastHarnessTests(unittest.TestCase):
     def test_git_status_snapshot_is_a_list_when_git_is_available(self):
         status = git_status_snapshot()
         self.assertTrue(status is None or isinstance(status, list))
+
+    def test_git_status_snapshot_detects_tracked_and_untracked_changes_but_not_ignored_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.email", "bench-test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "user.name", "Benchmark Test"], check=True)
+            tracked = root / "tracked.txt"
+            tracked.write_text("baseline\\n", encoding="utf-8")
+            (root / ".gitignore").write_text("build/\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "add", "tracked.txt", ".gitignore"], check=True)
+            subprocess.run(["git", "-C", str(root), "commit", "-qm", "baseline"], check=True)
+            self.assertEqual(git_status_snapshot(root), [])
+
+            tracked.write_text("modified\\n", encoding="utf-8")
+            self.assertTrue(dirty_from_status(git_status_snapshot(root)))
+            subprocess.run(["git", "-C", str(root), "checkout", "--", "tracked.txt"], check=True)
+
+            (root / "new-source.hvn").write_text("x\\n", encoding="utf-8")
+            self.assertTrue(dirty_from_status(git_status_snapshot(root)))
+            (root / "new-source.hvn").unlink()
+
+            (root / "build").mkdir()
+            (root / "build" / "generated.bin").write_bytes(b"ignored")
+            self.assertEqual(git_status_snapshot(root), [])
 
     def test_median_absolute_deviation_is_robust_to_outlier(self):
         self.assertEqual(median_absolute_deviation([1, 2, 2, 3, 100]), 1)
