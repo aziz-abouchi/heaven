@@ -1,8 +1,7 @@
--- Exemple natif compatible avec le sous-ensemble MIR/QBE actuel.
--- Les fonctions à clauses paramétrées ne sont pas encore prises en charge
--- par tous les chemins du backend ; l'exemple pédagogique principal est
--- examples/fib.hvn, qui utilise des équations.
+-- Native QBE example using the same function form as tests/diff/02-fib.hvn.
+-- This fixture is intentionally S-expression based: the infix conditional
+-- form was not lowered consistently by the current MIR function compiler.
 
-fn fib(n) = if n < 2 then n else fib (n - 1) + fib (n - 2)
+fn fib(n) = (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2))))
 
-fib 25
+(fib 25)
