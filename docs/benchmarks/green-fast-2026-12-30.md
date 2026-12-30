@@ -218,3 +218,10 @@ p95 mur Heaven : 3,5764 / 7,8427 / 7,8255 ms.
 5. **Typer, P0 correction** : maintenir #889/#907 prioritaires ; aucun tuning de cache avant correction de la soundness et des règles d'environnement.
 
 Cette campagne fournit une nouvelle mesure propre de l'arbre d'intégration PR #944. Elle ne constitue pas une baseline main seule, et aucune amélioration de performance n'est revendiquée.
+
+
+## Nouvelle piste statique issue de l'inspection du lowering mémoire (#946)
+
+Le fixture Heaven `memory_touch.hvn` appelle `poke_int64` pour chaque écriture et `peek_int64` pour chaque lecture. Le compilateur MIR transforme ces opérations en `.extern_call`; l'émetteur QBE génère un `call $__poke_int64` ou `call $__peek_int64`. Les helpers QBE font chacun le calcul d'adresse et le store/load. Le workload contient donc jusqu'à deux millions d'appels helpers dans son chemin source/généré.
+
+C'est un **candidat statique**, non une mesure de coût machine : l'IL final, l'assembleur et le profil doivent confirmer si ces appels persistent et sont significatifs. Issue [#946](https://github.com/aziz-abouchi/heaven/issues/946) : étudier une spécialisation inline limitée à ces deux intrinsics, préserver l'ordre d'évaluation et les règles mémoire, tester les quatre moteurs, puis lancer une campagne AB/BA appariée. Aucun gain n'est revendiqué à ce stade.
