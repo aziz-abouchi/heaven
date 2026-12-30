@@ -17,6 +17,7 @@ pub const MailboxError = error{
     PayloadTooLarge,
     ByteLimitExceeded,
     IdExhausted,
+    ByteCountOverflow,
     OutOfMemory,
 };
 
@@ -89,7 +90,7 @@ pub const Mailbox = struct {
         }
 
         const next_queued = std.math.add(usize, self.queued_bytes, payload_len) catch
-            return MailboxError.OutOfMemory;
+            return MailboxError.ByteCountOverflow;
         if (self.limits.max_queued_bytes) |limit| {
             if (next_queued > limit) return MailboxError.ByteLimitExceeded;
         }
@@ -265,6 +266,22 @@ test "mailbox — aggregate byte limit and clear accounting" {
 
     mailbox.clear();
     try std.testing.expectEqual(@as(usize, 0), mailbox.queuedBytes());
+    try std.testing.expect(mailbox.isEmpty());
+}
+
+test "mailbox — queued byte counter overflow is distinct and leaves state unchanged" {
+    var mailbox = Mailbox.init(std.testing.allocator);
+    defer mailbox.deinit();
+
+    mailbox.queued_bytes = std.math.maxInt(usize);
+    const next_id_before = mailbox.next_id;
+
+    try std.testing.expectError(
+        MailboxError.ByteCountOverflow,
+        mailbox.send(null, "x"),
+    );
+    try std.testing.expectEqual(next_id_before, mailbox.next_id);
+    try std.testing.expectEqual(std.math.maxInt(usize), mailbox.queuedBytes());
     try std.testing.expect(mailbox.isEmpty());
 }
 
