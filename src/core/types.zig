@@ -259,7 +259,6 @@ pub const LinearChecker = struct {
 pub const TypeError = error{
     InvalidExprId,
     UninitializedBinding,
-    DuplicateBinding,
     UnboundVariable,
     TypeMismatch,
     ArityMismatch,
