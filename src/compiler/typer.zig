@@ -621,6 +621,42 @@ test "Typer checkRoots infers mutually recursive top-level function groups" {
 
 
  
+ 
+test "Typer checkRoots accepts multiple equations for one function" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const first_arg = try store.sym("equation_x");
+    const first = try store.bind(
+        "equation_id",
+        try store.lambdaNative(&.{"equation_x"}, first_arg),
+    );
+    const second_arg = try store.sym("equation_y");
+    const second = try store.bind(
+        "equation_id",
+        try store.lambdaNative(&.{"equation_y"}, second_arg),
+    );
+    const int_call = try store.lowerRec(
+        try store.apply(try store.sym("equation_id"), &.{try store.int(5)}),
+    );
+    const bool_call = try store.lowerRec(
+        try store.apply(try store.sym("equation_id"), &.{try store.boolean(false)}),
+    );
+    const roots = [_]Id{ first, second, int_call, bool_call };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 0), diags.items.items.len);
+}
+
+
 test "Typer checkRoots reports type errors inside recursive function groups" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
