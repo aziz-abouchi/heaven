@@ -23,6 +23,11 @@ on:
       - "bench/compare/manifest.json"
       - "bench/compare/programs/**"
       - "bench/test_*.py"
+      # Compiler/backend changes can invalidate benchmark conclusions even when
+      # the benchmark fixtures themselves are unchanged.
+      - "src/backend/mir_qbe.zig"
+      - "src/core/mir/compile.zig"
+      - "src/core/mir/types.zig"
       - ".github/workflows/benchmark-campaign.yml"
 
 permissions:
