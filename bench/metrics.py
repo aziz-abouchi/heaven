@@ -23,11 +23,15 @@ SIGNED_DECIMAL = rf"-?{DECIMAL}"
 
 
 def command_version(command):
+    """Return a version only when the probe exits successfully."""
     try:
         p = subprocess.run(
             command, cwd=ROOT, capture_output=True, text=True, timeout=5
         )
-        return (p.stdout or p.stderr).strip().splitlines()[0]
+        if p.returncode != 0:
+            return None
+        lines = (p.stdout or p.stderr).strip().splitlines()
+        return lines[0] if lines else None
     except (OSError, subprocess.SubprocessError, IndexError):
         return None
 
