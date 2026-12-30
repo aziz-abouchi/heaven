@@ -119,8 +119,12 @@ jobs:
           fi
           sha256sum "$OUT"/* > "$OUT/SHA256SUMS"
           {
-            qbe_path="$(find zig-out -type f -name qbe -perm -111 -print -quit || true)"
-            if [ -n "$qbe_path" ]; then "$qbe_path" -h 2>&1 | head -n 2 || true; fi
+            qbe_path="$(find vendor -maxdepth 2 -type f -path 'vendor/qbe-*/qbe' -perm -111 -print -quit || true)"
+            test -n "$qbe_path"
+            grep -m1 '^QBE_VERSION=' build.sh
+            echo "QBE binary: $qbe_path"
+            "$qbe_path" -h 2>&1 | head -n 2 || true
+            sha256sum "$qbe_path"
             cc --version | head -n 1
             objdump --version | head -n 1
           } > "$OUT/toolchain.txt"
