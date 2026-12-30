@@ -18,6 +18,8 @@ Les opérandes phi sont traités sur l'arête provenant de leur bloc prédécess
 
 `mir.mir_validate.validateSsa(function, parameter_regs)`
 
+Le lowering racine expose maintenant ce contrôle en mode opt-in avec `HEAVEN_VALIDATE_MIR_SSA=1`. Le root reçoit explicitement une liste vide de paramètres formels ; chaque `FnDef` transmet son champ canonique `param_regs`. La variable absente, vide ou égale à `0` laisse le comportement historique inchangé. Ce mode sert à auditer le corpus avant de faire de V1 une précondition du premier optimiseur ; il n'active aucune transformation MIR.
+
 Le second argument est obligatoire. Cette décision est volontaire : la structure `MirFunction` n'expose pas encore une table canonique des paramètres d'entrée. V1 refuse donc de déduire qu'un registre non défini est nécessairement un paramètre.
 
 Le validateur rejette les blocs inatteignables dans cette première version. Cela évite de donner une garantie implicite sur un sous-graphe ignoré. Une politique explicite de blocs inatteignables sera traitée ultérieurement, avec la sémantique des blocs supprimés et des régions exceptionnelles.
