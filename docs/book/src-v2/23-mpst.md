@@ -163,8 +163,9 @@ sémantique). On déclare les deux specs :
 > **Ce qui manque pour de l'en-ligne** : hook dans `tell`/`recv` qui
 > vérifie le label **avant** l'ajout. C'est le chantier V2b
 > (`_mpst_v2_plan.md`, bloqué par `_concurrency.md` C1-C5). V2a
-> (multipartite + projection) est livré, V2b (en ligne + rôles
-> runtime) est la prochaine étape.
+> (multipartite + projection) est livré **dans la bibliothèque** ;
+> cela ne signifie ni validation en ligne, ni vérification globale des rôles.
+> V2b (admission en ligne + rôles runtime) reste à implémenter.
 >
 > **Propriétés couvertes par les tests** : `dual_involution` (binaire),
 > `check_server_ok` (binaire), `proj_*` (multipartite). Ces tests vérifient
