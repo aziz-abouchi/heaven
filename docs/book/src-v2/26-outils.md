@@ -94,7 +94,7 @@ et `tests/test_mcp_tools.hvn` (tools individuels).
 > `count_chars`, `time_now`, `time_ms`) sont intégrés au serveur
 > via `TT.run_tool`. La table ci-dessous reflète l'état réel.
 
-![16 outils déclarés, 16 exposés, 12 fiables](images/26-tool-status.svg)
+![Instantané historique du registre MCP de novembre 2026](images/26-tool-status.svg)
 
 | Catégorie | Nombre | Outils |
 |---|---|---|
