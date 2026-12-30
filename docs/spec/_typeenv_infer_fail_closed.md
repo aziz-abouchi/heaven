@@ -817,3 +817,23 @@ StringInterner.resolve indexe directement son tableau. Les contrôles de bornes 
 ### Portée
 
 Les chemins d'inférence et de rendu cités sont protégés. Les autres lecteurs directs de StringInterner.resolve dans les composants du compilateur restent à auditer. Aucun gain de performance n'est revendiqué.
+
+
+## Validation homogène des traversées HM
+
+### Défauts observés
+
+L'audit des traversées itératives a trouvé des accès indirects qui contournaient les gardes introduites précédemment : Store.applyArgs relisait les spans sans validation dans l'unification, l'occurs-check, la généralisation et la substitution de schémas. La substitution des bindings utilisait encore directement Span.slice. Plusieurs comparaisons de symboles appelaient également l'interner sans vérifier le payload.
+
+### Correction
+
+- Centralisation de la résolution dans symbolName, qui valide chaque identifiant de symbole avant l'accès à l'interner.
+- Ajout de validatedApplyArgs, qui valide le callee, le span et chaque ID enfant avant d'exposer les arguments.
+- Utilisation de ces deux fonctions dans la généralisation, l'instanciation, l'application HM, l'occurs-check, la résolution, l'unification et le rendu.
+- La substitution des bindings valide maintenant le nœud, son symbole, son span et ses enfants avant copie.
+- Les identifiants invalides rencontrés pendant la résolution d'une substitution sont classés InvalidExprId, et non comme extension absente.
+- Test de régression d'un binding dont le span est corrompu pendant la substitution.
+
+### Portée et limites
+
+Ces protections couvrent les traversées du moteur Infer et les chemins de rendu concernés. Elles ne constituent pas encore un validateur universel de tous les consommateurs de Store. En particulier, l'API historique typeSize et les autres composants qui accèdent directement à Store doivent être audités séparément. Aucun gain de performance n'est revendiqué : ces contrôles ajoutent des validations de bornes, sans campagne comparative.
