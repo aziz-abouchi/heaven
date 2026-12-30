@@ -98,7 +98,7 @@ annulés ou les checks en échec ne sont pas intégrables.
 | CLI version | #960 | CI verte sur `a193325`, non fusionnée | Pas encore disponible sur `main` |
 | QBE / performance | #961 | checks verts sur `42f72e4`, draft, base ancienne | Un gain ciblé ne prouve pas une supériorité globale FAST/GREEN |
 | Bibliothèque standard | #927 | checks verts sur `1caa0d3`, draft, base ancienne | L'inventaire/référence API complète reste suivi par #935 |
-| Documentation / livres | #962 | HEAD `7507b44`, base `ae6325f`, à jour ; liens + build des deux livres verts ; CI générale en cours ; draft | La CI générale doit encore réussir sur le HEAD exact avant de quitter le draft |
+| Documentation / livres | #962 | Branche resynchronisée sur `main` (`ae6325f`, aucun retard) ; liens et build des deux livres verts sur le contenu documentaire courant ; CI générale en cours sur le HEAD courant ; draft | La CI générale doit réussir sur le HEAD exact avant de quitter le draft |
 
 ### Corrections intégrées à main pendant cette synchronisation
 
