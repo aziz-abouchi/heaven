@@ -125,7 +125,7 @@ A snapshot is versioned and contains:
 - aggregation scope and reset epoch;
 - sample count and uncertainty where relevant.
 
-Counters are monotonic within a reset epoch. Snapshot consistency and overflow behavior must be explicit. Consumers must tolerate unknown future fields.
+Cumulative counters are monotonic within a reset epoch; live values are gauges and peak values are high-water marks. A multi-field snapshot may be only individually atomic unless the implementation provides a stronger consistency protocol. Overflow behavior must be explicit. Consumers must tolerate unknown future fields.
 
 ## 9. Implementation sequence
 
