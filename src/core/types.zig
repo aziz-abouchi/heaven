@@ -1798,6 +1798,62 @@ test "HM top-level binding groups support mutual recursion" {
     try std.testing.expectEqualStrings("Bool", odd_text);
 }
 
+test "HM top-level binding groups restore schemes after inference failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const g_ref = try store.sym("group_g");
+    const f_decl = try store.bind("group_f", g_ref);
+
+    const one = try store.int(1);
+    const truth = try store.boolean(true);
+    const bad_body = try store.binop("+", one, truth);
+    const g_decl = try store.bind("group_g", bad_body);
+
+    try std.testing.expectError(
+        error.TypeMismatch,
+        infer.registerTopLevelBindingGroup(&.{ f_decl, g_decl }),
+    );
+    try std.testing.expect(!infer.schemes.contains("group_f"));
+    try std.testing.expect(!infer.schemes.contains("group_g"));
+}
+
+test "HM top-level binding groups reject duplicate names before mutation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const one = try store.int(1);
+    const first = try store.bind("duplicate_group_name", one);
+    const second = try store.bind("duplicate_group_name", one);
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        infer.registerTopLevelBindingGroup(&.{ first, second }),
+    );
+    try std.testing.expect(!infer.schemes.contains("duplicate_group_name"));
+}
+
+test "HM top-level binding groups validate all members before mutation" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+
+    const one = try store.int(1);
+    const valid = try store.bind("valid_group_member", one);
+    try std.testing.expectError(
+        error.InvalidExprId,
+        infer.registerTopLevelBindingGroup(&.{ valid, expr.NULL }),
+    );
+    try std.testing.expect(!infer.schemes.contains("valid_group_member"));
+    infer.deinit();
+}
+
 test "HM top-level registration supports direct self recursion" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
