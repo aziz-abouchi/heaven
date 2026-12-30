@@ -27,7 +27,7 @@ Le module fournit des algorithmes génériques sur le type algébrique canonique
 | `list_drop n xs` | Suffixe après n éléments | O(min(n, longueur)), partage du suffixe |
 | `list_any p xs` | Existence d'un élément accepté | Court-circuit possible |
 | `list_all p xs` | Tous les éléments sont acceptés | Court-circuit possible |
-| `list_find p xs` | Premier élément accepté, ou `none` | Court-circuit possible |
+| `list_find p xs` | Premier élément accepté, ou `None` | Court-circuit possible |
 | `list_zip xs ys` | Paires jusqu'à la liste la plus courte | O(min(n, m)), cellules de résultat |
 
 Exemples :
