@@ -307,18 +307,25 @@ pub const TypeEnv = struct {
         }
     }
 
-    /// Infère le type d'une expression identifiée par `id` dans `store`.
-    /// STUB : à remplacer par une vraie inférence (unification / TypeEnv).
-    /// Retourne toujours "Int" pour l'instant, sauf si introuvable → "Unknown".
+    /// Infère une expression Core avec un moteur HM local.
+    /// Les bindings fournis par cet environnement sont importés comme
+    /// monomorphes : TypeEnv ne transporte pas de schémas HM quantifiés.
+    /// La chaîne retournée appartient à l'appelant et doit être libérée.
     pub fn infer(
         self: *TypeEnv,
         store: anytype,
         id: anytype,
     ) ![]const u8 {
-        _ = self;
-        _ = store;
-        _ = id;
-        return "Int";
+        var engine = Infer.init(store, self.allocator);
+        defer engine.deinit();
+
+        var bindings = self.bindings.iterator();
+        while (bindings.next()) |entry| {
+            try engine.env.put(entry.key_ptr.*, entry.value_ptr.*);
+        }
+
+        const inferred = try engine.typeOf(@intCast(id));
+        return try engine.typeStr(&engine.subst, inferred, self.allocator);
     }
 };
 
@@ -1485,4 +1492,45 @@ test "HM inference rejects invalid Core expression IDs" {
 
     try std.testing.expectError(error.InvalidExprId, infer.typeOf(expr.NULL));
     try std.testing.expectError(error.InvalidExprId, infer.typeOf(0));
+}
+
+
+test "TypeEnv.infer delegates to HM and imports monomorphic bindings" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+    const integer = try store.sym("Int");
+    try env.put("external_value", integer);
+    const external = try store.sym("external_value");
+    const lowered = try store.lowerRec(external);
+    const rendered = try env.infer(&store, lowered);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+}
+
+test "TypeEnv.infer propagates HM type mismatches" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+    const plus = try store.sym("+");
+    const integer = try store.int(1);
+    const boolean = try store.boolean(true);
+    const expression = try store.apply(plus, &.{ integer, boolean });
+    const lowered = try store.lowerRec(expression);
+    try std.testing.expectError(error.TypeMismatch, env.infer(&store, lowered));
+}
+
+test "TypeEnv.infer rejects an unbound symbol" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+    const missing = try store.sym("not_in_environment");
+    const lowered = try store.lowerRec(missing);
+    try std.testing.expectError(error.UnboundVariable, env.infer(&store, lowered));
 }
