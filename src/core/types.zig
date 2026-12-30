@@ -1710,12 +1710,19 @@ test "DependentChecker rejects unsupported dependent type constructors" {
 }
 
 
-test "HM isolated root inference rolls back partial substitutions on failure" {
+test "HM isolated root inference rolls back only substitutions created by the failed root" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
+
+    // A previous successful root may already have constrained variables.
+    // A later failing root must preserve that established typing context.
+    const established_var = try infer.freshTypeVar();
+    const established_int = try infer.int();
+    try infer.unify(established_var, established_int);
+    try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
 
     const variable = try store.sym("a");
     const arrow = try store.sym("->");
@@ -1732,7 +1739,10 @@ test "HM isolated root inference rolls back partial substitutions on failure" {
         try store.apply(try store.sym("same"), &.{ try store.int(1), try store.boolean(true) }),
     );
     try std.testing.expectError(error.TypeMismatch, infer.typeOfIsolated(bad_call));
-    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+
+    // The failed root must not erase the pre-existing substitution.
+    try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
+    try std.testing.expectEqual(established_int, try infer.resolveType(established_var));
 }
 
 test "HM inference rejects unbound symbols but preserves explicit holes" {
