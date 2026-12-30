@@ -1,4 +1,4 @@
-# Chapitre 25 — Hab : le Web natif en Heaven
+# Chapitre 25 — Hab : le framework Web de Heaven
 
 > **Piège d'entrée.** Hab n'est pas React. Ce n'est pas non plus du MVC,
 > ni du Svelte, ni du HTMX. C'est **MVU avec optiques** — et la
@@ -6,7 +6,7 @@
 > Si vous lisez ce chapitre avec les réflexes React, vous allez écrire
 > du code qui compile et fait *presque* la bonne chose.
 
-## 1. Pourquoi un framework Web natif
+## 1. Pourquoi un framework Web généraliste
 
 Hab est le **framework Web général de Heaven**, pas seulement une
 bibliothèque MVU ni l'IDE Studio. Il vise l'organisation d'applications
