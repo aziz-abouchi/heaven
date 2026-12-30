@@ -80,6 +80,19 @@ const transactionalStart = source.indexOf('export fn restore_egraph_state(');
 const transactionalEnd = source.indexOf('\nexport fn ', transactionalStart + 10);
 const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
 assert.match(transactionalBody, /std\.meta\.intToEnum\(expr_mod\.Tag, raw_tag\) catch return/);
+assert.match(transactionalBody, /global_store\\.nodes\\.items\\.len != 0 or/);
+for (const invariant of [
+  'global_store.pool.items.len != 0',
+  'global_store.lits.items.len != 0',
+  'global_store.function_signatures.items.len != 0',
+  'global_store.interner.list.items.len != 0',
+  'global_egraph.classes.items.len != 0',
+  'global_egraph.uf.parent.items.len != 0',
+  'global_egraph.uf.rank.items.len != 0',
+  'global_egraph.node_to_class.count() != 0',
+  'global_egraph.hashcons.count() != 0',
+  'global_egraph.proofs.items.len != 0'
+]) assert.ok(transactionalBody.includes(invariant), `restore must reject non-empty ${invariant}`);
 assert.match(transactionalBody, /global_store\.nodes\.items\.len != 0 or global_egraph\.classes\.items\.len != 0/);
 assert.match(transactionalBody, /node_id >= store_count/);
 assert.match(transactionalBody, /class_count\) \* 4 > class_header_remaining/);
