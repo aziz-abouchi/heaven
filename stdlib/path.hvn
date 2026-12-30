@@ -10,27 +10,48 @@ path_last_byte_from p byte i last =
   else if (= (string_char_at p i) byte) then (path_last_byte_from p byte (+ i 1) i)
   else (path_last_byte_from p byte (+ i 1) last)
 
-path_last_slash_from p i last = (path_last_byte_from p 47 i last)
+-- Scan by indices first; never allocate a new substring per trailing slash.
+path_trim_end_length p n =
+  if (> n 1)
+    then (if (= (string_char_at p (- n 1)) 47)
+      then (path_trim_end_length p (- n 1))
+      else n)
+    else n
 
 path_trim_trailing p =
-  if (= (string_length p) 0) then p
-  else if (= (string_length p) 1) then p
-  else if (= (string_char_at p (- (string_length p) 1)) 47)
-    then (path_trim_trailing (string_substring p 0 (- (string_length p) 1)))
-    else p
+  let n = (path_trim_end_length p (string_length p)) in
+  if (= n (string_length p)) then p else (string_substring p 0 n)
+
+path_last_slash_before p end i last =
+  if (>= i end) then last
+  else if (= (string_char_at p i) 47)
+    then (path_last_slash_before p end (+ i 1) i)
+    else (path_last_slash_before p end (+ i 1) last)
 
 path_basename p =
-  let clean = (path_trim_trailing p) in
-  let slash = (path_last_slash_from clean 0 (- 0 1)) in
-  if (< slash 0) then clean
-  else (string_substring clean (+ slash 1) (- (string_length clean) (+ slash 1)))
+  let n = (path_trim_end_length p (string_length p)) in
+  if (= n 0) then ""
+  else if (= n 1)
+    then (if (= (string_char_at p 0) 47) then "/" else (string_substring p 0 1))
+    else
+      let slash = (path_last_slash_before p n 0 (- 0 1)) in
+      if (< slash 0) then (string_substring p 0 n)
+      else (string_substring p (+ slash 1) (- n (+ slash 1)))
 
 path_dirname p =
-  let clean = (path_trim_trailing p) in
-  let slash = (path_last_slash_from clean 0 (- 0 1)) in
-  if (< slash 0) then "."
-  else if (= slash 0) then "/"
-  else (string_substring clean 0 slash)
+  let n = (path_trim_end_length p (string_length p)) in
+  if (= n 0) then "."
+  else if (= n 1)
+    then (if (= (string_char_at p 0) 47) then "/" else ".")
+    else
+      let slash = (path_last_slash_before p n 0 (- 0 1)) in
+      if (< slash 0) then "."
+      else if (= slash 0) then "/"
+      else
+        let dir_end = (path_trim_end_length p slash) in
+        if (= dir_end 1)
+          then (if (= (string_char_at p 0) 47) then "/" else (string_substring p 0 dir_end))
+          else (string_substring p 0 dir_end)
 
 path_extension p =
   let base = (path_basename p) in
@@ -40,6 +61,7 @@ path_extension p =
 
 path_join left right =
   if (path_is_absolute right) then right
+  else if (= (string_length right) 0) then left
   else if (= (string_length left) 0) then right
   else if (= (string_char_at left (- (string_length left) 1)) 47)
     then (string_concat left right)
