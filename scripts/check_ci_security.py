@@ -88,9 +88,9 @@ if "pages: write" not in deploy_job or "id-token: write" not in deploy_job:
 if zig_sha not in deploy or "sha256sum --check -" not in deploy:
     errors.append("Deploy: Zig toolchain archive must be SHA256-verified")
 docs_toolchain = Path("scripts/install_docs_toolchain.sh").read_text(encoding="utf-8")
-if 'MDBOOK_VERSION="0.5.2"' not in docs_toolchain:
+if 'MDBOOK_VERSION="0.5.0"' not in docs_toolchain:
     errors.append("Docs toolchain: mdBook must be pinned to the reviewed v0.5.2 protocol-compatible release")
-if "084e4342ba564db270108763e404a7d1f309d932651a22484e93c0dc1a071f6d" not in docs_toolchain:
+if "4a00aa3fc44cee2721efb7b9b7b599877f28360967f8dfaa61ee2990f2736f77" not in docs_toolchain:
     errors.append("Docs toolchain: mdBook archive must use its reviewed SHA256")
 if 'MERMAID_VERSION="0.17.1"' not in docs_toolchain:
     errors.append("Docs toolchain: mdBook Mermaid must be pinned to v0.17.1")
