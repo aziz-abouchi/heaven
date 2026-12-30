@@ -3549,7 +3549,10 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 // qu'un superviseur puisse le retraiter, et marque le
                 // process comme crash. Pour l'instant : requeue + abort.
                 if (engine.processes.getPtr(pid_u32)) |p_err| {
-                    p_err.requeueFront(engine.allocator, msg_val) catch {};
+                    // Do not silently drop a message if front requeue itself fails.
+                    p_err.requeueFront(engine.allocator, msg_val) catch |requeue_err| {
+                        return requeue_err;
+                    };
                 }
                 return err;
             };
@@ -3561,7 +3564,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
                 .suspended => {
                     // Requeue le message au front (il n'a pas ete traite).
                     if (engine.processes.getPtr(pid_u32)) |p_sus| {
-                        p_sus.requeueFront(engine.allocator, msg_val) catch {};
+                        try p_sus.requeueFront(engine.allocator, msg_val);
                     }
                     // Sauve l'etat courant (avant ce message).
                     if (engine.processes.getPtr(pid_u32)) |p_sus| {
