@@ -1,6 +1,19 @@
 # Chapitre 21 — OTP : des superviseurs qui réparent
 
-> **Version 2 (2026-11-04)** — refonte style LYAH/LYSE.
+> **État réel au 2026-12-30.** Ce chapitre présente des patterns et une
+> bibliothèque OTP expérimentale en Heaven pur. Ils ne constituent pas
+> un runtime OTP intégré : le scheduler reste mono-coordinateur, les
+> mailboxes ne sont pas MPSC/MPMC, la reprise d'un évaluateur complet
+> n'est pas disponible et les garanties de supervision ne sont pas
+> raccordées à un cycle d'exécution unifié. La PR #959 apporte une
+> première tranche de synchronisation du cycle de vie des acteurs ; elle
+> ne suffit pas à activer le parallélisme multi-worker.
+>
+> **Historique éditorial :** **Version 2 (2026-11-04)**. Les comportements et limites
+> de chaque prototype doivent être lus avec `docs/spec/_otp.md` et
+> `docs/spec/_parallelism_roadmap.md`.
+>
+> — refonte style LYAH/LYSE.
 > Version publiée : `28-otp.md` (v1, 65 l. — étoffé).
 > Référentiel de style : `05-recursion.md` (v2, pilote).
 
