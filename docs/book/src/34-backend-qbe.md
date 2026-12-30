@@ -124,3 +124,22 @@ Cette piste est suivie dans [#899](https://github.com/aziz-abouchi/heaven/issues
 ## Limite indépendante : le Typer n'est pas un oracle de correction
 
 Le lowering QBE et les mesures de performance ne valident pas la sûreté du typage. L'audit du Typer legacy relève des règles placeholders et une incohérence entre l'alias de type publié par `core/types.zig` et les opérations de substitution de `compiler/typer.zig`. Les garanties de typage doivent être établies par le checker Core et ses tests, pas déduites de la réussite d'une compilation QBE. Voir la décision OPT-016 et les issues #840, #889 et #907.
+
+
+## Campagne GREEN & FAST #86 — lecture du code et des mesures
+
+![Médianes de la campagne GREEN & FAST #86](images/47-green-fast-campaign-86.svg)
+
+La campagne #86 est la dernière campagne complète vérifiée dans ce cycle. Elle utilise QBE 1.3 (binaire `vendor/qbe-1.3/qbe`, SHA-256 `157625e36262bbc5f185e8bab131a034f2779460e298e170b8a99c1fdc58f971`). L'en-tête du pipeline historique ci-dessus décrit la version utilisée à la date de sa rédaction ; la version effective d'une campagne doit toujours être lue dans son `toolchain.txt`.
+
+| Charge | Heaven | C | Zig |
+|---|---:|---:|---:|
+| Somme | 3,5408 ms | 2,4698 ms | 1,4033 ms |
+| Mémoire | 5,8158 ms | 5,5943 ms | 4,5759 ms |
+| Fibonacci | 7,8023 ms | 3,5210 ms | 3,5349 ms |
+
+La capture SSA vérifiée contient les calculs d'adresse et les opérations `mul`, `add`, `loadl`, `storel` attendus. Aucun callsite vers `__peek_int64` ou `__poke_int64` n'est présent dans `memory_touch.ssa`. Les définitions génériques des helpers peuvent subsister dans le module. Les huit captures de codegen et `toolchain.txt` passent `sha256sum -c SHA256SUMS`.
+
+Cette campagne a 101 mesures effectives, 3 warmups exclus et 4 000 rééchantillonnages bootstrap. Elle confirme le résultat structurel du lowering et sa provenance, pas son gain causal. Le protocole est fresh-process et non apparié baseline/candidate. La comparaison de stratégies diffère également selon les workloads : Heaven est récursif terminal pour la somme, récursif deux passes pour la mémoire, et non terminal récursif pour Fibonacci, alors que C/Zig emploient des boucles.
+
+Le détail complet, les intervalles de confiance, les versions et les limites sont dans le [rapport de campagne #86](../../benchmarks/green-fast-2026-12-30-campaign-86-qbe-provenance.md).
