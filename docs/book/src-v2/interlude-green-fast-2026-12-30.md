@@ -50,3 +50,12 @@ Le cycle attendu est :
 ## Statut des autres axes
 
 Les axes River/continuations, QTT/mémoire, Hab/HKT/HIT, Studio/HDE, self-hosting et recherche HoTT/Cubical/CAS/e-graphs continuent en parallèle. Ils doivent partager la même discipline : contrats explicites, provenance, limites de confiance, validation indépendante et métriques reproductibles. Les propositions architecturales ne sont pas présentées comme fonctionnalités livrées.
+
+
+## Mise à jour du point de contrôle du dépôt
+
+Le HEAD main observé pour cette révision documentaire est ab5431759d504acd408d2c6ce7aa430b89fa5236, qui intègre la tranche de tests HTTP et navigateur Studio (#943). Le déploiement du livre et du WASM REPL associé a réussi ; la CI complète était encore en cours au dernier contrôle.
+
+La campagne propre #43, exécutée sur c51856d9563f8eb16199e54caa069cbf64e5aea2, demeure une référence historique de branche, pas une baseline main actuelle. La campagne #52 de la PR #944 n'avait pas encore quitté le bootstrap natif au dernier contrôle. Le smoke mainline à trois répétitions avec dirty=true reste uniquement diagnostique.
+
+La prochaine décision d'optimisation doit donc partir d'une campagne propre sur un HEAD main actuel, puis isoler un seul changement à la fois. Aucun gain n'est revendiqué dans cette mise à jour documentaire.
