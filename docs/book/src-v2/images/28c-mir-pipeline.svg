@@ -1,37 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="t d">
+  <title id="t">Pipeline MIR et comparaison différentielle</title>
+  <desc id="d">La source Heaven alimente le frontend qui abaisse vers MIR. MIR est consommé par l'interpréteur MIR, QBE et WASM. En parallèle, l'interpréteur AST exécute la source indépendamment. Les résultats AST et MIR peuvent être comparés sur un corpus borné ; l'AST ne produit pas le MIR.</desc>
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 0 0 L 10 5 L 0 10 z" fill="#333"/>
-    </marker>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#355b78"/></marker>
+    <style>
+      .box{fill:#f8fafc;stroke:#355b78;stroke-width:2;rx:10}
+      .mir{fill:#fff7e6;stroke:#9a6b22;stroke-width:2;rx:10}
+      .consumer{fill:#eef7f0;stroke:#39734a;stroke-width:2;rx:10}
+      .ref{fill:#f4f0fa;stroke:#75549a;stroke-width:2;rx:10}
+      .h{font:600 17px sans-serif;fill:#172b3a;text-anchor:middle}
+      .s{font:13px sans-serif;fill:#405465;text-anchor:middle}
+      .edge{stroke:#355b78;stroke-width:2.5;fill:none;marker-end:url(#a)}
+      .dashed{stroke:#75549a;stroke-width:2;fill:none;stroke-dasharray:7 5}
+    </style>
   </defs>
-  <text x="350" y="28" text-anchor="middle" font-size="15" font-weight="bold" fill="#222">3 voies d'exécution, 1 seul MIR</text>
-  <rect x="20" y="110" width="110" height="60" fill="#e3f2fd" stroke="#1976d2" stroke-width="2" rx="6"/>
-  <text x="75" y="135" text-anchor="middle" font-family="monospace" font-size="13" fill="#0d47a1">AST</text>
-  <text x="75" y="155" text-anchor="middle" font-size="10" fill="#555">parseSExpr</text>
-  <line x1="130" y1="140" x2="190" y2="140" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <rect x="190" y="110" width="130" height="60" fill="#fff3e0" stroke="#f57c00" stroke-width="2" rx="6"/>
-  <text x="255" y="135" text-anchor="middle" font-family="monospace" font-size="13" fill="#e65100">MirFunction</text>
-  <text x="255" y="155" text-anchor="middle" font-size="10" fill="#555">mir_lower.zig</text>
-  <line x1="320" y1="140" x2="380" y2="80"  stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <line x1="320" y1="140" x2="380" y2="140" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <line x1="320" y1="140" x2="380" y2="200" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <rect x="380" y="55"  width="150" height="50" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" rx="6"/>
-  <text x="455" y="78"  text-anchor="middle" font-family="monospace" font-size="12" fill="#1b5e20">interp.zig</text>
-  <text x="455" y="95"  text-anchor="middle" font-size="10" fill="#555">run-mir</text>
-  <rect x="380" y="115" width="150" height="50" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" rx="6"/>
-  <text x="455" y="138" text-anchor="middle" font-family="monospace" font-size="12" fill="#1b5e20">mir_qbe.zig</text>
-  <text x="455" y="155" text-anchor="middle" font-size="10" fill="#555">compile-qbe</text>
-  <rect x="380" y="175" width="150" height="50" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" rx="6"/>
-  <text x="455" y="198" text-anchor="middle" font-family="monospace" font-size="12" fill="#1b5e20">mir_wat.zig</text>
-  <text x="455" y="215" text-anchor="middle" font-size="10" fill="#555">compile-wasm</text>
-  <line x1="530" y1="80"  x2="590" y2="80"  stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <line x1="530" y1="140" x2="590" y2="140" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <line x1="530" y1="200" x2="590" y2="200" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
-  <rect x="590" y="55"  width="90" height="50" fill="#fce4ec" stroke="#c2185b" stroke-width="2" rx="6"/>
-  <text x="635" y="85"  text-anchor="middle" font-size="12" fill="#880e4f">i64</text>
-  <rect x="590" y="115" width="90" height="50" fill="#fce4ec" stroke="#c2185b" stroke-width="2" rx="6"/>
-  <text x="635" y="145" text-anchor="middle" font-size="12" fill="#880e4f">ELF</text>
-  <rect x="590" y="175" width="90" height="50" fill="#fce4ec" stroke="#c2185b" stroke-width="2" rx="6"/>
-  <text x="635" y="205" text-anchor="middle" font-size="12" fill="#880e4f">WAT</text>
-  <text x="350" y="262" text-anchor="middle" font-size="10" fill="#666">4e jambe tests/diff : run = run-mir = QBE = WASM (même MIR, même résultat)</text>
+  <rect x="1" y="1" width="998" height="418" rx="18" fill="#fff" stroke="#cbd5e1"/>
+  <text x="500" y="34" class="h">Deux chemins d'exécution, un protocole de comparaison borné</text>
+  <rect class="box" x="35" y="105" width="175" height="78"/>
+  <text class="h" x="122" y="137">Source Heaven</text><text class="s" x="122" y="160">syntaxe acceptée</text>
+  <path class="edge" d="M210 144 H270"/>
+  <rect class="box" x="275" y="105" width="190" height="78"/>
+  <text class="h" x="370" y="137">Frontend</text><text class="s" x="370" y="160">parse + lowering</text>
+  <path class="edge" d="M465 144 H525"/>
+  <rect class="mir" x="530" y="105" width="175" height="78"/>
+  <text class="h" x="617" y="137">MIR</text><text class="s" x="617" y="160">MirFunction</text>
+  <path class="edge" d="M705 144 H755 V76 H790"/>
+  <path class="edge" d="M705 144 H790"/>
+  <path class="edge" d="M705 144 H755 V212 H790"/>
+  <rect class="consumer" x="795" y="45" width="170" height="62"/>
+  <text class="h" x="880" y="71">MIR interpreter</text><text class="s" x="880" y="91">run-mir</text>
+  <rect class="consumer" x="795" y="113" width="170" height="62"/>
+  <text class="h" x="880" y="139">QBE backend</text><text class="s" x="880" y="159">compile-qbe</text>
+  <rect class="consumer" x="795" y="181" width="170" height="62"/>
+  <text class="h" x="880" y="207">WASM backend</text><text class="s" x="880" y="227">compile-wasm</text>
+  <path class="dashed" d="M122 183 V245 H170 V265"/>
+  <rect class="ref" x="35" y="270" width="270" height="74"/>
+  <text class="h" x="170" y="300">AST interpreter</text>
+  <text class="s" x="170" y="323">run · exécution indépendante de la source</text>
+  <path class="dashed" d="M305 307 H355"/>
+  <path class="dashed" d="M880 107 V285 H805"/>
+  <rect class="ref" x="360" y="270" width="440" height="74"/>
+  <text class="h" x="580" y="300">Comparaison différentielle</text>
+  <text class="s" x="580" y="323">résultats AST / MIR sur corpus et constructions pris en charge</text>
+  <text class="s" x="500" y="384">L'AST n'est pas une étape du lowering MIR : les chemins restent distincts.</text>
+  <text class="s" x="500" y="403">L'accord sur le corpus ne prouve pas une équivalence universelle.</text>
 </svg>

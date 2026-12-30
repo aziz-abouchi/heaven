@@ -1,189 +1,139 @@
-# Chapitre 9 — Typeclasses : des contrats avec des lois
+# Chapitre 9 — Classes et algèbres : contrats, dispatch et lois
 
-> **Version 2 (2026-11-04)** — refonte style LYAH/LYSE.
-> Version publiée : `19-algebres.md` (v1).
-> Référentiel de style : `05-recursion.md` (v2, pilote).
+> **État réel au 2026-12-30.** Heaven possède une syntaxe `class` /
+> `instance` et un dispatch explicite à l'exécution dans
+> `stdlib/fantasy_land.hvn`. Cela ne doit pas être confondu avec des
+> contraintes de types génériques résolues statiquement par le compilateur.
+> Les lois mathématiques restent des propriétés à tester : elles ne sont
+> pas prouvées automatiquement par la déclaration d'une instance.
 
-> *« Une monade n'est rien d'autre qu'un monoïde dans la catégorie
-> des endofoncteurs. »*
-> — Mac Lane, *Categories for the Working Mathematician* (1971)
+Une algèbre associe des valeurs, des opérations et des lois. Un monoïde,
+par exemple, possède une opération associative et un élément neutre.
+Cette structure mathématique est utile pour écrire des algorithmes
+réutilisables, mais une interface qui porte le nom `Monoid` ne garantit
+pas que ses implémentations respectent les lois.
 
-Vous connaissez déjà les types. Vous savez qu'un `Int` peut être
-ajouté, qu'une `List` peut être parcourue, qu'un `Option` peut
-être absent. Mais qu'est-ce qui relie tous ces concepts ? Une
-**algèbre** — un ensemble de valeurs, des opérations, et des
-**lois** que ces opérations respectent.
+## 1. Le vocabulaire
 
-Une algèbre est un **contrat**. Si votre type dit « je suis un
-`Monoid` », il s'engage à respecter deux lois : l'associativité et
-l'existence d'un élément neutre. En échange, tout algorithme qui
-fonctionne sur les `Monoid` fonctionnera sur votre type — sans
-rien savoir de lui.
+Fantasy Land fournit une hiérarchie de référence : Setoid, Ord,
+Semigroup, Monoid, Functor, Apply, Applicative, Chain, Monad,
+Foldable et d'autres abstractions.
 
-Heaven V1 suivra **Fantasy Land**, la spécification populaire par
-Brian McKenna, qui formalise cette hiérarchie pour JavaScript. On
-la reprend telle quelle, adaptée au système de types de Heaven.
+![Hiérarchie conceptuelle Fantasy Land](images/19-algebras-chain.svg)
 
-![Hiérarchie Fantasy Land](images/19-algebras-chain.svg)
+Cette illustration présente une **hiérarchie conceptuelle**. Elle ne
+signifie pas que toutes les classes ou toutes les instances de Fantasy
+Land sont implémentées dans Heaven.
 
-## 1. La hiérarchie
+## 2. Ce qui existe dans la stdlib
 
-Les algèbres s'empilent : chaque niveau ajoute des méthodes et
-des lois aux niveaux inférieurs. Voici la hiérarchie complète.
+Le module `stdlib/fantasy_land.hvn` déclare des classes et des instances
+avec un dispatch explicite par nom de type et opération. La tranche
+actuellement visible dans ce fichier est :
 
-| Algèbre | Ajoute | Lois |
-|---|---|---|
-| **Setoid** | `equals(a, b)` | réflexive, symétrique, transitive |
-| **Ord** (hérite Setoid) | `lte(a, b)` | totale, antisymétrique |
-| **Semigroup** | `concat(a, b)` | associativité |
-| **Monoid** (hérite Semigroup) | `empty` | identité à gauche et à droite |
-| **Functor** | `map(f, x)` | identité, composition |
-| **Apply** (hérite Functor) | `ap(f, x)` | composition |
-| **Applicative** (hérite Apply) | `of(x)` | identité, homomorphisme |
-| **Chain** (hérite Apply) | `chain(f, x)` | associativité |
-| **Monad** (hérite Applicative + Chain) | — | lois cohérentes |
+| Classe | Instances déclarées dans le module |
+|---|---|
+| `Setoid` | `List`, `Maybe` |
+| `Ord` | `Int` |
+| `Semigroup` | `List` |
+| `Monoid` | `List` |
+| `Functor` | `List`, `Maybe` |
+| `Apply` | `List` |
+| `Applicative` | `List`, `Maybe` |
+| `Chain` | `List`, `Maybe` |
+| `Monad` | `List`, `Maybe` |
+| `Foldable` | `List` |
 
-Chaque ligne est un **contrat**. Un type qui prétend être un
-`Monad` doit implémenter **toutes** les méthodes de `Applicative`
-et `Chain`, **et** respecter leurs lois.
+`Traversable` est explicitement laissé en TODO dans le module. Attention :
+`stdlib/option.hvn` définit actuellement `data Maybe = None | Some Int` ;
+le payload est donc fixé à `Int`, pas paramétré en `Maybe a`. Les instances
+`Functor` / `Applicative` / `Chain` / `Monad` déclarées pour `Maybe` ne
+constituent pas une instance HKT polymorphe générale. Leur contrat et leurs
+tests restent à stabiliser dans [#942](https://github.com/aziz-abouchi/heaven/issues/942).
+Cette table décrit les déclarations du fichier, pas une résolution
+automatique de contraintes dans tout le langage.
 
-### Exemples concrets
+Le mécanisme de dispatch est explicite : le module appelle
+`@dispatch_instance` avec le nom de la classe, le type et l'opération.
+Cela permet de factoriser des fonctions, mais le programme doit fournir
+le type attendu et la recherche d'instance se fait à l'exécution.
 
-- `Int` est un **Semigroup** (addition) et un **Monoid** (0 neutre).
-- `String` est un **Monoid** (concaténation, "" neutre).
-- `List a` est un **Functor** (map), **Applicative** (of, ap), **Monad** (chain).
-- `Option a` est un **Monoid** (si `a` est un Monoid), **Monad**.
-- `Result e a` est un **Bifunctor** (bimap), **Monad** sur `a`.
+Extrait représentatif du module :
 
-> **Piège** — Une instance sans loi est un contrat vide.
->
-> Tu peux écrire :
->
->     instance Monoid MyType where
->       mempty = 0
->       mappend =  b -> a - b        -- soustraction, pas addition
->
-> Ça **compile**. Ça **type-check**. Mais ce n'est **pas** un monoïde :
-> `a - b ≠ b - a` (commutativité violée), et `(a - b) - c ≠ a - (b - c)`
-> (associativité violée). Tu as une **fausse instance**.
->
-> C'est pourquoi la section 2 existe : les lois sont **testées par la
-> machine** (quickcheck). Sans ça, une instance n'est qu'une promesse
-> non tenue. Haskell a le même problème — `Monoid` accepte n'importe
-> quoi, c'est au programmeur de ne pas mentir.
->
-> **La règle** : avant d'écrire une instance, écris ses lois. Puis
-> vérifie-les avec `quickcheck`. Une instance sans test de loi est une
-> dette qui explosera en production (cf. G.43, `needs_parens` — bug
-> silencieux dans une migration « qui passait les tests »).
+```heaven
+class Functor f
+instance Functor List
+instance Functor Maybe
 
-## 2. Les lois, vérifiées par la machine
+fmap_List f nil = nil
+fmap_List f (cons x xs) = (cons (f x) (fmap_List f xs))
 
-Ce qui distingue une algèbre d'une simple interface, c'est que
-les lois sont **vérifiables**. Heaven inclut une suite de tests
-qui vérifie mécaniquement chaque loi :
+map T f xs = (@dispatch_instance "Functor" T "fmap" f xs)
+```
 
-    test "Monoid identity left":
-      (M.concat M.empty x) == x
+Le nom `Functor` décrit ici un contrat de programmation. Il ne prouve
+pas que les lois de foncteur sont satisfaites et ne fournit pas, à lui
+seul, un système complet de contraintes `Functor f => ...`.
 
-    test "Functor identity":
-      (map (lambda y -> y) xs) == xs
+## 3. Les lois : tests, pas preuves
 
-    test "Monad associativity":
-      (chain g (chain f m)) == (chain (lambda x -> chain g (f x)) m)
+Les lois algébriques sont des propriétés universelles. Une poignée
+d'exemples peut détecter des erreurs, mais ne démontre pas une loi pour
+toutes les valeurs.
 
-Ces tests sont dans `tests/test_laws.hvn` — **28 tests verts**
-aujourd'hui. Chaque fois que vous ajoutez une instance d'algèbre
-pour un nouveau type, les mêmes lois s'appliquent, et vous pouvez
-les vérifier.
+Heaven fournit un outil de tests fondés sur des propriétés dans
+`core/std/quickcheck.hvn`. Il propose notamment :
+- un générateur pseudo-aléatoire déterministe destiné aux tests ;
+- un seed explicite pour reproduire une campagne ;
+- un rapport du premier contre-exemple ;
+- un shrinking borné à l'aide d'un réducteur fourni par l'utilisateur.
 
-## 3. Pourquoi c'est puissant
+Les tests correspondants se trouvent dans `tests/test_quickcheck.hvn`.
+Le générateur Lehmer de ce module n'est pas cryptographique et ne doit
+jamais servir à produire des secrets ou des clés.
 
-Quand un algorithme est écrit pour un `Monoid`, il fonctionne
-**automatiquement** pour tout `Monoid`. Somme d'une liste, produit
-d'une liste, concaténation de chaînes, fusion de maps — c'est le
-**même code**, avec des instances différentes.
+`tests/test_laws.hvn` contient des exemples fixes de propriétés sur les
+fonctions de base. Il ne constitue pas un vérificateur générique de toutes
+les lois de toutes les instances déclarées dans Fantasy Land. Un résultat
+QuickCheck est une évidence empirique sur les échantillons générés, pas
+une preuve formelle.
 
-    fold M.empty M.concat xs
+## 4. Limites actuelles
 
-Une seule fonction, quatre comportements. C'est la promesse des
-algèbres : écrire une fois, réutiliser partout.
+- Les déclarations `class` et `instance` existent dans le module
+  Fantasy Land et utilisent un dispatch explicite à l'exécution.
+- La résolution générique de contraintes au moment du typage n'est pas
+  fournie par cette API.
+- Les instances disponibles sont limitées à celles listées dans le
+  module ; ne pas supposer que `Int`, `String`, `Result` ou tout
+  autre type possède chaque algèbre.
+- Toutes les abstractions de Fantasy Land ne sont pas implémentées ;
+  `Traversable` est notamment marqué TODO.
+- Les lois ne sont ni inférées ni certifiées par le compilateur.
+- Les tests de propriétés dépendent des générateurs, du seed, du nombre
+  d'itérations et des shrinkers fournis.
 
-## 4. Ce qui manque pour V1
+Pour les contrats mathématiques visés et leur historique, consulter
+`docs/spec/_algebras.md`. Pour l'API réellement écrite en Heaven,
+consulter `stdlib/fantasy_land.hvn`.
 
-- **Classes de types** (`class Monoid m where ...`) — pas encore
-  dans Heaven V0.6. Voir chapitre 20.
-- **Contraintes** (`Monoid m => ...`) — idem.
-- **Instances multiples** (un type peut être `Monoid` de plusieurs
-  façons). Résolu en V1 par un système de `newtype`.
-- **Setoïdes quotients** — pour définir des types modulo une
-  relation. Voir chapitre 22.
+## 5. Exercices
 
-*Vérifiable : `tests/test_laws.hvn` (34/34) confirme que les lois
-tiennent pour les instances existantes.*
+1. Étendez `Functor List` avec un test de propriété de préservation
+   de l'identité.
+2. Choisissez un seed explicite et reproduisez un contre-exemple avec
+   `check_report`.
+3. Déclarez une instance incorrecte dans une branche de test et
+   montrez qu'une propriété peut la réfuter.
+4. Expliquez pourquoi cent mille tests réussis ne constituent pas une
+   preuve universelle d'associativité.
 
-> **Sous le capot** — Une instance est une **table de dispatch**.
->
-> Contrairement à Haskell où l'instance est résolue à la compilation
-> (dictionnaire implicite), Heaven fait du **dispatch runtime**. Une
-> instance `Monoid MyType` est stockée comme :
->
->     instances["Monoid"]["MyType"] = {
->       mempty  = <closure 0>,
->       mappend = <closure ( b -> a + b)>
->     }
->
-> Quand tu appelles `mappend x y` où `x : MyType`, le runtime :
-> 1. Détecte le type de `x` (par tag ou par forme)
-> 2. Cherche `instances["Monoid"]["MyType"]`
-> 3. Applique `mappend` trouvé
->
-> **Ce que ça implique** :
-> - **Pas de vérification de couverture** à la compilation : si
->   `instances["Monoid"]["MyType"]` n'existe pas, c'est une erreur
->   **runtime**, pas compile-time. (Haskell refuse à la compilation.)
-> - **Pas d'instance globale implicite** : tout doit être enregistré
->   explicitement (`instance Monoid MyType where ...`).
-> - **Lois testées a posteriori** : le compilateur ne vérifie pas
->   `a + b == b + a`. C'est quickcheck (section 2) qui s'en charge.
->
-> **V1 manque** : la résolution automatique par contexte (Haskell
-> `Monoid a => ...`), les instances dérivées (`deriving`), et
-> l'import/export de classes. Tout est manuel en V0.
+## À retenir
 
-## Ce qu'on a appris
-
-- Une **algèbre** est un ensemble de valeurs, d'opérations, et de
-  **lois**.
-- La **hiérarchie** Fantasy Land empile les contrats : Setoid →
-  Ord, Semigroup → Monoid, Functor → Apply → Applicative → Monad.
-- Les lois sont **vérifiables** : `tests/test_laws.hvn` (34/34).
-- Un algorithme écrit pour un `Monoid` marche **pour tout**
-  `Monoid`.
-- L'emprunt à **Fantasy Land** (Brian McKenna) donne à Heaven une
-  base éprouvée, éprouvable, et interopérable.
-
-## Exercices
-
-1. **Deux monoïdes, deux lois.** Définis une instance `Monoid` pour
-   `Int` avec `mempty = 0` et `mappend = (+)`. Puis une autre avec
-   `mempty = 1` et `mappend = (*)`. Les deux sont-elles valides ?
-   Pourquoi les deux existent en Haskell (`Sum` vs `Product`) ?
-
-2. **Fausse instance.** Définis `Monoid String` avec `mappend = \a b ->
-   a` (retourne toujours `a`). Est-ce un monoïde ? Vérifie les 3 lois
-   (associativité, identité gauche, identité droite). *Indice* :
-   `mempty = ""`. Que se passe-t-il pour `mappend "" "bonjour"` ?
-
-3. **Quickcheck les lois.** Écris un test `test_laws.hvn` qui vérifie
-   l'associativité de `mappend` sur 100 paires aléatoires. Utilise
-   `quickcheck.hvn` (6 tests disponibles). Combien de lois peux-tu
-   tester ? Lesquelles sont impossibles à tester génériquement ?
-
-4. **Le bug silencieux.** Cherche `instance` dans `core/std/*.hvn`.
-   Trouve une instance qui **n'a pas** de test de loi associé. Écris
-   le test manquant. *Indice* : `eq.hvn`, `ord.hvn`, `option.hvn` ont
-   des classes. `quickcheck.hvn` a les générateurs. Le pont existe ?
-
-Les solutions ne sont **pas** dans le livre — c'est en cherchant
-qu'on apprend.
+- Une classe et une instance déclarées ne garantissent pas leurs lois.
+- Le module Fantasy Land implémente un sous-ensemble précis avec dispatch
+  explicite à l'exécution.
+- QuickCheck aide à trouver des contre-exemples ; il ne remplace pas un
+  vérificateur de preuve.
+- La hiérarchie complète de Fantasy Land reste une référence conceptuelle,
+  pas une liste de capacités toutes livrées.

@@ -27,7 +27,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes des composants et gates Correctness/GREEN/FAST.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
@@ -110,6 +109,18 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - `_integrate_bug.md` — ancien défaut de `Heaven.integrate`, résolu le 2026-11-26 (commit `b615f69`).
 - `_sexpr_escape_bug.md` — ancien défaut de `parseSExpr`, corrigé (commit `66b8b25`).
 
+## Contrats de fonctionnalités vérifiés — 2026-12-30
+
+- [`_stdlib_core_additions.md`](./_stdlib_core_additions.md) — collection/path APIs, canonical `List a` representation, edge semantics, allocation and recursion costs.
+- [`_algebras.md`](./_algebras.md) — état réel des déclarations Fantasy Land, dispatch runtime, instances présentes et limites HKT/QuickCheck.
+- [`_mir_typed_metadata_m1.md`](./_mir_typed_metadata_m1.md) — métadonnées MIR sparse, séparation type logique/représentation/layout et portée limitée de la validation.
+- [`_http.md`](./_http.md) — retrait du serveur HTTP historique et limites du serveur natif capability-backed.
+- [`_network_transport.md`](./_network_transport.md) — architecture transport et état réel du serveur TCP de signalisation/WebRTC.
+- [`_network_ownership.md`](./_network_ownership.md) — propriété des messages, cycle de vie, callbacks et frontière d'intégration P2P.
+
+Ces documents distinguent explicitement implémentation, proposition,
+snapshot historique et fonctionnalité non validée. Leur présence dans
+l'index n'est pas une garantie que toutes les couches décrites sont livrées.
 ## Intégrité philosophique et scientifique
 
 - [`_epistemic_integrity.md`](./_epistemic_integrity.md) — contrat épistémique transversal : Claims, assertions, preuves formelles, observations, incertitude, contradictions, révisions et frontière de confiance. Spécification proposée, non implémentation.

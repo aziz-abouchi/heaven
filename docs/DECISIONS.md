@@ -1352,3 +1352,14 @@ naive casserait le reseau.
 **Décision proposée :** distinguer les runs diagnostiques des campagnes publiables. Capturer l'état tracked/untracked avant et après le benchmark, les chemins concernés, l'identité de l'arbre et des fixtures. Refuser la promotion d'un artefact dirty en baseline propre. Ne pas masquer ni supposer la cause.
 
 **Suivi :** issue #938. Aucun changement de workflow n'est encore revendiqué.
+
+
+## D15 — Échappement ASCII limité à la présentation terminal (DÉCIDÉ, tranche partielle)
+
+**Problème.** Les glyphes Unicode dans les sorties terminal peuvent être illisibles sur des terminaux ou polices restreints ; interdire globalement UTF-8 casserait les noms de fichiers et les sources Heaven.
+
+**Décision.** Convertir uniquement la représentation destinée au terminal. Remplacer les marqueurs décoratifs connus par des mots ASCII stables et échapper chaque octet non ASCII restant en `\\xHH`, ce qui préserve l'information de façon réversible, y compris pour un UTF-8 invalide. Ne pas altérer les buffers de source, protocoles ou données.
+
+**État observé.** Première tranche dans `src/runtime/test_runner.zig`, commit `11046600cdd839e6ab61123164d07024cb657359`, avec tests unitaires. Cela ne clôt pas l'audit de tous les messages utilisateur.
+
+**Validation restante.** Audit CLI/REPL/daemon/scripts, tests de chemins Unicode et stdout/stderr, contrôle CI ciblé avec allowlist, OOM et erreurs formatées indirectement. Suivi #873.

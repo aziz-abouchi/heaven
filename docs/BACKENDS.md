@@ -1,8 +1,21 @@
 # Backends — architecture cible et état réel
 
-> État au 2026-12-03 : QBE et WASM/MIR sont implémentés ; LLVM reste
-> prospectif. Ce document distingue les composants opérationnels,
-> les limitations connues et les objectifs architecturaux.
+> **Révision documentaire : 2026-12-30.** Ce fichier conserve des jalons
+> historiques (dont ceux datés du 2026-12-03) et ne doit pas servir seul
+> de registre d'état courant. Pour la taxonomie et les limites MIR à jour,
+> voir [MIR_CONTRACT.md](MIR_CONTRACT.md) ; pour les propriétaires et
+> frontières globales, voir [ARCHITECTURE.md](ARCHITECTURE.md).
+>
+> **État confirmé à cette révision :** QBE et le lowering MIR vers WAT/WASM
+> sont présents ; `run-mir` utilise l'interpréteur MIR autonome ; `heaven run`
+> conserve encore le chemin AST. LLVM n'a pas de backend livré : le fichier
+> historique `src/legacy/vessel/llvm_gen.zig` est une simulation, pas une
+> chaîne de génération/liaison LLVM. JVM, BEAM et les backends natifs
+> Heaven spécialisés restent des cibles de recherche/prospectives.
+>
+> Les matrices et performances chiffrées plus bas sont des instantanés
+> historiques tant qu'elles ne sont pas accompagnées d'un protocole et
+> d'une validation rattachée au HEAD courant.
 
 ## 1. Vision
 
@@ -24,9 +37,13 @@
                   │     │     │      │   │    │
                  x86   ARM   RISC-V x86 ARM WASM
 
-**MIR = contrat commun.** Un seul pipeline de lowering (tree-sitter →
-syntax/ast → RFC-0001 → core/expr → MIR) et N consommateurs. Règle :
-jamais de pipeline parallèle. On rebranche l'existant sur le hub.
+**MIR est le contrat commun visé pour les chemins d'exécution MIR et les
+backends qui le consomment.** Le lowering racine partagé est dans
+`src/commands/mir_lower.zig`. Cela ne signifie pas que tous les consommateurs
+sont déjà unifiés : `heaven run` exécute encore l'AST, tandis que
+`run-mir`, QBE et WASM suivent le chemin MIR. Les générateurs C/JS/LaTeX
+restent des chemins distincts depuis Expr. La migration vers MIR comme chemin
+unique est suivie par [#676](https://github.com/aziz-abouchi/heaven/issues/676).
 
 ## 2. Priorités
 
@@ -34,7 +51,7 @@ jamais de pipeline parallèle. On rebranche l'existant sur le hub.
 |---|---|---|
 | WASM/WAT | portable, Web, distribué | **immédiate** |
 | QBE | natif rapide, rapport effort/gain (x86-64/ARM64/RISC-V) | native |
-| LLVM | optimisation avancée (PGO, vectorisation) | ultérieure |
+| LLVM | optimisation avancée (PGO, vectorisation) | prospective ; aucun backend Heaven livré (#775) |
 | C (+TCC) | bootstrap, portabilité, FFI | conservé |
 | JS / LaTeX | transpilation, représentation | maintenus, hors Green/Fast |
 | x86/ARM Heaven natifs | recherche, optimisation ciblée | ultérieure |
@@ -44,7 +61,7 @@ Zig reste runtime et infrastructure, pas un backend de production.
 ## 3. Stratégie Green/Fast
 
 Sélection **explicite** : flag compile-time + profil runtime.
-- **Fast** : pipeline complet, optimisations agressives (QBE puis LLVM).
+- **Fast** : sélectionner les passes et le backend réellement disponibles ; QBE est utilisable aujourd'hui. LLVM ne peut être sélectionné qu'après livraison et validation du backend.
 - **Green** : passes minimales + instrumentation énergie branchée sur
   le profiler `green` existant (effets algébriques, roadmap #12).
 ## 4. Trois pipelines « WASM » (à ne pas confondre)

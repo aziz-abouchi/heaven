@@ -8,14 +8,36 @@
 
 ## 1. Pourquoi un framework Web natif
 
-Un langage sans Web est un langage de niche. Heaven a déjà un serveur
-HTTP natif (ch. 24), un stdlib réseau (TCP, UDP, bitstrings), et un
-serveur statique en Heaven pur. Ce qui manque, c'est le **côté
-navigateur** : un composant qui prend un modèle, le rend, et le met
-à jour.
+Un langage sans Web est un langage de niche. Heaven dispose d'un
+serveur HTTP natif (ch. 24) et de modules réseau (TCP, UDP, bitstrings).
+Dans le serveur HTTP, le routage et la construction des réponses sont
+écrits en Heaven, tandis que les opérations socket et fichiers passent
+par des capacités hôtes : ce n'est donc pas une pile I/O entièrement
+implémentée en Heaven. Le framework Hab vise à relier le côté serveur,
+les applications et le runtime navigateur ; l'intégration complète de
+ces couches reste un chantier.
 
-Hab est ce framework. Il tient en **5 modules** (`lib/hab/*.hvn`) et
-**9 tests** dans `tests/hab/` :
+Hab est le **framework Web général de Heaven**, pas seulement une
+bibliothèque MVU ni l'IDE Studio. Son périmètre architectural couvre
+l'organisation des applications Web, le modèle et le rendu d'interface,
+le routage, l'intégration au serveur et au runtime navigateur, ainsi que
+les outils de développement qui s'y connectent. MVU et les optiques
+constituent son modèle de composition ; ils ne résument pas à eux seuls
+le framework.
+
+Il faut toutefois séparer ce périmètre de la livraison actuelle :
+les modules `lib/hab/` et leurs tests couvrent aujourd'hui surtout
+l'application MVU, le rendu HTML et le routage. Le serveur natif et les
+pages Studio sont des intégrations distinctes, encore partielles ; les
+services workspace, build, test, run, proof, diagnostics et gestion des
+processus/ressources ne doivent pas être présentés comme une plateforme
+Hab complète tant que leurs contrats, implémentations et tests de bout
+en bout ne sont pas raccordés. Studio est une application construite
+sur Hab, pas la définition ni la limite de Hab.
+
+Les modules Heaven actuels se trouvent dans `lib/hab/` et leurs tests
+dans `tests/hab/`. Les nombres de fichiers et de tests sont des détails
+de dépôt, pas un contrat de l'API :
 
 | Module | Rôle | Tests |
 |---|---|---|
@@ -23,10 +45,25 @@ Hab est ce framework. Il tient en **5 modules** (`lib/hab/*.hvn`) et
 | `render` | HTML par catamorphisme | 3 (`render_basic`, `render_quickcheck`, `render_smocker`) |
 | `router` | dispatch par route, optiques | 3 (`router_basic`, `router_quickcheck`, `router_smocker`) |
 
-**Ce qui est testé** : les trois. **Ce qui n'est pas testé** : le
-runtime navigateur (chapitre 27 §4, à vérifier dans le repo). Le
-serveur HTTP ch. 24 sert des fichiers statiques ; Hab est censé
-servir du **dynamique** — mais c'est la cible, pas l'état.
+**Ce qui est testé** : les modules MVU, rendu HTML et routage ont des
+tests ciblés. Le runtime navigateur possède un prototype WASM exécutable
+restreint, mais pas de suite DOM automatisée complète. Le serveur HTTP
+(ch. 24) sert des fichiers statiques et plusieurs routes `/hab` ; cela
+ne signifie pas que le runtime Hab dynamique (model/update/render dans
+le navigateur) est déjà une intégration complète. En particulier, `/hab/ide` est maintenant une page Studio native et
+responsive : trois panneaux (workspace, éditeur, diagnostics/runtime), un
+éditeur local, insertion de deux espaces avec Tab et compteur de caractères.
+Les tests Playwright vérifient le routage natif sans iframe, l'édition du
+scratch buffer, le raccourci Tab, le viewport mobile, l'accès à la page Docs
+et l'absence d'erreur JavaScript non capturée (`tests/web/studio_browser_smoke.mjs`).
+Les contrôles HTTP vérifient les routes Hab, le 404, le type CSS et les
+réponses GET/POST (`tests/web/studio_http_smoke.sh`).
+
+Ce n'est toutefois pas encore un IDE connecté : `Open`, `Save`, `Build`,
+`Test`, `Run` et `Proof` restent désactivés ; le workspace natif, l'accès
+aux fichiers, les jobs du compilateur, les diagnostics LSP et le service
+de preuve ne sont pas raccordés. `/hab/repl` et `/hab/dashboard`
+embarquent encore des frames distinctes.
 
 > **Capot d'entrée.** Ce chapitre décrit Hab **tel qu'il est testé**,
 > pas tel qu'il est rêvé. Quand un bout est cible (runtime navigateur,

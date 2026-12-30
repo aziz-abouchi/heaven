@@ -1370,3 +1370,8 @@ Ordre obligatoire :
 - [ ] Remplacer le dispatch Zig par une table d'implémentations contrôlée et testée contre le registre.
 
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
+
+
+## CLI / test runner — sortie terminal ASCII
+
+Le commit main `11046600cdd839e6ab61123164d07024cb657359` apporte une première tranche dans `src/runtime/test_runner.zig` : statuts ASCII, séparateurs ASCII et échappement réversible des octets non ASCII dans les chemins/noms/résultats. Les tests unitaires couvrent glyphes, UTF-8 accentué/emoji et octet invalide. **Partiel, pas clôturé :** l'audit doit couvrir tous les flux CLI/REPL/daemon, les diagnostics indirects, stdout/stderr et les scripts. Suivi #873 ; gate CI avec allowlist explicite. L'UTF-8 du langage reste accepté.
