@@ -1,5 +1,4 @@
 import "hab/app.hvn"
-import "core/std/otp/supervisor.hvn"
 inc s m = (s + m)
 dec s m = (s - m)
 test "app_2children_tick":
