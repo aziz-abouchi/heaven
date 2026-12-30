@@ -601,3 +601,12 @@ Le test de régression force le compteur à `maxInt(u32)` et vérifie le rejet, 
 Le contrôle du débordement ne suffit pas si le `Store` contient déjà un symbole utilisateur nommé `_tN`. Comme l'interner retourne l'identifiant existant pour un nom déjà interné, `freshTypeVar` doit aussi éviter toute collision textuelle. Il avance donc le candidat jusqu'au premier nom `_tN` absent de l'interner, avec incrément vérifié à chaque étape. Le compteur n'est mis à jour qu'après l'insertion réussie.
 
 Un test pré-internant `_t0` vérifie que la première variable fraîche est `_t1`, avec un identifiant distinct. Cette stratégie évite les collisions avec tous les symboles déjà internés dans le `Store` au moment de l'allocation ; elle ne protège pas contre une mutation externe ultérieure qui injecterait directement des noms réservés dans les structures internes.
+
+
+### Les holes ne satisfont pas silencieusement les contraintes HM
+
+Un hole/evar explicite conserve un type exploratoire `?` lorsqu'il est inféré isolément. En revanche, `Infer.unify` ne peut pas traiter `?` comme un joker : accepter `? = Int` ou `? = Bool` sans diagnostic permettrait à une expression incomplète de satisfaire une contrainte concrète et de produire un résultat présenté à tort comme vérifié.
+
+La nouvelle erreur `IncompleteType` est levée dans les deux ordres d'unification lorsqu'un côté est `?`. Le hole reste donc inspectable isolément, mais ne constitue pas une preuve de compatibilité dans une contrainte HM. Test de régression : unification de `?` avec `Int`, dans les deux sens.
+
+Limite : cette politique fail-closed peut interrompre des inférences interactives qui souhaitent propager des contraintes autour d'un hole. Une future API d'édition devra représenter explicitement un résultat partiel (contraintes résiduelles et statut incomplet), au lieu de réutiliser le succès HM ordinaire.
