@@ -6,10 +6,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "compare"))
 from run import (bootstrap_median_ci, command_output, counterbalanced_round_order, energy_delta, expand,
                  implementation_metadata, is_dominated, median_absolute_deviation, observed_output,
-                 pareto_axes, command_version, parse_version_output, percentile, run_measured)
+                 pareto_axes, command_version, parse_version_output, percentile, run_measured,
+                 dirty_from_status, git_status_snapshot)
 
 
 class GreenFastHarnessTests(unittest.TestCase):
+
+    def test_dirty_status_preserves_unknown_and_detects_changes(self):
+        self.assertIsNone(dirty_from_status(None))
+        self.assertFalse(dirty_from_status([]))
+        self.assertTrue(dirty_from_status(["1 .M N... 100644 100644 100644 abc def file.py"]))
+
+    def test_git_status_snapshot_is_a_list_when_git_is_available(self):
+        status = git_status_snapshot()
+        self.assertTrue(status is None or isinstance(status, list))
 
     def test_median_absolute_deviation_is_robust_to_outlier(self):
         self.assertEqual(median_absolute_deviation([1, 2, 2, 3, 100]), 1)
