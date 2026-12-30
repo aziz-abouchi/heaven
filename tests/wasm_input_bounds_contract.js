@@ -56,7 +56,7 @@ const restoreBody = source.slice(restoreStart, restoreEnd < 0 ? source.length : 
 assert.match(restoreBody, /data_len < 8 or data_len > 65536/);
 
 assert.match(source, /payload_len <= payload_buffer\.len/);
-assert.equal((source.match(/payload_len <= payload_buffer\\.len/g) || []).length, 2, 'both network processing loops must cap payload length');
+assert.equal(source.split('payload_len <= payload_buffer.len').length - 1, 2, 'both network processing loops must cap payload length');
 assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 assert.match(source, /if \(prefix_len > input_buf\.len\)/);
 assert.match(source, /if \(len == 0 or len > input_buf\.len\) return;/);
