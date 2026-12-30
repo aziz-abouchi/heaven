@@ -1,0 +1,19 @@
+-- Lexical path helpers: no filesystem access or cwd assumptions.
+import "stdlib/path.hvn" as P
+
+test "relative path": (P.path_is_absolute "src/main.hvn") == false
+test "absolute path": (P.path_is_absolute "/usr/bin/heaven") == true
+test "empty path": (P.path_is_empty "") == true
+test "basename": (P.path_basename "src/core/main.hvn") == "main.hvn"
+test "basename trailing slash": (P.path_basename "src/core/") == "core"
+test "basename root": (P.path_basename "/") == ""
+test "dirname": (P.path_dirname "src/core/main.hvn") == "src/core"
+test "dirname no slash": (P.path_dirname "main.hvn") == "."
+test "dirname root child": (P.path_dirname "/main.hvn") == "/"
+test "extension": (P.path_extension "src/main.hvn") == ".hvn"
+test "extension no dot": (P.path_extension "Makefile") == ""
+test "extension dotfile": (P.path_extension ".env") == ""
+test "join": (P.path_join "src/core" "main.hvn") == "src/core/main.hvn"
+test "join slash": (P.path_join "src/core/" "main.hvn") == "src/core/main.hvn"
+test "join absolute right": (P.path_join "src/core" "/tmp/main.hvn") == "/tmp/main.hvn"
+test "join empty left": (P.path_join "" "main.hvn") == "main.hvn"
