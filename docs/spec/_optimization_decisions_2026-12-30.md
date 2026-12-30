@@ -133,3 +133,15 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Correction : transmettre explicitement `--require-clean-tree` et désactiver l'annulation d'une exécution déjà en cours. Les campagnes en attente peuvent encore être remplacées selon les règles GitHub Actions ; éviter les déclenchements concurrents inutiles.
 - Validation requise : run complet, artefact JSON/CSV, `dirty=false` avant/après, HEAD exact et CI verte. Un run annulé n'est jamais un résultat de mesure.
 - Aucun gain de performance applicative n'est revendiqué.
+
+
+### OPT-018 — Audit campagne GREEN & FAST #96
+
+- Statut : **campagne complète auditée ; aucun gain causal démontré**.
+- Artefact 18260838708, SHA-256 archive `37765d4c6b3fee73e326d0177c83bc0171b01800f9b51ccfd0f4d4810c3ed504`, run 52800261984.
+- Commit/tree mesurés : `80da898509a809244da9b93338e04a2d2c2d461d` / `10a91b52a6d7ea1bcd6229de2ad68d5b82018bbd`. Tree clean avant/après ; 101 mesures effectives ; sorties conformes.
+- Heaven/C : somme 1,794× ; mémoire 1,153× ; Fibonacci 1,669×.
+- QBE 1.3, binaire identifié ; hashes des captures SSA, assembleur, binaire, désassemblage et toolchain validés.
+- Observation : memory_touch n'appelle plus les helpers peek/poke dans le SSA capturé. Hypothèse : suppression de l'indirection peut aider ; la mesure #96 seule n'isole pas cette variable.
+- Limites : #96 Azure contre #86 AWS, stratégies d'algorithme différentes sur somme et mémoire, énergie/allocations/copies non mesurées.
+- Gate : A/B apparié AB/BA sur même hôte, mêmes entrées et mêmes binaires hors lowering, au moins 101 paires et bootstrap des deltas ; voir #946. Profilage Fibonacci séparé ; variantes alignées suivies dans #926.
