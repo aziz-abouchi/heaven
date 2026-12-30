@@ -7,6 +7,8 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — architecture consolidée : six composants propriétaires, quatre programmes, contrats transversaux et règles de non-duplication.
 - [`_workstreams.md`](./_workstreams.md) — gouvernance des axes de livraison, rattachés à l'architecture consolidée.
 
+- [`_lightweight_processes.md`](./_lightweight_processes.md) — contrat des processus légers Erlang-like, consolidation PID/mailbox/scheduler/continuations, objectifs mémoire et benchmarks de densité.
+
 ## Pilotage et pédagogie
 
 - [`_learning_path_contract.md`](./_learning_path_contract.md) — contrat du parcours progressif, des exemples rejouables et de leur traçabilité.
@@ -23,6 +25,7 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes des composants et gates Correctness/GREEN/FAST.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
+- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 
