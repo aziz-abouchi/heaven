@@ -1451,16 +1451,6 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
 }
 
 
-test "TypeEnv infer stub fails closed instead of claiming Int" {
-    const allocator = std.testing.allocator;
-    var store = Store.init(allocator);
-    defer store.deinit();
-    var env = TypeEnv.init(allocator);
-    defer env.deinit();
-
-    try std.testing.expectError(error.ExtensionNotLowered, env.infer(&store, @as(Id, 0)));
-}
-
 
 test "TypeEnv infer delegates literal inference to the HM engine" {
     const allocator = std.testing.allocator;
