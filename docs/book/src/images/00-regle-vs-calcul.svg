@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" font-family="serif" font-size="16">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" font-family="serif" font-size="16" role="img" aria-labelledby="rule-title rule-desc">
+  <title id="rule-title">Règle et calcul : appliquer une règle produit un résultat</title>
+  <desc id="rule-desc">Le schéma part de 3 + 4 sur une feuille, montre la règle d'addition apprise, puis le résultat 7. Il illustre la distinction entre suivre une règle et le sens de son usage.</desc>
   <text x="300" y="30" text-anchor="middle" font-size="20" font-weight="bold">Suivre une règle vs calculer</text>
   <rect x="30" y="70" width="160" height="100" fill="#f5f5f5" stroke="#333" stroke-width="1.5"/>
   <text x="110" y="100" text-anchor="middle" font-style="italic">3 + 4</text>
