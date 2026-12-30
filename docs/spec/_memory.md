@@ -304,3 +304,39 @@ Restent à mesurer avant toute optimisation :
 La baseline historique (~2,0 Go sur la suite 98 tests, binaire Debug,
 2026-11-24) n'est pas une mesure de référence reproductible tant que la
 commande, le commit, la machine et la configuration ne sont pas consignés.
+
+
+## MemoryCore — contrat cible et frontières de preuve (2026-12-30)
+
+Le chantier #850 formalise la convergence entre QTT, ownership, régions, continuations, acteurs et budgets. Cette section précise les décisions qui servent de garde-fous pendant l'audit et l'implémentation ; elle ne décrit pas des fonctionnalités déjà livrées.
+
+### Vocabulaire normatif
+
+- **Multiplicité QTT** : contrainte sur le nombre d'utilisations d'une valeur. Elle ne prouve pas, à elle seule, où se trouve la valeur ni qui la détruit.
+- **Ownership** : autorité unique de déplacer, détruire ou transférer une ressource. Un move invalide l'accès du propriétaire source.
+- **Borrow partagé** : accès en lecture dont la durée est bornée par celle du propriétaire ; il ne confère aucun droit de mutation.
+- **Borrow exclusif** : accès mutable unique, incompatible avec tout autre emprunt vivant qui pourrait observer ou modifier la même ressource.
+- **Région** : domaine de stockage possédé, avec génération, capacité, durée de vie et règle de destruction explicites.
+- **Destruction** : opération déterministe, exactement une fois, sur tous les chemins normaux et d'erreur couverts. Elle n'est pas synonyme de reset d'arène si des références peuvent encore s'échapper.
+
+### Décisions de séparation
+
+1. QTT 0/1/ω et ownership sont deux analyses liées mais distinctes. 0 permet l'effacement uniquement si aucune obligation runtime ou effet n'est supprimé ; 1 impose une consommation/transmission unique ; ω n'autorise ni mutation partagée implicite ni durée de vie illimitée.
+2. Heaven n'expose pas de heap d'objets généraliste avec durée de vie implicite. Des providers internes peuvent néanmoins réserver des pages et implémenter des data stacks, régions, pools/slabs ou buffers spécialisés. Le choix du provider reste explicite et mesurable.
+3. Les références portent une provenance de région et une contrainte de durée de vie. Une valeur ne peut pas s'échapper vers un propriétaire plus long sans transfert, copie ou preuve de prolongation valide.
+4. Les continuations possèdent les régions et ressources qu'elles capturent. Capture, restauration, annulation et destruction doivent avoir des transitions distinctes et générationnelles. Une continuation one-shot transfère ses ressources linéaires ; le multi-shot exige une stratégie explicite de copie ou de partage immuable.
+5. Un message accepté dans une mailbox transfère l'ownership uniquement au point de linéarisation de l'admission. Un message rejeté laisse l'ownership au producteur. Le transport réseau distingue move local, copie et sérialisation distante.
+6. Les régions temporaires de compilation peuvent être reset en bloc seulement après vérification de l'absence d'échappement. Elles ne constituent pas une exception au modèle d'ownership.
+
+### Tranches d'implémentation et ordre de dépendance
+
+- **A — Audit** : inventorier allocations, propriétaires, frees, compteurs de références, captures, buffers et allocateurs. Résultat attendu : matrice fichier/symbole/propriétaire/durée de vie/risque, sans changement sémantique.
+- **B — Core contract** : définir les formes Core des régions, moves, emprunts, drops et provenance ; spécifier les erreurs et chemins de contrôle.
+- **C — Validator** : vérifier les chemins normaux, branches, retours, erreurs, captures et cycles ; produire des diagnostics négatifs minimaux.
+- **D — MIR** : préserver les obligations d'ownership et de région jusqu'aux backends, avec vérification indépendante des transformations.
+- **E — Runtime** : intégrer successivement data stacks, acteurs, mailboxes, continuations et I/O. Les migrations sont gated par leurs contrats de concurrence et d'annulation (#723, #724, #726, #793).
+- **F — Optimisations** : drop-reuse, fusion de régions et placement statique seulement après validation sémantique et mesures reproductibles.
+
+### Statuts et interdictions de revendication
+
+À ce jour, les data stacks et bump regions existants ne prouvent pas l'ownership statique, l'absence d'échappement ni la sûreté du rewind. La fusion de #847 corrige le cycle de vie des buffers possédés par ProofCore, mais ne clôt pas #823 et ne démontre pas la sûreté mémoire globale. Les tests, fuzzers et différentiels apportent des éléments de validation, pas une preuve formelle générale. Chaque propriété devra être marquée séparément : spécifiée, implémentée, testée, validée différentiellement ou formellement prouvée.
