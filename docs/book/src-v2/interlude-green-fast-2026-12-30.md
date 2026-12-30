@@ -59,3 +59,12 @@ Le HEAD main observé pour cette révision documentaire est ab5431759d504acd408d
 La campagne propre #43, exécutée sur c51856d9563f8eb16199e54caa069cbf64e5aea2, demeure une référence historique de branche, pas une baseline main actuelle. La campagne #52 de la PR #944 n'avait pas encore quitté le bootstrap natif au dernier contrôle. Le smoke mainline à trois répétitions avec dirty=true reste uniquement diagnostique.
 
 La prochaine décision d'optimisation doit donc partir d'une campagne propre sur un HEAD main actuel, puis isoler un seul changement à la fois. Aucun gain n'est revendiqué dans cette mise à jour documentaire.
+
+
+## Campagne #52 : arbre d'intégration propre, pas baseline main
+
+La campagne #52 a terminé 101 mesures effectives par implémentation sur le commit de fusion 2f1957d36ca3bed96d414c90e7a3bb2857843bec, qui intègre la branche PR #944 dans main ab5431759d504acd408d2c6ce7aa430b89fa5236. L'arbre était propre avant et après. Heaven obtient 3,4854 ms sur la somme, 6,7181 ms sur la mémoire et 7,7543 ms sur Fibonacci. Les détails, intervalles bootstrap et ratios sont dans le rapport GREEN & FAST.
+
+Fibonacci reste le plus grand écart face à C/Zig. Il faut profiler le code généré, pas présumer que le lowering TCO est en cause : la charge est récursive non terminale. Pour la mémoire, comparer deux variantes Heaven à stratégie contrôlée avant d'attribuer le coût à l'allocateur ou aux accès. Les différences #43/#52 ne sont pas des gains ou régressions mesurés, car commits et hôtes diffèrent.
+
+Cette campagne n'établit pas une baseline main seule et ne démontre aucun gain de patch. Elle fournit un résultat propre sur un arbre d'intégration précis.
