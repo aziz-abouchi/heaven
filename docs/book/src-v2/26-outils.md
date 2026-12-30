@@ -216,13 +216,16 @@ et [la PR d'inventaire #925](https://github.com/aziz-abouchi/heaven/pull/925).
 
 ## Ce qu'il faut retenir
 
-1. **Deux couches** : compilateur Zig, outils Heaven. Bootstrap, pas défaut.
-2. **LSP** = framing + JSON-RPC + handlers. 139 lignes suffisent.
-3. **MCP** = même chose, avec tools déclarés. 213 lignes.
-4. **Outils ≠ selfhost** : appeler `heaven check` depuis Heaven via subprocess
-   est normal. Le jour où le compilateur sera en Heaven, l'appel deviendra direct.
-5. **Ce qui est testé** est le protocole (framing, dispatch). **Ce qui ne l'est
-   pas** est l'intégration VS Code ou LLM réel.
+1. **Le compilateur principal reste en Zig** ; certains modules LSP/MCP
+   sont écrits en Heaven, mais l'outillage complet n'est pas self-hosté.
+2. **LSP** : le framing et quelques handlers Heaven sont testés ; la conformité
+   complète et l'intégration éditeur demandent des tests end-to-end.
+3. **MCP** : le serveur par défaut est Zig ; les modules Heaven ne prouvent pas
+   encore la parité complète avec ce serveur.
+4. **Outils ≠ selfhost** : un outil écrit en Heaven qui appelle le compilateur
+   Zig ne rend pas le compilateur self-hosté.
+5. Les matrices datées sont des snapshots historiques tant qu'elles n'ont pas
+   été revalidées sur le HEAD courant.
 
 
 ## 3ter. Cycle de vie du registre (mise à jour 2026-12-24)
