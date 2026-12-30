@@ -15,7 +15,7 @@
 - **Version livre** : parle de v0.5 / v0.6 comme « ACTUEL »
 - **Écart** : le livre décrit la vision cible, pas le binaire livré
 
-## Tableau affirmations vs réalité
+## Tableau affirmations vs réalité — instantané historique, non état courant
 
 | # | Affirmation (livre/spec) | Réalité (code/tests) | Statut |
 |---|---|---|---|
@@ -38,7 +38,7 @@
 | 17 | Interpréteur MIR (`run-mir`, tests différentiels) | `run-mir` exécute le MIR via `src/core/mir/interp.zig`. `run` conserve son interpréteur AST distinct. `tests/diff` compare les résultats de chemins séparés ; au 2026-12-11, 68/68 fixtures validées sur QBE, MIR et Wasmtime ; l'interpréteur AST de référence ne présente aucun échec. Ce résultat porte sur le corpus et ne démontre ni l'identité des chemins ni l'équivalence générale du langage. | ⚠️ Comparaison différentielle |
 
 | 18 | CLI `heaven dump-sexpr` | Commande restaurée via `sexpr_dump.formatId` (pas `formatInfix`) ; sortie bufferisée, rejets explicites sans sortie partielle, déclarations hors sous-ensemble refusées, `--diag` différé. Smoke CLI complet vert en CI sur `7ec5391` (2026-12-24). | ⚠️ Sous-ensemble expressions validé |
-## Ce qui **est** vrai (livré et testé)
+## Éléments historiquement testés dans le snapshot 2026-12-24 (non revalidés)
 
 - Solidité des preuves & statut explicite : enum `Status` à 7 valeurs (`[PROVED]`, `[SOLVED]`, `[EQ]`, `[AXIOM]`, `[TRUSTED]`, `[LEGACY]`, `[ ]`), `verified:bool` supprimé (`5f05a37`), discriminateurs `false_theorems.sh` + `mcp_soundness.sh` (avec `heaven_prove` multi-ligne `d123b96`) bloquants en CI
 - Livre & REPL : 151/151 commandes doctest passent en CI bloquante (`de1b635`), continuation multiligne REPL (`bc8f239`)
@@ -149,16 +149,18 @@ Claim #3 - two strata, one implemented:
 
 <!-- CIC-EVIDENCE 2026-11-13 -->
 
-Claim #2 - CIC substantially implemented (PASS B used wrong path):
+Claim #2 - CIC substantially implemented (PASS B used wrong path) — **claim historique invalidé** :
   STRATUM 1 (OK): Sort.Prop in typechecker.zig:47, ast.zig:56
   STRATUM 2 (OK): Proof irrelevance active in conversion.zig:23-26
     reactivated 2026-10-19, tested by test_proof_irrelevance.zig
   STRATUM 3 (OK): Quotients primitive in ast.zig:56
     tested by test_quotient.zig and test_transform.zig
   STRATUM 4 (OK): Prop impredicative, typechecker.zig:46-47 (codomain Prop returns Prop)
-  Status: FULL (4 of 4 components implemented and tested).
-  Meta: PASS B grep-ed src/core/kernel.zig (does not exist).
-    Real path is src/kernel/kernel.zig. Other claims may be under-reported.
+  Historical status: "FULL" (4 of 4 components implemented and tested), recorded 2026-11-13.
+  **Superseded by the 2026-12-30 kernel audit:** these isolated primitives/tests
+  do not establish a sound, complete CIC; conversion, substitution, checking,
+  and the end-to-end certificate path remain incomplete. See docs/spec/_proof.md
+  and docs/spec/_trust_base.md.
 
 <!-- HOTT-EVIDENCE 2026-11-13 -->
 
