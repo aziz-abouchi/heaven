@@ -245,7 +245,6 @@ pub const Typer = struct {
             error.ArityMismatch => "E2003",
             error.InvalidExprId => "E2004",
             error.UninitializedBinding => "E2005",
-            error.DuplicateBinding => "E2006",
             else => "E2099",
         };
         const message = switch (err) {
@@ -254,7 +253,6 @@ pub const Typer = struct {
             error.ArityMismatch => "Nombre d'arguments incompatible avec la fonction.",
             error.InvalidExprId => "Identifiant d'expression Core invalide.",
             error.UninitializedBinding => "Déclaration sans initialiseur : le type ne peut pas être inféré par le pont actuel.",
-            error.DuplicateBinding => "Nom déclaré plusieurs fois dans le même groupe de récursion.",
             error.ExtensionNotLowered => "Construction Core non prise en charge par l'inférence HM.",
             error.OutOfMemory => "Mémoire insuffisante pendant l'inférence HM.",
             error.StoreCapacityExceeded => "Capacité du Store Core dépassée pendant l'inférence HM.",
