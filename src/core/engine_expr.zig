@@ -341,11 +341,16 @@ pub const Process = struct {
     }
 };
 
+fn checkedFollowingProcessId(current: u32) EvalError!u32 {
+    return std.math.add(u32, current, 1) catch return error.ProcessIdExhausted;
+}
+
 test "Core process identifiers reject wraparound without advancing" {
-    const current: u32 = std.math.maxInt(u32);
-    const following = std.math.add(u32, current, 1) catch error.ProcessIdExhausted;
-    try std.testing.expectError(error.ProcessIdExhausted, following);
-    try std.testing.expectEqual(std.math.maxInt(u32), current);
+    try std.testing.expectEqual(@as(u32, 1), try checkedFollowingProcessId(0));
+    try std.testing.expectError(
+        error.ProcessIdExhausted,
+        checkedFollowingProcessId(std.math.maxInt(u32)),
+    );
 }
 
 test "Core process mailbox cursor preserves FIFO across dequeue and requeue" {
@@ -3297,8 +3302,7 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
         const init_val = try evaluate(store, env, engine, args_snap[1], depth + 1);
 
         const pid = engine.next_process_id;
-        const following_pid = std.math.add(u32, pid, 1) catch
-            return error.ProcessIdExhausted;
+        const following_pid = try checkedFollowingProcessId(pid);
         // Commit the monotone ID only after insertion succeeds. Overflow and
         // allocation failure therefore leave the process table and counter intact.
         try engine.processes.put(engine.allocator, pid, .{
