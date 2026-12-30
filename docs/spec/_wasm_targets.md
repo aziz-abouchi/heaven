@@ -1,7 +1,7 @@
 # Cibles WebAssembly : freestanding, WASI et composants
 
-**Date** : 2026-12-26
-**Statut** : analyse des profils existants ; décision d'adopter WASI 0.3.3 comme cible Component Model de référence. Voir [`_wasi_component_model.md`](./_wasi_component_model.md).
+**Date** : 2026-12-30
+**Statut** : WASI 0.3.2 est la baseline stable vérifiée ; 0.3.3 reste un profil de préparation tant que sa publication stable et le support runtime/toolchain ne sont pas confirmés. Voir [`_wasi_component_model.md`](./_wasi_component_model.md).
 
 ## Plusieurs profils, un contrat Heaven
 
@@ -9,7 +9,8 @@
 |---|---|---|
 | wasm32-freestanding | **JS host** (HTML5 + bindings) | POSIX emule via `extern fn js_*` |
 | wasm32-wasi (module historique) | **WASI Preview 1** | imports `wasi_snapshot_preview1` |
-| wasm32-wasi (profil composant cible) | **WASI 0.3.3** | Component Model, WIT, Canonical ABI, async natif |
+| wasm32-wasi (profil composant stable) | **WASI 0.3.2** | Component Model, WIT, Canonical ABI, async natif |
+| wasm32-wasi (profil composant suivant) | **WASI 0.3.3** | Préparation du threading coopératif ; activation après validation de release/runtime |
 
 Le code source Heaven reste indépendant du profil. Le backend sélectionne le provider natif approprié ; WASI n'est pas un provider obligatoire pour les cibles natives, BEAM, JVM ou navigateur :
 
@@ -41,9 +42,10 @@ Le host JS utilise :
 Deux profils doivent être distingués :
 
 - **Module Preview 1 existant** : le code actuel compile contre les imports `wasi_snapshot_preview1.*` (`fd_read`, `fd_write`, `path_open`, horloge, aléatoire). C'est le chemin réellement pris en charge par `src/platform/wasm32_wasi.zig`.
-- **Composant WASI 0.3.3 cible** : binaire Component Model avec interfaces WIT et Canonical ABI. Les opérations asynchrones utilisent `async func`, `future<T>` et `stream<T>`. Ce backend et ses bindings ne sont pas encore implémentés.
+- **Composant WASI 0.3.2 stable cible** : binaire Component Model avec interfaces WIT et Canonical ABI. Les opérations asynchrones utilisent `async func`, `future<T>` et `stream<T>`. Ce backend et ses bindings ne sont pas encore implémentés.
+- **Profil WASI 0.3.3 en préparation** : ne pas le présenter comme stable tant que la page officielle des releases ne confirme pas sa publication.
 
-WASI 0.3.1 ajoute notamment `map<K,V>`, `implements` et `external-id`. WASI 0.3.3 adopte les threads coopératifs du Component Model ; un seul thread s'exécute à la fois dans une instance et le spawning parallèle n'est pas inclus. Ces threads ne remplacent pas la préemption River.
+WASI 0.3.1 ajoute notamment `map<K,V>`, `implements` et `external-id`. Le registre des fonctionnalités associe le threading coopératif à WASI 0.3.3 ; un seul thread s'exécute à la fois dans une instance et le spawning parallèle n'est pas inclus. Ces threads ne remplacent pas la préemption River.
 
 Ne pas déduire la compatibilité WASI 0.3.3 du seul fait qu'un module `wasm32-wasi` compile.
 
@@ -71,7 +73,8 @@ Runtime : vérifier la prise en charge du profil exact avant exécution. La docu
 ## Hors scope
 
 - wasm64 (mémoire > 4 GB) : pas nécessaire V0.
-- WASI 0.3.3 / Component Model : backend documenté dans `_wasi_component_model.md`, non encore implémenté.
+- WASI 0.3.2 / Component Model : backend documenté dans `_wasi_component_model.md`, non encore implémenté.
+- WASI 0.3.3 : profil suivant en préparation, non activé avant vérification de publication et de conformité.
 - Threads coopératifs Component Model : adoptés en 0.3.3 ; ne pas les confondre avec les threads OS parallèles ou la préemption River.
 
 ## Ecart stub Zig vs JS host (2026-10-15)
