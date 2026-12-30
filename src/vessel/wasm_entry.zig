@@ -72,6 +72,7 @@ const codec = @import("codec");
 const egraph_mod = @import("egraph");
 const expr_mod = @import("expr");
 const egraph_rewriter = @import("egraph_rewriter");
+const engine_expr = @import("engine_expr");
 
 // En WASM, on n'a pas accès aux commandes shell natives ni aux handlers réseau
 const cmd_list = @import("shell_commands");
@@ -455,14 +456,23 @@ export fn heavenFnDef(len: u32) u32 {
         return output_len;
     };
 
-    var pat_ids: [8]u32 = undefined;
+    var pat_ids: [engine_expr.MAX_FUNCTION_PATTERN_ARITY]u32 = undefined;
     var num_pats: usize = 0;
     while (tokens.next()) |tok| {
-        if (num_pats >= 8) break;
+        if (num_pats >= engine_expr.MAX_FUNCTION_PATTERN_ARITY) {
+            setOutput("too many patterns");
+            return output_len;
+        }
         if (std.fmt.parseInt(i64, tok, 10)) |v| {
-            pat_ids[num_pats] = h.store.int(v) catch 0;
+            pat_ids[num_pats] = h.store.int(v) catch {
+                setOutput("allocation error");
+                return output_len;
+            };
         } else |_| {
-            pat_ids[num_pats] = h.store.sym(tok) catch 0;
+            pat_ids[num_pats] = h.store.sym(tok) catch {
+                setOutput("allocation error");
+                return output_len;
+            };
         }
         num_pats += 1;
     }
