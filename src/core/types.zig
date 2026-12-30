@@ -1140,12 +1140,14 @@ test "HM failed inference rolls back partial substitutions" {
     try std.testing.expectEqual(@as(usize, 1), infer.subst.count());
     try std.testing.expectEqual(int_type, infer.subst.get("_t9").?);
     try std.testing.expect(infer.subst.get("_t0") == null);
+    try std.testing.expectEqual(@as(usize, 0), infer.subst_undo.items.len);
 
     // The same Infer remains usable after the failed root transaction.
     const literal_type = try infer.typeOf(integer);
     const rendered = try infer.typeStr(&infer.subst, literal_type, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Int", rendered);
+    try std.testing.expectEqual(@as(usize, 0), infer.subst_undo.items.len);
 }
 
 test "HM application rejects an unknown callee" {
