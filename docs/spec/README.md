@@ -277,3 +277,7 @@ Méthodologie : voir `_audit.md`, section « TODO Phase 2 ».
 - [Matrice de benchmarks GREEN & FAST](./_benchmark_matrix.md) : registre, profils, workloads et limites de comparaison.
 
 - [`_learning_example_coverage.md`](./_learning_example_coverage.md) — séparation entre syntaxe recommandée du langage et couverture effective des moteurs AST/MIR/QBE dans les exemples pédagogiques.
+
+## Backends et cibles
+
+- [`_llvm_target_backend.md`](./_llvm_target_backend.md) — contrat MIR canonique, Target MIR spécialisée, Target IR, configuration arch/OS/ABI et trajectoire LLVM/QBE/WASM.
