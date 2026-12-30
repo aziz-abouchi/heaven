@@ -15,7 +15,7 @@
 | III — Systèmes et runtime | Effets, handlers, erreurs, outils de test, acteurs, OTP, concurrence, MPST, réseau, Hab, tooling, selfhost, évaluation et algèbre symbolique | 17–28b |
 | IV — Mémoire, lignées et synthèse | QTT et ressources, SICP, conclusion | 29–31 |
 
-Le sommaire compte **36 entrées de chapitre** : les suffixes `b` et `a/b/c` désignent des chapitres distincts, pas des sous-sections implicites.
+Le sommaire compte **35 entrées de chapitre publiées** : les suffixes `b` et `a/b/c` désignent des chapitres distincts, pas des sous-sections implicites.
 
 ## Manuscrits et compléments hors décompte
 
