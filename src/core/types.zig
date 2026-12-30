@@ -262,7 +262,7 @@ pub const LinearChecker = struct {
             if (self.declared.contains(name)) continue;
             const line = try std.fmt.allocPrint(
                 allocator,
-                "  linearity violation: {s} is used but not declared\\n",
+                "  linearity violation: {s} is used but not declared\n",
                 .{name},
             );
             defer allocator.free(line);
