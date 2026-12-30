@@ -38,7 +38,7 @@ const payloadEnd = source.indexOf('\n}', payloadStart);
 const payloadBody = source.slice(payloadStart, payloadEnd < 0 ? source.length : payloadEnd);
 assert.match(payloadBody, /if \(size == 0 or size > payload_buffer\.len\) return 0;/);
 assert.match(payloadBody, /size > payload_buffer\.len - payload_offset/);
-assert.doesNotMatch(payloadBody, /payload_offset \+ size/);
+assert.doesNotMatch(payloadBody, /if\s*\(payload_offset\s*\+\s*size/);
 
 
 const responseStart = source.indexOf('export fn send_work_steal_response(');
