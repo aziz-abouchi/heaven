@@ -50,6 +50,18 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           mdbook --version
 
+      - name: Install pinned mdBook Mermaid preprocessor
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          URL="https://github.com/badboy/mdbook-mermaid/releases/download/v0.17.1/mdbook-mermaid-v0.17.1-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fL --retry 3 --retry-all-errors "$URL" -o /tmp/mdbook-mermaid.tar.gz
+          echo "9afcfa5b8463afe606d48595a7ae338564302903e626ea5b6edb8007d29393a5  /tmp/mdbook-mermaid.tar.gz" | sha256sum --check -
+          tar -xzf /tmp/mdbook-mermaid.tar.gz -C "$HOME/.local/bin"
+          chmod +x "$HOME/.local/bin/mdbook-mermaid"
+          mdbook-mermaid --version
+          mdbook-mermaid install docs/book
+          mdbook-mermaid install docs/book-v2
+
       - name: Build WASM
         run: |
           zig build -Dtarget=wasm32-freestanding -Doptimize=ReleaseSmall
@@ -59,6 +71,10 @@ jobs:
         run: |
           mdbook build docs/book
           mdbook build docs/book-v2
+          test -s docs/book/book/LEARNING_GUIDE.html
+          test -s docs/book/book/spec/pattern-dispatch.html
+          test -s docs/book-v2/book/LEARNING_GUIDE.html
+          python3 scripts/check_book_render.py
 
       - name: Assemble site
         run: |
