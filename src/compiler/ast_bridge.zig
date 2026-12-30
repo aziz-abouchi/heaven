@@ -214,6 +214,7 @@ pub const Bridge = struct {
             }
         }
         const bind_id = try self.store.bind(name, value_id);
+        try self.recordPos(bind_id, node);
         try self.scope.define(name, .{ .type_name = "?", .expr_id = value_id, .kind = .variable });
         return bind_id;
     }
@@ -305,6 +306,7 @@ pub const Bridge = struct {
 
         const fn_id = try self.store.lambda(param_names.items, body_id);
         const bind_id = try self.store.bind(name, fn_id);
+        try self.recordPos(bind_id, node);
         try self.scope.define(name, .{ .type_name = "fn", .expr_id = fn_id, .kind = .function });
         return bind_id;
     }
@@ -401,7 +403,9 @@ pub const Bridge = struct {
         else
             try self.store.apply(expr_ids.items[0], expr_ids.items[1..]);
 
-        return self.store.bind(name, val_id);
+        const bind_id = try self.store.bind(name, val_id);
+        try self.recordPos(bind_id, node);
+        return bind_id;
     }
 
     pub fn buildExpr(self: *Bridge, node: ts.TSNode) anyerror!Id {
