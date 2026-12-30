@@ -23,6 +23,10 @@ on:
       - "bench/compare/manifest.json"
       - "bench/compare/programs/**"
       - "bench/test_*.py"
+      # Backend/MIR changes alter generated code and must trigger a fresh campaign.
+      - "src/backend/mir_qbe.zig"
+      - "src/core/mir/compile.zig"
+      - "src/core/mir/types.zig"
       - ".github/workflows/benchmark-campaign.yml"
 
 permissions:
