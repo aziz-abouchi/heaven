@@ -732,8 +732,10 @@ pub const Infer = struct {
                 if (self.schemes.get(name)) |scheme|
                     return try self.instantiate(scheme);
                 if (self.env.get(name)) |t| return try self.resolveDeep(t);
-                // platform.debug.print("sym: not found\n", .{});
-                return self.unknown();
+                // An unresolved identifier is not a hole: treating it as '?'
+                // would let an unbound name pass as a successfully inferred
+                // expression. Holes/evars retain their explicit unknown type.
+                return error.UnboundVariable;
             },
             .lambda => {
                 const p = self.store.pool.items;
@@ -1504,6 +1506,17 @@ test "TypeEnv infer imports monomorphic bindings into the HM engine" {
     const inferred = try env.infer(&store, symbol);
     defer allocator.free(inferred);
     try std.testing.expectEqualStrings("Int", inferred);
+}
+
+test "TypeEnv infer rejects an unbound symbol instead of accepting unknown type" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var env = TypeEnv.init(allocator);
+    defer env.deinit();
+
+    const missing = try store.sym("missing_binding");
+    try std.testing.expectError(error.UnboundVariable, env.infer(&store, missing));
 }
 
 test "TypeEnv infer propagates HM type mismatches" {
