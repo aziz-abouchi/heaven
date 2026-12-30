@@ -1194,8 +1194,8 @@ pub const Engine = struct {
         defer self.allocator.free(args_snap);
 
         // Buffer fixe pour current_args (max 16)
-        var current_args_buf: [16]Id = undefined;
-        if (args_snap.len > 16) return error.ArityMismatch;
+        var current_args_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+        if (args_snap.len > MAX_FUNCTION_PATTERN_ARITY) return error.ArityMismatch;
         const current_args_len = args_snap.len;
         for (args_snap[0..current_args_len], 0..) |a_, i_| {
             markArgDone(self, i_);
@@ -1267,12 +1267,12 @@ pub const Engine = struct {
                 // Les buffers restent locaux à chaque tentative de clause.
                 var bindings: std.ArrayList(PatternBinding) = .empty;
                 defer bindings.deinit(self.allocator);
-                var fast_bindings: [16]PatternBinding = undefined;
+                var fast_bindings: [MAX_FUNCTION_PATTERN_ARITY]PatternBinding = undefined;
                 var bindings_items: []const PatternBinding = &.{};
 
                 // Fast path TCO : uniquement des variables simples et distinctes.
                 var simple_vars = clause.num_patterns > 0;
-                var seen_syms: [16]Sym = undefined;
+                var seen_syms: [MAX_FUNCTION_PATTERN_ARITY]Sym = undefined;
 
                 if (simple_vars) {
                     for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
@@ -1700,7 +1700,7 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
 
             // ─── TCO : bounce UNIQUEMENT depuis une position de queue ───
             if (engine.tco_name) |tco_name| {
-                if (std.mem.eql(u8, op_name, tco_name) and args.len > 0 and args.len <= 16) {
+                if (std.mem.eql(u8, op_name, tco_name) and args.len > 0 and args.len <= MAX_FUNCTION_PATTERN_ARITY) {
                     var in_spine = false;
                     for (engine.tco_spine_buf[0..engine.tco_spine_len]) |sid| {
                         if (sid == id) {
@@ -1716,7 +1716,7 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                                 // reallouer pool.items et invalider args.ptr -> UAF a ~10000
                                 // iters (a 1000 pas de realloc, a 10000 oui). Snapshot sur
                                 // stack (max 16 args, deja garanti par le check <= 16).
-                                var tco_snap_buf: [16]Id = undefined;
+                                var tco_snap_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
                                 for (args, 0..) |a_, i_| {
                                     tco_snap_buf[i_] = a_;
                                 }
@@ -1908,8 +1908,8 @@ fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []
     // Buffer stack-local : zéro allocation pour args ≤ 16 (limite patterns).
     // Les appels récursifs à evaluate() peuvent realloc pool.items,
     // rendant la slice `args` dangling. On copie sur la stack.
-    var args_buf: [16]Id = undefined;
-    if (args.len > 16) return error.ArityMismatch;
+    var args_buf: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    if (args.len > MAX_FUNCTION_PATTERN_ARITY) return error.ArityMismatch;
     @memcpy(args_buf[0..args.len], args);
     const args_snap: []const Id = args_buf[0..args.len];
 
@@ -6453,8 +6453,8 @@ test "pattern — sixteen-argument function binds final parameter" {
         "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7",
         "p8", "p9", "p10", "p11", "p12", "p13", "p14", "p15",
     };
-    var patterns: [16]Id = undefined;
-    var values: [16]Id = undefined;
+    var patterns: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
+    var values: [MAX_FUNCTION_PATTERN_ARITY]Id = undefined;
     for (names, 0..) |name, index| {
         patterns[index] = try fx.store.sym(name);
         values[index] = try fx.store.int(@intCast(index + 100));
@@ -6493,7 +6493,7 @@ test "addClause - 9 patterns are retained without truncation" {
 
 test "addClause - 16 patterns ok, 17 returns ArityTooHigh" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    const p16 = [_]Id{0} ** 16;
+    const p16 = [_]Id{0} ** MAX_FUNCTION_PATTERN_ARITY;
     try def.addClause(&p16, 0, null);
     try std.testing.expectEqual(@as(usize, 16), def.clauses[0].num_patterns);
     const p17 = [_]Id{0} ** 17;
