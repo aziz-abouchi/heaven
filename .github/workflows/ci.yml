@@ -60,7 +60,7 @@ jobs:
       - name: Benchmark metrics parser unit tests
         run: python3 -m unittest discover -s bench -p 'test_*.py' -v
       - name: Benchmark codegen evidence contract
-        run: python3 -m unittest tests.test_benchmark_codegen_contract -v
+        run: python3 -m unittest discover -s tests -p 'test_benchmark_codegen_contract.py' -v
       - name: Name collisions between lib/parse modules and heaven_parse
         run: bash scripts/check_name_collisions.sh
 
