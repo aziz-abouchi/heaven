@@ -186,3 +186,19 @@ Cette liste est volontairement minimale : les autres noms de `Scope.builtin_name
 restent associés à `?` tant que leur contrat d'arité, de types d'entrée et de
 type de sortie n'est pas relié à une signature native faisant autorité. Une
 signature absente n'est pas remplacée par une supposition.
+
+## Import des signatures Core dans HM
+
+`Typer.checkRoots` importe désormais les entrées complètes de
+`Store.function_signatures` dans l'environnement HM. Une signature n'est
+importée que si son type de résultat et le type de chacun de ses paramètres
+sont présents. Une signature partielle est ignorée plutôt que complétée par
+un type inventé. La construction de la flèche HM est curryfiée de droite à
+gauche.
+
+Les quantités QTT restent conservées dans `FunctionSignature`, mais cette
+étape ne les vérifie pas et ne les réduit pas à une multiplicité implicite :
+elle ne projette que les types paramètre/résultat nécessaires à l'inférence
+HM. Les signatures Core explicites priment sur les contrats booléens de
+secours de `Typer`. Un test déclare une fonction native `Bool -> Bool`,
+vérifie l'appel avec `Bool` et attend E2002 pour un argument `Int`.
