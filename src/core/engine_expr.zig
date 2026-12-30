@@ -1693,7 +1693,7 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
 
             // ─── TCO : bounce UNIQUEMENT depuis une position de queue ───
             if (engine.tco_name) |tco_name| {
-                if (std.mem.eql(u8, op_name, tco_name) and args.len > 0 and args.len <= 8) {
+                if (std.mem.eql(u8, op_name, tco_name) and args.len > 0 and args.len <= 16) {
                     var in_spine = false;
                     for (engine.tco_spine_buf[0..engine.tco_spine_len]) |sid| {
                         if (sid == id) {
@@ -1709,7 +1709,7 @@ pub fn evaluate(store: *Store, env: *Env, engine: *Engine, id: Id, depth: u32) E
                                 // reallouer pool.items et invalider args.ptr -> UAF a ~10000
                                 // iters (a 1000 pas de realloc, a 10000 oui). Snapshot sur
                                 // stack (max 8 args, deja garanti par le check <= 8).
-                                var tco_snap_buf: [8]Id = undefined;
+                                var tco_snap_buf: [16]Id = undefined;
                                 for (args, 0..) |a_, i_| {
                                     tco_snap_buf[i_] = a_;
                                 }
@@ -1898,11 +1898,11 @@ fn makeScheduleBudget(raw_budget: i64) EvalError!ScheduleBudget {
 }
 
 fn evalMagic(store: *Store, env: *Env, engine: *Engine, op: []const u8, args: []const Id, depth: u32) EvalError!Id {
-    // Buffer stack-local : zéro allocation pour args ≤ 8 (limite patterns).
+    // Buffer stack-local : zéro allocation pour args ≤ 16 (limite patterns).
     // Les appels récursifs à evaluate() peuvent realloc pool.items,
     // rendant la slice `args` dangling. On copie sur la stack.
-    var args_buf: [8]Id = undefined;
-    if (args.len > 8) return error.ArityMismatch;
+    var args_buf: [16]Id = undefined;
+    if (args.len > 16) return error.ArityMismatch;
     @memcpy(args_buf[0..args.len], args);
     const args_snap: []const Id = args_buf[0..args.len];
 
