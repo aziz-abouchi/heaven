@@ -1874,6 +1874,33 @@ test "HM top-level binding groups restore replaced outer schemes on failure" {
     try std.testing.expectEqualStrings("Bool", preserved_text);
 }
 
+test "HM top-level binding group commit remains atomic under allocation failure" {
+    for (0..64) |fail_after| {
+        const allocator = std.testing.allocator;
+        var store = Store.init(allocator);
+        defer store.deinit();
+
+        const one = try store.int(1);
+        const two = try store.int(2);
+        const first = try store.bind("oom_group_first", one);
+        const second = try store.bind("oom_group_second", two);
+
+        var failing = std.testing.FailingAllocator.init(allocator, .{});
+        failing.fail_index = failing.alloc_index + fail_after;
+        var infer = Infer.init(&store, failing.allocator());
+        const result = infer.registerTopLevelBindingGroup(&.{ first, second });
+
+        if (failing.has_induced_failure) {
+            try std.testing.expectError(error.OutOfMemory, result);
+            try std.testing.expectEqual(@as(usize, 0), infer.schemes.count());
+        } else {
+            try result;
+            try std.testing.expectEqual(@as(usize, 2), infer.schemes.count());
+        }
+        infer.deinit();
+    }
+}
+
 test "HM top-level binding groups reject duplicate names before mutation" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
