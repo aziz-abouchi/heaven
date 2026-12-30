@@ -35,6 +35,10 @@ la généralisation et l'instanciation HM de `Infer`.
   un identifiant de variable. Un test force cette frontière.
 - Les expressions Core non prises en charge par `Infer` continuent de
   retourner une erreur explicite.
+- Un identifiant Core invalide, y compris `expr.NULL`, renvoie
+  `InvalidExprId`. Il n'est plus assimilé à un trou de type inconnu :
+  l'absence de nœud est une erreur structurelle, pas une incertitude
+  d'inférence. Un test couvre `expr.NULL` et un ID hors bornes.
 - Un identifiant non résolu renvoie `UnboundVariable`. Il ne doit pas être
   confondu avec un trou ou une evar explicitement inconnue, qui conservent
   leur type exploratoire `?`. Le comportement permissif précédent masquait
