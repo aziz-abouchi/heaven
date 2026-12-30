@@ -5,6 +5,55 @@
 > les backends à chaque évolution. Les détails historiques datés
 > sont conservés lorsqu'ils décrivent une décision ou une correction.
 
+## Carte des représentations — ne pas confondre les couches
+
+Le dépôt contient plusieurs structures et étapes liées au compilateur, mais
+elles ne sont pas plusieurs MIR sémantiquement indépendantes. La règle
+architecturale est : **une MIR canonique porte la sémantique ; les formes
+typées, spécialisées et optimisées sont des enrichissements ou dérivations
+traçables de cette MIR.**
+
+| Nom | Rôle exact | État observé |
+|---|---|---|
+| AST frontend | Syntaxe/parsing et source des analyses ; oracle temporaire de comparaison | Implémenté ; encore exécuté par `heaven run` sur l'état décrit par #676 |
+| MIR exécutable historique | CFG, registres pseudo-SSA, instructions et profil runtime principalement i64 | Implémenté ; interpréteur MIR, QBE et WASM en consomment des sous-ensembles |
+| Typed MIR metadata | Métadonnées latérales par registre : type logique, quantité, classe de représentation, layout éventuel, provenance | Fondation M1 partielle ; la table sparse existe, mais types de résultats/phi, propagation exhaustive et consommation typée par les backends restent incomplets (#777) |
+| MIR SSA validation | Vérification de disponibilité/dominance des registres et contraintes phi | V0/V1 existe ; V1 est activable par `HEAVEN_VALIDATE_MIR_SSA=1`, opt-in, ne prouve ni types ni QTT et n'active aucune optimisation |
+| Target MIR | Dérivation déterministe depuis la MIR canonique pour un triple/ABI/data layout/CPU précis | Architecture proposée, pas une famille de MIR indépendamment maintenues ; contrat et prototype à réaliser (#779, #782) |
+| MIR optimisée | Résultat de passes conservatrices (SCC/TCO, folding, DCE/CSE/CFG, etc.) | Transformations ciblées existantes ; pas encore de pipeline général certifié. La fusion SCC est gated ; le certificat de folding local n'est pas branché au pipeline (#898) |
+| E-graph / equality saturation | Représentation de classes d'équivalence et réécritures pour recherche/optimisation | Sous-système séparé ; ce n'est ni le format d'exécution MIR ni une preuve automatique de préservation de tous les effets |
+| Kernel terms / Peano | AST et termes du noyau de preuve/typechecking | Système distinct de la MIR runtime ; ne pas appeler ces termes une MIR du compilateur |
+| QBE / WebAssembly / LLVM | Cibles ou backends qui consomment une MIR validée ou un sous-ensemble | QBE et WASM présents ; LLVM est une cible planifiée (#775), pas un backend livré |
+
+### Invariants de convergence
+
+1. Une seule source de vérité sémantique : MIR canonique indépendante de la cible.
+2. Typed metadata conserve type logique, QTT et provenance ; aucune valeur manquante
+   n'est inventée comme `i64`, pointeur ou layout par défaut.
+3. Target MIR ne peut être produit qu'avec une configuration cible immuable et
+   identifiable ; les layouts physiques ne migrent pas silencieusement entre cibles.
+4. Chaque passe annonce ses préconditions, invariants préservés, métadonnées
+   transformées/effacées et erreurs de rejet. Les transformations doivent être
+   déterministes et traçables.
+5. Le validateur SSA, le vérificateur de certificat local et les tests
+   différentiels ont des périmètres différents : aucun ne constitue à lui seul
+   une preuve formelle du compilateur.
+6. Les backends refusent explicitement le sous-ensemble qu'ils ne savent pas
+   abaisser. Aucun fallback AST ou conversion de représentation silencieux.
+
+### Chantiers reliés
+
+- #676 : faire de MIR le chemin de `run` après parité sémantique.
+- #679 : valeurs heap typées et égalité structurelle des ADT.
+- #681 : relier QTT 0/1/ω à l'ownership et aux optimisations MIR.
+- #777 : fermer la complétude Typed MIR avant lowering multi-cible.
+- #779 / #782 : Target MIR et identité des layouts par cible.
+- #898 : pipeline conservateur d'optimisations certifiées.
+- #775 : backend LLVM, après validation des préconditions MIR.
+- #882 : provenance, bornes et sûreté mémoire de l'interpréteur MIR.
+- #926 / #928 / #929 : campagnes de benchmarks, complexité SCC et couverture TCO.
+
+
 ## 1. Modèle de valeurs
 - Type unique : **i64** (const, arithmétique, cmp → 1/0).
 - `Reg = u32` : indice dans une table conceptuelle de valeurs ;
