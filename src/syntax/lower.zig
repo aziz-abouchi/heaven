@@ -19,6 +19,11 @@ pub const LowerError = error{
     InvalidCharacter,
     Overflow,
     OutOfMemory,
+    ParserAllocationFailed,
+    GrammarUnavailable,
+    ParseFailed,
+    InvalidSyntax,
+    SourceTooLarge,
 };
 
 pub const Lowerer = struct {
@@ -1072,26 +1077,27 @@ pub fn lowerSource(
     allocator: Allocator,
     source: []const u8,
 ) LowerError!ast.Ast {
-    if (platform.target.is_wasm) {
-    return error.UnsupportedNode;
-}
-const parser = ts.ts_parser_new();
-    defer ts.ts_parser_delete(parser);
+    if (platform.target.is_wasm) return error.UnsupportedNode;
+    if (source.len > 10 * 1024 * 1024 or source.len > std.math.maxInt(u32)) {
+        return error.SourceTooLarge;
+    }
 
-    _ = ts.ts_parser_set_language(
-        parser,
-        platform.tree_sitter_heaven(),
-    );
+    const parser = ts.ts_parser_new() orelse return error.ParserAllocationFailed;
+    defer ts.ts_parser_delete(parser);
+    if (!ts.ts_parser_set_language(parser, platform.tree_sitter_heaven())) {
+        return error.GrammarUnavailable;
+    }
 
     const tree = ts.ts_parser_parse_string(
         parser,
         null,
         source.ptr,
         @intCast(source.len),
-    );
+    ) orelse return error.ParseFailed;
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) return error.InvalidSyntax;
 
     var lowerer = Lowerer.init(allocator, source);
     return lowerer.lower(root);
@@ -1343,4 +1349,12 @@ pub fn lowerExprSource(
     
     const expr_node = ts.ts_node_named_child(root, 0);
     return lowerExprToStore(store, expr_node, source);
+}
+
+
+test "lowerSource rejects syntactically invalid source" {
+    try std.testing.expectError(
+        error.InvalidSyntax,
+        lowerSource(std.testing.allocator, "("),
+    );
 }
