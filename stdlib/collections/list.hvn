@@ -24,7 +24,7 @@ list_foldl f acc (cons x rest) = list_foldl f (f acc x) rest
 list_foldr f acc [] = acc
 list_foldr f acc (cons x rest) = f x (list_foldr f acc rest)
 
-list_take n _ = if (<= n 0) then [] else (list_take_go n)
+list_take n xs = if (<= n 0) then [] else (list_take_go n xs)
 list_take_go 0 = []
 list_take_go n [] = []
 list_take_go n (cons x rest) = cons x (list_take_go (- n 1) rest)
