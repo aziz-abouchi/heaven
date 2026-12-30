@@ -1480,6 +1480,25 @@ test "HM inference rejects invalid symbol interner IDs" {
 
 
 
+test "HM substitution rejects malformed bind spans" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const name_id = try store.sym("bound");
+    const value = try store.int(1);
+    const body = try store.int(2);
+    const binding = try store.bindSymWithBody(store.get(name_id).payload, value, body);
+    var binding_node = store.get(binding);
+    binding_node.span_a = .{ .start = @intCast(store.pool.items.len + 1), .len = 2 };
+    store.set(binding, binding_node);
+
+    const replacement = try store.int(3);
+    try std.testing.expectError(error.InvalidExprId, infer.substInType(binding, "_t0", replacement));
+}
+
 test "HM inference rejects malformed Core spans" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
