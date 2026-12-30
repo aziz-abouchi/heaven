@@ -84,3 +84,16 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Le smoke mainline dirty à trois répétitions reste un diagnostic, jamais une baseline propre.
 - Action : déclencher une campagne sur un HEAD aligné avec main, exiger --require-clean-tree, inspecter l'artefact brut et publier les SHA de code, arbre, fixtures et toolchains.
 - Interdiction : aucune comparaison avant/après entre la campagne #43 et un nouveau patch ne doit être décrite comme appariée, car les commits et potentiellement les environnements diffèrent.
+
+
+### OPT-014 — Campagne clean-tree #52 sur l'arbre d'intégration PR #944
+
+- Statut : **mesure propre terminée et artefact inspecté ; pas une baseline main seule**.
+- Run 52783549321, artefact 18253804938, archive SHA-256 ce810a37a9be37dce090e9c2fdb0ab3a584707f62661fd7edd94c1ef8511673f.
+- HEAD PR 88bef2e0609eabdff1213200155abf411bd5abf0 ; commit de fusion mesuré 2f1957d36ca3bed96d414c90e7a3bb2857843bec ; base main ab5431759d504acd408d2c6ce7aa430b89fa5236.
+- Arbre a10de8cebc99a3bfaaa9a645190f1c9acd2f11ca ; dirty_before=false, dirty_after=false ; snapshots porcelain v2 vides.
+- 101 échantillons effectifs, 3 warmups, seed 52, ordre équilibré, 4 000 bootstrap, IC 95 % ; sorties attendues validées.
+- Médianes Heaven : somme 3,4854 ms, mémoire 6,7181 ms, Fibonacci 7,7543 ms. Ratios Heaven/C : 1,407×, 1,439×, 2,194×. Ratios Heaven/Zig : 2,430×, 1,464×, 2,215×.
+- Décisions : profiler Fibonacci avant modification backend ; ajouter une comparaison récursive/itérative équivalente pour memory_touch et sum_squares ; mesurer SCC comme coût de compilation séparé ; maintenir la soundness du Typer en P0.
+- Limites : commits et hôtes différents de #43, donc pas de comparaison appariée ; énergie, allocations, octets copiés non mesurés ; les stratégies de somme/mémoire ne sont pas strictement identiques.
+- Promotion : résultat propre pour le commit de fusion cité, jamais comme baseline du main seul. Aucun gain d'optimisation revendiqué.
