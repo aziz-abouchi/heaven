@@ -118,3 +118,10 @@ Cette campagne est propre avant/après, mais mesure le commit de fusion synthét
 Le prototype #950 remplace les appels helpers de `__peek_int64` et `__poke_int64` par calcul d'adresse et `loadl`/`storel` inline à arité exacte. Il conserve l'évaluation préalable des arguments MIR et le résultat unité zéro. Il n'ajoute pas de contrôle de borne ni de garantie de sûreté pointeur.
 
 La disparition d'un appel dans l'IL n'est pas une preuve de gain dans le binaire final. Il faut inspecter l'IL QBE, l'assembleur et le désassemblage, puis comparer avant/après avec le même SHA, les mêmes données, les mêmes sorties, l'ordre AB/BA et des intervalles bootstrap. La CI exacte et les tests différentiels sont des gates bloquants.
+
+
+## Implémentation de la provenance propre et invalidation des résultats
+
+Le garde-fou de provenance est intégré dans main par PR #944. Le runner capture les snapshots Git porcelain v2 avant et après, conserve les chemins modifiés et calcule dirty à trois états. Le workflow statistique transmet --require-clean-tree et refuse un arbre sale ou inconnu. La CI exacte et la campagne #52 ont réussi ; les détails sont dans docs/benchmarks/green-fast-2026-12-30-campaign-52.md.
+
+Une modification du lowering MIR ou d'un backend peut invalider les conclusions d'un benchmark même si les fixtures ne changent pas. Les changements QBE/MIR doivent donc déclencher une campagne PR et conserver IL, assembleur, binaire et désassemblage comme artefacts de diagnostic. Ces captures ne remplacent ni un profil dynamique ni une comparaison appariée.
