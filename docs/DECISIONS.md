@@ -1352,3 +1352,18 @@ naive casserait le reseau.
 **Décision proposée :** distinguer les runs diagnostiques des campagnes publiables. Capturer l'état tracked/untracked avant et après le benchmark, les chemins concernés, l'identité de l'arbre et des fixtures. Refuser la promotion d'un artefact dirty en baseline propre. Ne pas masquer ni supposer la cause.
 
 **Suivi :** issue #938. Aucun changement de workflow n'est encore revendiqué.
+
+
+## D12 — Abaissement inline des intrinsics mémoire i64 dans QBE (PROPOSÉE 2026-12-30)
+
+**Problème observé :** le workload `memory_touch_1m` exécute un million de lectures `peek_int64` et un million d'écritures `poke_int64`. MIR les représente par `.extern_call`; l'émetteur QBE appelait un helper pour chaque accès. Les helpers réalisent eux-mêmes `index * 8`, l'addition de base et le `loadl` / `storel`.
+
+**Transformation proposée dans ce PR :** reconnaître uniquement `__peek_int64` avec 2 arguments et `__poke_int64` avec 3 arguments dans l'émetteur QBE ; émettre directement le calcul d'adresse et le load/store, sans appel helper. Le helper externe générique reste disponible. Le résultat unité de `poke_int64` reste zéro.
+
+**Hypothèses et alternatives :** l'inlining ciblé peut supprimer la surcharge d'appel et le prologue/épilogue helper ; l'IL QBE et l'assembleur doivent confirmer le résultat après optimisation. L'alternative est de laisser les appels et de mesurer leur coût ; l'inlining MIR générique est écarté car son périmètre sémantique est plus large.
+
+**Invariants :** ordre d'évaluation déjà fixé par MIR, index en éléments (multiplication par 8), arithmétique i64, load/store 64 bits, valeur de retour unité. Pas de changement volontaire du contrat de sûreté des pointeurs ni des contrôles de bornes (aucun n'est ajouté ici).
+
+**Validation attendue :** test unitaire d'émission IL, tests de roundtrip interpréteur/MIR/QBE/WASM, CI exacte, inspection IL/assembleur et campagne GREEN & FAST appariée A/B. Le workflow benchmark est étendu aux modifications des backends et du compilateur MIR pour éviter qu'un changement de codegen échappe aux campagnes PR.
+
+**Statut :** patch candidat dans [PR #947](https://github.com/aziz-abouchi/heaven/pull/947), tests/CI en attente. Aucun gain mesuré ni revendiqué. Si l'IL ou le code machine ne montre pas de suppression effective des appels, ou si la campagne appariée ne confirme aucun bénéfice, abandonner ou réviser la transformation.
