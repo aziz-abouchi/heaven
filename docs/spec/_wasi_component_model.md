@@ -6,7 +6,7 @@
 
 ## 1. Décision : WASI est un backend, jamais le centre de Heaven
 
-Heaven adopte **le Component Model avec WASI 0.3.2 comme baseline stable de compatibilité et prépare 0.3.3 comme profil d'évolution**, sans le déclarer stable avant publication officielle. pas comme architecture système universelle ni comme dépendance du langage. WASI est une cible parmi d'autres. Le compilateur doit d'abord détecter et réutiliser les mécanismes natifs de chaque cible lorsqu'ils satisfont le contrat demandé ; il doit s'effacer devant eux plutôt que les émuler dans Heaven.
+Heaven adopte **le Component Model avec WASI 0.3.2 comme baseline stable de compatibilité et prépare 0.3.3 comme profil d'évolution**, sans le déclarer stable avant publication officielle. Ce choix n'en fait ni une architecture système universelle ni une dépendance du langage. WASI est une cible parmi d'autres. Le compilateur doit d'abord détecter et réutiliser les mécanismes natifs de chaque cible lorsqu'ils satisfont le contrat demandé ; il doit s'effacer devant eux plutôt que les émuler dans Heaven.
 
 WASI est aussi une source d'inspiration : interfaces typées, composition de composants, ressources, async natif, futures et streams. Ces mécanismes peuvent informer les abstractions neutres de Heaven, mais leurs détails ne deviennent pas automatiquement la sémantique de Heaven.
 
