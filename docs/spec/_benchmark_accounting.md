@@ -90,3 +90,18 @@ Le délai est un mécanisme d'arrêt best-effort piloté par les observations du
 Le résultat observable du benchmark est exclusivement `stdout`. Les diagnostics et traces de débogage sur `stderr` ne valident jamais un résultat. Les fixtures Zig doivent écrire explicitement avec `std.fs.File.stdout().writeAll`; `std.debug.print` écrit sur stderr dans Zig 0.15.2 et ne convient donc pas au contrat. Le test du manifeste vérifie ce point pour chaque fixture Zig, en plus de l'empreinte Git blob.
 
 Chaque workload ne peut déclarer qu'une implémentation par langage (comparaison insensible à la casse). Le validateur rejette les doublons afin d'éviter qu'une ligne remplace ou masque une autre implémentation dans les rapports.
+
+
+## Provenance de l'arbre de travail (proposition 2026-12-30)
+
+Le statut de l'arbre doit être capturé avant le build et après toutes les mesures, au format Git porcelain v2 avec les fichiers non suivis. Le rapport conserve les deux instantanés bruts. `dirty` vaut `true` si l'un des deux instantanés contient un changement, `false` seulement si les deux sont disponibles et vides, et `null` si l'un des contrôles n'a pas pu être exécuté. Une campagne statistique de référence exige `dirty=false`. Les sorties de rapport écrites après le snapshot final ne doivent pas contaminer ce contrôle.
+
+
+La campagne conserve également le SHA de l'arbre Git (`tree_sha`), l'état des sous-modules et le SHA-256 du manifeste. L'identité du commit seule ne suffit pas à décrire un arbre de travail modifié ; ces champs complètent les snapshots porcelain v2 avant/après. Si Git ou le manifeste ne peut pas être lu, la valeur correspondante reste `null`.
+
+
+## Campagne statistique clean-tree #43
+
+La campagne #43 a achevé 101 échantillons effectifs par implémentation, après 3 warmups, sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2. Le rapport contient les snapshots porcelain v2 vides avant et après (dirty=false), le SHA d'arbre 27a20180a3edca4fc3e88406641840973cdef79a, l'état du sous-module et le SHA-256 du manifeste. L'artefact est propre et traçable pour ce commit précis ; il ne constitue pas automatiquement une mesure de main.
+
+Les médianes Heaven/C/Zig sont respectivement 3,6565/2,5910/2,5824 ms pour somme, 7,9495/5,8343/5,9282 ms pour mémoire et 6,8414/3,6628/3,6620 ms pour Fibonacci. Les IC bootstrap 95 % Heaven sont 3,6456–3,7634, 7,9215–8,0709 et 6,8380–6,8451 ms. Les limites de comparabilité des deux premières charges sont maintenues ; énergie, allocations et octets copiés restent indisponibles.

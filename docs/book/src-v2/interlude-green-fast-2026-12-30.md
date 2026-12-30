@@ -50,3 +50,36 @@ Le cycle attendu est :
 ## Statut des autres axes
 
 Les axes River/continuations, QTT/mémoire, Hab/HKT/HIT, Studio/HDE, self-hosting et recherche HoTT/Cubical/CAS/e-graphs continuent en parallèle. Ils doivent partager la même discipline : contrats explicites, provenance, limites de confiance, validation indépendante et métriques reproductibles. Les propositions architecturales ne sont pas présentées comme fonctionnalités livrées.
+
+
+## Mise à jour diagnostique postérieure
+
+Un artefact supplémentaire du run PR #939 (`52771778001`, commit `8aeb325cd16dba3df3f7a1bfc63985669539d632`) donne 3,518 ms pour la somme, 6,667 ms pour l'accès mémoire et 7,757 ms pour Fibonacci côté Heaven. Les ratios Heaven/C sont 1,47×, 1,17× et 2,21×. Le run indique `dirty=true` et n'a que trois observations effectives : ces nombres sont diagnostiques, distincts de la revue mainline, et ne prouvent aucun gain de la PR. Le rapport détaillé a été enrichi dans [la revue du 30 décembre](../../benchmarks/green-fast-2026-12-30.md).
+
+Un nouveau garde-fou de campagne est proposé : état Git brut avant/après, conservation des chemins modifiés et refus de publier une baseline si l'état est sale ou inconnu. Le patch est soumis au CI ; il n'est pas encore validé.
+
+
+## Résultat de campagne #43 : premier arbre propre
+
+La campagne statistique #43 est terminée sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2 avec 101 échantillons effectifs par implémentation, 3 warmups et dirty=false avant/après. Heaven mesure 3,6565 ms sur somme, 7,9495 ms sur mémoire et 6,8414 ms sur Fibonacci. Les comparaisons C/Zig et les intervalles sont consignés dans le rapport de benchmarks. Les deux premières charges restent différentes en stratégie ; le résultat propre n'établit pas de causalité.
+
+Les priorités sont l'audit des chemins TCO déjà implémentés, une variante mémoire réellement comparable et le profilage du code généré pour Fibonacci. La découverte SCC concerne le coût de compilation, à mesurer séparément. La campagne est un résultat du HEAD PR, pas une baseline main tant que les commits et le contexte d'intégration ne sont pas alignés.
+
+
+## Rectification technique : TCO déjà implémentée
+
+L'audit du code montre que les prépasses TCO existent déjà dans les backends : QBE détecte les self-tail-calls et émet une boucle ; WASM émet `return_call` pour les tail-calls éligibles. Pour la récursion mutuelle QBE, la fusion SCC est effectuée dans `src/core/mir.zig`, avant l'émission backend. Le chantier n'est donc pas d'ajouter une première TCO, mais de vérifier les cas effectivement couverts, de confirmer que les benchmarks l'utilisent, puis de profiler le code MIR/QBE/WASM émis. La recommandation précédente d'implémenter la TCO est remplacée par cet audit.
+
+En revanche, la découverte SCC conserve une matrice dense et une fermeture de Floyd-Warshall. #928 propose une version sparse, mais le gain doit être mesuré selon V/E et le coût de scan des corps MIR ; le code indique actuellement une taille visée inférieure à 100 fonctions. Il s'agit d'une optimisation de compilation, pas d'une explication des temps d'exécution.
+
+Le Typer est un chantier de correction prioritaire : #889 décrit les règles d'inférence incomplètes et #907 le risque de cache périmé lorsque l'environnement ou les substitutions changent. Ces garanties ne doivent pas être confondues avec les validations différentielles du backend.
+
+
+## Campagne #44 : arrêt avant les mesures
+
+La campagne #44 a été annulée pendant le bootstrap/documentation avant le lancement du runner statistique. Son artefact ne contient que des métadonnées d'hôte. Il n'existe donc aucun nouveau temps médian, intervalle de confiance ou ratio à publier. La cause de l'annulation reste inconnue ; la prochaine campagne doit être suivie jusqu'à son artefact de mesures complet.
+
+
+## Fiabilité de la campagne
+
+L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. La CI doit confirmer ce correctif sur le SHA exact.

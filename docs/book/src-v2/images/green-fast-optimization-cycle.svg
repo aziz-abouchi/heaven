@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
   <title id="title">Cycle d'optimisation vérifiable de Heaven</title>
-  <desc id="desc">Six étapes reliées : mesurer, diagnostiquer, proposer une transformation, vérifier la sémantique, comparer avant et après, publier la provenance et le statut.</desc>
+  <desc id="desc">Six étapes reliées : mesurer, diagnostiquer, proposer une transformation, vérifier la sémantique, comparer avant et après, puis publier uniquement avec provenance et état propre vérifiables.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L9 3 L0 6 Z" fill="#526579"/></marker>
     <style>
@@ -14,13 +14,13 @@
   <g>
     <rect class="node" x="30" y="65" width="250" height="82"/>
     <text class="label" x="155" y="96">1. Mesurer</text>
-    <text class="sub" x="155" y="120">données brutes, versions, environnement</text>
+    <text class="sub" x="155" y="120">101 échantillons, dirty=false, versions</text>
     <rect class="node" x="355" y="65" width="250" height="82"/>
     <text class="label" x="480" y="96">2. Diagnostiquer</text>
-    <text class="sub" x="480" y="120">faits, hypothèses, causes à isoler</text>
+    <text class="sub" x="480" y="120">audit du code, faits, hypothèses</text>
     <rect class="node" x="680" y="65" width="250" height="82"/>
     <text class="label" x="805" y="96">3. Transformer</text>
-    <text class="sub" x="805" y="120">petit changement, contrat explicite</text>
+    <text class="sub" x="805" y="120">réutiliser ou corriger, sans doublon</text>
     <path class="edge" d="M280 106 H350"/>
     <path class="edge" d="M605 106 H675"/>
     <rect class="node" x="680" y="220" width="250" height="82"/>
@@ -28,10 +28,11 @@
     <text class="sub" x="805" y="275">différentiel, invariants, preuves</text>
     <rect class="node" x="355" y="220" width="250" height="82"/>
     <text class="label" x="480" y="251">5. Comparer</text>
-    <text class="sub" x="480" y="275">avant/après, mêmes workloads</text>
+    <text class="sub" x="480" y="275">paires contrôlées, mêmes workloads</text>
     <rect class="node" x="30" y="220" width="250" height="82"/>
     <text class="label" x="155" y="251">6. Publier</text>
-    <text class="sub" x="155" y="275">provenance, limites, statut réel</text>
+    <text class="sub" x="155" y="275">dirty=false, provenance, limites, statut</text>
+    <text class="sub" x="155" y="290">campagne active non annulée</text>
     <path class="edge" d="M805 147 V215"/>
     <path class="edge" d="M680 261 H610"/>
     <path class="edge" d="M355 261 H285"/>

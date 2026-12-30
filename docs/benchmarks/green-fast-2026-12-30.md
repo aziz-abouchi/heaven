@@ -83,13 +83,11 @@ RSS Heaven : 13 632, 13 704 et 13 748 KiB. Ce sont des pics du processus enfant 
 
 ## Diagnostic et décisions
 
-### D1 — récursion terminale vers boucle MIR
+### D1 — audit de la TCO backend existante
 
-**Priorité P0.** Les charges somme et mémoire opposent une récursion Heaven à des boucles natives. Ajouter une transformation limitée aux appels directs en position terminale, avec mêmes arité/types, ordre d'évaluation préservé, et refus par défaut aux frontières d'effets/handlers, captures ou continuations non démontrées sûres.
+**Priorité P0 de diagnostic, pas de réimplémentation.** Le backend QBE contient déjà un prépass self-tail-call qui émet une boucle `jmp @b0` avec phi de paramètres ; le backend WASM émet `return_call` pour les tail-calls éligibles. La fusion SCC des récursions mutuelles est distincte et se trouve dans `src/core/mir.zig`.
 
-Validation : MIR avant/après, preuve témoin de transformation, interpréteur/MIR/QBE/WASM différentiels, validation CFG/SSA, grande itération sans croissance de pile, campagnes appariées boucle/récursion.
-
-Issue : [#929](https://github.com/aziz-abouchi/heaven/issues/929).
+Action : identifier les fixtures exactes, conserver les dumps MIR/QBE/WASM, confirmer que les chemins TCO sont utilisés, vérifier l'ordre d'évaluation et les arguments, puis mesurer boucle et récursion dans Heaven au même SHA. Aucun patch TCO supplémentaire n'est justifié avant cet audit.
 
 ### D2 — SCC creuses et itératives
 
@@ -146,3 +144,88 @@ L'anomalie `dirty=true` est suivie dans [#938](https://github.com/aziz-abouchi/h
 ## Mesures absentes
 
 Énergie par processus, allocations, octets copiés, p95/p99 et profils détaillés du backend : **non mesurés dans cette campagne**. Ne pas interpréter une valeur absente comme zéro.
+
+
+## Mise à jour diagnostique — artefact PR #939, 2026-12-30 14:45 UTC
+
+Cette seconde extraction est postérieure à la revue mainline ci-dessus, mais elle provient du run PR #939 `52771778001` et du commit embarqué `8aeb325cd16dba3df3f7a1bfc63985669539d632`. Elle ne doit pas être présentée comme une mesure de main ni comme une comparaison avant/après de la PR : le JSON indique encore `environment.dirty=true`.
+
+Protocole : 3 warmups exclus, 3 exécutions effectives, processus frais, ordre équilibré, 4 000 rééchantillonnages bootstrap à 95 %. Hôte Linux 7.0.0-1018-aws x86_64, 4 CPU visibles, Python 3.12.3.
+
+Médianes d'exécution en ms :
+
+| Charge | Heaven | C | C++ | Rust | Zig |
+|---|---:|---:|---:|---:|---:|
+| `sum_squares_3m` | 3,518 | 2,392 | 2,428 | 2,446 | 1,342 |
+| `memory_touch_1m` | 6,667 | 5,698 | 5,552 | 5,766 | 4,472 |
+| `fib_recursive_30` | 7,757 | 3,510 | 3,475 | 4,568 | 3,434 |
+
+Ratios Heaven/C : 1,47×, 1,17×, 2,21×. Ratios Heaven/Zig : 2,62×, 1,49×, 2,26×. CPU médian Heaven : 2,575 ms, 5,466 ms, 6,597 ms. RSS maximal observé : 13 624, 13 704 et 13 752 KiB. Temps de build Heaven : 121, 124 et 125 ms. Énergie, allocations et octets copiés : `null`, donc non mesurés.
+
+Les charges somme et mémoire opposent encore récursion Heaven et boucles de référence. Fibonacci reste le meilleur candidat au profilage de code généré. Les trois observations par implémentation ne suffisent pas à une conclusion statistique robuste. Ce résultat est un diagnostic supplémentaire, pas une baseline propre.
+
+Le run CI exact du HEAD PR #939 a passé `static-contracts`, `vfs-manifest` et `build-and-test`. Cela valide le code de cette PR sur son HEAD, mais ne rend pas propre l'environnement du benchmark extrait.
+
+
+## Campagne statistique propre #43, 2026-12-30 15:27 UTC
+
+**Campagne terminée avec succès. Artefact admissible comme mesure propre du HEAD de branche PR, pas comme baseline de main.**
+
+- Run : https://github.com/aziz-abouchi/heaven/actions/runs/52779721167 ; artefact 18252838003.
+- HEAD mesuré : c51856d9563f8eb16199e54caa069cbf64e5aea2 ; arbre : 27a20180a3edca4fc3e88406641840973cdef79a.
+- Manifeste SHA-256 : c539015b8baa04e10bc651dc91ae93c45e5142eceb793b85a3c77a839043794a.
+- dirty_before=false, dirty_after=false ; les deux snapshots porcelain v2 sont vides.
+- Hôte : Linux 7.0.0-1020-azure x86_64, 4 CPU visibles, Python 3.12.3.
+- Protocole : 3 warmups exclus, 101 échantillons effectifs par implémentation, ordre randomisé, seed 43, 4 000 bootstrap resamples, IC 95 %.
+
+Médianes d'exécution en millisecondes :
+
+| Charge | Heaven | C | C++ | Rust | Zig | Go |
+|---|---:|---:|---:|---:|---:|---:|
+| sum_squares_3m | 3,6565 | 2,5910 | 2,6359 | 2,6116 | 2,5824 | 3,6538 |
+| memory_touch_1m | 7,9495 | 5,8343 | 6,9487 | 5,8429 | 5,9282 | 6,9311 |
+| fib_recursive_30 | 6,8414 | 3,6628 | 3,6670 | 4,7255 | 3,6620 | 5,7829 |
+
+Java : 30,7610 / 37,4094 ms sur somme/mémoire ; JavaScript (Node.js) : 34,3745 / 45,1577 ms. Ces deux toolchains n'ont pas fourni Fibonacci dans ce manifeste.
+
+IC bootstrap 95 % pour Heaven : somme 3,6456–3,7634 ms ; mémoire 7,9215–8,0709 ms ; Fibonacci 6,8380–6,8451 ms. CPU médian Heaven : 3,016 / 6,872 / 5,558 ms. RSS maximal médian : 14 076 / 14 652 / 15 140 KiB. Temps de build Heaven : 54,23 / 54,50 / 57,95 ms. Énergie, allocations et octets copiés restent null (non mesurés).
+
+Ratios Heaven/C : 1,411× / 1,362× / 1,868×. Ratios Heaven/Zig : 1,416× / 1,341× / 1,868×. Les ratios sont descriptifs. sum_squares oppose récursion terminale Heaven à des références itératives ; memory_touch oppose aussi des modèles mémoire différents. Fibonacci est le workload le plus proche en stratégie, mais son résultat ne localise pas la cause dans le backend. Aucun gain d'optimisation n'est revendiqué.
+
+### Décisions dérivées
+
+1. Auditer les chemins TCO déjà présents : self-tail-call QBE, `return_call` WASM et fusion SCC mutuelle dans le MIR ; vérifier leur activation réelle dans les fixtures avant toute modification.
+2. Créer une variante memory_touch itérative Heaven strictement équivalente, avec allocation, ordre d'accès, checksum et durée de vie identiques.
+3. Profiler Fibonacci au niveau MIR/QBE/assembleur : appels, prologues/épilogues, spills, branches et ABI.
+4. Mesurer SCC séparément comme coût de compilation en fonction de V et E ; ne pas lui attribuer les écarts d'exécution ci-dessus.
+5. Conserver les métriques énergie/allocation/copies comme inconnues tant qu'elles ne sont pas instrumentées avec une portée attribuable.
+
+La campagne est propre pour le commit de branche cité. La CI PR exacte (run 52779721350) était encore en cours lors de la publication de cet addendum ; validation du code et admissibilité de la mesure sont deux statuts distincts.
+
+
+## Rectification après audit du lowering TCO (2026-12-30)
+
+L'audit confirme que la TCO n'est pas une fonctionnalité à implémenter depuis zéro : `src/backend/mir_qbe.zig` détecte les self-tail-calls et émet une boucle QBE (`jmp @b0`/phi de paramètres), tandis que `src/backend/mir_wat.zig` détecte les tail-calls éligibles et émet `return_call`. La découverte et la fusion de SCC mutuellement récursives se trouvent, elles, dans `src/core/mir.zig`. `docs/BACKENDS.md` décrit ces chemins.
+
+La recommandation antérieure « ajouter le lowering self-tail-call » est donc retirée. Le chantier #929 doit être recentré sur l'audit de couverture et la preuve que les fixtures GREEN & FAST empruntent réellement le chemin TCO attendu. Il faut conserver des dumps MIR avant/après, vérifier les backedges et la préservation des arguments/effets, puis mesurer une variante Heaven itérative et une variante récursive sur le même commit. Le gap mesuré ne peut pas être imputé à l'absence de TCO.
+
+L'audit confirme aussi que `findTailSCCs` utilise toujours une matrice dense `n*n` et Floyd-Warshall. Le ticket #928 propose une découverte sparse en O(V+E), mais sa priorité doit être arbitrée par un benchmark de compilation sur plusieurs tailles V/E : le commentaire actuel du code indique un usage visé inférieur à 100 fonctions. Aucun gain n'est donc présumé.
+
+Le Typer demeure un risque de correction séparé : les règles placeholder et l'unification permissive décrites dans #889, ainsi que le cache indexé uniquement par ID de nœud décrit dans #907, doivent être traités avant de promouvoir les résultats de typage comme garanties HM.
+
+
+## Campagne #44 interrompue (2026-12-30 15:36 UTC)
+
+- Run : `52781587801`, HEAD initial `78f02332bb09fc30493969d6ac1f4f218aaf0472`.
+- Le bootstrap natif a commencé : installation des dépendances, compilation de QBE 1.3, compilation native Heaven et plusieurs tests ont été exécutés.
+- L'opération a été annulée pendant l'étape de génération documentaire (`docgen`) ; le job a ensuite marqué l'étape benchmark comme ignorée.
+- Artefact `18254166125` : uniquement `host.txt` (1 546 octets), sans JSON/CSV de mesures.
+- Hôte observé : Linux 7.0.0-1018-aws, Intel Xeon 6975P-C, 4 CPU visibles. Ces métadonnées ne sont pas un résultat de benchmark.
+- CI associée `52781587840` : `static-contracts` et `vfs-manifest` ont réussi ; `build-and-test` a été annulé pendant `Prepare vendor + build`.
+
+Conclusion : aucune mesure #44 n'est admissible. Le log indique une annulation, mais n'établit pas sa cause racine ; ne pas l'attribuer à un défaut de code ou à une limite de temps sans preuve. La campagne #43 reste le dernier jeu statistique complet disponible. Une nouvelle exécution doit partir d'un HEAD exact et être observée jusqu'à la fin du bootstrap, de la mesure et de l'upload.
+
+
+## Correctif du workflow de campagne (proposé)
+
+L'audit du workflow sur la branche PR a trouvé deux écarts de contrat : l'option `--require-clean-tree` existait dans `bench/compare/run.py`, mais n'était pas passée par `.github/workflows/benchmark-campaign.yml` ; et `cancel-in-progress: true` pouvait interrompre une campagne longue lors d'un nouveau déclenchement dans le même groupe de concurrence. Le workflow a été corrigé pour activer le contrôle strict et préserver une campagne déjà démarrée. La validation reste en attente du run exact ; aucun résultat n'est présumé.

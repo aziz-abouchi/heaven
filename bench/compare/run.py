@@ -30,6 +30,23 @@ def git(*args):
         return None
 
 
+def git_status_snapshot(root=ROOT):
+    """Return every tracked/untracked worktree change, or None if Git is unavailable."""
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain=v2", "--untracked-files=all"],
+            cwd=root, text=True, capture_output=True, check=True, timeout=5,
+        )
+        return proc.stdout.splitlines()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def dirty_from_status(status):
+    """Preserve unknown Git state as None; never mislabel it as clean."""
+    return None if status is None else bool(status)
+
+
 def rapl_counter():
     """Read package energy only; never substitute zero for an unavailable counter."""
     roots = (Path("/sys/class/powercap"), Path("/sys/devices/virtual/powercap"))
@@ -476,11 +493,17 @@ def main():
     parser.add_argument("--language", action="append", help="Limit to a language (repeatable)")
     parser.add_argument("--require-all", action="store_true",
                         help="Fail if any requested compiler/runtime is unavailable")
+    parser.add_argument("--require-clean-tree", action="store_true",
+                        help="Fail unless the repository worktree is clean before and after the campaign")
     parser.add_argument("--output", type=Path, help="JSON report path")
     args = parser.parse_args()
     if args.runs < 1 or args.warmups < 0 or args.timeout <= 0 or args.bootstrap_iterations < 100:
         parser.error("--runs must be positive, --warmups non-negative, --timeout positive, and --bootstrap-iterations >= 100")
     rng = random.Random(args.seed)
+    status_before = git_status_snapshot()
+    dirty_before = dirty_from_status(status_before)
+    if args.require_clean_tree and dirty_before is not False:
+        parser.error("clean-tree gate failed before campaign (dirty or Git status unavailable)")
 
     manifest_path = args.manifest.resolve()
     try:
@@ -500,7 +523,13 @@ def main():
         "suite": manifest.get("suite"),
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "environment": {
-            "commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain")),
+            "commit": git("rev-parse", "HEAD"), "tree_sha": git("rev-parse", "HEAD^{tree}"),
+            "submodule_status": git("submodule", "status", "--recursive"),
+            "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+            "dirty": dirty_before,
+            "dirty_before": dirty_before, "dirty_after": None,
+            "git_status_before": status_before,
+            "git_status_after": None,
             "os": platform.platform(), "machine": platform.machine(),
             "processor": platform.processor(), "python": sys.version.split()[0],
             "cpu_count": os.cpu_count(), "energy_source": "Linux powercap package counter when readable",
@@ -685,6 +714,18 @@ def main():
             row["pareto_axes"] = shared_axes
             row["pareto_dominated"] = is_dominated(row, rows)
         report["workloads"].append(result)
+
+    status_after = git_status_snapshot()
+    dirty_after = dirty_from_status(status_after)
+    dirty_values = (dirty_before, dirty_after)
+    aggregate_dirty = None if any(value is None for value in dirty_values) else any(dirty_values)
+    report["environment"].update({
+        "dirty": aggregate_dirty,
+        "dirty_after": dirty_after,
+        "git_status_after": status_after,
+    })
+    if args.require_clean_tree and aggregate_dirty is not False:
+        hard_failure = True
 
     output = args.output or (ROOT / "bench" / "results" /
         f"green-fast-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json")

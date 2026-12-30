@@ -12,20 +12,20 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 ## Décisions
 
-### OPT-001 — TCO direct vers backedge MIR
+### OPT-001 — Audit de la TCO backend existante
 
-- Statut : **proposé, issue ouverte #929**.
-- Périmètre initial : appel direct à soi-même, position terminale, arité/types identiques.
-- Précondition : évaluer tous les arguments selon l'ordre actuel avant de réaffecter les paramètres.
-- Exclusions : frontières handler/effect/continuation, captures ou contextes dont la préservation n'est pas établie.
-- Validation : tests positifs/négatifs, MIR avant/après, témoin de transformation, interpréteur/MIR/QBE/WASM différentiels, CFG/SSA, grande itération et stack-safety.
-- Mesure : comparer variantes boucle et récursion dans Heaven, compilation et exécution séparées.
-- Risque : changement de sémantique des effets, de l'ordre d'évaluation, des traces ou de la gestion des budgets.
+- Statut : **mécanismes existants ; couverture des fixtures à vérifier**.
+- Observation : `src/backend/mir_qbe.zig` détecte les self-tail-calls et émet une boucle QBE ; `src/backend/mir_wat.zig` émet `return_call` pour les tail-calls éligibles.
+- La fusion des SCC mutuellement récursives est déjà implémentée dans `src/core/mir.zig` via `findTailSCCs`/`fuseTailSCCs`, puis utilisée pour la TCO QBE. Elle ne doit pas être décrite comme une simple détection backend.
+- Décision : ne pas ajouter une seconde TCO. Vérifier les dumps MIR/QBE/WASM des workloads, l'ordre d'évaluation, les registres de paramètres, les effets/handlers et les continuations.
+- Mesure : comparer boucle et récursion Heaven strictement équivalentes au même SHA ; profiler Fibonacci séparément car il n'est pas terminal.
+- Correctif de code : uniquement si un cas manquant ou une divergence est démontré.
 
 ### OPT-002 — SCC sparse itératif
 
 - Statut : **proposé, issue ouverte #928**.
 - Remplacement envisagé : graphe d'adjacence O(V+E), Kosaraju itératif O(V+E).
+- Priorité conditionnelle : le code documente un usage visé inférieur à 100 fonctions ; mesurer d'abord V/E réels, temps de compilation et allocations. Ne pas complexifier le chemin courant si le gain est négligeable.
 - Conserver Floyd-Warshall comme oracle de test jusqu'à équivalence exacte.
 - Exiger ordre déterministe, arithmétique de capacité vérifiée, échec d'allocation géré et limites de ressources.
 - Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes.
@@ -73,3 +73,63 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Cause : inconnue ; ne pas l'attribuer sans inspection du workflow et des chemins modifiés.
 - Action : capturer le statut tracked/untracked avant/après, enregistrer les chemins, distinguer les sorties ignorées, et rendre non publiable toute campagne dirty tout en autorisant un smoke diagnostique étiqueté.
 - Promotion : baseline propre uniquement si `dirty=false`, arbre/fixtures identifiés et CI exacte verte.
+
+
+### OPT-007 — Garde-fou de provenance avant/après campagne
+
+- Statut : **patch proposé dans `fix/benchmark-clean-tree-provenance`, CI à exécuter**.
+- Observation : le runner ne capturait que `git status --porcelain` au début, sous forme d'un booléen ; il ne conservait ni les chemins modifiés ni l'état post-build/post-exécution.
+- Changement proposé : capturer `git status --porcelain=v2 --untracked-files=all` avant et après les mesures, conserver les lignes brutes, représenter l'indisponibilité de Git par `null`, et agréger `dirty` en état tri-valué. Ajouter `--require-clean-tree` au workflow statistique.
+- Effet attendu : empêcher qu'une campagne sale ou dont la provenance est inconnue soit promue comme baseline ; conserver les chemins qui expliquent le diagnostic.
+- Risque : des fichiers générés non ignorés peuvent rendre le workflow rouge. Le workflow doit restaurer explicitement les fichiers de statut générés avant le contrôle final, sans effacer des modifications sources.
+- Validation requise : tests unitaires du statut tri-valué, test du refus avant campagne, test du refus après mutation, CI exacte et run propre produisant `dirty=false`.
+- Aucun gain de performance d'exécution n'est attendu : il s'agit d'une amélioration de l'intégrité expérimentale.
+
+
+### OPT-008 — Première campagne statistique clean-tree #43
+
+- Statut : mesure propre terminée sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2 ; validation CI exacte encore distincte.
+- Protocole : 101 échantillons, 3 warmups, ordre randomisé, 4 000 bootstrap resamples, IC 95 % ; dirty=false avant et après.
+- Observations : Heaven/C = 1,411× somme, 1,362× mémoire, 1,868× Fibonacci ; détails et intervalles dans le rapport de benchmarks.
+- Décision : TCO self-tail-call, variante mémoire strictement équivalente, profilage Fibonacci. SCC est un chantier de compilation séparé.
+- Limites : les deux premières charges ne sont pas alignées sur la stratégie ; énergie, allocations et octets copiés non mesurés. Pas de causalité ni de gain attribué.
+- Promotion : ne pas appeler cet artefact « baseline main » ; il décrit le commit PR et son arbre exact.
+
+
+### OPT-009 — Audit de la TCO existante et attribution du benchmark
+
+- Statut : **audit du code effectué ; tests exacts des fixtures et campagne comparative à exécuter**.
+- Observation : les backends `src/backend/mir_qbe.zig` et `src/backend/mir_wat.zig` contiennent déjà des prépasses TCO pour les appels terminaux éligibles. `src/core/mir.zig` contient séparément `findTailSCCs` et `fuseTailSCCs` pour la fusion de SCC mutuellement récursives. `docs/BACKENDS.md` documente ces mécanismes et leurs limites.
+- Correction : OPT-001 ne doit plus être interprété comme une fonctionnalité absente. L'issue #929 est à réorienter vers l'audit de couverture, la vérification des MIR émis et la mesure de variantes sémantiquement alignées.
+- Hypothèse à tester : une part de l'écart de `sum_squares` et `memory_touch` peut provenir d'autres coûts du pipeline MIR/QBE ou de différences de charge, mais aucune cause n'est établie.
+- Validation requise : dumps MIR, confirmation du backedge/chemin TCO, parité interpréteur/MIR/QBE/WASM, mesure boucle/récursion dans Heaven au même SHA.
+- Séparation : #928 reste pertinent, car la découverte SCC est encore dense O(V²) mémoire et O(V³) temps. Cette complexité affecte la compilation, pas directement le temps d'exécution des fixtures.
+
+### OPT-010 — Priorité de correction du Typer
+
+- Statut : **risque de correction ouvert, #889 et #907**.
+- Observation : les règles placeholder et l'unification permissive ne démontrent pas les contraintes HM ; le cache `inferred` est indexé uniquement par ID de nœud alors que `type_env` et `subst` changent pendant l'inférence.
+- Décision : ne pas optimiser le cache avant d'avoir défini la sémantique des environnements, scopes, substitutions et généralisations. En priorité, faire échouer explicitement les cas non pris en charge et propager toutes les erreurs d'allocation/unification.
+- Validation : tests négatifs, scopes/ombrage, réutilisation d'ID de nœud, occurs-check, OOM injecté et cohérence AST/Core/MIR.
+- Aucun gain de performance n'est revendiqué.
+
+
+### OPT-011 — Campagne #44 annulée avant mesure
+
+- Statut : **annulée, aucune donnée de performance**.
+- Run `52781587801`, HEAD `78f02332bb09fc30493969d6ac1f4f218aaf0472`.
+- Le bootstrap a compilé QBE, compilé Heaven et exécuté plusieurs tests, puis l'opération a été annulée pendant `docgen`. Le step de mesure est resté skipped.
+- Artefact `18254166125` ne contient que les métadonnées hôte, pas de données de mesure.
+- Le run CI `52781587840` a réussi `static-contracts` et `vfs-manifest`, mais `build-and-test` a été annulé.
+- Cause racine de l'annulation : **inconnue**. Ne pas conclure à un timeout ou à une régression sans logs supplémentaires.
+- Décision : ne promouvoir aucun chiffre #44 ; conserver #43 comme dernière campagne statistique complète ; investiguer la politique d'annulation/concurrence et relancer sur un HEAD stable.
+
+
+### OPT-012 — Exécution fiable des campagnes statistiques longues
+
+- Statut : **correctif workflow proposé, CI à valider**.
+- Observation : le workflow de campagne déclarait `workflow_dispatch` et un seuil clean-tree dans le runner, mais son invocation ne transmettait pas `--require-clean-tree`. Le contrat documenté n'était donc pas effectivement activé par ce workflow.
+- Observation : `concurrency.cancel-in-progress: true` autorisait l'annulation d'une campagne longue lorsqu'une nouvelle exécution du même groupe était déclenchée.
+- Correction : transmettre explicitement `--require-clean-tree` et désactiver l'annulation d'une exécution déjà en cours. Les campagnes en attente peuvent encore être remplacées selon les règles GitHub Actions ; éviter les déclenchements concurrents inutiles.
+- Validation requise : run complet, artefact JSON/CSV, `dirty=false` avant/après, HEAD exact et CI verte. Un run annulé n'est jamais un résultat de mesure.
+- Aucun gain de performance applicative n'est revendiqué.
