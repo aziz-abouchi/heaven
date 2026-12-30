@@ -1352,3 +1352,24 @@ naive casserait le reseau.
 **Décision proposée :** distinguer les runs diagnostiques des campagnes publiables. Capturer l'état tracked/untracked avant et après le benchmark, les chemins concernés, l'identité de l'arbre et des fixtures. Refuser la promotion d'un artefact dirty en baseline propre. Ne pas masquer ni supposer la cause.
 
 **Suivi :** issue #938. Aucun changement de workflow n'est encore revendiqué.
+
+
+## Amendement GREEN & FAST — campagne propre #52 et intrinsics QBE (2026-12-30)
+
+### D12 — Abaissement inline des intrinsics mémoire i64 dans QBE (PROPOSÉE)
+
+**Observation statique :** le workload `memory_touch_1m` exécute un million de lectures et un million d'écritures via `peek_int64` et `poke_int64`. Le chemin MIR les représente par `.extern_call`, puis le backend QBE émettait des appels aux helpers `__peek_int64` et `__poke_int64`. Le prototype [PR #947](https://github.com/aziz-abouchi/heaven/pull/947) reconnaît ces symboles à arité exacte et émet directement `index * 8`, `base + offset`, puis `loadl` ou `storel`. Le résultat unité de l'écriture reste zéro.
+
+**Hypothèse :** supprimer le passage ABI et l'appel helper peut réduire le travail généré. Cela ne démontre ni une baisse du temps mural, ni une amélioration énergétique. QBE peut déjà optimiser certains appels ; l'IL et l'assembleur finaux doivent le confirmer.
+
+**Alternatives :** conserver les appels et mesurer ; spécialiser uniquement ces deux intrinsics ; ou tenter une inlining MIR générique. Le périmètre ciblé est retenu provisoirement car il limite les effets sémantiques. Aucun contrôle de borne ni garantie de sûreté pointeur n'est ajouté.
+
+**Validation exigée :** test d'émission, différentiels interpréteur/MIR/QBE/WASM, CI exacte, inspection IL/assembleur/désassemblage, puis comparaison appariée AB/BA sur le même hôte et les mêmes entrées/sorties. Si les appels ne disparaissent pas du code machine ou si la mesure appariée ne confirme aucun bénéfice, abandonner ou réviser.
+
+**Statut :** prototype candidat, non accepté, sans gain mesuré. La CI initiale a révélé une régression indépendante dans le format de sortie QBE ; elle a été corrigée dans le commit `ebf36be`, dont la validation exacte reste en cours.
+
+### D13 — Campagne #52 comme preuve propre d'intégration, non baseline main (OBSERVÉE)
+
+La campagne #52 a achevé 101 mesures effectives par implémentation sur le commit d'intégration `2f1957d36ca3bed96d414c90e7a3bb2857843bec`, avec snapshots Git vides avant et après. Elle établit une mesure propre pour cet arbre précis, pas pour main seul. Les résultats, intervalles, hôte, protocole et limites sont consignés dans `docs/benchmarks/green-fast-2026-12-30-campaign-52.md`.
+
+**Décision :** conserver cette campagne comme point de référence d'intégration. Ne pas comparer directement ses chiffres à #43 comme gain/régression, car commits et hôtes diffèrent. Énergie par processus, allocations et octets copiés restent non mesurés.
