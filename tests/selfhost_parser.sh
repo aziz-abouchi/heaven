@@ -26,7 +26,7 @@ while IFS= read -r expr; do
   [ -z "$expr" ] && continue
   n=$((n+1))
   { cat lib/heaven_parse.hvn "$T/tail.hvn"; printf '\n%s\n' "$expr"; } > "$T/p$n.hvn"
-  i=$(HEAVEN_NO_LEAK_CHECK=1 timeout 120 "$BIN" --eval-file "$T/p$n.hvn" 2>&1 | grep -vE 'MIR|clause|Memory' | tail -1)
+  i=$(HEAVEN_NO_LEAK_CHECK=1 timeout 120 "$BIN" run "$T/p$n.hvn" 2>&1 | grep -vE 'MIR|clause|Memory' | tail -1)
   q="rejet"; w="rejet"
   if HEAVEN_NO_LEAK_CHECK=1 timeout 120 "$BIN" compile-qbe "$T/p$n.hvn" -o "$T/p$n.bin" >/dev/null 2>&1; then q=$(timeout 10 "$T/p$n.bin" 2>/dev/null | head -1); fi
   if HEAVEN_NO_LEAK_CHECK=1 timeout 120 "$BIN" compile-wasm "$T/p$n.hvn" -o "$T/p$n.wat" >/dev/null 2>&1; then w=$(timeout 10 wasmtime --invoke main "$T/p$n.wat" 2>/dev/null | head -1); fi
