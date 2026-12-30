@@ -66,9 +66,15 @@ const snapshotBody = source.slice(snapshotStart, snapshotEnd < 0 ? source.length
 assert.match(snapshotBody, /global_store\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
 assert.match(snapshotBody, /global_egraph\.classes\.items\.len > std\.math\.maxInt\(u32\)/);
 assert.match(snapshotBody, /eclass\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
-assert.match(snapshotBody, /std\.math\.mul\(usize, global_store\.nodes\.items\.len, 9\)/);
-assert.match(snapshotBody, /std\.math\.mul\(usize, eclass\.nodes\.items\.len, 4\)/);
+assert.match(snapshotBody, /checkedEgraphSnapshotSize\(/);
 assert.match(snapshotBody, /encoded_len > 65536/);
+const sizeHelperStart = source.indexOf('fn checkedEgraphSnapshotSize(');
+const sizeHelperEnd = source.indexOf('\\n}', sizeHelperStart);
+const sizeHelper = source.slice(sizeHelperStart, sizeHelperEnd < 0 ? source.length : sizeHelperEnd);
+assert.match(sizeHelper, /std\.math\.mul\(usize, node_count, 9\)/);
+assert.match(sizeHelper, /checkedAddEgraphClassSize\(total, class\.nodes\.items\.len\)/);
+assert.match(source, /test "checkedEgraphSnapshotSize computes exact v1 framing"/);
+assert.match(source, /test "checkedEgraphSnapshotSize rejects arithmetic overflow"/);
 
 
 const transactionalStart = source.indexOf('export fn restore_egraph_state(');
