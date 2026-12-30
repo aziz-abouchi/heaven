@@ -7,13 +7,16 @@
 | Zone | Constat | Suite |
 |---|---|---|
 | Réseau / threads WASM | `src/core/network/queue.zig` et `src/platform/wasm32_freestanding.zig` exposent des verrous no-op ; `Thread.spawn` exécute immédiatement et synchroniquement, `join`/`detach` sont des no-op. Le profil single-threaded n'est pas encodé comme contrat, et un profil partagé ne doit pas compiler avec ces stubs. | #795 |
-| VFS WASM | `fs.readFileAlloc` ignore `max_size`, longueur zéro est confondue avec fichier absent, et `File.writeAll` retourne un succès sans écrire. L'ownership de `File.content` mérite un contrat explicite. | #799 |
+| VFS WASM | `fs.readFileAlloc` ignore `max_size`, longueur zéro est confondue avec fichier absent, et `File.writeAll` retourne un succès sans écrire. L'ownership de `File.content` mérite un contrat explicite. | #802 |
 | Signalisation TCP | Le listener est lié à `0.0.0.0`; les boucles accept/read/write réessaient `WouldBlock` avec un sleep fixe de 1 ms. | #714, #715, #724 |
 | Files FIFO | `src/runtime/signaling/outbound_queue.zig` et `src/core/network/queue.zig` utilisent `ArrayList.orderedRemove(0)`, donc déplacement linéaire à chaque pop. | #719, #724 |
 | Erreurs worker | Le worker TCP et le reader/writer absorbent encore certains chemins d'erreur avec `catch {}`; la cause terminale n'est pas remontée à l'observabilité. | #773 |
 | HTTP docs | Le livre v1 et le tutoriel recommandaient `@net_http_respond` comme workaround alors que la primitive est désactivée avec `NotSupported` pour préserver les capabilities TCP. Corrigé dans cette branche. | #711 |
 | Formatage docs | Le chapitre v2 montrait une sortie S-expression pour `formatInfix`, alors que la fonction est le formateur infixe. Corrigé dans cette branche. |
-| Code mort certain | `src/core/engine_expr.zig.pre-tls-handles-20261218-202948` était un snapshot de sauvegarde de 199 554 caractères, non référencé par le build/imports. Supprimé dans cette branche. |
+| Code mort certain | Deux snapshots de sauvegarde suivis dans `src/` : `src/core/engine_expr.zig.pre-tls-handles-20261218-202948` (199 554 caractères) et `src/main.zig.pre-store-apply-20261221-193936` (32 010 caractères), non référencés par les imports/builds. Les deux sont supprimés dans cette branche. |
+| Tests désactivés | `src/syntax/lower_test.zig` contient un test vector literal avec `if (true) return error.SkipZigTest;` et une fixture `[1-3]` explicitement reconnue comme invalide/incomplète dans le pipeline HIR. Ce n'est pas du code mort : c'est un test de fonctionnalité inachevée qui doit rester visible dans la couverture et être relié à un chantier. | backlog syntax/HIR |
+| Erreurs absorbées | `Typer.init/infer/unify` et `Scope.init` absorbent des erreurs d'allocation ; `Typer.unify` retourne `true` même si `subst.bind` échoue. `Diags.add` et les walkers de `scope_check` peuvent aussi perdre des diagnostics sous OOM. | #803 |
+| Boucles runtime héritées | `runtime/loop.zig` ignore les erreurs de `addUniqueSymbol`, `unify` et `postMessage`; `bob_loop.zig` ignore certaines erreurs de broadcast/fact processing. Des commandes/messages peuvent disparaître sans résultat observable. | #804 |
 
 ## Code à ne pas classer à tort comme mort
 
