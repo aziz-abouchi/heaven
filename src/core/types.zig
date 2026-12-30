@@ -258,6 +258,7 @@ pub const LinearChecker = struct {
 
 pub const TypeError = error{
     InvalidExprId,
+    UninitializedBinding,
     UnboundVariable,
     TypeMismatch,
     ArityMismatch,
@@ -827,6 +828,7 @@ pub const Infer = struct {
         const children = binding_node.span_a.slice(self.store.pool.items);
         if (children.len != 2) return error.ExtensionNotLowered;
         const value_id = children[0];
+        if (value_id == expr.NULL) return error.UninitializedBinding;
         const name = self.store.interner.resolve(binding_node.payload);
 
         const placeholder = try self.freshTypeVar();
@@ -1628,6 +1630,16 @@ test "HM top-level binding rejects a later application with the wrong type" {
     const increment_sym = try store.sym("increment");
     const invalid_call = try store.lowerRec(try store.apply(increment_sym, &.{try store.boolean(true)}));
     try std.testing.expectError(error.TypeMismatch, infer.typeOf(invalid_call));
+}
+
+test "HM top-level registration distinguishes uninitialized bindings from invalid IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+    const declaration = try store.bind("uninitialized", expr.NULL);
+    try std.testing.expectError(error.UninitializedBinding, infer.registerTopLevelBinding(declaration));
 }
 
 test "HM top-level registration rejects invalid and non-binding Core IDs" {
