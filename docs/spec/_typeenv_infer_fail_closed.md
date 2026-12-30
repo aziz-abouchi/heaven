@@ -743,3 +743,10 @@ Un test substitue une variable quantifiée dans une chaîne de 4 096 flèches et
 `Infer.typeStr` utilise désormais une pile explicite de frames et construit les représentations en post-ordre. Les flèches, applications ordinaires et produits dépendants conservent leurs formats textuels existants ; les nœuds Core hors du domaine rendu restent représentés par `?`, et les identifiants invalides gardent le même fallback. La résolution des substitutions est effectuée à l'entrée de chaque frame sans récursion native. Les fragments textuels intermédiaires sont possédés par leur frame puis libérés après assemblage ; les petits vecteurs d'enfants des produits dépendants ont une propriété explicite et sont libérés aussi en cas d'erreur.
 
 Un test rend une chaîne de 4 096 flèches et vérifie longueur, préfixe et suffixe. Il couvre la profondeur testée, pas une borne maximale universelle. Le rendu conserve une sortie textuelle de taille proportionnelle au type ; la pile native n'est plus proportionnelle à sa profondeur, mais la mémoire totale de sortie et les buffers intermédiaires ne sont pas supprimés.
+
+
+### Substitution structurelle itérative
+
+`Infer.substInType` parcourt maintenant les termes avec une pile explicite, pour les applications et les liaisons `bind`. Les enfants source sont copiés avant toute descente susceptible de faire croître le Store. La reconstruction est post-ordre et n'est effectuée que si au moins un enfant change ; une substitution absente conserve donc l'identifiant du nœud d'origine et n'ajoute pas de nœud au Store. Les snapshots et résultats intermédiaires sont libérés sur les chemins normaux et lors des erreurs de reconstruction.
+
+Les tests existants couvrent la croissance du Store pendant les substitutions d'applications et de liaisons. Un nouveau test parcourt 4 096 flèches imbriquées, vérifie le remplacement de la variable terminale et vérifie qu'une substitution sans correspondance ne modifie ni l'identifiant ni la taille du Store. Cette profondeur est un cas de test, pas une garantie de borne maximale.
