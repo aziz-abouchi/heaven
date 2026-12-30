@@ -126,3 +126,16 @@ Cette transformation supprime une indirection d'appel dans l'IL QBE, mais ne con
 ![GREEN & FAST campaign 97](images/51-green-fast-campaign-97.svg)
 
 101 exécutions par implémentation, 3 warmups exclus, ordre randomisé. L'arbre du commit mesuré est propre avant/après. La somme et la mémoire utilisent des stratégies de contrôle différentes ; Fibonacci est la comparaison la plus proche. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-97.md). Aucun gain causal du prototype QBE n'est revendiqué.
+
+
+## Campagne GREEN & FAST #100
+
+| Charge | Heaven | C | C++ | Rust | Zig |
+|---|---:|---:|---:|---:|---:|
+| Somme des carrés | 4,8446 ms | 3,8376 ms | 2,8115 ms | 2,7100 ms | 2,8163 ms |
+| Accès mémoire | 8,2336 ms | 7,0154 ms | 8,1203 ms | 8,0882 ms | 6,9897 ms |
+| Fibonacci | 9,0715 ms | 4,8138 ms | 4,8233 ms | 5,8875 ms | 4,8147 ms |
+
+La campagne #100 a mesuré le commit synthétique `5c89accce11951fffbb8a9d210d74c4758cbc943`, sur AMD EPYC 7763 (4 CPU visibles), avec 101 échantillons, 3 warmups exclus et 4 000 bootstrap resamples. L'arbre était propre avant/après et les sorties conformes. La CI associée est verte. Les campagnes #96/#97 utilisent d'autres hôtes : aucune comparaison temporelle directe n'est valide.
+
+Le résultat ne démontre pas de gain du lowering inline. L'artefact audité ne contient pas de captures SSA/assembleur/désassemblage ; le workflow doit rétablir cette capture avant toute conclusion sur les instructions générées. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-100.md).
