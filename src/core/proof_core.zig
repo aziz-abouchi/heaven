@@ -131,8 +131,10 @@ pub const ProofCore = struct {
     fn exprIsClosed(store: *const Store, id: expr.Id) bool {
         const node = store.get(id);
         return switch (node.tag) {
-            .lit, .hole => true,
-            .sym => false,
+            .lit => true,
+            // An unresolved hole is an outstanding proof obligation, never
+            // a closed expression eligible for evaluation-based proof.
+            .hole, .sym => false,
             .apply => blk: {
                 const all = node.span_a.slice(store.pool.items);
                 for (all[1..]) |arg| { // [0] = func_id (convention)
@@ -149,7 +151,9 @@ pub const ProofCore = struct {
                 }
                 break :blk true;
             },
-            else => true,
+            // Unknown, extension, and not-yet-lowered tags are not
+            // accepted as closed until their binding/semantic rules exist.
+            else => false,
         };
     }
 
@@ -605,4 +609,18 @@ test "ProofCore.theorem libère les allocations partielles après OOM" {
         try std.testing.expectEqual(@as(usize, 0), core.theorems.count());
         core.deinit();
     }
+}
+
+
+test "proof evaluation closure rejects holes and unsupported nodes" {
+    var store = expr.Store.init(std.testing.allocator);
+    defer store.deinit();
+
+    const hole_id = try store.hole(0);
+    const universe_id = try store.universe();
+    const symbol_id = try store.sym("unbound");
+
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, hole_id));
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, universe_id));
+    try std.testing.expect(!ProofCore.exprIsClosed(&store, symbol_id));
 }
