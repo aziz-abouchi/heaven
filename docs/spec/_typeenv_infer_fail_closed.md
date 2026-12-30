@@ -715,3 +715,10 @@ Un test construit 4 096 flèches imbriquées contenant la variable recherchée e
 Le collecteur de variables libres utilisé par la généralisation partage désormais le modèle de parcours itératif de l'occurs-check. Il utilise une worklist d'identifiants Core, applique les substitutions à chaque nœud, respecte les variables quantifiées exclues par les schémas de l'environnement et rejette toujours les tags Core hors du domaine HM. Le parcours n'utilise plus la pile native proportionnellement à la profondeur du type.
 
 Un test construit 4 096 flèches imbriquées contenant une variable libre et vérifie que la généralisation produit exactement cette variable quantifiée. Cela couvre cette profondeur précise ; la consommation mémoire de la worklist reste proportionnelle au nombre de nœuds en attente.
+
+
+### Unification structurelle itérative
+
+`Infer.unify` ne descend plus récursivement dans les constructeurs `apply`. Il maintient une worklist de contraintes (paire d'identifiants Core), résout chaque côté avec la substitution courante, puis ajoute les contraintes du callee et des arguments. Les contrôles de variables, occurs-check, symboles incomplets (`?`), arités et tags hors domaine conservent leurs erreurs explicites. Les mutations de substitution restent sous la transaction d'inférence englobante.
+
+Un test confronte deux types fléchés de 4 096 niveaux dont les feuilles diffèrent et vérifie un `TypeMismatch` sans substitution résiduelle. Ce test vérifie la profondeur indiquée, pas une borne maximale universelle. La worklist utilise une mémoire auxiliaire proportionnelle aux contraintes structurelles en attente ; aucun gain de temps ou de mémoire globale n'est revendiqué sans benchmark.
