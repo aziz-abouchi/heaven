@@ -27,7 +27,7 @@ Le module fournit des algorithmes génériques sur le type algébrique canonique
 | `list_drop n xs` | Suffixe après n éléments | O(min(n, longueur)), partage du suffixe |
 | `list_any p xs` | Existence d'un élément accepté | Court-circuit possible |
 | `list_all p xs` | Tous les éléments sont acceptés | Court-circuit possible |
-| `list_find p xs` | Premier élément accepté, ou `None` | Court-circuit possible |
+| `list_find p xs` | Premier élément accepté, ou `none` | Court-circuit possible |
 | `list_zip xs ys` | Paires jusqu'à la liste la plus courte | O(min(n, m)), cellules de résultat |
 
 Exemples :
@@ -51,7 +51,7 @@ Les fonctions sont pures : elles ne font aucun appel système et ne
 requièrent aucune capability. Les opérations qui construisent une liste
 allouent des cellules ; `list_drop` renvoie un suffixe existant et
 `list_append` peut partager son second argument. `list_length` renvoie un
-entier machine (pas le compteur Peano `zero`/`succ` du module CoreList). Les implémentations
+entier machine (pas le compteur Peano `zero`/`succ` du module core List). Les implémentations
 sont récursives : sauf garantie explicite du compilateur, ne suppose pas
 une élimination de récursion terminale. Pour des listes non fiables ou
 très grandes, borne la taille d'entrée et le budget de calcul.
