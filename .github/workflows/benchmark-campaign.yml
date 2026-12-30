@@ -35,7 +35,8 @@ permissions:
 
 concurrency:
   group: heaven-benchmark-campaign-${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  # Statistical campaigns are long-running; later docs/code pushes must not cancel them.
+  cancel-in-progress: false
 
 env:
   ZIG_VERSION: 0.15.2
