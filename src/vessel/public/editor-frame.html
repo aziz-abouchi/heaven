@@ -429,10 +429,15 @@
       }
       const theorem = theoremMatch[1];
       const statement = theoremMatch[2].trim();
-      const proofMatch = editor.value.match(/^\\s*proof\\s+by\\s+([A-Za-z_][A-Za-z0-9_]*)(?:\\s+on\\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
-      const commands = ['theorem ' + theorem + ' : ' + statement];
-      if (proofMatch) commands.push('prove ' + theorem + ' by ' + proofMatch[1] + (proofMatch[2] ? ' on ' + proofMatch[2] : ''));
+      if (proofRequestSequence >= 64) {
+        if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('This REPL session reached its bounded proof-attempt limit. Reload Studio to start a fresh session.');
+        return;
+      }
+      const proofMatch = editor.value.match(/^\s*proof\s+by\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+on\s+([A-Za-z_][A-Za-z0-9_]*))?/m);
       const requestId = 'proof-' + Date.now() + '-' + (++proofRequestSequence);
+      const engineTheorem = 'studio_' + Date.now().toString(36) + '_' + proofRequestSequence;
+      const commands = ['theorem ' + engineTheorem + ' : ' + statement];
+      if (proofMatch) commands.push('prove ' + engineTheorem + ' by ' + proofMatch[1] + (proofMatch[2] ? ' on ' + proofMatch[2] : ''));
       if (window.HeavenProofWorkbench) {
         window.HeavenProofWorkbench.begin({requestId, theorem, statement, source: editor.value, commands});
       }
