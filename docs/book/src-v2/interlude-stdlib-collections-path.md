@@ -88,6 +88,8 @@ chemin. Un opérande droit absolu remplace le gauche. Le résultat de
 `path_join` est une concaténation lexicale, pas une preuve que le
 chemin est sûr ou qu'il désigne un fichier existant.
 
+**Cas limites actuels à connaître :** `path_basename "/"` retourne `""` ; `path_dirname ""` retourne `"."` ; `path_join "src/core" ""` retourne `"src/core/"`. Ces résultats sont couverts par les tests de cette tranche, mais leur ergonomie et leur compatibilité POSIX restent à arbitrer dans [#936](https://github.com/aziz-abouchi/heaven/issues/936) avant de déclarer l'API stable.
+
 **Frontière de sécurité :** ne jamais utiliser ces helpers pour décider
 qu'un accès fichier est autorisé. L'autorisation doit être effectuée
 par l'API filesystem avec la capability appropriée ; normalisation,
