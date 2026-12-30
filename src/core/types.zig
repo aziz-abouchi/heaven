@@ -259,6 +259,7 @@ pub const LinearChecker = struct {
 pub const TypeError = error{
     InvalidExprId,
     UninitializedBinding,
+    DuplicateBinding,
     UnboundVariable,
     TypeMismatch,
     ArityMismatch,
@@ -898,7 +899,7 @@ pub const Infer = struct {
             const name = self.store.interner.resolve(node.payload);
             for (pending[0..index]) |earlier| {
                 if (std.mem.eql(u8, earlier.name, name))
-                    return error.ExtensionNotLowered;
+                    return error.DuplicateBinding;
             }
             pending[index] = .{
                 .name = name,
