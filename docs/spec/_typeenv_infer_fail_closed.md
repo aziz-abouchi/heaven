@@ -534,3 +534,12 @@ Le format v1 encode des identifiants de nœuds relatifs au Store sérialisé, ma
 ### Précondition complète d'état vierge pour la restauration EGraph v1
 
 La précondition de restauration ne se limite pas aux tableaux `Store.nodes` et `EGraph.classes`. Le Store peut déjà contenir des spans (`pool`), des littéraux, des signatures ou des symboles internés ; l'EGraph peut déjà contenir des parents/rangs UnionFind, des entrées `node_to_class`, des buckets `hashcons` ou des preuves. Restaurer un snapshot v1 dans un tel état serait dangereux même si les deux tableaux principaux étaient vides. La garde vérifie désormais toutes ces structures avant de lire le snapshot. Le contrat statique vérifie chacune des composantes. Cette restriction reste une protection conservatrice, pas une restauration complète : le format v1 omet toujours les données nécessaires à un round-trip général.
+
+
+### Export EGraph v1 sans perte silencieuse
+
+Le format v1 encode les champs scalaires des nœuds et les listes de membres des classes, mais n'encode pas les tables latérales du Store, les spans source, ni les index de l'EGraph (union-find, correspondance nœud-classe, hash-consing et preuves). Une exportation suivie d'une restauration pouvait donc produire un état incomplet sans signaler la perte.
+
+Le nouvel helper `isEgraphSnapshotV1Representable` refuse l'export si l'un de ces champs omis est non vide, ou si un nœud porte un span non vide. `get_egraph_state_ptr` renvoie alors `0` au lieu de publier un snapshot partiel. Les tests couvrent les tables pool/littéraux/interner et un contrat statique vérifie l'ensemble des structures omises.
+
+Cette restriction est volontairement conservatrice : elle réduit les états exportables du format v1, mais ne prétend pas rendre v1 complet. La restauration v1 ne reconstruit toujours pas les index EGraph. Un futur format devra sérialiser les données nécessaires et reconstruire/valider les index avant de revendiquer un round-trip sémantique. Aucun gain de performance n'est revendiqué. La compilation et les tests runtime du HEAD exact restent requis.
