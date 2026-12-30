@@ -74,6 +74,17 @@ pub const DependentChecker = struct {
     }
 };
 
+test "HM inference rejects invalid Core expression IDs" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(expr.NULL));
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(0));
+}
+
 test "DependentChecker rejects unsupported dependent type constructors" {
     var checker = DependentChecker.init(std.testing.allocator);
     defer checker.deinit();
@@ -296,6 +307,7 @@ pub const TypeError = error{
     ExtensionNotLowered,
     StoreCapacityExceeded,
     TypeVariableExhausted,
+    InvalidExprId,
 };
 
 pub const TypeEnv = struct {
@@ -778,7 +790,7 @@ pub const Infer = struct {
     }
 
     pub fn typeOf(self: *Infer, id: Id) TypeError!Id {
-        if (id >= self.store.len()) return self.unknown();
+        if (id == expr.NULL or id >= self.store.len()) return error.InvalidExprId;
         const node = self.store.get(id);
 
         // Un trou se comporte comme une variable de type inconnue.
