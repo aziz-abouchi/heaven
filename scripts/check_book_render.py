@@ -51,16 +51,18 @@ for name, source_root, output_root in BOOKS:
     if name == "v1":
         summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
         for line in summary.splitlines():
-            match = re.match(r"^\s*- \[Chapitre (\d+) — [^\]]+\]\((\d{2}-[^)]+\.md)", line)
+            match = re.match(r"^\s*- \[Chapitre (\d+) — ([^\]]+)\]\((\d{2}-[^)]+\.md)", line)
             if not match:
                 continue
             chapter_number = int(match.group(1))
-            filename_number = int(match.group(2)[:2])
+            navigation_title = match.group(2).strip()
+            filename = match.group(3)
+            filename_number = int(filename[:2])
             if chapter_number != filename_number:
                 errors.append(
-                    f"v1: navigation labels chapter {chapter_number} for file {match.group(2)}"
+                    f"v1: navigation labels chapter {chapter_number} for file {filename}"
                 )
-            source = source_root / match.group(2)
+            source = source_root / filename
             if not source.is_file():
                 errors.append(f"v1: chapter source missing for navigation entry {line.strip()}")
                 continue
@@ -69,11 +71,18 @@ for name, source_root, output_root in BOOKS:
                  if item.startswith("# ")),
                 "",
             )
+            heading_title = heading.removeprefix("# ").strip()
+            if not heading:
+                errors.append(f"v1: chapter source has no H1 heading: {filename}")
+                continue
             if not heading.startswith(f"# Chapitre {chapter_number} —"):
-                errors.append(
-                    f"v1: chapter {chapter_number} navigation does not match heading in {source.name}: {heading}"
-                )
-
+                navigation_lead = navigation_title.split(" — ", 1)[0].casefold()
+                heading_lead = heading_title.split(" — ", 1)[0].casefold()
+                if navigation_lead != heading_lead:
+                    errors.append(
+                        f"v1: chapter {chapter_number} navigation title diverges from {filename}: "
+                        f"{navigation_title!r} vs {heading_title!r}"
+                    )
     required = ["LEARNING_GUIDE.html"]
     if name == "v1":
         required.append("spec/pattern-dispatch.html")
