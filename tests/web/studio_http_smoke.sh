@@ -61,6 +61,19 @@ check_page /hab/repl "HEAVEN REPL"
 check_page /hab/dashboard "HEAVEN DASHBOARD"
 check_page /hab/docs "HEAVEN DOCS"
 
+check_page /hab/ide?cache=studio-e2e "HEAVEN STUDIO"
+
+missing_body="$(mktemp)"
+missing_status="$(curl --silent --show-error -o "$missing_body" -w '%{http_code}' "$base/hab/not-a-route")"
+if [[ "$missing_status" != "404" || "$(cat "$missing_body")" != "not found" ]]; then
+  echo "Unknown Hab route must return HTTP 404, got $missing_status" >&2
+  cat "$missing_body" >&2
+  rm -f "$missing_body"
+  exit 1
+fi
+rm -f "$missing_body"
+printf 'HTTP OK unknown Hab route (404)\n'
+
 headers="$(curl --silent --show-error --fail -D - "$base/common.css" -o /dev/null)"
 if [[ "$headers" != *"200"* || "$headers" != *"text/css"* ]]; then
   echo "Static CSS response has an unexpected status or content type" >&2
