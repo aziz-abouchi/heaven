@@ -472,7 +472,7 @@ pub const Infer = struct {
     fn resolveDeep(self: *Infer, ty: Id) TypeError!Id {
         const Frame = struct {
             resolved: Id,
-            args: []Id,
+            args: []const Id,
             children: std.ArrayListUnmanaged(Id) = .{},
             next_child: usize = 0,
         };
@@ -599,7 +599,7 @@ pub const Infer = struct {
         const Frame = struct {
             resolved: Id,
             replacement: ?Id = null,
-            args: []Id = &.{},
+            args: []const Id = &.{},
             children: std.ArrayListUnmanaged(Id) = .{},
             next_child: usize = 0,
         };
