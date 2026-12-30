@@ -1516,6 +1516,53 @@ test "HM lambda parameters remain monomorphic inside nested let bindings" {
     try std.testing.expectError(error.TypeMismatch, infer.typeOf(lowered));
 }
 
+test "HM free-variable collection excludes quantified variables per scheme" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const variable_name = try allocator.dupe(u8, store.interner.resolve(store.get(variable).payload));
+    defer allocator.free(variable_name);
+
+    const quantified_name = try allocator.dupe(u8, variable_name);
+    const quantified = try allocator.alloc([]const u8, 1);
+    quantified[0] = quantified_name;
+    _ = try infer.replaceScheme("poly", .{ .ty = variable, .quantified = quantified });
+    _ = try infer.replaceScheme("mono", .{ .ty = variable, .quantified = try allocator.alloc([]const u8, 0) });
+
+    var free_vars = std.StringHashMap(void).init(allocator);
+    defer free_vars.deinit();
+    try infer.collectEnvironmentVariables(&free_vars);
+
+    // The same variable is bound in one scheme but free in another. Its
+    // presence in the environment must be determined per scheme, not globally.
+    try std.testing.expect(free_vars.contains(variable_name));
+}
+
+test "HM free-variable collection ignores variables quantified by every scheme" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try infer.freshTypeVar();
+    const variable_name = try allocator.dupe(u8, store.interner.resolve(store.get(variable).payload));
+    defer allocator.free(variable_name);
+    const quantified_name = try allocator.dupe(u8, variable_name);
+    const quantified = try allocator.alloc([]const u8, 1);
+    quantified[0] = quantified_name;
+    _ = try infer.replaceScheme("poly", .{ .ty = variable, .quantified = quantified });
+
+    var free_vars = std.StringHashMap(void).init(allocator);
+    defer free_vars.deinit();
+    try infer.collectEnvironmentVariables(&free_vars);
+    try std.testing.expect(!free_vars.contains(variable_name));
+}
+
 test "HM does not generalize variables captured from the outer environment" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
