@@ -146,3 +146,8 @@ Le résultat ne démontre pas de gain du lowering inline. L'artefact audité ne 
 ### Preuve du code généré : restauration en cours
 
 Après la lacune constatée sur l'artefact #100, PR #961 réintroduit la capture SSA QBE, assembleur, binaire natif et désassemblage pour Fibonacci et l'accès mémoire, avec empreintes et manifeste vérifié. Un test statique protège la présence de l'étape. Le correctif attend encore une campagne complète sur le HEAD exact ; les captures ne constituent pas une preuve de gain en elles-mêmes.
+
+
+### Campagne #108 : captures vérifiées
+
+La campagne #108 a confirmé la présence des captures SSA, assembleur QBE, binaire et désassemblage dans l'artefact. Le SSA de `memory_touch` ne contient pas de callsite `__peek_int64` ou `__poke_int64` ; il montre les opérations d'adressage et de chargement/stockage inline. Cette inspection confirme la transformation structurelle, pas un gain causal. Les médianes Heaven/C sont 1,426× pour la somme, 1,232× pour la mémoire et 2,194× pour Fibonacci. Les stratégies de somme et de mémoire diffèrent entre Heaven et les références. L'A/B apparié #946 reste obligatoire. Voir le [rapport complet de la campagne #108](../../benchmarks/green-fast-2026-12-30-campaign-108.md) pour la provenance, les intervalles et les limites.
