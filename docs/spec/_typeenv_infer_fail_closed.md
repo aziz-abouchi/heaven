@@ -389,3 +389,27 @@ interdit le stub commenté ainsi que l'absorption silencieuse de l'erreur
 d'insertion. Ce test ne remplace pas un test WASM d'exécution : il reste à
 compiler la cible freestanding et à exercer les exports dans le runtime
 navigateur pour établir la validation de bout en bout.
+
+
+## Frontière d'entrée WASM : validation des longueurs et offsets
+
+### Problème observé
+
+Plusieurs exports WASM construisaient directement des tranches dans le buffer global de 4096 octets à partir de longueurs et offsets fournis par l'appelant JavaScript. Les chemins concernés incluaient l'évaluation, le typage, l'import d'expressions, les définitions, les réécritures et le dispatch. Les additions d'offset et de longueur pouvaient aussi déborder avant la construction de la tranche.
+
+### Correction
+
+- Ajout de `checkedInputRange(offset, length)`, qui valide par soustraction (`length <= buffer.len - offset`) avant de construire la tranche.
+- Ajout de `checkedInput(length)` pour les entrées commençant à zéro.
+- Application du contrôle aux seize exports à longueur unique, à `heavenDefine`, `heavenRewrite` et à `dispatch`.
+- Les entrées invalides retournent un code d'erreur et un diagnostic court au lieu de tenter une lecture hors limites.
+
+### Choix et limites
+
+La validation est centralisée afin d'éviter des variantes locales du calcul de bornes. Elle ne valide pas les pointeurs arbitraires passés par d'autres exports, notamment les fonctions qui reçoivent directement un pointeur WASM externe. Ces interfaces nécessitent un contrat distinct sur la mémoire linéaire et la durée de vie du pointeur.
+
+Aucun gain de performance n'est revendiqué. Le contrôle ajoute une comparaison de bornes à chaque entrée et évite les paniques causés par des longueurs hors capacité.
+
+### Validation
+
+Le test statique `tests/wasm_input_bounds_contract.js` vérifie la présence du helper, son invariant sans débordement, et son usage sur les exports identifiés. Il est exécuté par le job `static-contracts`. La compilation Zig/WASM et les tests d'exécution restent nécessaires ; le test statique ne prouve pas l'absence de toute vulnérabilité mémoire.
