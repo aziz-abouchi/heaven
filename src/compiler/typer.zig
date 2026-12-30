@@ -243,7 +243,13 @@ pub const Typer = struct {
         // do not manufacture a type for it. QTT quantities remain in the
         // Core signature and are not erased or reinterpreted by HM.
         for (self.store.function_signatures.items) |signature| {
-            const result_ty = signature.return_type orelse continue;
+            const function_name = self.store.interner.resolve(signature.name);
+            const result_ty = signature.return_type orelse {
+                // A declared but incomplete native contract must not inherit
+                // the permissive unknown placeholder from builtin_names.
+                engine.env.remove(function_name);
+                continue;
+            };
             var complete = true;
             for (signature.params) |parameter| {
                 if (parameter.ty == null) {
@@ -251,7 +257,10 @@ pub const Typer = struct {
                     break;
                 }
             }
-            if (!complete) continue;
+            if (!complete) {
+                engine.env.remove(function_name);
+                continue;
+            }
 
             var function_ty = result_ty;
             var index = signature.params.len;
@@ -266,7 +275,6 @@ pub const Typer = struct {
                     return;
                 };
             }
-            const function_name = self.store.interner.resolve(signature.name);
             engine.env.put(function_name, function_ty) catch {
                 self.diags.err(0, 0, "Mémoire insuffisante pendant l'import des signatures Core.");
                 return;
@@ -578,13 +586,13 @@ test "Typer checkRoots does not invent types for partial Core signatures" {
     const parameter_name = try store.interner.intern("value");
     const bool_ty = try store.sym("Bool");
     try store.setFunctionSignature(
-        "native_partial",
+        "print",
         &.{.{ .name = parameter_name, .ty = null }},
         bool_ty,
     );
 
     const argument = try store.boolean(true);
-    const call = try store.apply(try store.sym("native_partial"), &.{argument});
+    const call = try store.apply(try store.sym("print"), &.{argument});
     typer.checkRoots(&.{call});
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
