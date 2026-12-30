@@ -196,11 +196,14 @@ pour `check` ?
 
 ## Capot final
 
-Les outils sont **la partie du projet qui s'auto-héberge déjà**. 139 lignes
-de LSP, 213 lignes de MCP — toutes en Heaven pur, testées. Le compilateur reste
-en Zig, mais le jour où `heaven check` sera en Heaven, `lib/mcp/server.hvn`
-n'aura pas à changer : la frontière Zig ↔ Heaven est **le subprocess**, pas le
-protocole.
+Des composants d'outillage sont écrits en Heaven, notamment des modules LSP
+et MCP. Cela ne signifie pas que l'outillage est globalement self-hosté :
+le point d'entrée du compilateur et plusieurs commandes restent en Zig, et
+le serveur MCP lancé par défaut est encore une implémentation Zig. Les lignes
+de code d'un module ne démontrent ni son intégration de bout en bout ni sa
+parité avec l'outil hôte. L'inventaire et le transfert progressif sont suivis
+dans [l'epic self-hosting #923](https://github.com/aziz-abouchi/heaven/issues/923)
+et [la PR d'inventaire #925](https://github.com/aziz-abouchi/heaven/pull/925).
 
 ## Ce qu'il faut retenir
 
