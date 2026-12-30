@@ -105,3 +105,8 @@ La campagne conserve également le SHA de l'arbre Git (`tree_sha`), l'état des 
 La campagne #43 a achevé 101 échantillons effectifs par implémentation, après 3 warmups, sur le HEAD PR c51856d9563f8eb16199e54caa069cbf64e5aea2. Le rapport contient les snapshots porcelain v2 vides avant et après (dirty=false), le SHA d'arbre 27a20180a3edca4fc3e88406641840973cdef79a, l'état du sous-module et le SHA-256 du manifeste. L'artefact est propre et traçable pour ce commit précis ; il ne constitue pas automatiquement une mesure de main.
 
 Les médianes Heaven/C/Zig sont respectivement 3,6565/2,5910/2,5824 ms pour somme, 7,9495/5,8343/5,9282 ms pour mémoire et 6,8414/3,6628/3,6620 ms pour Fibonacci. Les IC bootstrap 95 % Heaven sont 3,6456–3,7634, 7,9215–8,0709 et 6,8380–6,8451 ms. Les limites de comparabilité des deux premières charges sont maintenues ; énergie, allocations et octets copiés restent indisponibles.
+
+
+## Attente du processus mesuré
+
+Sur Linux lorsque `os.pidfd_open` est disponible, le runner attend la terminaison du processus enfant via le descripteur pidfd et `poll`, puis collecte son statut et ses ressources avec `wait4`. Il n'effectue donc pas de réveil parent toutes les millisecondes pour les échantillons courts. Si pidfd n'est pas disponible ou ne peut pas être ouvert, le runner conserve un fallback `wait4(WNOHANG)` avec polling borné. Le délai maximal reste appliqué dans les deux chemins ; une dernière vérification `wait4` précède le signal de timeout. Les métriques CPU/RSS restent celles du processus enfant direct, pas celles du parent benchmark.

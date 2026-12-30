@@ -41,7 +41,7 @@ Le runner conserve des rapports JSON et CSV ainsi que les échantillons. `--lang
 | Énergie | RAPL package, si disponible | Domaine matériel | Pas d'attribution au processus |
 | Temps de compilation | Horloge du runner | Commande de build | Un seul échantillon par implémentation dans le protocole actuel, donc exploratoire |
 
-Les métriques indisponibles restent `null`. RAPL package ne doit jamais être présenté comme énergie du processus. Le delta n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon la mesure reste `null`. Le runner utilise `wait4` pour collecter CPU et pic RSS du processus enfant direct, au lieu de l'ancien polling `/proc` à 1 ms. Il ne prétend pas mesurer CPU/RSS du compilateur séparément de ses éventuels sous-processus.
+Les métriques indisponibles restent `null`. RAPL package ne doit jamais être présenté comme énergie du processus. Le delta n'est calculé que si le domaine et la plage de compteur avant/après sont identiques et valides ; sinon la mesure reste `null`. Le runner utilise `wait4` pour collecter CPU et pic RSS du processus enfant direct. Sous Linux, il attend la fin du processus via un pidfd pollable, sans réveil parent périodique ; les autres systèmes gardent un fallback `wait4` avec polling borné. Cela réduit le bruit d'ordonnancement ajouté par le parent sur les exécutions courtes, sans modifier la portée des compteurs du processus enfant. Il ne prétend pas mesurer CPU/RSS du compilateur séparément de ses éventuels sous-processus.
 
 ## Lire les chiffres sans les surinterpréter
 
