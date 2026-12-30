@@ -1748,3 +1748,24 @@ test "TypeEnv infer preserves HM let polymorphism" {
     defer allocator.free(inferred);
     try std.testing.expectEqualStrings("Bool", inferred);
 }
+
+test "HM type rendering alpha-canonicalizes fresh variables" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("x");
+    const identity = try store.lambdaNative(&.{"x"}, x);
+    const first_type = try infer.typeOf(identity);
+    const first = try infer.typeStr(&infer.subst, first_type, allocator);
+    defer allocator.free(first);
+
+    const second_type = try infer.typeOf(identity);
+    const second = try infer.typeStr(&infer.subst, second_type, allocator);
+    defer allocator.free(second);
+
+    try std.testing.expectEqualStrings("_t0 -> _t0", first);
+    try std.testing.expectEqualStrings("_t0 -> _t0", second);
+}
