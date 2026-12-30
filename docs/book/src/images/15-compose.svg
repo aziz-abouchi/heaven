@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
+<svg role="img" aria-labelledby="illustration-title illustration-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" font-family="Georgia, serif">
+  <title id="illustration-title">Composition de deux lenses</title>
+  <desc id="illustration-desc">Le schéma montre comment deux lenses successives permettent d'accéder à une sous-valeur b à partir d'une structure s contenant une paire imbriquée.</desc>
   <rect width="500" height="320" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Composition : acceder a b depuis s
