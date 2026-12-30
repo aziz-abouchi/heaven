@@ -540,7 +540,7 @@ pub const Infer = struct {
             // An unknown function remains exploratory; it is not proof of callability.
             if (func_node.tag == .sym) {
                 const name = self.store.interner.resolve(func_node.payload);
-                if (std.mem.eql(u8, name, "?")) return self.unknown();
+                if (std.mem.eql(u8, name, "?")) return error.IncompleteType;
 
                 // HM application constrains an unconstrained function variable
                 // to a fresh arrow rather than rejecting higher-order programs.
