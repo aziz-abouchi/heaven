@@ -8,3 +8,13 @@ test "app_2children_tick":
     (let many app = (app_mk (cons c1 (cons c2 nil))) in
      (let many app2 = (app_tick_all app 5) in
       (app_count app2))))) == 2
+
+
+test "app_tick_at_updates_only_selected_child":
+  (let many c1 = (child_mk inc 0) in
+   (let many c2 = (child_mk dec 0) in
+    (let many app = (app_mk (cons c1 (cons c2 nil))) in
+     (let many updated = (app_tick_at app 0 5) in
+      (if (= (app_child_model updated 0) 5)
+        (= (app_child_model updated 1) 0)
+        false)))) == true
