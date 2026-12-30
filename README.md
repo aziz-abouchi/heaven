@@ -159,10 +159,10 @@ python3 scripts/docgen.py --check
 python3 scripts/status_gen.py --check
 ```
 
-- Tests Zig : <!-- DOCGEN:tests_zig -->1036<!-- /DOCGEN -->.
-- Tests Heaven : <!-- DOCGEN:tests_heaven -->1775<!-- /DOCGEN --> au total.
+- Tests Zig : <!-- DOCGEN:tests_zig -->1078<!-- /DOCGEN -->.
+- Tests Heaven : <!-- DOCGEN:tests_heaven -->1783<!-- /DOCGEN --> au total.
 - Suite de régression : <!-- DOCGEN:test_regression -->97/97<!-- /DOCGEN -->.
-- Fichiers de tests : <!-- DOCGEN:test_files_count -->160<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1678/1678<!-- /DOCGEN -->.
+- Fichiers de tests : <!-- DOCGEN:test_files_count -->161<!-- /DOCGEN --> fichiers, <!-- DOCGEN:test_files -->1686/1686<!-- /DOCGEN -->.
 - Mesure générée le : <!-- DOCGEN:date -->2026-12-30<!-- /DOCGEN -->.
 
 Ces nombres sont des résultats d'exécution datés, pas une garantie de
