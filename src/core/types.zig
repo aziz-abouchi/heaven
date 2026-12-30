@@ -1822,6 +1822,38 @@ test "HM top-level binding groups restore schemes after inference failure" {
     try std.testing.expect(!infer.schemes.contains("group_g"));
 }
 
+test "HM top-level binding groups restore replaced outer schemes on failure" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const x = try store.sym("saved_x");
+    const identity = try store.lambdaNative(&.{"saved_x"}, x);
+    const original = try store.bind("preserved_name", identity);
+    _ = try infer.registerTopLevelBinding(original);
+
+    const g_ref = try store.sym("group_g_restore");
+    const replacement = try store.bind("preserved_name", g_ref);
+    const one = try store.int(1);
+    const truth = try store.boolean(true);
+    const invalid = try store.bind("group_g_restore", try store.binop("+", one, truth));
+
+    try std.testing.expectError(
+        error.TypeMismatch,
+        infer.registerTopLevelBindingGroup(&.{ replacement, invalid }),
+    );
+
+    const preserved_call = try store.lowerRec(
+        try store.apply(try store.sym("preserved_name"), &.{try store.boolean(false)}),
+    );
+    const preserved_type = try infer.typeOf(preserved_call);
+    const preserved_text = try infer.typeStr(&infer.subst, preserved_type, allocator);
+    defer allocator.free(preserved_text);
+    try std.testing.expectEqualStrings("Bool", preserved_text);
+}
+
 test "HM top-level binding groups reject duplicate names before mutation" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
