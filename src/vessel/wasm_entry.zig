@@ -1140,28 +1140,37 @@ export fn clear_pending_response() void {
 
 var serialized_state: ?[]u8 = null;
 
+/// Adds one class header and its member IDs without integer overflow.
+fn checkedAddEgraphClassSize(total: usize, member_count: usize) ?usize {
+    const member_bytes = std.math.mul(usize, member_count, 4) catch return null;
+    const class_bytes = std.math.add(usize, 4, member_bytes) catch return null;
+    return std.math.add(usize, total, class_bytes) catch return null;
+}
+
 /// Returns the exact v1 wire size, or null on arithmetic overflow.
-fn checkedEgraphSnapshotSize(node_count: usize, class_member_counts: []const usize) ?usize {
+fn checkedEgraphSnapshotSize(node_count: usize, classes: []const egraph_mod.EClass) ?usize {
     var total: usize = 8; // store count + class count
     const node_bytes = std.math.mul(usize, node_count, 9) catch return null;
     total = std.math.add(usize, total, node_bytes) catch return null;
-    for (class_member_counts) |member_count| {
-        const member_bytes = std.math.mul(usize, member_count, 4) catch return null;
-        const class_bytes = std.math.add(usize, 4, member_bytes) catch return null;
-        total = std.math.add(usize, total, class_bytes) catch return null;
+    for (classes) |class| {
+        total = checkedAddEgraphClassSize(total, class.nodes.items.len) orelse return null;
     }
     return total;
 }
 
 test "checkedEgraphSnapshotSize computes exact v1 framing" {
-    const counts = [_]usize{ 0, 2, 1 };
-    try std.testing.expectEqual(@as(?usize, 8 + 9 * 3 + 4 * 3 + 4 * 3), checkedEgraphSnapshotSize(3, &counts));
+    const ids_a = [_]expr_mod.Id{ 1, 2 };
+    const ids_b = [_]expr_mod.Id{3};
+    const classes = [_]egraph_mod.EClass{
+        .{ .nodes = .{ .items = @constCast(&ids_a) }, .allocator = std.testing.allocator },
+        .{ .nodes = .{ .items = @constCast(&ids_b) }, .allocator = std.testing.allocator },
+    };
+    try std.testing.expectEqual(@as(?usize, 8 + 9 * 3 + 4 + 4 * 2 + 4 + 4), checkedEgraphSnapshotSize(3, &classes));
     try std.testing.expectEqual(@as(?usize, 8), checkedEgraphSnapshotSize(0, &.{}));
 }
 
 test "checkedEgraphSnapshotSize rejects arithmetic overflow" {
-    const counts = [_]usize{std.math.maxInt(usize)};
-    try std.testing.expectEqual(@as(?usize, null), checkedEgraphSnapshotSize(0, &counts));
+    try std.testing.expectEqual(@as(?usize, null), checkedAddEgraphClassSize(8, std.math.maxInt(usize)));
     try std.testing.expectEqual(@as(?usize, null), checkedEgraphSnapshotSize(std.math.maxInt(usize), &.{}));
 }
 
@@ -1172,15 +1181,12 @@ export fn get_egraph_state_ptr() u32 {
     // Reject unrepresentable counts before any narrowing cast.
     if (global_store.nodes.items.len > std.math.maxInt(u32) or
         global_egraph.classes.items.len > std.math.maxInt(u32)) return 0;
-    var member_counts: [4096]usize = undefined;
-    if (global_egraph.classes.items.len > member_counts.len) return 0;
-    for (global_egraph.classes.items, 0..) |eclass, index| {
+    for (global_egraph.classes.items) |eclass| {
         if (eclass.nodes.items.len > std.math.maxInt(u32)) return 0;
-        member_counts[index] = eclass.nodes.items.len;
     }
     const encoded_len = checkedEgraphSnapshotSize(
         global_store.nodes.items.len,
-        member_counts[0..global_egraph.classes.items.len],
+        global_egraph.classes.items,
     ) orelse return 0;
     // Preflight the complete wire size: avoid serializing a prefix that can
     // never fit in the fixed output buffer.
