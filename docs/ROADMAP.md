@@ -1372,15 +1372,6 @@ Ordre obligatoire :
 La distinction est stricte : déclaré ≠ exposé ≠ appelable ≠ validé. Le booléen validated décrit l'existence d'un test MCP bloquant, pas une preuve de correction générale.
 
 
-## GREEN & FAST — campagne #96 (2026-12-30)
+## CLI / test runner — sortie terminal ASCII
 
-- Run : [52800261984](https://github.com/aziz-abouchi/heaven/actions/runs/52800261984), artefact 18260838708, archive SHA-256 `37765d4c6b3fee73e326d0177c83bc0171b01800f9b51ccfd0f4d4810c3ed504`.
-- Tree mesuré : `10a91b52a6d7ea1bcd6229de2ad68d5b82018bbd`, commit synthétique `80da898509a809244da9b93338e04a2d2c2d461d`, dirty=false avant/après, snapshots vides.
-- 101 échantillons effectifs, 3 warmups exclus, seed 96, 4 000 bootstrap resamples, 95 % ; sorties 100 % conformes.
-- Médianes Heaven : somme 4,7170 ms ; mémoire 8,1281 ms ; Fibonacci 7,9957 ms. Ratios Heaven/C : 1,794× ; 1,153× ; 1,669×.
-- Toolchain QBE 1.3 et SHA-256 binaire enregistrés ; checksums des huit captures codegen et toolchain vérifiés.
-- Les callsites memory_touch ne contiennent pas d'appels aux helpers peek/poke ; cela confirme la structure du lowering, pas une accélération causale.
-- #96 est sur Azure, #86 sur AWS : aucune comparaison temporelle entre campagnes n'est interprétable comme gain/régression.
-- Prochaines actions : A/B apparié #946 pour QBE inline ; profilage Fibonacci ; variantes Heaven récursive/itérative et mémoire alignée #926. Aucun coût énergie/allocation/copie mesuré.
-
-Rapport détaillé : `docs/benchmarks/green-fast-2026-12-30-campaign-96.md`.
+Le commit main `11046600cdd839e6ab61123164d07024cb657359` apporte une première tranche dans `src/runtime/test_runner.zig` : statuts ASCII, séparateurs ASCII et échappement réversible des octets non ASCII dans les chemins/noms/résultats. Les tests unitaires couvrent glyphes, UTF-8 accentué/emoji et octet invalide. **Partiel, pas clôturé :** l'audit doit couvrir tous les flux CLI/REPL/daemon, les diagnostics indirects, stdout/stderr et les scripts. Suivi #873 ; gate CI avec allowlist explicite. L'UTF-8 du langage reste accepté.
