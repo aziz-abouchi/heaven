@@ -994,6 +994,19 @@ pub const Infer = struct {
 
 // ─── Tests ───
 
+test "HM application rejects an unknown callee" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const unknown_callee = try infer.unknown();
+    const integer = try store.int(3);
+    const application = try store.apply(unknown_callee, &.{integer});
+    try std.testing.expectError(error.IncompleteType, infer.typeOf(application));
+}
+
 test "HM unification rejects an unknown hole as a proof of compatibility" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
