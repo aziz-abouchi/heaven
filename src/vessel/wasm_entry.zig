@@ -176,8 +176,23 @@ export fn getRuntimeStatsLen() u32 {
     return runtime_stats_length;
 }
 
+
+/// Returns an input slice only when the complete range is inside the WASM input buffer.
+/// The subtraction form avoids overflow in offset + length.
+fn checkedInputRange(offset: u32, length: u32) ?[]const u8 {
+    const start: usize = @intCast(offset);
+    const count: usize = @intCast(length);
+    if (start > input_buf.len or count > input_buf.len - start) return null;
+    return input_buf[start .. start + count];
+}
+
+fn checkedInput(length: u32) ?[]const u8 {
+    return checkedInputRange(0, length);
+}
+
 export fn heavenEval(len: u32) u32 {
-    const line = input_buf[0..len];
+    const line = const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input;
 
     // platform.debug.print("heavenEval: cmds is {any}\n", .{cmds});
 
@@ -250,7 +265,8 @@ export fn heavenEval(len: u32) u32 {
 // Équivalent de ce que fait --eval-file : splitStatements + h.eval.
 export fn heavenEvalRaw(len: u32) u32 {
     if (heaven == null) { setOutput("error"); return 5; }
-    const line = std.mem.trim(u8, input_buf[0..len], " \t\r\n");
+    const line = std.mem.trim(u8, const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input, " \t\r\n");
     if (line.len == 0) { setOutput("()"); return output_len; }
     var h = heaven orelse return 0;
     const result = h.eval(line) catch |err| {
@@ -266,7 +282,8 @@ export fn heavenEvalRaw(len: u32) u32 {
 
 export fn heavenSimplify(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.simplify(input_buf[0..len]) catch {
+    const result = h.simplify(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("error");
         return 5;
     };
@@ -277,7 +294,8 @@ export fn heavenSimplify(len: u32) u32 {
 
 export fn heavenTypeOf(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.typeOf(input_buf[0..len]) catch {
+    const result = h.typeOf(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("?");
         return 1;
     };
@@ -288,7 +306,8 @@ export fn heavenTypeOf(len: u32) u32 {
 
 export fn heavenExplain(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.explain(input_buf[0..len]) catch {
+    const result = h.explain(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("error");
         return 5;
     };
@@ -300,7 +319,8 @@ export fn heavenExplain(len: u32) u32 {
 export fn heavenLatex(len: u32) u32 {
     var h = heaven orelse return 0;
     h.ensureInit();
-    const id = h.importExpr(input_buf[0..len]) catch {
+    const id = h.importExpr(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("error");
         return 5;
     };
@@ -315,7 +335,8 @@ export fn heavenLatex(len: u32) u32 {
 
 export fn heavenQuote(len: u32) u32 {
     var h = heaven orelse return 0;
-    const result = h.dumpAst(input_buf[0..len]) catch {
+    const result = h.dumpAst(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("error");
         return 5;
     };
@@ -327,8 +348,8 @@ export fn heavenQuote(len: u32) u32 {
 export fn heavenDefine(name_len: u32, val_offset: u32, val_len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const name = input_buf[0..name_len];
-    const val = input_buf[val_offset .. val_offset + val_len];
+    const name = checkedInput(name_len) orelse { setOutput("invalid input range"); return 5; };
+    const val = checkedInputRange(val_offset, val_len) orelse { setOutput("invalid input range"); return 5; };
     const result = h.define(name, val) catch {
         setOutput("error");
         return 5;
@@ -341,8 +362,8 @@ export fn heavenDefine(name_len: u32, val_offset: u32, val_len: u32) u32 {
 export fn heavenRewrite(lhs_len: u32, rhs_offset: u32, rhs_len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const lhs = input_buf[0..lhs_len];
-    const rhs = input_buf[rhs_offset .. rhs_offset + rhs_len];
+    const lhs = checkedInput(lhs_len) orelse { setOutput("invalid input range"); return 5; };
+    const rhs = checkedInputRange(rhs_offset, rhs_len) orelse { setOutput("invalid input range"); return 5; };
     const result = h.addRewrite(lhs, rhs) catch {
         setOutput("error");
         return 5;
@@ -356,7 +377,8 @@ export fn heavenToC(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const id = h.importExpr(input_buf[0..len]) catch {
+    const id = h.importExpr(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("error");
         return 5;
     };
@@ -377,7 +399,8 @@ export fn heavenToC(len: u32) u32 {
 export fn heavenDerive(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.derive(input_buf[0..len], "x") catch {
+    const result = h.derive(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input, "x") catch {
         setOutput("error");
         return 5;
     };
@@ -389,7 +412,8 @@ export fn heavenDerive(len: u32) u32 {
 export fn heavenSolve(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.solve(input_buf[0..len], "x") catch {
+    const result = h.solve(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input, "x") catch {
         setOutput("no solution");
         return 11;
     };
@@ -401,7 +425,8 @@ export fn heavenSolve(len: u32) u32 {
 export fn heavenIntegrate(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.integrate(input_buf[0..len], "x") catch {
+    const result = h.integrate(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input, "x") catch {
         setOutput("error");
         return 5;
     };
@@ -413,7 +438,8 @@ export fn heavenIntegrate(len: u32) u32 {
 export fn heavenExpand(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const result = h.expand(input_buf[0..len]) catch {
+    const result = h.expand(const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input) catch {
         setOutput("error");
         return 5;
     };
@@ -426,7 +452,8 @@ export fn heavenFnDef(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const line = input_buf[0..len];
+    const line = const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input;
 
     const eq_pos = std.mem.indexOfScalar(u8, line, '=') orelse {
         if (std.mem.indexOf(u8, line, " : ")) |colon| {
@@ -508,7 +535,8 @@ export fn heavenTheorem(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const line = input_buf[0..len];
+    const line = const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input;
     const colon = std.mem.indexOf(u8, line, " : ") orelse {
         setOutput("syntax: name : lhs = rhs");
         return output_len;
@@ -552,7 +580,8 @@ export fn heavenAxiom(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
     h.ensureInit();
-    const line = input_buf[0..len];
+    const line = const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input;
     const colon = std.mem.indexOf(u8, line, " : ") orelse {
         setOutput("syntax: name : lhs = rhs");
         return output_len;
@@ -595,7 +624,8 @@ export fn heavenAxiom(len: u32) u32 {
 export fn heavenProof(len: u32) u32 {
     if (heaven == null) return 0;
     var h = heaven orelse return 0;
-    const line = input_buf[0..len];
+    const line = const input = checkedInput(len) orelse { setOutput("input too large"); return 5; };
+    input;
     var tokens = std.mem.tokenizeScalar(u8, line, ' ');
     const name = tokens.next() orelse {
         setOutput("usage: name by method");
@@ -760,7 +790,9 @@ pub fn enableLowering(self: *Heaven, v: bool) void {
 }
 
 export fn dispatch(cmd_len: u32, arg_len: u32) u32 {
-    const full_input = input_buf[0 .. cmd_len + arg_len];
+    const cmd = checkedInput(cmd_len) orelse { setOutput("invalid input range"); return 5; };
+    const args = checkedInputRange(cmd_len, arg_len) orelse { setOutput("invalid input range"); return 5; };
+    const full_input = input_buf[0 .. cmd.len + args.len];
 
     // ─── Formes qui doivent passer par heaven.eval (aligné sur --run-test) ───
     const needs_heaven =
