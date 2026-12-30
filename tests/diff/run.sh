@@ -50,13 +50,13 @@ filter_output() {
 for f in "${selected_files[@]}"; do
     n=$(basename "$f" .hvn)
 
-    # Reference : interpreteur AST.
-    a_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 10 "$H" run "$f" 2>&1)
+    # Oracle public unique : heaven run utilise le lowering + interpreteur MIR.
+    a_raw=$(HEAVEN_NO_LEAK_CHECK=1 timeout 30 "$H" run "$f" 2>&1)
     a_rc=$?
     a=$(filter_output "$a_raw" 'error.ArityMismatch|✓ clause enregistrée|error(gpa)|Unable to print|MEMORY LEAK|Memory clean|^()$|^$')
     a_norm=$(printf '%s\n' "$a" | sed 's/^true$/1/; s/^false$/0/')
     if [ "$a_rc" -ne 0 ]; then
-        echo "FAIL $n: interpreteur exit=$a_rc"
+        echo "FAIL $n: heaven run (MIR) exit=$a_rc"
         BASE_FAIL=$((BASE_FAIL+1))
     fi
 
@@ -84,7 +84,7 @@ for f in "${selected_files[@]}"; do
         fi
     fi
 
-    # Interpreteur MIR (E1).
+    # Alias historique : run-mir doit rester strictement identique a run.
     m_raw=$(timeout 30 "$H" run-mir "$f" 2>/dev/null)
     mir_rc=$?
     if [ "$mir_rc" -ne 0 ]; then
@@ -93,10 +93,10 @@ for f in "${selected_files[@]}"; do
         m=$(filter_output "$m_raw" '✓ clause enregistrée|Memory clean|^\(\)$|^$')
     fi
     if [ "$a_norm" = "$m" ] && [ "$mir_rc" -eq 0 ]; then
-        echo "  OK mir"
+        echo "  OK run-mir alias"
         MIR_OK=$((MIR_OK+1))
     else
-        echo "  FAIL mir: i='$a' m='$m'"
+        echo "  FAIL run-mir alias: run='$a' alias='$m'"
         MIR_FAIL=$((MIR_FAIL+1))
     fi
 
@@ -137,9 +137,9 @@ done
 echo ""
 echo "RESULT:"
 echo "  QBE : OK=$QBE_OK FAIL=$QBE_FAIL SKIP=$QBE_SKIP"
-echo "  MIR : OK=$MIR_OK FAIL=$MIR_FAIL"
+echo "  run-mir alias: OK=$MIR_OK FAIL=$MIR_FAIL"
 echo "  WASM: OK=$WASM_OK FAIL=$WASM_FAIL SKIP=$WASM_SKIP"
-echo "  INTERPRETEUR: FAIL=$BASE_FAIL"
+echo "  canonical run: FAIL=$BASE_FAIL"
 
 TOTAL_FAIL=$((QBE_FAIL + MIR_FAIL + WASM_FAIL + BASE_FAIL))
 echo "  TOTAL_FAIL=$TOTAL_FAIL"
