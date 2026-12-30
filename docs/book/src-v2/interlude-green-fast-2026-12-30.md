@@ -83,3 +83,15 @@ La campagne #44 a été annulée pendant le bootstrap/documentation avant le lan
 ## Fiabilité de la campagne
 
 L'audit du workflow a révélé que le runner possédait l'option `--require-clean-tree`, mais que le workflow ne la transmettait pas. Il a également révélé une politique de concurrence qui pouvait annuler une campagne en cours. Le workflow PR est modifié pour activer le garde-fou et ne plus annuler une campagne active à la suite d'un nouveau déclenchement. La CI doit confirmer ce correctif sur le SHA exact.
+
+
+## Intrinsics mémoire i64 : abaissement QBE ciblé
+
+Le MIR représente les opérations indexées `peek_int64(p, i)` et `poke_int64(p, i, v)` comme appels externes. Le prototype [PR #947](https://github.com/aziz-abouchi/heaven/pull/947) spécialise uniquement les symboles connus à arité exacte :
+
+- lecture : calcul de `i * 8`, addition à la base, puis `loadl` ;
+- écriture : même calcul, puis `storel` et résultat unité `0`.
+
+Les arguments sont déjà évalués dans les registres MIR avant l'instruction externe. Les autres appels externes conservent leur chemin générique. Cette transformation n'ajoute ni contrôle de borne ni validation de pointeur.
+
+Le prototype est expérimental : test d'émission, CI, différentiels interpréteur/MIR/QBE/WASM, inspection du code natif et campagne appariée restent nécessaires. La suppression d'un appel helper dans l'IL ne garantit pas un gain mesuré.
