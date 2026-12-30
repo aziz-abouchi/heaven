@@ -1216,6 +1216,8 @@ pub const Infer = struct {
                 // unchecked indexing path.
                 if (node.payload == expr.NULL or node.payload >= self.store.len())
                     return error.InvalidExprId;
+                const application_children = try self.validateSpan(node.span_a);
+                try self.validateChildIds(application_children);
                 // Opérateurs binaires → Int
                 const func_node = self.store.get(node.payload);
                 if (func_node.tag == .sym) {
@@ -1224,8 +1226,6 @@ pub const Infer = struct {
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
                         std.mem.eql(u8, name, "^"))
                     {
-                        const all_children = try self.validateSpan(node.span_a);
-                        try self.validateChildIds(all_children);
                         const args = self.store.applyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;
                         const left_arg = args[0];
