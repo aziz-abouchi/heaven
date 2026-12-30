@@ -1,34 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
-  <title id="title">Deux parcours d'exécution pour apprendre Heaven</title>
-  <desc id="desc">Le programme à équations est exécuté par AST et MIR. Un exemple distinct avec if est compilé par le sous-ensemble QBE actuel.</desc>
-  <rect width="960" height="520" rx="22" fill="#fbfcfe"/>
-  <text x="48" y="58" font-family="sans-serif" font-size="28" font-weight="700" fill="#182230">Apprendre le langage, puis explorer le backend</text>
-  <text x="48" y="91" font-family="sans-serif" font-size="16" fill="#526174">Deux exemples distincts évitent de confondre syntaxe recommandée et couverture native.</text>
-  <rect x="48" y="130" width="864" height="160" rx="16" fill="#eaf3ff" stroke="#6b9bd1" stroke-width="2"/>
-  <text x="76" y="168" font-family="sans-serif" font-size="20" font-weight="700" fill="#173c67">Parcours principal · examples/fib.hvn</text>
-  <rect x="76" y="190" width="220" height="62" rx="10" fill="#fff" stroke="#6b9bd1"/>
-  <text x="186" y="216" text-anchor="middle" font-family="monospace" font-size="16" fill="#182230">fib 0 = 0</text>
-  <text x="186" y="238" text-anchor="middle" font-family="monospace" font-size="16" fill="#182230">fib n = ...</text>
-  <path d="M310 221 H365" stroke="#315f91" stroke-width="3" fill="none"/>
-  <path d="M355 212 L367 221 L355 230" stroke="#315f91" stroke-width="3" fill="none"/>
-  <rect x="380" y="190" width="170" height="62" rx="10" fill="#fff" stroke="#6b9bd1"/>
-  <text x="465" y="227" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="600" fill="#182230">AST / run</text>
-  <path d="M565 221 H620" stroke="#315f91" stroke-width="3" fill="none"/>
-  <path d="M610 212 L622 221 L610 230" stroke="#315f91" stroke-width="3" fill="none"/>
-  <rect x="635" y="190" width="240" height="62" rx="10" fill="#fff" stroke="#6b9bd1"/>
-  <text x="755" y="216" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="600" fill="#182230">MIR / run-mir</text>
-  <text x="76" y="273" font-family="sans-serif" font-size="14" fill="#315f91">Équations ordonnées et clauses de base : forme pédagogique privilégiée.</text>
-  <rect x="48" y="320" width="864" height="150" rx="16" fill="#f3f0e8" stroke="#b49b69" stroke-width="2"/>
-  <text x="76" y="358" font-family="sans-serif" font-size="20" font-weight="700" fill="#5a4722">Parcours natif · examples/fib_qbe.hvn</text>
-  <rect x="76" y="380" width="220" height="58" rx="10" fill="#fff" stroke="#b49b69"/>
-  <text x="186" y="415" text-anchor="middle" font-family="monospace" font-size="16" fill="#182230">if ... then ...</text>
-  <path d="M310 409 H365" stroke="#80683d" stroke-width="3" fill="none"/>
-  <path d="M355 400 L367 409 L355 418" stroke="#80683d" stroke-width="3" fill="none"/>
-  <rect x="380" y="380" width="170" height="58" rx="10" fill="#fff" stroke="#b49b69"/>
-  <text x="465" y="415" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="600" fill="#182230">MIR / QBE</text>
-  <path d="M565 409 H620" stroke="#80683d" stroke-width="3" fill="none"/>
-  <path d="M610 400 L622 409 L610 418" stroke="#80683d" stroke-width="3" fill="none"/>
-  <rect x="635" y="380" width="240" height="58" rx="10" fill="#fff" stroke="#b49b69"/>
-  <text x="755" y="415" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="600" fill="#182230">Binaire natif</text>
-  <text x="76" y="454" font-family="sans-serif" font-size="14" fill="#80683d">Sous-ensemble actuel du backend, pas une préférence syntaxique.</text>
+  <title id="title">Parcours AST, MIR et QBE de la fixture Fibonacci</title>
+  <desc id="desc">La source examples/fib.hvn alimente trois parcours. L'ancien évaluateur AST échoue sur fib 25 avec RecursionLimitExceeded. L'interpréteur MIR renvoie 75025. Le lowering MIR puis le backend QBE produisent un binaire qui renvoie aussi 75025. Cette validation porte sur cette fixture, pas sur tout le langage.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10Z" fill="#355b78"/>
+    </marker>
+    <style>
+      .panel{fill:#fbfcfe;stroke:#cbd5e1;stroke-width:2;rx:18}
+      .source{fill:#eef4fb;stroke:#52789c;stroke-width:2;rx:12}
+      .ast{fill:#fff0ed;stroke:#b45b4b;stroke-width:2;rx:12}
+      .mir{fill:#edf7ef;stroke:#39734a;stroke-width:2;rx:12}
+      .qbe{fill:#fff7e6;stroke:#9a6b22;stroke-width:2;rx:12}
+      .heading{font:700 25px sans-serif;fill:#172b3a}
+      .title{font:600 18px sans-serif;fill:#172b3a;text-anchor:middle}
+      .body{font:14px sans-serif;fill:#405465;text-anchor:middle}
+      .note{font:14px sans-serif;fill:#34495e}
+      .edge{stroke:#355b78;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="958" height="518" rx="20" fill="#fff" stroke="#cbd5e1"/>
+  <text x="48" y="54" class="heading">Fibonacci : comparer les chemins réellement disponibles</text>
+  <text x="48" y="84" class="note">Fixture : examples/fib.hvn · fib 25 · clauses de base avant le cas général</text>
+
+  <rect class="panel" x="35" y="112" width="890" height="275"/>
+  <rect class="source" x="65" y="205" width="220" height="82"/>
+  <text class="title" x="175" y="237">Source Heaven</text>
+  <text class="body" x="175" y="263">équations fib 0 / fib 1 / fib n</text>
+
+  <path class="edge" d="M285 246 H325 V178 H365"/>
+  <path class="edge" d="M285 246 H325 V298 H365"/>
+
+  <rect class="ast" x="370" y="140" width="225" height="76"/>
+  <text class="title" x="482" y="169">AST / heaven run</text>
+  <text class="body" x="482" y="194">RecursionLimitExceeded</text>
+
+  <rect class="mir" x="370" y="260" width="225" height="76"/>
+  <text class="title" x="482" y="289">MIR / heaven run-mir</text>
+  <text class="body" x="482" y="314">75025</text>
+
+  <path class="edge" d="M595 298 H665"/>
+  <rect class="qbe" x="670" y="260" width="225" height="76"/>
+  <text class="title" x="782" y="289">MIR → QBE</text>
+  <text class="body" x="782" y="314">binaire natif : 75025</text>
+
+  <text x="65" y="365" class="note">Le chemin AST reste distinct ; la cible est un moteur MIR unique.</text>
+
+  <text x="48" y="427" class="note">Le résultat QBE valide cette fixture précise, pas toutes les fonctions à clauses, gardes ou patterns.</text>
+  <text x="48" y="457" class="note">La migration de heaven run vers MIR est suivie dans la PR #967 ; elle n'est pas intégrée à ce snapshot.</text>
+  <text x="48" y="493" class="note">Une comparaison sur un corpus borné n'est ni une preuve formelle ni une garantie d'équivalence générale.</text>
 </svg>
