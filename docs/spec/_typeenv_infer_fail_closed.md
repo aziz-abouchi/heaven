@@ -493,3 +493,10 @@ Ce format restaure les nœuds et les classes, mais ne reconstruit pas les index 
 ### Validation
 
 Le test statique vérifie la conversion contrôlée des tags, les bornes des références, les réservations préalables, le transfert sans allocation et le rejet des octets résiduels. La compilation Zig/WASM et les tests d'exécution sur snapshots valides/malformés restent nécessaires avant de déclarer ce changement validé.
+
+
+### Export du snapshot : conversions de compteurs
+
+Le producteur du snapshot vérifie désormais que le nombre de nœuds, le nombre de classes et le nombre de membres de chaque classe sont représentables sur 32 bits avant les conversions de type. Cela évite qu'une conversion entière déclenche un trap avant que le writer puisse retourner son échec.
+
+Le buffer de sortie reste plafonné à 64 Kio : un snapshot qui ne tient pas dans ce format retourne toujours le pointeur nul. Aucun changement de format ni gain de performance n'est revendiqué. Le test statique vérifie les trois préconditions.
