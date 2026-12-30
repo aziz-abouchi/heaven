@@ -220,10 +220,14 @@ pub const fs = struct {
     };
 
     // VFS ou bridge avec le Host JS
+    fn validateVfsReadLength(len: usize, max_size: usize) error{FileTooBig}!void {
+        if (len > max_size) return error.FileTooBig;
+    }
+
     pub fn readFileAlloc(alloc: std.mem.Allocator, path_str: []const u8, max_size: usize) ![]u8 {
-        _ = max_size;
         const len = js_vfs_read_file(path_str.ptr, path_str.len);
         if (len == 0) return error.FileNotFound;
+        try validateVfsReadLength(len, max_size);
 
         const buf = try alloc.alloc(u8, len);
         js_vfs_copy_buffer(buf.ptr, len);
@@ -681,3 +685,11 @@ pub const js_env = struct {
 
 // 2026-10-28 : rawSyscall portable (Linux-only, -1 ailleurs).
 pub const intrinsics = @import("intrinsics.zig");
+
+
+test "WASM VFS read limit accepts boundary and rejects oversized host lengths" {
+    try fs.validateVfsReadLength(0, 0);
+    try fs.validateVfsReadLength(16, 16);
+    try std.testing.expectError(error.FileTooBig, fs.validateVfsReadLength(17, 16));
+    try std.testing.expectError(error.FileTooBig, fs.validateVfsReadLength(1, 0));
+}
