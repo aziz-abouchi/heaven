@@ -207,7 +207,7 @@ La campagne est propre pour le commit de branche cité. La CI PR exacte (run 527
 
 ## Rectification après audit du lowering TCO (2026-12-30)
 
-L'audit du code `src/core/mir.zig` confirme que la TCO n'est pas une fonctionnalité à implémenter depuis zéro : le MIR contient déjà la détection des self-tail-calls et la transformation en boucle, ainsi que la découverte/fusion de SCC de tail-calls mutuels. La documentation historique `docs/BACKENDS.md` décrit également ces chemins.
+L'audit confirme que la TCO n'est pas une fonctionnalité à implémenter depuis zéro : `src/backend/mir_qbe.zig` détecte les self-tail-calls et émet une boucle QBE (`jmp @b0`/phi de paramètres), tandis que `src/backend/mir_wat.zig` détecte les tail-calls éligibles et émet `return_call`. La découverte et la fusion de SCC mutuellement récursives se trouvent, elles, dans `src/core/mir.zig`. `docs/BACKENDS.md` décrit ces chemins.
 
 La recommandation antérieure « ajouter le lowering self-tail-call » est donc retirée. Le chantier #929 doit être recentré sur l'audit de couverture et la preuve que les fixtures GREEN & FAST empruntent réellement le chemin TCO attendu. Il faut conserver des dumps MIR avant/après, vérifier les backedges et la préservation des arguments/effets, puis mesurer une variante Heaven itérative et une variante récursive sur le même commit. Le gap mesuré ne peut pas être imputé à l'absence de TCO.
 
