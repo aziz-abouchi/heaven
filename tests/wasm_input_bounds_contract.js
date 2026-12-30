@@ -35,7 +35,7 @@ assert.doesNotMatch(source, /input_buf\[0 \.\. cmd_len \+ arg_len\]/);
 
 const payloadStart = source.indexOf('export fn get_payload_buffer(size: usize) u32 {');
 assert.notEqual(payloadStart, -1, 'missing payload allocator');
-const payloadEnd = source.indexOf('\\n}', payloadStart);
+const payloadEnd = source.indexOf('\n}', payloadStart);
 const payloadBody = source.slice(payloadStart, payloadEnd < 0 ? source.length : payloadEnd);
 assert.match(payloadBody, /if \(size == 0 or size > payload_buffer\.len\) return 0;/);
 assert.match(payloadBody, /size > payload_buffer\.len - payload_offset/);
