@@ -422,7 +422,7 @@
 
     let proofRequestSequence = 0;
     function proveTheorem() {
-      const theoremMatch = editor.value.match(/^\\s*theorem\\s+([A-Za-z_][A-Za-z0-9_']*)\\s*:\\s*(.+)$/m);
+      const theoremMatch = editor.value.match(/^\s*theorem\s+([A-Za-z_][A-Za-z0-9_']*)\s*:\s*(.+)$/m);
       if (!theoremMatch) {
         if (window.HeavenProofWorkbench) window.HeavenProofWorkbench.fail('No theorem declaration was found in the editor.');
         return;
