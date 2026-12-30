@@ -2,6 +2,8 @@
 
 > Ce chapitre étudie Cubical Agda comme système formel de référence.
 > Il ne décrit pas une fonctionnalité Cubical déjà intégrée à Heaven.
+>
+> **État du noyau Heaven au 2026-12-30 :** Peano possède un vérificateur spécialisé ; le CIC dépendant est un prototype incomplet ; la conversion ne réalise pas encore la réduction bêta générale. La façade Path de lib/hott/path.hvn utilise des témoins entiers symboliques. Heaven ne possède pas encore d'intervalle cubique, de contraintes de faces, PathP, transp, hcomp, Glue, HIT ou univalence computationnelle. Les gates C0-C4 sont suivis dans docs/spec/_proof.md et docs/spec/_claims_vs_reality.md. Ce chapitre est pédagogique et comparatif, pas une preuve d'implémentation.
 
 ## Pourquoi une théorie cubique ?
 
