@@ -86,7 +86,7 @@ def action_reference_errors(path, source, approved_actions):
     """Validate every external GitHub Action/reusable-workflow reference."""
     errors = []
     for line_number, line in enumerate(source.splitlines(), start=1):
-        match = re.match(r"^\\s*(?:-\\s*)?uses:\\s*(\\S+)", line)
+        match = re.match(r"^\s*(?:-\s*)?uses:\s*(\S+)", line)
         if not match:
             continue
         reference = match.group(1)
