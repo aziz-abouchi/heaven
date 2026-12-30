@@ -467,3 +467,29 @@ Le test statique `tests/wasm_input_bounds_contract.js` vérifie les plafonds, la
 Les deux boucles de traitement réseau (`process_network_messages` et `tick_swarm`) appliquent désormais le même plafond de 1 Mio avant de former une tranche à partir du pointeur retourné par le bridge JavaScript. Le remplacement de `serialized_state` libère également le snapshot précédent après allocation et copie réussies du nouveau snapshot.
 
 Ces changements évitent une divergence entre les deux boucles et une fuite lors de snapshots successifs. Ils ne valident toujours pas l'appartenance des pointeurs à la mémoire linéaire WASM. Le test statique vérifie que les deux boucles appliquent le plafond et que l'ancien snapshot est libéré.
+
+
+## Restauration EGraph transactionnelle
+
+### Problème
+
+L'ancienne restauration ajoutait directement les nœuds et classes aux structures globales au fil de la lecture. Une troncature ou un échec d'allocation pouvait donc laisser un état partiel. Les erreurs de lecture internes étaient parfois ignorées, et les identifiants de nœuds n'étaient pas validés.
+
+### Contrat ajouté
+
+1. Refuser les snapshots hors de l'intervalle 8 à 65536 octets.
+2. Lire les nœuds dans un tableau temporaire, en rejetant les tags qui ne correspondent pas à l'énumération Tag.
+3. Borner les nombres de nœuds et de classes par les octets restant avant toute réservation de capacité.
+4. Lire chaque membre de classe et rejeter tout identifiant supérieur ou égal au nombre de nœuds du snapshot.
+5. Refuser les octets résiduels après la dernière classe.
+6. Réserver les capacités des deux structures globales avant de modifier leur longueur, puis transférer les tableaux temporaires sans nouvelle allocation.
+
+La restauration ne modifie donc pas les longueurs globales si le parsing, la validation ou les réservations échouent. Les allocations temporaires sont libérées sur les sorties anticipées ; après transfert, les classes temporaires cèdent explicitement la propriété de leurs buffers.
+
+### Limites
+
+Ce format restaure les nœuds et les classes, mais ne reconstruit pas les index dérivés de l'EGraph (union-find, node-to-class, hash-consing). La cohérence fonctionnelle complète après restauration reste donc à établir. La validation des tags et des références de classe ne constitue pas une validation sémantique complète de chaque nœud. Les pointeurs entrants restent soumis au contrat du wrapper JS.
+
+### Validation
+
+Le test statique vérifie la conversion contrôlée des tags, les bornes des références, les réservations préalables, le transfert sans allocation et le rejet des octets résiduels. La compilation Zig/WASM et les tests d'exécution sur snapshots valides/malformés restent nécessaires avant de déclarer ce changement validé.
