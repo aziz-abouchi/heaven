@@ -17,6 +17,10 @@ pub fn runDoc(allocator: std.mem.Allocator, file_path: []const u8) anyerror!void
     defer ts.ts_tree_delete(tree);
 
     const root = ts.ts_tree_root_node(tree);
+    if (ts.ts_node_has_error(root)) {
+        platform.debug.print("Cannot generate docs for {s}: source contains syntax errors\n", .{file_path});
+        return error.InvalidSyntax;
+    }
     const count = ts.ts_node_child_count(root);
 
     var output = std.ArrayListUnmanaged(u8){};
