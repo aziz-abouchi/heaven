@@ -106,10 +106,11 @@ suivantes conservent le refus des identifiants réellement inconnus :
   `nil : List a` et `cons : a -> List a -> List a`.
 - `:type ()` reconnaît la syntaxe de l'unité, que le parseur S-expression
   représente différemment du nœud Core `unitLit`.
-- Pour une fonction REPL enregistrée à clause unique dont tous les motifs
-  sont des symboles, `:type f` reconstruit une lambda Core et la passe au
-  moteur HM. Les fonctions multi-clauses, les motifs destructurants et la
-  vérification d'exhaustivité ne sont pas couverts par cette projection.
+- Pour une fonction REPL enregistrée à clause unique, non gardée, dont
+  tous les motifs sont des symboles distincts, `:type f` reconstruit une
+  lambda Core et la passe au moteur HM. Les clauses multiples, les gardes,
+  les motifs destructurants, les motifs répétés et la vérification
+  d'exhaustivité ne sont pas couverts par cette projection.
 
 Ces comportements sont des compatibilités ciblées du REPL, pas un prétexte
 pour réintroduire un type inconnu permissif. La nouvelle CI doit valider les
@@ -152,3 +153,28 @@ direct du parseur. Le workflow CI associé à ce commit a été annulé pendant
 les mises à jour successives de la branche. Le contrôle de liens du livre
 a réussi, mais aucune réussite de la suite Zig n'est revendiquée ici.
 Une nouvelle exécution CI sur un HEAD stable est requise.
+
+## Projection contrôlée d'une équation REPL vers une lambda HM
+
+Le chemin `:type` consultait auparavant seulement le parseur d'expressions.
+Une définition stockée dans `engine.fns` n'était donc pas visible par le
+moteur HM créé pour la requête : `:type inc` échouait alors que
+`inc x = x + 1` avait été enregistrée.
+
+Le correctif recherche d'abord une définition REPL de même nom. Il ne la
+projette en lambda Core que si elle contient exactement une clause, sans
+garde, avec au moins un motif, et si chaque motif est un symbole distinct.
+Le corps est abaissé avant la construction de la lambda. Le moteur HM infère
+ensuite cette lambda avec ses règles habituelles.
+
+Tests ajoutés :
+- `evalTypeExpr infers a registered single-clause REPL function` vérifie
+  `inc x = x + 1` puis `:type inc = Int -> Int`.
+- `evalTypeExpr does not project multi-clause REPL functions` vérifie que
+  deux équations ne sont pas silencieusement réduites à la première.
+
+Cette projection est volontairement limitée. Elle ne constitue ni une
+représentation persistante de l'environnement REPL, ni une inférence HM
+complète sur les clauses. Elle ne vérifie pas l'exhaustivité, les gardes,
+les motifs structurants, les annotations de retour ou la récursion mutuelle.
+Aucun résultat de CI n'est revendiqué avant validation du HEAD exact.
