@@ -1327,7 +1327,7 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     if (!isEgraphSnapshotV1PayloadRepresentable(store_count, class_count)) return;
     if ((fbs.getPos() catch return) != data.len) return;
 
-    platform.io.print("Restored empty EGraph v1 snapshot\\n", .{});
+    platform.io.print("Restored empty EGraph v1 snapshot\n", .{});
 }
 // ═══════════════════════════════════════════════════════════
 // METRICS EXPORT (pour le dashboard)
