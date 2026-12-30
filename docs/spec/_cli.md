@@ -1,6 +1,6 @@
 # Heaven — CLI reference
 
-Version courante : `heaven --help` (v0.1.0).
+Version affichée par le CLI : `heaven --help` (v0.1.0 ; métadonnées de build/version dédiées suivies dans #740).
 Binaire : `./zig-out/bin/heaven` (jamais dans le PATH).
 
 ## Frontend
