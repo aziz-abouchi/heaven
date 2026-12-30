@@ -514,3 +514,8 @@ Cela évite de parcourir et d'écrire un préfixe voué à être rejeté par le 
 Le calcul exact de la taille v1 est extrait dans checkedEgraphSnapshotSize, avec checkedAddEgraphClassSize pour chaque classe. Le parcours des classes reste direct, sans tableau temporaire de compteurs ni limite artificielle sur leur nombre. Deux tests Zig couvrent la taille exacte et les débordements arithmétiques. Le contrat statique vérifie que l'exporteur utilise ce calcul et que les tests unitaires sont présents.
 
 Ces tests sont ajoutés au code mais leur exécution doit être confirmée par la CI du HEAD exact.
+
+
+### Correction du contrat statique des exports snapshot
+
+Le test statique délimitait le corps des exports au premier `}` rencontré, qui pouvait être celui d'une boucle interne. Il inspecte maintenant le corps complet jusqu'au prochain export pour `get_egraph_state_ptr` et `restore_egraph_state`. Cette correction évite les faux négatifs dus à une extraction tronquée du code source. Elle ne modifie pas le format binaire ni le comportement runtime.
