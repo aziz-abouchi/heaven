@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" font-family="Georgia, serif" role="img" aria-labelledby="duck-rabbit-title duck-rabbit-desc">
+  <title id="duck-rabbit-title">Le canard-lapin de Wittgenstein</title>
+  <desc id="duck-rabbit-desc">Une même figure est annotée comme ayant un aspect de lapin à gauche et un aspect de canard à droite ; elle illustre le changement d'interprétation d'une image identique.</desc>
   <rect width="500" height="300" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Le canard-lapin de Wittgenstein
