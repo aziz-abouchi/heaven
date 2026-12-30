@@ -338,6 +338,20 @@ jobs:
 
       - name: Check STATUS.md freshness (status_gen --check)
         run: python3 scripts/status_gen.py --check
+
+      - name: Install pinned Node.js for Studio browser tests
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.12.0'
+          check-latest: false
+
+      - name: Install pinned Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Exercise native Studio over curl and headless Chromium
+        run: bash tests/web/studio_http_smoke.sh
   vfs-manifest:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
