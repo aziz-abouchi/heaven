@@ -11,6 +11,7 @@ Heaven source
   -> Core / elaboration / type & effect checking
   -> canonical MIR (semantics, types, ownership, effects, provenance)
   -> target-independent optimization passes
+  -> target specialization / legalisation (Target MIR, when required)
   -> target lowering (LLVMIR | QBEIL | WasmIR | future NativeIR)
   -> target machine / assembler / linker / runtime profile
 ```
@@ -31,7 +32,7 @@ Ce bénéfice n'est pas gratuit : coût de compilation, taille des dépendances/
 - **Platform profile** : contrat d'exécution et d'hôte (freestanding, WASI, Linux, macOS, Windows, navigateur, etc.), APIs/imports/capacités autorisés.
 - **Architecture profile** : microarchitecture et fonctionnalités CPU activées. Il ne doit pas être confondu avec l'OS ou l'ABI.
 
-Éviter une prolifération de MIR distinctes telles que `MIR-x86`, `MIR-arm` ou `MIR-linux`. Préférer une MIR unique, des Target IR spécialisées et une configuration explicite. Une IR machine dédiée ne sera introduite que si un besoin mesuré le justifie.
+Ne pas maintenir des MIR sémantiques concurrentes ou des forks manuels par plateforme. En revanche, Heaven peut et doit produire des MIR spécialisées lorsque le lowering ou l'optimisation l'exige : par exemple `MIR-x86_64-linux-gnu`, `MIR-x86_64-windows-msvc`, `MIR-aarch64-linux-gnu` ou `MIR-riscv64-linux-gnu`. Ces formes sont des résultats déterministes de passes de spécialisation, reliées à la MIR canonique par provenance et contrats de préservation. Elles peuvent être sérialisées/cachées si les clés incluent la version des passes, le triple, l'ABI, le data layout, les features CPU et le profil runtime. Une cible qui ne nécessite pas de spécialisation peut consommer directement la MIR canonique.
 
 ## Contrat de cible minimal
 
@@ -91,6 +92,7 @@ Gate : aucun champ de cible ambigu ; aucun changement de comportement des backen
 ### L1 — Frontière backend commune
 
 - Extraire une interface de backend consommant une MIR validée et une TargetConfig immuable.
+- Définir les contrats de spécialisation MIR canonique → Target MIR : passes, invariants, provenance, cache keys, invalidation et diagnostics.
 - Factoriser les validations et diagnostics partagés, sans forcer QBE/WASM dans une abstraction qui dégrade leur spécificité.
 - Éviter la double compilation de la source et les duplications de `compileRoot`.
 - Stabiliser sérialisation/dump et provenance des options.
@@ -109,6 +111,8 @@ Gate : golden tests, vérification IR, exécution différentielle MIR interprete
 
 ### L3 — Cibles et ABI
 
+- Introduire les premières Target MIR concrètes, sans duplication de sémantique : `x86_64-linux-gnu` puis `x86_64-windows-msvc`, avec AArch64 Linux ensuite selon la disponibilité des runners/toolchains.
+- Définir les étapes distinctes de legalisation, layout, sélection d'instructions et allocation de registres ; ne pas appeler « MIR spécialisée » une simple configuration de cible.
 - Commencer par les triples réellement testables en CI (x86_64 Linux et AArch64 si runner/toolchain disponible).
 - Séparer compilation croisée, assemblage, link et exécution native.
 - Décrire explicitement sysroot, linker, runtime et disponibilité de l'hôte.
@@ -136,7 +140,8 @@ Il devra définir son ISA subset, registre allocator, ABI, relocation/linking, d
 
 ## Critères d'acceptation transversaux
 
-- La MIR canonique reste unique et les backends ne possèdent pas de sémantique concurrente.
+- La MIR canonique reste l'unique source sémantique ; les Target MIR sont des spécialisations dérivées, traçables et validées, pas des forks concurrents.
+- Les Target MIR sont optionnelles par cible et introduites par besoin technique démontré, pas par convention de nommage.
 - Toute cible et option sont déterministes, validées et consignées.
 - Les fonctionnalités non supportées échouent explicitement.
 - QBE/WASM restent fonctionnels et couverts par tests différentiels.
@@ -147,7 +152,7 @@ Il devra définir son ISA subset, registre allocator, ABI, relocation/linking, d
 ## Décisions à ne pas prendre prématurément
 
 - Ne pas remplacer QBE par LLVM avant benchmark.
-- Ne pas ajouter un MIR par OS ou architecture.
+- Ne pas créer de forks sémantiques maintenus séparément par OS/architecture ; créer des Target MIR dérivées lorsque layout, ABI ou ISA le requièrent.
 - Ne pas exposer toutes les options LLVM dans la syntaxe du langage.
 - Ne pas confondre optimisation target-independent, lowering target-specific et optimisation machine.
 - Ne pas activer automatiquement `-march=native` dans les artefacts distribuables.
