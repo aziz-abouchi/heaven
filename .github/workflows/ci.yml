@@ -254,6 +254,7 @@ jobs:
           bash tests/diff/reject.sh
           bash tests/depth_guard.sh
           bash tests/leak_guard.sh
+          bash tests/repl_arity.sh
           bash tests/selfhost_lexer.sh
           bash tests/selfhost_parser.sh
 
