@@ -1,8 +1,8 @@
 # Specification -- Algebres (Fantasy Land pour Heaven)
 
-**Statut** : V1 (roadmap)
-**Reference** : https://github.com/fantasyland/fantasy-land
-**Version Heaven cible** : V1 (HKT + type classes)
+**Statut au 2026-12-30** : partiellement implémenté. Le module `stdlib/fantasy_land.hvn` contient des déclarations `class` / `instance` et un dispatch explicite à l'exécution. La résolution générique statique des contraintes et la couverture complète de Fantasy Land ne sont pas livrées.
+**Référence** : https://github.com/fantasyland/fantasy-land
+**Portée actuelle** : voir la matrice des instances réellement présentes dans `stdlib/fantasy_land.hvn` ; les sections ci-dessous conservent aussi des objectifs historiques.
 
 ---
 
