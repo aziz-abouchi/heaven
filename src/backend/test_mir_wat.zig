@@ -130,7 +130,6 @@ test "wat — self tail call emits return_call and runs without stack growth" {
     const base = try fn_mir.newBlock();
     const recur = try fn_mir.newBlock();
     fn_mir.next_value = 1; // parameter register 0
-    const fn_local_count = fn_mir.next_value;
     const zero = fn_mir.newReg();
     const is_zero = fn_mir.newReg();
     try fn_mir.blocks.items[entry].instrs.append(alloc, .{ .const_int = .{ .dest = zero, .value = 0 } });
@@ -147,6 +146,7 @@ test "wat — self tail call emits return_call and runs without stack growth" {
     const args = try alloc.dupe(Reg, &.{next_n});
     try fn_mir.blocks.items[recur].instrs.append(alloc, .{ .call_user = .{ .dest = call_result, .name = 42, .args = args } });
     fn_mir.blocks.items[recur].terminator = .{ .ret = call_result };
+    const fn_local_count = fn_mir.next_value;
     try root.fn_defs.put(42, .{
         .fn_mir = fn_mir,
         .param_names = try alloc.dupe(u32, &.{0}),
