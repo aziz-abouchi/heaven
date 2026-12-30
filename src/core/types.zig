@@ -38,39 +38,41 @@ pub const DependentChecker = struct {
     pub fn deinit(self: *DependentChecker) void {
         _ = self;
     }
-    pub fn vecType(self: *DependentChecker, n: i64, elem_type: u32) !u32 {
+
+    // These constructors previously returned the same sentinel (0), which
+    // made unsupported dependent-type operations look successful.
+    // Fail closed until the representation and checker are implemented.
+    pub fn vecType(self: *DependentChecker, n: i64, elem_type: u32) error{ExtensionNotLowered}!u32 {
         _ = self;
         _ = n;
         _ = elem_type;
-        return 0;
+        return error.ExtensionNotLowered;
     }
-    pub fn piType(self: *DependentChecker, param: []const u8, dom: u32, cod: u32) !u32 {
+    pub fn piType(self: *DependentChecker, param: []const u8, dom: u32, cod: u32) error{ExtensionNotLowered}!u32 {
         _ = self;
         _ = param;
         _ = dom;
         _ = cod;
-        return 0;
+        return error.ExtensionNotLowered;
     }
-    pub fn sigmaType(self: *DependentChecker, param: []const u8, fst: u32, snd: u32) !u32 {
+    pub fn sigmaType(self: *DependentChecker, param: []const u8, fst: u32, snd: u32) error{ExtensionNotLowered}!u32 {
         _ = self;
         _ = param;
         _ = fst;
         _ = snd;
-        return 0;
+        return error.ExtensionNotLowered;
     }
-    pub fn checkVecAppend(self: *DependentChecker, n: i64, m: i64, elem_type: u32) !u32 {
+    pub fn checkVecAppend(self: *DependentChecker, n: i64, m: i64, elem_type: u32) error{ExtensionNotLowered}!u32 {
         _ = self;
         _ = n;
         _ = m;
         _ = elem_type;
-        return 0; // Retourne un u32 factice
+        return error.ExtensionNotLowered;
     }
-    pub fn formatJudgment(vt: u32, allocator: std.mem.Allocator) ![]u8 {
+    pub fn formatJudgment(vt: u32, allocator: std.mem.Allocator) error{ExtensionNotLowered}![]u8 {
         _ = vt;
-        // STUB : DependentChecker n'implemente aucun typage reel.
-        // Voir docs/spec/_zig_debt.md (P5). Le jugement retourne est
-        // symbolique, pas verifie.
-        return allocator.dupe(u8, "[STUB] judgment non verifie (DependentChecker stub)") catch return error.OutOfMemory;
+        _ = allocator;
+        return error.ExtensionNotLowered;
     }
 };
 
@@ -1440,4 +1442,19 @@ test "LinearChecker distinguishes zero-use violation from satisfied zero quantit
     defer std.testing.allocator.free(diagnostics);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_unused expects 0 use(s), observed 1") != null);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "must_be_used") == null);
+}
+
+
+test "DependentChecker rejects unsupported dependent type constructors" {
+    var checker = DependentChecker.init(std.testing.allocator);
+    defer checker.deinit();
+
+    try std.testing.expectError(error.ExtensionNotLowered, checker.vecType(3, 1));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.piType("x", 1, 1));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.sigmaType("x", 1, 1));
+    try std.testing.expectError(error.ExtensionNotLowered, checker.checkVecAppend(2, 3, 1));
+    try std.testing.expectError(
+        error.ExtensionNotLowered,
+        DependentChecker.formatJudgment(0, std.testing.allocator),
+    );
 }
