@@ -1,0 +1,11 @@
+-- Exemple du logger natif Heaven.
+import "lib/std/log.hvn" as Log
+
+main_logger = Log.logger_named "example"
+network_logger = Log.logger_child main_logger "network"
+
+main = 
+  Log.log_info main_logger "application started"
+  Log.log_debug network_logger "connecting to peer"
+  Log.log_warn network_logger "retrying connection"
+  Log.log_error network_logger "connection failed"
