@@ -1645,3 +1645,23 @@ test "HM top-level registration rejects invalid and non-binding Core IDs" {
     const value = try store.int(1);
     try std.testing.expectError(error.ExtensionNotLowered, infer.registerTopLevelBinding(value));
 }
+
+
+
+test "HM top-level registration supports direct self recursion" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const n = try store.sym("n");
+    const self_ref = try store.sym("repeat");
+    const recursive_body = try store.apply(self_ref, &.{n});
+    const recursive_fn = try store.lambdaNative(&.{"n"}, recursive_body);
+    const declaration = try store.bind("repeat", recursive_fn);
+
+    _ = try infer.registerTopLevelBinding(declaration);
+    const call = try store.lowerRec(try store.apply(self_ref, &.{try store.int(3)}));
+    _ = try infer.typeOf(call);
+}
