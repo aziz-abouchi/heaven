@@ -49,7 +49,9 @@ pub const Actor = struct {
         self.mailbox.deinit();
     }
 
-    pub fn state(self: *const Actor) ActorState {
+    pub fn state(self: *Actor) ActorState {
+        self.mutex.lock();
+        defer self.mutex.unlock();
         return self.lifecycle.state;
     }
 
@@ -137,7 +139,7 @@ pub const Actor = struct {
     }
 
     pub fn makeTask(
-        self: *const Actor,
+        self: *Actor,
         task_id: u64,
     ) Task {
         self.mutex.lock();
@@ -148,9 +150,9 @@ pub const Actor = struct {
             .priority = self.priority,
             .state = switch (self.lifecycle.state) {
                 .created => .blocked,
-                .ready => if (self.hasWork()) .ready else .blocked,
+                .ready => if (!self.mailbox.isEmpty()) .ready else .blocked,
                 .running => .running,
-                .blocked => if (self.hasWork()) .ready else .blocked,
+                .blocked => if (!self.mailbox.isEmpty()) .ready else .blocked,
                 .stopped => .finished,
                 .failed => .cancelled,
             },
