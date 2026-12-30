@@ -616,6 +616,6 @@ Limite : cette politique fail-closed peut interrompre des inférences interactiv
 
 `Store.apply` ajoute un nouveau nœud et une nouvelle plage à chaque appel. Or `Infer.resolveDeep` reconstruisait auparavant toute application même lorsque la substitution ne modifiait ni le callee ni aucun argument. Les inférences répétées pouvaient donc accumuler des nœuds Core identiques sans nécessité.
 
-Le parcours conserve désormais l'identifiant de l'application source lorsque le callee et tous les arguments résolus sont inchangés. Une reconstruction n'a lieu que si au moins un enfant a réellement changé. Un test vérifie l'identité du nœud retourné et l'absence de croissance de `Store.len()` pour une application déjà résolue.
+Le parcours conserve désormais l'identifiant de l'application source lorsque le callee et tous les arguments résolus sont inchangés. Une reconstruction n'a lieu que si au moins un enfant a réellement changé. Un test vérifie l'identité du nœud retourné et l'absence de croissance de `Store.len()` pour une application déjà résolue. Un second test couvre le chemin complémentaire : après liaison d'une variable de type, l'application est reconstruite et rendue `Int -> Bool`.
 
 C'est une optimisation structurelle locale, pas une mesure de gain temporel ou mémoire globale. Le cas avec substitutions effectives reste à tester séparément, notamment pour vérifier que les nouveaux enfants sont bien reconstruits.
