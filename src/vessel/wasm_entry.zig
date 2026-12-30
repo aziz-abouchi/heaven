@@ -874,9 +874,14 @@ var payload_buffer: [1048576]u8 = undefined;
 var payload_offset: usize = 0;
 
 export fn get_payload_buffer(size: usize) u32 {
-    if (payload_offset + size > payload_buffer.len) {
+    // Zero-sized and oversized requests have no writable payload range.
+    if (size == 0 or size > payload_buffer.len) return 0;
+
+    // Subtraction avoids overflow in payload_offset + size.
+    if (payload_offset > payload_buffer.len or size > payload_buffer.len - payload_offset) {
         payload_offset = 0;
     }
+
     const ptr = @intFromPtr(&payload_buffer[payload_offset]);
     payload_offset += size;
     return @intCast(ptr);
