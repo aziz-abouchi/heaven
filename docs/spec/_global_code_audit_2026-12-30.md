@@ -21,7 +21,7 @@
 | API énergie héritée | Les benchmarks actuels utilisent `platform.profiler.readEnergyUj() ?u64`, qui représente déjà l'absence par `null`. Une API distincte `readEnergyUJ()` retourne encore `0` sur macOS/Windows, mais aucun appelant actif `platform.readEnergyUJ()` n'a été trouvé ; elle semble résiduelle et doit être retirée ou dépréciée après vérification ABI. | #805 |
 | Métriques enfants Windows | `getChildrenUsage()` retourne un `ResourceUsage` vide ; QBE/WASM calculent quand même un delta CPU à zéro et QBE affiche RSS=0. `bench_interp` ignore aussi `cpu_time_available` dans son helper. Ce sont des métriques indisponibles présentées comme zéro. | #811 |
 | Façades de profiling divergentes | `x86_64_windows.zig` définit un profiler inline distinct de `profiler_windows.zig` (qui contient notamment `GetProcessTimes` et des marqueurs de disponibilité). Les API historiques `readEnergyUJ` et modernes `profiler.readEnergyUj` divergent également. | #812 |
-| Stubs WASI/Windows à faux succès | WebRTC `init/send` réussissent sans backend, SDP est vide/no-op, et `installShutdownHandler` freestanding retourne true sans installer de handler. | #817 |
+| Stubs WASI/Windows à faux succès | WebRTC `init/send` réussissent sans backend, SDP est vide/no-op, et `installShutdownHandler` WASI/freestanding retourne true sans installer de handler. | #817 |
 
 ## Code à ne pas classer à tort comme mort
 
