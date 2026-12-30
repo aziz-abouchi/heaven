@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 280" font-family="Georgia, serif">
+<svg role="img" aria-labelledby="illustration-title illustration-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 280" font-family="Georgia, serif">
+  <title id="illustration-title">Appel global et appel qualifié</title>
+  <desc id="illustration-desc">Le schéma montre deux écritures pour appeler la même fonction : un nom dans l'espace global et un nom qualifié par le namespace M.</desc>
   <rect width="500" height="280" fill="#faf7f2"/>
   <text x="250" y="30" text-anchor="middle" font-size="14" font-style="italic" fill="#2c2c2c">
     Deux manieres d'appeler la meme fonction
