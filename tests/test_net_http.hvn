@@ -40,7 +40,7 @@ test "HTTP parser status phrase identifies unsupported methods":
   (H.http_reason_phrase 405) == "Method Not Allowed"
 
 test "HTTP response serializes 400 with the correct reason":
-  (S.string_starts_with (H.format_response_ct (pair 400 (pair "text/plain" (pair "bad" nil)))) "HTTP/1.1 400 Bad Request")
+  (S.string_starts_with (H.format_response_ct (pair 400 (pair "text/plain" (pair "bad" nil)))) "HTTP/1.1 400 Bad Request") == true
 
 test "HTTP response serializes 405 with the correct reason":
-  (string_starts_with (H.format_response_ct (pair 405 (pair "text/plain" (pair "method not allowed" nil)))) "HTTP/1.1 405 Method Not Allowed")
+  (string_starts_with (H.format_response_ct (pair 405 (pair "text/plain" (pair "method not allowed" nil)))) "HTTP/1.1 405 Method Not Allowed") == true
