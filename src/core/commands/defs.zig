@@ -365,7 +365,7 @@ pub fn evalFnDef(cmds: anytype, input: []const u8) anyerror![]u8 {
             .num_clauses = 1,
             .ctor_arity = null, // ← explicite
         };
-        def.clauses[0] = .{ .patterns = .{0} ** 8, .num_patterns = 0, .body = lowered_body };
+        def.clauses[0] = .{ .patterns = .{0} ** 16, .num_patterns = 0, .body = lowered_body };
 
         // Si le nom existe deja, AJOUTER la clause au lieu de remplacer
         // (bug multi-clauses : put ecrasait les clauses precedentes).
@@ -459,7 +459,7 @@ pub fn evalFnDef(cmds: anytype, input: []const u8) anyerror![]u8 {
             .ctor_arity = null, // ← explicite
         };
         def.clauses[0] = .{
-            .patterns = .{0} ** 8,
+            .patterns = .{0} ** 16,
             .num_patterns = @intCast(num_pats),
             .body = lowered_body,
         };
