@@ -108,3 +108,6 @@ L'IL SSA confirme les accès mémoire inline sans callsites `__peek_int64`/`__po
 Le prototype d'abaissement direct de __peek_int64 et __poke_int64 a été repris sur le main courant dans une branche isolée. La lecture émet un calcul index * 8, une addition à la base puis loadl. L'écriture émet le même calcul, storel, puis matérialise le résultat unité 0. Les appels externes qui ne correspondent pas exactement au nom et à l'arité attendus restent sur le chemin générique.
 
 Cette transformation supprime une indirection d'appel dans l'IL QBE, mais ne constitue pas en soi un gain de performance mesuré. Elle ne renforce pas les garanties de bornage, d'alignement ou de validité des pointeurs. La validation attendue combine tests de génération, différentiel sémantique et benchmark A/B apparié sur le même hôte. Voir PR #961 et le protocole de l'issue #946.
+
+
+![Abaissement direct des accès mémoire i64 indexés vers QBE](images/50-qbe-indexed-i64-resync.svg)
