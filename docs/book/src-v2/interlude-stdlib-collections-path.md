@@ -12,7 +12,7 @@ du système. Cette première tranche illustre les deux idées.
 
 ## 1. Collections — `stdlib/collections/list.hvn`
 
-Le module fournit des algorithmes génériques sur les listes natives :
+Le module fournit des algorithmes génériques sur le type algébrique canonique `List a` de `core/std/list.hvn` (`nil` / `cons`), et non sur les tuples.
 
 | Fonction | Rôle | Coût attendu |
 |---|---|---|
@@ -33,22 +33,25 @@ Le module fournit des algorithmes génériques sur les listes natives :
 Exemples :
 
 ```heaven
+import "core/std/list.hvn" as CoreList
 import "stdlib/collections/list.hvn" as List
 
-List.list_map (lambda x (+ x 1)) [1, 2, 3]
--- [2, 3, 4]
+xs = CoreList.cons 1 (CoreList.cons 2 (CoreList.cons 3 CoreList.nil))
+List.list_map (lambda x (+ x 1)) xs
+-- CoreList.cons 2 (CoreList.cons 3 (CoreList.cons 4 CoreList.nil))
 
-List.list_take 2 [10, 20, 30]
--- [10, 20]
+List.list_take 2 xs
+-- CoreList.cons 1 (CoreList.cons 2 CoreList.nil)
 
-List.list_zip [1, 2] ["a", "b", "c"]
--- [Pair 1 "a", Pair 2 "b"]
+List.list_zip xs xs
+-- CoreList.cons (pair 1 1) (CoreList.cons (pair 2 2) (CoreList.cons (pair 3 3) CoreList.nil))
 ```
 
 Les fonctions sont pures : elles ne font aucun appel système et ne
 requièrent aucune capability. Les opérations qui construisent une liste
 allouent des cellules ; `list_drop` renvoie un suffixe existant et
-`list_append` peut partager son second argument. Les implémentations
+`list_append` peut partager son second argument. `list_length` renvoie un
+entier machine (pas le compteur Peano `zero`/`succ` du module CoreList). Les implémentations
 sont récursives : sauf garantie explicite du compilateur, ne suppose pas
 une élimination de récursion terminale. Pour des listes non fiables ou
 très grandes, borne la taille d'entrée et le budget de calcul.
