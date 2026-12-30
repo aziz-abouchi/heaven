@@ -1136,6 +1136,22 @@ pub const Infer = struct {
         }
     }
 
+    fn validateSpan(self: *const Infer, span: expr.Span) TypeError![]const Id {
+        const pool_len = self.store.pool.items.len;
+        const start: usize = span.start;
+        const length: usize = span.len;
+        if (start > pool_len or length > pool_len - start)
+            return error.InvalidExprId;
+        return self.store.pool.items[start .. start + length];
+    }
+
+    fn validateChildIds(self: *const Infer, children: []const Id) TypeError!void {
+        for (children) |child| {
+            if (child == expr.NULL or child >= self.store.len())
+                return error.InvalidExprId;
+        }
+    }
+
     fn typeOfInner(self: *Infer, id: Id) TypeError!Id {
         if (id == expr.NULL or id >= self.store.len()) return error.InvalidExprId;
         const node = self.store.get(id);
@@ -1174,8 +1190,7 @@ pub const Infer = struct {
                 return error.UnboundVariable;
             },
             .lambda => {
-                const p = self.store.pool.items;
-                const body_span = node.span_a.slice(p);
+                const body_span = try self.validateSpan(node.span_a);
                 if (body_span.len == 0) return self.unknown();
                 const body = body_span[body_span.len - 1];
                 if (body == expr.NULL or body >= self.store.len())
@@ -1209,6 +1224,8 @@ pub const Infer = struct {
                         std.mem.eql(u8, name, "*") or std.mem.eql(u8, name, "/") or
                         std.mem.eql(u8, name, "^"))
                     {
+                        const all_children = try self.validateSpan(node.span_a);
+                        try self.validateChildIds(all_children);
                         const args = self.store.applyArgs(node);
                         if (args.len != 2) return error.ArityMismatch;
                         const left_arg = args[0];
@@ -1224,13 +1241,10 @@ pub const Infer = struct {
                 return try self.inferApply(id);
             },
             .bind => {
-                const p = self.store.pool.items;
-                const children = node.span_a.slice(p);
+                const children = try self.validateSpan(node.span_a);
 
                 if (children.len != 2) return error.ExtensionNotLowered;
-                if (children[0] == expr.NULL or children[0] >= self.store.len() or
-                    children[1] == expr.NULL or children[1] >= self.store.len())
-                    return error.InvalidExprId;
+                try self.validateChildIds(children);
                 // The value's inference/generalization may grow Store.pool.
                 // Keep the body ID as a scalar before entering that recursion.
                 const value_id = children[0];
@@ -1290,7 +1304,10 @@ pub const Infer = struct {
                             }
                         },
                         .apply => {
-                            const children = node.span_a.slice(self.store.pool.items);
+                            const children = try self.validateSpan(node.span_a);
+                            try self.validateChildIds(children);
+                            if (node.payload == expr.NULL or node.payload >= self.store.len())
+                                return error.InvalidExprId;
                             if (children.len == 0) {
                                 try output.appendSlice(allocator, "()");
                                 continue;
@@ -1419,6 +1436,23 @@ pub const Infer = struct {
 };
 
 // ─── Tests ───
+
+test "HM inference rejects malformed Core spans" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const body = try store.intLit(1);
+    const lambda_id = try store.lambda(&.{"x"}, body);
+    var lambda_node = store.get(lambda_id);
+    lambda_node.span_a = .{ .start = @intCast(store.pool.items.len + 1), .len = 1 };
+    store.set(lambda_id, lambda_node);
+    try std.testing.expectError(error.InvalidExprId, infer.typeOf(lambda_id));
+}
+
+
 
 test "HM inference rejects an application with an invalid callee ID" {
     const allocator = std.testing.allocator;
