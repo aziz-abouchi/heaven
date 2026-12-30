@@ -2238,3 +2238,32 @@ test "HM top-level registration supports direct self recursion" {
     const call = try store.lowerRec(try store.apply(self_ref, &.{try store.int(3)}));
     _ = try infer.typeOf(call);
 }
+
+
+test "HM top-level binding registration is atomic under allocation failure" {
+    const allocator = std.testing.allocator;
+    for (0..64) |fail_after| {
+        var store = Store.init(allocator);
+        defer store.deinit();
+
+        const argument = try store.sym("singleton_oom_arg");
+        const identity = try store.lambdaNative(&.{"singleton_oom_arg"}, argument);
+        const declaration = try store.bind("singleton_oom_identity", identity);
+
+        var failing = std.testing.FailingAllocator.init(allocator, .{});
+        failing.fail_index = failing.alloc_index + fail_after;
+        var infer = Infer.init(&store, failing.allocator());
+        const result = infer.registerTopLevelBinding(declaration);
+
+        if (failing.has_induced_failure) {
+            try std.testing.expectError(error.OutOfMemory, result);
+            try std.testing.expectEqual(@as(usize, 0), infer.schemes.count());
+            try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+        } else {
+            _ = try result;
+            try std.testing.expectEqual(@as(usize, 1), infer.schemes.count());
+        }
+        try std.testing.expect(infer.active_trail == null);
+        infer.deinit();
+    }
+}
