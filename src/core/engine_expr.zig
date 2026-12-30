@@ -120,7 +120,7 @@ pub const EvalError = error{
 };
 
 pub const FunctionClause = struct {
-    patterns: [64]expr.Id,
+    patterns: [16]expr.Id,
     num_patterns: u8,
     guard: ?Id = null,
     body: expr.Id,
@@ -169,7 +169,7 @@ pub const FunctionDef = struct {
 
     pub fn addClause(self: *FunctionDef, patterns: []const Id, body: Id, ret_type: ?Id) AddClauseError!void {
         if (self.num_clauses >= 64) return error.TooManyClauses;
-        if (patterns.len > 64) return error.ArityTooHigh;
+        if (patterns.len > 16) return error.ArityTooHigh;
         var clause = FunctionClause{
             .patterns = undefined,
             .num_patterns = @intCast(patterns.len),
@@ -775,7 +775,7 @@ pub const Engine = struct {
     /// TCO : nom de la fonction courante (self-tail-call detection)
     tco_name: ?[]const u8 = null,
     /// TCO : buffer fixe pour args du self-tail-call (max 8)
-    tco_args_buf: [64]Id = undefined,
+    tco_args_buf: [16]Id = undefined,
     /// TCO : nombre d'args valides dans le buffer
     tco_args_len: u8 = 0,
     tco_spine_buf: [64]Id = undefined,
@@ -1191,7 +1191,7 @@ pub const Engine = struct {
         defer self.allocator.free(args_snap);
 
         // Buffer fixe pour current_args (max 8)
-        var current_args_buf: [64]Id = undefined;
+        var current_args_buf: [16]Id = undefined;
         const current_args_len = @min(args_snap.len, 8);
         for (args_snap[0..current_args_len], 0..) |a_, i_| {
             markArgDone(self, i_);
@@ -1260,12 +1260,12 @@ pub const Engine = struct {
                 // Les buffers restent locaux à chaque tentative de clause.
                 var bindings: std.ArrayList(PatternBinding) = .empty;
                 defer bindings.deinit(self.allocator);
-                var fast_bindings: [64]PatternBinding = undefined;
+                var fast_bindings: [16]PatternBinding = undefined;
                 var bindings_items: []const PatternBinding = &.{};
 
                 // Fast path TCO : uniquement des variables simples et distinctes.
                 var simple_vars = clause.num_patterns > 0;
-                var seen_syms: [64]Sym = undefined;
+                var seen_syms: [16]Sym = undefined;
 
                 if (simple_vars) {
                     for (clause.patterns[0..clause.num_patterns], 0..) |p, i| {
@@ -6445,13 +6445,13 @@ test "addClause - 9 patterns are retained without truncation" {
     try std.testing.expectEqualSlices(Id, &patterns, def.clauses[0].patterns[0..9]);
 }
 
-test "addClause - 64 patterns ok, 65 returns ArityTooHigh" {
+test "addClause - 16 patterns ok, 17 returns ArityTooHigh" {
     var def = FunctionDef{ .clauses = undefined, .num_clauses = 0 };
-    const p64 = [_]Id{0} ** 64;
-    try def.addClause(&p64, 0, null);
-    try std.testing.expectEqual(@as(usize, 64), def.clauses[0].num_patterns);
-    const p65 = [_]Id{0} ** 65;
-    try std.testing.expectError(error.ArityTooHigh, def.addClause(&p65, 0, null));
+    const p16 = [_]Id{0} ** 16;
+    try def.addClause(&p16, 0, null);
+    try std.testing.expectEqual(@as(usize, 16), def.clauses[0].num_patterns);
+    const p17 = [_]Id{0} ** 17;
+    try std.testing.expectError(error.ArityTooHigh, def.addClause(&p17, 0, null));
 }
 
 test "register - TooManyClauses propagates from addClause" {
