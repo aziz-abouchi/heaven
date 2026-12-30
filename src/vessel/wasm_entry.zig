@@ -1213,6 +1213,8 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
     }
 
     const class_count = reader.readInt(u32, .little) catch return;
+    const class_header_remaining = data.len - (fbs.getPos() catch return);
+    if (@as(u64, class_count) * 4 > class_header_remaining) return;
     var new_classes: std.ArrayListUnmanaged(egraph_mod.EClass) = .empty;
     defer {
         for (new_classes.items) |*class| class.deinit();
@@ -1229,7 +1231,8 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
         if (@as(u64, node_count) * 4 > remaining) return;
 
         var eclass = egraph_mod.EClass.init(alloc);
-        errdefer eclass.deinit();
+        var transferred = false;
+        defer if (!transferred) eclass.deinit();
         eclass.nodes.ensureTotalCapacity(alloc, node_count) catch return;
         var k: u32 = 0;
         while (k < node_count) : (k += 1) {
@@ -1238,6 +1241,7 @@ export fn restore_egraph_state(data_ptr: [*]const u8, data_len: u32) void {
             eclass.nodes.appendAssumeCapacity(node_id);
         }
         new_classes.appendAssumeCapacity(eclass);
+        transferred = true;
     }
 
     // Reject trailing bytes so snapshots have one canonical framing.
