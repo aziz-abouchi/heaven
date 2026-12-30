@@ -51,16 +51,16 @@ for name, source_root, output_root in BOOKS:
     if name == "v1":
         summary = (source_root / "SUMMARY.md").read_text(encoding="utf-8")
         for line in summary.splitlines():
-            match = re.match(r"^\\s*- \\[Chapitre (\\d+) — [^]]+\\]\\((\\d{2})-[^)]+\\.md", line)
+            match = re.match(r"^\\s*- \\[Chapitre (\\d+) — [^\\]]+\\]\\((\\d{2}-[^)]+\\.md)", line)
             if not match:
                 continue
             chapter_number = int(match.group(1))
-            filename_number = int(match.group(2))
+            filename_number = int(match.group(2)[:2])
             if chapter_number != filename_number:
                 errors.append(
                     f"v1: navigation labels chapter {chapter_number} for file {match.group(2)}"
                 )
-            source = source_root / f"{match.group(2)}-{line.split('](', 1)[1].split(')', 1)[0].split('-', 1)[1]}"
+            source = source_root / match.group(2)
             if not source.is_file():
                 errors.append(f"v1: chapter source missing for navigation entry {line.strip()}")
                 continue
