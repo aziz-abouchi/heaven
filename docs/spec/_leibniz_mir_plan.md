@@ -282,9 +282,12 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 
 ## Audit des consommateurs de l'ancien évaluateur — 2026-12-30
 
-La commande publique `heaven run` est désormais routée vers le lowering et
-l'interpréteur MIR. `run-mir` ne constitue plus un second moteur : c'est un
-alias de compatibilité. `--mir-interp` est accepté sans effet. Le test CI
+La commande publique `heaven run` et l'ancien `--eval-file` natif sont
+maintenant routés vers le lowering et l'interpréteur MIR. `run-mir` ne
+constitue plus un second moteur : c'est un alias de compatibilité.
+`--mir-interp` est accepté sans effet. Les gardes profondeur/fuites et les
+smokes self-hosting natifs ont été migrés vers `run`. Le fuzzer différentiel
+ne compare plus AST/MIR : MIR est l'oracle unique comparé à QBE/WASM. Le test CI
 `tests/diff/fib25-smoke.sh` couvre `run`, l'alias et
 `compile-qbe examples/fib.hvn`, avec le résultat attendu 75025.
 
@@ -322,3 +325,15 @@ identifie encore des consommateurs effectifs :
 Ne pas confondre l'AST syntaxique (qui reste nécessaire au frontend) avec
 l'évaluateur AST (qui doit disparaître). La bascule CLI ne constitue donc
 pas la suppression complète de l'ancien évaluateur.
+
+
+### Tranche complémentaire — suppression du runner natif AST
+
+Le chemin natif `--eval-file -> runEvalFile -> Heaven.eval` a été supprimé.
+Le flag reste toléré mais délègue maintenant à `heaven run` (MIR). Les
+consommateurs natifs suivants ont été migrés vers `run` : garde de récursion,
+garde de fuites, tests self-hosting lexer/parser et fuzzer différentiel.
+Le fuzzer ne classe plus les écarts comme `AST_SYM`.
+
+Cela ne retire toujours pas `runTestFile`, les usages interactifs/services de
+`Heaven.eval`, ni l'enregistrement de déclarations préalables à QBE/WASM.
