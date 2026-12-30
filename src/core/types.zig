@@ -1529,6 +1529,42 @@ test "HM substitution handles deeply nested arrows iteratively" {
     try std.testing.expectEqual(before_noop, store.len());
 }
 
+test "HM type rendering honors the supplied substitution table" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const variable = try store.sym("_t_external");
+    const int_type = try infer.int();
+    var external = TypeSubst{};
+    defer external.deinit(allocator);
+    try external.put(allocator, "_t_external", int_type);
+
+    const rendered = try infer.typeStr(&external, variable, allocator);
+    defer allocator.free(rendered);
+    try std.testing.expectEqualStrings("Int", rendered);
+    try std.testing.expectEqual(@as(usize, 0), infer.subst.count());
+}
+
+test "HM type rendering rejects cyclic supplied substitutions" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const first = try store.sym("_t_cycle_a");
+    const second = try store.sym("_t_cycle_b");
+    var external = TypeSubst{};
+    defer external.deinit(allocator);
+    try external.put(allocator, "_t_cycle_a", second);
+    try external.put(allocator, "_t_cycle_b", first);
+
+    try std.testing.expectError(error.TypeMismatch, infer.typeStr(&external, first, allocator));
+}
+
 test "HM type rendering preserves dependent binder syntax" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
