@@ -363,3 +363,11 @@ en cas d'échec mémoire.
 Limite importante : l'enregistrement de fonctions dans ce chemin WASM est
 actuellement commenté dans le code source. Cette modification sécurise la
 collecte et le diagnostic d'arité, mais ne réactive pas l'enregistrement.
+
+Un test statique dédié, `tests/wasm_definition_arity_contract.js`, verrouille
+l'utilisation de la constante commune, le rejet avant dépassement du buffer
+et l'absence des deux anciens comportements dangereux (arrêt silencieux à
+huit et conversion d'une erreur d'allocation en identifiant nul). Il est
+exécuté dans le job `static-contracts`. Ce test vérifie le contrat source ;
+la compilation WASM et les tests d'intégration restent les validations
+d'exécution nécessaires.
