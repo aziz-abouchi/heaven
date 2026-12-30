@@ -33,15 +33,15 @@ Le module fournit des algorithmes génériques sur les listes natives :
 Exemples :
 
 ```heaven
-import "stdlib/collections/list.hvn" as L
+import "stdlib/collections/list.hvn" as List
 
-L.list_map (lambda x (+ x 1)) [1, 2, 3]
+List.list_map (lambda x (+ x 1)) [1, 2, 3]
 -- [2, 3, 4]
 
-L.list_take 2 [10, 20, 30]
+List.list_take 2 [10, 20, 30]
 -- [10, 20]
 
-L.list_zip [1, 2] ["a", "b", "c"]
+List.list_zip [1, 2] ["a", "b", "c"]
 -- [Pair 1 "a", Pair 2 "b"]
 ```
 
