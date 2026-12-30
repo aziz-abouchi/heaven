@@ -1983,7 +1983,8 @@ test "HM generalization orders quantified variables deterministically" {
     try std.testing.expectEqualStrings("_t9", scheme.quantified[1]);
 }
 
-\ntest "HM generalization rejects non-type Core terms" {
+
+test "HM generalization rejects non-type Core terms" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
