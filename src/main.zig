@@ -605,8 +605,9 @@ pub fn main() !void {
         return;
     }
     if (std.mem.eql(u8, args[1], "--eval-file") and args.len >= 3) {
-        const test_runner = @import("runtime/test_runner.zig");
-        try test_runner.runEvalFile(allocator, args[2]);
+        // Compatibility alias: native file execution is MIR-only.
+        const run_cmd = @import("commands/run.zig");
+        try run_cmd.runRun(allocator, &.{args[2]});
         return;
     }
     // 3.2a-1 : serveur HTTP Heaven natif (test isolation avant
