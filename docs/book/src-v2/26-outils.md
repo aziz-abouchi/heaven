@@ -47,9 +47,9 @@ LSP (Language Server Protocol) est du JSON-RPC sur stdio, avec un framing
 | `handlers.hvn` | 25 | dispatch des méthodes (`initialize`, `hover`, etc.) |
 | `server.hvn` | 57 | boucle principale |
 
-Total : **139 lignes de Heaven** pour un LSP fonctionnel. Le test
-`tests/test_lsp.hvn` (10 l., 6 assertions) couvre le cœur : `frame`,
-`parse_len`, `parse_body`.
+Le test `tests/test_lsp.hvn` couvre le cœur du framing (`frame`,
+`parse_len`, `parse_body`). Ce test unitaire ne démontre pas à lui seul
+la conformité complète du protocole ni l'intégration avec un éditeur.
 
 ```heaven
 import "lib/lsp/frame.hvn" as F
@@ -67,8 +67,10 @@ MCP (Model Context Protocol) est le protocole qui permet à un LLM de découvrir
 et d'appeler des outils. C'est du JSON-RPC, comme LSP, mais avec une API de
 découverte (`tools/list`, `tools/call`).
 
-Heaven implémente MCP **en .hvn pur** — le LLM peut donc appeler le compilateur
-Heaven via des tools déclarés en Heaven.
+Des composants MCP existent en Heaven (`lib/mcp/`), mais le serveur lancé
+par défaut via `heaven mcp` est une implémentation Zig. La présence d'un
+module `.hvn` ne démontre ni son usage par le serveur par défaut ni la
+parité complète des deux implémentations.
 
 | Fichier | Lignes | Rôle |
 |---|---|---|
@@ -78,8 +80,9 @@ Heaven via des tools déclarés en Heaven.
 | `server.hvn` | 62 | boucle JSON-RPC |
 | `server_loop.hvn` | 6 | boucle externe |
 
-Total : **213 lignes de Heaven**. Deux tests : `tests/test_mcp.hvn` (protocol)
-et `tests/test_mcp_tools.hvn` (tools individuels).
+Les tests `tests/test_mcp.hvn` et `tests/test_mcp_tools.hvn` couvrent des
+parties du protocole et des handlers. Ils ne constituent pas une validation
+end-to-end du serveur MCP par défaut.
 
 ## 3bis. Instantané historique du MCP (audit 2026-11-09)
 
