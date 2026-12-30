@@ -37,6 +37,7 @@ h_index_page unit =
 
 h_ok html = (pair 200 (pair "text/html; charset=utf-8" (pair html nil)))
 h_400 unit = (pair 400 (pair "text/plain; charset=utf-8" (pair "bad request" nil)))
+h_405 unit = (pair 405 (pair "text/plain; charset=utf-8" (pair "method not allowed" nil)))
 h_404 unit = (pair 404 (pair "text/plain; charset=utf-8" (pair "not found" nil)))
 
 handle_hab p =
@@ -60,6 +61,12 @@ handle_api _ =
   let cap = (cap_acquire "egraph:snapshot") in
   let json = (@egraph_snapshot cap) in
   (pair 200 (pair "application/json" (pair json nil)))
+
+handle_valid_request raw req =
+  (if ((req_path req) == "/api/test")
+    (if ((req_method req) == "POST") (handle_api_test raw) (h_405 unit))
+    (if ((req_method req) == "GET") (handle_request req) (h_405 unit)))
+
 
 -- 2026-10-28 : strip query string (?t=123, ?foo=bar). Un serveur
 -- HTTP doit ignorer le query pour le routing FS. Sinon cache-busters
@@ -124,9 +131,7 @@ handle_one_client read_cap write_cap close_cap client_fd =
   let _ = (@store_stats) in
   let resp = (if ((req_method req) == "")
                (h_400 unit)
-               (if ((req_path req) == "/api/test")
-                 (handle_api_test raw)
-                 (handle_request req))) in
+               (handle_valid_request raw req)) in
   let _ = (@store_stats) in
   let response = (format_response_ct resp) in
   let _ = (@store_stats) in
