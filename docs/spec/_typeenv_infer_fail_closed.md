@@ -540,7 +540,7 @@ La précondition de restauration ne se limite pas aux tableaux `Store.nodes` et 
 
 Le format v1 encode les champs scalaires des nœuds et les listes de membres des classes, mais n'encode pas les tables latérales du Store, les spans source, ni les index de l'EGraph (union-find, correspondance nœud-classe, hash-consing et preuves). Une exportation suivie d'une restauration pouvait donc produire un état incomplet sans signaler la perte.
 
-Le nouvel helper `isEgraphSnapshotV1Representable` refuse l'export si l'un de ces champs omis est non vide, ou si un nœud porte un span non vide. `get_egraph_state_ptr` renvoie alors `0` au lieu de publier un snapshot partiel. Les tests couvrent les tables pool/littéraux/interner et un contrat statique vérifie l'ensemble des structures omises.
+Le nouvel helper `isEgraphSnapshotV1Representable` refuse l'export dès que le Store contient un nœud, ou si l'une des structures latérales du Store ou de l'EGraph est non vide. Le rejet de tout Store non vide rend inutile un contrôle distinct des spans dans v1. `get_egraph_state_ptr` renvoie alors `0` au lieu de publier un snapshot partiel. Les tests couvrent les nœuds, les tables pool/littéraux/interner, une classe EGraph et l'état UnionFind ; un contrat statique vérifie l'ensemble des structures omises.
 
 Cette restriction est volontairement conservatrice : elle réduit les états exportables du format v1, mais ne prétend pas rendre v1 complet. La restauration v1 ne reconstruit toujours pas les index EGraph. Un futur format devra sérialiser les données nécessaires et reconstruire/valider les index avant de revendiquer un round-trip sémantique. Aucun gain de performance n'est revendiqué. La compilation et les tests runtime du HEAD exact restent requis.
 
