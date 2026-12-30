@@ -543,3 +543,12 @@ Le format v1 encode les champs scalaires des nœuds et les listes de membres des
 Le nouvel helper `isEgraphSnapshotV1Representable` refuse l'export si l'un de ces champs omis est non vide, ou si un nœud porte un span non vide. `get_egraph_state_ptr` renvoie alors `0` au lieu de publier un snapshot partiel. Les tests couvrent les tables pool/littéraux/interner et un contrat statique vérifie l'ensemble des structures omises.
 
 Cette restriction est volontairement conservatrice : elle réduit les états exportables du format v1, mais ne prétend pas rendre v1 complet. La restauration v1 ne reconstruit toujours pas les index EGraph. Un futur format devra sérialiser les données nécessaires et reconstruire/valider les index avant de revendiquer un round-trip sémantique. Aucun gain de performance n'est revendiqué. La compilation et les tests runtime du HEAD exact restent requis.
+
+
+### Restriction supplémentaire : nœuds exclus du snapshot v1
+
+L'audit du schéma `Node` montre que le couple `tag/payload/aux` ne suffit pas à reconstruire les nœuds de manière générale : les tags `lit` et `sym` dépendent notamment des tables de littéraux et de symboles, absentes du format v1. Les spans seuls ne constituent donc pas le seul problème.
+
+La garde `isEgraphSnapshotV1Representable` refuse désormais tout Store contenant au moins un nœud. Le format v1 ne peut ainsi exporter que l'état vide compatible avec ses champs réellement sérialisés. Un test Zig vérifie explicitement le rejet d'un nœud `unit_lit`, et le contrat statique vérifie cette nouvelle condition.
+
+Cette décision réduit fortement l'utilité de v1, mais évite de qualifier de restaurable un Store dont les références ne peuvent pas être résolues. Le travail utile est désormais un format v2 versionné qui encode les tables et spans, valide les références et reconstruit les index EGraph. Aucun round-trip non vide n'est revendiqué pour v1.
