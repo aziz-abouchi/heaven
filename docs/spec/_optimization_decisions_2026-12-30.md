@@ -73,3 +73,14 @@ Une optimisation ne passe de proposée à implémentée qu'avec un patch et des 
 - Cause : inconnue ; ne pas l'attribuer sans inspection du workflow et des chemins modifiés.
 - Action : capturer le statut tracked/untracked avant/après, enregistrer les chemins, distinguer les sorties ignorées, et rendre non publiable toute campagne dirty tout en autorisant un smoke diagnostique étiqueté.
 - Promotion : baseline propre uniquement si `dirty=false`, arbre/fixtures identifiés et CI exacte verte.
+
+
+### OPT-007 — Garde-fou de provenance avant/après campagne
+
+- Statut : **patch proposé dans `fix/benchmark-clean-tree-provenance`, CI à exécuter**.
+- Observation : le runner ne capturait que `git status --porcelain` au début, sous forme d'un booléen ; il ne conservait ni les chemins modifiés ni l'état post-build/post-exécution.
+- Changement proposé : capturer `git status --porcelain=v2 --untracked-files=all` avant et après les mesures, conserver les lignes brutes, représenter l'indisponibilité de Git par `null`, et agréger `dirty` en état tri-valué. Ajouter `--require-clean-tree` au workflow statistique.
+- Effet attendu : empêcher qu'une campagne sale ou dont la provenance est inconnue soit promue comme baseline ; conserver les chemins qui expliquent le diagnostic.
+- Risque : des fichiers générés non ignorés peuvent rendre le workflow rouge. Le workflow doit restaurer explicitement les fichiers de statut générés avant le contrôle final, sans effacer des modifications sources.
+- Validation requise : tests unitaires du statut tri-valué, test du refus avant campagne, test du refus après mutation, CI exacte et run propre produisant `dirty=false`.
+- Aucun gain de performance d'exécution n'est attendu : il s'agit d'une amélioration de l'intégrité expérimentale.
