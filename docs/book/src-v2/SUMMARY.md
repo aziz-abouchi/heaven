@@ -44,7 +44,7 @@
 - [Chapitre 25 — Hab : le Web natif en Heaven](25-hab.md)
 - [Chapitre 26 — Outils : Heaven parle à lui-même](26-outils.md)
 - [Chapitre 27 — Selfhost : la preuve de concept, pas le compilateur](27-selfhost.md)
-- [Chapitre 28 — `heaven_eval` : un interpréteur en 96 lignes](28-eval.md)
+- [Chapitre 28 — `heaven_eval` : un interpréteur métacirculaire](28-eval.md)
 - [Chapitre 28b — Algèbre symbolique : expand, integrate, solve](28b-magics.md)
 ## Partie IV — Mémoire, lignées et synthèse
 
