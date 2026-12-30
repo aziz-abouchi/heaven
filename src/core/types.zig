@@ -873,20 +873,38 @@ pub const Infer = struct {
     /// The operation restores the previous schemes if inference fails. It does
     /// not roll back Store nodes or substitutions created while attempting the
     /// inference; callers should discard the Infer engine after an error.
+    /// Register a mutually recursive top-level function group as one HM unit.
+    ///
+    /// Repeated names represent multiple equations/clauses of the same function:
+    /// they share one monomorphic placeholder and all clause types are unified.
+    /// Distinct names can refer to each other before any body is inferred.
+    /// Schemes are generalized once per distinct name after every clause passes.
+    ///
+    /// The operation restores previous schemes if inference fails. It does not
+    /// roll back Store nodes or substitutions created during inference; callers
+    /// should discard the Infer engine after an inference error. Final scheme
+    /// installation is allocation-atomic.
     pub fn registerTopLevelBindingGroup(self: *Infer, binding_ids: []const Id) TypeError!void {
         if (binding_ids.len == 0) return;
 
         const Pending = struct {
-            name: []const u8,
             value_id: Id,
-            placeholder: Id,
+            unique_index: usize,
+        };
+        const Unique = struct {
+            name: []const u8,
+            placeholder: Id = expr.NULL,
             previous: ?TypeScheme = null,
         };
         const allocator = self.env.allocator;
         const pending = try allocator.alloc(Pending, binding_ids.len);
         defer allocator.free(pending);
+        const unique = try allocator.alloc(Unique, binding_ids.len);
+        defer allocator.free(unique);
+        var unique_count: usize = 0;
 
-        // Validate the entire group before mutating the HM environment.
+        // Validate every member before changing the HM environment. Repeated
+        // names are intentional: they encode separate equations for one fn.
         for (binding_ids, 0..) |binding_id, index| {
             if (binding_id == expr.NULL or binding_id >= self.store.len())
                 return error.InvalidExprId;
@@ -897,14 +915,21 @@ pub const Infer = struct {
             if (children[0] == expr.NULL) return error.UninitializedBinding;
 
             const name = self.store.interner.resolve(node.payload);
-            for (pending[0..index]) |earlier| {
-                if (std.mem.eql(u8, earlier.name, name))
-                    return error.DuplicateBinding;
+            var unique_index: ?usize = null;
+            for (unique[0..unique_count], 0..) |entry, candidate| {
+                if (std.mem.eql(u8, entry.name, name)) {
+                    unique_index = candidate;
+                    break;
+                }
+            }
+            if (unique_index == null) {
+                unique[unique_count] = .{ .name = name };
+                unique_index = unique_count;
+                unique_count += 1;
             }
             pending[index] = .{
-                .name = name,
                 .value_id = children[0],
-                .placeholder = expr.NULL,
+                .unique_index = unique_index.?,
             };
         }
 
@@ -912,12 +937,12 @@ pub const Infer = struct {
         errdefer {
             while (installed > 0) {
                 installed -= 1;
-                self.restoreScheme(pending[installed].name, pending[installed].previous);
+                self.restoreScheme(unique[installed].name, unique[installed].previous);
             }
         }
 
-        // Install every monomorphic placeholder before checking any RHS.
-        for (pending) |*item| {
+        // Install one monomorphic placeholder per distinct function name.
+        for (unique[0..unique_count]) |*item| {
             item.placeholder = try self.freshTypeVar();
             const quantified = try allocator.alloc([]const u8, 0);
             var mono = TypeScheme{ .ty = item.placeholder, .quantified = quantified };
@@ -929,41 +954,38 @@ pub const Infer = struct {
             installed += 1;
         }
 
-        // Infer all definitions in the environment containing the whole group.
+        // Infer every equation against the same recursive environment and
+        // constrain all equations of a name to the same function type.
         for (pending) |item| {
             const value_type = try self.typeOf(item.value_id);
-            try self.unify(item.placeholder, value_type);
+            try self.unify(unique[item.unique_index].placeholder, value_type);
         }
 
-        // Remove temporary placeholders before generalization. The outer
-        // environment is then exactly the one against which each scheme is
-        // generalized.
+        // Restore the outer environment before generalizing the group.
         while (installed > 0) {
             installed -= 1;
-            self.restoreScheme(pending[installed].name, pending[installed].previous);
+            self.restoreScheme(unique[installed].name, unique[installed].previous);
         }
 
-        const generalized = try allocator.alloc(TypeScheme, pending.len);
+        const generalized = try allocator.alloc(TypeScheme, unique_count);
         defer allocator.free(generalized);
         var generalized_count: usize = 0;
         errdefer {
             for (generalized[0..generalized_count]) |*scheme|
                 self.deinitScheme(scheme);
         }
-        for (pending, 0..) |item, index| {
+        for (unique[0..unique_count], 0..) |item, index| {
             generalized[index] = try self.generalize(item.placeholder);
             generalized_count += 1;
         }
 
-        // Prepare all allocations before mutating the final environment.
-        // This makes the commit phase allocation-free and therefore atomic
-        // with respect to allocator failures.
+        // Prepare every allocation before mutating the final scheme map.
         var new_key_count: usize = 0;
-        for (pending) |item| {
+        for (unique[0..unique_count]) |item| {
             if (!self.schemes.contains(item.name)) new_key_count += 1;
         }
         try self.schemes.ensureUnusedCapacity(new_key_count);
-        const prepared_keys = try allocator.alloc(?[]u8, pending.len);
+        const prepared_keys = try allocator.alloc(?[]u8, unique_count);
         @memset(prepared_keys, null);
         defer {
             for (prepared_keys) |maybe_key| {
@@ -971,15 +993,15 @@ pub const Infer = struct {
             }
             allocator.free(prepared_keys);
         }
-        for (pending, 0..) |item, index| {
+        for (unique[0..unique_count], 0..) |item, index| {
             prepared_keys[index] = if (self.schemes.contains(item.name))
                 null
             else
                 try allocator.dupe(u8, item.name);
         }
 
-        // No operation below this point can allocate or fail.
-        for (pending, 0..) |item, index| {
+        // Allocation-free commit: no partially installed group on OOM.
+        for (unique[0..unique_count], 0..) |item, index| {
             if (self.schemes.getPtr(item.name)) |slot| {
                 var old_scheme = slot.*;
                 slot.* = generalized[index];
