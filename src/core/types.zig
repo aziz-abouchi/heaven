@@ -237,10 +237,24 @@ pub const LinearChecker = struct {
     pub fn formatErrors(self: *LinearChecker, allocator: std.mem.Allocator) ![]u8 {
         var output = std.ArrayListUnmanaged(u8){};
         errdefer output.deinit(allocator);
-        var it = self.declared.iterator();
-        while (it.next()) |entry| {
-            const name = entry.key_ptr.*;
-            const expected = entry.value_ptr.*;
+
+        // Hash-map iteration order is unspecified. Sort names before emitting
+        // diagnostics so identical failures produce byte-identical output.
+        const declared_names = try allocator.alloc([]const u8, self.declared.count());
+        defer allocator.free(declared_names);
+        var declared_it = self.declared.iterator();
+        var declared_index: usize = 0;
+        while (declared_it.next()) |entry| : (declared_index += 1) {
+            declared_names[declared_index] = entry.key_ptr.*;
+        }
+        std.mem.sort([]const u8, declared_names, {}, struct {
+            fn lessThan(_: void, left: []const u8, right: []const u8) bool {
+                return std.mem.lessThan(u8, left, right);
+            }
+        }.lessThan);
+
+        for (declared_names) |name| {
+            const expected = self.declared.get(name).?;
             const actual = self.usage.get(name) orelse .zero;
             const satisfied = switch (expected) {
                 .zero => actual == .zero,
@@ -250,26 +264,38 @@ pub const LinearChecker = struct {
             if (satisfied) continue;
             const line = try std.fmt.allocPrint(
                 allocator,
-                "  linearity violation: {s} expects {s} use(s), observed {s}\n",
+                "  linearity violation: {s} expects {s} use(s), observed {s}\\n",
                 .{ name, expected.format(), actual.format() },
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
         }
-        var used = self.usage.iterator();
-        while (used.next()) |entry| {
-            const name = entry.key_ptr.*;
+
+        const used_names = try allocator.alloc([]const u8, self.usage.count());
+        defer allocator.free(used_names);
+        var used_it = self.usage.iterator();
+        var used_index: usize = 0;
+        while (used_it.next()) |entry| : (used_index += 1) {
+            used_names[used_index] = entry.key_ptr.*;
+        }
+        std.mem.sort([]const u8, used_names, {}, struct {
+            fn lessThan(_: void, left: []const u8, right: []const u8) bool {
+                return std.mem.lessThan(u8, left, right);
+            }
+        }.lessThan);
+
+        for (used_names) |name| {
             if (self.declared.contains(name)) continue;
             const line = try std.fmt.allocPrint(
                 allocator,
-                "  linearity violation: {s} is used but not declared\n",
+                "  linearity violation: {s} is used but not declared\\n",
                 .{name},
             );
             defer allocator.free(line);
             try output.appendSlice(allocator, line);
         }
         if (output.items.len == 0) {
-            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\n");
+            try output.appendSlice(allocator, "  linearity check failed without a classified declaration\\n");
         }
         return try output.toOwnedSlice(allocator);
     }
@@ -1745,6 +1771,30 @@ test "LinearChecker reports a concrete duplicate-use violation" {
     const diagnostics = try checker.formatErrors(std.testing.allocator);
     defer std.testing.allocator.free(diagnostics);
     try std.testing.expect(std.mem.indexOf(u8, diagnostics, "x expects 1 use(s), observed many") != null);
+}
+
+test "LinearChecker diagnostics are deterministic across insertion order" {
+    var first = LinearChecker.init(std.testing.allocator);
+    defer first.deinit();
+    var second = LinearChecker.init(std.testing.allocator);
+    defer second.deinit();
+
+    try first.declare("zeta", .one);
+    try first.declare("alpha", .one);
+    try first.use("zeta");
+    try first.use("orphan_z");
+
+    try second.declare("alpha", .one);
+    try second.declare("zeta", .one);
+    try second.use("orphan_z");
+    try second.use("zeta");
+
+    const first_text = try first.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(first_text);
+    const second_text = try second.formatErrors(std.testing.allocator);
+    defer std.testing.allocator.free(second_text);
+    try std.testing.expectEqualStrings(first_text, second_text);
+    try std.testing.expect(std.mem.indexOf(u8, first_text, "orphan_z is used but not declared") != null);
 }
 
 test "LinearChecker rejects used names without declarations" {
