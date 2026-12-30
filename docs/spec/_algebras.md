@@ -6,6 +6,41 @@
 
 ---
 
+## État d'implémentation vérifié — 2026-12-30
+
+La source actuelle est `stdlib/fantasy_land.hvn`. Elle déclare les
+classes et instances suivantes avec dispatch explicite à l'exécution :
+
+| Classe | Instances déclarées |
+|---|---|
+| Setoid | List, Maybe |
+| Ord | Int |
+| Semigroup | List |
+| Monoid | List |
+| Functor | List, Maybe |
+| Apply | List |
+| Applicative | List, Maybe |
+| Chain | List, Maybe |
+| Monad | List, Maybe |
+| Foldable | List |
+
+`Traversable` est TODO dans le module. Cette liste décrit les déclarations
+du fichier, pas une résolution statique de contraintes dans tout le
+langage. Les fonctions de dispatch appellent `@dispatch_instance` avec
+le nom de classe, le type et l'opération. Les déclarations d'instances
+ne font pas vérifier leurs lois par le compilateur.
+
+`core/std/quickcheck.hvn` fournit des tests de propriétés déterministes
+avec seed, rapport de contre-exemple et shrinking borné. Les tests de
+`tests/test_quickcheck.hvn` vérifient cet outil. Le fichier
+`tests/test_laws.hvn` contient des exemples fixes de propriétés ; il
+ne certifie pas toutes les lois de toutes les instances.
+
+**Portée de la suite du document :** les sections ci-dessous conservent
+la hiérarchie et les objectifs de conception historiques de Fantasy Land.
+Elles ne doivent pas être lues comme une liste de capacités toutes livrées,
+ni comme une spécification de résolution statique déjà implémentée.
+
 ## 1. Objectif
 
 Heaven V1 doit supporter les structures algebriques communes
@@ -27,7 +62,7 @@ Fantasy Land. Cette specification definit :
 Exemple : un **monoide** est un ensemble de valeurs muni d'une
 operation `concat` associative et d'un element neutre `empty`.
 
-En Heaven V1, une algebre est une **type class** :
+La forme ci-dessous est une **syntaxe cible historique** ; elle n'est pas le contrat d'implémentation actuel :
 
     class Monoid a where
       concat : a -> a -> a
@@ -214,8 +249,9 @@ Dependances resolues dans l'ordre :
 
 ## 7. Tests des lois
 
-Un fichier dedie `tests/test_laws.hvn` verifie les lois sur les
-instances existantes. Exemples :
+Un fichier `tests/test_laws.hvn` contient des tests fixes de propriétés
+sur les fonctions de base. Il ne couvre pas exhaustivement les instances
+Fantasy Land et ne démontre pas leurs lois. Exemples :
 
     -- Functor List : identite
     test "Functor List identity": (fmap id (list 1 2 3)) == (list 1 2 3)
@@ -231,17 +267,20 @@ pas, elle n'est pas enregistree.
 
 ---
 
-## 8. Ce qui manque pour V1
+## 8. Limites actuelles et étapes restantes
 
-L'implementation des algebres exige **HKT** (Higher-Kinded Types) :
-un parametre de type qui est lui-meme un constructeur de type.
+Le module `stdlib/fantasy_land.hvn` utilise des noms de types explicites
+et `@dispatch_instance` à l'exécution. Il ne fournit pas encore une
+résolution générique de contraintes telle que `Functor f => ...` intégrée
+au typechecker, ni une recherche d'instance implicite et statiquement
+résolue. La couverture des classes et des instances reste celle de la
+matrice ci-dessus ; `Traversable` est TODO.
 
-    class Functor f where        -- f est higher-kinded
-      fmap : (a -> b) -> f a -> f b
-
-Heaven V0.5 a les bases (types en position d'argument), mais pas
-l'**unification bidirectionnelle** ni les **type classes generiques**.
-Voir `docs/ROADMAP.md` section V1.
+Les lois ne sont pas prouvées par la déclaration `instance`. QuickCheck
+et les tests fixes peuvent découvrir des contre-exemples sur leurs
+échantillons, mais ne constituent pas une preuve universelle. Une future
+intégration devra séparer clairement le dispatch runtime, les contraintes
+statiques, les tests de propriétés et les preuves vérifiées par un noyau.
 
 ---
 
