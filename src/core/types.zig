@@ -993,6 +993,20 @@ pub const Infer = struct {
 
 // ─── Tests ───
 
+test "infer — fresh type variable skips interned user names" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    const occupied = try store.sym("_t0");
+    var inf = Infer.init(&store, allocator);
+    defer inf.deinit();
+
+    const fresh = try inf.freshTypeVar();
+    try std.testing.expect(fresh != occupied);
+    try std.testing.expectEqualStrings("_t1", store.interner.resolve(store.get(fresh).payload));
+    try std.testing.expectEqual(@as(u32, 2), inf.next_var);
+}
+
 test "infer — fresh type variable counter rejects overflow without mutation" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
