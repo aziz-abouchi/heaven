@@ -114,3 +114,15 @@ suivantes conservent le refus des identifiants réellement inconnus :
 Ces comportements sont des compatibilités ciblées du REPL, pas un prétexte
 pour réintroduire un type inconnu permissif. La nouvelle CI doit valider les
 doctests des deux chapitres concernés et les suites complètes.
+
+
+## Format des constructeurs de types appliqués
+
+Le test des constructeurs de liste a révélé que `Store.apply` stocke le
+calle dans le premier emplacement de `span_a`, en plus de `node.payload`.
+Le formateur HM omettait cet emplacement pour les flèches mais pas pour les
+autres constructeurs ; `List Int` était donc affiché `List(...)`. Le
+formateur saute maintenant le slot du callee et rend chaque argument de
+constructeur dans l'ordre. Cela corrige aussi le rendu des constructeurs
+paramétrés à plusieurs arguments. La sémantique d'inférence et le type inféré
+ne sont pas modifiés par cette correction.
