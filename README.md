@@ -11,7 +11,7 @@ plus large (compilation certifiée, auto-hébergement, interopérabilité et
 runtime distribué) reste jalonnée par des critères explicites. Elle ne doit
 pas être confondue avec l'état livré.
 
-> **État éditorial du README : 2026-12-29.** Les capacités évoluent avec le
+> **État éditorial du README : 2026-12-30.** Les capacités évoluent avec le
 > dépôt. Pour une fonctionnalité précise, consulter le statut, les tests et
 > les contrats du sous-système concernés. Les documents de vision et de
 > roadmap ne constituent pas des preuves d'implémentation.
@@ -107,8 +107,11 @@ compilable, pas qu'elle a été compilée avec succès.
 
 Le dernier instantané éditorial de statut dans
 [`docs/STATUS.md`](docs/STATUS.md) et `docs/status.json` est daté du
-**2026-12-25**. Il synthétise les jalons récents, mais ne remplace pas
-la vérification du code, des tests et de la CI avant une décision ou une annonce. Les limites connues
+**2026-12-25**. Il s'agit d'un snapshot historique, non rafraîchi sur le
+HEAD du 2026-12-30 ; son audit sémantique et sa régénération sont suivis
+par [#858](https://github.com/aziz-abouchi/heaven/issues/858). Il synthétise
+les jalons récents, mais ne remplace pas la vérification du code, des tests
+et de la CI avant une décision ou une annonce. Les limites connues
 sont également consignées dans
 [`docs/spec/_runtime_gaps.md`](docs/spec/_runtime_gaps.md),
 [`docs/BACKENDS.md`](docs/BACKENDS.md) et
@@ -289,26 +292,3 @@ Apache-2.0.
 
 ---
 
-## 🏆 Jalons Récents (Session 49 - Décembre 2026)
-
-Le projet Heaven a franchi des étapes majeures vers le self-hosting et la théorie des types :
-
-### ✅ Fonctionnalités Validées
-- **Types Dépendants** : Support opérationnel pour les types dépendants (ex: `data Vec n`, `append : Vec n -> Vec m -> Vec (add n m)`). Le typechecker (`elab.zig`) gère déjà `Pi`, `Sigma` et l'unification arithmétique.
-- **Compilation QBE** : Le binaire possède une commande `compile-qbe` mature qui génère des exécutables natifs via le backend QBE.
-- **Self-Hosting (Voie C)** : 
-  - Émetteur QBE textuel écrit *en Heaven* (B3.1/B3.2), capable de générer des fonctions, appels, sauts (`jmp`, `jnz`) et allocations.
-  - Micro-parser S-expr fonctionnel en Heaven (B3.1-f) pour transformer des `TokenList` en AST MIR.
-  - Règles de design documentées (`docs/HEAVEN_DESIGN_PATTERNS.md`) pour garantir la robustesse du pattern matching sur les ADT.
-
-### 🗺️ Roadmap Self-Hosting (Status)
-- [x] **Phase A** : Closures MIR, TCO, limites de récursion, leak check strict.
-- [x] **Phase B0** : Dump S-expr canonique.
-- [x] **Phase B3.1** : Émission QBE de base en Heaven (Reg, Instr, Block).
-- [x] **Phase B3.2** : Compilateur MIR étendu (Const, Binop, Call, Jmp, Ret) avec types séparés pour la robustesse.
-- [x] **Phase B3.3** : Fondations du lexer (TokenList) et intégration au pipeline `tests/diff`.
-- [ ] **Phase B4** : Point fixe du bootstrap (compiler Heaven avec Heaven).
-
-### 🔬 Horizons Théoriques
-- **HoTT** : Modélisation exécutable des Quotients, Path Types et Proof Irrelevance.
-- **π-calcul** : Modélisation des Acteurs, Canaux et Messages pour la concurrence distribuée.

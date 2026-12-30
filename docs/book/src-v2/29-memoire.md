@@ -26,7 +26,7 @@ permettre de raisonner sur les libérations et les réutilisations.
 Cette propriété est théorique : une annotation de multiplicité ne
 suffit pas, à elle seule, à libérer ou réutiliser une allocation.
 
-> **État réel (2026-12-25).** Dans le chemin concerné de
+> **État réel (2026-12-30).** Dans le chemin concerné de
 > `src/core/expr_parser.zig`, `countSymUses` contrôle localement
 > `linear` (`uses == 1`) et `erased` (`uses == 0`). `many` n'impose
 > aucune contrainte. Pour `erased`, la valeur est parsée puis le corps
@@ -37,8 +37,11 @@ suffit pas, à elle seule, à libérer ou réutiliser une allocation.
 > les paramètres, leurs quantités/types et le type de retour. Le
 > TypeChecker reconstruit un type Π pour les signatures complètement
 > annotées et rejette les arguments de type incompatible. Les quantités
-> ne sont pas encore enforcees ; les signatures ne sont pas propagées
-> au MIR et tous les chemins historiques ne sont pas encore couverts.
+> ne sont pas encore enforcees globalement. Le MIR possède une table sparse
+> de métadonnées par registre pour certaines valeurs explicitement annotées
+> (type logique, quantité, représentation, layout/provenance facultatifs).
+> Les signatures Core complètes, les résultats de toutes les instructions
+> et l'usage des quantités ne sont pas propagés/vérifiés de bout en bout.
 
 ## 2. Les multiplicités : bindings et paramètres
 
@@ -63,7 +66,9 @@ Depuis M0a (PR #48), les signatures des fonctions prises en charge sont
 propagées au Core Store. Le TypeChecker reconstruit un type Π pour les
 signatures complètement annotées et vérifie la compatibilité des arguments.
 Les quantités sont conservées mais leur nombre d'utilisations n'est pas encore
-vérifié ; les signatures ne sont pas encore propagées au MIR.
+vérifié. Le MIR possède maintenant une table sparse de métadonnées par
+registre pour les valeurs explicitement annotées ; la propagation des
+signatures Core complètes, y compris les résultats, reste incomplète.
 
 Un résultat obtenu avec `heaven run` sur un binding `let` démontre le
 comportement de ce chemin d'exécution, pas l'application globale des
@@ -90,8 +95,9 @@ Cette observation est limitée à ce chemin. Elle ne prouve pas
 une élimination uniforme dans le REPL, le Core ou les backends.
 Les signatures prises en charge sont propagées au Core et les types
 d'arguments sont vérifiés lorsqu'elles sont complètement annotées.
-Les quantités ne sont toutefois pas enforcees et le MIR ne les transporte
-pas encore.
+Le MIR peut transporter des métadonnées de quantité pour certains
+registres annotés, mais la propagation des signatures complètes et
+l'enforcement des multiplicités ne sont pas terminés.
 
 ## 4. Ownership linéaire : ce qui reste à construire
 
@@ -131,7 +137,7 @@ garantit donc pas cette réutilisation.
 Cet exemple décrit un objectif d'optimisation, pas une propriété
 du code généré.
 
-## 6. État réel (2026-12-25)
+## 6. État réel (2026-12-30)
 
 | Fonctionnalité | État |
 |---|---|
@@ -142,14 +148,19 @@ du code généré.
 | Propagation des signatures au Core | Implémentée pour les déclarations prises en charge (M0a, PR #48) |
 | Vérification des types d'arguments | Implémentée pour les signatures complètement typées |
 | Vérification d'usage des quantités 0/1/ω | Non implémentée |
-| Propagation des signatures au MIR | Non implémentée (M0b) |
+| Métadonnées de valeurs MIR | Fondations partielles : table sparse par registre (type logique, quantité, représentation, layout/provenance facultatifs) ; toutes les instructions ne sont pas typées |
+| Propagation complète des signatures Core vers MIR | Incomplète : paramètres sélectionnés et transformations couvertes, pas toutes les signatures/résultats |
 | Érasure uniforme dans tous les chemins | Non garantie |
 | Drop-reuse mémoire | Non implémenté |
 
 `countSymUses` réalise le contrôle local des bindings dans les
 chemins de parsing concernés. `LinearChecker` existe dans
 `src/core/types.zig`, mais il ne constitue pas une preuve que la
-vérification QTT est intégrée à l'élaboration des fonctions.
+vérification QTT est intégrée à l'élaboration des fonctions. Les
+métadonnées MIR sont décrites dans
+[`docs/spec/_mir_typed_metadata_m1.md`](../../spec/_mir_typed_metadata_m1.md) :
+leur validation est distincte de la validation structurelle et SSA, et
+ne prouve ni l'usage correct des quantités ni l'ownership.
 
 Le test `tests/qtt/erased_runtime.hvn` vérifie le saut d'évaluation
 dans le chemin testé. Il ne démontre pas une érasure uniforme
@@ -197,7 +208,7 @@ ou un nombre de sessions restant sans mesure technique vérifiable.
 > complète, l'érasure uniforme et l'exploitation mémoire restent
 > des objectifs.
 
-## 9. Régions physiques et modèle de durée de vie (2026-12-25)
+## 9. Régions physiques et modèle de durée de vie (snapshot 2026-12-25)
 
 Heaven ne vise ni GC traçant ni heap généraliste d'objets pour les valeurs du langage. Les allocations du compilateur bootstrap et le backing storage des régions utilisent encore des allocateurs hôtes ; ce n'est pas une garantie d'absence de toute réservation mémoire dynamique.
 

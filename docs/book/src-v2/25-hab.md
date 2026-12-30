@@ -14,8 +14,9 @@ serveur statique en Heaven pur. Ce qui manque, c'est le **côté
 navigateur** : un composant qui prend un modèle, le rend, et le met
 à jour.
 
-Hab est ce framework. Il tient en **5 modules** (`lib/hab/*.hvn`) et
-**9 tests** dans `tests/hab/` :
+Hab est ce framework. Ses modules Heaven se trouvent dans `lib/hab/`
+et leurs tests dans `tests/hab/`. Les nombres de fichiers et de tests
+sont des détails de dépôt, pas un contrat de l'API :
 
 | Module | Rôle | Tests |
 |---|---|---|
@@ -23,10 +24,16 @@ Hab est ce framework. Il tient en **5 modules** (`lib/hab/*.hvn`) et
 | `render` | HTML par catamorphisme | 3 (`render_basic`, `render_quickcheck`, `render_smocker`) |
 | `router` | dispatch par route, optiques | 3 (`router_basic`, `router_quickcheck`, `router_smocker`) |
 
-**Ce qui est testé** : les trois. **Ce qui n'est pas testé** : le
-runtime navigateur (chapitre 27 §4, à vérifier dans le repo). Le
-serveur HTTP ch. 24 sert des fichiers statiques ; Hab est censé
-servir du **dynamique** — mais c'est la cible, pas l'état.
+**Ce qui est testé** : les modules MVU, rendu HTML et routage ont des
+tests ciblés. Le runtime navigateur possède un prototype WASM exécutable
+restreint, mais pas de suite DOM automatisée complète. Le serveur HTTP
+(ch. 24) sert des fichiers statiques et plusieurs routes `/hab` ; cela
+ne signifie pas que le runtime Hab dynamique (model/update/render dans
+le navigateur) est déjà une intégration complète. En particulier, la page
+`/hab/ide` actuelle est un shell HTML avec un simple buffer local :
+`Open`, `Save`, `Build`, `Test`, `Run` et `Proof` sont désactivés ; aucun
+workspace natif, diagnostic compilateur ou service de preuve n'est raccordé.
+`/hab/repl` et `/hab/dashboard` embarquent encore des frames distinctes.
 
 > **Capot d'entrée.** Ce chapitre décrit Hab **tel qu'il est testé**,
 > pas tel qu'il est rêvé. Quand un bout est cible (runtime navigateur,

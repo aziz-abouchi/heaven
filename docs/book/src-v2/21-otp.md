@@ -119,14 +119,19 @@ pid reçoit "EXIT" dans sa mailbox au lieu de mourir. Base du superviseur.
 > (2/2) vérifie que le `Pid` change — pas que l'état survit. C'est
 > un choix assumé : V0 ne promet pas la persistance d'état.
 
-## Théorèmes prouvés (par tests)
+## Propriétés de conception (non certifiées formellement)
 
-1. HKT : Strategy : ∀h. (h, Children) → Children (uniforme en h)
-2. Endofunctor : S : End(Children)
-3. Préservation : |S(c)| = |c|
-4. Idempotence : S ∘ S = S
-5. Optique : fst/snd = Lens(State, Children)
-6. Dualité MPST : ?Exit. !Restart* (chapitre 30)
+Les formules ci-dessous sont des invariants et analogies de conception.
+Elles ne sont ni des théorèmes démontrés par les tests, ni des preuves
+acceptées par le noyau formel. Les tests du superviseur vérifient
+uniquement des scénarios finis décrits plus loin.
+
+1. **Uniformité visée** : Strategy : ∀h. (h, Children) → Children.
+2. **Modèle** : S : End(Children), une transformation de l'ensemble des enfants.
+3. **Préservation visée** : |S(c)| = |c| pour les transformations qui ne créent ni ne retirent d'enfants.
+4. **Idempotence visée** : S ∘ S = S lorsque la stratégie et l'état sont inchangés.
+5. **Analogie optique** : fst/snd peuvent être étudiés comme une Lens(State, Children).
+6. **Lien MPST** : la dualité des messages Exit/Restart est une propriété de protocole à spécifier séparément.
 
 > **Sous le capot** — L'arbre de supervision est une **structure
 > de données** dans le Store.
@@ -171,15 +176,17 @@ pid reçoit "EXIT" dans sa mailbox au lieu de mourir. Base du superviseur.
 >   V0 redémarre **toujours** (pas de limite, pas de backoff). Un
 >   enfant qui crash en boucle crash le superviseur.
 >
-> **Théorèmes prouvés** (chapitre 4, tests) : `restart_one`,
-> `restart_all`, `trap_exit`, `link` bidirectionnel. Ce sont les
-> **propriétés de base** — pas la stabilité sous charge (pas testée).
-> Voir `tests/otp2_*.hvn` (26 tests) pour les détails.
+> **Propriétés exercées par les tests** (chapitre 4) : `restart_one`,
+> `restart_all`, `trap_exit`, `link` bidirectionnel. Ce sont des tests
+> de comportement, pas des théorèmes formellement prouvés. Ils ne
+> démontrent pas la stabilité sous charge, qui reste à tester.
+> Voir `tests/otp2_*.hvn` pour le corpus correspondant.
 >
 > **Lien avec `_concurrency.md` C4** : la spec C4 (structured
 > concurrency) est **tranchée** — superviseurs + acteurs + links.
-> L'implémentation V0 est **conforme** à la spec pour les
-> propriétés testées, mais pas pour `Registry`/`DynamicSupervisor`/
+> L'implémentation V0 satisfait les propriétés de la spec qui sont
+> effectivement testées ; cela ne démontre pas la conformité complète
+> à la spec. `Registry`/`DynamicSupervisor`/
 > `ChildSpec` (chantiers futurs).
 
 ## Limites

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" font-family="monospace">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="alg-title alg-desc" viewBox="0 0 800 300" font-family="monospace">
   <rect width="800" height="300" fill="#0a0a0a"/>
   <text x="400" y="40" text-anchor="middle" fill="#00ff41" font-size="20">Hierarchie Fantasy Land</text>
 
