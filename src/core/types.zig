@@ -1924,21 +1924,65 @@ test "HM top-level binding group commit remains atomic under allocation failure"
     }
 }
 
-test "HM top-level binding groups reject duplicate names before mutation" {
+test "HM top-level binding groups unify repeated function equations" {
     const allocator = std.testing.allocator;
     var store = Store.init(allocator);
     defer store.deinit();
     var infer = Infer.init(&store, allocator);
     defer infer.deinit();
 
-    const one = try store.int(1);
-    const first = try store.bind("duplicate_group_name", one);
-    const second = try store.bind("duplicate_group_name", one);
+    const first_arg = try store.sym("equation_first_arg");
+    const first = try store.bind(
+        "equation_identity",
+        try store.lambdaNative(&.{"equation_first_arg"}, first_arg),
+    );
+    const second_arg = try store.sym("equation_second_arg");
+    const second = try store.bind(
+        "equation_identity",
+        try store.lambdaNative(&.{"equation_second_arg"}, second_arg),
+    );
+
+    try infer.registerTopLevelBindingGroup(&.{ first, second });
+
+    const int_call = try store.lowerRec(
+        try store.apply(try store.sym("equation_identity"), &.{try store.int(3)}),
+    );
+    const bool_call = try store.lowerRec(
+        try store.apply(try store.sym("equation_identity"), &.{try store.boolean(false)}),
+    );
+    const int_type = try infer.typeOf(int_call);
+    const bool_type = try infer.typeOf(bool_call);
+    const int_text = try infer.typeStr(&infer.subst, int_type, allocator);
+    defer allocator.free(int_text);
+    const bool_text = try infer.typeStr(&infer.subst, bool_type, allocator);
+    defer allocator.free(bool_text);
+    try std.testing.expectEqualStrings("Int", int_text);
+    try std.testing.expectEqualStrings("Bool", bool_text);
+}
+
+test "HM top-level binding groups reject incompatible equations" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var infer = Infer.init(&store, allocator);
+    defer infer.deinit();
+
+    const first_arg = try store.sym("equation_int_arg");
+    const first_body = try store.binop("+", first_arg, try store.int(1));
+    const first = try store.bind(
+        "equation_conflict",
+        try store.lambdaNative(&.{"equation_int_arg"}, first_body),
+    );
+    const second = try store.bind(
+        "equation_conflict",
+        try store.lambdaNative(&.{"equation_bool_arg"}, try store.boolean(true)),
+    );
+
     try std.testing.expectError(
-        error.DuplicateBinding,
+        error.TypeMismatch,
         infer.registerTopLevelBindingGroup(&.{ first, second }),
     );
-    try std.testing.expect(!infer.schemes.contains("duplicate_group_name"));
+    try std.testing.expect(!infer.schemes.contains("equation_conflict"));
 }
 
 test "HM top-level binding groups validate all members before mutation" {
