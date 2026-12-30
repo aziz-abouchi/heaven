@@ -203,3 +203,22 @@ de son propre corps, conformément à la restriction HM usuelle. Elle ne
 couvre pas encore les groupes mutuellement récursifs, les fonctions à
 plusieurs clauses, les gardes ni les motifs destructurants. La validation
 reste conditionnée à la CI du HEAD exact.
+
+
+## Borne explicite de la projection des clauses REPL
+
+La reconstruction temporaire d'une lambda utilise un tampon local de huit
+noms de paramètres. Sans garde sur `num_patterns`, une définition REPL à
+neuf paramètres pouvait indexer ce tampon hors limites avant l'inférence.
+Les deux points d'entrée qui effectuent cette projection
+(`Heaven.evalTypeExpr` et `commands.meta.typeOf`) refusent désormais la
+projection lorsque le nombre de motifs dépasse huit. Le chemin retombe alors
+sur l'inférence ordinaire, qui produit un diagnostic pour le nom de fonction
+non importé au lieu de risquer un accès mémoire invalide.
+
+Un test enregistre une fonction à neuf paramètres puis vérifie que
+`:type many` renvoie un diagnostic sans déclencher de dépassement de tampon.
+Cette limite est une restriction de compatibilité du chemin REPL, pas une
+limite du langage ou de son arité générale. Une future projection dynamique
+pourra supprimer cette borne avec une allocation contrôlée et une gestion
+d'échec explicite.

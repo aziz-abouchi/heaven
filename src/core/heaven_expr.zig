@@ -4592,7 +4592,7 @@ const id = try self.qualifyCtorPattern(parsed);
         if (self.engine.fns.get(query_name)) |definition| {
             if (definition.ctor_arity == null and definition.num_clauses == 1) {
                 const clause = definition.clauses[0];
-                if (clause.guard == null and clause.num_patterns > 0) {
+                if (clause.guard == null and clause.num_patterns > 0 and clause.num_patterns <= 8) {
                     var params: [8][]const u8 = undefined;
                     var supported = true;
                     for (clause.patterns[0..clause.num_patterns], 0..) |pattern_id, index| {
@@ -6784,6 +6784,22 @@ test "evalTypeExpr does not project multi-clause REPL functions" {
     try std.testing.expect(std.mem.startsWith(u8, second, "✓"));
 
     const inferred = try heaven.evalTypeExpr("classify");
+    defer allocator.free(inferred);
+    try std.testing.expect(std.mem.startsWith(u8, inferred, "type error:"));
+}
+
+test "evalTypeExpr safely rejects REPL functions with more than eight parameters" {
+    const allocator = std.testing.allocator;
+    var heaven = try Heaven.init(allocator);
+    defer heaven.deinit();
+
+    const registered = try heaven.eval("many a b c d e f g h i = a");
+    defer allocator.free(registered);
+    try std.testing.expect(std.mem.startsWith(u8, registered, "✓"));
+
+    // The projection uses a fixed-size parameter buffer. A wider clause must
+    // be rejected by the projection guard, never index beyond that buffer.
+    const inferred = try heaven.evalTypeExpr("many");
     defer allocator.free(inferred);
     try std.testing.expect(std.mem.startsWith(u8, inferred, "type error:"));
 }

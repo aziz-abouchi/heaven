@@ -148,7 +148,7 @@ pub fn typeOf(cmds: anytype, input: []const u8) anyerror![]u8 {
         if (definition.num_clauses == 1) {
             const clause = definition.clauses[0];
             var params: [8][]const u8 = undefined;
-            var supported = clause.num_patterns > 0;
+            var supported = clause.num_patterns > 0 and clause.num_patterns <= 8;
             for (clause.patterns[0..clause.num_patterns], 0..) |pattern_id, index| {
                 if (pattern_id >= cmds.store.len()) {
                     supported = false;
