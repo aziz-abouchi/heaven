@@ -27,7 +27,6 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 - [`../PRODUCT_ROADMAP.md`](../PRODUCT_ROADMAP.md) — jalons produit Heaven / River et critères d'acceptation.
 - [`_versioning_policy.md`](./_versioning_policy.md) — SemVer, versions indépendantes des composants et gates Correctness/GREEN/FAST.
 - [`../LEARNING_GUIDE.md`](../LEARNING_GUIDE.md) — lignées pédagogiques et protocole de comparaison, dont Cubical Agda.
-- [`_workstreams.md`](./_workstreams.md) — gouvernance des quatre rails parallèles A/B/C/D et critères de fusion.
 
 - [`_diagnostics_contract.md`](./_diagnostics_contract.md) — contrat des diagnostics structurés, codes stables, causes, aides, CLI/LSP/Hab et critères de qualité. Première tranche implémentée ; couverture complète à construire.
 - [`_developer_experience.md`](./_developer_experience.md) — boucle de développement vérifiable, provenance, commandes autorisées, impact sémantique, recipes, capsules de panne et garde-fous ; spécification proposée, non implémentation complète.
@@ -91,7 +90,9 @@ Index des documents descriptifs, historiques, des spécifications et des décisi
 
 - [`_quickcheck.md`](./_quickcheck.md) — contrat QuickCheck : générateurs déterministes, seeds, rapports d'échec et shrinking borné.
 
-## Bugs actifs (documentés, non corrigés)
+## Bugs signalés dans des audits historiques — à revalider
+
+> Cette liste contient des constats datés, dont certains peuvent avoir été corrigés depuis. Elle n'est pas un registre fiable des bugs actifs au HEAD courant. Vérifier issues, code et CI avant de présenter un élément comme encore ouvert.
 - `_check_validator_bug.md` — `heaven check` / `parse` (tree-sitter)
   faux positifs sur fichiers valides. Contournement : `--run-test`.
 - `_module_value_ref_bug.md` — référence qualifiée à une valeur de
