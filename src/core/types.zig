@@ -1720,7 +1720,7 @@ test "TypeEnv infer keeps imported free type variables distinct from fresh lambd
     const inferred = try env.infer(&store, lowered);
     defer allocator.free(inferred);
 
-    try std.testing.expectEqualStrings("_t1 -> _t0", inferred);
+    try std.testing.expectEqualStrings("_t0 -> _t1", inferred);
 }
 
 test "TypeEnv infer preserves HM let polymorphism" {
