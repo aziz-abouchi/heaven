@@ -1532,7 +1532,14 @@ test "HM type rendering preserves dependent binder syntax" {
     const binder = try store.sym("x");
     const int_type = try infer.int();
     const bool_type = try infer.boolType();
-    const dependent = try store.bindSymWithBody(store.get(binder).payload, int_type, bool_type);
+    const domain = try store.pushSpan(&.{int_type});
+    const dependent = try store.addNode(.{
+        .tag = .bind,
+        .payload = store.get(binder).payload,
+        .aux = bool_type,
+        .span_a = domain,
+        .span_b = expr.Span.EMPTY,
+    });
     const rendered = try infer.typeStr(&infer.subst, dependent, allocator);
     defer allocator.free(rendered);
     try std.testing.expectEqualStrings("Π(x:Int).Bool", rendered);
