@@ -21,6 +21,13 @@ try {
   await editor.fill('fn main = 42');
   assert.equal(await page.locator('#count').innerText(), '12');
   assert.equal(await editor.inputValue(), 'fn main = 42');
+  await editor.press('Tab');
+  assert.equal(await editor.inputValue(), 'fn main = 42  ');
+  assert.equal(await page.locator('#count').innerText(), '14');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.title(), 'Heaven Studio');
+  assert.equal(await page.locator('#source').isVisible(), true);
 
   for (const action of ['Open', 'Save', 'Build', 'Test', 'Run', 'Proof']) {
     const button = page.getByRole('button', { name: action });
