@@ -774,6 +774,14 @@ pub const Infer = struct {
     }
 
     fn resolveType(self: *Infer, ty: Id) TypeError!Id {
+        return self.resolveTypeInSubst(&self.subst, ty);
+    }
+
+    fn resolveTypeInSubst(
+        self: *Infer,
+        subst: *const TypeSubst,
+        ty: Id,
+    ) TypeError!Id {
         var current = ty;
         var traversed: usize = 0;
         while (true) {
@@ -782,12 +790,12 @@ pub const Infer = struct {
             if (node.tag != .sym) return current;
             const name = self.store.interner.resolve(node.payload);
             if (!isTypeVariable(name)) return current;
-            const replacement = self.subst.get(name) orelse return current;
+            const replacement = subst.get(name) orelse return current;
 
             // Substitution is acyclic by the occurs check. Keep resolution
             // iterative nevertheless: malformed/cyclic tables must fail
             // closed instead of overflowing the native call stack.
-            if (traversed >= self.subst.count()) return error.TypeMismatch;
+            if (traversed >= subst.count()) return error.TypeMismatch;
             traversed += 1;
             current = replacement;
         }
@@ -1239,7 +1247,6 @@ pub const Infer = struct {
     }
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
-        _ = subst;
         const Task = union(enum) {
             node: Id,
             text: []const u8,
@@ -1259,7 +1266,7 @@ pub const Infer = struct {
                         try output.append(allocator, '?');
                         continue;
                     }
-                    const resolved = try self.resolveType(id);
+                    const resolved = try self.resolveTypeInSubst(subst, id);
                     const node = self.store.get(resolved);
                     switch (node.tag) {
                         .sym => {
