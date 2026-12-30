@@ -275,3 +275,23 @@ vient en P1+, en sessions séparées, quand la séquence est actée.*
 `src/core/types.zig:84-199`, `src/core/semantic.zig:18`,
 `src/runtime/actor/mailbox.zig`, `src/core/mpst.zig`.
 
+
+## Checkpoint d'implementation — 2026-12-30
+
+La commande publique heaven run FILE est câblée sur le lowering MIR partagé et
+l'interpréteur MIR. run-mir reste uniquement un alias de compatibilité ; il ne
+désigne plus un deuxième moteur. --mir-interp est accepté comme ancien flag
+sans effet. L'évaluateur AST est isolé derrière --eval-file, réservé à l'oracle
+différentiel et aux tests de migration.
+
+La suite tests/diff/run.sh compare l'oracle AST à run, puis vérifie que run-mir
+est strictement le même chemin. Les écarts AST/MIR restent visibles et
+bloquants ; la bascule ne signifie pas que toutes les fonctionnalités du
+langage sont déjà abaissées en MIR.
+
+Reproduction fib du 2026-12-30 : examples/fib.hvn atteint 75025 avec
+l'interpréteur MIR alors que l'oracle AST dépasse sa limite de récursion pour
+fib(25). L'exemple QBE utilise désormais la forme S-expression déjà couverte
+par tests/diff/02-fib.hvn ; la forme conditionnelle infixe de l'ancien
+fib_qbe.hvn échouait dans le lowering de fonction. La compilation QBE reste
+soumise aux tests CI : aucune parité QBE n'est revendiquée avant leur succès.
