@@ -587,3 +587,10 @@ La CI du HEAD précédent a révélé deux défauts précis, désormais corrigé
 - Le contrat JavaScript sur l'allocateur WASM cherchait toute occurrence textuelle de `payload_offset + size`. Il rejetait donc aussi le commentaire explicatif et l'incrément final, qui ne sont pas le contrôle de borne. L'assertion cible désormais la forme dangereuse dans une condition `if`, tout en conservant la vérification du contrôle par soustraction.
 
 La première CI du HEAD `9651e50a` a échoué sur ces deux points. Les corrections sont commitées séparément ; une nouvelle CI sur le HEAD combiné est nécessaire avant toute conclusion de validation. Aucun résultat de compilation ou de test post-correction n'est encore revendiqué.
+
+
+## Compteur des variables HM fraîches
+
+Le compteur des metavariables de `Infer` est un `u32`. Son incrément est maintenant vérifié par `std.math.add` avant toute mutation. En cas de dépassement, `freshTypeVar` renvoie `StoreCapacityExceeded` au lieu de réutiliser un nom `_tN` déjà attribué. Le compteur n'est avancé qu'après la création réussie du symbole dans le `Store`, ce qui évite également de consommer un identifiant lorsque cette allocation échoue.
+
+Le test de régression force le compteur à `maxInt(u32)` et vérifie le rejet, l'absence de mutation du compteur et l'absence d'ajout au `Store`. Cette protection est locale au compteur HM ; elle ne constitue pas une preuve globale contre tous les dépassements de capacité du `Store`.
