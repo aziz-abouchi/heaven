@@ -90,3 +90,8 @@ Le délai est un mécanisme d'arrêt best-effort piloté par les observations du
 Le résultat observable du benchmark est exclusivement `stdout`. Les diagnostics et traces de débogage sur `stderr` ne valident jamais un résultat. Les fixtures Zig doivent écrire explicitement avec `std.fs.File.stdout().writeAll`; `std.debug.print` écrit sur stderr dans Zig 0.15.2 et ne convient donc pas au contrat. Le test du manifeste vérifie ce point pour chaque fixture Zig, en plus de l'empreinte Git blob.
 
 Chaque workload ne peut déclarer qu'une implémentation par langage (comparaison insensible à la casse). Le validateur rejette les doublons afin d'éviter qu'une ligne remplace ou masque une autre implémentation dans les rapports.
+
+
+## Provenance de l'arbre de travail (proposition 2026-12-30)
+
+Le statut de l'arbre doit être capturé avant le build et après toutes les mesures, au format Git porcelain v2 avec les fichiers non suivis. Le rapport conserve les deux instantanés bruts. `dirty` vaut `true` si l'un des deux instantanés contient un changement, `false` seulement si les deux sont disponibles et vides, et `null` si l'un des contrôles n'a pas pu être exécuté. Une campagne statistique de référence exige `dirty=false`. Les sorties de rapport écrites après le snapshot final ne doivent pas contaminer ce contrôle.
