@@ -59,6 +59,14 @@ assert.match(source, /payload_len <= payload_buffer\.len/);
 assert.equal(source.split('payload_len <= payload_buffer.len').length - 1, 2, 'both network processing loops must cap payload length');
 assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
 
+
+const snapshotStart = source.indexOf('export fn get_egraph_state_ptr()');
+const snapshotEnd = source.indexOf('\\n}', snapshotStart);
+const snapshotBody = source.slice(snapshotStart, snapshotEnd < 0 ? source.length : snapshotEnd);
+assert.match(snapshotBody, /global_store\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
+assert.match(snapshotBody, /global_egraph\.classes\.items\.len > std\.math\.maxInt\(u32\)/);
+assert.match(snapshotBody, /eclass\.nodes\.items\.len > std\.math\.maxInt\(u32\)/);
+
 const transactionalStart = source.indexOf('export fn restore_egraph_state(');
 const transactionalEnd = source.indexOf('\n}', transactionalStart);
 const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
