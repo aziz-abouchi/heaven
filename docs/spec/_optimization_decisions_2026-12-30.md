@@ -16,7 +16,7 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 - Statut : **mécanismes existants ; couverture des fixtures à vérifier**.
 - Observation : `src/backend/mir_qbe.zig` détecte les self-tail-calls et émet une boucle QBE ; `src/backend/mir_wat.zig` émet `return_call` pour les tail-calls éligibles.
-- La fusion des SCC mutuellement récursives est un mécanisme distinct dans `src/core/mir.zig`.
+- La fusion des SCC mutuellement récursives est déjà implémentée dans `src/core/mir.zig` via `findTailSCCs`/`fuseTailSCCs`, puis utilisée pour la TCO QBE. Elle ne doit pas être décrite comme une simple détection backend.
 - Décision : ne pas ajouter une seconde TCO. Vérifier les dumps MIR/QBE/WASM des workloads, l'ordre d'évaluation, les registres de paramètres, les effets/handlers et les continuations.
 - Mesure : comparer boucle et récursion Heaven strictement équivalentes au même SHA ; profiler Fibonacci séparément car il n'est pas terminal.
 - Correctif de code : uniquement si un cas manquant ou une divergence est démontré.
@@ -25,6 +25,7 @@ Médianes Heaven : somme 4,781 ms, mémoire 10,113 ms, Fibonacci 9,040 ms. Ratio
 
 - Statut : **proposé, issue ouverte #928**.
 - Remplacement envisagé : graphe d'adjacence O(V+E), Kosaraju itératif O(V+E).
+- Priorité conditionnelle : le code documente un usage visé inférieur à 100 fonctions ; mesurer d'abord V/E réels, temps de compilation et allocations. Ne pas complexifier le chemin courant si le gain est négligeable.
 - Conserver Floyd-Warshall comme oracle de test jusqu'à équivalence exacte.
 - Exiger ordre déterministe, arithmétique de capacité vérifiée, échec d'allocation géré et limites de ressources.
 - Mesurer séparément construction du graphe et calcul SCC, sur graphes creux/denses et tailles croissantes.
