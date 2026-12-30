@@ -101,3 +101,10 @@ La campagne #96 mesure le tree `10a91b52a6d7ea1bcd6229de2ad68d5b82018bbd` (merge
 ![GREEN & FAST campaign 96](images/49-green-fast-campaign-96.svg)
 
 L'IL SSA confirme les accès mémoire inline sans callsites `__peek_int64`/`__poke_int64` dans `memory_touch`. Cela établit la transformation structurelle, pas son gain causal. La campagne #96 n'est pas appariée à #86 (hôtes différents) et ne doit pas servir à inférer une progression. Voir le [rapport complet](../../benchmarks/green-fast-2026-12-30-campaign-96.md) pour les intervalles, métriques, provenance et limites.
+
+
+## Reprise du lowering mémoire indexé (PR #961)
+
+Le prototype d'abaissement direct de __peek_int64 et __poke_int64 a été repris sur le main courant dans une branche isolée. La lecture émet un calcul index * 8, une addition à la base puis loadl. L'écriture émet le même calcul, storel, puis matérialise le résultat unité 0. Les appels externes qui ne correspondent pas exactement au nom et à l'arité attendus restent sur le chemin générique.
+
+Cette transformation supprime une indirection d'appel dans l'IL QBE, mais ne constitue pas en soi un gain de performance mesuré. Elle ne renforce pas les garanties de bornage, d'alignement ou de validité des pointeurs. La validation attendue combine tests de génération, différentiel sémantique et benchmark A/B apparié sur le même hôte. Voir PR #961 et le protocole de l'issue #946.
