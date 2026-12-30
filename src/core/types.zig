@@ -924,13 +924,13 @@ pub const Infer = struct {
                 }
                 const name = self.store.interner.resolve(node.payload);
                 if (isTypeVariable(name)) {
-                    const entry = try names.getOrPut(allocator, name);
-                    if (!entry.found_existing) {
-                        if (next_name.* == std.math.maxInt(u32)) return error.TypeVariableExhausted;
-                        entry.value_ptr.* = try std.fmt.allocPrint(allocator, "_t{d}", .{next_name.*});
-                        next_name.* += 1;
-                    }
-                    return try allocator.dupe(u8, entry.value_ptr.*);
+                    if (names.get(name)) |canonical| return try allocator.dupe(u8, canonical);
+                    if (next_name.* == std.math.maxInt(u32)) return error.TypeVariableExhausted;
+                    const canonical = try std.fmt.allocPrint(allocator, "_t{d}", .{next_name.*});
+                    errdefer allocator.free(canonical);
+                    try names.put(allocator, name, canonical);
+                    next_name.* += 1;
+                    return try allocator.dupe(u8, canonical);
                 }
                 return try allocator.dupe(u8, name);
             },
