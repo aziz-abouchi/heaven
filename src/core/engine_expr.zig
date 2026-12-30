@@ -1229,7 +1229,7 @@ pub const Engine = struct {
         // nécessiter une croissance supplémentaire pendant le matching.
         try new_env.bindings.ensureTotalCapacity(
             self.allocator,
-            caller_env.bindings.count() + current_args_len,
+            caller_env.bindings.count() + @as(u32, @intCast(current_args_len)),
         );
 
         // Copier caller_env UNE SEULE FOIS avant la boucle TCO
