@@ -1,6 +1,6 @@
 # Architecture de la suite Web Heaven
 
-**Statut :** architecture cible consolidée et auditée sur `main` au 2026-12-29. Ce document relie les contrats et chantiers ; il ne signifie pas que toutes les routes, transports ou vues sont implémentés.
+**Statut :** architecture cible consolidée ; audit source complémentaire sur `main` au 2026-12-30. Les constats ci-dessous décrivent le code observé, pas une validation d'exécution. Ce document relie les contrats et chantiers ; il ne signifie pas que toutes les routes, transports ou vues sont implémentés.
 
 ## 1. Objectif et vocabulaire
 
@@ -164,6 +164,20 @@ Cette architecture décrit les invariants et les contrats à atteindre. Les issu
 | LLM | Spécification et issue, pas de runtime livré | #702 ; D10 |
 | Transports natifs/WASM | Autorité et choix de transports spécifiés ; intégration à réaliser | #705 |
 | Bind réseau | Loopback uniquement constaté dans l'audit ; exposition explicite à spécifier | #710 |
+
+### 9.1 Audit complémentaire des implémentations Web (2026-12-30)
+
+Les vérifications source suivantes affinent l'état de maturité ci-dessus. Elles ne signifient pas que les correctifs sont déjà livrés.
+
+| Surface | Constat observé | Conséquence / suivi |
+|---|---|---|
+| Bridge VESSEL / CORS | `respond()` ajoute un wildcard global ; la réponse `/telemetry` construit séparément un second wildcard. | La suppression doit couvrir toutes les réponses manuelles et les routes, pas uniquement `respond()`. Politique par route, same-origin par défaut et tests sur les octets HTTP. #780 |
+| Bridge VESSEL / dispatch | Des branches recherchent `GET /...` par sous-chaîne dans la requête brute au lieu d'utiliser une requête HTTP déjà parsée. | Parser strictement request-line, méthode, target, version et headers avant routage ; tester les préfixes ambigus, méthodes inattendues et chaînes dans les headers. #663 |
+| Renderer HTML Hab | `hab/render/html.hvn::html_render` renvoie les feuilles `leaf` sans échappement et concatène directement les tags. `mk_page` concatène le titre dans un fragment HTML brut. | Séparer explicitement texte échappé et markup statique de confiance ; ne jamais présenter le renderer historique comme sûr pour du contenu non fiable. #781 |
+| Studio Hab | Save/Run/Prove envoient actuellement un `postMessage` minimal `{type}`, sans version, corrélation, session/workspace/job, ack ni résultat structuré. | Remplacer les messages ad hoc par les envelopes versionnés de §3 ; vérifier origine, source, session, séquence et état du job. #704, #690 |
+| Observabilité Studio | Le panneau « Processes & memory » actuel annonce une télémétrie WASM ; le panneau Debugger est explicitement une vue de traces, pas une session de debug native. | Afficher séparément WASM, acteurs/tâches et processus OS/PID ; état unavailable tant que le backend natif n'est pas branché. Ne jamais présenter ces panneaux comme l'inspection native déjà livrée. #704, #699 |
+
+**Garde de sécurité :** CORS n'est ni une authentification ni une autorisation. L'absence de wildcard ne remplace pas Host/Origin checks, sessions, capabilities, CSRF selon le mode d'authentification, ni la validation côté serveur. Les tests de politique doivent couvrir toutes les routes et réponses d'erreur, ainsi que les préflights lorsqu'ils sont pris en charge.
 
 ## 10. Séquence de livraison
 
