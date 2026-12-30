@@ -1390,3 +1390,12 @@ Ce point de contrôle remplace les états historiques de benchmark sans effacer 
 ## GREEN & FAST — état mesuré et optimisation QBE
 
 La campagne propre #52 (101 mesures effectives) est documentée séparément de la campagne #43. Le prototype inline QBE #950 est expérimental et ne constitue pas un résultat de performance. La priorité immédiate est la validation exacte du patch et une campagne A/B appariée ; le profilage Fibonacci reste indépendant car cette récursion n'est pas terminale.
+
+
+### QBE — état après campagne #62
+
+Le lowering inline passe le bootstrap et la capture IL/assembleur. Dans memory_touch, les callsites n'appellent plus les helpers ; les boucles émettent directement les accès indexés. La campagne #62 est complète, mais n'est pas appariée à #52 : le temps Heaven mémoire est 6,7952 ms contre 6,7181 ms sur un hôte distinct. Aucun gain n'est démontré. Gate suivante : campagne baseline/candidate AB/BA sur un même hôte, mêmes workloads et sorties. Le workflow ajoute désormais toolchain.txt au SHA256SUMS après qu'une omission a été détectée dans l'artefact #62.
+
+### Fibonacci — nouvelle piste d'inspection
+
+Le code généré conserve deux appels récursifs directs et matérialise les conditions de base via plusieurs conversions booléennes avant branchement. Étudier une émission conditionnelle directe ou une simplification des tests de base, en conservant exactement le comportement pour tous les entiers. Ce chantier est distinct du lowering mémoire et doit avoir son propre benchmark différentiel.
