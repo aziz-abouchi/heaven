@@ -888,8 +888,16 @@ pub const Infer = struct {
     /// is unified and generalized. Declarations must be registered in source
     /// order; mutually recursive top-level groups are not handled by this API.
     pub fn registerTopLevelBinding(self: *Infer, binding_id: Id) TypeError!Id {
-        var substitution_snapshot = try self.snapshotSubstitution();
-        errdefer self.rollbackSubstitution(&substitution_snapshot);
+        var local_trail: std.ArrayListUnmanaged([]const u8) = .{};
+        const parent_trail = self.active_trail;
+        const trail = parent_trail orelse &local_trail;
+        const checkpoint = trail.items.len;
+        if (parent_trail == null) self.active_trail = trail;
+        defer if (parent_trail == null) {
+            self.active_trail = null;
+            local_trail.deinit(self.env.allocator);
+        };
+        errdefer self.rollbackTrail(trail, checkpoint);
         if (binding_id == expr.NULL or binding_id >= self.store.len())
             return error.InvalidExprId;
         const binding_node = self.store.get(binding_id);
@@ -930,7 +938,6 @@ pub const Infer = struct {
         }
 
         const resolved_placeholder = try self.resolveType(placeholder);
-        self.deinitSubstitution(&substitution_snapshot);
         return resolved_placeholder;
     }
 
@@ -957,8 +964,16 @@ pub const Infer = struct {
     /// installation is allocation-atomic.
     pub fn registerTopLevelBindingGroup(self: *Infer, binding_ids: []const Id) TypeError!void {
         if (binding_ids.len == 0) return;
-        var substitution_snapshot = try self.snapshotSubstitution();
-        errdefer self.rollbackSubstitution(&substitution_snapshot);
+        var local_trail: std.ArrayListUnmanaged([]const u8) = .{};
+        const parent_trail = self.active_trail;
+        const trail = parent_trail orelse &local_trail;
+        const checkpoint = trail.items.len;
+        if (parent_trail == null) self.active_trail = trail;
+        defer if (parent_trail == null) {
+            self.active_trail = null;
+            local_trail.deinit(self.env.allocator);
+        };
+        errdefer self.rollbackTrail(trail, checkpoint);
 
         const Pending = struct {
             value_id: Id,
@@ -1085,7 +1100,6 @@ pub const Infer = struct {
             }
             generalized_count -= 1;
         }
-        self.deinitSubstitution(&substitution_snapshot);
     }
 
     pub fn typeStr(self: *Infer, subst: *const TypeSubst, t: Id, allocator: std.mem.Allocator) ![]u8 {
