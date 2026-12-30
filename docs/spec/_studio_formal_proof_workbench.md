@@ -31,7 +31,7 @@ The response is interpreted conservatively:
 
 ## Known limitations and next contracts
 
-The current REPL response does not expose a replayable proof term, formal context, hypotheses, axiom/dependency closure, source-to-goal mapping or kernel build identity. The interface says so explicitly. The source extractor currently supports a single-line theorem proposition and one `proof by ...` method line. Each attempt receives a fresh internal theorem identifier to prevent an earlier declaration from being reused; the browser session is capped at 64 attempts to bound retained theorem state. It does not claim support for multiline elaboration, interactive tactic trees or arbitrary proof scripts.
+The current REPL response does not expose a replayable proof term, formal context, hypotheses, axiom/dependency closure, source-to-goal mapping or kernel build identity. The interface says so explicitly. The source extractor currently supports a single-line theorem proposition and one `proof by ...` method line. Each attempt receives a fresh internal theorem identifier to prevent an earlier declaration from being reused; the REPL session is capped at 64 attempts to bound retained theorem state. It does not claim support for multiline elaboration, interactive tactic trees or arbitrary proof scripts.
 
 Next implementation steps:
 1. Add a typed proof-result DTO emitted directly by the proof core, including theorem identity, exact proposition, status, method, source snapshot, assumptions, dependencies and checker identity.
