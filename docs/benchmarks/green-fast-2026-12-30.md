@@ -1,0 +1,144 @@
+# GREEN & FAST — revue mainline du 2026-12-30
+
+## Provenance
+
+- Dépôt : `aziz-abouchi/heaven`
+- Branche mesurée : `main`
+- Commit : `1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97`
+- Workflow CI : run `52765271364`, run number 5282, conclusion **success**
+- Déploiement livre/WASM : run `52765271279`, conclusion **success**
+- Artefact : `18248456555`, `green-fast-smoke-1c71cbabf8dbfb48036f7d341674a9f8cf6a3d97`
+- SHA-256 artefact : `ed6fb968b55da15912c413d43a36944fb46ab2bef7ca929a3405dfe802de0302`
+- Horodatage des données : 2026-12-30 14:14:46 UTC
+- **Réserve de provenance :** le JSON indique `environment.dirty=true`. Le SHA du rapport correspond au HEAD de main, mais l'arbre de travail du runner était signalé modifié. Ces résultats sont une photographie diagnostique, pas une baseline propre et publiable.
+
+## Protocole observé
+
+- 3 warmups exclus, puis 3 exécutions effectives par implémentation.
+- Processus frais, ordre d'exécution contrebalancé et seed 20261229.
+- Médiane, MAD et intervalle bootstrap à 95 % calculé sur 4 000 rééchantillonnages.
+- Hôte : Ubuntu 24.04, Linux 7.0.0-1020-azure, x86_64, 4 CPU visibles.
+- Les intervalles sur trois observations sont très peu informatifs : ils ne remplacent pas une campagne de 31, 101 ou 501 répétitions.
+- CPU et RSS proviennent de `wait4` pour le processus enfant direct.
+- Énergie, allocations cumulées et octets copiés sont indisponibles et restent non mesurés.
+
+## Résultats
+
+Temps médians d'exécution en ms. Les intervalles entre parenthèses sont les IC bootstrap à 95 % en ms.
+
+### sum_squares_3m
+
+| Implémentation | Médiane (IC95 %) | CPU ms | RSS KiB |
+|---|---:|---:|---:|
+| Heaven | 4,781 (4,776–4,812) | 3,767 | 13 632 |
+| C | 3,876 (3,789–3,885) | 3,175 | 13 636 |
+| C++ | 2,648 (2,638–2,695) | 1,832 | 13 636 |
+| Rust | 2,712 (2,641–2,725) | 2,110 | 13 636 |
+| Zig | 2,669 (2,650–2,677) | 1,547 | 13 636 |
+| Go | 6,075 (6,056–6,150) | 5,596 | 13 632 |
+
+Travail déclaré : 3 000 000 termes, résultat exact `9000004500000500000`. Heaven utilise la récursion terminale ; C/Rust/Zig utilisent des boucles. Il s'agit d'une comparaison de stratégies, pas d'une comparaison à flot de contrôle identique.
+
+### memory_touch_1m
+
+| Implémentation | Médiane (IC95 %) | CPU ms | RSS KiB |
+|---|---:|---:|---:|
+| Heaven | 10,113 (10,095–10,169) | 9,254 | 13 704 |
+| C | 8,177 (8,164–8,183) | 6,759 | 13 700 |
+| C++ | 8,017 (6,968–8,042) | 6,703 | 13 704 |
+| Rust | 8,109 (8,024–8,306) | 6,935 | 13 700 |
+| Zig | 7,012 (6,986–7,020) | 6,027 | 13 700 |
+| Go | 9,267 (9,119–9,378) | 10,134 | 13 700 |
+
+Travail déclaré : allocation de 8 MiB, 1 000 000 écritures, 1 000 000 lectures, libération, résultat `499999500000`. Heaven emploie des fonctions récursives de remplissage/lecture, les références C/Rust/Zig des boucles. La comparaison est donc également une comparaison de stratégies.
+
+### fib_recursive_30
+
+| Implémentation | Médiane (IC95 %) | CPU ms | RSS KiB |
+|---|---:|---:|---:|
+| Heaven | 9,040 (9,019–9,042) | 8,371 | 13 748 |
+| C | 4,774 (4,774–4,797) | 3,892 | 13 752 |
+| C++ | 4,780 (4,778–4,781) | 3,886 | 13 752 |
+| Rust | 5,804 (5,801–5,844) | 4,555 | 13 748 |
+| Zig | 4,793 (4,771–4,800) | 4,036 | 13 748 |
+| Go | 7,996 (7,899–8,035) | 8,046 | 13 748 |
+
+Récurrence naïve non terminale identique `fib(n)=n` pour `n<2`, sinon `fib(n-1)+fib(n-2)`. C/Rust/Zig utilisent `noinline` pour conserver les appels récursifs. C'est la charge la plus proche d'une comparaison de stratégie alignée.
+
+## Rapports de performance
+
+| Charge | Heaven / C | Heaven / Zig |
+|---|---:|---:|
+| sum_squares_3m | 1,23× | 1,79× |
+| memory_touch_1m | 1,24× | 1,44× |
+| fib_recursive_30 | 1,89× | 1,89× |
+
+Ces ratios décrivent uniquement ces fixtures, ce binaire et cet hôte. Ils ne constituent pas un classement universel des langages.
+
+## Compilation et mémoire
+
+Temps de build Heaven : 223,8 ms (sum), 233,6 ms (memory), 227,4 ms (fib). Le protocole ne prend qu'un échantillon de compilation par implémentation : valeurs exploratoires, non statistiquement comparables.
+
+RSS Heaven : 13 632, 13 704 et 13 748 KiB. Ce sont des pics du processus enfant direct, pas les allocations cumulées.
+
+## Diagnostic et décisions
+
+### D1 — récursion terminale vers boucle MIR
+
+**Priorité P0.** Les charges somme et mémoire opposent une récursion Heaven à des boucles natives. Ajouter une transformation limitée aux appels directs en position terminale, avec mêmes arité/types, ordre d'évaluation préservé, et refus par défaut aux frontières d'effets/handlers, captures ou continuations non démontrées sûres.
+
+Validation : MIR avant/après, preuve témoin de transformation, interpréteur/MIR/QBE/WASM différentiels, validation CFG/SSA, grande itération sans croissance de pile, campagnes appariées boucle/récursion.
+
+Issue : [#929](https://github.com/aziz-abouchi/heaven/issues/929).
+
+### D2 — SCC creuses et itératives
+
+**Priorité P0 compilateur.** La découverte SCC actuelle utilise Floyd-Warshall dense, O(V³) temps et O(V²) mémoire. Étudier une construction d'adjacence O(V+E), puis Kosaraju itératif O(V+E). Garder l'ancien calcul comme oracle jusqu'à équivalence exacte.
+
+Validation : graphes générés et MIR réels, profondeur extrême, déterminisme, doublons, cycles, échec d'allocation, débordements, mesure séparée construction/SCC.
+
+Issue : [#928](https://github.com/aziz-abouchi/heaven/issues/928).
+
+### D3 — profilage QBE/Fibonacci
+
+**Priorité P1.** Fibonacci est la charge la plus comparable et l'écart est de 1,89× face à C/Zig. Avant de modifier le backend, recueillir désassemblage, cycles, instructions, branches, cache misses, appels, spills et coût du prologue/épilogue. Vérifier la disponibilité réelle de `perf` et conserver les événements indisponibles comme null.
+
+Suivi : [#638](https://github.com/aziz-abouchi/heaven/issues/638), [#899](https://github.com/aziz-abouchi/heaven/issues/899).
+
+### D4 — mémoire
+
+**Priorité P1.** Créer des variantes Heaven récursive et itérative, à données et résultat identiques. Isoler indexation, bounds checks, représentation, copies, allocations et localité. Ne pas attribuer l'écart à l'allocateur sans mesure.
+
+### D5 — optimisations MIR certifiées
+
+Conserver le constant folding opt-in tant que la sémantique exacte des décalages et les cas limites i64 ne sont pas comparés sur tous les moteurs. Un témoin local de réécriture n'est pas une preuve globale du programme.
+
+Suivi : [#912](https://github.com/aziz-abouchi/heaven/pull/912), [#898](https://github.com/aziz-abouchi/heaven/issues/898).
+
+## Autres axes de la roadmap
+
+| Axe | Priorité et prochain incrément | Critère de sortie |
+|---|---|---|
+| A. Langage, Core, MIR, backend, self-hosting | TCO direct, SCC creuses, transfert du CLI et du parser | Parité différentielle et suppression démontrée du bootstrap remplacé |
+| B. River, continuations, scheduler, acteurs | Frontière de capture, mailbox admission, supervision et budgets | Tests adversariaux de fairness, reprise, ownership et distribution |
+| C. QTT et mémoire | Séparer multiplicité, ownership, borrow, régions et destruction | Vérification statique et tests de durée de vie |
+| D. Hab, HKT/HIT | Référence stdlib et contrats des modules | API documentée, exemples exécutables, capacités explicites |
+| E. Studio/HDE | DTO de preuve versionné, provenance et invalidation | Aucun statut certifié sans vérification kernel indépendante |
+| F. Recherche, HoTT/Cubical, CAS, e-graphs, World Model | Formaliser les interfaces et les niveaux de maturité | Preuves du noyau, benchmarks, provenance et limites explicites |
+
+## Chantiers documentaires connexes
+
+- [#935](https://github.com/aziz-abouchi/heaven/issues/935) : rendre le livre v2 référence complète du langage et de la stdlib.
+- [#936](https://github.com/aziz-abouchi/heaven/issues/936) : fixer les sémantiques de bord de `path.hvn` et éviter les copies de sous-chaînes répétées.
+- [#925](https://github.com/aziz-abouchi/heaven/pull/925) : inventaire du self-hosting.
+- [#927](https://github.com/aziz-abouchi/heaven/pull/927) : collections et chemins en Heaven.
+
+## Actions GitHub et statut
+
+Cette revue a été rattachée à l'état main observé le 2026-12-30. Les issues #928 et #929 décrivent les optimisations de compilateur ; elles ne signifient pas que les algorithmes ont déjà été implémentés. Les commentaires de suivi et les spécifications ne remplacent pas les tests.
+
+La CI main run 5282 a conclu **success** après le benchmark. Le benchmark lui-même reste `dirty=true`; le statut CI vert ne corrige pas cette réserve de provenance.
+
+## Mesures absentes
+
+Énergie par processus, allocations, octets copiés, p95/p99 et profils détaillés du backend : **non mesurés dans cette campagne**. Ne pas interpréter une valeur absente comme zéro.
