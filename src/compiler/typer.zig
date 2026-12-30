@@ -20,7 +20,6 @@ pub const Typer = struct {
     msg_pool: std.ArrayListUnmanaged([]const u8) = .{},
     node_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
     node_end_positions: ?*const std.AutoHashMapUnmanaged(Id, Position) = null,
-    inferred: std.AutoHashMapUnmanaged(Id, Type) = .{},
     allocator: std.mem.Allocator,
 
     pub fn init(allocator: std.mem.Allocator, store: *const Store, diags: *DiagnosticList) Typer {
@@ -42,7 +41,6 @@ pub const Typer = struct {
         self.fn_arity.deinit(self.allocator);
         for (self.msg_pool.items) |m| self.allocator.free(m);
         self.msg_pool.deinit(self.allocator);
-        self.inferred.deinit(self.allocator);
     }
 
     pub fn freshVar(self: *Typer) Type {
@@ -75,11 +73,12 @@ pub const Typer = struct {
     pub fn infer(self: *Typer, id: Id) Type {
         if (id == expr.NULL) return 0;
         if (id >= self.store.len()) return 0;
-        if (self.inferred.get(id)) |cached| return cached;
-
-        const ty = self.inferUncached(id);
-        self.inferred.put(self.allocator, id, ty) catch {};
-        return ty;
+        // Inference depends on the mutable type_env and fn_arity maps.
+        // A node-ID-only cache is unsound: the same Store node can be visited
+        // under different bindings (including shadowing or incremental LSP
+        // updates). Recompute until the cache key includes a stable typing
+        // context and substitution version.
+        return self.inferUncached(id);
     }
 
     fn inferUncached(self: *Typer, id: Id) Type {
@@ -346,4 +345,26 @@ test "typer checkAll deduplicates repeated references with node_positions" {
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqual(@as(u32, 7), diags.items.items[0].start.line);
     try std.testing.expectEqual(@as(u32, 9), diags.items.items[0].start.col);
+}
+
+
+test "typer does not reuse a node type across mutable environments" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+
+    const symbol = try store.sym("contextual_value");
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    try typer.type_env.put(allocator, "contextual_value", 41);
+    try std.testing.expectEqual(@as(Type, 41), typer.infer(symbol));
+
+    // Rebind the same symbol node. A cache keyed only by node ID would return
+    // 41 here, despite the typing environment now assigning 73.
+    try typer.type_env.put(allocator, "contextual_value", 73);
+    try std.testing.expectEqual(@as(Type, 73), typer.infer(symbol));
 }
