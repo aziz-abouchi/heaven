@@ -70,11 +70,11 @@ fi
 printf 'HTTP OK /common.css (text/css)\n'
 
 api_get="$(curl --silent --show-error --fail "$base/api/test")"
-if [[ "$api_get" != "test-stub-ok" ]]; then
-  echo "Unexpected /api/test GET response: $api_get" >&2
+if [[ -n "$api_get" ]]; then
+  echo "Unexpected /api/test GET response body: $api_get" >&2
   exit 1
 fi
-printf 'HTTP OK /api/test GET\n'
+printf 'HTTP OK /api/test GET (empty body)\n'
 
 api_post="$(curl --silent --show-error --fail -X POST --data 'studio-e2e-payload' "$base/api/test")"
 if [[ "$api_post" != "studio-e2e-payload" ]]; then
