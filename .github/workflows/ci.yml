@@ -47,6 +47,8 @@ jobs:
         run: node --test tests/hab_web_manifest_contract.js
       - name: Check bounded runtime telemetry contract
         run: node tests/vessel_runtime_stats_contract.js
+      - name: Check WASM definition arity contract
+        run: node tests/wasm_definition_arity_contract.js
       - name: Check Vessel postMessage security
         run: node tests/vessel_postmessage_security.js
       - name: Check WebRTC message security
