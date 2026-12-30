@@ -1367,3 +1367,6 @@ naive casserait le reseau.
 **Validation attendue :** test unitaire d'émission IL, tests de roundtrip interpréteur/MIR/QBE/WASM, CI exacte, inspection IL/assembleur et campagne GREEN & FAST appariée A/B. Le workflow benchmark est étendu aux modifications des backends et du compilateur MIR pour éviter qu'un changement de codegen échappe aux campagnes PR.
 
 **Statut :** patch candidat dans [PR #947](https://github.com/aziz-abouchi/heaven/pull/947), tests/CI en attente. Aucun gain mesuré ni revendiqué. Si l'IL ou le code machine ne montre pas de suppression effective des appels, ou si la campagne appariée ne confirme aucun bénéfice, abandonner ou réviser la transformation.
+
+
+**Amendement de validation :** le workflow conserve désormais, pour Fibonacci et le workload mémoire, l'IL QBE, l'assembleur, le binaire et son désassemblage avec empreintes SHA-256. Cette instrumentation est hors du chemin chronométré de la campagne ; elle sert à examiner le code généré. La campagne refuse également un arbre Git sale. Statut du prototype toujours expérimental jusqu'aux différentiels et à la comparaison appariée.
