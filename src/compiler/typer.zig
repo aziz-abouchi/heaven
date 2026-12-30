@@ -233,6 +233,38 @@ pub const Typer = struct {
             };
         }
 
+        // These three builtins have fixed, first-order Boolean contracts.
+        // Keep the remaining native surface explicitly unknown until its
+        // runtime implementation and arity have an authoritative signature.
+        const bool_ty = @constCast(self.store).sym("Bool") catch {
+            self.diags.err(0, 0, "Impossible de construire le type Bool.");
+            return;
+        };
+        const arrow_sym = @constCast(self.store).sym("->") catch {
+            self.diags.err(0, 0, "Impossible de construire le constructeur de fonction.");
+            return;
+        };
+        const bool_to_bool = @constCast(self.store).apply(arrow_sym, &.{ bool_ty, bool_ty }) catch {
+            self.diags.err(0, 0, "Impossible de construire la signature native de not.");
+            return;
+        };
+        engine.env.put("not", bool_to_bool) catch {
+            self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de not.");
+            return;
+        };
+        const bool_to_bool_to_bool = @constCast(self.store).apply(arrow_sym, &.{ bool_ty, bool_to_bool }) catch {
+            self.diags.err(0, 0, "Impossible de construire la signature native des opérateurs booléens.");
+            return;
+        };
+        engine.env.put("and", bool_to_bool_to_bool) catch {
+            self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de and.");
+            return;
+        };
+        engine.env.put("or", bool_to_bool_to_bool) catch {
+            self.diags.err(0, 0, "Mémoire insuffisante pendant l'enregistrement de or.");
+            return;
+        };
+
         for (roots) |root_id| {
             if (root_id == expr.NULL or root_id >= self.store.len()) {
                 self.diags.err(0, 0, "Racine Core invalide produite par le pont syntaxique.");
@@ -461,6 +493,31 @@ test "Typer checkRoots uses persistent HM bindings and reports type errors" {
 
     try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
     try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+}
+
+test "Typer checkRoots enforces known Boolean builtin signatures" {
+    const allocator = std.testing.allocator;
+    var store = Store.init(allocator);
+    defer store.deinit();
+    var diags = DiagnosticList.init(allocator);
+    defer diags.deinit();
+    var typer = Typer.init(allocator, &store, &diags);
+    defer typer.deinit();
+
+    const true_value = try store.bool(true);
+    const false_value = try store.bool(false);
+    const integer = try store.int(1);
+    const valid_not = try store.apply(try store.sym("not"), &.{true_value});
+    const invalid_not = try store.apply(try store.sym("not"), &.{integer});
+    const valid_and = try store.apply(try store.sym("and"), &.{ true_value, false_value });
+    const invalid_and = try store.apply(try store.sym("and"), &.{ true_value, integer });
+    const roots = [_]Id{ valid_not, invalid_not, valid_and, invalid_and };
+
+    typer.checkRoots(&roots);
+
+    try std.testing.expectEqual(@as(usize, 2), diags.items.items.len);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[0].code);
+    try std.testing.expectEqualStrings("E2002", diags.items.items[1].code);
 }
 
 test "Typer checkRoots reports uninitialized declarations distinctly" {
