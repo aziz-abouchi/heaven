@@ -561,3 +561,12 @@ Le framing binaire commence désormais par un en-tête fixe de huit octets : mag
 Cette évolution ne rend pas le contenu v1 plus expressif : l'export reste limité à l'état vide compatible. Elle établit toutefois une frontière de version explicite afin qu'un futur format complet ne soit pas interprété comme une séquence de compteurs v1. Le contrat statique vérifie l'émission et la validation de chaque champ d'en-tête.
 
 Validation : source et contrat statique ajoutés ; compilation Zig et exécution CI du HEAD exact restent requises. Aucun gain de performance n'est revendiqué.
+
+
+## Restauration v1 strictement limitée
+
+L'audit du chemin de restauration a révélé une asymétrie : l'export v1 refuse tout Store ou EGraph non vide, mais l'ancien lecteur acceptait des compteurs et ajoutait des nœuds/classes sans reconstruire `uf`, `node_to_class` ni `hashcons`. Un snapshot non vide pouvait donc créer un état incohérent que le writer lui-même ne pouvait pas produire.
+
+Le lecteur v1 est maintenant strictement symétrique avec l'export : taille exactement égale à 16 octets, en-tête valide, compteurs `store_count == 0` et `class_count == 0`, aucune donnée résiduelle. Les snapshots non vides sont rejetés avant toute allocation ou mutation globale. Un test Zig couvre les quatre combinaisons de compteurs vides/non vides ; le contrat statique vérifie l'absence de chemin d'ajout ou d'allocation dans le lecteur.
+
+Cette restriction est intentionnelle jusqu'à l'implémentation d'un format v2 qui sérialise les tables du Store et reconstruit tous les index EGraph. La restauration v1 ne prétend donc plus accepter des données qu'elle ne sait pas rendre cohérentes.
