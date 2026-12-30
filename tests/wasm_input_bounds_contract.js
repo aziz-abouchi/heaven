@@ -58,6 +58,19 @@ assert.match(restoreBody, /data_len < 8 or data_len > 65536/);
 assert.match(source, /payload_len <= payload_buffer\.len/);
 assert.equal(source.split('payload_len <= payload_buffer.len').length - 1, 2, 'both network processing loops must cap payload length');
 assert.match(source, /if \(serialized_state\) \|old\| alloc\.free\(old\)/);
+
+const transactionalStart = source.indexOf('export fn restore_egraph_state(');
+const transactionalEnd = source.indexOf('\\n}', transactionalStart);
+const transactionalBody = source.slice(transactionalStart, transactionalEnd < 0 ? source.length : transactionalEnd);
+assert.match(transactionalBody, /std\.meta\.intToEnum\(expr_mod\.Tag, raw_tag\) catch return/);
+assert.match(transactionalBody, /node_id >= store_count/);
+assert.match(transactionalBody, /class_count\) \* 4 > class_header_remaining/);
+assert.match(transactionalBody, /new_nodes\.ensureTotalCapacity/);
+assert.match(transactionalBody, /global_store\.nodes\.ensureTotalCapacity/);
+assert.match(transactionalBody, /global_egraph\.classes\.ensureTotalCapacity/);
+assert.match(transactionalBody, /appendSliceAssumeCapacity/);
+assert.match(transactionalBody, /!= data\.len\) return/);
+
 assert.match(source, /if \(prefix_len > input_buf\.len\)/);
 assert.match(source, /if \(len == 0 or len > input_buf\.len\) return;/);
 
